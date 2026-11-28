@@ -137,13 +137,13 @@ export testNum = getNumber(succ)
         "const $RemoteData = Data.taggedEnum<RemoteData<any, any>>();",
       );
       expect(compiled.typescript).toContain(
-        "export const Loading: RemoteData<never, never> = $RemoteData.Loading();",
+        'export const Loading: RemoteData<never, never> & { readonly _tag: "Loading" } = $RemoteData.Loading();',
       );
       expect(compiled.typescript).toContain(
-        "export const Success = <D, E = never>(value: D): RemoteData<D, E> => $RemoteData.Success({ value });",
+        'export const Success = <D, E = never>(value: D): RemoteData<D, E> & { readonly _tag: "Success" } => $RemoteData.Success({ value });',
       );
       expect(compiled.typescript).toContain(
-        "export const Failure = <E, D = never>(err: E): RemoteData<D, E> => $RemoteData.Failure({ err });",
+        'export const Failure = <E, D = never>(err: E): RemoteData<D, E> & { readonly _tag: "Failure" } => $RemoteData.Failure({ err });',
       );
 
       const checked = await typeCheck(source, "generic-tagged-unions.fun");

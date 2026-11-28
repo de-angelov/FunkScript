@@ -2949,6 +2949,7 @@ export const typeCheckVirtualFiles = (
                 if (!isUnit) {
                   const findFinalizer = (
                     n: unknown,
+                    allowAcquire: boolean,
                   ): { name: string; span: Span } | null => {
                     if (!n || typeof n !== "object") return null;
                     const objNode = n as Record<string, unknown>;
@@ -2966,7 +2967,8 @@ export const typeCheckVirtualFiles = (
                         )?.name;
                         if (
                           (obj === "Effect" || obj === "Scope") &&
-                          (prop === "addFinalizer" || prop === "acquireRelease")
+                          (prop === "addFinalizer" ||
+                            (allowAcquire && prop === "acquireRelease"))
                         ) {
                           return {
                             name: `${obj}.${prop}`,
@@ -2977,7 +2979,7 @@ export const typeCheckVirtualFiles = (
                         const calleeName = (callee as { name?: string }).name;
                         if (
                           calleeName === "addFinalizer" ||
-                          calleeName === "acquireRelease"
+                          (allowAcquire && calleeName === "acquireRelease")
                         ) {
                           return {
                             name: calleeName,
@@ -2991,11 +2993,11 @@ export const typeCheckVirtualFiles = (
                       const val = objNode[k];
                       if (Array.isArray(val)) {
                         for (const item of val) {
-                          const res = findFinalizer(item);
+                          const res = findFinalizer(item, allowAcquire);
                           if (res) return res;
                         }
                       } else if (val && typeof val === "object") {
-                        const res = findFinalizer(val);
+                        const res = findFinalizer(val, allowAcquire);
                         if (res) return res;
                       }
                     }
@@ -3004,14 +3006,171 @@ export const typeCheckVirtualFiles = (
 
                   let detectedCall: { name: string; span: Span } | null = null;
                   for (const stmt of astChildren(node, "body")) {
-                    const res = findFinalizer(stmt);
+                    const returnsBinding =
+                      finalExpr?.kind === "Identifier" &&
+                      stmt.kind === "EffectBindStatement" &&
+                      astName(astChild(stmt, "id")) === astName(finalExpr);
+                    const res = findFinalizer(stmt, returnsBinding);
                     if (res) {
                       detectedCall = res;
                       break;
                     }
                   }
                   if (!detectedCall && finalExpr) {
-                    detectedCall = findFinalizer(finalExpr);
+                    detectedCall = findFinalizer(finalExpr, false);
+                  }
+
+                  // Follow simple local aliases and providers only
+                  // when the acquired value itself is returned from this scope.
+                  // Derived values (e.g. resource.fd) remain valid consumers.
+                  if (!detectedCall && finalExpr?.kind === "Identifier") {
+                    const bindings = new Map<string, AstInspectNode>();
+                    for (const item of meta.ast?.body ?? []) {
+                      const decl =
+                        item.kind === "ExportDeclaration"
+                          ? item.declaration
+                          : item;
+                      if (
+                        decl.kind === "BindingDeclaration" &&
+                        decl.id.kind === "Identifier"
+                      ) {
+                        bindings.set(decl.id.name, decl.init);
+                      }
+                    }
+                    // Function parameters shadow module bindings, including
+                    // inside nested functions. Never follow a shadowed name.
+                    const shadowed = new Set<string>();
+                    const collectEnclosingParams = (
+                      candidate: AstInspectNode,
+                    ): void => {
+                      if (
+                        !candidate.span ||
+                        !node.span ||
+                        candidate.span.start.offset > node.span.start.offset ||
+                        candidate.span.end.offset < node.span.end.offset
+                      )
+                        return;
+                      if (candidate.kind === "FunctionExpression") {
+                        for (const param of astChildren(candidate, "params")) {
+                          for (const name of collectPatternVars(
+                            astChild(param, "name"),
+                          ))
+                            shadowed.add(name);
+                        }
+                      }
+                      for (const [key, value] of Object.entries(
+                        asRecord(candidate),
+                      )) {
+                        if (key === "span") continue;
+                        if (Array.isArray(value)) {
+                          for (const item of value)
+                            if (isAstNode(item)) collectEnclosingParams(item);
+                        } else if (isAstNode(value))
+                          collectEnclosingParams(value);
+                      }
+                    };
+                    if (meta.ast) collectEnclosingParams(meta.ast);
+                    for (const name of shadowed) bindings.delete(name);
+                    for (const stmt of astChildren(node, "body")) {
+                      if (stmt.kind === "BindingDeclaration") {
+                        const name = astName(astChild(stmt, "id"));
+                        const init = astChild(stmt, "init");
+                        if (name && init) bindings.set(name, init);
+                      }
+                    }
+                    const resolveReturned = (
+                      name: string | undefined,
+                      seen: Set<string>,
+                    ): AstInspectNode | undefined => {
+                      if (!name || seen.has(name)) return undefined;
+                      const stmts = astChildren(node, "body");
+                      const bind = stmts.find(
+                        (stmt) =>
+                          stmt.kind === "EffectBindStatement" &&
+                          astName(astChild(stmt, "id")) === name,
+                      );
+                      if (bind) return bind;
+                      const alias = stmts.find(
+                        (stmt) =>
+                          stmt.kind === "BindingDeclaration" &&
+                          astName(astChild(stmt, "id")) === name,
+                      );
+                      const init = astChild(alias, "init");
+                      return init?.kind === "Identifier"
+                        ? resolveReturned(
+                            astName(init),
+                            new Set([...seen, name]),
+                          )
+                        : undefined;
+                    };
+                    const bind = resolveReturned(astName(finalExpr), new Set());
+                    const source = astChild(bind, "effect");
+                    const followsAcquire = (
+                      expr: AstInspectNode | null,
+                      seen: Set<string>,
+                    ): boolean => {
+                      if (!expr) return false;
+                      if (expr.kind === "Identifier") {
+                        const name = astName(expr);
+                        if (!name || seen.has(name)) return false;
+                        const next = bindings.get(name);
+                        if (!next) return false;
+                        return followsAcquire(next, new Set([...seen, name]));
+                      }
+                      if (expr.kind === "FunctionExpression") {
+                        const nestedSeen = new Set(seen);
+                        for (const param of astChildren(expr, "params")) {
+                          for (const name of collectPatternVars(
+                            astChild(param, "name"),
+                          ))
+                            nestedSeen.add(name);
+                        }
+                        return followsAcquire(
+                          astChild(expr, "body"),
+                          nestedSeen,
+                        );
+                      }
+                      if (expr.kind === "BlockStatement") {
+                        return followsAcquire(
+                          astChild(expr, "finalExpression"),
+                          seen,
+                        );
+                      }
+                      if (
+                        expr.kind === "EffectBlockExpression" &&
+                        astBool(expr, "unscoped")
+                      ) {
+                        const result = astChild(expr, "finalExpression");
+                        if (result?.kind !== "Identifier") return false;
+                        const bind = astChildren(expr, "body").find(
+                          (stmt) =>
+                            stmt.kind === "EffectBindStatement" &&
+                            astName(astChild(stmt, "id")) === astName(result),
+                        );
+                        return followsAcquire(astChild(bind, "effect"), seen);
+                      }
+                      if (expr.kind === "CallExpression") {
+                        const callee = astChild(expr, "callee");
+                        const member = getMemberNames(callee);
+                        if (
+                          (member?.object === "Effect" &&
+                            member.property === "acquireRelease") ||
+                          (callee?.kind === "Identifier" &&
+                            astName(callee) === "acquireRelease")
+                        )
+                          return true;
+                        if (callee?.kind === "Identifier") {
+                          return followsAcquire(callee, seen);
+                        }
+                      }
+                      return false;
+                    };
+                    if (source && followsAcquire(source, new Set())) {
+                      detectedCall = {
+                        name: "Effect.acquireRelease (through an alias)",
+                        span: source.span ?? node.span!,
+                      };
+                    }
                   }
 
                   if (detectedCall) {

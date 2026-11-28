@@ -1794,6 +1794,82 @@ export openResource = effect {
       expect(acquireDiag).toBeDefined();
     });
 
+    it("detects an escaped resource acquired through a local Effect binding or helper", async () => {
+      for (const acquisition of [
+        "resource",
+        "openResource()",
+        "unscopedResource()",
+        "namedResource(1)",
+      ]) {
+        const source = `
+resource = Effect.acquireRelease(Effect.succeed({ fd: 1 }), (_) => Effect.void)
+openResource = () => resource
+namedResource = (id: Number) => Effect.acquireRelease(Effect.succeed({ fd: id }), (_) => Effect.void)
+unscopedResource = () => effect (unscoped) {
+  value <- resource
+  => value
+}
+export open = effect {
+  value <- ${acquisition}
+  alias = value
+  => alias
+}`;
+        const result = await Effect.runPromise(
+          typeCheckSource(source, "scope-alias.fun"),
+        );
+        expect(
+          result.diagnostics.some(
+            (d) => d.diagnosticCode === "FS_PREMATURE_FINALIZER_CLOSE",
+          ),
+        ).toBe(true);
+      }
+    });
+
+    it("does not flag a resource consumed without escaping its scope", async () => {
+      for (const source of [
+        `
+resource = Effect.acquireRelease(Effect.succeed({ fd: 1 }), (_) => Effect.void)
+export useResource = effect {
+  value <- resource
+  => value.fd
+}`,
+        `
+export useResource = effect {
+  value <- Effect.acquireRelease(Effect.succeed({ fd: 1 }), (_) => Effect.void)
+  => value.fd
+}`,
+        `
+resource = Effect.acquireRelease(Effect.succeed({ fd: 1 }), (_) => Effect.void)
+export useResource = effect {
+  resource = Effect.succeed({ fd: 2 })
+  value <- resource
+  => value
+}`,
+        `
+resource = Effect.acquireRelease(Effect.succeed({ fd: 1 }), (_) => Effect.void)
+export useResource = (resource: Effect<{ fd: Number }>) => effect {
+  value <- resource
+  => value
+}`,
+        `
+resource = Effect.acquireRelease(Effect.succeed({ fd: 1 }), (_) => Effect.void)
+use = (resource: Effect<{ fd: Number }>) => resource
+export useResource = effect {
+  value <- use(Effect.succeed({ fd: 2 }))
+  => value
+}`,
+      ]) {
+        const result = await Effect.runPromise(
+          typeCheckSource(source, "scope-consumer.fun"),
+        );
+        expect(
+          result.diagnostics.some(
+            (d) => d.diagnosticCode === "FS_PREMATURE_FINALIZER_CLOSE",
+          ),
+        ).toBe(false);
+      }
+    });
+
     it("rejects typed holes (???) by default with actionable error code-frame and allows them when allowHoles is enabled", async () => {
       const code = `
 export calculateTax = (amount: Number): Number => ???

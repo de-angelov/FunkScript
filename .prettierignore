@@ -3,3 +3,4 @@ dist
 docs/reference
 README.md
 docs/syntax.md
+tests/fixtures/conformance/**/*.expected.ts

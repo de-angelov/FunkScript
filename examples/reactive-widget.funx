@@ -90,7 +90,7 @@ export CounterWidget = (props: WidgetProps) =>
         <button
           className="btn btn-decrement"
           disabled={props.initialCount #= props.min}
-          onClick={() => Console.log("Decrement clicked")}
+          onClick={() => console.log("Decrement clicked")}
         >
           - Decrement
         </button>
@@ -98,14 +98,14 @@ export CounterWidget = (props: WidgetProps) =>
         <button
           className="btn btn-increment"
           disabled={props.initialCount #= props.max}
-          onClick={() => Console.log("Increment clicked")}
+          onClick={() => console.log("Increment clicked")}
         >
           + Increment
         </button>
 
         <button
           className="btn btn-reset"
-          onClick={() => Console.log("Reset clicked")}
+          onClick={() => console.log("Reset clicked")}
         >
           Reset
         </button>

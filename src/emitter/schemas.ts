@@ -273,7 +273,8 @@ export function emitSchemaDeclaration(
       const constructors = decl.body.variants
         .map((v) => {
           if (v.fields.length === 0) {
-            const retType = hasTypeParams ? `${name}${neverArgs}` : name;
+            const unionType = hasTypeParams ? `${name}${neverArgs}` : name;
+            const retType = `${unionType} & { readonly _tag: ${JSON.stringify(v.name.name)} }`;
             return `${exp}const ${v.name.name}: ${retType} = $${name}.${v.name.name}();`;
           }
           const usedParams = new Set<string>();
@@ -300,7 +301,8 @@ export function emitSchemaDeclaration(
             .map((f) => `${f.name.name}: ${ctx.emitTypeNode(f.typeAnnotation)}`)
             .join(", ");
           const args = v.fields.map((f) => f.name.name).join(", ");
-          const retType = hasTypeParams ? `${name}${typeArgs}` : name;
+          const unionType = hasTypeParams ? `${name}${typeArgs}` : name;
+          const retType = `${unionType} & { readonly _tag: ${JSON.stringify(v.name.name)} }`;
           return `${exp}const ${v.name.name} = ${constrTypeParams}(${params}): ${retType} => $${name}.${v.name.name}({ ${args} });`;
         })
         .join("\n");

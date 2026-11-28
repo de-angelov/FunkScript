@@ -399,8 +399,32 @@ export schema Shape =
     expect(res.typescript).toContain(`export type Shape = Data.TaggedEnum<{`);
     expect(res.typescript).toContain(`Circle: { readonly radius: number }`);
     expect(res.typescript).toContain(
-      `export const Point: Shape = $Shape.Point();`,
+      `export const Point: Shape & { readonly _tag: "Point" } = $Shape.Point();`,
     );
+  });
+
+  it("preserves the specific tagged variant returned by constructors", async () => {
+    const source = `
+export schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number, height: Number)
+  | Point
+schema Extract = { name: String }
+export radius = Circle(2).radius
+export tag = Point._tag
+export schema Box<A> =
+  | Full(value: A)
+  | Empty
+export contents = Full("hello").value
+`;
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "variant-precision.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const values = await execute(source);
+    expect(values.radius).toBe(2);
+    expect(values.tag).toBe("Point");
+    expect(values.contents).toBe("hello");
   });
 
   it("emits Array schemas for fields in Schema.Struct", async () => {

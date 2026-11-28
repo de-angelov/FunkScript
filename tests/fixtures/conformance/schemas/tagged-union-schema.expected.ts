@@ -5,5 +5,5 @@ export type Shape = Data.TaggedEnum<{
   Rect: { readonly width: number; readonly height: number }
 }>;
 const $Shape = Data.taggedEnum<Shape>();
-export const Circle = (radius: number): Shape => $Shape.Circle({ radius });
-export const Rect = (width: number, height: number): Shape => $Shape.Rect({ width, height });
+export const Circle = (radius: number): Shape & { readonly _tag: "Circle" } => $Shape.Circle({ radius });
+export const Rect = (width: number, height: number): Shape & { readonly _tag: "Rect" } => $Shape.Rect({ width, height });

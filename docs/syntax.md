@@ -2137,7 +2137,13 @@ export const spawnScopedProcess = (cmd: ReadonlyArray<string>, cwd: string) =>
 
 #### Compile-Time Guardrail: `FS_PREMATURE_FINALIZER_CLOSE`
 
-FunScript enforces structured concurrency at compile time via `funscript check`. If an `effect` block without `(unscoped)` calls `Effect.addFinalizer` or `Effect.acquireRelease` and returns a non-Void value, the compiler raises a diagnostic:
+`funscript check` reports a likely premature close when a scoped `effect` block
+registers a finalizer and returns a non-Void value, or returns a resource bound
+from `Effect.acquireRelease`. The latter check follows simple local aliases and
+providers, including unscoped providers. Returning a derived value such as
+`resource.fd` is allowed. The check is conservative and does not trace every
+imported provider or container holding a resource, so resource lifetimes still
+need review at module boundaries.
 
 ```text
 src/proc.fun:4:8 - error PREMATURE_FINALIZER_CLOSE: Finalizer registered with 'Effect.addFinalizer' in a scoped effect block will execute immediately when this function returns, closing the returned resource.
