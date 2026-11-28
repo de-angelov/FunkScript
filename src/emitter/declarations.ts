@@ -4,6 +4,7 @@ import type {
   BindingTarget,
   ErrorDeclaration,
   Expression,
+  FunctionExpression,
   Identifier,
   Pattern,
   RecordPattern,
@@ -21,6 +22,7 @@ import type { RecordFieldInfo } from "./match.js";
 
 export interface DeclarationEmitterContext {
   emitExpression(expr: Expression): string;
+  emitNamedEffectFunction(expr: FunctionExpression, name: string): string;
   emitStatement(stmt: Statement): string;
   emitTypeNode(typeNode: TypeNode): string;
   emitSchemaTypeField(typeNode: TypeNode): string;
@@ -837,7 +839,6 @@ export function emitBindingDeclaration(
     return `${exp}${keyword} ${target}${typeAnn} = Effect.runPromise(${ctx.emitExpression(decl.init)});`;
   }
 
-  let initExpr = ctx.emitExpression(decl.init);
   const bindingName =
     decl.id.kind === "Identifier" || decl.id.kind === "UpperIdentifier"
       ? decl.id.name
@@ -859,9 +860,16 @@ export function emitBindingDeclaration(
       (decl.init.body.kind === "BlockStatement" &&
         decl.init.body.finalExpression?.kind === "EffectBlockExpression") ||
       returnsEffectCall);
-  if (isEffectFunction) {
+  let initExpr: string;
+  if (
+    isEffectFunction &&
+    decl.init.kind === "FunctionExpression" &&
+    bindingName
+  ) {
     ctx.addEffectImport("Effect");
-    initExpr = `Effect.fn(${JSON.stringify(bindingName)})(${initExpr})`;
+    initExpr = ctx.emitNamedEffectFunction(decl.init, bindingName);
+  } else {
+    initExpr = ctx.emitExpression(decl.init);
   }
   return `${exp}${keyword} ${target}${typeAnn} = ${initExpr};`;
 }

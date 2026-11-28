@@ -2481,7 +2481,17 @@ export class Emitter {
     });
   }
 
-  private emitFunctionExpression(expr: FunctionExpression): string {
+  public emitNamedEffectFunction(
+    expr: FunctionExpression,
+    name: string,
+  ): string {
+    return this.emitFunctionExpression(expr, name);
+  }
+
+  private emitFunctionExpression(
+    expr: FunctionExpression,
+    traceName?: string,
+  ): string {
     const isTryThunk = this.emitCtx.pendingTryThunk;
     const prevPrimitiveIdentifiers = new Set(this.primitiveIdentifiers);
     try {
@@ -2792,11 +2802,27 @@ export class Emitter {
           this.variableTypeScopes.push(new Map(varTypeEntries));
           this.recordScopes.push(records);
           try {
+            if (
+              traceName &&
+              (expr.params.some((p) => p.defaultValue) ||
+                recordDefaults.length > 0)
+            ) {
+              const body = this.emitFunctionBody(expr.body);
+              const defaults = recordDefaults.length
+                ? `${recordDefaults.join("\n")}\n`
+                : "";
+              return `${typeParams}(${params})${retType} => {\n${defaults}  return Effect.fn(${JSON.stringify(traceName)})(() => {\n  ${indentContinuation(body, 2)}\n  })();\n}`;
+            }
+            let result: string;
             if (expr.body.kind === "BlockStatement" || recordDefaults.length) {
               const body = this.emitFunctionBody(expr.body);
-              return `${typeParams}(${params})${retType} => {\n${[...recordDefaults, body].filter(Boolean).join("\n")}\n}`;
+              result = `${typeParams}(${params})${retType} => {\n${[...recordDefaults, body].filter(Boolean).join("\n")}\n}`;
+            } else {
+              result = `${typeParams}(${params})${retType} => ${this.emitArrowExpression(expr.body)}`;
             }
-            return `${typeParams}(${params})${retType} => ${this.emitArrowExpression(expr.body)}`;
+            return traceName
+              ? `Effect.fn(${JSON.stringify(traceName)})(${result})`
+              : result;
           } finally {
             this.recordScopes.pop();
             this.parameterScopes.pop();

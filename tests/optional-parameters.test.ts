@@ -235,6 +235,75 @@ export forward = (value: Option<String>): JSOptional<String> => read(value)`;
     expect(calls).toBe(1);
   });
 
+  it("keeps Effect bodies deferred while resolving parameter defaults once per call", async () => {
+    let defaults = 0;
+    let bodies = 0;
+    const source = `
+ts { declare function nextDefault(): number; declare function runBody(): number; }
+export get = (value: Number = nextDefault(), other: Number = value + 1) => effect {
+  observed = runBody()
+  => value + other + observed
+}
+`;
+    const checked = await typeCheck(source, "effect-parameter-defaults.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { get } = await execute(source, {
+      scope: { nextDefault: () => ++defaults, runBody: () => ++bodies },
+    });
+    const first = get();
+    expect(defaults).toBe(1);
+    expect(bodies).toBe(0);
+    expect(await Effect.runPromise(first)).toBe(4);
+    expect(await Effect.runPromise(first)).toBe(5);
+    expect(defaults).toBe(1);
+    const supplied = get(0, 0);
+    expect(defaults).toBe(1);
+    expect(await Effect.runPromise(supplied)).toBe(3);
+    get(undefined);
+    expect(defaults).toBe(2);
+  });
+
+  it("resolves record-field defaults once when constructing an Effect", async () => {
+    let defaults = 0;
+    let reads = 0;
+    const source = `
+ts { declare function nextDefault(): number }
+export get = (props: { value: Number = nextDefault() }) => effect {
+  => props.value
+}
+`;
+    const checked = await typeCheck(source, "effect-record-defaults.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { get } = await execute(source, {
+      scope: { nextDefault: () => ++defaults },
+    });
+    const effect = get({
+      get value() {
+        reads++;
+        return undefined;
+      },
+    });
+    expect(reads).toBe(1);
+    expect(defaults).toBe(1);
+    expect(await Effect.runPromise(effect)).toBe(1);
+    expect(await Effect.runPromise(effect)).toBe(1);
+    expect(reads).toBe(1);
+    expect(defaults).toBe(1);
+  });
+
+  it("preserves generic Effect function types with defaulted parameters", async () => {
+    const source = `
+export identity = <A>(value: A, count: Number = 0) => effect {
+  => value
+}
+ts { const checked: Effect.Effect<string> = identity("hello"); }
+`;
+    const result = await typeCheck(source, "generic-default.fun");
+    expect(result.success, result.formattedOutput).toBe(true);
+    const { identity } = await execute(source);
+    expect(await Effect.runPromise(identity("hello"))).toBe("hello");
+  });
+
   it("applies defaults only to missing or undefined values", async () => {
     const { enabled, count, label } = await execute(
       'export enabled = (value: Boolean = true) => value\nexport count = (value: Number = 5) => value\nexport label = (value: String = "fallback") => value',

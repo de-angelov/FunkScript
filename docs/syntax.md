@@ -561,7 +561,9 @@ const answer = () => 42;
 - Optionality in FunScript is modeled explicitly with `Option<T>` (for FunScript values and schemas) or `JSOptional<T>` / `JSNullish<T>` (at foreign JS/TS boundaries). The `?` optional parameter/field syntax is disabled.
 - A defaulted parameter, such as `(count: Number = 5)`, accepts omission or
   `undefined` and is a plain `Number` inside the function. Its default is evaluated
-  only when needed, and does not replace `false`, `0`, empty strings, or `null`.
+  once at each function call when needed, and does not replace `false`, `0`, empty
+  strings, or `null`. For an Effect-returning function, the default is evaluated
+  when the Effect is constructed; the Effect body still runs on each execution.
 - Rest parameters are supported on the final parameter using `...name: Array<T>` or `...name`.
   Argument spread `f(...args)` in calls and array spread `[1, ...items, 3]` are also supported.
   A rest parameter cannot have a default value.
