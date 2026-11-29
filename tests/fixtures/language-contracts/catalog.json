@@ -39,7 +39,7 @@
     {
       "id": "assemblyscript-numeric",
       "title": "Numeric AssemblyScript kernels",
-      "description": "Call an embedded numeric WebAssembly kernel from FunScript.",
+      "description": "Call an embedded numeric WebAssembly kernel from FunkScript.",
       "file": "assemblyscript.fun",
       "tokens": ["as", "AS_CODE"],
       "behavior": {

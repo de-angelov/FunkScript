@@ -70,7 +70,7 @@ export formatTodo = (t: Todo) =>
 export program =
   effect {
     t1 <- TodoRepo.create("Buy coffee beans")
-    t2 <- TodoRepo.create("Design FunScript parser")
+    t2 <- TodoRepo.create("Design FunkScript parser")
     t3 <- TodoRepo.create("Write blog post")
     _ <- Console.log("Created 3 initial todos.")
 

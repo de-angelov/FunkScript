@@ -2,7 +2,7 @@
 
 ## Purpose and Boundary
 
-This document surveys compatibility policy options for FunScript. As the language matures alongside the upstream Effect ecosystem, policies are required to govern three distinct evolutionary pressures:
+This document surveys compatibility policy options for FunkScript. As the language matures alongside the upstream Effect ecosystem, policies are required to govern three distinct evolutionary pressures:
 
 1. **Effect Aliases:** Handling renames, deprecations, and removals in upstream Effect companion modules.
 2. **Breaking Syntax Changes:** Evolving language syntax, grammar productions, and enforcement rules.
@@ -31,7 +31,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 ### 1. Current Effect Compatibility Aliases
 
 - **Compiler Pipeline Catalog:**
-  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54), FunScript retains historical spellings where Effect v4 introduced renames:
+  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54), FunkScript retains historical spellings where Effect v4 introduced renames:
   ```ts
   export const EFFECT_PIPELINE_COMPATIBILITY_ALIASES: Readonly<
     Record<string, string>
@@ -44,7 +44,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
   Section 4.2 of [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L663-L667) explicitly defines the status of these aliases:
   > _"Effect companion names follow the installed Effect API. Existing Effect pipeline compatibility aliases are retained explicitly in the compiler's catalog; they are exceptions for compatibility, not a general naming convention for new operations."_
 - **Historical Precedent for Alias Removal:**
-  Commit `e603284` removed legacy `Number` comparison aliases (such as `greaterThan` in favor of `isGreaterThan`, and `lessThan` in favor of `isLessThan`) across examples, documentation, and tests, synchronizing FunScript with Effect's public exports and reinforcing native comparison operators.
+  Commit `e603284` removed legacy `Number` comparison aliases (such as `greaterThan` in favor of `isGreaterThan`, and `lessThan` in favor of `isLessThan`) across examples, documentation, and tests, synchronizing FunkScript with Effect's public exports and reinforcing native comparison operators.
 - **Blessed Type Aliases:**
   Section 12.1 of [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L1935-L1970) blesses standard Effect type aliases (`Effect`, `Option`, `Either`, `Layer`, `Stream`, `Array`, `Queue`, `Fiber`, `Deferred`, `PubSub`, `Ref`, `Scope`) which auto-inject imports and map to their canonical TypeScript representations.
 
@@ -55,7 +55,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 - **Relational Comparisons Restricted to Numbers:**
   The operators `<`, `<=`, `>`, and `>=` are restricted strictly to proven numbers via TypeScript compilation checks ([syntax.md#L625-L662](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L625-L662), [language-change-journey.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/language-change-journey.md#L1-L40)). String and domain comparisons must use explicit Effect orders (e.g. `String.Order`, `DateTime.greaterThan`), preventing JavaScript-style type coercion bugs.
 - **Prohibited Control Flow and Operators:**
-  FunScript explicitly rejects traditional imperative constructs (`for`, `while`, `do`, `break`, `continue`, `return`, `if/else`, ternary `? :`) and legacy symbol booleans (`&&`, `||`, `!`) in favor of `match`, `when`, and `and`/`or`/`not` ([syntax.md#L125-L135](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L125-L135)).
+  FunkScript explicitly rejects traditional imperative constructs (`for`, `while`, `do`, `break`, `continue`, `return`, `if/else`, ternary `? :`) and legacy symbol booleans (`&&`, `||`, `!`) in favor of `match`, `when`, and `and`/`or`/`not` ([syntax.md#L125-L135](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L125-L135)).
 
 ### 3. Pipeline Companion Resolution and Ambiguity Diagnostics
 
@@ -76,7 +76,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 
 ## Area 1: Effect Alias Removal Policy Options
 
-When upstream Effect renames or deprecates an API (as occurred with `catchAll` -> `catch`), FunScript must determine how long to retain the older spelling and how to retire it.
+When upstream Effect renames or deprecates an API (as occurred with `catchAll` -> `catch`), FunkScript must determine how long to retain the older spelling and how to retire it.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -92,12 +92,12 @@ When upstream Effect renames or deprecates an API (as occurred with `catchAll` -
 
 ### Option 1A: Upstream Lockstep (Zero Retention)
 
-Under this policy, FunScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54).
+Under this policy, FunkScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54).
 
 - **Workflow:**
   1. Upgrade `effect` in `package.json`.
   2. Remove renamed keys from `EFFECT_PIPELINE_COMPATIBILITY_ALIASES` and `EFFECT_V4_MEMBER_RENAMES`.
-  3. Bump FunScript minor version (in `0.x`) or major version (post-`1.0`).
+  3. Bump FunkScript minor version (in `0.x`) or major version (post-`1.0`).
 - **Example:**
   ```funscript
   # Fails immediately at compile time upon upgrading:
@@ -106,7 +106,7 @@ Under this policy, FunScript treats upstream Effect exports as the sole source o
   ```
 - **Tradeoffs:**
   - _Advantages:_ Zero catalog maintenance overhead; compiler never carries obsolete baggage; documentation remains 100% aligned with current Effect documentation.
-  - _Disadvantages:_ Causes immediate compile breaks for downstream users upgrading FunScript; forces simultaneous refactoring of all consumer call sites.
+  - _Disadvantages:_ Causes immediate compile breaks for downstream users upgrading FunkScript; forces simultaneous refactoring of all consumer call sites.
 
 ### Option 1B: Deprecation Notice Window with Static Diagnostics
 
@@ -131,7 +131,7 @@ Under this policy, aliases are retained for a defined notice period (e.g., two m
 
 ### Option 1C: Automated Migration Tooling (Codemod-Assisted Retirement)
 
-Under this policy, aliases are retired alongside a dedicated CLI migration flag or script (e.g. `funscript fmt --migrate-aliases` or `funscript migrate`).
+Under this policy, aliases are retired alongside a dedicated CLI migration flag or script (e.g. `funkscript fmt --migrate-aliases` or `funscript migrate`).
 
 - **Workflow:**
   1. Announce alias retirement in release notes.
@@ -141,7 +141,7 @@ Under this policy, aliases are retired alongside a dedicated CLI migration flag 
   ```bash
   # Before:
   # export recover = task |> catchAll(fallback)
-  funscript fmt --migrate-aliases src/
+  funkscript fmt --migrate-aliases src/
   # After:
   # export recover = task |> catch(fallback)
   ```
@@ -155,7 +155,7 @@ Under this policy, once an alias is accepted into `EFFECT_PIPELINE_COMPATIBILITY
 
 - **Tradeoffs:**
   - _Advantages:_ Permanent backwards compatibility for source code; zero migration churn.
-  - _Disadvantages:_ Perpetual compiler baggage; high risk of naming collisions if upstream Effect introduces an unrelated function with the old name; creates divergence between FunScript and Effect ecosystems.
+  - _Disadvantages:_ Perpetual compiler baggage; high risk of naming collisions if upstream Effect introduces an unrelated function with the old name; creates divergence between FunkScript and Effect ecosystems.
 
 ---
 
@@ -216,13 +216,13 @@ Allow repositories to specify a language edition (e.g. `"edition": "2026"`) or f
   - Newer editions enable strict invariants (e.g. mandatory explicit returns everywhere, stricter schema coercions), while older editions preserve legacy parsing.
 - **Tradeoffs:**
   - _Advantages:_ Decouples compiler toolchain upgrades from code refactoring; permits gradual multi-package migration within monorepos.
-  - _Disadvantages:_ Heavy complexity burden on the parser, AST, and documentation; fragments the FunScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L368-L400).
+  - _Disadvantages:_ Heavy complexity burden on the parser, AST, and documentation; fragments the FunkScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L368-L400).
 
 ---
 
 ## Area 3: Newly Ambiguous Pipeline Operations Policy Options
 
-FunScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764).
+FunkScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764).
 
 Crucially, **expanding the catalog** (for example, adding `Stream`, `Schedule`, or `Layer` operations, or upstream Effect adding new methods) can turn previously unambiguous bare calls into ambiguous compile errors.
 
@@ -264,7 +264,7 @@ Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](file:///home/dang
   3. Release notes explicitly list newly ambiguous operations and migration paths.
 - **Tradeoffs:**
   - _Advantages:_ Protects developers from sudden compile failures on routine compiler upgrades; maintains rigorous oversight of the companion catalog.
-  - _Disadvantages:_ Slows down the integration of rich Effect modules into FunScript's bare pipeline syntax.
+  - _Disadvantages:_ Slows down the integration of rich Effect modules into FunkScript's bare pipeline syntax.
 
 ### Option 3C: First-Class Editor Quick-Fixes and Disambiguation Diagnostics
 
@@ -291,7 +291,7 @@ Under this concept, a source file or block could declare a fallback companion (e
 
 - **Tradeoffs and Analysis:**
   - _Advantages:_ Reduces qualification noise in files dominated by a single data type.
-  - _Disadvantages:_ **Directly violates core FunScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
+  - _Disadvantages:_ **Directly violates core FunkScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
 
 ---
 
@@ -362,7 +362,7 @@ A comprehensive compatibility policy coordinates versioning cadence, notice dura
 
 **Adopted: Strict Zero-Alias Policy.**
 
-- **Rationale:** FunScript is in early active development with zero external production consumers. Obsolete constructs should be cleanly removed immediately rather than accumulating technical debt and deprecation warnings.
+- **Rationale:** FunkScript is in early active development with zero external production consumers. Obsolete constructs should be cleanly removed immediately rather than accumulating technical debt and deprecation warnings.
 - **Effect Aliases:** Remove historical Effect compatibility aliases (such as `catchAll` in favor of `catch`, `fork` in favor of `forkChild`) to remain 100% synchronized with upstream Effect v4 public exports.
 - **Breaking Syntax:** Statically reject outdated syntax with actionable error diagnostics that cite the canonical form.
 - **Pipeline Ambiguity:** Disallow heuristic guessing or module precedence; require explicit qualification (e.g. `Array.map`, `Effect.map`) when a bare stage is ambiguous across companion modules.

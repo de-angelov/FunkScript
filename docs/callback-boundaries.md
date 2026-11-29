@@ -1,29 +1,33 @@
 # Checked foreign callbacks
 
-`funscript/callback` provides explicit adapters for functions supplied by JavaScript.
+`funkscript/callback` provides explicit adapters for functions supplied by JavaScript.
 Callback-containing record schemas remain **compile-time contracts** for ordinary
 use. A narrow subset also generates an explicit `NameDecodeChecked(input)` boundary;
 see below. Other contract shapes need a separate data schema and explicit adapters.
 
 Use a tuple schema for arguments and a schema for the result. In this direction,
-the FunScript caller passes decoded values; the foreign callback receives encoded
+the FunkScript caller passes decoded values; the foreign callback receives encoded
 values and returns an encoded value which is decoded. For example, a schema that maps
 strings to numbers encodes a number to a string before the call.
 
 ```ts
 import { Schema } from "effect";
-import { checkedSync } from "funscript/callback";
+import { checkedSync } from "funkscript/callback";
 
 const callback: unknown = (value: string) => String(Number(value) + 1);
-const checked = checkedSync(callback, Schema.Tuple([Schema.FiniteFromString]), Schema.FiniteFromString);
+const checked = checkedSync(
+  callback,
+  Schema.Tuple([Schema.FiniteFromString]),
+  Schema.FiniteFromString,
+);
 checked(2); // 3; the foreign callback received "2"
 ```
 
-The same entry point is usable from FunScript:
+The same entry point is usable from FunkScript:
 
 ```funscript
 import { Schema } from "effect"
-import { checkedSync } from "funscript/callback"
+import { checkedSync } from "funkscript/callback"
 
 export callback = checkedSync((value: String) => value, Schema.Tuple([Schema.String]), Schema.String)
 export greeting = callback("hello")
@@ -48,10 +52,14 @@ are not supported by this API.
 
 ```ts
 import { Effect, Schema } from "effect";
-import { checkedEffect } from "funscript/callback";
+import { checkedEffect } from "funkscript/callback";
 
 const foreign = (value: string) => Effect.succeed(String(Number(value) + 1));
-const checked = checkedEffect(foreign, Schema.Tuple([Schema.FiniteFromString]), Schema.FiniteFromString);
+const checked = checkedEffect(
+  foreign,
+  Schema.Tuple([Schema.FiniteFromString]),
+  Schema.FiniteFromString,
+);
 const operation = checked(2); // Effect<number, CallbackBoundaryError>
 ```
 
@@ -64,11 +72,12 @@ For an untrusted object containing both ordinary data and required callbacks,
 
 ```ts
 import { Schema } from "effect";
-import { checkedSync, decodeCheckedRecord } from "funscript/callback";
+import { checkedSync, decodeCheckedRecord } from "funkscript/callback";
 
 const data = Schema.Struct({ label: Schema.String });
 const props = decodeCheckedRecord(externalValue, data, {
-  onChange: (value) => checkedSync(value, Schema.Tuple([Schema.String]), Schema.String),
+  onChange: (value) =>
+    checkedSync(value, Schema.Tuple([Schema.String]), Schema.String),
 });
 ```
 
@@ -127,7 +136,7 @@ Defaulted fields, optional fields in Effect callback contracts, generic schemas,
 callbacks, mixed sync and Effect callbacks, rest or optional callback parameters,
 imported package schemas, type-only schemas, transforming data schemas, and tagged unions
 with other payloads are not supported by this generated decoder yet. Imported data schemas
-must resolve unambiguously through named value imports and re-exports to a FunScript record
+must resolve unambiguously through named value imports and re-exports to a FunkScript record
 with only required primitive or literal-union fields. Cycles and ambiguous targets are
 rejected. Local tagged unions with nullary variants, primitive payload fields, or required
 verified local or imported record payloads are checked without reconstruction, so valid

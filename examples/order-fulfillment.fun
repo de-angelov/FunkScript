@@ -1,5 +1,5 @@
 // Example: Order Fulfillment & Delivery Pipeline
-// Demonstrates a complete real-world functional workflow in FunScript:
+// Demonstrates a complete real-world functional workflow in FunkScript:
 // 1. Algebraic data types and pattern matching (ts-pattern)
 // 2. Immutable nested domain state updates and draft recipes (Mutative)
 // 3. Typed effects, concurrent batch checks, retry policies, background fibers, and layer provision (Effect)

@@ -5,17 +5,27 @@ import { compileString } from "../src/compiler.js";
 import { typeCheckSource } from "../src/compiler/check.js";
 import * as esToolkit from "es-toolkit";
 
-async function compileAndEval<T>(code: string): Promise<{ typescript: string; result: T }> {
+async function compileAndEval<T>(
+  code: string,
+): Promise<{ typescript: string; result: T }> {
   const compileResult = await Effect.runPromise(compileString(code));
   const tsCode = compileResult.typescript;
 
   // Verify type checking passes
-  const checkResult = await Effect.runPromise(typeCheckSource(code, "test.fun"));
-  expect(checkResult.success, `Type checking failed with diagnostics: ${JSON.stringify(checkResult.diagnostics)}`).toBe(true);
+  const checkResult = await Effect.runPromise(
+    typeCheckSource(code, "test.fun"),
+  );
+  expect(
+    checkResult.success,
+    `Type checking failed with diagnostics: ${JSON.stringify(checkResult.diagnostics)}`,
+  ).toBe(true);
 
   // Transpile TypeScript to JavaScript to strip type annotations
   const { outputText: jsTranspiled } = ts.transpileModule(tsCode, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    },
   });
 
   // Evaluate emitted JavaScript code by stripping imports and exports
@@ -26,9 +36,17 @@ async function compileAndEval<T>(code: string): Promise<{ typescript: string; re
 
   // Create an evaluation context with pipe, Effect String, and es-toolkit utilities available
   const contextKeys = ["pipe", "String", "slug", ...Object.keys(esToolkit)];
-  const contextValues = [pipe, EffectString, esToolkit.kebabCase, ...Object.values(esToolkit)];
+  const contextValues = [
+    pipe,
+    EffectString,
+    esToolkit.kebabCase,
+    ...Object.values(esToolkit),
+  ];
 
-  const fn = new Function(...contextKeys, `${evalCode}\nreturn typeof result !== "undefined" ? result : undefined;`);
+  const fn = new Function(
+    ...contextKeys,
+    `${evalCode}\nreturn typeof result !== "undefined" ? result : undefined;`,
+  );
   const result = fn(...contextValues);
 
   return { typescript: tsCode, result };
@@ -37,12 +55,16 @@ async function compileAndEval<T>(code: string): Promise<{ typescript: string; re
 describe("es-toolkit pipeline integration", () => {
   describe("pure string utilities in pipelines", () => {
     it("supports slug pipeline operations", async () => {
-      const code = 'export result = "Hello World From FunScript!" |> slug';
+      const code = 'export result = "Hello World From FunkScript!" |> slug';
       const { typescript, result } = await compileAndEval<string>(code);
 
-      expect(typescript).toContain('import { kebabCase as slug } from "es-toolkit";');
-      expect(typescript).toContain("pipe(\n  \"Hello World From FunScript!\",\n  slug\n)");
-      expect(result).toBe("hello-world-from-fun-script");
+      expect(typescript).toContain(
+        'import { kebabCase as slug } from "es-toolkit";',
+      );
+      expect(typescript).toContain(
+        'pipe(\n  "Hello World From FunkScript!",\n  slug\n)',
+      );
+      expect(result).toBe("hello-world-from-funk-script");
     });
 
     it("supports camelCase pipeline operations", async () => {
@@ -78,12 +100,15 @@ describe("es-toolkit pipeline integration", () => {
     });
 
     it("chains Effect string combinators and es-toolkit string operations", async () => {
-      const code = 'export result = "   DeepMind FunScript Pipeline   " |> trim |> slug';
+      const code =
+        'export result = "   DeepMind FunkScript Pipeline   " |> trim |> slug';
       const { typescript, result } = await compileAndEval<string>(code);
 
       expect(typescript).toContain('import { String, pipe } from "effect";');
-      expect(typescript).toContain('import { kebabCase as slug } from "es-toolkit";');
-      expect(result).toBe("deep-mind-fun-script-pipeline");
+      expect(typescript).toContain(
+        'import { kebabCase as slug } from "es-toolkit";',
+      );
+      expect(result).toBe("deep-mind-funk-script-pipeline");
     });
   });
 
@@ -139,7 +164,9 @@ describe("es-toolkit pipeline integration", () => {
       const code = "export result = 25.6789 |> clamp(0, 10) |> round(1)";
       const { typescript, result } = await compileAndEval<number>(code);
 
-      expect(typescript).toContain('import { clamp, round } from "es-toolkit";');
+      expect(typescript).toContain(
+        'import { clamp, round } from "es-toolkit";',
+      );
       expect(result).toBe(10);
 
       const code2 = "export result = 5.6789 |> clamp(0, 10) |> round(2)";
@@ -190,7 +217,9 @@ export result = "{title}:{clamped}:{rounded}"
 `;
       const { typescript, result } = await compileAndEval<string>(code);
 
-      expect(typescript).toContain('import { clamp, kebabCase as slug, round } from "es-toolkit";');
+      expect(typescript).toContain(
+        'import { clamp, kebabCase as slug, round } from "es-toolkit";',
+      );
       expect(result).toBe("direct-call:10:1.23");
     });
 

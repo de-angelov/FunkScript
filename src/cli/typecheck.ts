@@ -11,7 +11,7 @@ import {
   sourceFileExists,
 } from "../compiler/modules/resolution.js";
 
-/** Include local FunScript modules in the checker's virtual TypeScript program. */
+/** Include local FunkScript modules in the checker's virtual TypeScript program. */
 export const collectCliFiles = (
   entryFiles: string[],
   options?: { cwd?: string },

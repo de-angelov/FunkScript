@@ -1,4 +1,4 @@
-# FunScript Codebase Guide (for hand editing)
+# FunkScript Codebase Guide (for hand editing)
 
 This document is a practical map of the `funscript` repository so you can navigate and edit the
 compiler, tooling, and tests by hand. It complements (does not replace) `docs/syntax.md`
@@ -8,9 +8,9 @@ Repository root: `/home/dangelov/funscript` (current working branch `feat/record
 
 ---
 
-## 1. What FunScript is
+## 1. What FunkScript is
 
-FunScript is a small, indentation-based language that compiles to readable TypeScript for the
+FunkScript is a small, indentation-based language that compiles to readable TypeScript for the
 Effect v4 + ts-pattern + Mutative ecosystem. There is no custom runtime: generated code uses
 ordinary `effect`, `ts-pattern`, and `mutative` APIs. Source extensions are `.fun` and `.funx`
 (JSX). The compiler is written in TypeScript, runs on Node, and ships as `dist/cli/index.js`.
@@ -28,7 +28,7 @@ source (.fun/.funx)
 ```
 
 Type-checking of generated TypeScript happens separately via `src/compiler/check.ts` (tsc API)
-and powers `funscript check`, `funscript build`, and `funscript run`.
+and powers `funkscript check`, `funkscript build`, and `funkscript run`.
 
 Local source module resolution and output-path collision rules live in
 `src/compiler/modules/`. CLI graph collection, checker resolution, imported
@@ -254,7 +254,7 @@ The formatter must be updated for any new AST node or it will crash on round-tri
 - `completion.ts`, `hover.ts`, `definition.ts`, `navigation.ts`.
 - `index.ts`: exports `startLspServer`.
 
-LSP uses the same lexer/parser/compiler. Diagnostics come from `funscript check` logic mapped
+LSP uses the same lexer/parser/compiler. Diagnostics come from `funkscript check` logic mapped
 to source positions.
 
 ---
@@ -275,14 +275,14 @@ Commands: build, emit, check, tsc, run, repl, lsp, fmt, version, help.
 ## 13. Plugins (`src/plugins/`)
 
 - `vite.ts`: Vite transform plugin for `.fun`/`.funx`.
-- `type-view.ts`: maps generated TS diagnostics back to FunScript for `funscript tsc`.
+- `type-view.ts`: maps generated TS diagnostics back to FunkScript for `funkscript tsc`.
 
 ---
 
 ## 14. Tooling (`src/tooling/`)
 
 - `migrate.ts`: legacy syntax migration helpers (tested in `tests/migrate.test.ts`).
-- `idiomatic.ts`: `auditIdiomaticFunScript` used by `funscript check --idiomatic`.
+- `idiomatic.ts`: `auditIdiomaticFunScript` used by `funkscript check --idiomatic`.
 
 ---
 
@@ -367,7 +367,7 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
   `JsxEmit.Preserve`.
 - **Indentation**: lexer uses 2-space indentation; tabs are rejected.
 - **No `let`/`var`/`const`/`function`/`class`/`if`/`for`/etc.**: banned keywords; use
-  FunScript constructs. See `BANNED_KEYWORDS`.
+  FunkScript constructs. See `BANNED_KEYWORDS`.
 - **Record contracts**: records with callable/Effect fields are compile-time only and only
   allowed as direct function parameters.
 - **Generated docs**: do not hand-edit `docs/reference/*`; regenerate.
@@ -406,11 +406,11 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 ## 19. Where to look when debugging
 
 - Parse errors: `Parser.diagnostics`, `tests/parser*.test.ts`, `tests/parser-recovery.test.ts`.
-- Type errors in generated TS: `check.ts` mapping; inspect generated TS via `funscript emit`.
+- Type errors in generated TS: `check.ts` mapping; inspect generated TS via `funkscript emit`.
 - Pipeline companion mis-resolution: run with `markPipelineSources` (see pipeline-companions pass)
   and inspect tsc type.
 - Source map issues: `tests/sourcemap.test.ts`, `tests/tsc-mapping.test.ts`.
-- Formatter crashes: run `funscript fmt` on the file; check new AST node handling.
+- Formatter crashes: run `funkscript fmt` on the file; check new AST node handling.
 
 ---
 

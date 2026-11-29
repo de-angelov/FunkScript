@@ -42,7 +42,7 @@ export getVisibleTodos = (todos: Array<Todo>, filterName: String): Array<Todo> =
 // Async Effect service simulating API loading
 export fetchInitialTodos =
   effect {
-    _ <- Console.log("[FunScript API] Fetching initial todos...")
+    _ <- Console.log("[FunkScript API] Fetching initial todos...")
     todos: Array<Todo> = [
       {
         id: 1
@@ -52,13 +52,13 @@ export fetchInitialTodos =
       },
       {
         id: 2
-        title: "Design FunScript state machine"
+        title: "Design FunkScript state machine"
         completed: true
         priority: "high"
       },
       {
         id: 3
-        title: "Dogfood SolidJS + FunScript integration"
+        title: "Dogfood SolidJS + FunkScript integration"
         completed: false
         priority: "medium"
       }

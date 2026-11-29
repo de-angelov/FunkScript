@@ -49,7 +49,7 @@ function operatorTree(source: string): unknown {
   return withoutSpans(declaration.declaration.init);
 }
 
-describe("FunScript Code Formatter", () => {
+describe("FunkScript Code Formatter", () => {
   it("preserves Option and defaulted parameters in binding functions", () => {
     for (const source of [
       "export read = (value: Option<String>) => value",
@@ -462,7 +462,7 @@ export y = 20
     expect(format(formatted)).toBe(formatted);
   });
 
-  it("keeps comments inside raw TypeScript blocks from escaping into FunScript declarations", () => {
+  it("keeps comments inside raw TypeScript blocks from escaping into FunkScript declarations", () => {
     const source = `ts {
   // Preserve this as part of the TypeScript block.
   export const React = {};
@@ -720,7 +720,7 @@ export updated = {
   describe("Prettier Plugin Interface", () => {
     it("exposes valid languages, parsers, and printers", () => {
       expect(prettierPlugin.languages).toBeDefined();
-      expect(prettierPlugin.languages?.[0]?.name).toBe("FunScript");
+      expect(prettierPlugin.languages?.[0]?.name).toBe("FunkScript");
       expect(prettierPlugin.languages?.[0]?.extensions).toContain(".fun");
       expect(prettierPlugin.languages?.[0]?.extensions).toContain(".funx");
 
@@ -731,7 +731,7 @@ export updated = {
       expect(prettierPlugin.printers?.["funscript-ast"]).toBeDefined();
     });
 
-    it("formats FunScript code using prettier.format with the plugin", async () => {
+    it("formats FunkScript code using prettier.format with the plugin", async () => {
       const unformatted = `export greet = (name: String) => "Hello, {name}!"`;
       const result = await prettier.format(unformatted, {
         parser: "funscript",

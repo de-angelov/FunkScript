@@ -1,4 +1,4 @@
-// Numeric kernels run in WebAssembly and can be called from FunScript.
+// Numeric kernels run in WebAssembly and can be called from FunkScript.
 // The .effect companion validates numeric inputs and captures Wasm traps.
 
 as {

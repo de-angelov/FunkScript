@@ -29,7 +29,7 @@ export const fmtCommand = (args: string[]) =>
       if (fileArgs.length) {
         process.exitCode = 1;
         return yield* Console.error(
-          "Usage: funscript fmt --stdin [--check|--diff] [--stdin-filepath <path>]",
+          "Usage: funkscript fmt --stdin [--check|--diff] [--stdin-filepath <path>]",
         );
       }
       const source = yield* Effect.tryPromise({
@@ -77,7 +77,7 @@ export const fmtCommand = (args: string[]) =>
     if (fileArgs.length === 0) {
       process.exitCode = 1;
       return yield* Console.error(
-        "Usage: funscript fmt <file|directory|glob...> [--check|--diff] | funscript fmt --stdin [--check|--diff] [--stdin-filepath <path>]",
+        "Usage: funkscript fmt <file|directory|glob...> [--check|--diff] | funkscript fmt --stdin [--check|--diff] [--stdin-filepath <path>]",
       );
     }
 
@@ -99,7 +99,7 @@ export const fmtCommand = (args: string[]) =>
         for (const file of matches) files.add(file);
         if (!matches.length) {
           process.exitCode = 1;
-          yield* Console.error(`No FunScript files matched '${target}'`);
+          yield* Console.error(`No FunkScript files matched '${target}'`);
         }
         continue;
       }

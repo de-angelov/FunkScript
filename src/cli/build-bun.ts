@@ -223,7 +223,7 @@ async function bundleFunScriptEntry(
   await buildWithEsbuild(entry, outfile, options, cwd, virtualSources);
 }
 
-/** Bundle a FunScript entry and its local modules as a Bun-runnable executable. */
+/** Bundle a FunkScript entry and its local modules as a Bun-runnable executable. */
 export async function buildBunExecutable(
   entryFile: string,
   outfile: string,
@@ -235,7 +235,7 @@ export async function buildBunExecutable(
   });
 }
 
-/** Bundle a runnable FunScript entry and its local modules for the Node-based run command. */
+/** Bundle a runnable FunkScript entry and its local modules for the Node-based run command. */
 export async function buildRunBundle(
   entryFile: string,
   outfile: string,

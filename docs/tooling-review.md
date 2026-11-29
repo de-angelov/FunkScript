@@ -1,4 +1,4 @@
-# FunScript tooling review: what to improve next
+# FunkScript tooling review: what to improve next
 
 **Status:** Review snapshot, not an implementation contract. The recommendations below describe
 gaps and candidate work; they do not define current language or CLI behavior.
@@ -18,7 +18,7 @@ or building stale code.
 
 ## Executive summary
 
-FunScript's **language tooling is already strong**. The compiler has spans, source maps, stable
+FunkScript's **language tooling is already strong**. The compiler has spans, source maps, stable
 diagnostic codes, explanations, and suggested fixes. The LSP covers diagnostics, hover,
 completion, definition, references, rename, and formatting. The formatter has a Prettier plugin.
 Project policies (`noTs`, `noGlobalThis`, `noOptional`, `barePipelines`, `effectOnly`) are ahead
@@ -27,7 +27,7 @@ smoke test are in place.
 
 The weak layer is **project tooling**. Today `funscript` is a file-oriented compiler CLI. Elixir
 and Gleam are project-oriented toolchains: they scaffold, format, test, document, and build a
-project as a unit. FunScript already documents the right target in
+project as a unit. FunkScript already documents the right target in
 [`pit-of-success.md`](pit-of-success.md) §3 and [`proposal.md`](proposal.md) §7: `new`, `dev`,
 `build`, `preview`, `test`, `check`, `fmt`, `run`, `add`, and `doctor`. Finishing that design is
 the highest-leverage work.
@@ -57,12 +57,12 @@ The most urgent fixes are not new language features. They are:
   extension.
 - **Project policies:** `funscript.config.fun` supports `noTs`, `noGlobalThis`, `noOptional`,
   `barePipelines`, `effectOnly`, and formatter width/indent settings.
-- **Incremental builds:** `funscript build --watch` uses an `IncrementalBuildSession`, package
+- **Incremental builds:** `funkscript build --watch` uses an `IncrementalBuildSession`, package
   fingerprints, and dependency keys.
 - **Verification:** conformance/golden fixtures, example-app builds, language-contract tests,
   generated reference docs, a CI gate, and a packed-consumer smoke test.
-- **Real consumers:** `country-rank2` uses the Vite plugin and `funscript tsc` in a React Router
-  app; `slopboss2` uses `funscript check`, `funscript build`, and `funscript.json` entry modules.
+- **Real consumers:** `country-rank2` uses the Vite plugin and `funkscript tsc` in a React Router
+  app; `slopboss2` uses `funkscript check`, `funkscript build`, and `funscript.json` entry modules.
 
 This foundation is better than most young languages have. The recommendations below are about
 finishing the toolchain, not repairing the compiler.
@@ -78,16 +78,16 @@ finishing the toolchain, not repairing the compiler.
 
 ```sh
 # src/lib.fun is imported by src/main.fun, but only main.ts is emitted.
-funscript build src/main.fun --outDir out
+funkscript build src/main.fun --outDir out
 # ✓ Built out/main.ts
 
 # run copies only the entry file into .funscript-cache.
-funscript run src/main.fun
+funkscript run src/main.fun
 # ERR_MODULE_NOT_FOUND ... .funscript-cache/lib.js
 ```
 
 **Why it matters.** A project tool must compile the project graph. `gleam build` and `mix compile`
-do this. FunScript's current behavior works only for single-file programs or for directory builds
+do this. FunkScript's current behavior works only for single-file programs or for directory builds
 that happen to include every local file.
 
 **Recommendation.**
@@ -96,7 +96,7 @@ that happen to include every local file.
 - Emit every reachable `.fun`/`.funx` file, not just the entry file.
 - For `run`, use the Vite/Bun loader or bundle with esbuild into a temporary directory with source
   maps, so relative imports resolve.
-- Pass program arguments after `--`: `funscript run src/main.fun -- arg1 arg2`.
+- Pass program arguments after `--`: `funkscript run src/main.fun -- arg1 arg2`.
 
 ### 2. `--outDir` flattens paths and silently overwrites
 
@@ -104,7 +104,7 @@ that happen to include every local file.
 two files with the same basename collide.
 
 ```sh
-funscript build src/a/main.fun src/b/main.fun --outDir out --no-check
+funkscript build src/a/main.fun src/b/main.fun --outDir out --no-check
 # ✓ Built out/main.ts
 # ✓ Built out/main.ts   # second silently wins
 ```
@@ -142,7 +142,7 @@ funscript --version
 funscript help fmt
 # prints global help, not fmt help
 
-funscript check file.fun --json
+funkscript check file.fun --json
 # --json is silently ignored
 ```
 
@@ -151,7 +151,7 @@ Flag parsing is ad hoc: unknown flags are sometimes ignored (`check`) and someti
 paths (`build`).
 
 **Why it matters.** A toolchain should have one source of truth for its version, help text, and
-flags. Elixir/Mix and Gleam expose a typed command surface; FunScript should too.
+flags. Elixir/Mix and Gleam expose a typed command surface; FunkScript should too.
 
 **Recommendation.**
 
@@ -183,7 +183,7 @@ the "same errors everywhere" guarantee that Elixir/Gleam users expect.
   LSP.
 - Add project metadata needed by the toolchain: `source`, `outDir`, `entry`, `test`, `docs`,
   `include`, `exclude`.
-- Validate a FunScript compiler version range at startup, analogous to `gleam.toml`'s compiler
+- Validate a FunkScript compiler version range at startup, analogous to `gleam.toml`'s compiler
   requirement or `mix.exs`'s Elixir requirement.
 - Reload config when `funscript.config.fun` changes in the editor.
 
@@ -198,7 +198,7 @@ treat compiler warnings as first-class and make them actionable in CI.
 
 **Recommendation.**
 
-- Add `funscript check --json` with a stable schema:
+- Add `funkscript check --json` with a stable schema:
   `{ file, line, column, endLine, endColumn, severity, code, message, explanation, help }`.
 - Add `--sarif` for GitHub code scanning and other CI consumers.
 - Add `--warnings-as-errors` and `--max-warnings N`.
@@ -211,27 +211,27 @@ treat compiler warnings as first-class and make them actionable in CI.
 
 ### 7. No scaffolding
 
-`funscript new` and `funscript init` are missing. This is the biggest onboarding gap versus
+`funscript new` and `funkscript init` are missing. This is the biggest onboarding gap versus
 `mix new` and `gleam new`.
 
 **Recommendation.**
 
 - `funscript new <name>` with templates for an app, a library, and a CLI.
 - Generate a normal project: `package.json`, `tsconfig.json` (strict), `vite.config.ts` with the
-  FunScript plugin, `funscript.config.fun`, `src/main.fun`, `tests/main.test.fun`, `.gitignore`,
+  FunkScript plugin, `funscript.config.fun`, `src/main.fun`, `tests/main.test.fun`, `.gitignore`,
   README, and a CI workflow.
-- Include a passing test and a `main` that works with `funscript run`/`funscript dev`.
-- `funscript init` adds the same integration to an existing project without overwriting files;
+- Include a passing test and a `main` that works with `funkscript run`/`funscript dev`.
+- `funkscript init` adds the same integration to an existing project without overwriting files;
   require `--force` for replacements.
 
 ### 8. No first-class test story
 
-There is no `funscript test`, no `*.test.fun` discovery, and no doctests. Elixir's `mix test` and
+There is no `funkscript test`, no `*.test.fun` discovery, and no doctests. Elixir's `mix test` and
 `doctest`, and Gleam's `gleam test`, make testing part of the language workflow.
 
 **Recommendation.**
 
-- Add `funscript test` as a thin wrapper around Vitest using the same Vite plugin as the app.
+- Add `funkscript test` as a thin wrapper around Vitest using the same Vite plugin as the app.
 - Discover `**/*.test.fun` and `**/*.test.funx`.
 - Publish a `funscript/vitest` preset so projects can run Vitest directly.
 - Pass through Vitest flags: `--run`, `--watch`, `--coverage`, `--update`, filters.
@@ -241,7 +241,7 @@ There is no `funscript test`, no `*.test.fun` discovery, and no doctests. Elixir
 
 ### 9. `fmt` is not project-wide
 
-`funscript fmt examples` fails with `EISDIR`; there is no `--stdin` or `--diff`; and
+`funkscript fmt examples` fails with `EISDIR`; there is no `--stdin` or `--diff`; and
 `package.json`'s `fmt:check` hardcodes every file.
 
 **Recommendation.**
@@ -249,7 +249,7 @@ There is no `funscript test`, no `*.test.fun` discovery, and no doctests. Elixir
 - Accept files, directories, and globs.
 - Add `--check`, `--diff`, `--stdin`, and `--stdin-filepath`.
 - Exclude `node_modules`, `.git`, build output, and generated type views.
-- Replace the hardcoded `fmt:check` list with `funscript fmt --check src examples tests` (after
+- Replace the hardcoded `fmt:check` list with `funkscript fmt --check src examples tests` (after
   directory support).
 - Decide whether the formatter remains configurable. The design docs say "no config"; the current
   implementation supports `indentSize` and `lineWidth`. Either remove the config or document the
@@ -259,7 +259,7 @@ There is no `funscript test`, no `*.test.fun` discovery, and no doctests. Elixir
 
 **Recommendation.**
 
-- `funscript doctor` checks Node/package-manager versions, `type: module`, Effect/TypeScript
+- `funkscript doctor` checks Node/package-manager versions, `type: module`, Effect/TypeScript
   versions, tsconfig strictness and module resolution, Vite plugin registration, config validity,
   duplicate `.fun`/`.funx` stems, stale `.funscript/types`, and missing dependencies.
 - Support `--json` for automation and exit non-zero on errors.
@@ -268,7 +268,7 @@ There is no `funscript test`, no `*.test.fun` discovery, and no doctests. Elixir
 
 ### 11. `build`, `dev`, `preview`, and `add` are misaligned with the design docs
 
-The proposal says `funscript build` is a Vite production build, and `dev`/`preview` are Vite
+The proposal says `funkscript build` is a Vite production build, and `dev`/`preview` are Vite
 delegates. Today `build` is really "emit TypeScript."
 
 **Recommendation.**
@@ -329,13 +329,13 @@ Pipeline checks can take roughly a second per file because of the TypeScript con
 
 ### 15. Unify typechecking
 
-Consumer `country-rank2` uses `funscript tsc` because React Router type generation matters; other
-users use `funscript check`. These are two paths that can disagree.
+Consumer `country-rank2` uses `funkscript tsc` because React Router type generation matters; other
+users use `funkscript check`. These are two paths that can disagree.
 
 **Recommendation.**
 
-- Make `funscript check` use the generated type view when the project config requires it, or
-- Add `funscript tsc --watch` with continuous diagnostic mapping.
+- Make `funkscript check` use the generated type view when the project config requires it, or
+- Add `funkscript tsc --watch` with continuous diagnostic mapping.
 - Document clearly when to use `check` versus `tsc`, and make the LSP use the same engine.
 
 ### 16. Internal tooling
@@ -352,11 +352,11 @@ users use `funscript check`. These are two paths that can disagree.
 
 ## Practices to copy from Elixir and Gleam
 
-| Concern   | Elixir / Mix                          | Gleam                       | FunScript recommendation                      |
+| Concern   | Elixir / Mix                          | Gleam                       | FunkScript recommendation                     |
 | --------- | ------------------------------------- | --------------------------- | --------------------------------------------- |
 | Scaffold  | `mix new`                             | `gleam new`                 | `funscript new` and `init`                    |
 | Format    | `mix format --check-formatted`, stdin | project-wide `gleam format` | project-wide `fmt`, `--stdin`, `--diff`       |
-| Test      | `mix test`, `doctest`                 | `gleam test`                | `funscript test` plus doctests                |
+| Test      | `mix test`, `doctest`                 | `gleam test`                | `funkscript test` plus doctests               |
 | Typecheck | `mix compile --warnings-as-errors`    | compiler warnings           | `check --warnings-as-errors`, JSON/SARIF      |
 | Docs      | `mix docs` / ExDoc                    | `gleam docs build`          | `funscript docs` from `///`                   |
 | REPL      | `iex -S mix`                          | Gleam REPL                  | project-aware `repl` with `:doc` and `:type`  |
@@ -388,18 +388,18 @@ users use `funscript check`. These are two paths that can disagree.
 
 **Acceptance criteria.**
 
-- `funscript build src` emits `dist/**` preserving directory structure; no silent collisions;
+- `funkscript build src` emits `dist/**` preserving directory structure; no silent collisions;
   imports resolve.
-- `funscript run src/main.fun -- arg` works across local modules.
-- `funscript fmt --check .` works in CI.
-- `funscript check --json` emits valid JSON; `--warnings-as-errors` fails on warnings.
+- `funkscript run src/main.fun -- arg` works across local modules.
+- `funkscript fmt --check .` works in CI.
+- `funkscript check --json` emits valid JSON; `--warnings-as-errors` fails on warnings.
 - `funscript --version` matches `package.json`; `funscript help fmt` shows `fmt` help.
-- `funscript doctor` catches a missing Vite plugin or config mismatch.
+- `funkscript doctor` catches a missing Vite plugin or config mismatch.
 
 ### Next milestone (P1)
 
 7. `funscript new` and `init`.
-8. `funscript test` with `.fun` discovery and doctests.
+8. `funkscript test` with `.fun` discovery and doctests.
 9. `dev`, `preview`, `build`, and `add` aligned with the Vite-first design.
 10. Config unification and LSP/REPL/`tsc` parity.
 
@@ -418,7 +418,7 @@ users use `funscript check`. These are two paths that can disagree.
   lists three files explicitly and flattens them into `dist/`, which cannot represent its
   `src/cli` + `src/orchestrator` imports. This is a concrete case for graph-aware builds and
   preserved output paths.
-- `country-rank2` uses the Vite plugin and `funscript tsc` in a React Router app. It has a custom
+- `country-rank2` uses the Vite plugin and `funkscript tsc` in a React Router app. It has a custom
   `scripts/check-idiomatic-funscript.mjs` because it needs a fast, lexer-only idiomatic audit
   separate from full typechecking. This is a case for a standalone `funscript lint` with rule
   selection and `--json`.

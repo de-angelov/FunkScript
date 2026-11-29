@@ -21,7 +21,7 @@ language contract remains [Equality and comparisons in the syntax guide](syntax.
 4. **Type analysis** — [compiler validation](../src/compiler.ts) emits a marked
    intermediate form and asks TypeScript's checker whether each operand is
    definitely numeric. Unknown, `any`, and non-number operands are rejected
-   with a source diagnostic that points back to the FunScript operator. This
+   with a source diagnostic that points back to the FunkScript operator. This
    preserves explicit Effect `Order` calls for strings and domain values.
    [Compiler tests](../tests/compiler.test.ts) and
    [language rule contract tests](../tests/language-rules.test.ts) cover acceptance,
@@ -42,11 +42,13 @@ language contract remains [Equality and comparisons in the syntax guide](syntax.
 ## Language rule contract tests
 
 End-to-end contract tests for language rules across parsing, emission, formatting, and diagnostics are maintained in:
+
 - [tests/language-rules.test.ts](../tests/language-rules.test.ts) — covers numeric comparisons (`<`, `<=`, `>`, `>=`) and explicit effect returns (`=> returnValue`), asserting traceable accepted and rejected examples across each compilation and tooling stage.
 
 ## Explicit effect returns journey
 
 Explicit effect returns (`=> returnValue`) require every effect block to terminate with an explicit return arrow:
+
 1. **Parsing** — [the parser's effect block production](../src/parser/parser.ts) requires `=>` before the final return expression. Missing return arrows or non-final bare expressions throw parse errors.
 2. **AST** — [EffectBlockExpression](../src/ast/types.ts) stores block statements in `body` and the final return expression in `finalExpression`.
 3. **Emission** — [the emitter](../src/emitter/emitter.ts) wraps the block in `Effect.gen(function* () { ... })` and emits the final expression as a TypeScript `return` statement.
@@ -76,11 +78,11 @@ For new features, use the detailed [language feature checklist](language-feature
 
 - [ ] Preserve the syntax contract and explicit `Order` guidance.
 - [ ] Update lexer/token, parser/AST, compiler type validation, emission, and
-  formatter only where the behavior or representation actually changes.
+      formatter only where the behavior or representation actually changes.
 - [ ] Update focused tests for every changed stage, including source locations
-  for diagnostics when compiler validation changes.
+      for diagnostics when compiler validation changes.
 - [ ] Update canonical syntax and LSP hover metadata when their documented
-  behavior changes; regenerate references instead of editing generated files.
+      behavior changes; regenerate references instead of editing generated files.
 - [ ] Resolve guide links, run `npm run docs:check`, and run `git diff --check`.
 
 Focused checks for language rules:
@@ -96,7 +98,7 @@ git diff --check
 
 `PARSED_DOC_EXAMPLES` in [the hover catalogue](../src/lsp/docs.ts) names complete
 examples that the reference generator publishes and the documentation tests parse
-with the current lexer and parser. To add one, write a complete FunScript program
+with the current lexer and parser. To add one, write a complete FunkScript program
 in the catalogue and add its name to that list. Run `npm run docs:generate` and
 `npm run docs:check`, then run `npx vitest run tests/reference-docs.test.ts`.
 A parser failure means the example or language changed and requires review.

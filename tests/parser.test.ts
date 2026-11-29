@@ -49,7 +49,7 @@ function parse(source: string, filename = "test.fun"): Program {
   return parser.parse();
 }
 
-describe("FunScript Parser", () => {
+describe("FunkScript Parser", () => {
   describe("Import & Export Declarations", () => {
     it("parses standard and aliased imports", () => {
       const ast = parse(
@@ -429,7 +429,7 @@ service PaymentGateway "custom/payment/gateway"
   describe("Retired 'extern' Keyword", () => {
     it("rejects 'extern' with an actionable migration error", () => {
       expect(() => parse(`extern "stripe" service StripeClient`)).toThrow(
-        /FunScript has retired 'extern service'/,
+        /FunkScript has retired 'extern service'/,
       );
     });
   });
@@ -1096,10 +1096,10 @@ increment = (value) =>
 
     it("rejects optional '?' syntax in variant and error fields", () => {
       expect(() => parse(`schema Opt = | Some(val?: Number)`)).toThrowError(
-        /Optional '\?' variant field syntax is disabled in FunScript/,
+        /Optional '\?' variant field syntax is disabled in FunkScript/,
       );
       expect(() => parse(`error Bad(code?: Number)`)).toThrowError(
-        /Optional '\?' error field syntax is disabled in FunScript/,
+        /Optional '\?' error field syntax is disabled in FunkScript/,
       );
     });
 

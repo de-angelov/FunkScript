@@ -15,7 +15,7 @@ import {
 const execFileAsync = promisify(execFile);
 const CLI_PATH = path.resolve("./dist/cli/index.js");
 
-describe("In-Memory Type-Checking (funscript check via TypeScript API)", () => {
+describe("In-Memory Type-Checking (funkscript check via TypeScript API)", () => {
   let tmpDir: string;
 
   beforeAll(async () => {
@@ -46,7 +46,7 @@ export result: Effect<Number> = effect {
       expect(result.diagnostics).toHaveLength(0);
     });
 
-    it("passes cleanly on valid FunScript code with no diagnostics", async () => {
+    it("passes cleanly on valid FunkScript code with no diagnostics", async () => {
       const code = `
 export name: String = "Ada"
 export age: Number = 36
@@ -168,7 +168,7 @@ run = () =>
 
     it("detects variable type mismatch and maps back to original line and column", async () => {
       const code = `
-export title: String = "FunScript"
+export title: String = "FunkScript"
 export count: Number = "not-a-number"
 `.trim();
 
@@ -295,7 +295,7 @@ export eff: Effect<Number, Never, Never> = Effect.succeed("string-value")
       expect(err!.line).toBe(1);
     });
 
-    it("handles FunScript syntax errors gracefully as diagnostics with code frames", async () => {
+    it("handles FunkScript syntax errors gracefully as diagnostics with code frames", async () => {
       const code = `
 x = (
 `.trim();
@@ -469,8 +469,8 @@ export Button = (props: Props) =>
     });
   });
 
-  describe("CLI integration (funscript check)", () => {
-    it("maps a generic constraint violation to its FunScript call", async () => {
+  describe("CLI integration (funkscript check)", () => {
+    it("maps a generic constraint violation to its FunkScript call", async () => {
       const testFile = path.join(tmpDir, "cli-generic.fun");
       await fs.writeFile(
         testFile,
@@ -492,7 +492,7 @@ export Button = (props: Props) =>
       expect(output).toContain('connect(() => "bad")');
     });
 
-    it("exits with 0 and prints success message for a valid FunScript file", async () => {
+    it("exits with 0 and prints success message for a valid FunkScript file", async () => {
       const testFile = path.join(tmpDir, "cli-valid.fun");
       await fs.writeFile(
         testFile,
@@ -1450,7 +1450,7 @@ export addItem = (arr: Array<Number>, item: Number) =>
       expect(mutDiag).toBeDefined();
       expect(mutDiag?.diagnosticCode).toBe("FS_INPLACE_MUTATION");
       expect(mutDiag?.message).toContain(
-        "In-place mutation '.push()' is quarantined in FunScript",
+        "In-place mutation '.push()' is quarantined in FunkScript",
       );
       expect(mutDiag?.suggestedAction).toContain("mut (draft) =>");
 
@@ -2055,14 +2055,14 @@ export runExplicit = (): JSOptional<String> =>
       expect(goodRes.errorCount).toBe(0);
     });
 
-    it("rejects raw null and undefined literals in FunScript expressions while allowing ts escapes", async () => {
+    it("rejects raw null and undefined literals in FunkScript expressions while allowing ts escapes", async () => {
       const nullRes = await Effect.runPromise(
         typeCheckSource("export x = null", "src/null-lit.fun"),
       );
       expect(nullRes.success).toBe(false);
       expect(
         nullRes.diagnostics.some((d) =>
-          d.message.includes("FunScript has no 'null'"),
+          d.message.includes("FunkScript has no 'null'"),
         ),
       ).toBe(true);
 
@@ -2072,7 +2072,7 @@ export runExplicit = (): JSOptional<String> =>
       expect(undefRes.success).toBe(false);
       expect(
         undefRes.diagnostics.some((d) =>
-          d.message.includes("FunScript has no 'undefined'"),
+          d.message.includes("FunkScript has no 'undefined'"),
         ),
       ).toBe(true);
 

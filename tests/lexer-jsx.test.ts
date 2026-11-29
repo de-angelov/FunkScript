@@ -43,7 +43,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
     });
 
     it("tokenizes an element with text content and closing tag", () => {
-      const code = `<div>Hello, FunScript!</div>`;
+      const code = `<div>Hello, FunkScript!</div>`;
       const lexer = new Lexer(code, "test.funx");
       const tokens = lexer.tokenize();
 
@@ -60,7 +60,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
       expect(tokens[0].value).toBe("<");
       expect(tokens[1].value).toBe("div");
       expect(tokens[2].value).toBe(">");
-      expect(tokens[3].value).toBe("Hello, FunScript!");
+      expect(tokens[3].value).toBe("Hello, FunkScript!");
       expect(tokens[4].value).toBe("</");
       expect(tokens[5].value).toBe("div");
       expect(tokens[6].value).toBe(">");
@@ -235,7 +235,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
     });
   });
 
-  describe("Embedded FunScript Expressions within JSX Children", () => {
+  describe("Embedded FunkScript Expressions within JSX Children", () => {
     it("tokenizes expression container in child position", () => {
       const code = `<div>{count}</div>`;
       const lexer = new Lexer(code, "test.funx");
@@ -312,7 +312,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
       expect(tokens[5].value).toBe("|>");
     });
 
-    it("tokenizes JSX nested inside embedded FunScript expression", () => {
+    it("tokenizes JSX nested inside embedded FunkScript expression", () => {
       const code = `<div>{ifTrue and <span>Active</span>}</div>`;
       const lexer = new Lexer(code, "test.funx");
       const tokens = lexer.tokenize();
@@ -341,7 +341,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
     });
   });
 
-  describe("Disambiguation between JSX and FunScript Operators", () => {
+  describe("Disambiguation between JSX and FunkScript Operators", () => {
     it("distinguishes comparison operators (< and >) from JSX tags", () => {
       const code = `isSmall = count < 10\nisLarge = count > 100\nview = <div />`;
       const lexer = new Lexer(code, "test.funx");

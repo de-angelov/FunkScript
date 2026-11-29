@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * FunScript compilation benchmark runner.
+ * FunkScript compilation benchmark runner.
  *
  * Measures compilation performance of small files and pipelines using
  * the public compileString entry point.
@@ -49,17 +49,27 @@ function parseArgs(args) {
 
 function calculateStats(timings) {
   if (timings.length === 0) {
-    return { count: 0, median: 0, min: 0, max: 0, spread: 0, mean: 0, stddev: 0 };
+    return {
+      count: 0,
+      median: 0,
+      min: 0,
+      max: 0,
+      spread: 0,
+      mean: 0,
+      stddev: 0,
+    };
   }
   const sorted = [...timings].sort((a, b) => a - b);
   const min = sorted[0];
   const max = sorted[sorted.length - 1];
   const spread = max - min;
   const mid = Math.floor(sorted.length / 2);
-  const median = sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+  const median =
+    sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
   const sum = sorted.reduce((acc, v) => acc + v, 0);
   const mean = sum / sorted.length;
-  const variance = sorted.reduce((acc, v) => acc + (v - mean) ** 2, 0) / sorted.length;
+  const variance =
+    sorted.reduce((acc, v) => acc + (v - mean) ** 2, 0) / sorted.length;
   const stddev = Math.sqrt(variance);
 
   return {
@@ -97,7 +107,8 @@ function runBenchmarkCase({ id, name, filePath, warmups, iterations }) {
     id,
     name,
     file: filePath,
-    contextConstruction: "included (TypeScriptCompilationContext created per compileString call)",
+    contextConstruction:
+      "included (TypeScriptCompilationContext created per compileString call)",
     warmups,
     iterations,
     timings: timings.map((t) => Number(t.toFixed(2))),
@@ -116,8 +127,8 @@ function getEnvironmentContext() {
     arch: process.arch,
     cpuModel: cpus[0]?.model || "Unknown",
     cpuCores: cpus.length,
-    totalMemoryGb: Number((os.totalmem() / (1024 ** 3)).toFixed(2)),
-    freeMemoryGb: Number((os.freemem() / (1024 ** 3)).toFixed(2)),
+    totalMemoryGb: Number((os.totalmem() / 1024 ** 3).toFixed(2)),
+    freeMemoryGb: Number((os.freemem() / 1024 ** 3).toFixed(2)),
   };
 }
 
@@ -125,7 +136,7 @@ function main() {
   const options = parseArgs(process.argv.slice(2));
 
   if (options.help) {
-    console.log(`FunScript Compilation Benchmark Runner
+    console.log(`FunkScript Compilation Benchmark Runner
 
 Usage:
   node scripts/benchmark-compile.mjs [options]
@@ -162,16 +173,32 @@ Options:
   const env = getEnvironmentContext();
 
   if (!options.json) {
-    console.log("===============================================================");
-    console.log("            FunScript Compilation Benchmark Baseline           ");
-    console.log("===============================================================");
+    console.log(
+      "===============================================================",
+    );
+    console.log(
+      "            FunkScript Compilation Benchmark Baseline           ",
+    );
+    console.log(
+      "===============================================================",
+    );
     console.log(`Node.js:      ${env.nodeVersion} (V8 ${env.v8Version})`);
-    console.log(`System:       ${env.osType} ${env.osRelease} (${env.platform} ${env.arch})`);
+    console.log(
+      `System:       ${env.osType} ${env.osRelease} (${env.platform} ${env.arch})`,
+    );
     console.log(`CPU:          ${env.cpuModel} (${env.cpuCores} cores)`);
-    console.log(`Memory:       ${env.totalMemoryGb} GB total (${env.freeMemoryGb} GB free)`);
-    console.log(`Config:       ${options.warmups} warmups, ${options.iterations} measured iterations per case`);
-    console.log(`Context:      Included in each measurement (TypeScriptCompilationContext)`);
-    console.log("---------------------------------------------------------------");
+    console.log(
+      `Memory:       ${env.totalMemoryGb} GB total (${env.freeMemoryGb} GB free)`,
+    );
+    console.log(
+      `Config:       ${options.warmups} warmups, ${options.iterations} measured iterations per case`,
+    );
+    console.log(
+      `Context:      Included in each measurement (TypeScriptCompilationContext)`,
+    );
+    console.log(
+      "---------------------------------------------------------------",
+    );
   }
 
   const results = [];
@@ -194,10 +221,16 @@ Options:
     if (!options.json) {
       console.log(`  File:    ${result.file}`);
       console.log(`  Context: ${result.contextConstruction}`);
-      console.log(`  Runs:    [${result.timings.map((t) => `${t.toFixed(1)}ms`).join(", ")}]`);
+      console.log(
+        `  Runs:    [${result.timings.map((t) => `${t.toFixed(1)}ms`).join(", ")}]`,
+      );
       console.log(`  Median:  ${result.stats.median.toFixed(2)} ms`);
-      console.log(`  Spread:  ${result.stats.spread.toFixed(2)} ms (min: ${result.stats.min.toFixed(2)} ms, max: ${result.stats.max.toFixed(2)} ms)`);
-      console.log(`  Mean:    ${result.stats.mean.toFixed(2)} ms (stddev: ${result.stats.stddev.toFixed(2)} ms)`);
+      console.log(
+        `  Spread:  ${result.stats.spread.toFixed(2)} ms (min: ${result.stats.min.toFixed(2)} ms, max: ${result.stats.max.toFixed(2)} ms)`,
+      );
+      console.log(
+        `  Mean:    ${result.stats.mean.toFixed(2)} ms (stddev: ${result.stats.stddev.toFixed(2)} ms)`,
+      );
       console.log("");
     }
   }
@@ -215,7 +248,9 @@ Options:
     };
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log("===============================================================");
+    console.log(
+      "===============================================================",
+    );
     console.log("Benchmark complete.");
   }
 }

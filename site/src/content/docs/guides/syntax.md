@@ -1,16 +1,16 @@
 ---
 title: Syntax
-description: A concise tour of canonical FunScript syntax — bindings, functions, pipelines, match, schemas, effects, and services.
+description: A concise tour of canonical FunkScript syntax — bindings, functions, pipelines, match, schemas, effects, and services.
 ---
 
-FunScript is a small, Effect-first language that compiles to TypeScript targeting Effect,
+FunkScript is a small, Effect-first language that compiles to TypeScript targeting Effect,
 ts-pattern, and Mutative. It offers **one notation per job** and rejects the JavaScript
 habits that duplicate or undermine it.
 
 > If a construct needs a paragraph of explanation to avoid a silent mistake, change the
 > construct.
 
-This page is a summary of syntax accepted by the current FunScript compiler (0.2.3).
+This page is a summary of syntax accepted by the current FunkScript compiler (0.2.3).
 Planned constructs are labeled in the full reference at `docs/syntax.md` in the repository,
 and the [compatibility guide](/guides/compatibility/) covers accepted legacy forms and
 migration.

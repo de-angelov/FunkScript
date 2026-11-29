@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * FunScript Comprehensive Compiler and LSP Performance Benchmark Runner
+ * FunkScript Comprehensive Compiler and LSP Performance Benchmark Runner
  *
  * Measures:
  * 1. Single file compilation (small.fun): cold and warm
@@ -777,7 +777,7 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
 
   if (options.help) {
-    console.log(`FunScript Compiler & LSP Benchmark Runner
+    console.log(`FunkScript Compiler & LSP Benchmark Runner
 
 Usage:
   node scripts/benchmark.mjs [options]
@@ -799,7 +799,7 @@ Options:
       "================================================================================",
     );
     console.log(
-      "             FunScript Compiler & LSP Performance Benchmarks                   ",
+      "             FunkScript Compiler & LSP Performance Benchmarks                   ",
     );
     console.log(
       "================================================================================",

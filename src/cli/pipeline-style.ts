@@ -14,7 +14,7 @@ export const pipelineStyleCommand = (args: string[]) =>
     if ((style !== "bare" && style !== "qualified") || !targets.length) {
       process.exitCode = 1;
       return yield* Console.error(
-        "Usage: funscript pipeline-style <bare|qualified> <file or directory...>",
+        "Usage: funkscript pipeline-style <bare|qualified> <file or directory...>",
       );
     }
     for (const target of targets) {

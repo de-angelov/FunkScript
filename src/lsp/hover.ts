@@ -160,7 +160,7 @@ function symbolHoverFromResult(
     let docs = ts.displayPartsToString(
       documented.getDocumentationComment(checked.checker),
     );
-    // FunScript comments are not emitted into TypeScript; recover a doc block
+    // FunkScript comments are not emitted into TypeScript; recover a doc block
     // only when this name has one unambiguous top-level declaration.
     const declarations = result.ast.body.flatMap((entry) => {
       const decl =
@@ -446,7 +446,7 @@ function findHoverInTokens(
     return {
       contents: {
         kind: MarkupKind.Markdown,
-        value: `**Disallowed in FunScript**: ${BANNED_KEYWORDS[token.value]}`,
+        value: `**Disallowed in FunkScript**: ${BANNED_KEYWORDS[token.value]}`,
       },
       range: spanToRange(token.span),
     };
@@ -539,7 +539,7 @@ function findHoverInLineText(
           return {
             contents: {
               kind: MarkupKind.Markdown,
-              value: `**Disallowed in FunScript**: ${BANNED_SYMBOLS[op]}`,
+              value: `**Disallowed in FunkScript**: ${BANNED_SYMBOLS[op]}`,
             },
             range: {
               start: { line: lineIndex, character: idx },
@@ -629,7 +629,7 @@ function findHoverInLineText(
       return {
         contents: {
           kind: MarkupKind.Markdown,
-          value: `**Disallowed in FunScript**: ${BANNED_KEYWORDS[word]}`,
+          value: `**Disallowed in FunkScript**: ${BANNED_KEYWORDS[word]}`,
         },
         range: {
           start: { line: lineIndex, character: start },

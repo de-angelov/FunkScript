@@ -8,7 +8,7 @@ import {
 } from "../src/lsp/docs.js";
 
 describe("LSP Keyword & Built-in Documentation Catalog", () => {
-  describe("Core Required FunScript Keywords", () => {
+  describe("Core Required FunkScript Keywords", () => {
     const requiredKeywords = [
       "service",
       "record",

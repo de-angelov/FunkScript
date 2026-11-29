@@ -65,7 +65,7 @@ export const docCommand = (args: string[]) =>
     if (files.length === 0) {
       process.exitCode = 1;
       return yield* Console.error(
-        "error: No FunScript source files (.fun, .funx) found.",
+        "error: No FunkScript source files (.fun, .funx) found.",
       );
     }
 

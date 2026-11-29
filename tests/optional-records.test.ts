@@ -93,7 +93,7 @@ describe("Option and defaulted fields in records (JS/TS optional interop)", () =
     );
   });
 
-  it("rejects '?' optional field syntax in FunScript records", async () => {
+  it("rejects '?' optional field syntax in FunkScript records", async () => {
     await expectCompileError(
       "export read = (props: { label?: String }) => props.label",
       /Optional '\?' field syntax is disabled/,

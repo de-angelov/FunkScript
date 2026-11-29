@@ -271,8 +271,8 @@ describe("generated reference documentation", () => {
       for (const cmd of CLI_COMMANDS) {
         expect(
           cliContent,
-          `docs/reference/cli.md must document command 'funscript ${cmd.name}'`,
-        ).toContain(`### \`funscript ${cmd.name}\``);
+          `docs/reference/cli.md must document command 'funkscript ${cmd.name}'`,
+        ).toContain(`### \`funkscript ${cmd.name}\``);
       }
     });
   });

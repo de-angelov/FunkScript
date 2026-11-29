@@ -1,11 +1,11 @@
-# FunScript Dogfooding Report: Applications, Edge Cases & Ergonomics
+# FunkScript Dogfooding Report: Applications, Edge Cases & Ergonomics
 
 > Historical report: the findings describe the compiler at the time of the
 > exercise. See the current syntax reference for return and comparison rules.
 
 ## 1. Executive Summary
 
-This dogfooding exercise stress-tested FunScript across realistic, non-trivial applications spanning backend API consumption, CLI state management with copy-on-write drafts, and reactive UI component authoring in `.funx`.
+This dogfooding exercise stress-tested FunkScript across realistic, non-trivial applications spanning backend API consumption, CLI state management with copy-on-write drafts, and reactive UI component authoring in `.funx`.
 
 Three complete applications were built and verified:
 
@@ -117,7 +117,7 @@ In addition to building and executing these applications, extensive stress testi
   ```
 - **Emitted Code**: `Equal.equals(p1, p2)`.
 - **Runtime Value**: `false`.
-- **Root Cause**: FunScript record schemas emit plain JavaScript object literals `{ x: 1, y: 2 }`. Effect's `Equal.equals` only performs deep structural equality on objects implementing the `Equal.Equal` interface (symbols `Equal.symbol` and `Hash.symbol`, e.g. `Data.struct` or `Data.TaggedEnum`). Plain objects fall back to reference equality (`===`).
+- **Root Cause**: FunkScript record schemas emit plain JavaScript object literals `{ x: 1, y: 2 }`. Effect's `Equal.equals` only performs deep structural equality on objects implementing the `Equal.Equal` interface (symbols `Equal.symbol` and `Hash.symbol`, e.g. `Data.struct` or `Data.TaggedEnum`). Plain objects fall back to reference equality (`===`).
 - **Contrast**: `s1 = Active(1); s2 = Active(1); s1 #= s2` correctly returns `true` because `Data.TaggedEnum` implements `Equal.Equal`.
 - **Recommendation**: When emitting RecordSchema instances or constructors, wrap record creation in `Data.struct(...)` so `Equal.equals` performs recursive structural comparison as intended by TECH.md.
 
@@ -125,7 +125,7 @@ In addition to building and executing these applications, extensive stress testi
 
 ### Historical Finding 5: `export error` Constructor Requires a Raw TypeScript Workaround (Resolved)
 
-This was a valid limitation when this finding was recorded. The compiler now emits a callable companion for each `error` declaration, so native FunScript code can construct tagged errors directly. For fields, pass a record with the declared field names:
+This was a valid limitation when this finding was recorded. The compiler now emits a callable companion for each `error` declaration, so native FunkScript code can construct tagged errors directly. For fields, pass a record with the declared field names:
 
 ```funscript
 export error NotFound(id: String)
@@ -138,7 +138,7 @@ The compiler regression in `tests/compiler.test.ts` verifies that the generated 
 
 Historical details:
 
-- **Symptom**: The generated `Schema.TaggedError` class required `new` and a named-fields object, while FunScript had no `new` keyword.
+- **Symptom**: The generated `Schema.TaggedError` class required `new` and a named-fields object, while FunkScript had no `new` keyword.
 - **Minimal Repro**:
   ```funscript
   export error NotFound(id: Number)
@@ -149,7 +149,7 @@ Historical details:
 
 ---
 
-### Edge Case 6: Duplicate Header Imports in `funscript check` (TS2300)
+### Edge Case 6: Duplicate Header Imports in `funkscript check` (TS2300)
 
 - **Symptom**: When a user imports symbols from `"effect"` (e.g. `import { Effect, Console } from "effect"`), and the compiler auto-injects imports (e.g. `import { Context, Data, Effect, Schema, pipe } from "effect";`), TypeScript reports `error TS2300: Duplicate identifier 'Effect'`.
 - **Minimal Repro**:
@@ -211,8 +211,8 @@ Historical details:
 
 - **Unified `=>` Arrow**: Having `=>` across return types, lambda bodies, match arms, and explicit returns aligns smoothly with TypeScript muscle memory.
 - **Pipeline-First Composition (`|>`)**: Pipelining operations (`items |> map(handler) |> filter(handler) |> join("\n")`) with auto-namespace resolution is significantly cleaner and more readable than method chaining or nested calls.
-- **Tagged Unions & Exhaustive Matching**: FunScript's `schema Enum = Variant1 | Variant2(...)` coupled with `ts-pattern` emission provides seamless sum types and exhaustive match guarantees.
-- **Direct `.funx` JSX Integration**: Authoring components directly with native HTML/JSX elements while leveraging FunScript expressions, conditional rendering, and pattern matching inside JSX feels like a massive productivity boost for UI developers.
+- **Tagged Unions & Exhaustive Matching**: FunkScript's `schema Enum = Variant1 | Variant2(...)` coupled with `ts-pattern` emission provides seamless sum types and exhaustive match guarantees.
+- **Direct `.funx` JSX Integration**: Authoring components directly with native HTML/JSX elements while leveraging FunkScript expressions, conditional rendering, and pattern matching inside JSX feels like a massive productivity boost for UI developers.
 - **`ts` Escape Hatch**: The inline and block `ts` escape hatches provide an indispensable pragmatic bridge when calling unmodeled npm libraries, adding global JSX declarations, or bridging type definitions without waiting for compiler grammar changes.
 
 ### 4.2 What Causes Friction
@@ -220,7 +220,7 @@ Historical details:
 - **Absence of Binary `<` and `>`**: Having to write `Number.greaterThan(50)` or `n |> lessThanOrEqualTo(0)` for simple arithmetic comparisons is surprising and cumbersome.
 - **Lack of Dot-Path Assignment in `mut`**: Mutative's primary value proposition is drafting with standard JavaScript mutation syntax (`draft.items[i].done = true`). Having to fall back to `draft.splice` inside `mut` diminishes ergonomics.
 - **Manual Error Constructors**: Because `export error` requires `new` in TypeScript, developers cannot simply write `Effect.fail(MyError(code, msg))` without a `ts` bridge.
-- **Header Import Conflicts in `funscript check`**: Having to carefully avoid importing `Effect` or `Schema` if the emitter also emits them creates unnecessary cognitive load.
+- **Header Import Conflicts in `funkscript check`**: Having to carefully avoid importing `Effect` or `Schema` if the emitter also emits them creates unnecessary cognitive load.
 
 ---
 

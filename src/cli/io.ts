@@ -142,7 +142,7 @@ export const checkNoTsPaths = (
       if (!quiet)
         for (const file of rejected)
           yield* Console.error(
-            `${file}: error: JavaScript, TypeScript and AssemblyScript source files are disabled by ${effectOnly ? "project policy" : "--no-ts"}; write this code in FunScript`,
+            `${file}: error: JavaScript, TypeScript and AssemblyScript source files are disabled by ${effectOnly ? "project policy" : "--no-ts"}; write this code in FunkScript`,
           );
       return false;
     }

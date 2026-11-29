@@ -22,7 +22,7 @@ export const CHECKS = [
     args: ["run", "docs:check"],
   },
   {
-    name: "FunScript CLI Formatting Check",
+    name: "FunkScript CLI Formatting Check",
     cmd: "npm",
     args: ["run", "fmt:check"],
   },
@@ -37,7 +37,7 @@ export const CHECKS = [
     args: ["run", "lint"],
   },
   {
-    name: "Idiomatic FunScript Check",
+    name: "Idiomatic FunkScript Check",
     cmd: "npm",
     args: ["run", "check:idiomatic"],
   },

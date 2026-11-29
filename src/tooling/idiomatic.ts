@@ -74,7 +74,7 @@ function checkTsBlockCode(
         column,
         kind: "import-inside-ts-block",
         message:
-          "Import declaration inside 'ts { }' block is forbidden. Use native FunScript imports at module scope.",
+          "Import declaration inside 'ts { }' block is forbidden. Use native FunkScript imports at module scope.",
         snippet,
       });
       continue;
@@ -87,7 +87,7 @@ function checkTsBlockCode(
         line,
         column,
         kind: "non-ambient-function-declaration",
-        message: `Top-level function declaration '${name}' inside 'ts { }' block is forbidden. Replace with native FunScript functions.`,
+        message: `Top-level function declaration '${name}' inside 'ts { }' block is forbidden. Replace with native FunkScript functions.`,
         snippet,
       });
       continue;
@@ -112,7 +112,7 @@ function checkTsBlockCode(
             line,
             column,
             kind: "non-ambient-function-definition",
-            message: `Function definition '${name}' inside 'ts { }' block is forbidden. Replace with native FunScript functions.`,
+            message: `Function definition '${name}' inside 'ts { }' block is forbidden. Replace with native FunkScript functions.`,
             snippet,
           });
         } else {
@@ -121,7 +121,7 @@ function checkTsBlockCode(
             line,
             column,
             kind: "non-ambient-variable-declaration",
-            message: `Variable declaration '${name}' inside 'ts { }' block is forbidden. Use 'declare' for ambient values or define natively in FunScript.`,
+            message: `Variable declaration '${name}' inside 'ts { }' block is forbidden. Use 'declare' for ambient values or define natively in FunkScript.`,
             snippet,
           });
         }
@@ -164,7 +164,7 @@ function traverseAst(
 }
 
 /**
- * Audits a single FunScript source string for unjustified / non-ambient 'ts { ... }' blocks.
+ * Audits a single FunkScript source string for unjustified / non-ambient 'ts { ... }' blocks.
  */
 export function auditIdiomaticFunScript(
   source: string,

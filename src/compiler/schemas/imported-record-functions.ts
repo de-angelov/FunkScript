@@ -16,7 +16,7 @@ import { Parser } from "../../parser/parser.js";
 import { isRecordContract, recordContractType } from "../record-contracts.js";
 import { resolveFunModule, sourceFileExists } from "../modules/resolution.js";
 
-/** Resolve only unambiguous FunScript functions; unknown targets remain restricted. */
+/** Resolve only unambiguous FunkScript functions; unknown targets remain restricted. */
 export function resolveImportedRecordFunctions(
   ast: Program,
   filename: string,

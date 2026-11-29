@@ -498,7 +498,7 @@ export function parseRecordSchema(ctx: DeclarationParserContext): RecordSchema {
     const fieldName: Identifier = ctx.parseRecordKeyIdentifier();
     if (ctx.match(TokenType.QUESTION)) {
       throw new ParseError(
-        "Optional '?' schema field syntax is disabled in FunScript; use 'Option<T>' or a default value '= default'",
+        "Optional '?' schema field syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
         ctx.previous().span,
       );
     }
@@ -597,7 +597,7 @@ export function parseTaggedUnionSchema(
           const fName = ctx.parseIdentifier();
           if (ctx.match(TokenType.QUESTION)) {
             throw new ParseError(
-              "Optional '?' variant field syntax is disabled in FunScript; use 'Option<T>'",
+              "Optional '?' variant field syntax is disabled in FunkScript; use 'Option<T>'",
               ctx.previous().span,
             );
           }
@@ -652,7 +652,7 @@ export function parseErrorDeclaration(
         const fName = ctx.parseIdentifier();
         if (ctx.match(TokenType.QUESTION)) {
           throw new ParseError(
-            "Optional '?' error field syntax is disabled in FunScript; use 'Option<T>'",
+            "Optional '?' error field syntax is disabled in FunkScript; use 'Option<T>'",
             ctx.previous().span,
           );
         }

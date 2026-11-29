@@ -12,12 +12,7 @@ function createParser(source: string, filename = "test.fun"): Parser {
 describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
   describe("Top-Level Statement Synchronization", () => {
     it("collects multiple syntax errors across top-level declarations in a single run", () => {
-      const source = [
-        "a = 1 +",
-        "b = 20",
-        "c = * 3",
-        "d = 40",
-      ].join("\n");
+      const source = ["a = 1 +", "b = 20", "c = * 3", "d = 40"].join("\n");
 
       const parser = createParser(source);
       const ast = parser.parse(false);
@@ -49,7 +44,9 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics.length).toBe(2);
-      expect(parser.diagnostics[0].message).toContain("Expected '=' after schema name");
+      expect(parser.diagnostics[0].message).toContain(
+        "Expected '=' after schema name",
+      );
       expect(parser.diagnostics[0].span.start.line).toBe(1);
 
       expect(parser.diagnostics[1].span.start.line).toBe(3);
@@ -61,10 +58,7 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
     });
 
     it("reports diagnostics with accurate line and column spans", () => {
-      const source = [
-        "x = 10 +",
-        "y = 20 +",
-      ].join("\n");
+      const source = ["x = 10 +", "y = 20 +"].join("\n");
 
       const parser = createParser(source);
       parser.parse(false);
@@ -106,11 +100,7 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
 
   describe("throwOnError Behavior", () => {
     it("throws the first ParseError when throwOnError is true (default), while retaining all diagnostics", () => {
-      const source = [
-        "err1 = 1 +",
-        "err2 = 2 +",
-        "valid = 3",
-      ].join("\n");
+      const source = ["err1 = 1 +", "err2 = 2 +", "valid = 3"].join("\n");
 
       const parser = createParser(source);
       let caughtError: any = null;
@@ -129,10 +119,7 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
     });
 
     it("does not throw when throwOnError is explicitly false", () => {
-      const source = [
-        "bad1 = 1 +",
-        "bad2 = 2 +",
-      ].join("\n");
+      const source = ["bad1 = 1 +", "bad2 = 2 +"].join("\n");
 
       const parser = createParser(source);
       let ast: Program | null = null;
@@ -146,9 +133,9 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
   });
 
   describe("Valid Programs", () => {
-    it("produces zero diagnostics and complete AST for valid FunScript code", () => {
+    it("produces zero diagnostics and complete AST for valid FunkScript code", () => {
       const source = [
-        "name = \"FunScript\"",
+        'name = "FunkScript"',
         "add = (a: Int, b: Int) => a + b",
         "total = add(10, 20)",
       ].join("\n");

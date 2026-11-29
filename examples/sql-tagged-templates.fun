@@ -1,4 +1,4 @@
-// Effect SQL with FunScript tagged templates -- no raw TypeScript bridge needed.
+// Effect SQL with FunkScript tagged templates -- no raw TypeScript bridge needed.
 // `sql` is a tagged template: interpolations become safe SQL parameters.
 // Rows come back as `ReadonlyArray<unknown>`; decode them with an Effect Schema.
 // This example uses SQLite in memory; swap SqliteClient for @effect/sql-pg's

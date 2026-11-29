@@ -415,7 +415,7 @@ export class Parser {
   ): Parameter {
     if (this.match(TokenType.QUESTION)) {
       throw new ParseError(
-        "Optional '?' parameter syntax is disabled in FunScript; use 'Option<T>' or a default value '= default'",
+        "Optional '?' parameter syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
         this.previous().span,
       );
     }
@@ -931,7 +931,7 @@ export class Parser {
       }
       if (this.match(TokenType.DOT)) {
         throw new ParseError(
-          "FunScript has no 'js.try'; use 'js <expr>' (or '<- js <expr>') directly.",
+          "FunkScript has no 'js.try'; use 'js <expr>' (or '<- js <expr>') directly.",
           this.previous().span,
         );
       }

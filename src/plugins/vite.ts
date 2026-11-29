@@ -31,7 +31,7 @@ export interface ServerBoundaryOptions {
 }
 
 export interface FunscriptPluginOptions {
-  /** Reject raw TypeScript escapes in compiled FunScript modules. */
+  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
   noTs?: boolean;
   noGlobalThis?: boolean;
   barePipelines?: boolean;
@@ -74,7 +74,7 @@ function matchesAnyPattern(
 }
 
 /**
- * Vite & Vitest plugin for FunScript and FunX (.fun, .funx) compilation.
+ * Vite & Vitest plugin for FunkScript and FunX (.fun, .funx) compilation.
  */
 export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
   const filter = createFilter(
@@ -152,7 +152,7 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
             );
             if (!isAllowedImporter) {
               throw new Error(
-                `[vite-plugin-funscript] Server module '${source}' cannot be imported into client module '${importer}'. FunScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptPlugin().`,
+                `[vite-plugin-funscript] Server module '${source}' cannot be imported into client module '${importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptPlugin().`,
               );
             }
           }
@@ -189,7 +189,7 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
         pending = pending.then(work).catch((error: unknown) => {
           const message =
             error instanceof Error ? error.message : String(error);
-          server.config.logger.error(`FunScript type view: ${message}`);
+          server.config.logger.error(`FunkScript type view: ${message}`);
         });
       };
       const update = (file: string) => {

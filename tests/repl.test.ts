@@ -13,7 +13,7 @@ import {
   isRecoverable,
 } from "../src/cli/repl.js";
 
-describe("FunScript Interactive REPL (TASK-020)", () => {
+describe("FunkScript Interactive REPL (TASK-020)", () => {
   describe("compileReplCode & Expression Wrapping", () => {
     it("compiles simple expressions by wrapping in repl binding", async () => {
       const res = await compileReplCode("1 + 2");
@@ -29,7 +29,9 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
     });
 
     it("compiles functions as declarations", async () => {
-      const res = await compileReplCode("add = (a: Number, b: Number) => a + b");
+      const res = await compileReplCode(
+        "add = (a: Number, b: Number) => a + b",
+      );
       expect(res.isExpression).toBe(false);
       expect(res.jsCode).toContain("var add =");
     });
@@ -57,8 +59,8 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
 
     it("evaluates string literals and operations", async () => {
       const ctx = createTestContext();
-      const val = await evaluateReplLine('"Fun" + "Script"', ctx);
-      expect(val).toBe("FunScript");
+      const val = await evaluateReplLine('"Funk" + "Script"', ctx);
+      expect(val).toBe("FunkScript");
     });
 
     it("evaluates array literals", async () => {
@@ -93,7 +95,10 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
 
     it("evaluates functional pipelines interactively", async () => {
       const ctx = createTestContext();
-      const val = await evaluateReplLine("7 |> ((x) => x * 3) |> ((x) => x + 1)", ctx);
+      const val = await evaluateReplLine(
+        "7 |> ((x) => x * 3) |> ((x) => x + 1)",
+        ctx,
+      );
       expect(val).toBe(22);
     });
 
@@ -107,7 +112,7 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
       const ctx = createTestContext();
       const val = await evaluateReplLine(
         "5 |> ((n) => Effect.succeed(n * 4))",
-        ctx
+        ctx,
       );
       expect(val).toBe(20);
     });
@@ -129,17 +134,33 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
     it("propagates Effect failure as rejected promise / error", async () => {
       const ctx = createTestContext();
       await expect(
-        evaluateReplLine('Effect.fail("Something went wrong")', ctx)
+        evaluateReplLine('Effect.fail("Something went wrong")', ctx),
       ).rejects.toThrow();
     });
 
     it("identifies recoverable incomplete input errors", () => {
-      expect(isRecoverable(new Error("Expected ')' after parameters"))).toBe(true);
-      expect(isRecoverable(new Error("Expected '}' after record schema"))).toBe(true);
-      expect(isRecoverable(new Error("Expected '}' to close effect block"))).toBe(true);
-      expect(isRecoverable(new Error("Expected '{' after 'effect' (effect blocks require braces)"))).toBe(false);
-      expect(isRecoverable(new Error("Unexpected token '' (DEDENT)"))).toBe(true);
-      expect(isRecoverable(new Error("Unterminated string literal at line 1"))).toBe(true);
+      expect(isRecoverable(new Error("Expected ')' after parameters"))).toBe(
+        true,
+      );
+      expect(isRecoverable(new Error("Expected '}' after record schema"))).toBe(
+        true,
+      );
+      expect(
+        isRecoverable(new Error("Expected '}' to close effect block")),
+      ).toBe(true);
+      expect(
+        isRecoverable(
+          new Error(
+            "Expected '{' after 'effect' (effect blocks require braces)",
+          ),
+        ),
+      ).toBe(false);
+      expect(isRecoverable(new Error("Unexpected token '' (DEDENT)"))).toBe(
+        true,
+      );
+      expect(
+        isRecoverable(new Error("Unterminated string literal at line 1")),
+      ).toBe(true);
       expect(isRecoverable(new Error("Banned keyword 'var'"))).toBe(false);
     });
   });
@@ -149,12 +170,13 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
       const context = vm.createContext({});
       setupReplContext(context);
       const evaluate = createReplEvaluator();
-      const run = (input: string) => new Promise<any>((resolve, reject) => {
-        evaluate(input, context, "repl", (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
+      const run = (input: string) =>
+        new Promise<any>((resolve, reject) => {
+          evaluate(input, context, "repl", (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          });
         });
-      });
 
       const declaration = run('msg = "hello"');
       const usage = run('msg + " world"');
@@ -184,8 +206,8 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
       });
 
       input.write("1 + 2\n");
-      input.write("msg = \"hello\"\n");
-      input.write("msg + \" world\"\n");
+      input.write('msg = "hello"\n');
+      input.write('msg + " world"\n');
       input.write("Effect.succeed(42)\n");
 
       // Give event loop time to process REPL evaluation
@@ -230,7 +252,7 @@ describe("FunScript Interactive REPL (TASK-020)", () => {
     });
   });
 
-  describe("CLI Command Integration (funscript repl)", () => {
+  describe("CLI Command Integration (funkscript repl)", () => {
     it("spawns the CLI in repl mode and responds over stdio", async () => {
       const cliPath = path.resolve(__dirname, "../dist/cli/index.js");
       const child = spawn("node", [cliPath, "repl"]);

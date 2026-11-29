@@ -54,7 +54,7 @@ function convertZodErrorToIssue(
 
 /**
  * Wraps an external Zod schema into an Effect Schema for use in
- * FunScript pipelines, schema decoding, and pattern matching.
+ * FunkScript pipelines, schema decoding, and pattern matching.
  *
  * @param zodSchema Any Zod schema (z.ZodTypeAny)
  * @returns An Effect Schema with type inference, callable constructor, and error preservation
@@ -117,7 +117,7 @@ export function fromZod<T extends z.ZodTypeAny>(
 }
 
 /**
- * Exposes a FunScript/Effect Schema as a standard Zod schema
+ * Exposes a FunkScript/Effect Schema as a standard Zod schema
  * that passes .safeParse, .parse, .safeParseAsync, and .parseAsync checks,
  * preserves validation error paths/messages, and supports schema composition.
  *
@@ -198,7 +198,7 @@ export const decodeUnknownResult = Schema.decodeUnknownResult;
 
 /**
  * Schema proxy ensuring `Schema.decodeUnknown` and pipeline `Schema.decode`
- * are available across all runtimes and FunScript pipelines.
+ * are available across all runtimes and FunkScript pipelines.
  */
 export const InteropSchema: typeof Schema & {
   decodeUnknown: typeof Schema.decodeUnknownEffect;

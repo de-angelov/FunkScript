@@ -7,8 +7,8 @@ import * as fs from "node:fs/promises";
 const execFileAsync = promisify(execFile);
 const binPath = path.resolve(__dirname, "../dist/cli/index.js");
 
-describe("funscript check --fix CLI", () => {
-  it("automatically fixes unformatted FunScript files during check", async () => {
+describe("funkscript check --fix CLI", () => {
+  it("automatically fixes unformatted FunkScript files during check", async () => {
     const tmpDir = path.resolve(__dirname, "../.tmp-fix-test");
     await fs.mkdir(tmpDir, { recursive: true });
     const targetFile = path.join(tmpDir, "unformatted.fun");

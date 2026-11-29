@@ -87,7 +87,7 @@ export function parseFunctionTypeNode(ctx: TypesParserContext): TypeNode {
           }
           if (ctx.match(TokenType.QUESTION)) {
             throw new ParseError(
-              "Optional '?' parameter syntax is disabled in FunScript; use 'Option<T>' instead",
+              "Optional '?' parameter syntax is disabled in FunkScript; use 'Option<T>' instead",
               ctx.previous().span,
             );
           }
@@ -190,7 +190,7 @@ export function parsePrimaryType(ctx: TypesParserContext): TypeNode {
         const fName: Identifier = ctx.parseRecordKeyIdentifier();
         if (ctx.match(TokenType.QUESTION)) {
           throw new ParseError(
-            "Optional '?' field syntax is disabled in FunScript; use 'Option<T>' or a default value '= default'",
+            "Optional '?' field syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
             ctx.previous().span,
           );
         }

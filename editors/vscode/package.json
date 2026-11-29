@@ -1,7 +1,7 @@
 {
-  "name": "funscript-vscode",
-  "displayName": "FunScript",
-  "description": "FunScript language support with syntax highlighting, language server, diagnostics, formatting, and snippets",
+  "name": "funkscript-vscode",
+  "displayName": "FunkScript",
+  "description": "FunkScript language support with syntax highlighting, language server, diagnostics, formatting, and snippets",
   "version": "0.1.0",
   "publisher": "funscript",
   "engines": {
@@ -26,7 +26,7 @@
       {
         "id": "funscript",
         "aliases": [
-          "FunScript",
+          "FunkScript",
           "funscript"
         ],
         "extensions": [
@@ -37,7 +37,7 @@
       {
         "id": "funscriptx",
         "aliases": [
-          "FunScript JSX",
+          "FunkScript JSX",
           "funscriptx"
         ],
         "extensions": [
@@ -62,22 +62,22 @@
       {
         "command": "funscript.checkFile",
         "title": "Check Current File",
-        "category": "FunScript"
+        "category": "FunkScript"
       },
       {
         "command": "funscript.formatFile",
         "title": "Format Current File",
-        "category": "FunScript"
+        "category": "FunkScript"
       },
       {
         "command": "funscript.restartServer",
         "title": "Restart Language Server",
-        "category": "FunScript"
+        "category": "FunkScript"
       },
       {
         "command": "funscript.openGeneratedTs",
         "title": "Open Generated TypeScript",
-        "category": "FunScript"
+        "category": "FunkScript"
       }
     ],
     "menus": {
@@ -119,14 +119,14 @@
     "configurationDefaults": {
       "[funscript]": {
         "editor.formatOnSave": true,
-        "editor.defaultFormatter": "funscript.funscript-vscode",
+        "editor.defaultFormatter": "funscript.funkscript-vscode",
         "editor.codeActionsOnSave": {
           "source.fixAll": "explicit"
         }
       },
       "[funscriptx]": {
         "editor.formatOnSave": true,
-        "editor.defaultFormatter": "funscript.funscript-vscode",
+        "editor.defaultFormatter": "funscript.funkscript-vscode",
         "editor.codeActionsOnSave": {
           "source.fixAll": "explicit"
         }
@@ -134,12 +134,12 @@
     },
     "configuration": {
       "type": "object",
-      "title": "FunScript",
+      "title": "FunkScript",
       "properties": {
         "funscript.serverPath": {
           "type": "string",
-          "default": "funscript",
-          "description": "Path to the funscript executable for the LSP server and commands"
+          "default": "funkscript",
+          "description": "Path to the funkscript executable for the LSP server and commands"
         },
         "funscript.trace.server": {
           "type": "string",
@@ -149,7 +149,7 @@
             "verbose"
           ],
           "default": "off",
-          "description": "Traces the communication between VS Code and the FunScript language server."
+          "description": "Traces the communication between VS Code and the FunkScript language server."
         }
       }
     }

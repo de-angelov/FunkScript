@@ -17,18 +17,18 @@ if ! has node || ! has npm; then
 fi
 NODE_VERSION=$(node --version)
 NPM_VERSION=$(npm --version)
-LINKED=$(npm ls -g --depth=0 funscript 2>/dev/null || true)
+LINKED=$(npm ls -g --depth=0 funkscript 2>/dev/null || true)
 echo "Node.js: $NODE_VERSION (installed; supported baseline: 20+)"
 echo "npm: $NPM_VERSION (installed)"
-case "$LINKED" in *funscript@*) echo "FunScript CLI: linked";; *) echo "FunScript CLI: not linked";; esac
+case "$LINKED" in *funkscript@*) echo "FunkScript CLI: linked";; *) echo "FunkScript CLI: not linked";; esac
 if has code; then echo "VS Code CLI: available (extension management is manual; see docs/toolchain.md)"; else echo "VS Code CLI: missing"; fi
 
 [ "$ACTION" = status ] && exit 0
 case "$ACTION" in
   install|update) CMD="cd '$ROOT' && npm link";;
-  uninstall) CMD="npm unlink -g funscript";;
+  uninstall) CMD="npm unlink -g funkscript";;
 esac
-echo "Action: $ACTION FunScript CLI"
+echo "Action: $ACTION FunkScript CLI"
 echo "Command: $CMD"
 [ "$DRY" = 1 ] && exit 0
 [ -t 0 ] || { echo "Interactive confirmation required; run in a terminal (or use --dry-run)." >&2; exit 2; }
@@ -37,5 +37,5 @@ read answer
 case "$answer" in y|Y|yes|YES) ;; *) echo "Cancelled."; exit 0;; esac
 case "$ACTION" in
   install|update) (cd "$ROOT" && npm link);;
-  uninstall) npm unlink -g funscript;;
+  uninstall) npm unlink -g funkscript;;
 esac

@@ -4,7 +4,7 @@
 Examples below describe a possible target. The current compiler contract remains
 [syntax.md](syntax.md); current optional-argument behavior is in
 [optional-arguments.md](optional-arguments.md). The examples are based on
-`de-angelov/country-rank2` at `e98d74b` and FunScript at `58416b1`.
+`de-angelov/country-rank2` at `e98d74b` and FunkScript at `58416b1`.
 
 ## Goal and boundary
 
@@ -18,7 +18,7 @@ must be teachable without explaining compiler provenance or declaration metadata
 In `app/routes/top-liked/top-liked.server.fun`, `loadTopLikedRouteData` rebuilds an
 options object and calls `Option.getOrUndefined` on four fields. In
 `app/countries/redis-totals.server.fun`, forwarding an optional argument requires the
-same conversion. Whole-record forwarding to verified FunScript targets already works
+same conversion. Whole-record forwarding to verified FunkScript targets already works
 in some cases; it must not be described as universally unsupported.
 
 Desired call-site shape, assuming matching compatible contracts:
@@ -153,7 +153,7 @@ The user subsequently proposed runtime guarantees for callbacks at untrusted edg
 This supersedes the assumption above that callbacks must always be separated into a
 `contract`; the declaration syntax and migration decision remain open. The executable
 [prototype](prototypes/callback-boundary.mjs) explores one direction: a foreign
-callback receives an encoded value and returns an encoded value; FunScript callers
+callback receives an encoded value and returns an encoded value; FunkScript callers
 use decoded values. Run it from the repository root with:
 
 ```sh

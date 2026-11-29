@@ -12,7 +12,7 @@ describe("local source module resolution", () => {
     });
   };
 
-  it("honors explicit FunScript extensions and rejects missing files", () => {
+  it("honors explicit FunkScript extensions and rejects missing files", () => {
     expect(resolve("./model.fun", ["model.fun", "model.ts"])).toBe(
       path.join(root, "model.fun"),
     );

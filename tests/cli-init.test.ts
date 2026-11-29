@@ -48,6 +48,8 @@ describe("cli/init", () => {
       const pkg = JSON.parse(pkgRaw);
       expect(pkg.name).toBe("my-cli");
       expect(pkg.dependencies.effect).toBeDefined();
+      expect(pkg.devDependencies.funkscript).toBeDefined();
+      expect(pkg.scripts.run).toBe("funkscript run src/main.fun");
 
       const mainFun = await fs.readFile(
         path.join(projectDir, "src/main.fun"),
@@ -60,6 +62,7 @@ describe("cli/init", () => {
         "utf8",
       );
       expect(testFun).toContain("describe");
+      expect(testFun).toContain('from "funkscript/test"');
 
       const tsconfig = await fs.readFile(
         path.join(projectDir, "tsconfig.json"),
@@ -84,7 +87,7 @@ describe("cli/init", () => {
         path.join(projectDir, "bunfig.toml"),
         "utf8",
       );
-      expect(bunfig).toContain('preload = ["funscript/bun"]');
+      expect(bunfig).toContain('preload = ["funkscript/bun"]');
 
       const serverFun = await fs.readFile(
         path.join(projectDir, "src/index.fun"),

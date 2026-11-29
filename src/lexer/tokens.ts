@@ -122,47 +122,47 @@ export const KEYWORDS: Record<string, TokenType> = {
 };
 
 export const BANNED_KEYWORDS: Record<string, string> = {
-  fn: "FunScript functions use the arrow syntax: 'name = (args) => body'.",
+  fn: "FunkScript functions use the arrow syntax: 'name = (args) => body'.",
   extern:
-    "FunScript has retired 'extern service'. Declare interfaces using 'service Name' and implement them in a Layer using 'js' for foreign calls.",
-  let: "FunScript has no 'let'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
-  var: "FunScript has no 'var'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
-  const: "FunScript bindings are const by default; write 'name = value'.",
-  function: "FunScript functions use the arrow syntax: '(args) => body'.",
+    "FunkScript has retired 'extern service'. Declare interfaces using 'service Name' and implement them in a Layer using 'js' for foreign calls.",
+  let: "FunkScript has no 'let'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
+  var: "FunkScript has no 'var'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
+  const: "FunkScript bindings are const by default; write 'name = value'.",
+  function: "FunkScript functions use the arrow syntax: '(args) => body'.",
   class:
-    "FunScript has no classes; use 'schema' for data, 'error' for errors, and 'service' for services.",
+    "FunkScript has no classes; use 'schema' for data, 'error' for errors, and 'service' for services.",
   return:
-    "FunScript uses '=> value' for explicit returns in function and effect blocks; replace 'return x' with '=> x'. See docs/syntax.md#311-explicit-returns-and-conditional-execution.",
+    "FunkScript uses '=> value' for explicit returns in function and effect blocks; replace 'return x' with '=> x'. See docs/syntax.md#311-explicit-returns-and-conditional-execution.",
   throw:
-    "FunScript has no 'throw'; recoverable failures use Effect typed errors, and defects use 'Effect.die' or '|> orDie'.",
-  try: "FunScript has no 'try/catch'; use typed errors in the E channel or 'Effect.tryPromise'.",
+    "FunkScript has no 'throw'; recoverable failures use Effect typed errors, and defects use 'Effect.die' or '|> orDie'.",
+  try: "FunkScript has no 'try/catch'; use typed errors in the E channel or 'Effect.tryPromise'.",
   finally:
     "Use 'Effect.ensuring' or 'Effect.acquireRelease' for deterministic finalizers.",
-  async: "FunScript has no 'async/await'; use 'effect' blocks with '<-'.",
+  async: "FunkScript has no 'async/await'; use 'effect' blocks with '<-'.",
   await:
-    "FunScript has no 'await'; execute effects inside 'effect' blocks using '<-'.",
-  null: "FunScript has no 'null'; use Option.none() or Option<T> for optional values.",
-  undefined: "FunScript has no 'undefined'; use Option<T> or explicit types.",
-  if: "FunScript has no 'if'; use 'match' for both pattern matching and boolean branching.",
-  else: "FunScript has no 'else'; use '| _ =>' in 'match'.",
-  switch: "FunScript has no 'switch'; use 'match'.",
-  for: "FunScript has no 'for' loops; use Array pipelines (map, filter) or Effect.forEach.",
+    "FunkScript has no 'await'; execute effects inside 'effect' blocks using '<-'.",
+  null: "FunkScript has no 'null'; use Option.none() or Option<T> for optional values.",
+  undefined: "FunkScript has no 'undefined'; use Option<T> or explicit types.",
+  if: "FunkScript has no 'if'; use 'match' for both pattern matching and boolean branching.",
+  else: "FunkScript has no 'else'; use '| _ =>' in 'match'.",
+  switch: "FunkScript has no 'switch'; use 'match'.",
+  for: "FunkScript has no 'for' loops; use Array pipelines (map, filter) or Effect.forEach.",
   while:
-    "FunScript has no 'while' loops; use Effect.repeat, Schedule, or recursion.",
-  type: "FunScript replaces 'type' with 'schema' (export schema Name = ...).",
-  data: "FunScript uses 'schema' for all data modeling and tagged unions.",
-  interface: "FunScript has no 'interface'; use 'schema' or 'service'.",
+    "FunkScript has no 'while' loops; use Effect.repeat, Schedule, or recursion.",
+  type: "FunkScript replaces 'type' with 'schema' (export schema Name = ...).",
+  data: "FunkScript uses 'schema' for all data modeling and tagged unions.",
+  interface: "FunkScript has no 'interface'; use 'schema' or 'service'.",
 };
 
 export const BANNED_SYMBOLS: Record<string, string> = {
-  "&&": "FunScript logical AND is 'and'.",
-  "||": "FunScript logical OR is 'or'.",
-  "!": "FunScript logical NOT is 'not'.",
-  "==": "FunScript equality uses '#=' for value equality or '@=' for reference identity.",
-  "!=": "FunScript inequality uses '#!' for value inequality or '@!' for reference identity.",
-  "===": "FunScript reference identity uses '@='.",
-  "!==": "FunScript reference inequality uses '@!'.",
-  "??": "FunScript has no nullish coalescing; model absence with Option instead.",
+  "&&": "FunkScript logical AND is 'and'.",
+  "||": "FunkScript logical OR is 'or'.",
+  "!": "FunkScript logical NOT is 'not'.",
+  "==": "FunkScript equality uses '#=' for value equality or '@=' for reference identity.",
+  "!=": "FunkScript inequality uses '#!' for value inequality or '@!' for reference identity.",
+  "===": "FunkScript reference identity uses '@='.",
+  "!==": "FunkScript reference inequality uses '@!'.",
+  "??": "FunkScript has no nullish coalescing; model absence with Option instead.",
 };
 
 // JSX token constants for direct imports

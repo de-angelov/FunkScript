@@ -22,7 +22,7 @@ import {
   evalTypescript,
 } from "./helpers/index.js";
 
-describe("FunScript Compiler", () => {
+describe("FunkScript Compiler", () => {
   it("reuses a compilation context across different source files", async () => {
     const context = new TypeScriptCompilationContext("first.fun");
     const first = await Effect.runPromise(
@@ -717,7 +717,7 @@ type UntrustedResult = AssertUnknown<IsUnknown<Effect.Success<typeof untrusted>>
       compileString(code, "native-interop.fun"),
     );
     expect(res.typescript).toContain(
-      'import { jsInterop as __funscriptJs } from "funscript/js";',
+      'import { jsInterop as __funscriptJs } from "funkscript/js";',
     );
     expect(res.typescript).not.toContain("class JsInteropError extends Error");
     expect(res.typescript).toContain(
@@ -885,7 +885,7 @@ export runThrow = effect {
     // Rejects redundant js.try with clear guidance
     await expectCompileError(
       "res = js.try(myFunction)",
-      "FunScript has no 'js.try'; use 'js <expr>'",
+      "FunkScript has no 'js.try'; use 'js <expr>'",
     );
   });
 
@@ -1363,7 +1363,7 @@ export extern "stripe" service StripeClient {
 `.trim();
 
       await expect(Effect.runPromise(compileString(code))).rejects.toThrow(
-        /FunScript has retired 'extern service'/,
+        /FunkScript has retired 'extern service'/,
       );
     });
 
@@ -1393,14 +1393,14 @@ export unfinished = () => ??? "implement later"
         Effect.flip(compileString(`let x = 10`)),
       );
       expect(failure).toBeInstanceOf(CompilerError);
-      expect(failure.message).toContain("FunScript has no 'let'");
+      expect(failure.message).toContain("FunkScript has no 'let'");
 
       const failureFn = await Effect.runPromise(
         Effect.flip(compileString(`fn add(a, b) => a + b`)),
       );
       expect(failureFn).toBeInstanceOf(CompilerError);
       expect(failureFn.message).toContain(
-        "FunScript functions use the arrow syntax: 'name = (args) => body'",
+        "FunkScript functions use the arrow syntax: 'name = (args) => body'",
       );
     });
 
@@ -1409,13 +1409,13 @@ export unfinished = () => ??? "implement later"
         Effect.flip(compileString(`res = a && b`)),
       );
       expect(failure1).toBeInstanceOf(CompilerError);
-      expect(failure1.message).toContain("FunScript logical AND is 'and'");
+      expect(failure1.message).toContain("FunkScript logical AND is 'and'");
 
       const failure2 = await Effect.runPromise(
         Effect.flip(compileString(`res = !a`)),
       );
       expect(failure2).toBeInstanceOf(CompilerError);
-      expect(failure2.message).toContain("FunScript logical NOT is 'not'");
+      expect(failure2.message).toContain("FunkScript logical NOT is 'not'");
     });
 
     it("fails with CompilerError diagnostic when encountering tabs", async () => {
@@ -1474,7 +1474,7 @@ getUser = () =>
         Effect.flip(checkString(invalidCode)),
       );
       expect(failure).toBeInstanceOf(CompilerError);
-      expect(failure.message).toContain("FunScript has no 'var'");
+      expect(failure.message).toContain("FunkScript has no 'var'");
     });
 
     it("automatically emits new for standard constructors like Set and Map without new keyword", async () => {
@@ -1513,7 +1513,7 @@ export bar = var bad = 2
       expect(failure.span).toBeDefined();
       const formatted = failure.format();
       expect(formatted).toContain("CompilerError");
-      expect(formatted).toContain("FunScript has no 'var'");
+      expect(formatted).toContain("FunkScript has no 'var'");
       expect(formatted).toContain("var bad = 2");
       expect(formatted).toContain(">");
     });

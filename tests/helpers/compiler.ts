@@ -40,7 +40,7 @@ import { format, checkFormat } from "../../src/formatter/index.js";
 // ============================================================================
 
 /**
- * Compiles FunScript source code directly to TypeScript.
+ * Compiles FunkScript source code directly to TypeScript.
  * Eliminates the repetitive `await Effect.runPromise(compileString(code))` boilerplate.
  */
 export async function compile(
@@ -52,7 +52,7 @@ export async function compile(
 }
 
 /**
- * Compiles FunScript source code expecting a failure, returning the resulting CompilerError.
+ * Compiles FunkScript source code expecting a failure, returning the resulting CompilerError.
  * Eliminates `await Effect.runPromise(Effect.flip(compileString(code)))`.
  */
 export async function compileFailure(
@@ -291,7 +291,7 @@ return {
 }
 
 /**
- * Compiles FunScript source and executes it immediately, returning exported bindings and evaluation result.
+ * Compiles FunkScript source and executes it immediately, returning exported bindings and evaluation result.
  */
 export async function compileAndRun(
   source: string,
@@ -310,7 +310,7 @@ export async function compileAndRun(
 }
 
 /**
- * High-level shortcut: compiles FunScript source and returns the exported bindings directly.
+ * High-level shortcut: compiles FunkScript source and returns the exported bindings directly.
  */
 export async function execute(
   source: string,
@@ -321,7 +321,7 @@ export async function execute(
 }
 
 /**
- * High-level shortcut: compiles FunScript source and evaluates an expression within its scope.
+ * High-level shortcut: compiles FunkScript source and evaluates an expression within its scope.
  */
 export async function evalExpression<T = any>(
   source: string,
@@ -346,7 +346,7 @@ export interface DiagnosticExpectation {
 }
 
 /**
- * Runs FunScript type checking on source code, resolving the Effect to a Promise.
+ * Runs FunkScript type checking on source code, resolving the Effect to a Promise.
  */
 export async function typeCheck(
   source: string,
@@ -466,10 +466,10 @@ export async function expectDiagnostics(
 // ============================================================================
 
 /**
- * Asserts that formatting the given FunScript source code is idempotent:
+ * Asserts that formatting the given FunkScript source code is idempotent:
  * formatting once, then formatting that result a second time, produces the identical output.
  *
- * @param source FunScript source code to format.
+ * @param source FunkScript source code to format.
  * @param message Optional custom assertion message.
  * @returns The formatted output string from the first pass for further assertions.
  */
@@ -505,7 +505,7 @@ export function assertFormat(
 }
 
 /**
- * Reads a FunScript file from disk and asserts that formatting is idempotent.
+ * Reads a FunkScript file from disk and asserts that formatting is idempotent.
  */
 export function assertFormattingIdempotentFile(filePath: string): string {
   const fullPath = path.isAbsolute(filePath)

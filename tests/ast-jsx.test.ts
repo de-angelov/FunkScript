@@ -50,8 +50,8 @@ describe("JSX AST Node Definitions", () => {
     it("verifies all JSX node interfaces extend NodeBase", () => {
       const text: JSXText = {
         kind: "JSXText",
-        value: "Hello, FunScript!",
-        raw: "Hello, FunScript!",
+        value: "Hello, FunkScript!",
+        raw: "Hello, FunkScript!",
         span: dummySpan,
       };
 
@@ -158,7 +158,7 @@ describe("JSX AST Node Definitions", () => {
       expect(expr2.kind).toBe("JSXSelfClosingElement");
     });
 
-    it("allows JSX nodes in FunScript AST structures such as BindingDeclaration init", () => {
+    it("allows JSX nodes in FunkScript AST structures such as BindingDeclaration init", () => {
       const jsxNode: JSXElement = {
         kind: "JSXElement",
         openingElement: {

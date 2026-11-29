@@ -3,8 +3,15 @@ import ts from "typescript";
 import { compile, typeCheck } from "./helpers/index.js";
 
 describe("real package interop", () => {
-  const options = { compilerOptions: { rootDir: process.cwd(), jsx: ts.JsxEmit.ReactJSX, types: ["react"], lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"] } };
-  const helper = "funscript/record";
+  const options = {
+    compilerOptions: {
+      rootDir: process.cwd(),
+      jsx: ts.JsxEmit.ReactJSX,
+      types: ["react"],
+      lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+    },
+  };
+  const helper = "funkscript/record";
 
   it("forwards actual React button props and keeps the ref type", async () => {
     const source = `
@@ -59,12 +66,22 @@ export ButtonView = () => <button {...button} />
   });
 
   it("rejects invalid React button props and unknown spreads", async () => {
-    const wrong = await typeCheck('export View = () => <button disabled="yes" />', "react-invalid.funx", options);
+    const wrong = await typeCheck(
+      'export View = () => <button disabled="yes" />',
+      "react-invalid.funx",
+      options,
+    );
     expect(wrong.success).toBe(false);
     expect(wrong.formattedOutput).toContain("not assignable to type 'boolean");
-    const unknown = await typeCheck('ts { declare const props: unknown }\nexport View = () => <button {...props} />', "react-unknown.funx", options);
+    const unknown = await typeCheck(
+      "ts { declare const props: unknown }\nexport View = () => <button {...props} />",
+      "react-unknown.funx",
+      options,
+    );
     expect(unknown.success).toBe(false);
-    expect(unknown.formattedOutput).toContain("Spread types may only be created from object types");
+    expect(unknown.formattedOutput).toContain(
+      "Spread types may only be created from object types",
+    );
   });
 
   it("uses Pino's real variadic overloads and checks its imported signatures", async () => {
@@ -73,10 +90,14 @@ export logger = pino()
 export log = () => logger.info("country %s count %d", "BG", 3)
 export logObject = () => logger.info({ country: "BG" }, "connected %s", "client")`;
     const emitted = await compile(source);
-    expect(emitted.typescript).toContain('logger.info("country %s count %d", "BG", 3)');
+    expect(emitted.typescript).toContain(
+      'logger.info("country %s count %d", "BG", 3)',
+    );
     const checked = await typeCheck(source);
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const invalid = await typeCheck(source + '\nexport invalid = () => logger.child(42)');
+    const invalid = await typeCheck(
+      source + "\nexport invalid = () => logger.child(42)",
+    );
     expect(invalid.success).toBe(false);
     expect(invalid.formattedOutput).toContain("not assignable");
   });
@@ -87,7 +108,9 @@ export logObject = () => logger.info({ country: "BG" }, "connected %s", "client"
       const checked = await typeCheck(source);
       expect(checked.success).toBe(false);
       expect(checked.formattedOutput).toContain("ANY_BINDING");
-      expect(checked.formattedOutput).toContain("Cannot infer untyped 'any' for binding 'val'");
+      expect(checked.formattedOutput).toContain(
+        "Cannot infer untyped 'any' for binding 'val'",
+      );
     });
 
     it("rejects property access on untyped foreign any with ANY_ACCESS", async () => {
@@ -95,7 +118,9 @@ export logObject = () => logger.info({ country: "BG" }, "connected %s", "client"
       const checked = await typeCheck(source);
       expect(checked.success).toBe(false);
       expect(checked.formattedOutput).toContain("ANY_ACCESS");
-      expect(checked.formattedOutput).toContain("Cannot access property 'user' on untyped 'any' value");
+      expect(checked.formattedOutput).toContain(
+        "Cannot access property 'user' on untyped 'any' value",
+      );
     });
 
     it("allows foreign any when explicitly typed as Unknown at the boundary", async () => {
@@ -108,7 +133,9 @@ export logObject = () => logger.info({ country: "BG" }, "connected %s", "client"
       const source = `export parsed = ts { JSON.parse("[]") }\nexport bad = parsed.foo`;
       const checked = await typeCheck(source);
       expect(checked.success).toBe(false);
-      expect(checked.formattedOutput).toContain("'parsed' is of type 'unknown'");
+      expect(checked.formattedOutput).toContain(
+        "'parsed' is of type 'unknown'",
+      );
     });
   });
 });

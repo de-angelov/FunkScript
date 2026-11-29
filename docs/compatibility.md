@@ -1,12 +1,12 @@
 # Language and Ecosystem Compatibility Policy
 
-This document defines FunScript's compatibility policy across three key evolutionary areas:
+This document defines FunkScript's compatibility policy across three key evolutionary areas:
 
 1. **Effect compatibility aliases** and upstream synchronization.
 2. **Breaking language and syntax changes** and deprecation lifecycle.
 3. **Type-directed pipeline companion resolution** and ambiguity diagnostics without priority fallback.
 
-Under the human-approved project policy ([TASK-102](tooling.md#language-compatibility-policy)), FunScript adopts a **Strict Zero-Alias Policy**. Because FunScript is in active early development with zero external production consumers, obsolete constructs, historical shims, and ambiguous heuristics are rejected immediately rather than maintained across long deprecation windows or hidden behind edition flags.
+Under the human-approved project policy ([TASK-102](tooling.md#language-compatibility-policy)), FunkScript adopts a **Strict Zero-Alias Policy**. Because FunkScript is in active early development with zero external production consumers, obsolete constructs, historical shims, and ambiguous heuristics are rejected immediately rather than maintained across long deprecation windows or hidden behind edition flags.
 
 ---
 
@@ -14,7 +14,7 @@ Under the human-approved project policy ([TASK-102](tooling.md#language-compatib
 
 ### Pre-1.0 Development Status
 
-FunScript is currently version `0.1.x`. During pre-1.0 development:
+FunkScript is currently version `0.1.x`. During pre-1.0 development:
 
 - The language syntax, typechecker, compiler, and standard library bindings evolve rapidly.
 - Backwards compatibility guarantees apply to verified and documented language features within minor releases, but breaking changes may be introduced across minor versions (e.g. `0.1.0` to `0.2.0`) to correct design defects, improve type safety, or synchronize with the Effect ecosystem.
@@ -24,7 +24,7 @@ FunScript is currently version `0.1.x`. During pre-1.0 development:
 
 The Strict Zero-Alias invariant guarantees that:
 
-- **No legacy alias accumulation:** FunScript does not retain parallel naming schemes or multiple syntactic ways to express the same underlying construct.
+- **No legacy alias accumulation:** FunkScript does not retain parallel naming schemes or multiple syntactic ways to express the same underlying construct.
 - **Immediate upstream alignment:** Public module member names match the installed Effect v4 ecosystem exports directly.
 - **Fail-fast compile-time diagnostics:** Deprecated, obsolete, or ambiguous forms produce immediate, actionable compile-time errors citing canonical alternatives.
 - **Lean compiler surface:** The compiler, parser, and emitter remain clean and maintainable without technical debt from dead compatibility layers.
@@ -35,13 +35,13 @@ The Strict Zero-Alias invariant guarantees that:
 
 ### Upstream Effect Ecosystem Alignment
 
-FunScript is built natively on the Effect ecosystem (targeting Effect v4+). Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`.
+FunkScript is built natively on the Effect ecosystem (targeting Effect v4+). Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`.
 
 ### Deprecation Lifecycle for Effect Aliases
 
 When upstream Effect renames, restructures, or deprecates module exports:
 
-1. **Immediate Canonical Adoption:** FunScript adopts the new canonical export name in compiler companion catalogs and documentation.
+1. **Immediate Canonical Adoption:** FunkScript adopts the new canonical export name in compiler companion catalogs and documentation.
 2. **Zero Retention Windows:** Obsolete Effect aliases are not retained behind deprecation warnings or long grace periods. They are removed immediately.
 3. **Canonical names:** Use Effect v4 names; historical aliases are rejected.
 
@@ -49,7 +49,7 @@ When upstream Effect renames, restructures, or deprecates module exports:
 
 #### Example: Effect Error Recovery
 
-Effect v4 renamed `catchAll` to `catch`. In FunScript:
+Effect v4 renamed `catchAll` to `catch`. In FunkScript:
 
 ```funscript
 # Obsolete alias (rejected):
@@ -141,7 +141,7 @@ isSame = (a: Number, b: Number) => a #= b
 
 ### How Pipeline Resolution Works
 
-FunScript pipelines (`value |> stage(...)`) allow bare stage names to resolve to companion module methods based on the inferred type of the receiver expression:
+FunkScript pipelines (`value |> stage(...)`) allow bare stage names to resolve to companion module methods based on the inferred type of the receiver expression:
 
 1. **Type Inference Pass:** In `inferPipelineCompanions`, the compiler analyzes the pipeline input expression within the TypeScript compilation context.
 2. **Proven Receivers:** If the receiver expression has a proven type corresponding to an Effect or `effect/http` companion module (`Array`, `Option`, `Result`, `Effect`, `Stream`, `Chunk`, `Layer`, `Schedule`, `Schema`, `Record`, `String`, `DateTime`, `Config`, `Cause`, `Exit`, `Redacted`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HashMap`, `HashSet`, `HttpClient`, `HttpClientRequest`, `HttpClientResponse`, `HttpServerResponse`, `Headers`, `Cookies`, `UrlParams`), bare operations in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts) are automatically dispatched to that companion module.
@@ -158,7 +158,7 @@ export const incremented = Array.map([1, 2, 3], (x) => (x + 1));
 
 ### The Zero Priority Fallback Policy
 
-FunScript strictly rejects priority fallback, default companion weighting, and heuristic guessing:
+FunkScript strictly rejects priority fallback, default companion weighting, and heuristic guessing:
 
 - The compiler **never** defaults to `Array` or `Effect` simply because they are common companions.
 - Every companion module in the catalog participates on equal footing.

@@ -347,7 +347,7 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
       );
       await symlink(
         process.cwd(),
-        path.join(root, "node_modules/funscript"),
+        path.join(root, "node_modules/funkscript"),
         "dir",
       );
       await writeFile(
@@ -419,7 +419,7 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
       );
       await symlink(
         process.cwd(),
-        path.join(root, "node_modules/funscript"),
+        path.join(root, "node_modules/funkscript"),
         "dir",
       );
       const country = "export schema Country = { code: String, likes: Number }";
@@ -571,7 +571,7 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
     );
   });
 
-  it("exports the checked decoder across FunScript modules", async () => {
+  it("exports the checked decoder across FunkScript modules", async () => {
     const files = {
       "action.fun":
         "export schema Action = { label: String, run: (value: String) => String }",

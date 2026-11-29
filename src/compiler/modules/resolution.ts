@@ -19,7 +19,7 @@ export function sourceFileExists(filename: string): boolean {
   }
 }
 
-/** Resolve a local FunScript source, leaving real JS/TS modules to their host. */
+/** Resolve a local FunkScript source, leaving real JS/TS modules to their host. */
 export function resolveFunModule(
   importer: string,
   specifier: string,

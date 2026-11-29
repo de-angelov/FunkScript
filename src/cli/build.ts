@@ -322,7 +322,7 @@ export const buildCommand = (
     if (outPath && filesToBuild.length > 1) {
       process.exitCode = 1;
       return yield* Console.error(
-        "--out requires a single file with no local FunScript imports; use --outDir to build a module graph.",
+        "--out requires a single file with no local FunkScript imports; use --outDir to build a module graph.",
       );
     }
 

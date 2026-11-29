@@ -23,8 +23,8 @@ describe("CLI help contract", () => {
       "fmt",
       "version",
     ]) {
-      expect(help).toContain(`funscript ${command}`);
-      expect(docs).toContain(`\`funscript ${command}`);
+      expect(help).toContain(`funkscript ${command}`);
+      expect(docs).toContain(`\`funkscript ${command}`);
     }
   });
 
@@ -34,7 +34,7 @@ describe("CLI help contract", () => {
     expect(help).toContain("not currently available");
     for (const command of ["new", "dev", "preview", "add"]) {
       expect(help).not.toMatch(
-        new RegExp(`^\\s*funscript ${command}(?:\\s|$)`, "m"),
+        new RegExp(`^\\s*funkscript ${command}(?:\\s|$)`, "m"),
       );
     }
   });
@@ -47,7 +47,7 @@ describe("CLI help contract", () => {
     const { version } = JSON.parse(
       readFileSync(new URL("../package.json", import.meta.url), "utf8"),
     );
-    expect(runCli("--version").trim()).toBe(`funscript ${version}`);
-    expect(runCli("--help")).toContain(`FunScript ${version}`);
+    expect(runCli("--version").trim()).toBe(`funkscript ${version}`);
+    expect(runCli("--help")).toContain(`FunkScript ${version}`);
   });
 });

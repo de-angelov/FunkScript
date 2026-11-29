@@ -1,4 +1,4 @@
-# Review: FunScript architecture proposal
+# Review: FunkScript architecture proposal
 
 > **Status:** Review note, not a language contract.
 > **Date:** 2026-11-06
@@ -9,7 +9,7 @@
 ## Verdict
 
 The direction is right, but one architectural mistake runs through the proposal: it asks the
-FunScript compiler to **infer** things that TypeScript already infers. FunScript is a
+FunkScript compiler to **infer** things that TypeScript already infers. FunkScript is a
 source-to-source notation with `tsc` as the only type oracle. If the proposal is implemented
 literally, it will grow a second checker and violate the property that keeps the language
 tractable.
@@ -20,21 +20,21 @@ infer or decide assignability on its own.
 
 ## 1. "Inference" is mostly a negative requirement
 
-| Proposal ask | What actually has to happen | Who infers |
-| --- | --- | --- |
-| `connect<Client>` returns exact `Client` | Parse/emit `<Client extends Base>`; don't replace `Client` with `Base` | `tsc` |
-| Callback return flows into `Effect` | Emit the callback signature verbatim | `tsc` |
-| `Effect<A,E,R>` through `map`/`flatMap`/`gen` | Emit the calls and `Effect.gen`; preserve the channels | `tsc` |
-| Imported generic types | Reference the imported symbol; don't convert it | `tsc` |
-| Pino overloads/variadics | Emit the call; don't arity-check imported functions | `tsc` |
-| `Record.omit` exact shape | Emit `Omit<T,K>` / `DistributiveOmit<T,K>`; don't widen | `tsc` |
+| Proposal ask                                  | What actually has to happen                                            | Who infers |
+| --------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
+| `connect<Client>` returns exact `Client`      | Parse/emit `<Client extends Base>`; don't replace `Client` with `Base` | `tsc`      |
+| Callback return flows into `Effect`           | Emit the callback signature verbatim                                   | `tsc`      |
+| `Effect<A,E,R>` through `map`/`flatMap`/`gen` | Emit the calls and `Effect.gen`; preserve the channels                 | `tsc`      |
+| Imported generic types                        | Reference the imported symbol; don't convert it                        | `tsc`      |
+| Pino overloads/variadics                      | Emit the call; don't arity-check imported functions                    | `tsc`      |
+| `Record.omit` exact shape                     | Emit `Omit<T,K>` / `DistributiveOmit<T,K>`; don't widen                | `tsc`      |
 
 The compiler should follow one rule: **parse, emit, query; never infer.** When it needs an
 assignability decision, it can ask the TypeScript checker on the emitted TypeScript, as
-`funscript check` already does. That keeps one type oracle and one set of semantics.
+`funkscript check` already does. That keeps one type oracle and one set of semantics.
 
 The acceptance test for each feature should be: write the target TypeScript by hand in a `ts`
-block, then assert the FunScript version emits a type-identical signature. Today the `ts`
+block, then assert the FunkScript version emits a type-identical signature. Today the `ts`
 block is the oracle; the feature removes the escape, it does not add semantics.
 
 ## 2. The current compiler is further behind than the proposal assumes
@@ -129,7 +129,7 @@ fixture; don't add variadic syntax.
 
 The real issue is foreign `any`. Pino-style overloads typically end in `...args: any[]`, so
 the check proves overload selection, not format-string safety. Define an `any` policy: allow
-`any` in imported signatures, but treat imported `any` as `Unknown` at the FunScript
+`any` in imported signatures, but treat imported `any` as `Unknown` at the FunkScript
 boundary, or require an explicit adapter. Otherwise `any` leaks through inference and defeats
 the "no `any`" rule.
 
@@ -145,10 +145,10 @@ need a semantic model of the three channels. `tsc` does it. Don't special-case
 
 The hard part is subtraction, not inference: `Effect.provide` removes services from `R`
 (`Exclude<R, ROut>`), and `catchTag` removes errors from `E`. Effect's declarations encode
-this. If FunScript ever synthesizes `provide` or layer wiring, it must preserve the result
+this. If FunkScript ever synthesizes `provide` or layer wiring, it must preserve the result
 type, not recompute it.
 
-`Effect.gen` inference is a property of Effect's `gen` signature, not a FunScript feature.
+`Effect.gen` inference is a property of Effect's `gen` signature, not a FunkScript feature.
 Keep the lowering; don't add channel-specific rules.
 
 Deferring higher-kinded types is fine for the surface, but check that imported
@@ -194,9 +194,11 @@ failing effect evaluated twice through `cached` executes once. That directly con
 Use `cachedWithTTL` with an exit-dependent TTL:
 
 ```ts
-const cached = yield* Effect.cachedWithTTL(connect, (exit) =>
-  Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
-);
+const cached =
+  yield *
+  Effect.cachedWithTTL(connect, (exit) =>
+    Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
+  );
 ```
 
 Verified: this gives one execution on success and a fresh attempt after failure. Or use
@@ -211,7 +213,7 @@ former should clear the cache; the latter should not necessarily discard a healt
 Interruption is never cached; define what waiters see when the first caller is interrupted.
 Defects should not poison the cache.
 
-Because FunScript bans top-level `mut`, the cache must be a service or layer. That is a
+Because FunkScript bans top-level `mut`, the cache must be a service or layer. That is a
 feature: it forces the right design. The API should be a `Redis` service or `RedisLive` layer,
 not a free `connect` with hidden global state.
 
@@ -223,9 +225,9 @@ retry after interruption, and close on scope exit.
 
 Source maps help stack traces and editor navigation. They do **not** remap `tsc` CLI
 diagnostics. Plain `tsc` sees generated `.ts` files and reports generated paths. Only a
-diagnostic interceptor (as `funscript check` does) or a TypeScript plugin can remap. Decide
+diagnostic interceptor (as `funkscript check` does) or a TypeScript plugin can remap. Decide
 whether plain `tsc` is a supported workflow. If yes, you need a plugin or wrapper; if no, say
-so and make `funscript check`/LSP the supported path. That also explains the
+so and make `funkscript check`/LSP the supported path. That also explains the
 stale-generated-view and custom-`outDir` issues: they are artifacts of the on-disk workflow,
 not the in-memory checker.
 
@@ -293,8 +295,8 @@ The instincts are good: immutable records, no rest syntax, variadic calls as int
 as a semantic type, interop guarantees, diagnostic investment. The disagreement is about
 **where the work lives**.
 
-Rewrite the proposal around one sentence: *FunScript preserves TypeScript's types and
-delegates inference to `tsc`; its own work is syntax, provenance, and diagnostics.* That
+Rewrite the proposal around one sentence: _FunkScript preserves TypeScript's types and
+delegates inference to `tsc`; its own work is syntax, provenance, and diagnostics._ That
 shrinks the roadmap, removes the second-checker risk, and turns the Redis example from an
 inference feature into a design probe — which is exactly what it should be.
 

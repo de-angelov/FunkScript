@@ -35,7 +35,7 @@ export function checkControlFlowRules(
       "EARLY_RETURN",
       "Early returns ('when (...) =>') are disabled by default.",
       "error",
-      "Early returns bypass functional purity and exhaustive matching guarantees. They are disabled by default in FunScript.",
+      "Early returns bypass functional purity and exhaustive matching guarantees. They are disabled by default in FunkScript.",
       "Use 'match' for conditional branching or 'effect' blocks for sequential workflows, or enable 'allowEarlyReturns' in configuration.",
     );
   }
@@ -48,7 +48,7 @@ export function checkControlFlowRules(
     addAstDiag(
       node.span,
       "NESTED_MATCH",
-      "Nested 'match' expression detected. In FunScript, nested matching is an anti-pattern ('match abuse'). Flatten branching by computing local variables beforehand, using multi-value tuple matching (e.g. 'match (a, b)'), adding 'when' guards, or sequencing Options with Effect blocks ('x <- opt').",
+      "Nested 'match' expression detected. In FunkScript, nested matching is an anti-pattern ('match abuse'). Flatten branching by computing local variables beforehand, using multi-value tuple matching (e.g. 'match (a, b)'), adding 'when' guards, or sequencing Options with Effect blocks ('x <- opt').",
       "error",
       "Nested pattern matching creates a pyramid of doom and procedural ladder branching, obscuring domain logic.",
       "Flatten the match: 1) extract local variables before the match, 2) match multiple values with tuples `match (a, b)`, 3) use `when` guard clauses, or 4) sequence Options inside `effect { x <- opt }`.",

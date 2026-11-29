@@ -35,7 +35,7 @@ export interface ServerBoundaryOptions {
 }
 
 export interface BunPluginOptions {
-  /** Reject raw TypeScript escapes in compiled FunScript modules. */
+  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
   noTs?: boolean;
   noGlobalThis?: boolean;
   barePipelines?: boolean;
@@ -153,8 +153,8 @@ function matchesAnyPattern(
 }
 
 /**
- * Bun runtime loader plugin for FunScript and FunX (.fun, .funx) compilation.
- * Compiles FunScript in-memory directly to TypeScript for Bun's JavaScriptCore runtime,
+ * Bun runtime loader plugin for FunkScript and FunX (.fun, .funx) compilation.
+ * Compiles FunkScript in-memory directly to TypeScript for Bun's JavaScriptCore runtime,
  * with full parity to the Vite plugin (TypeView .d.ts generation, server boundaries, and resolution).
  */
 export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
@@ -223,7 +223,7 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
               );
               if (!isAllowedImporter) {
                 throw new Error(
-                  `[bun-plugin-funscript] Server module '${args.path}' cannot be imported into client module '${args.importer}'. FunScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptBunPlugin().`,
+                  `[bun-plugin-funscript] Server module '${args.path}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptBunPlugin().`,
                 );
               }
             }

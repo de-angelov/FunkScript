@@ -145,7 +145,7 @@ export interface EmitterOptions {
   forwardNullProperties?: ReadonlySet<number>;
   /** Pre-resolved Effect schema expressions for imported data types keyed by schema name. */
   importedSchemas?: ReadonlyMap<string, string>;
-  /** Direct imported FunScript functions with verified optional-record parameters. */
+  /** Direct imported FunkScript functions with verified optional-record parameters. */
   importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>;
   importedRecordContracts?: ReadonlyMap<
     string,
@@ -531,7 +531,7 @@ const BANNED_OBJECT_STATIC_METHODS = new Map<string, string>([
   ["assign", "Record.union(...) or object spread '{ ...a, ...b }'"],
   [
     "freeze",
-    "plain record literals '{ ... }' (FunScript records are already immutable)",
+    "plain record literals '{ ... }' (FunkScript records are already immutable)",
   ],
   ["hasOwn", "Record.has(...)"],
 ]);
@@ -1035,7 +1035,7 @@ export class Emitter {
           "checkedEffect as $funscriptCheckedEffect",
           "type CallbackBoundaryError as $funscriptCallbackBoundaryError",
         );
-      header += `import { ${helpers.join(", ")} } from "funscript/callback";\n`;
+      header += `import { ${helpers.join(", ")} } from "funkscript/callback";\n`;
     }
     if (this.needsTsPattern) {
       header += `import { match, P } from "ts-pattern";\n`;
@@ -1044,7 +1044,7 @@ export class Emitter {
       header += `import { create } from "mutative";\n`;
     }
     if (this.needsJsInterop) {
-      header += `import { jsInterop as __funscriptJs } from "funscript/js";\n`;
+      header += `import { jsInterop as __funscriptJs } from "funkscript/js";\n`;
     }
     header += emitRuntimeHelpers({
       referenceEquality: this.needsReferenceEquality,
@@ -1945,7 +1945,7 @@ export class Emitter {
         ) {
           if (["push", "pop", "shift", "unshift", "splice"].includes(prop)) {
             throw new FunScriptError(
-              `In-place mutation '.${prop}()' is quarantined in FunScript. Use '${info.replacement}(...)' or pipeline '${info.pipeline}' instead, or isolate mutable edits inside 'mut (draft) => { ... }'.`,
+              `In-place mutation '.${prop}()' is quarantined in FunkScript. Use '${info.replacement}(...)' or pipeline '${info.pipeline}' instead, or isolate mutable edits inside 'mut (draft) => { ... }'.`,
               expr.callee.property.span,
             );
           } else {

@@ -14,8 +14,8 @@ describe("package entry points", () => {
     ["plugins/esbuild", "esbuild"],
     ["testing", "test"],
   ])("replaces %s with %s", (removed, canonical) => {
-    expect(() => resolve(`funscript/${canonical}`)).not.toThrow();
-    expect(() => resolve(`funscript/${removed}`)).toThrow(
+    expect(() => resolve(`funkscript/${canonical}`)).not.toThrow();
+    expect(() => resolve(`funkscript/${removed}`)).toThrow(
       /not defined by "exports"/,
     );
   });

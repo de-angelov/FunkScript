@@ -1,5 +1,5 @@
 /**
- * FunScript Abstract Syntax Tree (AST) definitions.
+ * FunkScript Abstract Syntax Tree (AST) definitions.
  */
 
 export interface Position {

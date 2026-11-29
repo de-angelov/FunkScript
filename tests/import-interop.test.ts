@@ -100,7 +100,7 @@ describe("static ESM imports", () => {
     }
   });
 
-  it("builds a FunScript entry with CSS and a default import through Vite", async () => {
+  it("builds a FunkScript entry with CSS and a default import through Vite", async () => {
     const root = await mkdtemp(join(tmpdir(), "funscript-imports-"));
     try {
       await writeFile(

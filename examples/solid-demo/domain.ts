@@ -7,7 +7,7 @@ export const Todo = Schema.Struct({
   id: Schema.Number,
   title: Schema.String,
   completed: Schema.Boolean,
-  priority: Schema.String
+  priority: Schema.String,
 });
 export type Todo = typeof Todo.Type;
 
@@ -15,71 +15,96 @@ export type Action = Data.TaggedEnum<{
   AddTodo: { readonly title: string; readonly priority: string };
   ToggleTodo: { readonly id: number };
   RemoveTodo: { readonly id: number };
-  ClearCompleted: {}
+  ClearCompleted: {};
 }>;
 const $Action = Data.taggedEnum<Action>();
-export const AddTodo = (title: string, priority: string): Action => $Action.AddTodo({ title, priority });
+export const AddTodo = (title: string, priority: string): Action =>
+  $Action.AddTodo({ title, priority });
 export const ToggleTodo = (id: number): Action => $Action.ToggleTodo({ id });
 export const RemoveTodo = (id: number): Action => $Action.RemoveTodo({ id });
 export const ClearCompleted: Action = $Action.ClearCompleted();
 
 export const reduceTodos = (todos: Array<Todo>, action: Action) => {
-
   return match(action)
-  .with({ _tag: "AddTodo" }, ($matched) => {
-    const { _tag: _, ...__fields } = $matched as any;
-    const [title, priority] = Object.values(__fields) as any[];
+    .with({ _tag: "AddTodo" }, ($matched) => {
+      const { _tag: _, ...__fields } = $matched as any;
+      const [title, priority] = Object.values(__fields) as any[];
 
-  return pipe(
-  todos,
-  Array.append({ id: (todos.length + 1), title, priority, completed: false })
-);
-  })
-  .with({ _tag: "ToggleTodo" }, ($matched) => {
-    const { _tag: _, ...__fields } = $matched as any;
-    const [id] = Object.values(__fields) as any[];
+      return pipe(
+        todos,
+        Array.append({
+          id: todos.length + 1,
+          title,
+          priority,
+          completed: false,
+        }),
+      );
+    })
+    .with({ _tag: "ToggleTodo" }, ($matched) => {
+      const { _tag: _, ...__fields } = $matched as any;
+      const [id] = Object.values(__fields) as any[];
 
-  return pipe(
-  todos,
-  Array.map((t) => ((t.id === id) ? { ...t, completed: (!t.completed) } : t))
-);
-  })
-  .with({ _tag: "RemoveTodo" }, ($matched) => {
-    const { _tag: _, ...__fields } = $matched as any;
-    const [id] = Object.values(__fields) as any[];
+      return pipe(
+        todos,
+        Array.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)),
+      );
+    })
+    .with({ _tag: "RemoveTodo" }, ($matched) => {
+      const { _tag: _, ...__fields } = $matched as any;
+      const [id] = Object.values(__fields) as any[];
 
-  return pipe(
-  todos,
-  Array.filter((t) => (t.id !== id))
-);
-  })
-  .with({ _tag: "ClearCompleted" }, () => {
-
-  return pipe(
-  todos,
-  Array.filter((t) => (!t.completed))
-);
-})
-  .exhaustive();
+      return pipe(
+        todos,
+        Array.filter((t) => t.id !== id),
+      );
+    })
+    .with({ _tag: "ClearCompleted" }, () => {
+      return pipe(
+        todos,
+        Array.filter((t) => !t.completed),
+      );
+    })
+    .exhaustive();
 };
 
 export const getVisibleTodos = (todos: Array<Todo>, filterName: string) => {
-
   return match(filterName)
-  .with("active", () => pipe(
-  todos,
-  Array.filter((t) => (!t.completed))
-))
-  .with("completed", () => pipe(
-  todos,
-  Array.filter((t) => t.completed)
-))
-  .otherwise(() => todos);
+    .with("active", () =>
+      pipe(
+        todos,
+        Array.filter((t) => !t.completed),
+      ),
+    )
+    .with("completed", () =>
+      pipe(
+        todos,
+        Array.filter((t) => t.completed),
+      ),
+    )
+    .otherwise(() => todos);
 };
 
 export const fetchInitialTodos = Effect.gen(function* () {
-    yield* Console.log("[FunScript API] Fetching initial todos...");
-    const todos: Array<Todo> = [{ id: 1, title: "Learn SolidJS fine-grained reactivity", completed: true, priority: "high" }, { id: 2, title: "Design FunScript state machine", completed: true, priority: "high" }, { id: 3, title: "Dogfood SolidJS + FunScript integration", completed: false, priority: "medium" }];
-    return todos;
-  });
-
+  yield* Console.log("[FunkScript API] Fetching initial todos...");
+  const todos: Array<Todo> = [
+    {
+      id: 1,
+      title: "Learn SolidJS fine-grained reactivity",
+      completed: true,
+      priority: "high",
+    },
+    {
+      id: 2,
+      title: "Design FunkScript state machine",
+      completed: true,
+      priority: "high",
+    },
+    {
+      id: 3,
+      title: "Dogfood SolidJS + FunkScript integration",
+      completed: false,
+      priority: "medium",
+    },
+  ];
+  return todos;
+});

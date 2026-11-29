@@ -17,7 +17,7 @@ export interface FunScriptProjectConfig {
   allowEarlyReturns?: boolean | string[];
 }
 
-/** Read a literal FunScript record without compiling or executing project code. */
+/** Read a literal FunkScript record without compiling or executing project code. */
 export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
   const file = path.resolve(cwd, "funscript.config.fun");
   let source: string;
@@ -159,7 +159,7 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
     return config;
   } catch (error: unknown) {
     throw new Error(
-      `${file}: invalid FunScript config: ${toErrorMessage(error)}`,
+      `${file}: invalid FunkScript config: ${toErrorMessage(error)}`,
     );
   }
 }

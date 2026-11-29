@@ -26,7 +26,7 @@ describe("Audit Showcase Examples and Restrict Unjustified 'ts { }' Blocks (TASK
       expect(failed).toEqual([]);
     });
 
-    it("verifies examples/todo-service.fun uses native FunScript arrays and zero ts blocks", async () => {
+    it("verifies examples/todo-service.fun uses native FunkScript arrays and zero ts blocks", async () => {
       const content = await fs.readFile(
         path.resolve("examples/todo-service.fun"),
         "utf-8",
@@ -61,7 +61,7 @@ describe("Audit Showcase Examples and Restrict Unjustified 'ts { }' Blocks (TASK
       expect(content).toContain("raw <- js executeFetch(repoPath)");
     });
 
-    it("verifies examples/order-fulfillment.fun uses native FunScript types and zero ts blocks", async () => {
+    it("verifies examples/order-fulfillment.fun uses native FunkScript types and zero ts blocks", async () => {
       const content = await fs.readFile(
         path.resolve("examples/order-fulfillment.fun"),
         "utf-8",
@@ -73,7 +73,7 @@ describe("Audit Showcase Examples and Restrict Unjustified 'ts { }' Blocks (TASK
       expect(content).toContain("paymentCallCount <- Ref.make(0)");
     });
 
-    it("verifies examples/todo-dashboard.funx implements addTodo in native FunScript", async () => {
+    it("verifies examples/todo-dashboard.funx implements addTodo in native FunkScript", async () => {
       const content = await fs.readFile(
         path.resolve("examples/todo-dashboard.funx"),
         "utf-8",
@@ -183,7 +183,7 @@ ts {
       expect(stdout).toContain("✓ Idiomatic check passed");
     }, 30_000);
 
-    it("checks with funscript check --idiomatic and passes cleanly on valid files", async () => {
+    it("checks with funkscript check --idiomatic and passes cleanly on valid files", async () => {
       const { stdout, stderr } = await execFileAsync("node", [
         cliPath,
         "check",
@@ -196,7 +196,7 @@ ts {
       );
     }, 30_000);
 
-    it("fails funscript check --idiomatic when non-ambient ts blocks are detected", async () => {
+    it("fails funkscript check --idiomatic when non-ambient ts blocks are detected", async () => {
       const tmpDir = await fs.mkdtemp(
         path.join(os.tmpdir(), "idiomatic-cli-test-"),
       );

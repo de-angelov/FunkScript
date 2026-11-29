@@ -1,9 +1,9 @@
 ---
 title: Compatibility
-description: FunScript's Strict Zero-Alias compatibility policy, pre-1.0 guarantees, breaking syntax rules, pipeline ambiguity diagnostics, and how to migrate.
+description: FunkScript's Strict Zero-Alias compatibility policy, pre-1.0 guarantees, breaking syntax rules, pipeline ambiguity diagnostics, and how to migrate.
 ---
 
-FunScript follows a **Strict Zero-Alias Policy**. Because the project is in active pre-1.0 development (`0.1.x`) with no external production consumers, obsolete constructs, historical shims, and ambiguous heuristics are rejected immediately instead of being carried through long deprecation windows or hidden behind edition flags.
+FunkScript follows a **Strict Zero-Alias Policy**. Because the project is in active pre-1.0 development (`0.1.x`) with no external production consumers, obsolete constructs, historical shims, and ambiguous heuristics are rejected immediately instead of being carried through long deprecation windows or hidden behind edition flags.
 
 ## Policy at a glance
 
@@ -24,7 +24,7 @@ FunScript follows a **Strict Zero-Alias Policy**. Because the project is in acti
 
 ## Effect aliases
 
-Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`. When upstream Effect renames an export, FunScript adopts the new name immediately and drops the old one without a grace period.
+Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`. When upstream Effect renames an export, FunkScript adopts the new name immediately and drops the old one without a grace period.
 
 ```funscript
 # Obsolete (rejected)
@@ -117,13 +117,13 @@ The LSP helps here: hover over an ambiguous stage lists the candidate companions
 
 There is no automated migration command. Unattended CLI codemods were declined because they risk silent semantic corruption. Migrate by hand, letting the compiler diagnostics drive each change:
 
-1. Run `funscript check` and read each diagnostic; it cites the canonical replacement.
+1. Run `funkscript check` and read each diagnostic; it cites the canonical replacement.
 2. Replace obsolete Effect aliases with their Effect v4 names (`catchAll` → `catch`, `fork` → `forkChild`).
 3. Add `=> value` to the end of multi-statement function and `effect` blocks.
 4. Rewrite string or domain comparisons with the matching Effect `Order` instance.
 5. Switch primitive comparisons from `@=` to `#=`.
 6. Qualify ambiguous pipeline stages (for example `Array.map`) or annotate receiver types.
-7. Re-run `funscript check` and `funscript fmt --check` until clean.
+7. Re-run `funkscript check` and `funkscript fmt --check` until clean.
 
 ## Related documentation
 

@@ -341,11 +341,11 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
   });
 
-  describe("FunScript pipeline and pattern matching interop", () => {
-    it("compiles and runs FunScript decoding a Zod schema in an effect block", async () => {
+  describe("FunkScript pipeline and pattern matching interop", () => {
+    it("compiles and runs FunkScript decoding a Zod schema in an effect block", async () => {
       const source = `
 import { z } from "zod"
-import { fromZod } from "funscript/zod"
+import { fromZod } from "funkscript/zod"
 
 export CustomerZod = z.object({
   name: z.string(),

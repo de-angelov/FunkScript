@@ -79,7 +79,7 @@ export const generateReferenceDocs = async ({
   const exampleRows = exampleFiles
     .map((file) => {
       const path = relative(root, file).replaceAll("\\", "/");
-      return `| [\`${path}\`](../../${path}) | \`${path.endsWith(".funx") ? "FunScript JSX" : "FunScript"}\` |`;
+      return `| [\`${path}\`](../../${path}) | \`${path.endsWith(".funx") ? "FunkScript JSX" : "FunkScript"}\` |`;
     })
     .join("\n");
 

@@ -98,7 +98,7 @@ export function toDiagnostic(error: unknown): Diagnostic {
       explanation:
         error instanceof ImportedSchemaError
           ? error.explanation
-          : "The FunScript source could not be parsed.",
+          : "The FunkScript source could not be parsed.",
       suggestedAction:
         error instanceof ImportedSchemaError
           ? error.suggestedAction

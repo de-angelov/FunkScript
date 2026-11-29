@@ -20,7 +20,7 @@ export class ImportedSchemaError extends FunScriptError {
   readonly _tag = "ImportedSchemaError";
   readonly code = "FS_IMPORTED_SCHEMA";
   readonly explanation =
-    "FunScript could not derive a runtime schema from the TypeScript type without guessing its validation behavior.";
+    "FunkScript could not derive a runtime schema from the TypeScript type without guessing its validation behavior.";
   readonly suggestedAction: string;
   related?: {
     file: string;
@@ -271,7 +271,7 @@ function convertType(
   if (type.flags & ts.TypeFlags.Any) {
     const target = path.length > 1 ? ` in '${formatPath(path)}'` : "";
     throw new ImportedSchemaError(
-      `Type 'any'${target} is not supported for schema derivation. FunScript does not allow silent widening to Schema.Unknown.`,
+      `Type 'any'${target} is not supported for schema derivation. FunkScript does not allow silent widening to Schema.Unknown.`,
       span,
       "Replace 'any' with a concrete data type, or validate that field with an explicit runtime schema.",
     );

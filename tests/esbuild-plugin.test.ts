@@ -7,7 +7,7 @@ import { funscriptEsbuildPlugin } from "../src/plugins/esbuild.js";
 import defaultPlugin from "../src/plugins/esbuild.js";
 
 describe("ESBuild Plugin (funscript-esbuild)", () => {
-  it("honors direct FunScript paths when a JavaScript companion exists", async () => {
+  it("honors direct FunkScript paths when a JavaScript companion exists", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "esbuild-direct-"));
     try {
       await fs.writeFile(path.join(dir, "value.fun"), "export answer = 42\n");

@@ -1,9 +1,9 @@
 ---
 title: Language Contracts
-description: How FunScript keeps every lexer token covered by a behavior-tested example, and how to add a new contract.
+description: How FunkScript keeps every lexer token covered by a behavior-tested example, and how to add a new contract.
 ---
 
-A language contract is a small FunScript program paired with two things: the lexer
+A language contract is a small FunkScript program paired with two things: the lexer
 tokens that program exercises, and a concrete expectation about what the program
 does when it runs. Contracts keep the token set in `src/lexer/tokens.ts` honest:
 every token is either demonstrated by an executable example or explicitly listed
@@ -90,7 +90,7 @@ A contract has exactly two behavior shapes:
 
   ```funscript
   import { Effect } from "effect"
-  
+
   export program =
     effect {
       value <- Effect.succeed(2)
@@ -108,7 +108,7 @@ A contract has exactly two behavior shapes:
 
   ```funscript
   as { export function square(value: f64): f64 { return value * value; } }
-  
+
   export squareNumber = (value: Number) => square(value)
   ```
 

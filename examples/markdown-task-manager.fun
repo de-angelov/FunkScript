@@ -23,7 +23,7 @@ export schema TaskManager = {
   nextId: Number
 }
 
-// --- File System I/O Helpers via FunScript Promise Interop ---
+// --- File System I/O Helpers via FunkScript Promise Interop ---
 
 export writeTaskFile = (filePath: String, content: String) =>
   writeFile(filePath, content, "utf-8").then(() => true)
@@ -154,7 +154,7 @@ export main =
 
     // 1. Initialize empty manager and add tasks
     m0 = emptyManager
-    m1 = addTask(m0, "Set up FunScript dogfood suite", "dev")
+    m1 = addTask(m0, "Set up FunkScript dogfood suite", "dev")
     m2 = addTask(m1, "Stress-test Mutative draft updates", "compiler")
     m3 = addTask(m2, "Document findings in docs/DOGFOODING.md", "docs")
     m4 = addTask(m3, "", "ignored")  // should be skipped by early return

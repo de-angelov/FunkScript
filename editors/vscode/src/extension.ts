@@ -39,35 +39,35 @@ export function updateStatusBar(status: ServerStatus, tooltip?: string): void {
   }
   switch (status) {
     case ServerStatus.Starting:
-      statusBarItem.text = "$(sync~spin) FunScript";
+      statusBarItem.text = "$(sync~spin) FunkScript";
       statusBarItem.tooltip =
-        tooltip ?? "FunScript Language Server is initializing...";
+        tooltip ?? "FunkScript Language Server is initializing...";
       statusBarItem.command = "funscript.restartServer";
       break;
     case ServerStatus.Ready:
-      statusBarItem.text = "$(check) FunScript";
+      statusBarItem.text = "$(check) FunkScript";
       statusBarItem.tooltip =
-        tooltip ?? "FunScript Language Server is active (click to restart)";
+        tooltip ?? "FunkScript Language Server is active (click to restart)";
       statusBarItem.command = "funscript.restartServer";
       break;
     case ServerStatus.Stopped:
-      statusBarItem.text = "$(circle-slash) FunScript";
+      statusBarItem.text = "$(circle-slash) FunkScript";
       statusBarItem.tooltip =
-        tooltip ?? "FunScript Language Server is stopped (click to restart)";
+        tooltip ?? "FunkScript Language Server is stopped (click to restart)";
       statusBarItem.command = "funscript.restartServer";
       break;
     case ServerStatus.Error:
-      statusBarItem.text = "$(error) FunScript";
+      statusBarItem.text = "$(error) FunkScript";
       statusBarItem.tooltip =
         tooltip ??
-        "FunScript Language Server encountered an error (click to restart)";
+        "FunkScript Language Server encountered an error (click to restart)";
       statusBarItem.command = "funscript.restartServer";
       break;
   }
   statusBarItem.show();
 }
 
-export function buildServerOptions(serverPath = "funscript"): ServerOptions {
+export function buildServerOptions(serverPath = "funkscript"): ServerOptions {
   return {
     command: serverPath,
     args: ["lsp", "--stdio"],
@@ -161,25 +161,25 @@ function handleOpenSettings(selection: string | undefined): void {
 
 export async function restartServer(): Promise<void> {
   const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funscript";
+  const serverPath = config.get<string>("serverPath") || "funkscript";
 
   updateStatusBar(
     ServerStatus.Starting,
-    `Restarting FunScript server using '${serverPath}'...`,
+    `Restarting FunkScript server using '${serverPath}'...`,
   );
 
   const available = await checkCliAvailability(serverPath);
   if (!available) {
     updateStatusBar(
       ServerStatus.Error,
-      `FunScript CLI not found at '${serverPath}'`,
+      `FunkScript CLI not found at '${serverPath}'`,
     );
     outputChannel?.appendLine(
-      `[Error] FunScript CLI is unavailable at '${serverPath}'.`,
+      `[Error] FunkScript CLI is unavailable at '${serverPath}'.`,
     );
     void vscode.window
       .showErrorMessage(
-        `FunScript CLI is unavailable at '${serverPath}'. Please check your 'funscript.serverPath' setting or ensure 'funscript' is in PATH.`,
+        `FunkScript CLI is unavailable at '${serverPath}'. Please check your 'funscript.serverPath' setting or ensure 'funkscript' is in PATH.`,
         "Open Settings",
       )
       .then(handleOpenSettings);
@@ -203,7 +203,7 @@ export async function restartServer(): Promise<void> {
 
   client = new LanguageClient(
     "funscriptLsp",
-    "FunScript Language Server",
+    "FunkScript Language Server",
     serverOptions,
     clientOptions,
   );
@@ -229,17 +229,17 @@ export async function restartServer(): Promise<void> {
     syncOpenInteropDocuments(client);
     updateStatusBar(ServerStatus.Ready);
     vscode.window.showInformationMessage(
-      "FunScript Language Server restarted successfully.",
+      "FunkScript Language Server restarted successfully.",
     );
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     updateStatusBar(ServerStatus.Error, "Failed to start language server");
     outputChannel?.appendLine(
-      `[Error] Failed to start FunScript language server: ${msg}`,
+      `[Error] Failed to start FunkScript language server: ${msg}`,
     );
     void vscode.window
       .showErrorMessage(
-        `Failed to start FunScript language server with command '${serverPath}'. Check 'funscript.serverPath' in settings.`,
+        `Failed to start FunkScript language server with command '${serverPath}'. Check 'funscript.serverPath' in settings.`,
         "Open Settings",
       )
       .then(handleOpenSettings);
@@ -249,13 +249,13 @@ export async function restartServer(): Promise<void> {
 export async function checkCurrentFile(): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor || !isFunScriptDocument(editor.document)) {
-    vscode.window.showWarningMessage("No active FunScript document to check.");
+    vscode.window.showWarningMessage("No active FunkScript document to check.");
     return;
   }
 
   if (editor.document.isUntitled) {
     vscode.window.showWarningMessage(
-      "Please save the FunScript file to disk before checking.",
+      "Please save the FunkScript file to disk before checking.",
     );
     return;
   }
@@ -265,13 +265,13 @@ export async function checkCurrentFile(): Promise<void> {
   }
 
   const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funscript";
+  const serverPath = config.get<string>("serverPath") || "funkscript";
 
   const available = await checkCliAvailability(serverPath);
   if (!available) {
     void vscode.window
       .showErrorMessage(
-        `FunScript CLI is unavailable at '${serverPath}'. Cannot check file. Please ensure 'funscript' is installed or configure 'funscript.serverPath'.`,
+        `FunkScript CLI is unavailable at '${serverPath}'. Cannot check file. Please ensure 'funkscript' is installed or configure 'funscript.serverPath'.`,
         "Open Settings",
       )
       .then(handleOpenSettings);
@@ -285,7 +285,7 @@ export async function checkCurrentFile(): Promise<void> {
       outputChannel?.appendLine(`[Check Failed] ${filePath}\n${output}`);
       outputChannel?.show(true);
       vscode.window.showErrorMessage(
-        `FunScript check found errors in ${path.basename(filePath)}. See FunScript output channel for details.`,
+        `FunkScript check found errors in ${path.basename(filePath)}. See FunkScript output channel for details.`,
       );
     } else {
       vscode.window.showInformationMessage(
@@ -298,18 +298,20 @@ export async function checkCurrentFile(): Promise<void> {
 export async function formatCurrentFile(): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor || !isFunScriptDocument(editor.document)) {
-    vscode.window.showWarningMessage("No active FunScript document to format.");
+    vscode.window.showWarningMessage(
+      "No active FunkScript document to format.",
+    );
     return;
   }
 
   const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funscript";
+  const serverPath = config.get<string>("serverPath") || "funkscript";
 
   const available = await checkCliAvailability(serverPath);
   if (!available) {
     void vscode.window
       .showErrorMessage(
-        `FunScript CLI is unavailable at '${serverPath}'. Cannot format file. Please ensure 'funscript' is installed or configure 'funscript.serverPath'.`,
+        `FunkScript CLI is unavailable at '${serverPath}'. Cannot format file. Please ensure 'funkscript' is installed or configure 'funscript.serverPath'.`,
         "Open Settings",
       )
       .then(handleOpenSettings);
@@ -323,14 +325,14 @@ export async function openGeneratedTypeScript(): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor || !isFunScriptDocument(editor.document)) {
     vscode.window.showWarningMessage(
-      "No active FunScript document to emit TypeScript.",
+      "No active FunkScript document to emit TypeScript.",
     );
     return;
   }
 
   if (editor.document.isUntitled) {
     vscode.window.showWarningMessage(
-      "Please save the FunScript file to disk before viewing generated TypeScript.",
+      "Please save the FunkScript file to disk before viewing generated TypeScript.",
     );
     return;
   }
@@ -340,13 +342,13 @@ export async function openGeneratedTypeScript(): Promise<void> {
   }
 
   const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funscript";
+  const serverPath = config.get<string>("serverPath") || "funkscript";
 
   const available = await checkCliAvailability(serverPath);
   if (!available) {
     void vscode.window
       .showErrorMessage(
-        `FunScript CLI is unavailable at '${serverPath}'. Cannot generate TypeScript. Please ensure 'funscript' is installed or configure 'funscript.serverPath'.`,
+        `FunkScript CLI is unavailable at '${serverPath}'. Cannot generate TypeScript. Please ensure 'funkscript' is installed or configure 'funscript.serverPath'.`,
         "Open Settings",
       )
       .then(handleOpenSettings);
@@ -360,7 +362,7 @@ export async function openGeneratedTypeScript(): Promise<void> {
       outputChannel?.appendLine(`[Emit Failed] ${filePath}\n${output}`);
       outputChannel?.show(true);
       vscode.window.showErrorMessage(
-        `Failed to generate TypeScript for ${path.basename(filePath)}. See FunScript output channel.`,
+        `Failed to generate TypeScript for ${path.basename(filePath)}. See FunkScript output channel.`,
       );
       return;
     }
@@ -377,9 +379,11 @@ export async function openGeneratedTypeScript(): Promise<void> {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
-  outputChannel = vscode.window.createOutputChannel("FunScript", { log: true });
+  outputChannel = vscode.window.createOutputChannel("FunkScript", {
+    log: true,
+  });
   traceOutputChannel = vscode.window.createOutputChannel(
-    "FunScript Language Server Trace",
+    "FunkScript Language Server Trace",
     { log: true },
   );
   context.subscriptions.push(outputChannel, traceOutputChannel);
@@ -388,7 +392,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.StatusBarAlignment.Right,
     100,
   );
-  statusBarItem.name = "FunScript Language Server";
+  statusBarItem.name = "FunkScript Language Server";
   context.subscriptions.push(statusBarItem);
 
   context.subscriptions.push(
@@ -422,7 +426,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeConfiguration(async (event) => {
       if (event.affectsConfiguration("funscript.serverPath")) {
         const answer = await vscode.window.showInformationMessage(
-          "FunScript server path setting changed. Restart language server?",
+          "FunkScript server path setting changed. Restart language server?",
           "Restart",
           "Later",
         );
@@ -444,7 +448,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funscript";
+  const serverPath = config.get<string>("serverPath") || "funkscript";
 
   updateStatusBar(ServerStatus.Starting);
 
@@ -453,7 +457,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   client = new LanguageClient(
     "funscriptLsp",
-    "FunScript Language Server",
+    "FunkScript Language Server",
     serverOptions,
     clientOptions,
   );
@@ -483,11 +487,11 @@ export function activate(context: vscode.ExtensionContext): void {
       const msg = error instanceof Error ? error.message : String(error);
       updateStatusBar(ServerStatus.Error, "Language server failed to start");
       outputChannel?.appendLine(
-        `[Error] Failed to start FunScript language server: ${msg}`,
+        `[Error] Failed to start FunkScript language server: ${msg}`,
       );
       void vscode.window
         .showErrorMessage(
-          `Failed to start FunScript language server with command '${serverPath}'. Check 'funscript.serverPath' in settings.`,
+          `Failed to start FunkScript language server with command '${serverPath}'. Check 'funscript.serverPath' in settings.`,
           "Open Settings",
         )
         .then(handleOpenSettings);

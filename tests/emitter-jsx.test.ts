@@ -67,8 +67,8 @@ describe("TSX Emitter for JSX AST Nodes", () => {
 
   describe("Elements with text children", () => {
     it("emits element with text child", () => {
-      expect(emitJsxExpr("<div>Hello, FunScript!</div>")).toBe(
-        "<div>Hello, FunScript!</div>",
+      expect(emitJsxExpr("<div>Hello, FunkScript!</div>")).toBe(
+        "<div>Hello, FunkScript!</div>",
       );
       expect(emitJsxExpr("<span>Simple string</span>")).toBe(
         "<span>Simple string</span>",
@@ -77,10 +77,10 @@ describe("TSX Emitter for JSX AST Nodes", () => {
 
     it("emits element with multiline normalized text", () => {
       const code = `<div>
-  Welcome to FunScript UI components!
+  Welcome to FunkScript UI components!
 </div>`;
       expect(emitJsxExpr(code)).toBe(
-        "<div>Welcome to FunScript UI components!</div>",
+        "<div>Welcome to FunkScript UI components!</div>",
       );
     });
 
@@ -107,7 +107,7 @@ describe("TSX Emitter for JSX AST Nodes", () => {
       ).toBe('<div id="before" {...props} className="after" />');
     });
 
-    it("forwards Option records only to verified FunScript components", async () => {
+    it("forwards Option records only to verified FunkScript components", async () => {
       const source =
         "export Target = (props: { label: Option<String> }) => <div />\nexport Wrapper = (props: { label: Option<String> }) => <Target {...props} />";
       expect(await compileFunx(source)).toContain("<Target {...props} />");
@@ -137,7 +137,7 @@ describe("TSX Emitter for JSX AST Nodes", () => {
       ).toContain("<Target {...({ ...props, label: $funscriptField0_0 })} />");
     });
 
-    it("checks JSX forwarding across FunScript modules", async () => {
+    it("checks JSX forwarding across FunkScript modules", async () => {
       const result = await Effect.runPromise(
         typeCheckVirtualFiles(
           {

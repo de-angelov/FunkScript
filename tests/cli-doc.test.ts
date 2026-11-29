@@ -94,7 +94,7 @@ export error UserNotFound(id: String)
     expect(html).toContain("badge-schema");
   });
 
-  it("generates documentation via CLI funscript doc", async () => {
+  it("generates documentation via CLI funkscript doc", async () => {
     const outDir = path.resolve(__dirname, "../.tmp-doc-test");
     try {
       const { stdout } = await execFileAsync("node", [

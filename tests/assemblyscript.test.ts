@@ -6,14 +6,23 @@ import { Lexer } from "../src/lexer/lexer.js";
 import { compileString } from "../src/compiler.js";
 import { findHoverAsync } from "../src/lsp/hover.js";
 import { FunScriptLspServer, validateFunScript } from "../src/lsp/server.js";
-import { compile, execute, expectCompileError, expectNoDiagnostics, typeCheck } from "./helpers/index.js";
+import {
+  compile,
+  execute,
+  expectCompileError,
+  expectNoDiagnostics,
+  typeCheck,
+} from "./helpers/index.js";
 
 describe("AssemblyScript blocks", () => {
   it("tokenizes source only once when preparing AssemblyScript", async () => {
     const tokenize = vi.spyOn(Lexer.prototype, "tokenize");
     try {
-      const source = "as { export function value(): i32 { return 42; } }\nexport result = value()";
-      const result = await Effect.runPromise(compileString(source, "single-pass.fun", { sourcemap: false }));
+      const source =
+        "as { export function value(): i32 { return 42; } }\nexport result = value()";
+      const result = await Effect.runPromise(
+        compileString(source, "single-pass.fun", { sourcemap: false }),
+      );
       expect(result.typescript).toContain("export const result");
       expect(tokenize).toHaveBeenCalledTimes(1);
     } finally {
@@ -35,16 +44,24 @@ export high = unsigned()`;
   });
 
   it("surfaces integer traps as catchable JavaScript exceptions", async () => {
-    await expect(execute(`as { export function divide(a: i32, b: i32): i32 { return a / b; } }
-export result = divide(1, 0)`)).rejects.toThrow();
+    await expect(
+      execute(`as { export function divide(a: i32, b: i32): i32 { return a / b; } }
+export result = divide(1, 0)`),
+    ).rejects.toThrow();
   });
 
   it("rejects unsupported types at the boundary", async () => {
-    await expectCompileError('as { export function text(a: symbol): i32 { return 0; } }', 'explicit i32, u32, f32, or f64');
+    await expectCompileError(
+      "as { export function text(a: symbol): i32 { return 0; } }",
+      "explicit i32, u32, f32, or f64",
+    );
   });
 
   it("reports AssemblyScript compiler errors", async () => {
-    await expectCompileError('as { export function broken(a: i32): i32 { return missing; } }', 'AssemblyScript compilation failed');
+    await expectCompileError(
+      "as { export function broken(a: i32): i32 { return missing; } }",
+      "AssemblyScript compilation failed",
+    );
   });
 
   it("maps AssemblyScript compiler errors into the enclosing source", async () => {
@@ -54,13 +71,20 @@ as {
     return missing;
   }
 }`;
-    const failure = await expectCompileError(source, { message: "Cannot find name 'missing'", line: 4, column: 12 });
+    const failure = await expectCompileError(source, {
+      message: "Cannot find name 'missing'",
+      line: 4,
+      column: 12,
+    });
     expect(failure.span?.start.offset).toBe(source.indexOf("missing"));
   });
 
   it("maps inline AssemblyScript compiler errors to their original column", async () => {
     const source = "as { export function broken(): i32 { return missing; } }";
-    const failure = await expectCompileError(source, "Cannot find name 'missing'");
+    const failure = await expectCompileError(
+      source,
+      "Cannot find name 'missing'",
+    );
     expect(failure.span?.start.offset).toBe(source.indexOf("missing"));
     expect(failure.span?.start.column).toBe(source.indexOf("missing") + 1);
   });
@@ -73,19 +97,36 @@ as {
 }`;
     expect(validateFunScript(source, "diagnostic.fun")).toEqual([]);
     const result = await typeCheck(source, "diagnostic.fun");
-    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ line: 3, column: 12, message: expect.stringContaining("absentIdentifier") })]));
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          line: 3,
+          column: 12,
+          message: expect.stringContaining("absentIdentifier"),
+        }),
+      ]),
+    );
   });
 
   it("keeps prepared kernels available after cache eviction", async () => {
-    const blocks = Array.from({ length: 65 }, (_, i) => `as { export function kernel${i}(): i32 { return ${i}; } }`).join("\n");
-    const output = await execute(`${blocks}\nexport result = kernel0() + kernel64()`);
+    const blocks = Array.from(
+      { length: 65 },
+      (_, i) => `as { export function kernel${i}(): i32 { return ${i}; } }`,
+    ).join("\n");
+    const output = await execute(
+      `${blocks}\nexport result = kernel0() + kernel64()`,
+    );
     expect(output.result).toBe(64);
   }, 60000);
 
   it("provides editor hover for a kernel in an asynchronously compiled file", async () => {
     const source = `as { export function square(value: f64): f64 { return value * value; } }
 export result = square(2)`;
-    const hover = await findHoverAsync(source, `file://${process.cwd()}/hover-wasm.fun`, { line: 1, character: 17 });
+    const hover = await findHoverAsync(
+      source,
+      `file://${process.cwd()}/hover-wasm.fun`,
+      { line: 1, character: 17 },
+    );
     expect((hover?.contents as { value: string })?.value).toContain("square:");
     expect((hover?.contents as { value: string })?.value).toContain("number");
   }, 30000);
@@ -93,27 +134,54 @@ export result = square(2)`;
   it("returns kernel hover through the language-server request", async () => {
     const server = new FunScriptLspServer();
     const uri = `file://${process.cwd()}/hover-wasm.fun`;
-    await server.handleMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-    server.onDidOpenHandler({ textDocument: { uri, languageId: "funscript", version: 1,
-      text: `as { export function square(value: f64): f64 { return value * value; } }\nexport result = square(2)` } });
-    const response = await server.handleMessage({ jsonrpc: "2.0", id: 2, method: "textDocument/hover", params: {
-      textDocument: { uri }, position: { line: 1, character: 17 },
-    } });
+    await server.handleMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {},
+    });
+    server.onDidOpenHandler({
+      textDocument: {
+        uri,
+        languageId: "funscript",
+        version: 1,
+        text: `as { export function square(value: f64): f64 { return value * value; } }\nexport result = square(2)`,
+      },
+    });
+    const response = await server.handleMessage({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "textDocument/hover",
+      params: {
+        textDocument: { uri },
+        position: { line: 1, character: 17 },
+      },
+    });
     expect(JSON.stringify(response?.result)).toContain("square:");
   }, 30000);
 
   it("keeps import aliases working", async () => {
-    const result = await compile('import { map as transform } from "effect/Array"\nexport value = 1');
-    expect(result.typescript).toContain('map as transform');
+    const result = await compile(
+      'import { map as transform } from "effect/Array"\nexport value = 1',
+    );
+    expect(result.typescript).toContain("map as transform");
   });
 
   it("runs the numeric example and captures traps with Effect", async () => {
-    const source = await readFile("examples/assemblyscript-numeric.fun", "utf8");
+    const source = await readFile(
+      "examples/assemblyscript-numeric.fun",
+      "utf8",
+    );
     const exports = await execute(source);
     expect(exports.score).toBeCloseTo(0.8247572587, 8);
-    const safeDivide = exports.safeDivide as (a: number, b: number) => Effect.Effect<number, unknown>;
+    const safeDivide = exports.safeDivide as (
+      a: number,
+      b: number,
+    ) => Effect.Effect<number, unknown>;
     expect(await Effect.runPromise(safeDivide(9, 2))).toBe(4);
-    expect(Exit.isFailure(await Effect.runPromiseExit(safeDivide(1, 0)))).toBe(true);
+    expect(Exit.isFailure(await Effect.runPromiseExit(safeDivide(1, 0)))).toBe(
+      true,
+    );
   });
 
   it("validates numeric inputs and reports traps through typed Effect failures", async () => {
@@ -128,16 +196,44 @@ export safeUnsigned = (value: Number) => unsigned.effect(value)
 export safeSingle = (value: Number) => single.effect(value)
 export safeDouble = (value: Number) => double.effect(value)
 export raw = (a: Number, b: Number) => divide(a, b)`);
-    const failure = (effect: Effect.Effect<number, unknown>) => Effect.runPromise(Effect.flip(effect));
+    const failure = (effect: Effect.Effect<number, unknown>) =>
+      Effect.runPromise(Effect.flip(effect));
     expect(await Effect.runPromise(output.safeDivide(9, 2))).toBe(4);
-    expect(await failure(output.safeDivide(1.5, 1))).toMatchObject({ _tag: "WasmInputError", function: "divide", parameter: "a", expected: "i32", value: 1.5 });
-    expect(await failure(output.safeDivide(2147483648, 1))).toMatchObject({ _tag: "WasmInputError", parameter: "a" });
-    expect(await failure(output.safeUnsigned(-1))).toMatchObject({ _tag: "WasmInputError", expected: "u32" });
-    expect(await Effect.runPromise(output.safeUnsigned(4294967295))).toBe(4294967295);
-    expect(await failure(output.safeSingle(Infinity))).toMatchObject({ _tag: "WasmInputError", expected: "f32" });
-    expect(await failure(output.safeSingle(3.5e38))).toMatchObject({ _tag: "WasmInputError", expected: "f32" });
-    expect(await failure(output.safeDouble(NaN))).toMatchObject({ _tag: "WasmInputError", expected: "f64" });
-    expect(await failure(output.safeDivide(1, 0))).toMatchObject({ _tag: "WasmTrapError", function: "divide", cause: expect.any(Error) });
+    expect(await failure(output.safeDivide(1.5, 1))).toMatchObject({
+      _tag: "WasmInputError",
+      function: "divide",
+      parameter: "a",
+      expected: "i32",
+      value: 1.5,
+    });
+    expect(await failure(output.safeDivide(2147483648, 1))).toMatchObject({
+      _tag: "WasmInputError",
+      parameter: "a",
+    });
+    expect(await failure(output.safeUnsigned(-1))).toMatchObject({
+      _tag: "WasmInputError",
+      expected: "u32",
+    });
+    expect(await Effect.runPromise(output.safeUnsigned(4294967295))).toBe(
+      4294967295,
+    );
+    expect(await failure(output.safeSingle(Infinity))).toMatchObject({
+      _tag: "WasmInputError",
+      expected: "f32",
+    });
+    expect(await failure(output.safeSingle(3.5e38))).toMatchObject({
+      _tag: "WasmInputError",
+      expected: "f32",
+    });
+    expect(await failure(output.safeDouble(NaN))).toMatchObject({
+      _tag: "WasmInputError",
+      expected: "f64",
+    });
+    expect(await failure(output.safeDivide(1, 0))).toMatchObject({
+      _tag: "WasmTrapError",
+      function: "divide",
+      cause: expect.any(Error),
+    });
     expect(() => output.raw(1, 0)).toThrow();
   });
 
@@ -149,10 +245,22 @@ export raw = (a: Number, b: Number) => divide(a, b)`);
     }
 export readEffect = read.effect()
 export readDirect = () => read()`);
-    const first = await Effect.runPromise(Effect.flip(output.readEffect)) as { cause: unknown };
-    const second = await Effect.runPromise(Effect.flip(output.readEffect)) as { cause: unknown };
-    expect(first).toMatchObject({ _tag: "WasmInitializationError", function: "read", cause: expect.any(Error) });
-    expect(second).toMatchObject({ _tag: "WasmInitializationError", function: "read", cause: expect.any(Error) });
+    const first = (await Effect.runPromise(Effect.flip(output.readEffect))) as {
+      cause: unknown;
+    };
+    const second = (await Effect.runPromise(
+      Effect.flip(output.readEffect),
+    )) as { cause: unknown };
+    expect(first).toMatchObject({
+      _tag: "WasmInitializationError",
+      function: "read",
+      cause: expect.any(Error),
+    });
+    expect(second).toMatchObject({
+      _tag: "WasmInitializationError",
+      function: "read",
+      cause: expect.any(Error),
+    });
     expect(second.cause).not.toBe(first.cause);
     expect(() => output.readDirect()).toThrow();
   });
@@ -171,7 +279,10 @@ export countCalls = () => count()`);
   });
 
   it("type checks both examples", async () => {
-    for (const filename of ["examples/assemblyscript-numeric.fun", "examples/assemblyscript-primes.fun"]) {
+    for (const filename of [
+      "examples/assemblyscript-numeric.fun",
+      "examples/assemblyscript-primes.fun",
+    ]) {
       await expectNoDiagnostics(await readFile(filename, "utf8"), filename);
     }
   }, 30000);
@@ -184,7 +295,8 @@ export countCalls = () => count()`);
   });
 
   it("keeps separate kernels callable in the same module", async () => {
-    const output = await execute(`as { export function twice(x: f64): f64 { return x * 2; } }
+    const output =
+      await execute(`as { export function twice(x: f64): f64 { return x * 2; } }
 as { export function plusOne(x: f32): f32 { return x + 1; } }
 export result = twice(plusOne(1.25))`);
     expect(output.result).toBe(4.5);
@@ -275,7 +387,9 @@ export sumEffect = (buf: Uint8Array) => sumBytes.effect(buf)`;
     const result = await Effect.runPromise(output.sumEffect(valid));
     expect(result).toBe(60);
 
-    const err = await Effect.runPromise(Effect.flip(output.sumEffect([10, 20, 30] as any)));
+    const err = await Effect.runPromise(
+      Effect.flip(output.sumEffect([10, 20, 30] as any)),
+    );
     expect(err).toMatchObject({
       _tag: "WasmInputError",
       function: "sumBytes",
@@ -347,8 +461,12 @@ export runAdd64Effect = (a: BigInt, b: BigInt) => add64.effect(a, b)
 export runAddU64 = (a: BigInt, b: BigInt) => addU64(a, b)`;
 
     const output = await execute(source);
-    expect(output.runAdd64(1000000000000n, 2000000000000n)).toBe(3000000000000n);
-    const effResult = await Effect.runPromise(output.runAdd64Effect(5000000000000n, 4000000000000n));
+    expect(output.runAdd64(1000000000000n, 2000000000000n)).toBe(
+      3000000000000n,
+    );
+    const effResult = await Effect.runPromise(
+      output.runAdd64Effect(5000000000000n, 4000000000000n),
+    );
     expect(effResult).toBe(9000000000000n);
 
     // u64 wrapping above 2^63 - 1
@@ -356,7 +474,9 @@ export runAddU64 = (a: BigInt, b: BigInt) => addU64(a, b)`;
     expect(output.runAddU64(large, 5n)).toBe(18446744073709551615n);
 
     // Effect validation: rejects non-bigint or out of range values
-    const errResult = await Effect.runPromise(Effect.flip(output.runAdd64Effect(42 as any, 10n)));
+    const errResult = await Effect.runPromise(
+      Effect.flip(output.runAdd64Effect(42 as any, 10n)),
+    );
     expect(errResult).toMatchObject({
       _tag: "WasmInputError",
       function: "add64",
@@ -417,13 +537,13 @@ export range = (count: Number) => makeRange(count)`;
     return s.length;
   }
 }
-export resGreet = greet("FunScript")
+export resGreet = greet("FunkScript")
 export resLen = countChars("AssemblyScript")
 export safeGreet = greet.effect("Effect")
 export greetFn = greet
 `;
     const output = await execute(source);
-    expect(output.resGreet).toBe("Hello, FunScript!");
+    expect(output.resGreet).toBe("Hello, FunkScript!");
     expect(output.resLen).toBe(14);
     const effRes = await Effect.runPromise(output.safeGreet);
     expect(effRes).toBe("Hello, Effect!");
@@ -659,7 +779,11 @@ export vecAddFn = vecAdd
 
     const dest2 = new Float64Array(2);
     await Effect.runPromise(
-      output.vecAddFn.effect(dest2, new Float64Array([3.0, 4.0]), new Float64Array([7.0, 6.0]))
+      output.vecAddFn.effect(
+        dest2,
+        new Float64Array([3.0, 4.0]),
+        new Float64Array([7.0, 6.0]),
+      ),
     );
     expect(Array.from(dest2)).toEqual([10.0, 10.0]);
   });
@@ -690,7 +814,9 @@ export statusFn = status
     expect(output.getStatus(200)).toEqual([200, "OK"]);
     expect(output.getStatus(404)).toEqual([404, "ERR"]);
 
-    const effStats = await Effect.runPromise(output.minMaxFn.effect(new Float64Array([1.0, 10.0])));
+    const effStats = await Effect.runPromise(
+      output.minMaxFn.effect(new Float64Array([1.0, 10.0])),
+    );
     expect(effStats).toEqual([1.0, 10.0]);
 
     const effStatus = await Effect.runPromise(output.statusFn.effect(200));
@@ -711,10 +837,14 @@ export distFn = distance
     const output = await execute(source);
     expect(output.d).toBe(5.0);
 
-    const effD = await Effect.runPromise(output.distFn.effect([1.0, 2.0], [4.0, 6.0]));
+    const effD = await Effect.runPromise(
+      output.distFn.effect([1.0, 2.0], [4.0, 6.0]),
+    );
     expect(effD).toBe(5.0);
 
-    const invalidExit = await Effect.runPromiseExit(output.distFn.effect([1.0] as any, [4.0, 6.0]));
+    const invalidExit = await Effect.runPromiseExit(
+      output.distFn.effect([1.0] as any, [4.0, 6.0]),
+    );
     expect(Exit.isFailure(invalidExit)).toBe(true);
   });
 
@@ -804,7 +934,7 @@ export sumFn = sum
         expect(h1._tag).toBe("WasmHandle");
         const total = output.sumFn(h1);
         return total;
-      })
+      }),
     );
 
     const result = await Effect.runPromise(program);
@@ -812,7 +942,10 @@ export sumFn = sum
   });
 
   it("round trips a block through the formatter", async () => {
-    const source = await readFile("examples/assemblyscript-numeric.fun", "utf8");
+    const source = await readFile(
+      "examples/assemblyscript-numeric.fun",
+      "utf8",
+    );
     const formatted = format(source);
     expect(format(formatted)).toBe(formatted);
     const output = await execute(formatted);
@@ -820,13 +953,18 @@ export sumFn = sum
   });
 
   it.each([
-    ['as { export function missing(a: i32) { return a; } }', 'explicit i32'],
-    ['as { export function invalid(a: symbol): symbol { return a; } }', 'explicit i32'],
-    ['as { export const value: i32 = 1; }', 'only export numeric functions'],
-    ['as { function hidden(): i32 { return 1; } }', 'export at least one'],
-    ['as { import { value } from "other"; export function f(): i32 { return value; } }', 'cannot import'],
+    ["as { export function missing(a: i32) { return a; } }", "explicit i32"],
+    [
+      "as { export function invalid(a: symbol): symbol { return a; } }",
+      "explicit i32",
+    ],
+    ["as { export const value: i32 = 1; }", "only export numeric functions"],
+    ["as { function hidden(): i32 { return 1; } }", "export at least one"],
+    [
+      'as { import { value } from "other"; export function f(): i32 { return value; } }',
+      "cannot import",
+    ],
   ])("rejects unsupported exports and imports", async (source, message) => {
     await expectCompileError(source, message);
   });
-
 });

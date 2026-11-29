@@ -14,8 +14,8 @@ import {
   typeCheckSource,
 } from "../src/compiler/check.js";
 
-describe("FunScript project policy", () => {
-  it("loads a static FunScript record and rejects dynamic or unknown options", () => {
+describe("FunkScript project policy", () => {
+  it("loads a static FunkScript record and rejects dynamic or unknown options", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "funscript-config-"));
     expect(loadProjectConfig(dir)).toEqual({});
     const file = path.join(dir, "funscript.config.fun");
@@ -51,7 +51,7 @@ describe("FunScript project policy", () => {
       'ts { console.log("bad") }',
     ]) {
       writeFileSync(file, input);
-      expect(() => loadProjectConfig(dir)).toThrow("invalid FunScript config");
+      expect(() => loadProjectConfig(dir)).toThrow("invalid FunkScript config");
     }
   });
 
@@ -188,7 +188,7 @@ describe("FunScript project policy", () => {
     ).resolves.toBeDefined();
   });
 
-  it("limits local dependencies to FunScript inside Effect-only folders", async () => {
+  it("limits local dependencies to FunkScript inside Effect-only folders", async () => {
     const root = process.cwd();
     const source = 'import { value } from "./helper.js"\nexport result = value';
     const file = path.join(root, "policy-fixture/src/domain/main.fun");

@@ -60,24 +60,24 @@ dist/
             type: "module",
             scripts: {
               dev: "bun --watch src/index.fun",
-              start: "funscript run --fast src/index.fun",
-              test: "funscript test --engine bun",
-              build: "funscript build --target bun src/index.fun",
-              fmt: "funscript fmt src tests",
-              check: "funscript check",
+              start: "funkscript run --fast src/index.fun",
+              test: "funkscript test --engine bun",
+              build: "funkscript build --target bun src/index.fun",
+              fmt: "funkscript fmt src tests",
+              check: "funkscript check",
             },
             dependencies: {
               effect: "^3.10.0",
             },
             devDependencies: {
               "@types/bun": "latest",
-              funscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNSCRIPT_VERSION}`,
             },
           },
           null,
           2,
         ),
-        "bunfig.toml": `preload = ["funscript/bun"]\n`,
+        "bunfig.toml": `preload = ["funkscript/bun"]\n`,
         "tsconfig.json": JSON.stringify(
           {
             compilerOptions: {
@@ -97,13 +97,13 @@ dist/
         "src/index.fun": `import { Console } from "effect"
 
 export handleRequest = (req: Request): Response =>
-  new Response("Hello from FunScript on Bun!", {
+  new Response("Hello from FunkScript on Bun!", {
     headers: { "content-type": "text/plain" }
   })
 
-export main = Console.log("FunScript Bun server ready on http://localhost:3000")
+export main = Console.log("FunkScript Bun server ready on http://localhost:3000")
 `,
-        "tests/server.test.fun": `import { describe, it, expect } from "funscript/test"
+        "tests/server.test.fun": `import { describe, it, expect } from "funkscript/test"
 import { handleRequest } from "../src/index.fun"
 
 suite = describe("HTTP Server", () =>
@@ -116,7 +116,7 @@ suite = describe("HTTP Server", () =>
 `,
         "README.md": `# ${projectName}
 
-FunScript application running on the Bun runtime with native \`bunfig.toml\` preload.
+FunkScript application running on the Bun runtime with native \`bunfig.toml\` preload.
 
 ## Getting Started
 \`\`\`bash
@@ -138,8 +138,8 @@ bun run build    # bundle standalone executable with fast native Bun
             scripts: {
               dev: "vite",
               build: "vite build",
-              test: "funscript test",
-              fmt: "funscript fmt src",
+              test: "funkscript test",
+              fmt: "funkscript fmt src",
             },
             dependencies: {
               react: "^19.0.0",
@@ -149,7 +149,7 @@ bun run build    # bundle standalone executable with fast native Bun
               "@types/react": "^19.0.0",
               "@types/react-dom": "^19.0.0",
               "@vitejs/plugin-react": "^4.3.4",
-              funscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNSCRIPT_VERSION}`,
               typescript: "^5.6.3",
               vite: "^5.4.11",
               vitest: "^2.1.8",
@@ -160,7 +160,7 @@ bun run build    # bundle standalone executable with fast native Bun
         ),
         "vite.config.ts": `import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { funscriptPlugin } from "funscript/vite";
+import { funscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
   plugins: [funscriptPlugin(), react()],
@@ -201,7 +201,7 @@ export App = () =>
   [count, setCount] = useState(0)
 
   => <div style={{ padding: "2rem", fontFamily: "sans-serif" }}>
-    <h1>FunScript + React</h1>
+    <h1>FunkScript + React</h1>
     <p>Indentation-based functional notation in JSX.</p>
     <button onClick={() => setCount(count + 1)}>
       Count: {count}
@@ -220,7 +220,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 `,
         "README.md": `# ${projectName}
 
-React + Vite web application built with FunScript JSX (\`.funx\`).
+React + Vite web application built with FunkScript JSX (\`.funx\`).
 
 ## Getting Started
 \`\`\`bash
@@ -241,14 +241,14 @@ npm run build   # build production bundle
             scripts: {
               dev: "vite",
               build: "vite build",
-              test: "funscript test",
-              fmt: "funscript fmt src",
+              test: "funkscript test",
+              fmt: "funkscript fmt src",
             },
             dependencies: {
               "solid-js": "^1.9.3",
             },
             devDependencies: {
-              funscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNSCRIPT_VERSION}`,
               typescript: "^5.6.3",
               vite: "^5.4.11",
               "vite-plugin-solid": "^2.11.0",
@@ -260,7 +260,7 @@ npm run build   # build production bundle
         ),
         "vite.config.ts": `import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
-import { funscriptPlugin } from "funscript/vite";
+import { funscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
   plugins: [funscriptPlugin(), solid()],
@@ -302,8 +302,8 @@ export App = () =>
   [count, setCount] = createSignal(0)
 
   => <div style={{ padding: "2rem", fontFamily: "sans-serif" }}>
-    <h1>FunScript + Solid</h1>
-    <p>Fine-grained reactive UI built with FunScript JSX.</p>
+    <h1>FunkScript + Solid</h1>
+    <p>Fine-grained reactive UI built with FunkScript JSX.</p>
     <button onClick={() => setCount(count() + 1)}>
       Count: {count()}
     </button>
@@ -316,7 +316,7 @@ render(() => <App />, document.getElementById("root")!);
 `,
         "README.md": `# ${projectName}
 
-Solid.js + Vite application built with FunScript JSX (\`.funx\`).
+Solid.js + Vite application built with FunkScript JSX (\`.funx\`).
 
 ## Getting Started
 \`\`\`bash
@@ -336,17 +336,17 @@ npm run build   # build production bundle
             version: "0.1.0",
             type: "module",
             scripts: {
-              run: "funscript run src/main.fun",
-              test: "funscript test",
-              build: "funscript build",
-              fmt: "funscript fmt src tests",
-              check: "funscript check",
+              run: "funkscript run src/main.fun",
+              test: "funkscript test",
+              build: "funkscript build",
+              fmt: "funkscript fmt src tests",
+              check: "funkscript check",
             },
             dependencies: {
               effect: "^3.10.0",
             },
             devDependencies: {
-              funscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNSCRIPT_VERSION}`,
               typescript: "^5.6.3",
               vitest: "^2.1.8",
             },
@@ -375,13 +375,13 @@ npm run build   # build production bundle
 export greet = (name: String): String => \`Hello, \${name}!\`
 
 export main = pipe(
-  ["World", "FunScript", "Effect"],
+  ["World", "FunkScript", "Effect"],
   Array.map(greet),
   Array.join(", "),
   Console.log
 )
 `,
-        "tests/main.test.fun": `import { describe, it, expect } from "funscript/test"
+        "tests/main.test.fun": `import { describe, it, expect } from "funkscript/test"
 import { greet } from "../src/main.fun"
 
 suite = describe("main module", () =>
@@ -392,13 +392,13 @@ suite = describe("main module", () =>
 `,
         "README.md": `# ${projectName}
 
-A modern functional application built with FunScript.
+A modern functional application built with FunkScript.
 
 ## Getting Started
 \`\`\`bash
 npm install
-npm run run     # run the entry file with FunScript
-npm run test    # run native FunScript tests
+npm run run     # run the entry file with FunkScript
+npm run test    # run native FunkScript tests
 npm run check   # type-check the project
 npm run fmt     # format .fun source files
 npm run build   # compile to TypeScript
@@ -470,7 +470,7 @@ export function initProject(targetDir: string, options: InitOptions = {}) {
     });
 
     yield* Console.log(
-      `✓ Created new FunScript project '${projectName}' using template '${resolvedTemplate}' in ${destDir}`,
+      `✓ Created new FunkScript project '${projectName}' using template '${resolvedTemplate}' in ${destDir}`,
     );
     yield* Console.log(`\nNext steps:`);
     if (destDir !== cwd) {

@@ -714,7 +714,7 @@ export async function generateDocs(
   options: DocOptions = {},
 ): Promise<{ outDir: string; mainFile: string; project: DocProject }> {
   const root = process.cwd();
-  let title = options.title || "FunScript Project";
+  let title = options.title || "FunkScript Project";
   let version = "";
 
   try {

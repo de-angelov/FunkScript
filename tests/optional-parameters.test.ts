@@ -85,7 +85,7 @@ export forward = (value: Option<String>): JSOptional<String> => read(value)`;
     expect(invalid.success).toBe(false);
   });
 
-  it("preserves Option values across FunScript module boundaries", async () => {
+  it("preserves Option values across FunkScript module boundaries", async () => {
     const files = {
       "optional-reader.fun": "export read = (value: Option<String>) => value",
       "optional-caller.fun":

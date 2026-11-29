@@ -2,7 +2,7 @@
 
 This audit records changes that reduce generated-code errors without changing the
 language's behavior. The canonical authoring reference is `docs/syntax.md`; the CLI's
-`funscript --help` and current compiler checks define the supported tool surface.
+`funkscript --help` and current compiler checks define the supported tool surface.
 
 ## Prioritized findings
 
@@ -27,7 +27,7 @@ mentioned the canonical arrow but did not disclose that its featured code contra
 it. LLMs commonly copy the nearest runnable example, so this is a direct syntax error
 risk.
 
-Before: “These files demonstrate FunScript features. The syntax reference uses `=>`.”
+Before: “These files demonstrate FunkScript features. The syntax reference uses `=>`.”
 
 After: the examples index names the legacy spelling, tells authors to follow the syntax
 reference, and gives check/format commands. Migrating the showcase programs is tracked
@@ -54,8 +54,8 @@ implemented reference.
 
 The project already relies on TypeScript for static checks, Prettier for formatting,
 Vitest for tests, and the standard VS Code/LSP ecosystem. Keep these as the generated
-code feedback loop instead of introducing a separate FunScript type checker or test
-framework. The actionable guidance is `funscript check <file>`, `funscript fmt <file>
+code feedback loop instead of introducing a separate FunkScript type checker or test
+framework. The actionable guidance is `funkscript check <file>`, `funkscript fmt <file>
 --check`, and then the project's normal TypeScript/Vitest commands. No new tooling is
 recommended by this audit.
 

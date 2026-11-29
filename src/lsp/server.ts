@@ -1243,7 +1243,7 @@ export class FunScriptLspServer extends EventEmitter {
           }) => {
             if (this.diagnosticWorker !== worker) return;
             if (response.error)
-              console.error("FunScript type checking failed:", response.error);
+              console.error("FunkScript type checking failed:", response.error);
             if (
               !response.error &&
               response.revision === this.diagnosticRevision
@@ -1276,12 +1276,15 @@ export class FunScriptLspServer extends EventEmitter {
           this.diagnosticBusy = false;
           this.queuedDiagnostics = undefined;
           if (error)
-            console.error("FunScript diagnostic worker failed:", error.message);
+            console.error(
+              "FunkScript diagnostic worker failed:",
+              error.message,
+            );
         };
         worker.on("error", failed);
         worker.on("exit", () => failed());
       } catch (error) {
-        console.error("FunScript diagnostic worker failed:", error);
+        console.error("FunkScript diagnostic worker failed:", error);
         return;
       }
     }
@@ -1290,7 +1293,7 @@ export class FunScriptLspServer extends EventEmitter {
       this.diagnosticWorker.postMessage(request);
     } catch (error) {
       this.diagnosticBusy = false;
-      console.error("FunScript diagnostic worker failed:", error);
+      console.error("FunkScript diagnostic worker failed:", error);
     }
   }
 

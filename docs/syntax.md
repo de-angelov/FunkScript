@@ -1,7 +1,7 @@
-# FunScript syntax
+# FunkScript syntax
 
-**Status:** Guide to current and planned syntax (FunScript 0.2.3)
-**Audience:** FunScript users and compiler contributors
+**Status:** Guide to current and planned syntax (FunkScript 0.2.3)
+**Audience:** FunkScript users and compiler contributors
 
 This guide covers syntax accepted by the current compiler and also includes planned
 material. Sections marked **Planned** describe future work, not syntax currently accepted
@@ -19,7 +19,7 @@ The design rule is simple:
 
 ## 30-second cheat sheet
 
-| Construct                    | FunScript                                                                                        |
+| Construct                    | FunkScript                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------------------------ |
 | Binding (immutable)          | `name = "Ada"`                                                                                   |
 | Typed binding                | `count: Number = 0`                                                                              |
@@ -64,15 +64,15 @@ The design rule is simple:
 
 ## 0. The narrow surface: one way per job
 
-FunScript is **Effect-first**. It does not expose general JavaScript or TypeScript
+FunkScript is **Effect-first**. It does not expose general JavaScript or TypeScript
 programming. It exposes one notation for each job, and that notation lowers to the
 idiomatic Effect + ts-pattern + Mutative way.
 
 The language is deliberately smaller than TypeScript. If a JavaScript or TypeScript
-feature has a safer, Effect-native equivalent, the FunScript surface uses the Effect-native
+feature has a safer, Effect-native equivalent, the FunkScript surface uses the Effect-native
 form and rejects the other one.
 
-| Job                            | The only FunScript way                                                  | Lowers to / uses                                                                                 | Not in the surface                                   |
+| Job                            | The only FunkScript way                                                  | Lowers to / uses                                                                                 | Not in the surface                                   |
 | ------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
 | Sequence effects               | `effect` block + `<-`                                                   | `Effect.gen` + `yield*`                                                                          | `async`/`await`, `Promise` chains                    |
 | Recoverable error              | `error` + pipeline `catch` or `Effect.catch*`                           | `Schema.TaggedError` + combinators                                                               | `throw`, `try`/`catch`, `finally`                    |
@@ -94,14 +94,14 @@ form and rejects the other one.
 | Type-driven placeholder        | `???`                                                                   | `Never` throw + `checker.getContextualType`                                                      | `TODO as any`                                        |
 | Function                       | `=>` lambda; block bodies end in `=> value`                             | arrow function                                                                                   | `function`, method shorthand, classes, `return`      |
 | Module                         | ESM named exports, `export` prefix, `export { ... } from`               | ESM                                                                                              | CommonJS, default exports, local `export { ... }`    |
-| Package                        | npm/pnpm/Bun via `funscript add`                                        | npm                                                                                              | a FunScript registry                                 |
+| Package                        | npm/pnpm/Bun via `funscript add`                                        | npm                                                                                              | a FunkScript registry                                 |
 | Build/test                     | Vite/Vitest via `funscript`                                             | Vite/Vitest                                                                                      | a second bundler/test runner by default              |
 
 ### 0.1 Banned surface
 
 The toolchain rejects these in `.fun` source, or flags the method-based ones in
-`funscript check`. They may appear inside raw TypeScript blocks, in `.d.ts` files, or in
-generated output, but not in idiomatic FunScript:
+`funkscript check`. They may appear inside raw TypeScript blocks, in `.d.ts` files, or in
+generated output, but not in idiomatic FunkScript:
 
 - **In-place and implicit mutation:** `let`, `var`, reassigning an immutable binding
   (reassignment with `=` is restricted to local `mut` bindings and `mut (draft) =>`
@@ -112,7 +112,7 @@ generated output, but not in idiomatic FunScript:
   `interface`, `enum`, `namespace`, `declare`, `type`, `data` (use `schema`). Generic
   constraints use `extends` in type-parameter lists; that is not class inheritance.
 - **Exception handling:** `throw`, `try`, `finally`, and exception-style `try`/`catch`.
-- **Async:** `async`, `await`, `yield`, `Promise` as a FunScript-authored effect type.
+- **Async:** `async`, `await`, `yield`, `Promise` as a FunkScript-authored effect type.
 - **Null, undefined, and unsafe types:** `null`, `undefined` (in expressions), `any`,
   and `as` in all forms (`as const`, `x as T`, `as unknown as T`, `as any`). Narrowing
   and validated values use schema constructors (`Pair([1, "ok"])`, `UUID("1")`) or
@@ -136,7 +136,7 @@ generated output, but not in idiomatic FunScript:
   `arguments`, `debugger`, `with`, `Object.assign`, and `Object.defineProperty`. Use
   `Schema.is(MySchema)`, `match`, and `{ ...x, a.b: 1 }` / `mut` instead. Type-level `typeof`
   inside a raw TypeScript type is still allowed. Convert nullable JavaScript values to `Option`
-  at an interop boundary rather than using nullish operators in FunScript.
+  at an interop boundary rather than using nullish operators in FunkScript.
 - **Other function forms:** `function`, unparenthesized `x =>`, point-free `>>`.
 - **CommonJS and export variants:** `require`, `module.exports`, `export default`,
   local `export { ... }` without `from`.
@@ -152,7 +152,7 @@ untrusted results as `Option<Unknown>` must instead decode them or explicitly co
 them with `fromNullishOr`.
 Native throws and Promise rejections become the typed `JsInteropError` channel, which callers
 can handle with `Effect.catchTag("JsInteropError", ...)` or map into an application error.
-Generated code imports a shared adapter from `funscript/js`; the FunScript package must
+Generated code imports a shared adapter from `funkscript/js`; the FunkScript package must
 therefore be available at runtime for modules that use `js`. The exported `JsInteropError`
 class has the same identity across those modules when they use the same package instance.
 Raw TypeScript backtick blocks remain an explicit escape hatch. See §1.8. The complete rejected/replacement table is in
@@ -197,7 +197,7 @@ feature is either rejected by the parser or deliberately confined to raw TypeScr
 
 ### 1.2 Indentation
 
-FunScript is indentation-sensitive.
+FunkScript is indentation-sensitive.
 
 - Indentation is **2 spaces per level**.
 - Tabs are an error.
@@ -220,7 +220,7 @@ The formatter always produces 2-space indentation. There is no configuration.
 // A line comment.
 ```
 
-FunScript supports TypeScript-style line comments only. `//` inside a string is not a comment.
+FunkScript supports TypeScript-style line comments only. `//` inside a string is not a comment.
 
 ### 1.4 Identifiers and naming
 
@@ -260,7 +260,7 @@ placeholder in `|> f(a, _)`), not a keyword in the usual sense. `???` is the typ
 operator.
 
 The following words are reserved only to produce a targeted error when someone brings
-JavaScript or TypeScript habits into FunScript:
+JavaScript or TypeScript habits into FunkScript:
 
 ```text
 arguments   as          async       await       break
@@ -290,10 +290,10 @@ tagged unions, or services; absence is `Option`.
 
 ### 1.6 Effect TS types as the language primitives
 
-All FunScript type names are PascalCase. Native TypeScript spelling is used only in
+All FunkScript type names are PascalCase. Native TypeScript spelling is used only in
 emitted TypeScript and `ts { ... }` escape hatches.
 
-| FunScript type | TypeScript output  | Runtime schema     |
+| FunkScript type | TypeScript output  | Runtime schema     |
 | -------------- | ------------------ | ------------------ |
 | `String`       | `string`           | `Schema.String`    |
 | `Number`       | `number`           | `Schema.Number`    |
@@ -335,7 +335,7 @@ false
 - Interpolation expressions are balanced; `"{(a + b)}"` is valid.
 - Multi-line strings are not part of V1. Use a raw TypeScript block or escaped newlines
   for now.
-- Neither `null` nor `undefined` is a FunScript expression literal. Use `Option` (`Some` /
+- Neither `null` nor `undefined` is a FunkScript expression literal. Use `Option` (`Some` /
   `None`) for absence and `Effect.void` for unit effects; use `Option.fromNullable` and
   `Option.getOrUndefined` (or raw TypeScript) at a legacy interop boundary.
 
@@ -376,7 +376,7 @@ Rules:
 
 ### 1.9 Semicolons
 
-FunScript source has no semicolons. Newlines separate statements, and a semicolon is a parse
+FunkScript source has no semicolons. Newlines separate statements, and a semicolon is a parse
 error with a suggestion to remove it. Semicolons inside raw TypeScript blocks are fine.
 
 ### 1.10 Newlines and continuation
@@ -460,7 +460,7 @@ export greet = (name: String) => "Hello, {name}!"
 
 ### 2.2 Explicit local mutability (`mut`)
 
-FunScript is **immutable-first, explicit-mutable**: all values, records, and arrays are deeply
+FunkScript is **immutable-first, explicit-mutable**: all values, records, and arrays are deeply
 `readonly` at rest, and every mutation requires an explicit `mut` — either a local `mut`
 binding or a `mut (draft) => ...` pipeline stage (§6.2):
 
@@ -502,7 +502,7 @@ Rules for `mut`:
   function or callback. Shared, asynchronous, or cross-fiber mutable state must use
   `Effect.Ref`, `SynchronizedRef`, or `Effect.Queue`.
 - Destructuring bindings cannot be `mut`; declare `mut` on individual bindings.
-- There are still no `let`, `var`, `:=`, `++`, or `--` tokens in FunScript.
+- There are still no `let`, `var`, `:=`, `++`, or `--` tokens in FunkScript.
 
 ---
 
@@ -558,7 +558,7 @@ const answer = () => 42;
 - Functions use `name = (params) => ...`. Neither `fn` nor `function` is supported; there is no second function keyword, no method
   shorthand, and no class method syntax. An object field that holds a function uses the
   same lambda: `{ greet: (name) => ... }`.
-- Optionality in FunScript is modeled explicitly with `Option<T>` (for FunScript values and schemas) or `JSOptional<T>` / `JSNullish<T>` (at foreign JS/TS boundaries). The `?` optional parameter/field syntax is disabled.
+- Optionality in FunkScript is modeled explicitly with `Option<T>` (for FunkScript values and schemas) or `JSOptional<T>` / `JSNullish<T>` (at foreign JS/TS boundaries). The `?` optional parameter/field syntax is disabled.
 - A defaulted parameter, such as `(count: Number = 5)`, accepts omission or
   `undefined` and is a plain `Number` inside the function. Its default is evaluated
   once at each function call when needed, and does not replace `false`, `0`, empty
@@ -644,22 +644,22 @@ export Button = (props: ButtonProps) =>
 ```
 
 Contract fields typed as `Option<T>` accept omitted, `null`, or `undefined` JavaScript properties and
-read as Effect `Option`s in FunScript. Type checking verifies callback signatures for
+read as Effect `Option`s in FunkScript. Type checking verifies callback signatures for
 typed callers; no runtime validation of JavaScript values or callback signatures is
 performed. A contract may currently be used as a direct, required function parameter;
 the forwarding restrictions above apply. Its declaration carries type-only metadata
-through TypeScript's declaration output so FunScript can recover optional-field
+through TypeScript's declaration output so FunkScript can recover optional-field
 semantics from a package. Declaration tooling must preserve that metadata. Optional
 records inside callback parameters, containers, or unions are not supported when
 recovering package contracts.
 
-- A raw optional record can also be passed to an imported FunScript function when the
+- A raw optional record can also be passed to an imported FunkScript function when the
   compiler can verify that its exported parameter declares optional record fields.
   Named, default, and namespace imports and immutable re-export aliases are supported.
   The object is forwarded unchanged; normal type checking still verifies the parameter
-  types. Unresolved, ambiguous, cyclic, and non-FunScript targets remain restricted.
-- `funscript tsc` runs the project's TypeScript compiler and maps diagnostics from
-  an up-to-date default `.funscript/types` view back to FunScript sources. It leaves
+  types. Unresolved, ambiguous, cyclic, and non-FunkScript targets remain restricted.
+- `funkscript tsc` runs the project's TypeScript compiler and maps diagnostics from
+  an up-to-date default `.funscript/types` view back to FunkScript sources. It leaves
   ordinary TypeScript and stale-view diagnostics unchanged. Plain `tsc` does not use
   this mapping; watch mode and custom type-view output directories are not supported.
 
@@ -697,7 +697,7 @@ Multi-statement function bodies continue to require an explicit `=> expression` 
 
 JSX attributes support spreads such as `<Button {...props} disabled={true} />`.
 They retain JavaScript's source-order override behavior. A record parameter with
-optional fields can be spread only into a statically verified FunScript component
+optional fields can be spread only into a statically verified FunkScript component
 whose first parameter declares optional record fields; records with field defaults
 and unknown component targets remain restricted. React constructs its usual props
 object, so a JSX spread does not preserve the original record's identity.
@@ -717,7 +717,7 @@ predictable and makes JavaScript interop obvious.
 
 ### 3.3 No `new`, no classes
 
-FunScript has no `new`, no class declarations, no `this`, no `super`, and no prototypes.
+FunkScript has no `new`, no class declarations, no `this`, no `super`, and no prototypes.
 
 - Plain immutable data is a record literal or `type` struct.
 - Tagged unions are `type` declarations with `| Variant(...)` arms.
@@ -729,7 +729,7 @@ the boundary, or use the raw TypeScript escape hatch. Effect's platform modules 
 wrap the common cases (`DateTime`, `Url`, `HttpClient`, etc.); prefer those.
 
 Generated TypeScript may contain `class` and `new` for `service`, `error`, and `type`
-lowering. That is output, not source syntax; the FunScript surface still has no classes or
+lowering. That is output, not source syntax; the FunkScript surface still has no classes or
 `new`.
 
 ---
@@ -771,7 +771,7 @@ a @! b   // reference inequality
 #### Comparisons
 
 Use `<`, `<=`, `>`, and `>=` only when TypeScript can prove that both operands
-are numbers. FunScript never applies these operators to strings or Effect domain
+are numbers. FunkScript never applies these operators to strings or Effect domain
 values: their ordering must be explicit through Effect's `Order` API.
 
 When a comparison operator is used on nonnumeric operands, the compiler and
@@ -801,7 +801,7 @@ tier =
 
 ##### Typed comparison shorthand
 
-For readable pipeline and direct comparison expressions, FunScript supports unqualified
+For readable pipeline and direct comparison expressions, FunkScript supports unqualified
 comparison functions: `lessThan`, `lessThanOrEqualTo`, `greaterThan`, `greaterThanOrEqualTo`,
 and `between` (along with their `is*` aliases like `isLessThan`).
 
@@ -1087,7 +1087,7 @@ matrix = [
 
 ### 6.2 Copy-on-write updates (`{ ...x, a.b: 1 }` and `mut`)
 
-FunScript supports two complementary ways to update immutable data, backed by
+FunkScript supports two complementary ways to update immutable data, backed by
 [Mutative](https://github.com/unadlib/mutative)'s `create(...)` for deep structural sharing
 on plain JavaScript objects and arrays (working seamlessly with Effect `Schema`,
 `Data.TaggedEnum`, and `ts-pattern`):
@@ -1174,7 +1174,7 @@ Rules for copy-on-write `mut` drafts:
   `mut (draft) => ...`) run inside Mutative's `create(...)`, where `draft` has type
   `Draft<T>`, and produce a deeply `readonly` `T` with structural sharing.
 - A `mut (draft) => ...` draft parameter is scoped to its block: returning a sub-reference
-  or capturing `draft` in an escaping closure is a `funscript check` error.
+  or capturing `draft` in an escaping closure is a `funkscript check` error.
 - Persistent collection types from Effect (`HashMap`, `HashSet`, `Chunk`) remain the
   standard library choice for large dynamic key-value maps and sets.
 
@@ -1221,7 +1221,7 @@ effectful iteration.
 
 ## 7. Control flow (`match`)
 
-`match` is FunScript's **single** branching construct. There are no `if`, `else`, `then`,
+`match` is FunkScript's **single** branching construct. There are no `if`, `else`, `then`,
 `switch`, or `? :` tokens. Depending on whether `match` is followed by a scrutinee value,
 it performs either **boolean condition matching** or **structural pattern matching**.
 
@@ -1475,7 +1475,7 @@ Ordinary `Result` values continue to use their Effect representation. `Null` and
 
 When a JavaScript API requires an explicit `null` or `undefined` value, use a
 `ts` escape at that boundary. This makes the interop workaround visible in
-FunScript. For example, a patch object with a computed key can be returned from
+FunkScript. For example, a patch object with a computed key can be returned from
 a TypeScript expression:
 
 ```funscript
@@ -1500,7 +1500,7 @@ matches raw values but does not construct them. An explicitly undefined object
 property is still present, which can differ from omitting the property.
 
 The matcher must be able to identify the scrutinee as `JSNullish<T>` from its
-FunScript type annotation. A directly annotated parameter or an annotated field
+FunkScript type annotation. A directly annotated parameter or an annotated field
 works; for an inferred value or an imported function result, add a local
 `JSNullish<T>` annotation before matching if its type is not recognized.
 
@@ -1517,7 +1517,7 @@ If both absence cases should be treated alike, `JSOptional<T>` and
 
 ## 8. Unified `schema` (Schema structs, tagged unions, and aliases) and `error` declarations
 
-In FunScript, a single `schema` keyword handles all data, tagged-union, and type alias
+In FunkScript, a single `schema` keyword handles all data, tagged-union, and type alias
 declarations:
 
 1. **Data-shape `schema` declarations** (records, primitives, refinements) → Effect `Schema` +
@@ -1619,11 +1619,11 @@ Rules:
   brands.
 - **Literal arguments are validated at compile time.** When the argument is a literal, or a
   record/array built only from literals and other constructor calls, the compiler runs the
-  schema during `funscript check`; `Age(200)` or `UUID("nope")` is a compile error with
+  schema during `funkscript check`; `Age(200)` or `UUID("nope")` is a compile error with
   the `Schema` parse message.
 - A non-literal argument that fails validation throws a defect at runtime. For untrusted
   input (`unknown`, request bodies, files), use `Schema.decodeUnknown(Name)`, which keeps
-  the failure as a typed `ParseError`; `funscript check` suggests it when a constructor is
+  the failure as a typed `ParseError`; `funkscript check` suggests it when a constructor is
   applied to an `unknown`-derived value.
 - Compile-time-only `schema` aliases and contracts have no constructor. Generic data
   declarations produce schema factories rather than constructors for raw values.
@@ -1795,7 +1795,7 @@ Rules:
   `schema` aliases or Effect's own types.
 - An exported tagged-union `schema` exports the static type, the companion `Schema` value of
   the same name, and its variant constructors; the internal `$Shape` helper is private to
-  the module. Use `Circle(...)`/`Red` to construct variants in FunScript, and `Shape` as the
+  the module. Use `Circle(...)`/`Red` to construct variants in FunkScript, and `Shape` as the
   type or `Schema`.
 
 ### 8.3 `error`
@@ -1854,7 +1854,7 @@ The compiler rejects collisions.
 ### 8.4 Imported TypeScript schemas (`schema Name = from ts<Type>`)
 
 When interoperating with existing TypeScript libraries, SDK models, or external type definitions,
-FunScript allows automatically deriving Effect `Schema` values and companion static types directly
+FunkScript allows automatically deriving Effect `Schema` values and companion static types directly
 from imported TypeScript types using the `schema Name = from ts<Type>` syntax:
 
 ```funscript
@@ -1902,15 +1902,15 @@ The compiler introspects the imported type using the TypeScript compiler API and
 
 #### Rejected types and strict diagnostics
 
-To preserve FunScript's runtime safety guarantees, the compiler strictly rejects types that cannot be safely converted to runtime data schemas without silent widening:
+To preserve FunkScript's runtime safety guarantees, the compiler strictly rejects types that cannot be safely converted to runtime data schemas without silent widening:
 
 The check command and language server report these failures as `FS_IMPORTED_SCHEMA`,
-point to the FunScript schema declaration, and include the unsupported field path and
+point to the FunkScript schema declaration, and include the unsupported field path and
 a suggested next step. When the TypeScript declaration is available on disk, diagnostics
 also link to the unsupported field in that file.
 
-- **`any`:** Strictly rejected. FunScript does not allow silent widening to `Schema.Unknown`.
-  `Type 'any' [in 'Path'] is not supported for schema derivation. FunScript does not allow silent widening to Schema.Unknown.`
+- **`any`:** Strictly rejected. FunkScript does not allow silent widening to `Schema.Unknown`.
+  `Type 'any' [in 'Path'] is not supported for schema derivation. FunkScript does not allow silent widening to Schema.Unknown.`
 - **`unknown`:** Rejected as a target type for schema derivation.
   `Type 'unknown' [in 'Path'] is not supported for schema derivation.`
 - **`never`:** Rejected.
@@ -1926,10 +1926,10 @@ also link to the unsupported field in that file.
 
 #### Limits and constraints
 
-1. **Source resolution:** The referenced TypeScript type must be imported into the FunScript file via an `import` declaration (`import type { Target } from "./types.js"`) or declared locally within a `ts { ... }` escape block.
-2. **NodeNext module resolution:** Imports are resolved relative to the FunScript file using standard NodeNext ECMAScript module resolution.
+1. **Source resolution:** The referenced TypeScript type must be imported into the FunkScript file via an `import` declaration (`import type { Target } from "./types.js"`) or declared locally within a `ts { ... }` escape block.
+2. **NodeNext module resolution:** Imports are resolved relative to the FunkScript file using standard NodeNext ECMAScript module resolution.
 3. **Monomorphic concrete types:** Schema derivation operates at compile time on concrete, resolved types. Generic schemas must provide concrete type arguments when deriving schemas.
-4. **Recompilation reflection:** The FunScript compiler reads external TypeScript source and declaration files during compilation. Modifying the external TypeScript types causes the derived schema to update automatically on the next compilation.
+4. **Recompilation reflection:** The FunkScript compiler reads external TypeScript source and declaration files during compilation. Modifying the external TypeScript types causes the derived schema to update automatically on the next compilation.
 
 #### End-to-end example: validation and error reporting
 
@@ -1951,7 +1951,7 @@ export interface UserProfile {
 }
 ```
 
-##### 2. FunScript schema and validation logic (`examples/ts-schema-validation.fun`)
+##### 2. FunkScript schema and validation logic (`examples/ts-schema-validation.fun`)
 
 ```funscript
 import type { UserProfile } from "./schema-types.js"
@@ -1970,7 +1970,7 @@ export decodeUserResult = (raw: Unknown) =>
 
 export main =
   effect {
-    _ <- Console.log("[FunScript] Validating imported TypeScript schema...")
+    _ <- Console.log("[FunkScript] Validating imported TypeScript schema...")
 
     // Valid payload satisfying UserProfile
     validInput = {
@@ -2027,7 +2027,7 @@ export main =
 Running this program validates the payload against the generated Effect Schema and outputs:
 
 ```text
-[FunScript] Validating imported TypeScript schema...
+[FunkScript] Validating imported TypeScript schema...
 Direct UserFromUnknown decoded: Ada Lovelace (admin)
 Option decoder: user validated successfully
 Result decoder: user validated successfully
@@ -2046,7 +2046,7 @@ interop, wrapped with `Effect.tryPromise` or an Effect platform module.
 
 ### 9.1 `effect` blocks (scoped by default)
 
-The canonical form uses braces with one statement per line. In FunScript, `effect` blocks are **scoped by default**, lowering to `Effect.scoped(Effect.gen(...))` to guarantee that resources acquired with `Effect.acquireRelease` are safely closed at the block boundary. Named effect bindings are automatically wrapped in `Effect.fn(name)` so the generated effect carries a tracing span:
+The canonical form uses braces with one statement per line. In FunkScript, `effect` blocks are **scoped by default**, lowering to `Effect.scoped(Effect.gen(...))` to guarantee that resources acquired with `Effect.acquireRelease` are safely closed at the block boundary. Named effect bindings are automatically wrapped in `Effect.fn(name)` so the generated effect carries a tracing span:
 
 ```funscript
 export getUser = (id: String) =>
@@ -2070,7 +2070,7 @@ export const getUser = (id: string) =>
 
 #### Scoped vs. Unscoped Effects (`effect` vs. `effect (unscoped)`)
 
-In FunScript, `effect` blocks are **scoped by default** (`Effect.scoped(Effect.gen(...))`). This provides safe, automatic cleanup boundaries for self-contained workflows, ensuring any resources acquired via `Effect.acquireRelease` or finalizers registered via `Effect.addFinalizer` are cleanly torn down when the block exits:
+In FunkScript, `effect` blocks are **scoped by default** (`Effect.scoped(Effect.gen(...))`). This provides safe, automatic cleanup boundaries for self-contained workflows, ensuring any resources acquired via `Effect.acquireRelease` or finalizers registered via `Effect.addFinalizer` are cleanly torn down when the block exits:
 
 ```funscript
 // Boundary (Consumer): opens and closes its own Scope
@@ -2137,7 +2137,7 @@ export const spawnScopedProcess = (cmd: ReadonlyArray<string>, cwd: string) =>
 
 #### Compile-Time Guardrail: `FS_PREMATURE_FINALIZER_CLOSE`
 
-`funscript check` reports a likely premature close when a scoped `effect` block
+`funkscript check` reports a likely premature close when a scoped `effect` block
 registers a finalizer and returns a non-Void value, or returns a resource bound
 from `Effect.acquireRelease`. The latter check follows simple local aliases and
 providers, including unscoped providers. Returning a derived value such as
@@ -2350,7 +2350,7 @@ export main =
   |> Effect.provide(AppLive)
 ```
 
-The scaffolded entry point (and `funscript run`) executes the exported `main` with the
+The scaffolded entry point (and `funkscript run`) executes the exported `main` with the
 platform runtime's `runMain`:
 
 ```ts
@@ -2369,7 +2369,7 @@ Rules:
 - `Effect.runPromise`, `runSync`, `runFork`, `runCallback`, `runPromiseExit`,
   `runSyncExit`, `Runtime.run*`, and `ManagedRuntime` are allowed only in modules listed
   under `entry` in `funscript.json` (default `["src/main.fun"]`). Anywhere else they are a
-  `funscript check` error.
+  `funkscript check` error.
 - Real runtime boundaries — an HTTP framework handler, a CLI library callback, a
   serverless handler — are added to `entry` explicitly, so every place that crosses from
   Effect into Promise-land is listed in one reviewed file.
@@ -2379,13 +2379,13 @@ Rules:
 
 ### 9.8 Concurrency: fibers, channels, and `select`
 
-FunScript has no `go` keyword, no `chan`, and no `select` statement, because Effect already
+FunkScript has no `go` keyword, no `chan`, and no `select` statement, because Effect already
 provides all three as ordinary values. **Fibers are goroutines**: lightweight green threads
 scheduled by the Effect runtime. Unlike goroutines they are **structured** — a fiber is
 owned by its parent or a `Scope`, interruption propagates automatically (no `ctx`
 plumbing), and a failing worker cancels its siblings.
 
-| Go                           | Effect v3                                                      | FunScript                                                        |
+| Go                           | Effect v3                                                      | FunkScript                                                        |
 | ---------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `go f()`                     | `Effect.forkScoped` / `Effect.forkChild`                       | `fiber <- Effect.forkScoped(task)`                               |
 | wait for a goroutine         | `Fiber.join`                                                   | `result <- Fiber.join(fiber)`                                    |
@@ -2402,7 +2402,7 @@ plumbing), and a failing worker cancels its siblings.
 
 #### Structured parallelism (`par`)
 
-FunScript provides the `par` construct for fork-join structured concurrency. `par` runs all bound tasks in parallel and defaults to `concurrency: "inherit"`, allowing it to automatically participate in outer concurrency pools:
+FunkScript provides the `par` construct for fork-join structured concurrency. `par` runs all bound tasks in parallel and defaults to `concurrency: "inherit"`, allowing it to automatically participate in outer concurrency pools:
 
 ```funscript
 export fetchDashboard = (userId: String) =>
@@ -2449,7 +2449,7 @@ result = par {
 
 #### Jittered exponential retries (`retry`)
 
-In production, naive exponential backoffs lead to thundering herd outages. FunScript's `retry({ backoff, max })` automatically applies `Schedule.jittered` under the hood:
+In production, naive exponential backoffs lead to thundering herd outages. FunkScript's `retry({ backoff, max })` automatically applies `Schedule.jittered` under the hood:
 
 ```funscript
 export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", max: 3 })
@@ -2523,11 +2523,11 @@ Rules:
 - **`Effect.forkScoped` is the default fork.** Its lifetime is the enclosing `Scope`, so it
   cannot outlive the work that started it. `Effect.forkChild` (owned by the parent fiber)
   is also allowed.
-- **`Effect.forkDetach` is flagged by `funscript check`** (a detached fiber is a goroutine
+- **`Effect.forkDetach` is flagged by `funkscript check`** (a detached fiber is a goroutine
   leak by construction). Long-lived background work belongs in a layer
   (`Layer.effectDiscard(Effect.forkScoped(worker))`), so its lifetime is the application's.
 - **Concurrency is explicit and bounded.** `Effect.forEach` / `Effect.all` are sequential
-  unless you pass `concurrency`; `concurrency: "unbounded"` is a `funscript check` warning
+  unless you pass `concurrency`; `concurrency: "unbounded"` is a `funkscript check` warning
   that suggests a number.
 - **Shared state between fibers** uses `Ref`, `SynchronizedRef`, `Queue`, or `PubSub` —
   never a closure-captured `mut` (already a compile error, §6.2).
@@ -2605,7 +2605,7 @@ Rules:
 - `service Name "custom/tag"` sets an explicit tag.
 - Member function types use `=>` (which compiles to TypeScript `=>`).
 - Service names are UpperCamel.
-- Duplicate service tags across a project are a `funscript check` error.
+- Duplicate service tags across a project are a `funkscript check` error.
 - Services are the only dependency-injection mechanism. There are no globals,
   module-level singletons, or service locators.
 - Layers use Effect's standard `Layer` module directly — `Layer.succeed(Service, { ... })`
@@ -2622,7 +2622,7 @@ Rules:
 When interacting with external third-party packages or SDKs (such as Redis, Stripe, AWS SDK, or custom npm libraries), declare a domain interface with `service <Name>` and implement it using a `Layer` whose methods lift foreign calls into Effects using the `js` interop operator (or `Effect.tryPromise`).
 
 Static imports retain their TypeScript declarations. Calls to imported functions, including
-overloaded and variadic functions, are checked by TypeScript; FunScript does not add its own
+overloaded and variadic functions, are checked by TypeScript; FunkScript does not add its own
 arity or overload inference. An imported `any` remains TypeScript `any`, so it can bypass
 static checks; wrap such APIs in a typed adapter or explicitly decode untrusted values at
 the boundary. Importing a type or passing a value to a typed function does not validate it
@@ -2630,7 +2630,7 @@ at runtime. `Unknown` cannot be spread into JSX as a known props object without 
 or explicit decoding.
 
 For immutable prop forwarding, an ordinary TypeScript helper can remove keys while retaining
-the remaining types. The `omit` helper exported from `funscript/record` uses a
+the remaining types. The `omit` helper exported from `funkscript/record` uses a
 distributive `Omit` to preserve discriminated unions and copies enumerable own properties
 without mutating the input. TypeScript object types are open: omitting a known key does not
 close an index signature or guarantee that no other keys exist.
@@ -2691,7 +2691,7 @@ Rules:
 
 - ES module syntax only. No `require`, `module.exports`, or dynamic `import()`.
 - Module specifiers are preserved in emitted TypeScript. Choose specifiers supported by
-  the target runtime or bundler; project checking also discovers local FunScript imports.
+  the target runtime or bundler; project checking also discovers local FunkScript imports.
 - Top-level declarations are private unless prefixed with `export`.
 - Export declarations and default exports (`export default expression`) are supported.
 - Static imports support side-effect-only, default, namespace, named, and combined default
@@ -2731,7 +2731,7 @@ lookup: (id: String) => Effect<User, NotFound> = ...
 Usable anywhere a type is accepted (the compiler auto-injects the corresponding `effect`
 type import when needed):
 
-| FunScript         | TypeScript                |
+| FunkScript         | TypeScript                |
 | ----------------- | ------------------------- |
 | `Effect<A, E, R>` | `Effect.Effect<A, E, R>`  |
 | `Option<A>`       | `Option.Option<A>`        |
@@ -2748,10 +2748,10 @@ type import when needed):
 
 ### 12.2 Enforcing Effect TS data types by default
 
-FunScript replaces JavaScript's fragile primitives (`number`, `Date`, mutable collections)
+FunkScript replaces JavaScript's fragile primitives (`number`, `Date`, mutable collections)
 with typed Effect primitives by default:
 
-| FunScript type                | Under the hood                            | What it guarantees                                         |
+| FunkScript type                | Under the hood                            | What it guarantees                                         |
 | ----------------------------- | ----------------------------------------- | ---------------------------------------------------------- |
 | `Int`                         | `Schema.Int`                              | Integer value; rejects floats like `1.5`                   |
 | `Float`                       | `Schema.Finite`                           | Rejects `NaN`, `Infinity`, `-Infinity`                     |
@@ -2768,7 +2768,7 @@ Any numeric or date type can be refined with `|> Schema.*` (`Int |> Schema.betwe
 
 ### 12.3 Static guarantees and runtime boundaries
 
-Inside FunScript, the compiler checks the emitted TypeScript before execution or
+Inside FunkScript, the compiler checks the emitted TypeScript before execution or
 build output. Passing a `Number` to a function that requires `String` is a static
 error; the command exits non-zero with a source-mapped diagnostic. `--no-check`
 explicitly skips this static gate for prototyping; it does not disable runtime
@@ -2795,7 +2795,7 @@ loadGreeting = (raw: Unknown) =>
 
 The pipeline stage `payload |> decode(TargetSchema)` auto-resolves against
 `Schema.decodeUnknown(TargetSchema)` to parse and decode untrusted dictionaries
-(e.g., webhook metadata, query params, JSON payloads) into typed FunScript schemas.
+(e.g., webhook metadata, query params, JSON payloads) into typed FunkScript schemas.
 It returns an Effect whose error channel contains `ParseError`.
 `Schema.decodeUnknown(User)` also remains callable explicitly. `Schema.decodeUnknownResult(User)` returns a `Result` for explicit
 success/failure handling. `Schema.decodeUnknownSync(User)` validates synchronously
@@ -2831,7 +2831,7 @@ value and rejects if argument validation or the Effect fails. An `Option` succes
 
 ### 12.3.1 Pit of Success guardrails and architectural boundaries
 
-`funscript check` enforces architectural boundaries to eliminate non-determinism, goroutine leaks, and ambient state coupling at compile time:
+`funkscript check` enforces architectural boundaries to eliminate non-determinism, goroutine leaks, and ambient state coupling at compile time:
 
 | Diagnostic Code            | Category | Enforced Rule                                                                                                                                                     | Safe Replacement                                                                                                                                                                                      |
 | -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2856,13 +2856,13 @@ When interacting with third-party JavaScript libraries that require `Date`, raw 
 
 ### 12.3.2 Standard Library Prelude & JSON Codec Helpers
 
-To maintain idiomatic Effect code without boilerplates, common Effect modules (`Effect`, `Option`, `Result`, `Duration`, `Clock`, `Console`, `Random`, `Config`, `Schedule`, `Queue`, `Ref`, `Fiber`, `Layer`, `HashMap`, `HashSet`, `Stream`, `Chunk`) are ambiently available in FunScript files without manual `import { ... } from "effect"` declarations. The compiler automatically tracks referenced Effect modules and generates optimal TypeScript header imports.
+To maintain idiomatic Effect code without boilerplates, common Effect modules (`Effect`, `Option`, `Result`, `Duration`, `Clock`, `Console`, `Random`, `Config`, `Schedule`, `Queue`, `Ref`, `Fiber`, `Layer`, `HashMap`, `HashSet`, `Stream`, `Chunk`) are ambiently available in FunkScript files without manual `import { ... } from "effect"` declarations. The compiler automatically tracks referenced Effect modules and generates optimal TypeScript header imports.
 
 In type positions, types such as `Option<T>`, `Result<A, E>`, `Duration`, `Config<T>`, `Queue<T>`, `Ref<T>`, `Fiber<E, A>`, and `HashMap<K, V>` automatically resolve to their canonical Effect types (`Option.Option<T>`, `Duration.Duration`, etc.).
 
 #### Ambient JSON Codecs (`decodeJson` / `encodeJson`)
 
-FunScript provides first-class JSON codec helpers that lower directly to Effect's `Schema.fromJsonString`:
+FunkScript provides first-class JSON codec helpers that lower directly to Effect's `Schema.fromJsonString`:
 
 ```funscript
 export schema User = {
@@ -2926,16 +2926,16 @@ How `???` works:
      |   cart  : Cart
      |   total : number
    ```
-3. **Dev vs. build:** `???` emits a structured warning in `funscript dev`, `funscript test`, and
-   `funscript check` (so you can run and test other branches while sketching code), and is a
-   **hard error** in `funscript build` and `funscript check --strict` so an unfinished hole never
+3. **Dev vs. build:** `???` emits a structured warning in `funscript dev`, `funkscript test`, and
+   `funkscript check` (so you can run and test other branches while sketching code), and is a
+   **hard error** in `funkscript build` and `funkscript check --strict` so an unfinished hole never
    ships to production.
 
 ---
 
 ## 13. High-Performance WebAssembly Kernels (AssemblyScript)
 
-Top-level `as { ... }` blocks embed high-performance WebAssembly routines written in [AssemblyScript](https://www.assemblyscript.org/). Functions exported from an `as` block are automatically compiled to WebAssembly at FunScript compile time and exposed locally as typed TypeScript functions.
+Top-level `as { ... }` blocks embed high-performance WebAssembly routines written in [AssemblyScript](https://www.assemblyscript.org/). Functions exported from an `as` block are automatically compiled to WebAssembly at FunkScript compile time and exposed locally as typed TypeScript functions.
 
 ```funscript
 as {
@@ -3025,7 +3025,7 @@ The formatter is canonical and has no configuration.
   preserved whenever the string contains `{` or `"`, since single-quoted strings are raw
   (non-interpolating).
 
-`funscript fmt` writes; `funscript fmt --check` verifies in CI.
+`funkscript fmt` writes; `funkscript fmt --check` verifies in CI.
 
 ---
 
@@ -3079,7 +3079,7 @@ export main =
   }
 ```
 
-This example is deliberately ordinary: no macros, no hidden runtime, no FunScript-specific
+This example is deliberately ordinary: no macros, no hidden runtime, no FunkScript-specific
 collections. It is Effect + ts-pattern + Mutative code with a calmer notation.
 
 ---
@@ -3217,7 +3217,7 @@ block          = INDENT { statement } DEDENT ;
    discard marker. In expressions, `_` is allowed only as a direct call argument of a
    pipeline stage (`value |> f(a, _)`); nested or standalone `_` in expressions is
    rejected.
-6. **No `as` keyword (Option C).** There is no `as` keyword in FunScript. `as const`,
+6. **No `as` keyword (Option C).** There is no `as` keyword in FunkScript. `as const`,
    `as Type`, and `as any` are rejected. Literal narrowing, fixed tuples, and branded
    types use schema constructors (`Pair([1, "ok"])`, `UUID("1")`) or `Schema.decodeUnknown`.
 7. **Raw TS fences.** Backtick blocks are lexed as opaque text with escape handling; they

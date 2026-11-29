@@ -10,17 +10,30 @@ import { TypeView } from "../src/plugins/type-view.js";
 
 describe("Vite & Vitest Plugin (vite-plugin-funscript)", () => {
   it("reuses unchanged generated TypeView files", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "funscript-type-view-"));
+    const root = await fs.mkdtemp(
+      path.join(os.tmpdir(), "funscript-type-view-"),
+    );
     try {
       await fs.mkdir(path.join(root, "app"));
-      await fs.writeFile(path.join(root, "app", "main.fun"), "export value = 1");
+      await fs.writeFile(
+        path.join(root, "app", "main.fun"),
+        "export value = 1",
+      );
       await new TypeView(root).generate();
-      const generated = path.join(root, ".funscript", "types", "app", "main.ts");
+      const generated = path.join(
+        root,
+        ".funscript",
+        "types",
+        "app",
+        "main.ts",
+      );
       await fs.writeFile(generated, "unchanged output sentinel");
       // A fresh instance must load the persisted content hash and skip the
       // unchanged source during Vite startup/build generation.
       await new TypeView(root).generate();
-      expect(await fs.readFile(generated, "utf8")).toBe("unchanged output sentinel");
+      expect(await fs.readFile(generated, "utf8")).toBe(
+        "unchanged output sentinel",
+      );
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
@@ -33,7 +46,7 @@ describe("Vite & Vitest Plugin (vite-plugin-funscript)", () => {
   });
 
   it("exports ./vite entry point matching package.json exports", async () => {
-    const pkgExport = await import("funscript/vite");
+    const pkgExport = await import("funkscript/vite");
     expect(typeof pkgExport.funscriptPlugin).toBe("function");
     expect(typeof pkgExport.default).toBe("function");
   });
@@ -48,8 +61,12 @@ describe("Vite & Vitest Plugin (vite-plugin-funscript)", () => {
   describe("File Transformation (transform hook)", () => {
     it("rejects raw TypeScript when noTs is enabled", async () => {
       const transform = funscriptPlugin({ noTs: true }).transform as Function;
-      await expect(transform.call({}, "ts { const x = 1; }", "/src/app.fun")).rejects.toThrow("TypeScript escapes are disabled by --no-ts");
-      await expect(transform.call({}, "export value = 1", "/src/app.fun")).resolves.toBeDefined();
+      await expect(
+        transform.call({}, "ts { const x = 1; }", "/src/app.fun"),
+      ).rejects.toThrow("TypeScript escapes are disabled by --no-ts");
+      await expect(
+        transform.call({}, "export value = 1", "/src/app.fun"),
+      ).resolves.toBeDefined();
     });
 
     it("transforms .fun files into valid TypeScript with attached source maps", async () => {
@@ -119,7 +136,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
       expect(pos.source).toBe("Button.funx");
     });
 
-    it("ignores non-FunScript files (.ts, .js, .css, etc.)", async () => {
+    it("ignores non-FunkScript files (.ts, .js, .css, etc.)", async () => {
       const plugin = funscriptPlugin();
       const transformFn = plugin.transform as Function;
 
@@ -210,9 +227,9 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
       expect(otherResult).toBeNull();
     });
 
-    it("throws/rejects on FunScript syntax errors during transform", async () => {
+    it("throws/rejects on FunkScript syntax errors during transform", async () => {
       const plugin = funscriptPlugin();
-      const badCode = `let x = 10`; // Invalid FunScript syntax
+      const badCode = `let x = 10`; // Invalid FunkScript syntax
       const transformFn = plugin.transform as Function;
 
       await expect(
@@ -304,10 +321,10 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
           {},
           "./database.server.js",
           "/src/components/UserCard.funx",
-          { ssr: false }
-        )
+          { ssr: false },
+        ),
       ).rejects.toThrow(
-        "[vite-plugin-funscript] Server module './database.server.js' cannot be imported into client module '/src/components/UserCard.funx'."
+        "[vite-plugin-funscript] Server module './database.server.js' cannot be imported into client module '/src/components/UserCard.funx'.",
       );
 
       // Route modules explicitly permitted in allowedImporters resolve
@@ -315,7 +332,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
         { resolve: async () => null },
         "./home.server.js",
         "/src/routes/home.funx",
-        { ssr: false }
+        { ssr: false },
       );
       expect(routeResult).toBeNull();
     });
@@ -328,7 +345,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
         { resolve: async () => null },
         "./db.server.js",
         "/src/components/Button.funx",
-        { ssr: false }
+        { ssr: false },
       );
       expect(defaultRes).toBeNull();
 
@@ -336,13 +353,12 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
       const strictPlugin = funscriptPlugin({ serverBoundary: true });
       const strictResolve = strictPlugin.resolveId as Function;
       await expect(
-        strictResolve.call(
-          {},
-          "./db.server.js",
-          "/src/routes/home.funx",
-          { ssr: false }
-        )
-      ).rejects.toThrow(/Server module '\.\/db\.server\.js' cannot be imported into client module/);
+        strictResolve.call({}, "./db.server.js", "/src/routes/home.funx", {
+          ssr: false,
+        }),
+      ).rejects.toThrow(
+        /Server module '\.\/db\.server\.js' cannot be imported into client module/,
+      );
 
       // 3. Custom server patterns and custom allowed importers
       const customPlugin = funscriptPlugin({
@@ -353,19 +369,18 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
       });
       const customResolve = customPlugin.resolveId as Function;
       await expect(
-        customResolve.call(
-          {},
-          "./api.backend.js",
-          "/src/views/Home.funx",
-          { ssr: false }
-        )
-      ).rejects.toThrow(/Server module '\.\/api\.backend\.js' cannot be imported into client module/);
+        customResolve.call({}, "./api.backend.js", "/src/views/Home.funx", {
+          ssr: false,
+        }),
+      ).rejects.toThrow(
+        /Server module '\.\/api\.backend\.js' cannot be imported into client module/,
+      );
 
       const customBridgeRes = await customResolve.call(
         { resolve: async () => null },
         "./api.backend.js",
         "/src/server-bridges/home.funx",
-        { ssr: false }
+        { ssr: false },
       );
       expect(customBridgeRes).toBeNull();
     });

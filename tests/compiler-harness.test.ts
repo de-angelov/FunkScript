@@ -16,7 +16,7 @@ import {
 
 describe("Reusable Compiler Test Harness", () => {
   describe("Compilation helpers", () => {
-    it("compiles FunScript code without manual Effect runner boilerplate", async () => {
+    it("compiles FunkScript code without manual Effect runner boilerplate", async () => {
       const res = await compile("export a = 10\nexport b = a + 5");
       expect(res.typescript).toContain("export const a = 10;");
       expect(res.typescript).toContain("export const b = (a + 5);");
@@ -84,7 +84,9 @@ export multiply = (x: Number, y: Number) => x * y
     });
 
     it("returns compiled typescript alongside evaluation results in compileAndRun", async () => {
-      const res = await compileAndRun("export greet = (name: String) => \"Hello, \" + name");
+      const res = await compileAndRun(
+        'export greet = (name: String) => "Hello, " + name',
+      );
       expect(res.typescript).toContain("export const greet");
       expect(res.exports.greet("World")).toBe("Hello, World");
     });
@@ -118,7 +120,9 @@ export msg: String = "valid"
     });
 
     it("asserts idempotence of an unformatted source snippet", () => {
-      const pass = assertFormattingIdempotent("export updated = { ...user, role }");
+      const pass = assertFormattingIdempotent(
+        "export updated = { ...user, role }",
+      );
       expect(pass).toContain("export updated =");
     });
 

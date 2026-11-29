@@ -156,7 +156,7 @@ describe("Sample Applications & Real-World Programs", () => {
       expect(stdout).toContain("Created 3 initial todos.");
       expect(stdout).toContain("Completed tasks #1 and #2.");
       expect(stdout).toContain("[x] #1: Buy coffee beans");
-      expect(stdout).toContain("[x] #2: Design FunScript parser");
+      expect(stdout).toContain("[x] #2: Design FunkScript parser");
       expect(stdout).toContain("[ ] #3: Write blog post");
     }, 60_000);
 

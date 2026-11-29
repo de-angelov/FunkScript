@@ -67,7 +67,7 @@ jobs:
             fi
           fi
 
-      - name: Check FunScript formatting
+      - name: Check FunkScript formatting
         run: npm run fmt:check
 
       - name: Check TypeScript source formatting
@@ -76,7 +76,7 @@ jobs:
       - name: Lint TypeScript source (ESLint + Effect rules)
         run: npm run lint
 
-      - name: Check idiomatic FunScript usage
+      - name: Check idiomatic FunkScript usage
         run: npm run check:idiomatic
 
       - name: Check unused files, exports, and dependencies (Knip)

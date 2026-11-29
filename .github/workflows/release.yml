@@ -97,6 +97,6 @@ jobs:
           PRERELEASE: ${{ inputs.prerelease }}
           RELEASE_COMMIT: ${{ needs.verify.outputs.commit }}
         run: |
-          args=(--draft --target "$RELEASE_COMMIT" --title "FunScript v${RELEASE_VERSION}" --generate-notes)
+          args=(--draft --target "$RELEASE_COMMIT" --title "FunkScript v${RELEASE_VERSION}" --generate-notes)
           if [[ "$PRERELEASE" == "true" ]]; then args+=(--prerelease); fi
           gh release create "v${RELEASE_VERSION}" release-artifact/*.tgz "${args[@]}"

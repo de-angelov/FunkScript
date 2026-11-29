@@ -2,19 +2,19 @@
 
 # Package entry points
 
-Package: `funscript` 0.2.3.
+Package: `funkscript` 0.2.3.
 
 | Import | Implementation |
 | --- | --- |
-| `funscript` | `./dist/index.js` |
-| `funscript/prettier` | `./dist/formatter/prettier.js` |
-| `funscript/record` | `./dist/interop/record.js` |
-| `funscript/zod` | `./dist/interop/zod.js` |
-| `funscript/valibot` | `./dist/interop/valibot.js` |
-| `funscript/vite` | `./dist/plugins/vite.js` |
-| `funscript/bun` | `./dist/plugins/bun.js` |
-| `funscript/bun/preload` | `./dist/plugins/bun-preload.js` |
-| `funscript/esbuild` | `./dist/plugins/esbuild.js` |
-| `funscript/test` | `./dist/testing/index.js` |
-| `funscript/callback` | `./dist/interop/callback.js` |
-| `funscript/js` | `./dist/interop/js.js` |
+| `funkscript` | `./dist/index.js` |
+| `funkscript/prettier` | `./dist/formatter/prettier.js` |
+| `funkscript/record` | `./dist/interop/record.js` |
+| `funkscript/zod` | `./dist/interop/zod.js` |
+| `funkscript/valibot` | `./dist/interop/valibot.js` |
+| `funkscript/vite` | `./dist/plugins/vite.js` |
+| `funkscript/bun` | `./dist/plugins/bun.js` |
+| `funkscript/bun/preload` | `./dist/plugins/bun-preload.js` |
+| `funkscript/esbuild` | `./dist/plugins/esbuild.js` |
+| `funkscript/test` | `./dist/testing/index.js` |
+| `funkscript/callback` | `./dist/interop/callback.js` |
+| `funkscript/js` | `./dist/interop/js.js` |

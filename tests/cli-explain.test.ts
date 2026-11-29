@@ -6,15 +6,15 @@ import * as path from "node:path";
 const execFileAsync = promisify(execFile);
 const binPath = path.resolve(__dirname, "../dist/cli/index.js");
 
-describe("funscript explain CLI", () => {
+describe("funkscript explain CLI", () => {
   it("shows an overview catalogue when invoked without arguments", async () => {
     const { stdout } = await execFileAsync("node", [binPath, "explain"]);
-    expect(stdout).toContain("FunScript Language Reference");
+    expect(stdout).toContain("FunkScript Language Reference");
     expect(stdout).toContain("Keywords & Control Flow:");
     expect(stdout).toContain("service");
     expect(stdout).toContain("effect");
     expect(stdout).toContain("schema");
-    expect(stdout).toContain("Run 'funscript explain <topic>'");
+    expect(stdout).toContain("Run 'funkscript explain <topic>'");
   });
 
   it("lists all items when --list is passed", async () => {
@@ -23,7 +23,7 @@ describe("funscript explain CLI", () => {
       "explain",
       "--list",
     ]);
-    expect(stdout).toContain("FunScript Language Reference");
+    expect(stdout).toContain("FunkScript Language Reference");
     expect(stdout).toContain("Effect Ecosystem:");
     expect(stdout).toContain("Effect");
     expect(stdout).toContain("Layer");

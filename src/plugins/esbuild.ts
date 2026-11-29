@@ -14,7 +14,7 @@ import { TypeView, type TypeViewOptions } from "./type-view.js";
 export { TypeView, type ServerBoundaryOptions, type TypeViewOptions };
 
 export interface EsbuildPluginOptions {
-  /** Reject raw TypeScript escapes in compiled FunScript modules. */
+  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
   noTs?: boolean;
   noGlobalThis?: boolean;
   barePipelines?: boolean;
@@ -79,7 +79,7 @@ function isEsbuildEntry(
 }
 
 /**
- * Official esbuild plugin for FunScript (.fun) and FunX (.funx) compilation.
+ * Official esbuild plugin for FunkScript (.fun) and FunX (.funx) compilation.
  * Provides on-the-fly compilation to TypeScript, automatic companion resolution,
  * server/client boundary enforcement, and TypeView .d.ts generation.
  */
@@ -153,7 +153,7 @@ export function funscriptEsbuildPlugin(
               return {
                 errors: [
                   {
-                    text: `[funscript-esbuild] Server module '${specifier}' cannot be imported into client module '${args.importer}'. FunScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptEsbuildPlugin().`,
+                    text: `[funscript-esbuild] Server module '${specifier}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptEsbuildPlugin().`,
                   },
                 ],
               };

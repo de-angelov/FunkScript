@@ -80,7 +80,7 @@ export class TypeView {
     for (const input of this.inputs) {
       if (!this.inside(this.root, input))
         throw new Error(
-          `FunScript type view input must be inside project root: ${input}`,
+          `FunkScript type view input must be inside project root: ${input}`,
         );
     }
     if (
@@ -92,7 +92,7 @@ export class TypeView {
       )
     ) {
       throw new Error(
-        "FunScript type view output must be a separate directory inside the project root",
+        "FunkScript type view output must be a separate directory inside the project root",
       );
     }
   }
@@ -172,7 +172,7 @@ export class TypeView {
       );
       if (exists)
         throw new Error(
-          `FunScript type view cannot represent both ${file} and ${other}; rename one of them`,
+          `FunkScript type view cannot represent both ${file} and ${other}; rename one of them`,
         );
     }
     const source = await fs.readFile(file, "utf8");
@@ -292,7 +292,7 @@ export class TypeView {
       const err = error as { code?: string; message?: string };
       if (err.code !== "ENOENT")
         throw new Error(
-          `Cannot read FunScript type view manifest: ${err.message ?? String(error)}`,
+          `Cannot read FunkScript type view manifest: ${err.message ?? String(error)}`,
         );
     }
     const files = [

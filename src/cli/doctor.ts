@@ -72,14 +72,14 @@ export const doctorCommand = (args: string[]) =>
     try {
       loadProjectConfig(process.cwd());
       add(
-        "FunScript config",
+        "FunkScript config",
         "pass",
         existsSync(path.resolve("funscript.config.fun"))
           ? "funscript.config.fun is valid"
           : "No funscript.config.fun; defaults are active",
       );
     } catch (error: unknown) {
-      add("FunScript config", "fail", toErrorMessage(error));
+      add("FunkScript config", "fail", toErrorMessage(error));
     }
 
     const hasSrc = yield* Effect.tryPromise({
@@ -93,7 +93,7 @@ export const doctorCommand = (args: string[]) =>
         new Error(`Failed to scan '${sourceRoot}': ${toErrorMessage(error)}`),
     });
     add(
-      "FunScript sources",
+      "FunkScript sources",
       files.length ? "pass" : "warning",
       files.length
         ? `Found ${files.length} .fun/.funx file(s) under ${sourceRoot}`

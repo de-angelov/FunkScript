@@ -72,7 +72,7 @@ export const checkCommand = (
       });
       if (filesToCheck.length === 0) {
         return yield* Console.error(
-          "Usage: funscript check [file.fun|file.funx...] [--idiomatic] [--no-ts]",
+          "Usage: funkscript check [file.fun|file.funx...] [--idiomatic] [--no-ts]",
         );
       }
     } else {
@@ -321,7 +321,7 @@ export const checkCommand = (
           : {}),
       }));
       process.stdout.write(
-        `${JSON.stringify({ $schema: "https://json.schemastore.org/sarif-2.1.0.json", version: "2.1.0", runs: [{ tool: { driver: { name: "FunScript", rules } }, results }] }, null, 2)}\n`,
+        `${JSON.stringify({ $schema: "https://json.schemastore.org/sarif-2.1.0.json", version: "2.1.0", runs: [{ tool: { driver: { name: "FunkScript", rules } }, results }] }, null, 2)}\n`,
       );
     } else if (!success) {
       process.exitCode = 1;

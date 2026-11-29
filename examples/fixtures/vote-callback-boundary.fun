@@ -1,6 +1,6 @@
 // Country Rank 2-inspired boundary experiment. No network or Redis is required.
 import { Effect, Schema } from "effect"
-import { checkedEffect } from "funscript/callback"
+import { checkedEffect } from "funkscript/callback"
 
 export schema VoteRequest = {
   countryCode: String

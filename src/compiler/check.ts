@@ -57,7 +57,7 @@ export interface TypeCheckDiagnostic {
   endLine?: number;
   endColumn?: number;
   message: string;
-  /** Stable FunScript diagnostic identifier; TypeScript codes remain available in `code`. */
+  /** Stable FunkScript diagnostic identifier; TypeScript codes remain available in `code`. */
   diagnosticCode?: string;
   explanation?: string;
   suggestedAction?: string;
@@ -114,7 +114,7 @@ export function createTypeCheckCache(): TypeCheckCache {
 }
 
 export interface CheckOptions {
-  /** Reject raw TypeScript escapes in all checked FunScript files. */
+  /** Reject raw TypeScript escapes in all checked FunkScript files. */
   noTs?: boolean;
   noGlobalThis?: boolean;
   barePipelines?: boolean;
@@ -363,10 +363,10 @@ export const typeCheckVirtualFiles = (
             let diagnosticCode = schemaError?.code ?? "FS_SYNTAX";
             let explanation =
               schemaError?.explanation ??
-              "The FunScript source could not be parsed.";
+              "The FunkScript source could not be parsed.";
             let suggestedAction =
               schemaError?.suggestedAction ??
-              "Fix the syntax at the highlighted location and run `funscript check` again.";
+              "Fix the syntax at the highlighted location and run `funkscript check` again.";
 
             if (compErr.message.includes("Typed hole")) {
               code = "TYPED_HOLE";
@@ -376,13 +376,13 @@ export const typeCheckVirtualFiles = (
               suggestedAction =
                 "Implement this expression before building or type-checking.";
             } else if (
-              compErr.message.includes("FunScript has no 'throw'") ||
+              compErr.message.includes("FunkScript has no 'throw'") ||
               compErr.message.includes("is unsafe because it throws")
             ) {
               code = "THROW";
               diagnosticCode = "FS_THROW";
               explanation =
-                "FunScript has no 'throw' and bans throwing APIs. Recoverable failures must be modeled using typed errors in the Effect E channel, and unrecoverable bugs should use 'Effect.die'.";
+                "FunkScript has no 'throw' and bans throwing APIs. Recoverable failures must be modeled using typed errors in the Effect E channel, and unrecoverable bugs should use 'Effect.die'.";
               suggestedAction =
                 "Replace throwing code with Effect typed errors or schema decoding.";
             } else if (
@@ -393,7 +393,7 @@ export const typeCheckVirtualFiles = (
               code = "INPLACE_MUTATION";
               diagnosticCode = "FS_INPLACE_MUTATION";
               explanation =
-                "In-place mutation is quarantined in FunScript. Arrays and records are immutable by default outside 'mut (draft) =>' blocks.";
+                "In-place mutation is quarantined in FunkScript. Arrays and records are immutable by default outside 'mut (draft) =>' blocks.";
               suggestedAction =
                 "Use immutable functional alternatives (e.g. 'Array.append', 'Array.modify') or wrap local mutations in 'mut (draft) => { ... }'.";
             } else if (
@@ -627,7 +627,7 @@ export const typeCheckVirtualFiles = (
         writeFile: () => {},
       };
 
-      // Keep FunScript sources at distinct virtual paths so an explicit .fun
+      // Keep FunkScript sources at distinct virtual paths so an explicit .fun
       // import cannot accidentally bind to a same-named TypeScript module.
       host.resolveModuleNames = (names, containingFile) =>
         names.map((name) => {
@@ -776,7 +776,7 @@ export const typeCheckVirtualFiles = (
             continue;
           }
 
-          // Map Effect error-channel mismatches to a clearer FunScript diagnostic.
+          // Map Effect error-channel mismatches to a clearer FunkScript diagnostic.
           const effectMatches = message.match(/Effect<([^>]*)>/g);
           if (effectMatches && effectMatches.length >= 2) {
             const parsed = effectMatches.map((m) => {
@@ -816,7 +816,7 @@ export const typeCheckVirtualFiles = (
             suggestedAction = tagMatch
               ? `Add arm '| ${tagMatch[1]} => ...' or use wildcard '| _ => ...' to handle remaining cases.`
               : "Add arms for the missing variants or use a wildcard '| _ => ...'.";
-            message = `Pattern match is not exhaustive.${missingInfo} In FunScript, all variants must be handled or guarded with a fallback '| _ =>'.`;
+            message = `Pattern match is not exhaustive.${missingInfo} In FunkScript, all variants must be handled or guarded with a fallback '| _ =>'.`;
           }
 
           const frame = safeCodeFrame(
@@ -1299,7 +1299,7 @@ export const typeCheckVirtualFiles = (
                   addAstDiag(
                     node.span,
                     "INPLACE_MUTATION",
-                    `In-place mutation '.${calleeMember.property}()' is quarantined in FunScript. Arrays are immutable by default outside 'mut (draft) =>' blocks.`,
+                    `In-place mutation '.${calleeMember.property}()' is quarantined in FunkScript. Arrays are immutable by default outside 'mut (draft) =>' blocks.`,
                     "error",
                     "Direct array mutation outside draft proxy blocks causes accidental state pollution.",
                     `Use immutable functional alternatives (e.g. 'Array.append', 'Array.modify') or wrap local mutations in 'mut (draft) => { ... }'.`,
@@ -1313,9 +1313,9 @@ export const typeCheckVirtualFiles = (
                   addAstDiag(
                     node.span,
                     "THROW",
-                    `\`${calleeName}(...)\` constructs an unmanaged JavaScript exception. In FunScript, declare domain failures with 'error Name { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
+                    `\`${calleeName}(...)\` constructs an unmanaged JavaScript exception. In FunkScript, declare domain failures with 'error Name { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
                     "error",
-                    "FunScript avoids raw JavaScript Error exceptions in favor of typed errors or explicit defects.",
+                    "FunkScript avoids raw JavaScript Error exceptions in favor of typed errors or explicit defects.",
                     "Declare a typed error using `error Name { ... }` or use `Effect.dieMessage(...)`.",
                   );
                 } else if (
@@ -1325,7 +1325,7 @@ export const typeCheckVirtualFiles = (
                   addAstDiag(
                     node.span,
                     "NATIVE_API",
-                    "`fetch` is an unmanaged native HTTP client returning an untyped Promise. In FunScript, use '@effect/platform' HttpClient or lift with 'js fetch(...)'.",
+                    "`fetch` is an unmanaged native HTTP client returning an untyped Promise. In FunkScript, use '@effect/platform' HttpClient or lift with 'js fetch(...)'.",
                     "error",
                     "Bare fetch returns an unmanaged Promise without typed errors or retry policies.",
                     "Use '@effect/platform' HttpClient or lift with `js fetch(...)`.",
@@ -1353,9 +1353,9 @@ export const typeCheckVirtualFiles = (
                   addAstDiag(
                     node.span,
                     "THROW",
-                    `\`${calleeName}\` throws an unhandled exception at runtime. In FunScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift with 'Effect.fromOption'.`,
+                    `\`${calleeName}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift with 'Effect.fromOption'.`,
                     "error",
-                    "FunScript disallows runtime throwing methods.",
+                    "FunkScript disallows runtime throwing methods.",
                     "Use `Option.getOrElse`, `Option.match`, or `Effect.fromOption`.",
                   );
                 } else if (
@@ -1456,7 +1456,7 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "THROW",
-                      "`JSON.parse` is an unmanaged API that throws SyntaxError on invalid input. In FunScript, decode JSON safely using Effect's 'Schema.parseJson' or 'Schema.decodeUnknown'.",
+                      "`JSON.parse` is an unmanaged API that throws SyntaxError on invalid input. In FunkScript, decode JSON safely using Effect's 'Schema.parseJson' or 'Schema.decodeUnknown'.",
                       "error",
                       "JSON.parse throws raw exceptions on malformed input.",
                       "Use `Schema.parseJson(MySchema)` or `Schema.decodeUnknown(MySchema)`.",
@@ -1468,9 +1468,9 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "THROW",
-                      `\`${o}.${p}\` throws an unhandled exception at runtime. In FunScript, handle absence or failure safely using '${o}.getOrElse', pattern matching ('match'), or lift with 'Effect.from${o}'.`,
+                      `\`${o}.${p}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using '${o}.getOrElse', pattern matching ('match'), or lift with 'Effect.from${o}'.`,
                       "error",
-                      "FunScript disallows runtime throwing methods.",
+                      "FunkScript disallows runtime throwing methods.",
                       `Use \`${o}.getOrElse\`, \`${o}.match\`, or \`Effect.from${o}\`.`,
                     );
                   } else if (
@@ -1484,7 +1484,7 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "NATIVE_API",
-                      `\`${o}.${p}\` is an unmanaged native API. In FunScript, use Effect services instead.`,
+                      `\`${o}.${p}\` is an unmanaged native API. In FunkScript, use Effect services instead.`,
                       "error",
                       "Unmanaged native APIs bypass Effect cancellation and tracing.",
                       "Use Effect services ('Effect.sleep', '@effect/platform' HttpClient).",
@@ -1495,7 +1495,7 @@ export const typeCheckVirtualFiles = (
                       "UNSAFE_REFLECT",
                       `\`Reflect.${p}\` is an unsafe reflection escape hatch that bypasses static type safety.`,
                       "warning",
-                      "Reflective property access and dynamic invocation bypass FunScript's static type and schema guarantees.",
+                      "Reflective property access and dynamic invocation bypass FunkScript's static type and schema guarantees.",
                       "Use `Schema.decodeUnknownOption`, `Record.*`, or type-guard narrowing in `match` instead.",
                     );
                   } else if (
@@ -1509,7 +1509,7 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "NATIVE_API",
-                      `\`console.${p}\` writes unmanaged output to global stream. In FunScript library code, use Effect's 'Console.${p}' service to keep logging contextual, traceable, and testable.`,
+                      `\`console.${p}\` writes unmanaged output to global stream. In FunkScript library code, use Effect's 'Console.${p}' service to keep logging contextual, traceable, and testable.`,
                       "error",
                       "Direct console logging in library code bypasses Effect's Logger services and cannot be intercepted or silenced in tests.",
                       `Use \`Console.${p}\` from 'effect'.`,
@@ -1553,7 +1553,7 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "NATIVE_API",
-                      "`fetch` is an unmanaged native HTTP client returning an untyped Promise. In FunScript, use '@effect/platform' HttpClient or lift with 'js fetch(...)'.",
+                      "`fetch` is an unmanaged native HTTP client returning an untyped Promise. In FunkScript, use '@effect/platform' HttpClient or lift with 'js fetch(...)'.",
                       "error",
                       "Bare fetch returns an unmanaged Promise without typed errors or retry policies.",
                       "Use '@effect/platform' HttpClient or lift with `js fetch(...)`.",
@@ -1576,9 +1576,9 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "THROW",
-                      `\`${nodeName}\` is an unmanaged JavaScript exception constructor. In FunScript, declare domain failures with 'error Name { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
+                      `\`${nodeName}\` is an unmanaged JavaScript exception constructor. In FunkScript, declare domain failures with 'error Name { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
                       "error",
-                      "FunScript avoids raw JavaScript Error exceptions in favor of typed errors or explicit defects.",
+                      "FunkScript avoids raw JavaScript Error exceptions in favor of typed errors or explicit defects.",
                       "Declare a typed error using `error Name { ... }` or use `Effect.dieMessage(...)`.",
                     );
                   }
@@ -1603,9 +1603,9 @@ export const typeCheckVirtualFiles = (
                   addAstDiag(
                     r?.span || node.span,
                     "THROW",
-                    `\`${targetName}\` throws an unhandled exception at runtime. In FunScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift to Effect.`,
+                    `\`${targetName}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift to Effect.`,
                     "error",
-                    "FunScript disallows runtime throwing methods.",
+                    "FunkScript disallows runtime throwing methods.",
                     `Use \`${o}.getOrElse\`, \`${o}.match\`, or \`Effect.from${o}\`.`,
                   );
                 } else if (r?.kind === "CallExpression") {
@@ -1628,9 +1628,9 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       c?.span || r.span,
                       "THROW",
-                      `\`${targetName}\` throws an unhandled exception at runtime. In FunScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift to Effect.`,
+                      `\`${targetName}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift to Effect.`,
                       "error",
-                      "FunScript disallows runtime throwing methods.",
+                      "FunkScript disallows runtime throwing methods.",
                       `Use \`${o}.getOrElse\`, \`${o}.match\`, or \`Effect.from${o}\`.`,
                     );
                   }
@@ -1647,7 +1647,7 @@ export const typeCheckVirtualFiles = (
                     "INDEX_OPTION_PROPERTY",
                     "Array indexing returns an Option<T>. Unwrap with match, Option.map, or Option.getOrElse before accessing properties.",
                     "error",
-                    "In FunScript's Pit of Success, array indexing returns an Option<T> to prevent runtime undefined errors. Direct property access on an Option reads undefined at runtime.",
+                    "In FunkScript's Pit of Success, array indexing returns an Option<T> to prevent runtime undefined errors. Direct property access on an Option reads undefined at runtime.",
                     "Unwrap with match, Option.map, or Option.getOrElse before accessing properties.",
                   );
                 }
@@ -1719,7 +1719,7 @@ export const typeCheckVirtualFiles = (
                   addAstDiag(
                     runnerSpan,
                     "EFFECT_RUN",
-                    `\`${runnerName}\` executes an Effect mid-program. In FunScript, library code must compose and return Effects. Only entry modules (e.g. 'main.fun', or modules exporting 'main') may run effects.`,
+                    `\`${runnerName}\` executes an Effect mid-program. In FunkScript, library code must compose and return Effects. Only entry modules (e.g. 'main.fun', or modules exporting 'main') may run effects.`,
                     "error",
                     "Running effects mid-program breaks composability, defeats dependency injection with Layer/Context, and prevents the caller from controlling execution or handling errors.",
                     "Return the `Effect` directly from this function and allow the entry module (or main) to execute it.",
@@ -1744,7 +1744,7 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "ENV_GLOBAL",
-                      `\`${fullName}\` reads environment configuration directly from global state. In FunScript, library code should declare configuration dependencies using Effect's 'Config' service, or receive configuration as parameters.`,
+                      `\`${fullName}\` reads environment configuration directly from global state. In FunkScript, library code should declare configuration dependencies using Effect's 'Config' service, or receive configuration as parameters.`,
                       "error",
                       "Reading global environment variables in library code couples modules to ambient state and makes testing and re-configuration difficult.",
                       "Use Effect 'Config' (e.g. `Config.string('VAR')`) or pass configuration explicitly as arguments.",
@@ -1760,7 +1760,7 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       node.span,
                       "PROCESS_GLOBAL",
-                      `\`process.${propName}\` reads ambient Node/Bun process state directly. In FunScript, library code should depend on Effect services instead of global \`process\`.`,
+                      `\`process.${propName}\` reads ambient Node/Bun process state directly. In FunkScript, library code should depend on Effect services instead of global \`process\`.`,
                       "error",
                       "Direct `process` access in library code couples modules to ambient runtime state and makes testing difficult.",
                       processPropertySuggestion(propName),
@@ -1805,7 +1805,7 @@ export const typeCheckVirtualFiles = (
                   addAstDiag(
                     node.span,
                     "PROCESS_GLOBAL",
-                    "`process` accesses ambient Node/Bun runtime global state. In FunScript, library code should use Effect services (`Config`, `Console`, `Terminal`, `Path`, `FileSystem`) instead of passing or reflecting on global `process`.",
+                    "`process` accesses ambient Node/Bun runtime global state. In FunkScript, library code should use Effect services (`Config`, `Console`, `Terminal`, `Path`, `FileSystem`) instead of passing or reflecting on global `process`.",
                     "error",
                     "Passing or reflecting on global `process` (e.g. `Reflect.get(process, ...)`) bypasses dependency injection and breaks testability.",
                     "Use Effect services (`Config`, `Path`, `Terminal`, `Clock`) or isolate runtime access in an entry module / `ts { ... }` block.",
@@ -1885,7 +1885,7 @@ export const typeCheckVirtualFiles = (
                       addAstDiag(
                         arg.span || node.span,
                         "UNTYPED_ERROR",
-                        "`Effect.fail` with untyped literal. In FunScript, library domain errors should be tagged (using Schema.TaggedError or Data.TaggedError) to enable type-safe error discrimination with 'catchTag'.",
+                        "`Effect.fail` with untyped literal. In FunkScript, library domain errors should be tagged (using Schema.TaggedError or Data.TaggedError) to enable type-safe error discrimination with 'catchTag'.",
                         "warning",
                         "Failing with raw strings or numbers prevents callers from discriminating errors with catchTag or pattern matching.",
                         "Define a tagged error schema or use `Data.TaggedError` to represent expected failures.",
@@ -1908,7 +1908,7 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       left.span || node.span,
                       "UNTYPED_ERROR",
-                      "`Effect.fail` with untyped literal. In FunScript, library domain errors should be tagged (using Schema.TaggedError or Data.TaggedError) to enable type-safe error discrimination with 'catchTag'.",
+                      "`Effect.fail` with untyped literal. In FunkScript, library domain errors should be tagged (using Schema.TaggedError or Data.TaggedError) to enable type-safe error discrimination with 'catchTag'.",
                       "warning",
                       "Failing with raw strings or numbers prevents callers from discriminating errors with catchTag or pattern matching.",
                       "Define a tagged error schema or use `Data.TaggedError` to represent expected failures.",
@@ -2372,7 +2372,7 @@ export const typeCheckVirtualFiles = (
                 expr,
                 "UNHANDLED_NULLISH",
                 `Return value has nullable/optional type '${checker.typeToString(retType)}' from JS/TS interop.`,
-                "Raw 'null' and 'undefined' values cannot flow out of FunScript returns; absence must be lifted to Option<T> at the interop edge.",
+                "Raw 'null' and 'undefined' values cannot flow out of FunkScript returns; absence must be lifted to Option<T> at the interop edge.",
                 `Wrap the returned value at the edge with 'fromNullishOr(...)' or 'fromNullishOrElse(..., fallback)' (or '<- js ...' for Promises).`,
               );
             }
@@ -2424,7 +2424,7 @@ export const typeCheckVirtualFiles = (
               expr,
               "UNHANDLED_NULLISH",
               `${contextDescription} has nullable/optional type '${checker.typeToString(type)}' from JS/TS interop.`,
-              "Raw 'null' and 'undefined' values cannot flow through FunScript values; absence must be lifted to Option<T> at the interop edge.",
+              "Raw 'null' and 'undefined' values cannot flow through FunkScript values; absence must be lifted to Option<T> at the interop edge.",
               `Wrap the value at the edge with 'fromNullishOr(...)' or 'fromNullishOrElse(..., fallback)' (or '<- js ...' for Promises).`,
             );
           };
@@ -2447,7 +2447,7 @@ export const typeCheckVirtualFiles = (
                     bindingName,
                     "UNHANDLED_NULLISH",
                     `Binding '${bindingName.text}' has nullable/optional type '${checker.typeToString(type)}' from JS/TS interop.`,
-                    "Raw 'null' and 'undefined' values cannot flow into FunScript bindings; absence must be lifted to Option<T> at the interop edge.",
+                    "Raw 'null' and 'undefined' values cannot flow into FunkScript bindings; absence must be lifted to Option<T> at the interop edge.",
                     `Wrap the value at the edge with 'fromNullishOr(...)' or 'fromNullishOrElse(..., fallback)' (or '<- js ...' for Promises).`,
                   );
                 }

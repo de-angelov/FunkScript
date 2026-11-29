@@ -1,9 +1,9 @@
 ---
 title: Pipelines
-description: Data-last pipelines, catch, and deferred thunk pipelines in FunScript.
+description: Data-last pipelines, catch, and deferred thunk pipelines in FunkScript.
 ---
 
-FunScript pipelines follow Effect's data-last convention.
+FunkScript pipelines follow Effect's data-last convention.
 
 ## Basic pipeline
 

@@ -1,4 +1,4 @@
-// FunScript Showcase: Pipeline Helpers with es-toolkit
+// FunkScript Showcase: Pipeline Helpers with es-toolkit
 // Demonstrating pure string, math, and timing utilities in data-last pipelines.
 
 import { Console } from "effect"
@@ -35,7 +35,7 @@ export createDebouncedAction = (action: (msg: String) => Void) =>
 
 export main =
   effect {
-    _ <- Console.log("Slug: {formatPostSlug("  FunScript 2.0 Released!  ")}")
+    _ <- Console.log("Slug: {formatPostSlug("  FunkScript 2.0 Released!  ")}")
     _ <- Console.log("Camel: {toCamel("order_fulfillment_service")}")
     _ <- Console.log("Snake: {toSnake("orderFulfillmentService")}")
     _ <- Console.log("Score: {normalizeScore(105.678)}")

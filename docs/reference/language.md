@@ -154,7 +154,7 @@ Logical short-circuit conjunction operator (&&).
 expr1 and expr2
 ```
 
-Evaluates to `true` if both `Boolean` operands are `true`. Short-circuits if the left operand is `false`. FunScript requires `Boolean` operands for `and` and uses the English word `and` instead of `&&`.
+Evaluates to `true` if both `Boolean` operands are `true`. Short-circuits if the left operand is `false`. FunkScript requires `Boolean` operands for `and` and uses the English word `and` instead of `&&`.
 
 ### Syntax-checked example
 
@@ -173,7 +173,7 @@ Ordered sequence of elements of type T.
 type Array<T>
 ```
 
-Standard sequence collection. In FunScript, Arrays are deeply immutable unless operated on inside an explicit `mut` draft. Compatible with Effect's `Array` module combinators (`Array.map`, `Array.filter`).
+Standard sequence collection. In FunkScript, Arrays are deeply immutable unless operated on inside an explicit `mut` draft. Compatible with Effect's `Array` module combinators (`Array.map`, `Array.filter`).
 
 
 
@@ -189,7 +189,7 @@ as {
 }
 ```
 
-Embeds high-performance numeric WebAssembly routines directly in FunScript using AssemblyScript.
+Embeds high-performance numeric WebAssembly routines directly in FunkScript using AssemblyScript.
 
 Features:
 - Automatic zero-cost TypeScript wrapper generation with validation.
@@ -372,7 +372,7 @@ Core Effect type representing a lazy, concurrent computation.
 type Effect<Success, Error = never, Requirements = never>
 ```
 
-The foundational abstraction in FunScript.
+The foundational abstraction in FunkScript.
 
 An `Effect<A, E, R>` represents a blueprint for a workflow that:
 - Requires an environment/context `R`
@@ -659,7 +659,7 @@ Bridges an asynchronous Promise-based API into a typed Effect.
 Effect.tryPromise<A, E>(options: { try: () => Promise<A>, catch: (err: unknown) => E }): Effect<A, E>
 ```
 
-Safely converts external Promise calls into FunScript Effects. Catches Promise rejections and maps them into typed domain errors in the `E` channel.
+Safely converts external Promise calls into FunkScript Effects. Catches Promise rejections and maps them into typed domain errors in the `E` channel.
 
 
 
@@ -708,7 +708,7 @@ Effect.fail(error: E): Effect<Never, E, Never>
 _ <- Effect.fail(ErrorType(reason))
 ```
 
-FunScript eliminates unchecked exceptions, `throw`, and `try/catch`. All recoverable failures are modeled as typed values in the Effect `E` channel.
+FunkScript eliminates unchecked exceptions, `throw`, and `try/catch`. All recoverable failures are modeled as typed values in the Effect `E` channel.
 
 `fail` (or `Effect.fail`) produces an Effect that terminates execution along the error channel. Callers must handle the typed error exhaustively using `match`, `Effect.catchTag`, or `Effect.catch`.
 
@@ -970,7 +970,7 @@ match value
   | _ => fallback
 ```
 
-`match` is the sole branching construct in FunScript, replacing `if`, `else`, and `switch`.
+`match` is the sole branching construct in FunkScript, replacing `if`, `else`, and `switch`.
 
 Features:
 - Exhaustive structural pattern matching on tagged variants, literals, records, and arrays (via `ts-pattern`).
@@ -992,7 +992,7 @@ mut draft = initialValue
 value |> mut (draft) => draft.field = newValue
 ```
 
-FunScript bindings and data structures are immutable by default. The `mut` keyword enables explicit, controlled copy-on-write mutation backed by Mutative's `create(...)`.
+FunkScript bindings and data structures are immutable by default. The `mut` keyword enables explicit, controlled copy-on-write mutation backed by Mutative's `create(...)`.
 
 Rules:
 - Local reassignments are only permitted on `mut` bindings.
@@ -1053,7 +1053,7 @@ Logical negation operator (!).
 not expression
 ```
 
-Inverts a `Boolean` expression. Evaluates to `true` if the expression is `false`, and `false` otherwise. FunScript uses `not` instead of `!`.
+Inverts a `Boolean` expression. Evaluates to `true` if the expression is `false`, and `false` otherwise. FunkScript uses `not` instead of `!`.
 
 ### Syntax-checked example
 
@@ -1072,7 +1072,7 @@ Double-precision IEEE 754 floating point and integer numeric primitive.
 type Number
 ```
 
-Represents all numbers in FunScript, including floating-point values and integers. Can be refined to integers via `Int` schema.
+Represents all numbers in FunkScript, including floating-point values and integers. Can be refined to integers via `Int` schema.
 
 
 
@@ -1100,7 +1100,7 @@ Logical short-circuit disjunction operator (||).
 expr1 or expr2
 ```
 
-Evaluates to `true` if either `Boolean` operand is `true`. Short-circuits if the left operand is `true`. FunScript requires `Boolean` operands for `or` and uses the English word `or` instead of `||`.
+Evaluates to `true` if either `Boolean` operand is `true`. Short-circuits if the left operand is `true`. FunkScript requires `Boolean` operands for `or` and uses the English word `or` instead of `||`.
 
 
 
@@ -1132,7 +1132,7 @@ Chains values through functions from left to right.
 pipe(value, f1, f2, ...): Result
 ```
 
-Utility function for data-first function composition. In FunScript, the `|>` pipeline operator is preferred syntax and compiles down to `pipe` calls.
+Utility function for data-first function composition. In FunkScript, the `|>` pipeline operator is preferred syntax and compiles down to `pipe` calls.
 
 
 
@@ -1148,7 +1148,7 @@ schema Name = { field: Type }
 { key: value, ...spread, path.nested: value }
 ```
 
-FunScript records are deeply immutable by default.
+FunkScript records are deeply immutable by default.
 
 Record updates support shallow spread (`{ ...user, age: 37 }`) and deep nested dot-path updates (`{ ...order, shipping.carrier: "DHL" }`). Deep updates compile to Mutative's structural-sharing `create(...)` to guarantee both performance and purity without manual nested spreads.
 
@@ -1283,7 +1283,7 @@ UTF-16 text string primitive type.
 type String
 ```
 
-Represents immutable textual data. FunScript strings support string interpolation via curly brace syntax `"{status}: {message}"` and multiline string literals.
+Represents immutable textual data. FunkScript strings support string interpolation via curly brace syntax `"{status}: {message}"` and multiline string literals.
 
 
 
@@ -1312,7 +1312,7 @@ schema Dict = ts { Record<string, unknown> }
 schema Position = ts { import('vscode-languageserver').Position }
 ```
 
-Embeds verbatim TypeScript in a balanced `ts { ... }` block without expanding FunScript's core grammar. Useful for generics, utility types, and third-party library types.
+Embeds verbatim TypeScript in a balanced `ts { ... }` block without expanding FunkScript's core grammar. Useful for generics, utility types, and third-party library types.
 
 
 
@@ -1372,7 +1372,7 @@ Void type and value representing the absence of meaningful data.
 type Void
 ```
 
-Used as the canonical void type and discard return value in FunScript (e.g. '=> Void' or 'Effect<Void>'). Compiles cleanly to TypeScript void.
+Used as the canonical void type and discard return value in FunkScript (e.g. '=> Void' or 'Effect<Void>'). Compiles cleanly to TypeScript void.
 
 
 

@@ -6,31 +6,31 @@ Every entry below is compiled by `npm run test:examples`.
 
 | File | Kind |
 | --- | --- |
-| [`examples/assemblyscript-numeric.fun`](../../examples/assemblyscript-numeric.fun) | `FunScript` |
-| [`examples/assemblyscript-primes.fun`](../../examples/assemblyscript-primes.fun) | `FunScript` |
-| [`examples/bank-account.fun`](../../examples/bank-account.fun) | `FunScript` |
-| [`examples/crypto-password.fun`](../../examples/crypto-password.fun) | `FunScript` |
-| [`examples/fibonacci.fun`](../../examples/fibonacci.fun) | `FunScript` |
-| [`examples/github-api-client.fun`](../../examples/github-api-client.fun) | `FunScript` |
-| [`examples/greeter-service.fun`](../../examples/greeter-service.fun) | `FunScript` |
-| [`examples/hello.fun`](../../examples/hello.fun) | `FunScript` |
-| [`examples/http-forms-cookies.fun`](../../examples/http-forms-cookies.fun) | `FunScript` |
-| [`examples/js-nullish.fun`](../../examples/js-nullish.fun) | `FunScript` |
-| [`examples/js-ts-interop.fun`](../../examples/js-ts-interop.fun) | `FunScript` |
-| [`examples/markdown-task-manager.fun`](../../examples/markdown-task-manager.fun) | `FunScript` |
-| [`examples/order-fulfillment.fun`](../../examples/order-fulfillment.fun) | `FunScript` |
-| [`examples/pipeline-helpers.fun`](../../examples/pipeline-helpers.fun) | `FunScript` |
-| [`examples/raw-strings.fun`](../../examples/raw-strings.fun) | `FunScript` |
-| [`examples/reactive-widget.funx`](../../examples/reactive-widget.funx) | `FunScript JSX` |
-| [`examples/rest-api-server.fun`](../../examples/rest-api-server.fun) | `FunScript` |
-| [`examples/service-shape.fun`](../../examples/service-shape.fun) | `FunScript` |
-| [`examples/shapes.fun`](../../examples/shapes.fun) | `FunScript` |
-| [`examples/solid-demo/domain.fun`](../../examples/solid-demo/domain.fun) | `FunScript` |
-| [`examples/solid-demo/solid-in-funscript.fun`](../../examples/solid-demo/solid-in-funscript.fun) | `FunScript` |
-| [`examples/sql-tagged-templates.fun`](../../examples/sql-tagged-templates.fun) | `FunScript` |
-| [`examples/sqlite-repository.fun`](../../examples/sqlite-repository.fun) | `FunScript` |
-| [`examples/todo-dashboard.funx`](../../examples/todo-dashboard.funx) | `FunScript JSX` |
-| [`examples/todo-http.fun`](../../examples/todo-http.fun) | `FunScript` |
-| [`examples/todo-service.fun`](../../examples/todo-service.fun) | `FunScript` |
-| [`examples/ts-schema-validation.fun`](../../examples/ts-schema-validation.fun) | `FunScript` |
-| [`examples/user-login-domain.fun`](../../examples/user-login-domain.fun) | `FunScript` |
+| [`examples/assemblyscript-numeric.fun`](../../examples/assemblyscript-numeric.fun) | `FunkScript` |
+| [`examples/assemblyscript-primes.fun`](../../examples/assemblyscript-primes.fun) | `FunkScript` |
+| [`examples/bank-account.fun`](../../examples/bank-account.fun) | `FunkScript` |
+| [`examples/crypto-password.fun`](../../examples/crypto-password.fun) | `FunkScript` |
+| [`examples/fibonacci.fun`](../../examples/fibonacci.fun) | `FunkScript` |
+| [`examples/github-api-client.fun`](../../examples/github-api-client.fun) | `FunkScript` |
+| [`examples/greeter-service.fun`](../../examples/greeter-service.fun) | `FunkScript` |
+| [`examples/hello.fun`](../../examples/hello.fun) | `FunkScript` |
+| [`examples/http-forms-cookies.fun`](../../examples/http-forms-cookies.fun) | `FunkScript` |
+| [`examples/js-nullish.fun`](../../examples/js-nullish.fun) | `FunkScript` |
+| [`examples/js-ts-interop.fun`](../../examples/js-ts-interop.fun) | `FunkScript` |
+| [`examples/markdown-task-manager.fun`](../../examples/markdown-task-manager.fun) | `FunkScript` |
+| [`examples/order-fulfillment.fun`](../../examples/order-fulfillment.fun) | `FunkScript` |
+| [`examples/pipeline-helpers.fun`](../../examples/pipeline-helpers.fun) | `FunkScript` |
+| [`examples/raw-strings.fun`](../../examples/raw-strings.fun) | `FunkScript` |
+| [`examples/reactive-widget.funx`](../../examples/reactive-widget.funx) | `FunkScript JSX` |
+| [`examples/rest-api-server.fun`](../../examples/rest-api-server.fun) | `FunkScript` |
+| [`examples/service-shape.fun`](../../examples/service-shape.fun) | `FunkScript` |
+| [`examples/shapes.fun`](../../examples/shapes.fun) | `FunkScript` |
+| [`examples/solid-demo/domain.fun`](../../examples/solid-demo/domain.fun) | `FunkScript` |
+| [`examples/solid-demo/solid-in-funscript.fun`](../../examples/solid-demo/solid-in-funscript.fun) | `FunkScript` |
+| [`examples/sql-tagged-templates.fun`](../../examples/sql-tagged-templates.fun) | `FunkScript` |
+| [`examples/sqlite-repository.fun`](../../examples/sqlite-repository.fun) | `FunkScript` |
+| [`examples/todo-dashboard.funx`](../../examples/todo-dashboard.funx) | `FunkScript JSX` |
+| [`examples/todo-http.fun`](../../examples/todo-http.fun) | `FunkScript` |
+| [`examples/todo-service.fun`](../../examples/todo-service.fun) | `FunkScript` |
+| [`examples/ts-schema-validation.fun`](../../examples/ts-schema-validation.fun) | `FunkScript` |
+| [`examples/user-login-domain.fun`](../../examples/user-login-domain.fun) | `FunkScript` |

@@ -1,4 +1,4 @@
-# FunScript — language design and roadmap
+# FunkScript — language design and roadmap
 
 > **Historical design context:** This proposal records design exploration and earlier roadmap
 > ideas. Its unlabeled examples are not verified as runnable, and this document does not define
@@ -7,15 +7,15 @@
 
 **Draft 0.1 · October 2026**
 
-> FunScript is a small, indentation-based language that compiles to readable TypeScript for
+> FunkScript is a small, indentation-based language that compiles to readable TypeScript for
 > the Effect + ts-pattern + Mutative ecosystem.
 
-**Working name:** FunScript
+**Working name:** FunkScript
 **File extension:** `.fun`
 **CLI:** `funscript`
 **Target runtime:** Node.js 20+, Bun, Deno, browsers (where Effect runs)
 **Target libraries:** Effect 3.x, ts-pattern 5.x, Mutative 1.x
-**Standard library:** Effect TS (there is no separate FunScript standard library)
+**Standard library:** Effect TS (there is no separate FunkScript standard library)
 **Type checker:** TypeScript 5.6+
 
 **Companion documents:** [syntax.md](syntax.md) · [pit-of-success.md](pit-of-success.md) ·
@@ -31,11 +31,11 @@ forms are identified as such in that reference.
 ## Current strictness contract
 
 The implementation targets the Effect 3.x and TypeScript 5.6+ dependencies in
-`package.json`. Examples use PascalCase FunScript types and unified `=>` arrows;
+`package.json`. Examples use PascalCase FunkScript types and unified `=>` arrows;
 functions are immutable bindings (`name = (params) => ...`), with `() =>` for no
 arguments. `fn` and `function` are not function declaration forms.
 
-Static checking protects calls inside FunScript. `run` and `build` gate on that
+Static checking protects calls inside FunkScript. `run` and `build` gate on that
 check and exit non-zero on errors; `--no-check` is an explicit prototyping escape.
 Foreign values still require runtime validation: `export js` validates annotated
 parameters, schema constructors validate their inputs, and HTTP/CLI/file/database
@@ -100,7 +100,7 @@ intent to ceremony is poor, and the ceremony repeats in every file:
 - `pipe(...)` or nested calls for every transformation chain.
 - Type annotations repeated in both the service declaration and its implementation.
 
-FunScript removes the notation, not the semantics.
+FunkScript removes the notation, not the semantics.
 
 ```funscript
 import { Effect, Layer } from "effect"
@@ -136,18 +136,18 @@ and the same runtime.
 
 ---
 
-## 2. What FunScript is
+## 2. What FunkScript is
 
-FunScript is a **source-to-source language**:
+FunkScript is a **source-to-source language**:
 
 - It compiles `.fun` files to `.ts` files.
 - The generated TypeScript imports `effect` and `ts-pattern` directly.
 - TypeScript checks the generated code.
 - `tsc` (or the user's bundler) produces the final JavaScript.
-- There is no FunScript VM, no FunScript runtime, and no separate FunScript standard library:
+- There is no FunkScript VM, no FunkScript runtime, and no separate FunkScript standard library:
   **Effect TS is the standard library.**
 
-FunScript is best understood as **a notation for a particular TypeScript stack**. It is
+FunkScript is best understood as **a notation for a particular TypeScript stack**. It is
 opinionated about that stack: Effect for effects and dependency injection, ts-pattern for
 matching, TypeScript for types. It is not trying to be a general-purpose language that
 happens to target JavaScript.
@@ -162,7 +162,7 @@ explicit escape hatch.
 
 The design target is simple:
 
-> If you removed FunScript tomorrow, the emitted TypeScript should be code you are happy to
+> If you removed FunkScript tomorrow, the emitted TypeScript should be code you are happy to
 > maintain by hand.
 
 That constraint drives almost every decision in this document.
@@ -183,16 +183,16 @@ That constraint drives almost every decision in this document.
    exhaustiveness at compile time by ts-pattern + TypeScript.
 5. **Pipeline-first composition.** Data flows left to right. The Effect ecosystem's
    data-last functions are the primary target.
-6. **Borrowed types.** Types are TypeScript's. FunScript does not invent a new type system,
+6. **Borrowed types.** Types are TypeScript's. FunkScript does not invent a new type system,
    type checker, or inference algorithm.
 7. **Zero runtime.** No helper package is required at runtime beyond `effect` and
    `ts-pattern`.
 8. **First-class interop.** Any npm package and any TypeScript type must be usable. Raw
    JavaScript/TypeScript is available through the single backtick escape hatch, without a
-   FunScript-specific wrapper.
+   FunkScript-specific wrapper.
 9. **Useful errors.** Parser errors point at the right token. Type errors point back to
    `.fun` source, not only to generated TypeScript.
-10. **Ejectability.** A user can stop using FunScript, keep the emitted TypeScript, and
+10. **Ejectability.** A user can stop using FunkScript, keep the emitted TypeScript, and
     continue with the normal Effect toolchain.
 11. **Effect-first, one way per job.** Idiomatic Effect is the only easily supported
     programming model. The surface rejects the JavaScript/TypeScript features that
@@ -217,22 +217,22 @@ That constraint drives almost every decision in this document.
 
 ### Non-goals
 
-- **No own type system.** FunScript will not implement Hindley–Milner inference, row types,
+- **No own type system.** FunkScript will not implement Hindley–Milner inference, row types,
   or a separate checker. TypeScript is the checker.
 - **No own runtime or VM.** No bytecode, no interpreter, no garbage collector.
 - **No OOP.** No classes, inheritance, `this`, `super`, prototypes, or `new` in the
   language. Data + functions + services cover the same ground. `interface`, `enum`,
-  `namespace`, and `data` are not FunScript declarations; use `schema` and modules.
+  `namespace`, and `data` are not FunkScript declarations; use `schema` and modules.
 - **No general JavaScript/TypeScript surface.** The compiler rejects `let`/`var`,
   unannotated reassignment, loops, `throw`/`try`/`catch`, `return`, `async`/`await`,
-  `Promise` as a FunScript-authored effect type, `null`, `undefined`, explicit `any`, `switch`,
+  `Promise` as a FunkScript-authored effect type, `null`, `undefined`, explicit `any`, `switch`,
   ternary, `function`, runtime `typeof`/`instanceof`/`in`/`delete`/`eval`, semicolons, and
   the symbol spellings `&&`/`||`/`!`. Raw TypeScript is the only escape hatch.
 - **Native JSX through `.funx`.** Components emit standard TSX for downstream frameworks.
 - **No macros or metaprogramming in V1.** Raw TypeScript is the escape hatch.
 - **No async/await syntax.** Effect is the concurrency model. Promise interop goes
   through `Effect.tryPromise` and friends.
-- **No separate standard library.** Effect TS _is_ the standard library. FunScript adds no
+- **No separate standard library.** Effect TS _is_ the standard library. FunkScript adds no
   runtime utilities, no collection types, no date library, and no HTTP layer of its own.
   Small helpers belong in user code or upstream in Effect.
 - **No null or undefined literals.** Use `Option` (`Option.none()`, `Option.fromNullable`,
@@ -247,8 +247,8 @@ That constraint drives almost every decision in this document.
 
 ### 4.1 Sugar over semantics
 
-FunScript does not add new evaluation rules. It adds notation for existing TypeScript and
-Effect constructs. If a FunScript program cannot be explained by a straightforward TypeScript
+FunkScript does not add new evaluation rules. It adds notation for existing TypeScript and
+Effect constructs. If a FunkScript program cannot be explained by a straightforward TypeScript
 translation, the feature is probably wrong.
 
 ### 4.2 The output is part of the product
@@ -263,12 +263,12 @@ Every annotation is TypeScript, and a single `schema` keyword handles data schem
 unions (`| Variant(...)`), and compile-time aliases. Data-shape `schema` declarations compile
 directly to both an Effect `Schema` runtime validator and its static TypeScript type
 (`typeof Name.Type`), while tagged-union `schema` declarations compile to `Data.TaggedEnum`,
-positional constructors, and a companion `Schema.Union`. FunScript adds a handful of blessed
+positional constructors, and a companion `Schema.Union`. FunkScript adds a handful of blessed
 aliases for core Effect types (`Effect<A, E, R>`, `Option<A>`, `Either<A, E>`,
 `Layer<A, E, R>`, `Stream<A, E, R>`, `Array<A>`) and built-in `Schema` scalars (`Int`,
 `NonNegativeInt`, `NonEmptyString`, `UUID`, etc.), plus `|> Schema.*` refinement pipelines
 in `schema` declarations. Non-data declarations (functions, `Effect`, `Layer`, `Stream`,
-generics) emit pure TypeScript `type` aliases. There is no separate FunScript type checker
+generics) emit pure TypeScript `type` aliases. There is no separate FunkScript type checker
 to disagree with `tsc`.
 
 ### 4.4 Effects are explicit in types, implicit in syntax
@@ -281,11 +281,11 @@ implicit `await`, no colorless async, and no "just run it" magic in library code
 
 A `match` without `_` compiles to `.exhaustive()`. Adding `_` compiles to `.otherwise()`.
 Forgetting a case is a type error, not a runtime surprise. This is one of the main reasons
-to use ts-pattern in the first place, and FunScript should not make it optional by accident.
+to use ts-pattern in the first place, and FunkScript should not make it optional by accident.
 
 ### 4.6 Pipelines are the default composition
 
-The Effect ecosystem is designed around data-last functions. FunScript's `|>` makes those
+The Effect ecosystem is designed around data-last functions. FunkScript's `|>` makes those
 chains read like F#:
 
 ```funscript
@@ -303,13 +303,13 @@ rewrite one form into the other.
 ### 4.7 No hidden runtime
 
 Generated code imports only what it uses. The compiler may inject imports for lowering
-(`pipe`, `match`, `Data`, `Context`, etc.), but it never injects a FunScript runtime, a
+(`pipe`, `match`, `Data`, `Context`, etc.), but it never injects a FunkScript runtime, a
 global registry, or a decorator shim. If a feature needs runtime support, it is out of
 scope.
 
 ### 4.8 Interop is a feature
 
-A language that cannot call the ecosystem is a toy. FunScript supports:
+A language that cannot call the ecosystem is a toy. FunkScript supports:
 
 - Standard ES module imports.
 - Any npm package with TypeScript types.
@@ -319,17 +319,17 @@ A language that cannot call the ecosystem is a toy. FunScript supports:
 
 The escape hatch is deliberately boring. Interop is boundary code: adapt npm values into
 Effect/Schema types and do not let `Promise`, `any`, classes, or `null` leak into the core
-of a FunScript program. The compiler makes those leaks visible rather than invisible.
+of a FunkScript program. The compiler makes those leaks visible rather than invisible.
 
 ### 4.9 Small language, big ecosystem
 
-FunScript should not grow a utility for every task. Arrays, strings, records, dates, HTTP,
+FunkScript should not grow a utility for every task. Arrays, strings, records, dates, HTTP,
 SQL, and testing all come from Effect and the wider npm ecosystem. The language supplies
 syntax, not libraries.
 
 ### 4.10 The pit of success
 
-The obvious way to write a program should be the safe way. In FunScript that means:
+The obvious way to write a program should be the safe way. In FunkScript that means:
 
 - `match` is exhaustive unless `_` explicitly opts out;
 - a non-final bare expression in an `effect` block is a syntax error, so an Effect
@@ -356,16 +356,16 @@ The obvious way to write a program should be the safe way. In FunScript that mea
 - configuration is typed `Config`, never `process.env`;
 - effects are run once, in an `entry` module (`export main` + `runMain`), never in the
   middle of library code;
-- the type checker is `tsc`, not a parallel FunScript checker;
+- the type checker is `tsc`, not a parallel FunkScript checker;
 - one formatter, one build, one test runner, one CLI.
 
 These are not just language rules; they are enforced by the grammar, the emitter, and
-`funscript check`. The full argument, including where the guardrails stop, is in
+`funkscript check`. The full argument, including where the guardrails stop, is in
 [pit-of-success.md](pit-of-success.md).
 
 ### 4.11 The narrow gate
 
-A language is defined as much by what it rejects as by what it accepts. FunScript does not
+A language is defined as much by what it rejects as by what it accepts. FunkScript does not
 expose general JavaScript/TypeScript programming and then ask for discipline; it removes
 the second way from the grammar.
 
@@ -657,7 +657,7 @@ Constructor names are unique across all tagged-union `schema` and `error` declar
 module; they share one value namespace. `_tag` is reserved. An exported tagged-union
 `type` exports the type, the companion `Schema.Union` constant, and the variant
 constructors; the generated `$<Name>` helper value is private. Use `Circle(...)`/`Red` in
-FunScript, not `$Shape.Circle(...)`.
+FunkScript, not `$Shape.Circle(...)`.
 
 Matching uses `match` with indented arms:
 
@@ -954,13 +954,13 @@ Design notes:
 - Services are yielded like any other Effect service: `greeter <- Greeter`.
 - Layers are ordinary values built with `Layer.succeed(Svc, { ... })`,
   `Layer.effect(Svc, effect ...)`, and `Layer.scoped(Svc, effect ...)`. Because `effect` is
-  already an expression in FunScript, no extra `layer` keyword is needed and lifecycle
+  already an expression in FunkScript, no extra `layer` keyword is needed and lifecycle
   semantics (`effect` vs `scoped`) remain explicit.
 - Service method bodies are normal functions or `effect` blocks.
 
 ### 5.8 Modules and interop
 
-FunScript uses ES module syntax:
+FunkScript uses ES module syntax:
 
 ```funscript
 import { Effect, Console } from "effect"
@@ -973,7 +973,7 @@ export greet = (name: String) => "Hello, {name}!"
 Rules:
 
 - Module specifiers are preserved in emitted TypeScript; use specifiers understood by
-  the target runtime or bundler. Project checking discovers local FunScript imports.
+  the target runtime or bundler. Project checking discovers local FunkScript imports.
 - Any npm package can be imported directly. Its TypeScript types are used as-is.
 - Top-level declarations are private unless exported. There is no auto-export.
 - Static imports include named, default, namespace, and side-effect-only forms. Type-only
@@ -995,11 +995,11 @@ const legacy = require("some-legacy-package");
 Backtick blocks are emitted verbatim and can contain expressions or statements. They are
 the deliberate escape hatch for the 5% of code that does not fit the surface. CommonJS,
 `new`, classes, explicit `any`, and `Promise` are allowed there because the escape hatch
-is visible in review; they are not part of idiomatic FunScript.
+is visible in review; they are not part of idiomatic FunkScript.
 
 ### 5.9 Unified `schema`: Effect `Schema`, tagged unions, and TypeScript types
 
-In FunScript, a single `schema` keyword handles all three forms: data shapes (compiling to **both**
+In FunkScript, a single `schema` keyword handles all three forms: data shapes (compiling to **both**
 an Effect `Schema` runtime validator and a static TypeScript `type`), tagged unions (`| Variant(...)`,
 compiling to `Data.TaggedEnum`, positional constructors, and `Schema.Union`), and non-data
 types (functions, `Effect`, `Layer`, `Stream`, generics, compiling to pure TypeScript `type`
@@ -1053,7 +1053,7 @@ export type Lookup = (id: Schema.UUID) => Effect.Effect<User, NotFound>;
 The compiler understands and rewrites blessed Effect type aliases and built-in `Schema`
 scalars wherever a type appears:
 
-| FunScript                                                                  | Lowering                                     |
+| FunkScript                                                                 | Lowering                                     |
 | -------------------------------------------------------------------------- | -------------------------------------------- |
 | `Effect<A, E, R>`                                                          | `Effect.Effect<A, E, R>`                     |
 | `Option<A>`                                                                | `Option.Option<A>`                           |
@@ -1082,12 +1082,12 @@ Rules:
 - `error` declarations generate schema-backed tagged error classes (`Schema.TaggedError`).
 - `???` (and `??? "label"`) is a typed hole: it lowers to a `Never`-typed throwing IIFE,
   inspects `checker.getContextualType(node)` and `checker.getSymbolsInScope(node)` to
-  report the expected type and local bindings in scope, warns in `funscript dev` / `funscript check`,
-  and is a hard error in `funscript build`.
+  report the expected type and local bindings in scope, warns in `funscript dev` / `funkscript check`,
+  and is a hard error in `funkscript build`.
 - Every data-shape `schema` and built-in Schema scalar is a validating constructor:
   `UUID("1")`, `Age(36)`, `User({ ... })` lower to `Name.make(...)`, and literal arguments
   are validated at compile time (`Age(200)` is a compile error).
-- There is no `as` keyword in FunScript (Option C). `x as T`, `as const`,
+- There is no `as` keyword in FunkScript (Option C). `x as T`, `as const`,
   `as unknown as T`, and `as any` are parser errors; use a schema constructor or
   `Schema.decodeUnknown(T)` instead.
 
@@ -1096,19 +1096,19 @@ id = UUID("0b9e6c1e-5f6a-4c6e-9a43-0c2f3b1d9e7a")
 pair = Pair([1, "ok"])
 ```
 
-- Explicit `any` is a compiler error in FunScript-authored types. Use `Unknown` plus
+- Explicit `any` is a compiler error in FunkScript-authored types. Use `Unknown` plus
   `Schema.decodeUnknown(MyType)` at boundaries; contain `any` from external packages in one
   adapter.
-- `interface`, `enum`, `namespace`, `data`, and `declare` are not FunScript declarations. Use
+- `interface`, `enum`, `namespace`, `data`, and `declare` are not FunkScript declarations. Use
   `type`, `error`, `service`, and ES modules. `.d.ts` files may use them.
-- `null` and `undefined` are not FunScript expression literals. Use `Option`
+- `null` and `undefined` are not FunkScript expression literals. Use `Option`
   (`Option.none()`, `Option.fromNullable`, `Option.getOrUndefined`) or `Effect.void`.
 - `type` is the single construct for data schemas, tagged unions, and type aliases; there
   is no interface-vs-type or data-vs-type choice.
 
 ### 5.10 Control flow
 
-`match` is the **only** branching construct in FunScript — covering both structural pattern
+`match` is the **only** branching construct in FunkScript — covering both structural pattern
 matching (`match value`) and boolean conditionals (subjectless `match`). There are no
 `if`, `then`, `else`, `switch`, or `? :` tokens.
 
@@ -1156,16 +1156,16 @@ effect {
 
 This is a deliberate constraint. Loops are where imperative mutation and off-by-one
 errors live, and JavaScript's `for`/`while`/`forEach` imperative smorgasbord is exactly
-the kind of choice FunScript removes. Effect already has better tools for both pure and
+the kind of choice FunkScript removes. Effect already has better tools for both pure and
 effectful iteration.
 
 ### 5.11 The standard library is Effect
 
-There is no separate FunScript standard library to learn, version, or port. **Effect TS is
+There is no separate FunkScript standard library to learn, version, or port. **Effect TS is
 the standard library.** The language supplies syntax for a handful of its core
 abstractions and then gets out of the way.
 
-That means FunScript programmers use the same modules as Effect programmers:
+That means FunkScript programmers use the same modules as Effect programmers:
 
 - **Core:** `Effect`, `Option`, `Either`, `Exit`, `Cause`, `Duration`, `Schedule`,
   `Fiber`, `Ref`, `Queue`, `PubSub`, `Stream`, `Sink`, `Schema`.
@@ -1175,7 +1175,7 @@ That means FunScript programmers use the same modules as Effect programmers:
 - **Testing:** `effect/testing`, `@effect/vitest`, and Vitest.
 - **Everything else:** any npm package, imported directly at a boundary.
 
-Effect is the only effect model, not merely the default library. New FunScript code uses the
+Effect is the only effect model, not merely the default library. New FunkScript code uses the
 Effect equivalent instead of the JavaScript global or ad-hoc API:
 
 | Instead of                | Use                                                      |
@@ -1199,20 +1199,20 @@ Effect equivalent instead of the JavaScript global or ad-hoc API:
 | `any`                     | `Unknown` + `Schema`                                     |
 
 These APIs are available because npm is available, but they are interop, not the
-supported programming model. The parser or `funscript check` rejects the surface forms; the
+supported programming model. The parser or `funkscript check` rejects the surface forms; the
 remaining globals are lint-level warnings.
 
-FunScript's job is to make `Effect.gen`, `Context.Tag`, `Data.TaggedEnum`, `Schema`, and
+FunkScript's job is to make `Effect.gen`, `Context.Tag`, `Data.TaggedEnum`, `Schema`, and
 ts-pattern pleasant to write. It does not wrap them, re-export them, or add a competing
 API. If a utility is missing, the answer is a function in user code or an upstream
-contribution to Effect — not a new FunScript module.
+contribution to Effect — not a new FunkScript module.
 
 This is also why the language can stay small. The ecosystem is the library; the compiler
 is only the notation.
 
 ### 5.12 Recommended stack (Effect v3)
 
-FunScript currently depends on **Effect v3**. The integrations below describe the
+FunkScript currently depends on **Effect v3**. The integrations below describe the
 proposed ecosystem stack; optional packages are not all installed by this repository:
 
 | Need                                               | Package / module                                                                               | Replaces                                       |
@@ -1234,10 +1234,10 @@ Concurrency deserves a note: Effect **fibers are goroutines** (green threads), `
 channel, `Effect.race` is `select`, and `Effect.forEach(xs, f, { concurrency: n })` is a
 worker pool / `errgroup` — but structured: a fiber is owned by its parent or a `Scope`,
 interruption replaces `context.Context`, and a failing worker cancels its siblings. That is
-why FunScript adds no `go`, `chan`, or `select` syntax (see [syntax.md §9.8](syntax.md)).
+why FunkScript adds no `go`, `chan`, or `select` syntax (see [syntax.md §9.8](syntax.md)).
 
 > Check optional package compatibility against the project's installed Effect version.
-> These integrations do not introduce a separate FunScript runtime.
+> These integrations do not introduce a separate FunkScript runtime.
 
 ---
 
@@ -1290,17 +1290,17 @@ example `Effect as $Effect`) rather than requiring the user to rename anything.
 
 ### 6.3 Type checking
 
-The compiler does not type-check FunScript directly. It emits TypeScript and invokes the
+The compiler does not type-check FunkScript directly. It emits TypeScript and invokes the
 TypeScript compiler API (or the project's `tsc`) on the result. This has three benefits:
 
 1. Type semantics are exactly TypeScript's.
-2. Every npm type definition works; the FunScript _surface_ deliberately limits expression
+2. Every npm type definition works; the FunkScript _surface_ deliberately limits expression
    constructs.
 3. The compiler stays small.
 
-The resolver rejects explicit `any` in FunScript-authored types before `tsc` runs. `any` that
+The resolver rejects explicit `any` in FunkScript-authored types before `tsc` runs. `any` that
 comes from an external package is contained at the boundary; the strict `any` leak report
-shows where it escapes into FunScript code.
+shows where it escapes into FunkScript code.
 
 `tsc` runs over a virtual TypeScript program built from the `.fun` import graph, or over
 the `.funscript-cache/` mirror. Plain `tsc` does not discover `.fun` files; the `funscript`
@@ -1309,8 +1309,8 @@ project file list.
 
 The cost is diagnostic mapping. The emitter records a source map from `.fun` spans to
 `.ts` spans. TypeScript diagnostics are mapped back through that map. In early versions,
-the CLI shows both the FunScript location and the generated TypeScript location.
-**Planned:** later versions show a single FunScript code frame.
+the CLI shows both the FunkScript location and the generated TypeScript location.
+**Planned:** later versions show a single FunkScript code frame.
 
 ### 6.4 Source maps
 
@@ -1347,20 +1347,20 @@ The output imports only:
 - Node/browser built-ins
 
 There is no `@funscript/runtime` package. A helper that cannot be expressed as generated
-TypeScript is not part of FunScript.
+TypeScript is not part of FunkScript.
 
 ---
 
 ## 7. Tooling: Go-like batteries, Vite by default
 
-FunScript's toolchain should feel like Go's day-to-day loop:
+FunkScript's toolchain should feel like Go's day-to-day loop:
 
 ```text
 funscript new
 funscript dev
-funscript test
-funscript fmt
-funscript build
+funkscript test
+funkscript fmt
+funkscript build
 ```
 
 One command, one default per concern, no configuration until a project genuinely needs
@@ -1368,92 +1368,92 @@ it. The full design is in [tooling.md](tooling.md); this section is the summary.
 
 ### 7.1 Commands
 
-| Command             | Purpose                                                       |
-| ------------------- | ------------------------------------------------------------- |
-| `funscript new`     | scaffold a Vite + Vitest + TypeScript project                 |
-| `funscript dev`     | Vite dev server with the FunScript plugin + typecheck watcher |
-| `funscript build`   | `funscript check` then Vite production build                  |
-| `funscript preview` | preview the production build through Vite                     |
-| `funscript test`    | Vitest, discovering `*.test.fun`                              |
-| `funscript check`   | parse + resolve + FunScript checks + `tsc --noEmit`           |
-| `funscript fmt`     | canonical formatter; `--check` for CI                         |
-| `funscript run`     | compile and execute a script/CLI                              |
-| `funscript add`     | delegate to npm/pnpm/Bun                                      |
-| `funscript emit`    | emit readable `.ts` for debugging or ejection                 |
-| `funscript lsp`     | language server                                               |
-| `funscript doctor`  | diagnose toolchain/version problems                           |
+| Command             | Purpose                                                        |
+| ------------------- | -------------------------------------------------------------- |
+| `funscript new`     | scaffold a Vite + Vitest + TypeScript project                  |
+| `funscript dev`     | Vite dev server with the FunkScript plugin + typecheck watcher |
+| `funkscript build`  | `funkscript check` then Vite production build                  |
+| `funscript preview` | preview the production build through Vite                      |
+| `funkscript test`   | Vitest, discovering `*.test.fun`                               |
+| `funkscript check`  | parse + resolve + FunkScript checks + `tsc --noEmit`           |
+| `funkscript fmt`    | canonical formatter; `--check` for CI                          |
+| `funkscript run`    | compile and execute a script/CLI                               |
+| `funscript add`     | delegate to npm/pnpm/Bun                                       |
+| `funkscript emit`   | emit readable `.ts` for debugging or ejection                  |
+| `funkscript lsp`    | language server                                                |
+| `funkscript doctor` | diagnose toolchain/version problems                            |
 
 ### 7.2 Defaults
 
-| Concern              | Default                       |
-| -------------------- | ----------------------------- |
-| Dev server / bundler | **Vite**                      |
-| Production preview   | **Vite preview**              |
-| Test runner          | **Vitest**                    |
-| Type checker         | **tsc**                       |
-| Formatter            | **funscript fmt** (no config) |
-| Packages             | npm / pnpm / Bun              |
-| Editor               | **funscript lsp**             |
-| Runtime              | **Effect TS**                 |
-| Standard library     | **Effect TS**                 |
-| Entry point          | `src/main.fun`                |
-| Test files           | `*.test.fun`                  |
-| Output               | `dist/`                       |
+| Concern              | Default                        |
+| -------------------- | ------------------------------ |
+| Dev server / bundler | **Vite**                       |
+| Production preview   | **Vite preview**               |
+| Test runner          | **Vitest**                     |
+| Type checker         | **tsc**                        |
+| Formatter            | **funkscript fmt** (no config) |
+| Packages             | npm / pnpm / Bun               |
+| Editor               | **funkscript lsp**             |
+| Runtime              | **Effect TS**                  |
+| Standard library     | **Effect TS**                  |
+| Entry point          | `src/main.fun`                 |
+| Test files           | `*.test.fun`                   |
+| Output               | `dist/`                        |
 
-`funscript new` generates a normal Vite project with `@funscript/vite`, a strict
-`tsconfig.json`, a passing test, and no FunScript runtime dependency. The generated
-`vite.config.ts` and `tsconfig.json` are editable; there is no FunScript-specific build
+`funscript new` generates a normal Vite project with `@funkscript/vite`, a strict
+`tsconfig.json`, a passing test, and no FunkScript runtime dependency. The generated
+`vite.config.ts` and `tsconfig.json` are editable; there is no FunkScript-specific build
 format to escape.
 
 ### 7.3 Why Vite
 
 Vite is already the TypeScript ecosystem's default dev server and bundler for web apps.
-It gives FunScript HMR, esbuild transforms, Rollup production builds, CSS/assets/env support,
-and a shared pipeline for dev, build, preview, and Vitest. FunScript only needs a Vite plugin
+It gives FunkScript HMR, esbuild transforms, Rollup production builds, CSS/assets/env support,
+and a shared pipeline for dev, build, preview, and Vitest. FunkScript only needs a Vite plugin
 that compiles `.fun` to TypeScript in memory and provides source maps.
 
-The plugin is injected automatically by `funscript dev`, `funscript build`, and `funscript test`.
+The plugin is injected automatically by `funscript dev`, `funkscript build`, and `funkscript test`.
 The CLI does not require a config file; `funscript new` generates one so that running `vite`
 or `vitest` directly also works. The plugin does not typecheck; `funscript dev` runs a
-typecheck watcher and `funscript build` runs `funscript check` first.
+typecheck watcher and `funkscript build` runs `funkscript check` first.
 
-For Node scripts and CLIs, `funscript run` compiles and executes directly. For Node builds,
-`funscript build --target node` uses Vite's SSR/library mode.
+For Node scripts and CLIs, `funkscript run` compiles and executes directly. For Node builds,
+`funkscript build --target node` uses Vite's SSR/library mode.
 
 ### 7.4 Check, build, test
 
-`funscript check` is the gate:
+`funkscript check` is the gate:
 
 1. parse and resolve, including the banned JavaScript/TypeScript surface;
-2. FunScript-specific checks (non-final bare expressions in `effect` blocks, duplicate
+2. FunkScript-specific checks (non-final bare expressions in `effect` blocks, duplicate
    service tags, `_tag` collisions, constructor-name collisions across tagged-union `schema`
-   and `error`, explicit `any` in FunScript-authored types, unreachable match arms, known
+   and `error`, explicit `any` in FunkScript-authored types, unreachable match arms, known
    mutating JS methods on non-`mut` bindings and callback `forEach` loops as warnings);
 3. emit TypeScript;
 4. `tsc --noEmit` with the project config;
 5. map diagnostics back to `.fun`;
 6. post-typecheck warnings (nested `Effect` returns, `any` leaks from external packages).
 
-`funscript build` and `funscript test` run `funscript check` first. The compiler is the first
+`funkscript build` and `funkscript test` run `funkscript check` first. The compiler is the first
 reviewer. There is no separate lint step for things the compiler can know.
 
-`funscript test` discovers `*.test.fun`, runs Vitest through the same Vite plugin, and
+`funkscript test` discovers `*.test.fun`, runs Vitest through the same Vite plugin, and
 supports `@effect/vitest`. It typechecks tests by default (`--no-check` skips).
 
 CI uses the same commands as developers:
 
 ```text
-funscript fmt --check
-funscript check
-funscript test --run
-funscript build
+funkscript fmt --check
+funkscript check
+funkscript test --run
+funkscript build
 ```
 
 ### 7.5 Formatter
 
 A canonical formatter with no configuration:
 
-- 2 spaces, no tabs, no semicolons in FunScript.
+- 2 spaces, no tabs, no semicolons in FunkScript.
 - One pipeline stage per line for three or more stages.
 - Match arms aligned under `match`.
 - Blank line between top-level declarations.
@@ -1467,14 +1467,14 @@ errors. The formatter shares the compiler's parser and is published as
 ### 7.6 Editor support — Planned
 
 - **Phase 1:** TextMate grammar for syntax highlighting.
-- **Phase 2:** `funscript lsp` compiles on save, runs the TypeScript language service on the
+- **Phase 2:** `funkscript lsp` compiles on save, runs the TypeScript language service on the
   generated `.ts`, and maps diagnostics, hover, completion, and rename positions back to
   `.fun`.
-- **Phase 3:** FunScript-aware completions for `match` arms, service members, and pipeline
+- **Phase 3:** FunkScript-aware completions for `match` arms, service members, and pipeline
   stages.
 
-The TypeScript language service does the heavy lifting. FunScript only maps positions and
-provides syntax-level completions. The editor shows the same errors as `funscript check`.
+The TypeScript language service does the heavy lifting. FunkScript only maps positions and
+provides syntax-level completions. The editor shows the same errors as `funkscript check`.
 
 ### 7.7 Playground — Planned
 
@@ -1549,7 +1549,7 @@ Published names use the `@funscript/*` scope because the npm name `funscript` is
 | Package                      | Purpose                                          |
 | ---------------------------- | ------------------------------------------------ |
 | `@funscript/compiler`        | lexer, parser, resolver, surface checks, emitter |
-| `@funscript/vite`            | Vite plugin                                      |
+| `@funkscript/vite`           | Vite plugin                                      |
 | `@funscript/formatter`       | canonical formatter                              |
 | `@funscript/cli`             | the `funscript` binary                           |
 | `@funscript/language-server` | LSP                                              |
@@ -1592,16 +1592,16 @@ const result = compile(source, { filename: "main.fun" });
 - Emit readable TypeScript for the M1 surface.
 - Unified `type` (Schema + `Data.TaggedEnum`) and `match` lowering to ts-pattern.
 - Golden tests for `hello.fun` and `shapes.fun`.
-- `funscript emit`.
-- `@funscript/vite` prototype and `funscript dev` for the core examples.
+- `funkscript emit`.
+- `@funkscript/vite` prototype and `funscript dev` for the core examples.
 
 ### M3 — Effects, services, and tests
 
 - `effect` blocks, `<-`, `_ <-`.
 - `service`, `error`.
 - Import graph compilation and `.fun` specifier rewriting.
-- `funscript run`.
-- Vitest integration and `funscript test`.
+- `funkscript run`.
+- Vitest integration and `funkscript test`.
 - Golden and runtime tests for `todo-http.fun` and `greeter-service.fun`.
 
 ### M4 — Type checking, diagnostics, and builds
@@ -1609,7 +1609,7 @@ const result = compile(source, { filename: "main.fun" });
 - Invoke the TypeScript compiler API.
 - Map diagnostics back to `.fun`.
 - Compose source maps for runtime stack traces.
-- `funscript check` and `funscript build` (Vite).
+- `funkscript check` and `funkscript build` (Vite).
 - Custom checks: non-final bare effect expressions, duplicate service tags, `_tag`
   collisions, constructor-name collisions across tagged-union `schema` and `error`, explicit
   `any`, unreachable match arms, and warnings for known mutating JS methods on non-`mut`
@@ -1617,10 +1617,10 @@ const result = compile(source, { filename: "main.fun" });
 
 ### M5 — Go-like developer experience
 
-- Formatter (`funscript fmt`).
-- LSP and VS Code extension (`funscript lsp`).
+- Formatter (`funkscript fmt`).
+- LSP and VS Code extension (`funkscript lsp`).
 - `funscript new` scaffold with Vite + Vitest + strict TypeScript.
-- `funscript doctor`.
+- `funkscript doctor`.
 - Playground.
 - Documentation site.
 
@@ -1629,7 +1629,7 @@ const result = compile(source, { filename: "main.fun" });
 - All four examples compile, typecheck, and run.
 - Generated TypeScript is readable and source-mapped.
 - Non-exhaustive matches and common Effect mistakes produce useful errors.
-- `funscript new`, `funscript dev`, `funscript build`, `funscript test`, `funscript check`, and `funscript fmt`
+- `funscript new`, `funscript dev`, `funkscript build`, `funkscript test`, `funkscript check`, and `funkscript fmt`
   work with Vite/Vitest defaults.
 - The compiler is installable from npm and works on Node 20+.
 - The language has a written specification and a migration/eject guide.
@@ -1645,10 +1645,10 @@ const result = compile(source, { filename: "main.fun" });
 - **TypeScript:** target 7.x, with a 5.9+ compatibility goal for generated code.
 - **Node:** 20+ for the CLI. Generated code runs wherever Effect runs.
 - **Modules:** ESM first. CommonJS output can be added later through `tsc`.
-- **Effect aliases:** the blessed type aliases are part of FunScript's surface. They are
+- **Effect aliases:** the blessed type aliases are part of FunkScript's surface. They are
   versioned with the language and documented in one place.
 
-FunScript does not add a runtime version. It does add a **target version**: a given FunScript
+FunkScript does not add a runtime version. It does add a **target version**: a given FunkScript
 release emits against a known Effect/ts-pattern range. That range is part of the
 release notes.
 
@@ -1658,7 +1658,7 @@ release notes.
 
 ### 11.1 Currying and pipeline ergonomics
 
-FunScript functions use JavaScript's calling convention, so `add(1)` does not partially apply
+FunkScript functions use JavaScript's calling convention, so `add(1)` does not partially apply
 a two-argument function. Effect's own modules are curried and data-last (`x |> Array.map(f)`),
 while user-defined and npm functions are typically uncurried (`clamp(min, max, val)`).
 
@@ -1741,13 +1741,13 @@ response <- Effect.tryPromise(() => fetch(url))
 ```
 
 Adding `await` would create two effect systems and undermine the type-level guarantees.
-FunScript-authored APIs return `Effect`, not `Promise`. This is a deliberate non-goal.
+FunkScript-authored APIs return `Effect`, not `Promise`. This is a deliberate non-goal.
 
 ---
 
 ## 12. Prior art
 
-- **CoffeeScript** — indentation, `=>`, implicit returns, and interpolation. FunScript keeps
+- **CoffeeScript** — indentation, `=>`, implicit returns, and interpolation. FunkScript keeps
   the surface calm but drops implicit calls, `this`, classes, comprehensions (Effect's
   `Array` module is the iteration story), and the untyped runtime.
 - **F#** — pipelines, function composition, expression orientation, discriminated
@@ -1762,7 +1762,7 @@ FunScript-authored APIs return `Effect`, not `Promise`. This is a deliberate non
   source of ideas, not as a scope model.
 - **Scala 3** — significant indentation, union types, and expression-oriented syntax.
 - **Effect's own `Match` and `Effect.gen`** — proof that the target abstractions are good;
-  FunScript is a nicer notation for them, not a replacement.
+  FunkScript is a nicer notation for them, not a replacement.
 - **ts-pattern** — the reason exhaustive structural matching can be a language feature
   without writing a matching engine.
 
@@ -1774,7 +1774,7 @@ runtime.
 
 ## 13. Name
 
-**FunScript** combines _Functional_ and _TypeScript/CoffeeScript_. Published packages use
+**FunkScript** combines _Functional_ and _TypeScript/CoffeeScript_. Published packages use
 the `@funscript/*` scope, and the file extension `.fun` is short and reads well:
 
 ```text
@@ -1785,7 +1785,7 @@ src/main.fun
 
 ## 14. Summary
 
-FunScript is an attempt to answer a narrow question:
+FunkScript is an attempt to answer a narrow question:
 
 > What would a modern CoffeeScript look like if its target were Effect + ts-pattern +
 > Mutative instead of jQuery-era JavaScript?
@@ -1806,7 +1806,7 @@ The answer is a small, 16-keyword, indentation-based, expression-oriented langua
 - TypeScript types, TypeScript checking, and a readable TypeScript output;
 - a Go-like toolchain: `funscript new/dev/build/preview/test/check/fmt/run`, Vite and Vitest
   by default, `tsc` as the type gate, a canonical formatter, and an LSP;
-- no FunScript runtime, no separate standard library (Effect TS _is_ the standard library),
+- no FunkScript runtime, no separate standard library (Effect TS _is_ the standard library),
   and a boring escape hatch.
 
 The compiler is a weekend-sized parser plus a carefully engineered emitter. The hard

@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,13 +19,22 @@ describe("toolchain helper", () => {
     const log = join(dir, "calls");
     mkdirSync(bin);
     writeFileSync(join(bin, "node"), "#!/bin/sh\necho v20.11.0\n");
-    writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "$*" >> '${log}'\n[ "$1" = --version ] && { echo 10.2.0; exit; }\n[ "$1" = ls ] && exit 1\nexit 0\n`);
-    for (const name of ["node", "npm"]) execFileSync("chmod", ["+x", join(bin, name)]);
+    writeFileSync(
+      join(bin, "npm"),
+      `#!/bin/sh\necho "$*" >> '${log}'\n[ "$1" = --version ] && { echo 10.2.0; exit; }\n[ "$1" = ls ] && exit 1\nexit 0\n`,
+    );
+    for (const name of ["node", "npm"])
+      execFileSync("chmod", ["+x", join(bin, name)]);
     try {
       const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin` };
-      expect(execFileSync("sh", [script, "status"], { encoding: "utf8", env })).toContain("FunScript CLI: not linked");
-      const proposal = execFileSync("sh", [script, "uninstall", "--dry-run"], { encoding: "utf8", env });
-      expect(proposal).toContain("npm unlink -g funscript");
+      expect(
+        execFileSync("sh", [script, "status"], { encoding: "utf8", env }),
+      ).toContain("FunkScript CLI: not linked");
+      const proposal = execFileSync("sh", [script, "uninstall", "--dry-run"], {
+        encoding: "utf8",
+        env,
+      });
+      expect(proposal).toContain("npm unlink -g funkscript");
       const calls = readFileSync(log, "utf8");
       expect(calls).not.toContain("link");
       expect(calls).not.toContain("unlink");
@@ -28,11 +43,14 @@ describe("toolchain helper", () => {
     }
   });
 
-  it("limits uninstall to the exact FunScript global link", () => {
+  it("limits uninstall to the exact FunkScript global link", () => {
     const posix = readFileSync(script, "utf8");
-    const powershell = readFileSync(new URL("../scripts/toolchain.ps1", import.meta.url), "utf8");
-    expect(posix).toContain("npm unlink -g funscript");
-    expect(powershell).toContain("npm unlink -g funscript");
+    const powershell = readFileSync(
+      new URL("../scripts/toolchain.ps1", import.meta.url),
+      "utf8",
+    );
+    expect(posix).toContain("npm unlink -g funkscript");
+    expect(powershell).toContain("npm unlink -g funkscript");
     expect(posix).not.toMatch(/npm\s+uninstall\s+-g\s+(node|npm|code)/);
     expect(powershell).not.toMatch(/npm\s+uninstall\s+-g\s+(node|npm|code)/);
   });

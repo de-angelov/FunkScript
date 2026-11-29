@@ -39,9 +39,9 @@ jsGetGreeting = (name: String) =>
 // 3. 'js' in Effect block: auto-wrapped with Effect.tryPromise
 export fetchUserGreeting = (name: String) =>
   effect {
-    _ <- Console.log("[FunScript] Starting async fiber...")
+    _ <- Console.log("[FunkScript] Starting async fiber...")
     greeting <- js jsGetGreeting(name)
-    _ <- Console.log("[FunScript] Received from JS: " + greeting)
+    _ <- Console.log("[FunkScript] Received from JS: " + greeting)
     => greeting
   }
 
@@ -56,6 +56,6 @@ export js getPublicGreeting = (name: String) =>
 export main = () =>
   effect {
     _ <- fetchUserGreeting("Ada Lovelace")
-    _ <- Console.log("[FunScript] Done!")
+    _ <- Console.log("[FunkScript] Done!")
     => 0
   }

@@ -2,7 +2,7 @@ import { codeFrameColumns } from "@babel/code-frame";
 import type { Span } from "./ast/types.js";
 
 /**
- * Base error class for all FunScript compiler, lexer, and parser errors.
+ * Base error class for all FunkScript compiler, lexer, and parser errors.
  */
 export class FunScriptError extends Error {
   public span?: Span;
@@ -81,7 +81,7 @@ export function isExpectedUriError(error: unknown): boolean {
 }
 
 /**
- * Returns true for expected FunScript syntax/compiler errors or URI errors on incomplete buffers.
+ * Returns true for expected FunkScript syntax/compiler errors or URI errors on incomplete buffers.
  */
 export function isExpectedSyntaxError(error: unknown): boolean {
   return error instanceof FunScriptError || isExpectedUriError(error);

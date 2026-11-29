@@ -1,9 +1,9 @@
-# FunScript AST Specification
+# FunkScript AST Specification
 
 > **Historical specification:** For current language rules, see [syntax.md](syntax.md), and for
 > the documentation map, see [README.md](README.md).
 
-This document defines the formal Abstract Syntax Tree (AST) node representations for FunScript.
+This document defines the formal Abstract Syntax Tree (AST) node representations for FunkScript.
 Every node includes a `Span` for accurate source-mapping, diagnostic reporting, and formatting.
 
 ---
@@ -12,7 +12,7 @@ Every node includes a `Span` for accurate source-mapping, diagnostic reporting, 
 
 ```typescript
 export interface Position {
-  line: number;   // 1-indexed
+  line: number; // 1-indexed
   column: number; // 1-indexed
   offset: number; // 0-indexed byte offset
 }
@@ -61,7 +61,11 @@ export interface ImportSpecifier extends NodeBase {
 
 export interface ExportDeclaration extends NodeBase {
   kind: "ExportDeclaration";
-  declaration: SchemaDeclaration | ErrorDeclaration | ServiceDeclaration | BindingDeclaration;
+  declaration:
+    | SchemaDeclaration
+    | ErrorDeclaration
+    | ServiceDeclaration
+    | BindingDeclaration;
 }
 
 export interface BindingDeclaration extends NodeBase {
@@ -86,10 +90,7 @@ export interface SchemaDeclaration extends NodeBase {
 }
 
 export type SchemaBody =
-  | RecordSchema
-  | TaggedUnionSchema
-  | RefinementSchema
-  | TypeSignatureSchema;
+  RecordSchema | TaggedUnionSchema | RefinementSchema | TypeSignatureSchema;
 
 export interface RecordSchema extends NodeBase {
   kind: "RecordSchema";
@@ -189,7 +190,19 @@ export interface PipelineExpression extends NodeBase {
 
 export interface BinaryExpression extends NodeBase {
   kind: "BinaryExpression";
-  operator: "or" | "and" | "#=" | "#!" | "@=" | "@!" | "+" | "-" | "*" | "/" | "%" | "**";
+  operator:
+    | "or"
+    | "and"
+    | "#="
+    | "#!"
+    | "@="
+    | "@!"
+    | "+"
+    | "-"
+    | "*"
+    | "/"
+    | "%"
+    | "**";
   left: Expression;
   right: Expression;
 }
@@ -224,10 +237,7 @@ export interface RecordExpression extends NodeBase {
 }
 
 export type RecordEntry =
-  | SpreadEntry
-  | FieldEntry
-  | DotPathEntry
-  | ShorthandEntry;
+  SpreadEntry | FieldEntry | DotPathEntry | ShorthandEntry;
 
 export interface SpreadEntry extends NodeBase {
   kind: "SpreadEntry";
@@ -259,9 +269,7 @@ export interface FunctionExpression extends NodeBase {
   body: FunctionBody;
 }
 
-export type FunctionBody =
-  | Expression
-  | BlockStatement;
+export type FunctionBody = Expression | BlockStatement;
 
 export interface BlockStatement extends NodeBase {
   kind: "BlockStatement";
@@ -270,9 +278,7 @@ export interface BlockStatement extends NodeBase {
 }
 
 export type Statement =
-  | BindingDeclaration
-  | AssignmentStatement
-  | ExpressionStatement;
+  BindingDeclaration | AssignmentStatement | ExpressionStatement;
 
 export interface AssignmentStatement extends NodeBase {
   kind: "AssignmentStatement";
@@ -416,10 +422,7 @@ export interface EffectControlFlowStatement extends NodeBase {
 ## 7. Literals, Identifiers & Placeholders
 
 ```typescript
-export type Literal =
-  | NumberLiteral
-  | StringLiteral
-  | BooleanLiteral;
+export type Literal = NumberLiteral | StringLiteral | BooleanLiteral;
 
 export interface NumberLiteral extends NodeBase {
   kind: "NumberLiteral";
@@ -433,9 +436,7 @@ export interface StringLiteral extends NodeBase {
   raw: string;
 }
 
-export type StringPart =
-  | StringRawPart
-  | StringInterpolationPart;
+export type StringPart = StringRawPart | StringInterpolationPart;
 
 export interface StringRawPart {
   kind: "StringRawPart";

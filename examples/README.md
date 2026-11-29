@@ -1,8 +1,8 @@
-# FunScript Examples
+# FunkScript Examples
 
-This directory contains the canonical collection of runnable FunScript examples, showcases, and full-stack applications. Every runnable example is checked by static type analysis and validated by automated tests (`npm run test:examples`).
+This directory contains the canonical collection of runnable FunkScript examples, showcases, and full-stack applications. Every runnable example is checked by static type analysis and validated by automated tests (`npm run test:examples`).
 
-The four core canonical showcases (`hello.fun`, `shapes.fun`, `todo-http.fun`, and `greeter-service.fun`) serve as references for standard FunScript syntax (functions, schemas, effects, services, and matching).
+The four core canonical showcases (`hello.fun`, `shapes.fun`, `todo-http.fun`, and `greeter-service.fun`) serve as references for standard FunkScript syntax (functions, schemas, effects, services, and matching).
 
 ## Directory Layout
 
@@ -39,10 +39,10 @@ examples/
 │   └── todo-dashboard.funx       # Full reactive dashboard app with composed components and state drafts
 │
 ├── solid-demo/                   # Multi-file Solid.js integration showcase
-│   ├── app.ts                    # Solid app runner importing compiled FunScript domain logic
-│   ├── domain.fun                # FunScript business domain models and services
+│   ├── app.ts                    # Solid app runner importing compiled FunkScript domain logic
+│   ├── domain.fun                # FunkScript business domain models and services
 │   ├── domain.ts                 # Type bindings for domain logic
-│   └── solid-in-funscript.fun    # FunScript implementation using Solid reactive primitives
+│   └── solid-in-funscript.fun    # FunkScript implementation using Solid reactive primitives
 │
 └── fixtures/                     # Compiler & formatter test fixtures (separate from runnable examples)
     ├── 01-basic-bindings.fun
@@ -71,7 +71,7 @@ examples/
 | `rest-api-server.fun`       | Effect HTTP routes with schema-checked request bodies and structured errors                                                                                     |
 | `shapes.fun`                | Canonical showcase: Tagged-union `schema` definitions (`Circle`, `Rect`, `Point`), guard conditions, exhaustive `match` expressions                             |
 | `sqlite-repository.fun`     | Persistent repository API using Node built-in SQLite, schema decoding, and create/update/delete operations (requires Node.js 22+)                               |
-| `solid-demo/`               | Multi-file Solid.js framework integration showing how compiled FunScript modules interoperate seamlessly with modern TypeScript ecosystems                      |
+| `solid-demo/`               | Multi-file Solid.js framework integration showing how compiled FunkScript modules interoperate seamlessly with modern TypeScript ecosystems                      |
 | `todo-dashboard.funx`       | Interactive multi-component JSX dashboard featuring stat cards, filter buttons, item rows, and Mutative state draft updates                                     |
 | `todo-http.fun`             | Canonical showcase: Service simulation with `effect` blocks, runtime schema parsing, retry policies with backoff, layer provision                               |
 | `todo-service.fun`          | Repository service pattern using Effect services, layers, and TypeScript helper escape hatches                                                                  |
@@ -103,7 +103,7 @@ node ./dist/cli/index.js fmt examples/shapes.fun
 
 ### 3. Execution
 
-Execute any runnable FunScript program directly via the CLI:
+Execute any runnable FunkScript program directly via the CLI:
 
 ```sh
 node ./dist/cli/index.js run examples/fibonacci.fun
@@ -122,7 +122,7 @@ node ./dist/cli/index.js run examples/sqlite-repository.fun # requires Node.js 2
 
 ### 4. Compilation & Build
 
-Compile FunScript files into standalone TypeScript (`.ts`) or React TSX (`.tsx`):
+Compile FunkScript files into standalone TypeScript (`.ts`) or React TSX (`.tsx`):
 
 ```sh
 # Build a single file

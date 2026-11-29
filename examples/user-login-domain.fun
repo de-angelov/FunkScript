@@ -1,4 +1,4 @@
-// Branded domain types and request schemas, written in FunScript.
+// Branded domain types and request schemas, written in FunkScript.
 // Effect v4 composes checks with check(...) and brands with brand(...).
 
 export schema Username = String |> check(isMinLength(3), isMaxLength(32)) |> brand("Username")

@@ -1,4 +1,4 @@
-// Minimal deterministic small FunScript benchmark input
+// Minimal deterministic small FunkScript benchmark input
 
 export square = (n: Number) => n * n
 

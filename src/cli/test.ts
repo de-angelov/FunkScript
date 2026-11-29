@@ -83,7 +83,7 @@ export const testCommand = (args: string[]) =>
       const bunArgs = [
         "test",
         "--preload",
-        "funscript/bun/preload",
+        "funkscript/bun/preload",
         ...nonFunArgs,
         ...bridges,
       ];

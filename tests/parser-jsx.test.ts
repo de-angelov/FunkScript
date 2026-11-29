@@ -26,7 +26,10 @@ function parse(source: string, filename = "test.funx"): Program {
   return parser.parse();
 }
 
-function parseJsx(source: string, filename = "test.funx"): JSXElement | JSXSelfClosingElement {
+function parseJsx(
+  source: string,
+  filename = "test.funx",
+): JSXElement | JSXSelfClosingElement {
   const lexer = new Lexer(source, filename);
   const parser = new Parser(lexer.tokenize(), filename);
   return parser.parseJsxElement();
@@ -68,7 +71,7 @@ describe("JSX Parser (.funx mode)", () => {
 
   describe("Elements with text children", () => {
     it("parses element with raw text content and matching closing tag", () => {
-      const el = parseJsx("<div>Hello, FunScript!</div>") as JSXElement;
+      const el = parseJsx("<div>Hello, FunkScript!</div>") as JSXElement;
 
       expect(el.kind).toBe("JSXElement");
       expect(el.openingElement.kind).toBe("JSXOpeningElement");
@@ -77,8 +80,8 @@ describe("JSX Parser (.funx mode)", () => {
 
       const text = el.children[0] as JSXText;
       expect(text.kind).toBe("JSXText");
-      expect(text.value).toBe("Hello, FunScript!");
-      expect(text.raw).toBe("Hello, FunScript!");
+      expect(text.value).toBe("Hello, FunkScript!");
+      expect(text.raw).toBe("Hello, FunkScript!");
 
       expect(el.closingElement.kind).toBe("JSXClosingElement");
       expect((el.closingElement.name as Identifier).name).toBe("div");
@@ -86,14 +89,14 @@ describe("JSX Parser (.funx mode)", () => {
 
     it("parses multiline text inside element and normalizes boundary newlines", () => {
       const code = `<div>
-  Welcome to FunScript UI components!
+  Welcome to FunkScript UI components!
 </div>`;
       const el = parseJsx(code) as JSXElement;
 
       expect(el.kind).toBe("JSXElement");
       expect(el.children.length).toBe(1);
       const text = el.children[0] as JSXText;
-      expect(text.value).toBe("Welcome to FunScript UI components!");
+      expect(text.value).toBe("Welcome to FunkScript UI components!");
     });
   });
 
@@ -148,7 +151,9 @@ describe("JSX Parser (.funx mode)", () => {
 
   describe("JSX Attributes", () => {
     it("parses boolean attributes without value", () => {
-      const el = parseJsx("<button disabled autofocus />") as JSXSelfClosingElement;
+      const el = parseJsx(
+        "<button disabled autofocus />",
+      ) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(2);
       expect(el.attributes[0].name.name).toBe("disabled");
@@ -159,7 +164,9 @@ describe("JSX Parser (.funx mode)", () => {
     });
 
     it("parses string literal attributes", () => {
-      const el = parseJsx('<div className="btn-primary" id="main" />') as JSXSelfClosingElement;
+      const el = parseJsx(
+        '<div className="btn-primary" id="main" />',
+      ) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(2);
       const attr1 = el.attributes[0];
@@ -179,27 +186,32 @@ describe("JSX Parser (.funx mode)", () => {
     });
 
     it("parses expression container attributes", () => {
-      const el = parseJsx("<button count={x + 1} onClick={handleClick}>Submit</button>") as JSXElement;
+      const el = parseJsx(
+        "<button count={x + 1} onClick={handleClick}>Submit</button>",
+      ) as JSXElement;
 
       expect(el.openingElement.attributes.length).toBe(2);
 
       const countAttr = el.openingElement.attributes[0];
       expect(countAttr.name.name).toBe("count");
       expect(countAttr.value?.kind).toBe("JSXExpressionContainer");
-      const countExpr = (countAttr.value as JSXExpressionContainer).expression as BinaryExpression;
+      const countExpr = (countAttr.value as JSXExpressionContainer)
+        .expression as BinaryExpression;
       expect(countExpr.kind).toBe("BinaryExpression");
       expect(countExpr.operator).toBe("+");
 
       const clickAttr = el.openingElement.attributes[1];
       expect(clickAttr.name.name).toBe("onClick");
       expect(clickAttr.value?.kind).toBe("JSXExpressionContainer");
-      const clickExpr = (clickAttr.value as JSXExpressionContainer).expression as Identifier;
+      const clickExpr = (clickAttr.value as JSXExpressionContainer)
+        .expression as Identifier;
       expect(clickExpr.kind).toBe("Identifier");
       expect(clickExpr.name).toBe("handleClick");
     });
 
     it("parses hyphenated and colon-prefixed attribute names", () => {
-      const code = '<input data-testid="user-input" aria-label="Username" on:input={handleInput} />';
+      const code =
+        '<input data-testid="user-input" aria-label="Username" on:input={handleInput} />';
       const el = parseJsx(code) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(3);
@@ -220,17 +232,27 @@ describe("JSX Parser (.funx mode)", () => {
     });
 
     it("parses mixed text and expression containers preserving inline whitespace", () => {
-      const el = parseJsx("<h1>Hello, {name}! Total: {total}</h1>") as JSXElement;
+      const el = parseJsx(
+        "<h1>Hello, {name}! Total: {total}</h1>",
+      ) as JSXElement;
 
       expect(el.children.length).toBe(4);
       expect((el.children[0] as JSXText).value).toBe("Hello, ");
-      expect(((el.children[1] as JSXExpressionContainer).expression as Identifier).name).toBe("name");
+      expect(
+        ((el.children[1] as JSXExpressionContainer).expression as Identifier)
+          .name,
+      ).toBe("name");
       expect((el.children[2] as JSXText).value).toBe("! Total: ");
-      expect(((el.children[3] as JSXExpressionContainer).expression as Identifier).name).toBe("total");
+      expect(
+        ((el.children[3] as JSXExpressionContainer).expression as Identifier)
+          .name,
+      ).toBe("total");
     });
 
     it("parses pipeline expression inside JSX children", () => {
-      const el = parseJsx("<div>{items |> Array.map(renderItem)}</div>") as JSXElement;
+      const el = parseJsx(
+        "<div>{items |> Array.map(renderItem)}</div>",
+      ) as JSXElement;
 
       expect(el.children.length).toBe(1);
       const child = el.children[0] as JSXExpressionContainer;
@@ -240,7 +262,9 @@ describe("JSX Parser (.funx mode)", () => {
     });
 
     it("parses nested JSX element inside embedded child expression", () => {
-      const el = parseJsx("<div>{isActive and <span>Active</span>}</div>") as JSXElement;
+      const el = parseJsx(
+        "<div>{isActive and <span>Active</span>}</div>",
+      ) as JSXElement;
 
       expect(el.children.length).toBe(1);
       const child = el.children[0] as JSXExpressionContainer;
@@ -254,7 +278,7 @@ describe("JSX Parser (.funx mode)", () => {
     });
   });
 
-  describe("FunScript block rules integration", () => {
+  describe("FunkScript block rules integration", () => {
     it("parses JSX as the initializer of a top-level binding declaration", () => {
       const code = `view = <div className="app">\n  <h1>Hello</h1>\n</div>`;
       const ast = parse(code);
@@ -319,7 +343,9 @@ describe("JSX Parser (.funx mode)", () => {
       const matchExpr = block.finalExpression as MatchExpression;
       expect(matchExpr.kind).toBe("MatchExpression");
       expect(matchExpr.arms.length).toBe(3);
-      expect((matchExpr.arms[0].body as JSXSelfClosingElement).kind).toBe("JSXSelfClosingElement");
+      expect((matchExpr.arms[0].body as JSXSelfClosingElement).kind).toBe(
+        "JSXSelfClosingElement",
+      );
     });
 
     it("parses JSX inside effect block as final expression", () => {
@@ -500,7 +526,9 @@ describe("JSX Parser (.funx mode)", () => {
   name = "Alice"
   <div>{name}</div>`;
       expect(() => parse(codeIndented)).toThrow(ParseError);
-      expect(() => parse(codeIndented)).toThrow("Function block must end with an explicit '=> returnValue'");
+      expect(() => parse(codeIndented)).toThrow(
+        "Function block must end with an explicit '=> returnValue'",
+      );
 
       const codeBraced = `render = () => {
   name = "Alice"
@@ -515,7 +543,9 @@ describe("JSX Parser (.funx mode)", () => {
   <div />
   <span />`;
       expect(() => parse(codeMultipleJsx)).toThrow(ParseError);
-      expect(() => parse(codeMultipleJsx)).toThrow("Function block must end with an explicit '=> returnValue'");
+      expect(() => parse(codeMultipleJsx)).toThrow(
+        "Function block must end with an explicit '=> returnValue'",
+      );
     });
 
     it("accepts multi-statement .funx function blocks with explicit => return", () => {
@@ -534,12 +564,15 @@ describe("JSX Parser (.funx mode)", () => {
       const codeIndented = `getValue = () =>
   42`;
       const astIndented = parse(codeIndented);
-      const fnIndented = ((astIndented.body[0] as BindingDeclaration).init as FunctionExpression).body as BlockStatement;
+      const fnIndented = (
+        (astIndented.body[0] as BindingDeclaration).init as FunctionExpression
+      ).body as BlockStatement;
       expect(fnIndented.finalExpression).toBeDefined();
 
       const codeInline = `getValue = () => "hello"`;
       const astInline = parse(codeInline);
-      const fnInline = (astInline.body[0] as BindingDeclaration).init as FunctionExpression;
+      const fnInline = (astInline.body[0] as BindingDeclaration)
+        .init as FunctionExpression;
       expect(fnInline.body.kind).toBe("StringLiteral");
     });
 
@@ -547,7 +580,9 @@ describe("JSX Parser (.funx mode)", () => {
       const code = `render = () =>
   42`;
       const ast = parse(code, "test.fun");
-      const fn = ((ast.body[0] as BindingDeclaration).init as FunctionExpression).body as BlockStatement;
+      const fn = (
+        (ast.body[0] as BindingDeclaration).init as FunctionExpression
+      ).body as BlockStatement;
       expect(fn.finalExpression).toBeDefined();
     });
   });

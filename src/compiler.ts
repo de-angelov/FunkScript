@@ -34,7 +34,7 @@ export {
 
 export interface CompileOptions {
   sourcemap?: boolean;
-  /** Reject raw TypeScript escapes in FunScript source. */
+  /** Reject raw TypeScript escapes in FunkScript source. */
   noTs?: boolean;
   /** Reject authored references to globalThis. */
   noGlobalThis?: boolean;
@@ -66,7 +66,7 @@ export interface CompileOptions {
   sourcePath?: string;
   /** Emit modular subpath imports (e.g. 'effect/Effect', 'effect/Option') instead of barrel imports from 'effect'. */
   modularEffectImports?: boolean;
-  /** Preserve direct FunScript specifiers for runtime loaders. @internal */
+  /** Preserve direct FunkScript specifiers for runtime loaders. @internal */
   preserveFunImports?: boolean;
 }
 
@@ -138,25 +138,25 @@ function validateNoBannedTypes(ast: Program): void {
       const typeName = (node.name as { name?: string })?.name;
       if (typeName === "Any") {
         throw new FunScriptError(
-          "The 'Any' type is disabled in FunScript; use 'Unknown' and decode with Schema, or specify a concrete type",
+          "The 'Any' type is disabled in FunkScript; use 'Unknown' and decode with Schema, or specify a concrete type",
           node.span as Span | undefined,
         );
       }
       if (typeName === "Unit") {
         throw new FunScriptError(
-          "The 'Unit' type has been unified to 'Void' in FunScript; use 'Void' instead",
+          "The 'Unit' type has been unified to 'Void' in FunkScript; use 'Void' instead",
           node.span as Span | undefined,
         );
       }
       if (typeName === "Null") {
         throw new FunScriptError(
-          "The 'Null' type is disabled in FunScript; model absence using 'Option<T>' instead",
+          "The 'Null' type is disabled in FunkScript; model absence using 'Option<T>' instead",
           node.span as Span | undefined,
         );
       }
       if (typeName === "Undefined") {
         throw new FunScriptError(
-          "The 'Undefined' type is disabled in FunScript; model absence using 'Option<T>' instead",
+          "The 'Undefined' type is disabled in FunkScript; model absence using 'Option<T>' instead",
           node.span as Span | undefined,
         );
       }
@@ -200,13 +200,13 @@ function validateNoTs(ast: Program): void {
       node.kind === "TsEscapeTypeNode"
     ) {
       throw new FunScriptError(
-        "TypeScript escapes are disabled by --no-ts; write this code in FunScript",
+        "TypeScript escapes are disabled by --no-ts; write this code in FunkScript",
         node.span as Span | undefined,
       );
     }
     if (node.kind === "AsDeclaration") {
       throw new FunScriptError(
-        "AssemblyScript blocks are disabled by --no-ts; write this code in FunScript",
+        "AssemblyScript blocks are disabled by --no-ts; write this code in FunkScript",
         node.span as Span | undefined,
       );
     }
@@ -243,7 +243,7 @@ function validateNoGlobalThis(ast: Program): void {
             : undefined;
       if (member === "globalThis")
         throw new FunScriptError(
-          "globalThis is disabled by project policy; use explicit FunScript imports and interop",
+          "globalThis is disabled by project policy; use explicit FunkScript imports and interop",
           node.span as Span | undefined,
         );
     }
@@ -261,7 +261,7 @@ function validateNoGlobalThis(ast: Program): void {
       !isPropertyName
     ) {
       throw new FunScriptError(
-        "globalThis is disabled by project policy; use explicit FunScript imports and interop",
+        "globalThis is disabled by project policy; use explicit FunkScript imports and interop",
         node.span as Span | undefined,
       );
     }
@@ -388,7 +388,7 @@ function validateBarePipelines(ast: Program): void {
         )[modName];
         if (catalogEntries && catalogEntries.includes(methodName)) {
           throw new FunScriptError(
-            `Redundant pipeline prefix '${modName}.${methodName}'. FunScript infers the piped companion automatically; use '|> ${methodName}' instead to reduce noise`,
+            `Redundant pipeline prefix '${modName}.${methodName}'. FunkScript infers the piped companion automatically; use '|> ${methodName}' instead to reduce noise`,
             target.span,
           );
         }
@@ -501,7 +501,7 @@ function validateEffectOnly(
         );
         if (!resolved)
           throw new FunScriptError(
-            `Effect-only local import '${name}' must resolve to a FunScript source file`,
+            `Effect-only local import '${name}' must resolve to a FunkScript source file`,
             node.span as Span | undefined,
           );
         if (fs.existsSync(resolved)) {
@@ -517,7 +517,7 @@ function validateEffectOnly(
             !isPathPolicyEnabled(realDirs, root, real)
           ) {
             throw new FunScriptError(
-              `Effect-only local import '${name}' must resolve to FunScript inside an Effect-only directory`,
+              `Effect-only local import '${name}' must resolve to FunkScript inside an Effect-only directory`,
               node.span as Span | undefined,
             );
           }
@@ -559,7 +559,7 @@ function validateEffectOnly(
 }
 
 /**
- * Compiles FunScript source code directly to TypeScript code as an Effect.
+ * Compiles FunkScript source code directly to TypeScript code as an Effect.
  */
 export const compileString = (
   source: string,
@@ -801,7 +801,7 @@ export const compileString = (
   );
 
 /**
- * Parses and checks a FunScript source string.
+ * Parses and checks a FunkScript source string.
  */
 export const checkString = (
   source: string,

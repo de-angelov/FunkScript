@@ -2,7 +2,7 @@
 
 ## Purpose and Boundary
 
-This document gathers technical evidence for an architectural and tooling decision regarding explicit-return migration in FunScript. It surveys the current syntax definitions, parser mechanics, formatter expectations, and test suites, contrasting supported explicit-return constructs with evidenced and hypothesized legacy forms.
+This document gathers technical evidence for an architectural and tooling decision regarding explicit-return migration in FunkScript. It surveys the current syntax definitions, parser mechanics, formatter expectations, and test suites, contrasting supported explicit-return constructs with evidenced and hypothesized legacy forms.
 
 ### Boundary and Scope
 
@@ -44,9 +44,9 @@ An audit of the codebase establishes the current language specification and pars
 
 - In [`src/lexer/tokens.ts#L123`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/tokens.ts#L123), `return` is registered in `BANNED_KEYWORDS`:
   ```ts
-  return: "FunScript uses '=> value' for explicit returns in function and effect blocks.",
+  return: "FunkScript uses '=> value' for explicit returns in function and effect blocks.",
   ```
-- In [`src/lexer/lexer.ts#L580-L582`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/lexer.ts#L580-L582), encountering `return` triggers a fatal `LexerError`. There is no token type for `return` in FunScript AST.
+- In [`src/lexer/lexer.ts#L580-L582`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/lexer.ts#L580-L582), encountering `return` triggers a fatal `LexerError`. There is no token type for `return` in FunkScript AST.
 
 ### 3. Parser Implementation (`src/parser/parser.ts`)
 
@@ -119,7 +119,7 @@ An audit of the codebase establishes the current language specification and pars
 ### Unevidenced or Absent Forms
 
 - **The `return` keyword:**
-  - **Evidence status: ABSENT.** There is zero evidence in repository history, documentation, tests, or past commits that FunScript ever permitted a keyword-based `return expr` statement. `return` has always been banned by the lexer ([tokens.ts#L123](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/tokens.ts#L123)), with no AST production or emitter logic backing it.
+  - **Evidence status: ABSENT.** There is zero evidence in repository history, documentation, tests, or past commits that FunkScript ever permitted a keyword-based `return expr` statement. `return` has always been banned by the lexer ([tokens.ts#L123](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/tokens.ts#L123)), with no AST production or emitter logic backing it.
 - **Legacy forms in concise expression bodies:**
   - Single expression lambdas (`(a, b) => a + b`) were never subject to implicit-return deprecation; they are the standard concise form ([tests/parser.test.ts#L744-L748](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L744-L748)).
 - **Legacy forms in `mut` blocks and `match` arms:**
@@ -222,7 +222,7 @@ Any automated migration tool or codemod faces significant semantic boundaries wh
 
 ### 1. Ambiguity Between Side Effects and Intended Return Values in Functions
 
-In impure functions containing multiple statements, FunScript does not require a `void` discard for normal function calls (unlike `_ <-` in `effect` blocks).
+In impure functions containing multiple statements, FunkScript does not require a `void` discard for normal function calls (unlike `_ <-` in `effect` blocks).
 Consider:
 
 ```funscript
@@ -283,7 +283,7 @@ If a block ends with `result = compute()`:
 
 ### 4. Preservation of Comments and Syntactic Spans
 
-- In FunScript's AST, comments are extracted separately and associated during formatting via end-of-line heuristics ([src/formatter/index.ts#L625-L654](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/formatter/index.ts#L625-L654)).
+- In FunkScript's AST, comments are extracted separately and associated during formatting via end-of-line heuristics ([src/formatter/index.ts#L625-L654](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/formatter/index.ts#L625-L654)).
 - Inserting `=>` tokens into source code or synthesizing AST nodes can shift token span boundaries and detach trailing or dangling comments from their enclosing expressions, degrading documentation integrity.
 
 ---
@@ -308,7 +308,7 @@ If an explicit-return migration workflow or command is introduced in the future,
 ### Preview Mechanisms
 
 1. **Dry-Run Diff Generation:**
-   Any migration tool must implement a non-destructive dry-run mode (e.g., `funscript migrate --dry-run` or `funscript check --suggest-fixes`) outputting a unified diff of proposed insertions.
+   Any migration tool must implement a non-destructive dry-run mode (e.g., `funscript migrate --dry-run` or `funkscript check --suggest-fixes`) outputting a unified diff of proposed insertions.
 2. **Compiler Warning Pass:**
    Rather than hard parse errors on legacy input, a transitional compiler flag (e.g. `--warn-implicit-returns`) could emit source-located diagnostics indicating lines where `=>` is missing.
 3. **Formatter Idempotency Check:**
@@ -318,7 +318,7 @@ If an explicit-return migration workflow or command is introduced in the future,
 
 1. **Mechanical Irreversibility:**
    - **Crucial limitation:** An automated explicit-return migration is **not mechanically reversible**.
-   - In FunScript, `=> expr` is the valid, idiomatic representation for both newly migrated returns and deliberately authored explicit returns. A reverse tool cannot distinguish an explicit return that was added by migration from one that was hand-authored.
+   - In FunkScript, `=> expr` is the valid, idiomatic representation for both newly migrated returns and deliberately authored explicit returns. A reverse tool cannot distinguish an explicit return that was added by migration from one that was hand-authored.
 2. **Version Control as the Sole Reversal Gate:**
    - Because code-level reversal is lossy, all migrations must occur in dedicated, clean git commits. Reversion must rely on `git revert` rather than a secondary codemod.
 3. **AST Round-Trip Fidelity:**
@@ -347,5 +347,5 @@ The following assumptions are unsupported by the codebase and must not guide mig
 
 **Adopted: No Dedicated Codemod Tooling.**
 
-- **Rationale:** FunScript is in early development without external users. No automated codemod tooling will be built or maintained.
+- **Rationale:** FunkScript is in early development without external users. No automated codemod tooling will be built or maintained.
 - **Enforcement:** Rely strictly on existing compiler diagnostics (`ParseError: Function block must end with an explicit '=> returnValue'`) to guide developers during editing.

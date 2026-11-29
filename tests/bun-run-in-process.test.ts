@@ -12,7 +12,7 @@ describe("In-Process Bun Run Engine", () => {
     expect(isBunAvailable()).toBe(true);
   });
 
-  it("runs FunScript in-process when executed with bun runtime", async () => {
+  it("runs FunkScript in-process when executed with bun runtime", async () => {
     const tempDir = await fs.mkdtemp(
       path.join(os.tmpdir(), "bun-inprocess-test-"),
     );
@@ -35,7 +35,7 @@ describe("In-Process Bun Run Engine", () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it("runs FunScript with --fast flag via Bun runner", async () => {
+  it("runs FunkScript with --fast flag via Bun runner", async () => {
     const tempDir = await fs.mkdtemp(
       path.join(os.tmpdir(), "bun-fast-run-test-"),
     );

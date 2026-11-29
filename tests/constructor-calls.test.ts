@@ -33,7 +33,7 @@ export makeBox = (v: String) => Box(v)`;
     expect(checked.success, checked.formattedOutput).toBe(true);
   });
 
-  it("does not emit new for ordinary functions or FunScript error constructors", async () => {
+  it("does not emit new for ordinary functions or FunkScript error constructors", async () => {
     const code = `error Boom(message: String)
 helper = (x: Number) => x + 1
 export run = () =>

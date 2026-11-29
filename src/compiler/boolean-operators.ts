@@ -21,7 +21,7 @@ function spanAtOffset(source: string, offset: number) {
 }
 
 /**
- * Enforce boolean-only operands for FunScript `and` and `or` operators so
+ * Enforce boolean-only operands for FunkScript `and` and `or` operators so
  * JavaScript truthiness fallbacks (e.g. `x or ""`) are rejected at compile time.
  */
 export function validateBooleanOperators(

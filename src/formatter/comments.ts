@@ -202,7 +202,7 @@ export class CommentAttachments {
 
     for (const c of this.comments) {
       // Comments in raw TypeScript escapes are already preserved verbatim by
-      // formatTsEscape; attaching them to surrounding FunScript nodes duplicates them.
+      // formatTsEscape; attaching them to surrounding FunkScript nodes duplicates them.
       if (
         rawCodeRanges.some(
           (range) => c.line >= range.start && c.line <= range.end,

@@ -5,7 +5,7 @@ import { format, type FormatOptions } from "./index.js";
 
 export const languages: SupportLanguage[] = [
   {
-    name: "FunScript",
+    name: "FunkScript",
     parsers: ["funscript"],
     extensions: [".fun", ".funx"],
     vscodeLanguageIds: ["funscript", "funscriptx"],

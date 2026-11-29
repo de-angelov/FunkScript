@@ -5,7 +5,7 @@ import { ParseError, Parser } from "../src/parser/parser.js";
 import { CompilerError } from "../src/compiler.js";
 import { Span } from "../src/ast/types.js";
 
-describe("FunScript Unified Error Hierarchy", () => {
+describe("FunkScript Unified Error Hierarchy", () => {
   const dummySpan: Span = {
     start: { line: 2, column: 5, offset: 10 },
     end: { line: 2, column: 12, offset: 17 },

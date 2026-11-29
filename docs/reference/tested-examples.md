@@ -27,7 +27,7 @@ export inRange = (value: Number) => value >= 0 and value < 10
 
 ## Numeric AssemblyScript kernels
 
-Call an embedded numeric WebAssembly kernel from FunScript.
+Call an embedded numeric WebAssembly kernel from FunkScript.
 
 ```funscript
 as {

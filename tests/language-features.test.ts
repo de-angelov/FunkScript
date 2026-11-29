@@ -2,7 +2,7 @@ import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { compile, execute, typeCheck } from "./helpers/index.js";
 
-describe("FunScript Language Features", () => {
+describe("FunkScript Language Features", () => {
   describe("Feature 1: Contextual Literal Preservation in Record Expressions", () => {
     it("preserves boolean literals as const in record expressions for discriminated unions", async () => {
       const source = `

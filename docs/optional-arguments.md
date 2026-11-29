@@ -29,7 +29,7 @@ export forwardName = (name?: String) => inspect(name)
 
 `inspectNickname()` produces `None`, `inspectNickname(Option.some(Option.none()))`
 produces `Some(None)`, and `inspectNickname(Option.some(Option.some("Ada")))`
-produces `Some(Some("Ada"))` in FunScript. JavaScript callers continue to pass
+produces `Some(Some("Ada"))` in FunkScript. JavaScript callers continue to pass
 the inner Option directly. A bare Option passed to an optional `Unknown` or
 `Option<T>` parameter can mean either a value or a forwarded argument, and is
 rejected as ambiguous. Use `Option.getOrUndefined(value)` to forward explicitly,
@@ -56,7 +56,7 @@ record from an Option. `None` omits the property;
 `Some(value)` includes it, even when the value is `undefined`.
 
 ```funscript
-import { optionalProperty } from "funscript/record"
+import { optionalProperty } from "funkscript/record"
 
 export View = (label?: String) =>
   <Target {...optionalProperty("label", label)} />
@@ -67,13 +67,13 @@ conversion of entire JSX spreads and construction of decoded schema records
 from plain optional field values are not supported.
 
 To preserve the distinction between a missing JavaScript property and a present
-property containing `undefined`, use `propertyPresence` from `funscript/record`.
+property containing `undefined`, use `propertyPresence` from `funkscript/record`.
 It returns `None` for a missing own property and `Some(value)` for a present one,
 including `Some(undefined)` or `Some(null)`. Combine it with `optionalProperty`
 for a presence-preserving round trip. It reads a present property once and does
 not validate its value; validate untrusted inputs with a schema first.
 
-Ordinary FunScript `?` parameters still convert an omitted or `undefined`
+Ordinary FunkScript `?` parameters still convert an omitted or `undefined`
 argument to `None`. JavaScript-shaped record parameter fields currently also
 collapse missing and `undefined`. Optional schema fields preserve the
 distinction: a missing field becomes `None`, while a present `undefined` field

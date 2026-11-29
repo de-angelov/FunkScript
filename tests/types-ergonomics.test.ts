@@ -68,26 +68,26 @@ export schema RedisClientProviderOptions<Client> = {
     expect(() =>
       Effect.runSync(compileString("export schema FlexibleError = Any")),
     ).toThrow(
-      "The 'Any' type is disabled in FunScript; use 'Unknown' and decode with Schema, or specify a concrete type",
+      "The 'Any' type is disabled in FunkScript; use 'Unknown' and decode with Schema, or specify a concrete type",
     );
     expect(() =>
       Effect.runSync(compileString("export schema UnitAlias = Unit")),
     ).toThrow(
-      "The 'Unit' type has been unified to 'Void' in FunScript; use 'Void' instead",
+      "The 'Unit' type has been unified to 'Void' in FunkScript; use 'Void' instead",
     );
     expect(() =>
       Effect.runSync(
         compileString("export schema NullableResult = String | Null"),
       ),
     ).toThrow(
-      "The 'Null' type is disabled in FunScript; model absence using 'Option<T>' instead",
+      "The 'Null' type is disabled in FunkScript; model absence using 'Option<T>' instead",
     );
     expect(() =>
       Effect.runSync(
         compileString("export schema OptionalParam = Number | Undefined"),
       ),
     ).toThrow(
-      "The 'Undefined' type is disabled in FunScript; model absence using 'Option<T>' instead",
+      "The 'Undefined' type is disabled in FunkScript; model absence using 'Option<T>' instead",
     );
   });
 
@@ -575,7 +575,7 @@ export merge = (a: Object, b: Object) => Object.assign({}, a, b)
 export freezeObj = (o: Object) => Object.freeze(o)
 `;
     expect(() => Effect.runSync(compileString(invalidFreeze))).toThrow(
-      "'Object.freeze()' is banned by the Effect style guide. Use plain record literals '{ ... }' (FunScript records are already immutable) instead.",
+      "'Object.freeze()' is banned by the Effect style guide. Use plain record literals '{ ... }' (FunkScript records are already immutable) instead.",
     );
   });
 

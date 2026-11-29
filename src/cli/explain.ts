@@ -60,8 +60,8 @@ export const explainCommand = (args: string[]) =>
       };
 
       const lines: string[] = [
-        "FunScript Language Reference",
-        "Run 'funscript explain <topic>' to view detailed syntax and examples for any item.\n",
+        "FunkScript Language Reference",
+        "Run 'funkscript explain <topic>' to view detailed syntax and examples for any item.\n",
       ];
 
       for (const [cat, title] of Object.entries(categoryTitles)) {
@@ -98,7 +98,7 @@ export const explainCommand = (args: string[]) =>
       if (matches.length > 0) {
         msg += `\n\nDid you mean: ${matches.join(", ")}?`;
       }
-      msg += `\nRun 'funscript explain --list' to see all available topics.`;
+      msg += `\nRun 'funkscript explain --list' to see all available topics.`;
       yield* Console.error(msg);
       return;
     }

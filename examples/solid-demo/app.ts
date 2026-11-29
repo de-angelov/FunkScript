@@ -1,11 +1,11 @@
 /**
- * SolidJS + FunScript Integration Demo
+ * SolidJS + FunkScript Integration Demo
  *
  * Demonstrates:
- * 1. Loading async data via FunScript Effect pipeline => Solid createResource
- * 2. Solid fine-grained signals & stores powered by FunScript's pure reducer
- * 3. FunScript Schema validation on UI inputs
- * 4. Solid createMemo deriving visible todos via FunScript's pattern-matched filter
+ * 1. Loading async data via FunkScript Effect pipeline => Solid createResource
+ * 2. Solid fine-grained signals & stores powered by FunkScript's pure reducer
+ * 3. FunkScript Schema validation on UI inputs
+ * 4. Solid createMemo deriving visible todos via FunkScript's pattern-matched filter
  * 5. Fine-grained reactive tracking when updating individual items
  */
 
@@ -15,7 +15,7 @@ import {
   createEffect,
   createResource,
   createRoot,
-  batch
+  batch,
 } from "solid-js/dist/dev.cjs";
 import { Effect, Schema, Either } from "effect";
 import {
@@ -27,26 +27,26 @@ import {
   ClearCompleted,
   reduceTodos,
   getVisibleTodos,
-  fetchInitialTodos
+  fetchInitialTodos,
 } from "./domain.js";
 
 createRoot(async () => {
-  console.log("=== SolidJS + FunScript Integration Demo ===\n");
+  console.log("=== SolidJS + FunkScript Integration Demo ===\n");
 
-  // 1. Bridge FunScript Effect with Solid createResource
+  // 1. Bridge FunkScript Effect with Solid createResource
   console.log("=> 1. Testing Effect => Solid createResource bridge:");
   const initialTodos = await Effect.runPromise(fetchInitialTodos);
-  
+
   // 2. Solid Fine-Grained Reactive State
   const [todos, setTodos] = createSignal<Todo[]>(initialTodos);
   const [filter, setFilter] = createSignal<string>("all");
 
-  // Helper dispatcher: updates Solid signal using FunScript pure state reducer
+  // Helper dispatcher: updates Solid signal using FunkScript pure state reducer
   const dispatch = (action: Action) => {
     setTodos((current) => reduceTodos(current, action));
   };
 
-  // 3. FunScript Pattern-Matched Filtering inside Solid createMemo
+  // 3. FunkScript Pattern-Matched Filtering inside Solid createMemo
   const visibleTodos = createMemo(() => {
     return getVisibleTodos(todos(), filter());
   });
@@ -61,12 +61,19 @@ createRoot(async () => {
   // 4. Solid Fine-grained Reactive Effect observer
   createEffect(() => {
     const s = stats();
-    console.log(`[Solid Observer] State updated: ${s.total} items (${s.pending} active, ${s.completed} done) | Filter: '${filter()}'`);
+    console.log(
+      `[Solid Observer] State updated: ${s.total} items (${s.pending} active, ${s.completed} done) | Filter: '${filter()}'`,
+    );
   });
 
   // 5. Schema Validation Demo
-  console.log("\n=> 2. Testing FunScript Schema validation for UI inputs:");
-  const rawInputValid = { id: 99, title: "Valid user todo", completed: false, priority: "high" };
+  console.log("\n=> 2. Testing FunkScript Schema validation for UI inputs:");
+  const rawInputValid = {
+    id: 99,
+    title: "Valid user todo",
+    completed: false,
+    priority: "high",
+  };
   const rawInputInvalid = { id: "not-a-number", title: 123, completed: "nope" };
 
   const check1 = Schema.decodeUnknownEither(Todo)(rawInputValid);
@@ -75,11 +82,11 @@ createRoot(async () => {
   console.log("  Valid input passes Schema:", Either.isRight(check1));
   console.log("  Invalid input rejected by Schema:", Either.isLeft(check2));
 
-  // 6. Dispatching FunScript actions to test fine-grained reactive updates
-  console.log("\n=> 3. Dispatching Actions through FunScript Reducer:");
+  // 6. Dispatching FunkScript actions to test fine-grained reactive updates
+  console.log("\n=> 3. Dispatching Actions through FunkScript Reducer:");
 
-  console.log("\n[Action] AddTodo('Ship FunScript 1.0', 'high')");
-  dispatch(AddTodo("Ship FunScript 1.0", "high"));
+  console.log("\n[Action] AddTodo('Ship FunkScript 1.0', 'high')");
+  dispatch(AddTodo("Ship FunkScript 1.0", "high"));
 
   console.log("\n[Action] ToggleTodo(3) (toggle dogfooding todo to completed)");
   dispatch(ToggleTodo(3));

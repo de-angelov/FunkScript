@@ -1,4 +1,4 @@
-// FunScript — hello world
+// FunkScript — hello world
 // Indentation, interpolation, pipelines, and an Effect entry point.
 
 import { Array, Console } from "effect"

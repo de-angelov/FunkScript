@@ -101,7 +101,7 @@ export class InteropRenameSession {
   }
 }
 
-/** Collect exported bindings; the FunScript rename has already resolved aliases. */
+/** Collect exported bindings; the FunkScript rename has already resolved aliases. */
 function exportsOf(
   doc: Doc,
   cache: ParsedDocumentCache,

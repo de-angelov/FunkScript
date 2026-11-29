@@ -52,7 +52,7 @@ export const runCommand = (
     if (!filePath) {
       process.exitCode = 1;
       return yield* Console.error(
-        "Usage: funscript run <file.fun|file.funx> [--no-check] [--no-ts]",
+        "Usage: funkscript run <file.fun|file.funx> [--no-check] [--no-ts]",
       );
     }
 

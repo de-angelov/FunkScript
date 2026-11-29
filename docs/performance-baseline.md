@@ -16,20 +16,20 @@ Diagnostic measurements are separate: `lsp-diagnostic` observes synchronous synt
 - Command: `npm run benchmark -- --iterations 5 --warmup 2`
 - Median and spread (max minus min), milliseconds:
 
-| Workload | Samples | Median | Spread |
-| --- | ---: | ---: | ---: |
-| Single file, fresh Node process | 5 | 644.992 | 34.106 |
-| Single file, fresh context in warm process | 5 | 1.121 | 4.413 |
-| Single file, warmed | 5 | 0.557 | 0.171 |
-| Pipeline, fresh context in warm process | 5 | 89.618 | 1153.388 |
-| Pipeline, warmed | 5 | 76.882 | 3.569 |
-| Pipeline, shared context | 5 | 66.068 | 4.560 |
-| .funx compile with sourcemap | 5 | 0.621 | 0.243 |
-| Two-file project typecheck | 3 | 516.211 | 12.115 |
-| Immediate syntax diagnostics | 5 | 0.053 | 0.082 |
-| Completed multi-file type diagnostics | 5 | 267.223 | 8.779 |
-| Hover | 5 | 0.033 | 0.004 |
-| Completion | 5 | 0.019 | 0.033 |
+| Workload                                   | Samples |  Median |   Spread |
+| ------------------------------------------ | ------: | ------: | -------: |
+| Single file, fresh Node process            |       5 | 644.992 |   34.106 |
+| Single file, fresh context in warm process |       5 |   1.121 |    4.413 |
+| Single file, warmed                        |       5 |   0.557 |    0.171 |
+| Pipeline, fresh context in warm process    |       5 |  89.618 | 1153.388 |
+| Pipeline, warmed                           |       5 |  76.882 |    3.569 |
+| Pipeline, shared context                   |       5 |  66.068 |    4.560 |
+| .funx compile with sourcemap               |       5 |   0.621 |    0.243 |
+| Two-file project typecheck                 |       3 | 516.211 |   12.115 |
+| Immediate syntax diagnostics               |       5 |   0.053 |    0.082 |
+| Completed multi-file type diagnostics      |       5 | 267.223 |    8.779 |
+| Hover                                      |       5 |   0.033 |    0.004 |
+| Completion                                 |       5 |   0.019 |    0.033 |
 
 The pipeline first sample was 1237.726 ms, while its other four samples were 84–97 ms. This explains the large spread and should not be read as its typical compile time. Completed editor type diagnostics include the current 250 ms debounce, so their latency is not directly comparable to the synchronous syntax result.
 
@@ -54,14 +54,14 @@ A separate exploratory probe compiled `tests/fixtures/benchmarks/pipeline.fun`
 six times in one process, with sourcemaps disabled and a shared
 `TypeScriptCompilationContext`. It wrapped `context.check` to measure its calls:
 
-| Run | Full compile | First check | Second check |
-| --- | ---: | ---: | ---: |
-| First | 1,206 ms | 1,122 ms | 41 ms |
-| Warm 1 | 84 ms | 34 ms | 33 ms |
-| Warm 2 | 73 ms | 32 ms | 29 ms |
-| Warm 3 | 71 ms | 32 ms | 28 ms |
-| Warm 4 | 65 ms | 29 ms | 26 ms |
-| Warm 5 | 59 ms | 24 ms | 25 ms |
+| Run    | Full compile | First check | Second check |
+| ------ | -----------: | ----------: | -----------: |
+| First  |     1,206 ms |    1,122 ms |        41 ms |
+| Warm 1 |        84 ms |       34 ms |        33 ms |
+| Warm 2 |        73 ms |       32 ms |        29 ms |
+| Warm 3 |        71 ms |       32 ms |        28 ms |
+| Warm 4 |        65 ms |       29 ms |        26 ms |
+| Warm 5 |        59 ms |       24 ms |        25 ms |
 
 These are single-run observations, not regression thresholds; timings depend on
 machine load and the `check` wrapper excludes type queries performed after it
@@ -103,7 +103,7 @@ for (let i = 0; i < 6; i++) {
 ## Incremental checking foundation
 
 The language server's in-memory typecheck cache fingerprints the complete local
-FunScript import and re-export graph for each cached file. Editing a dependency
+FunkScript import and re-export graph for each cached file. Editing a dependency
 invalidates its transitive importers; unrelated cached files remain reusable.
 Resolvable installed packages and their declared runtime dependencies are
 fingerprinted from their package metadata, declarations, and relevant source
@@ -113,18 +113,20 @@ checks are cached separately for each effective policy. This is an in-memory
 cache, not a persistent cross-process build cache. `IncrementalBuildSession` exposes repeated, checked
 in-memory builds to watch or editor integrations, returning generated TypeScript
 and compiled/reused counts; callers provide the complete source snapshot and
-choose how to write outputs. `funscript build --watch` uses this session to
+choose how to write outputs. `funkscript build --watch` uses this session to
 rebuild while the process is running. Measure project-scale effects before
 broadening it.
 
 ```ts
 import { Effect } from "effect";
-import { IncrementalBuildSession } from "funscript";
+import { IncrementalBuildSession } from "funkscript";
 
 const session = new IncrementalBuildSession(process.cwd());
-const result = await Effect.runPromise(session.build({
-  "src/main.fun": "export answer = 42",
-}));
+const result = await Effect.runPromise(
+  session.build({
+    "src/main.fun": "export answer = 42",
+  }),
+);
 if (result.check.success) {
   console.log(result.outputs["src/main.fun"], result.compiled, result.reused);
 }
@@ -133,4 +135,4 @@ if (result.check.success) {
 Pass all project source files again on each build. Use a separate session per
 project, and call `clear()` to discard its cache. A session performs one build
 at a time. It currently provides TypeScript text, rather than writing files or
-producing source maps. A one-shot `funscript build` is unchanged.
+producing source maps. A one-shot `funkscript build` is unchanged.

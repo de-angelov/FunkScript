@@ -1,8 +1,8 @@
-# FunScript
+# FunkScript
 
 > A compact, indentation-based language that compiles to readable TypeScript for the Effect v4 ecosystem.
 
-FunScript is a notation for building typed TypeScript programs with [Effect](https://effect.website),
+FunkScript is a notation for building typed TypeScript programs with [Effect](https://effect.website),
 [ts-pattern](https://github.com/gvergnaud/ts-pattern), and [Mutative](https://github.com/unadlib/mutative).
 It keeps their semantics and emitted code visible, while making effects, schemas, pipelines, pattern
 matching, and immutable updates less ceremonial.
@@ -12,7 +12,7 @@ matching, and immutable updates less ceremonial.
 <!-- GENERATED: project-facts -->
 ## Generated project facts
 
-- Package: `funscript` `0.2.3`
+- Package: `funkscript` `0.2.3`
 - Runtime: Effect `^4.1.2`
 - Source extensions: `.fun`, `.funx`
 - Runnable checked examples: 28
@@ -20,7 +20,7 @@ matching, and immutable updates less ceremonial.
 The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The language catalogue used by editor hover help is generated in the [language reference](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
 
-## Why FunScript?
+## Why FunkScript?
 
 ```funscript
 export schema Shape =
@@ -35,14 +35,19 @@ export area = (shape: Shape) =>
 
 That becomes ordinary TypeScript built on `Data.TaggedEnum`, `Schema`, and `ts-pattern`.
 The output remains readable and debuggable. JavaScript interop uses a small shared
-`funscript/js` runtime adapter, so projects using that feature need the FunScript package
+`funkscript/js` runtime adapter, so projects using that feature need the FunkScript package
 available at runtime.
+
+The package is named `funkscript`; update existing `funscript/*` imports to
+`funkscript/*` when migrating. The `funscript` command remains available as an
+alias for `funkscript`. Existing `funscript.config.fun` and VS Code settings
+continue to use their original names.
 
 ## What works today
 
 - Compile `.fun` and `.funx` files to TypeScript and TSX.
 - Type-check source with source-mapped diagnostics.
-- Format FunScript source and use the formatter through Prettier.
+- Format FunkScript source and use the formatter through Prettier.
 - Run programs locally through the CLI.
 - Use schemas, tagged unions, pattern matching, pipelines, effects, JSX, services, and the LSP.
 - Integrate through the Vite plugin and the VS Code extension.
@@ -94,34 +99,34 @@ For the current, verified contract and runnable source examples, read the
 ## Examples
 
 <!-- GENERATED: example-inventory -->
-| [`examples/assemblyscript-numeric.fun`](examples/assemblyscript-numeric.fun) | `FunScript` |
-| [`examples/assemblyscript-primes.fun`](examples/assemblyscript-primes.fun) | `FunScript` |
-| [`examples/bank-account.fun`](examples/bank-account.fun) | `FunScript` |
-| [`examples/crypto-password.fun`](examples/crypto-password.fun) | `FunScript` |
-| [`examples/fibonacci.fun`](examples/fibonacci.fun) | `FunScript` |
-| [`examples/github-api-client.fun`](examples/github-api-client.fun) | `FunScript` |
-| [`examples/greeter-service.fun`](examples/greeter-service.fun) | `FunScript` |
-| [`examples/hello.fun`](examples/hello.fun) | `FunScript` |
-| [`examples/http-forms-cookies.fun`](examples/http-forms-cookies.fun) | `FunScript` |
-| [`examples/js-nullish.fun`](examples/js-nullish.fun) | `FunScript` |
-| [`examples/js-ts-interop.fun`](examples/js-ts-interop.fun) | `FunScript` |
-| [`examples/markdown-task-manager.fun`](examples/markdown-task-manager.fun) | `FunScript` |
-| [`examples/order-fulfillment.fun`](examples/order-fulfillment.fun) | `FunScript` |
-| [`examples/pipeline-helpers.fun`](examples/pipeline-helpers.fun) | `FunScript` |
-| [`examples/raw-strings.fun`](examples/raw-strings.fun) | `FunScript` |
-| [`examples/reactive-widget.funx`](examples/reactive-widget.funx) | `FunScript JSX` |
-| [`examples/rest-api-server.fun`](examples/rest-api-server.fun) | `FunScript` |
-| [`examples/service-shape.fun`](examples/service-shape.fun) | `FunScript` |
-| [`examples/shapes.fun`](examples/shapes.fun) | `FunScript` |
-| [`examples/solid-demo/domain.fun`](examples/solid-demo/domain.fun) | `FunScript` |
-| [`examples/solid-demo/solid-in-funscript.fun`](examples/solid-demo/solid-in-funscript.fun) | `FunScript` |
-| [`examples/sql-tagged-templates.fun`](examples/sql-tagged-templates.fun) | `FunScript` |
-| [`examples/sqlite-repository.fun`](examples/sqlite-repository.fun) | `FunScript` |
-| [`examples/todo-dashboard.funx`](examples/todo-dashboard.funx) | `FunScript JSX` |
-| [`examples/todo-http.fun`](examples/todo-http.fun) | `FunScript` |
-| [`examples/todo-service.fun`](examples/todo-service.fun) | `FunScript` |
-| [`examples/ts-schema-validation.fun`](examples/ts-schema-validation.fun) | `FunScript` |
-| [`examples/user-login-domain.fun`](examples/user-login-domain.fun) | `FunScript` |
+| [`examples/assemblyscript-numeric.fun`](examples/assemblyscript-numeric.fun) | `FunkScript` |
+| [`examples/assemblyscript-primes.fun`](examples/assemblyscript-primes.fun) | `FunkScript` |
+| [`examples/bank-account.fun`](examples/bank-account.fun) | `FunkScript` |
+| [`examples/crypto-password.fun`](examples/crypto-password.fun) | `FunkScript` |
+| [`examples/fibonacci.fun`](examples/fibonacci.fun) | `FunkScript` |
+| [`examples/github-api-client.fun`](examples/github-api-client.fun) | `FunkScript` |
+| [`examples/greeter-service.fun`](examples/greeter-service.fun) | `FunkScript` |
+| [`examples/hello.fun`](examples/hello.fun) | `FunkScript` |
+| [`examples/http-forms-cookies.fun`](examples/http-forms-cookies.fun) | `FunkScript` |
+| [`examples/js-nullish.fun`](examples/js-nullish.fun) | `FunkScript` |
+| [`examples/js-ts-interop.fun`](examples/js-ts-interop.fun) | `FunkScript` |
+| [`examples/markdown-task-manager.fun`](examples/markdown-task-manager.fun) | `FunkScript` |
+| [`examples/order-fulfillment.fun`](examples/order-fulfillment.fun) | `FunkScript` |
+| [`examples/pipeline-helpers.fun`](examples/pipeline-helpers.fun) | `FunkScript` |
+| [`examples/raw-strings.fun`](examples/raw-strings.fun) | `FunkScript` |
+| [`examples/reactive-widget.funx`](examples/reactive-widget.funx) | `FunkScript JSX` |
+| [`examples/rest-api-server.fun`](examples/rest-api-server.fun) | `FunkScript` |
+| [`examples/service-shape.fun`](examples/service-shape.fun) | `FunkScript` |
+| [`examples/shapes.fun`](examples/shapes.fun) | `FunkScript` |
+| [`examples/solid-demo/domain.fun`](examples/solid-demo/domain.fun) | `FunkScript` |
+| [`examples/solid-demo/solid-in-funscript.fun`](examples/solid-demo/solid-in-funscript.fun) | `FunkScript` |
+| [`examples/sql-tagged-templates.fun`](examples/sql-tagged-templates.fun) | `FunkScript` |
+| [`examples/sqlite-repository.fun`](examples/sqlite-repository.fun) | `FunkScript` |
+| [`examples/todo-dashboard.funx`](examples/todo-dashboard.funx) | `FunkScript JSX` |
+| [`examples/todo-http.fun`](examples/todo-http.fun) | `FunkScript` |
+| [`examples/todo-service.fun`](examples/todo-service.fun) | `FunkScript` |
+| [`examples/ts-schema-validation.fun`](examples/ts-schema-validation.fun) | `FunkScript` |
+| [`examples/user-login-domain.fun`](examples/user-login-domain.fun) | `FunkScript` |
 <!-- /GENERATED: example-inventory -->
 
 ## Development
@@ -161,13 +166,13 @@ tests/            Compiler, CLI, formatter, LSP, and integration coverage
 - [Language catalogue](docs/reference/language.md) — generated from `src/lsp/docs.ts` and used for language-server hover help.
 - [Example inventory](docs/reference/examples.md) — generated from the runnable example tree.
 - [Documentation map](docs/README.md) — separates current verified docs from proposals/history.
-- [Tooling guide](docs/tooling.md) — use FunScript in a normal Node project.
+- [Tooling guide](docs/tooling.md) — use FunkScript in a normal Node project.
 - [Language compatibility policy](docs/compatibility.md) — compatibility guarantees, deprecation lifecycle, and pipeline ambiguity policy.
 - [CI and release operations](docs/ci-release.md) — maintainer workflow.
 
 ## High-Performance WebAssembly Kernels (AssemblyScript)
 
-A top-level `as { ... }` block embeds high-performance WebAssembly routines written in [AssemblyScript](https://www.assemblyscript.org/). Exported functions are compiled to WebAssembly at FunScript compile time and exposed locally as typed TypeScript functions:
+A top-level `as { ... }` block embeds high-performance WebAssembly routines written in [AssemblyScript](https://www.assemblyscript.org/). Exported functions are compiled to WebAssembly at FunkScript compile time and exposed locally as typed TypeScript functions:
 
 ```funscript
 as { export function square(value: f64): f64 { return value * value; } }
@@ -188,11 +193,11 @@ See [examples/assemblyscript-numeric.fun](examples/assemblyscript-numeric.fun) a
 
 ## Scope and non-goals
 
-FunScript is not a replacement runtime, package manager, framework, or test runner. Use the
+FunkScript is not a replacement runtime, package manager, framework, or test runner. Use the
 TypeScript ecosystem directly for those concerns: Effect for runtime services, Vite for web
 development, Vitest for tests, and npm/pnpm/Bun for packages. The planned `new`, `dev`,
 `preview`, `test`, `add`, and `doctor` CLI wrappers are not currently implemented.
 
 ## License
 
-FunScript is licensed under the [MIT License](LICENSE).
+FunkScript is licensed under the [MIT License](LICENSE).

@@ -1,7 +1,7 @@
-# FunScript for VS Code
+# FunkScript for VS Code
 
 The extension provides language support and formatting for `.fun` and `.funx`
-files through the FunScript language server. To format on save, add this to your
+files through the FunkScript language server. To format on save, add this to your
 VS Code `settings.json`:
 
 ```json
@@ -15,5 +15,5 @@ VS Code `settings.json`:
 }
 ```
 
-The extension uses the `funscript` executable by default. Set
+The extension uses the `funkscript` executable by default. Set
 `funscript.serverPath` if it is installed at a different path.

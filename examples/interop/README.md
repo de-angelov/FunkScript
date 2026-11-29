@@ -1,29 +1,29 @@
 # Interop examples
 
-`funscript/record` exports a small immutable omission helper for typed records. Its distributive
+`funkscript/record` exports a small immutable omission helper for typed records. Its distributive
 return type retains discriminated union members. It copies enumerable own string and
 symbol keys; it does not make open object types exact.
 
 ```funscript
-import { omit } from "funscript/record"
+import { omit } from "funkscript/record"
 export buttonProps = omit(props, ["internal"])
 ```
 
 ## Zod Interop
 
-`funscript/zod` provides a bidirectional interop adapter between
-FunScript's `@effect/schema` and external `zod` schemas.
+`funkscript/zod` provides a bidirectional interop adapter between
+FunkScript's `@effect/schema` and external `zod` schemas.
 
-- `fromZod(zodSchema)`: Wraps an external Zod schema into an Effect `Schema` for use in FunScript
+- `fromZod(zodSchema)`: Wraps an external Zod schema into an Effect `Schema` for use in FunkScript
   pipelines (`dict |> decode(Schema)`), runtime boundary validation, and pattern matching.
-- `toZod(schema)`: Converts a FunScript/Effect schema into a standard Zod schema implementing
+- `toZod(schema)`: Converts a FunkScript/Effect schema into a standard Zod schema implementing
   `z.ZodType` (supporting `.safeParse()`, `.parse()`, `.safeParseAsync()`, and `~standard`).
 
 ```funscript
 import { z } from "zod"
-import { fromZod, toZod } from "funscript/zod"
+import { fromZod, toZod } from "funkscript/zod"
 
-# Wrap third-party Zod schema into FunScript/Effect schema:
+# Wrap third-party Zod schema into FunkScript/Effect schema:
 ThirdPartyUser = z.object({
   id: z.string().uuid(),
   email: z.string().email()

@@ -377,7 +377,7 @@ export multiply = (a: Number, b: Number) => a * b
       await fs.writeFile(
         funxFile,
         `
-export Header = () => <header><h1>FunScript</h1></header>
+export Header = () => <header><h1>FunkScript</h1></header>
 `.trim(),
         "utf-8",
       );
@@ -393,7 +393,7 @@ export Header = () => <header><h1>FunScript</h1></header>
 
       const tsxContent = await fs.readFile(outTsxFile, "utf-8");
       expect(tsxContent).toContain(
-        "export const Header = () => <header><h1>FunScript</h1></header>;",
+        "export const Header = () => <header><h1>FunkScript</h1></header>;",
       );
     });
 

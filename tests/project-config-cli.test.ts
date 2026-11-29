@@ -127,7 +127,7 @@ describe("project configuration CLI", () => {
     const symlinkEscape = run(dir, ["emit", domain]);
     expect(symlinkEscape.status).not.toBe(0);
     expect(symlinkEscape.stderr).toContain(
-      "must resolve to FunScript inside an Effect-only directory",
+      "must resolve to FunkScript inside an Effect-only directory",
     );
     writeFileSync(
       path.join(dir, "src/domain/hidden.ts"),
@@ -178,6 +178,8 @@ describe("project configuration CLI", () => {
     writeFileSync(path.join(dir, "main.fun"), "export value = 1");
     const result = run(dir, ["emit", "main.fun"]);
     expect(result.status).not.toBe(0);
-    expect(result.stdout + result.stderr).toContain("invalid FunScript config");
+    expect(result.stdout + result.stderr).toContain(
+      "invalid FunkScript config",
+    );
   });
 });

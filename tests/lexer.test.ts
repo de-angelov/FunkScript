@@ -6,7 +6,7 @@ import {
   BANNED_SYMBOLS,
 } from "../src/lexer/tokens.js";
 
-describe("FunScript Lexer", () => {
+describe("FunkScript Lexer", () => {
   describe("Basic tokenization & literals", () => {
     it("tokenizes basic bindings and numbers", () => {
       const code = `x = 42\ny = 3.14`;
@@ -424,7 +424,7 @@ block
   });
 
   describe("Keywords and diagnostics", () => {
-    it("tokenizes all 15 FunScript keywords", () => {
+    it("tokenizes all 15 FunkScript keywords", () => {
       const code = `and effect error export false from import match mut not or schema service true when`;
       const lexer = new Lexer(code);
       const tokens = lexer.tokenize();

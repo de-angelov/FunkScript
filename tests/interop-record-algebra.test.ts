@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import path from "node:path";
-import { omit, optionalProperty, propertyPresence } from "funscript/record";
+import { omit, optionalProperty, propertyPresence } from "funkscript/record";
 import { Option } from "effect";
 import { compile, typeCheck } from "./helpers/index.js";
 
@@ -65,7 +65,7 @@ describe("TypeScript interop and record algebra", () => {
   });
 
   it("can explicitly adapt an Option into a JavaScript-shaped JSX prop", async () => {
-    const source = `import { optionalProperty } from "funscript/record"
+    const source = `import { optionalProperty } from "funkscript/record"
 ts { declare const Target: (props: { label?: string }) => any }
 export View = (label: Option<String>) => <Target {...optionalProperty("label", label)} />`;
     const checked = await typeCheck(source, "optional-prop.funx", {
@@ -74,8 +74,8 @@ export View = (label: Option<String>) => <Target {...optionalProperty("label", l
     expect(checked.success, checked.formattedOutput).toBe(true);
   });
 
-  it("exposes the presence-aware reader to FunScript with the imported property type", async () => {
-    const source = `import { propertyPresence } from "funscript/record"
+  it("exposes the presence-aware reader to FunkScript with the imported property type", async () => {
+    const source = `import { propertyPresence } from "funkscript/record"
 ts { type ForeignProps = { label?: string | null | undefined } }
 export read = (props: ForeignProps) => propertyPresence(props, "label")`;
     const checked = await typeCheck(source, "presence.fun", {
@@ -99,8 +99,8 @@ export read = (props: ForeignProps) => propertyPresence(props, "label")`;
     expect(original.internal).toBe(true);
   });
 
-  it("preserves discriminated props, readonly and optional fields through a FunScript call", async () => {
-    const helper = "funscript/record";
+  it("preserves discriminated props, readonly and optional fields through a FunkScript call", async () => {
+    const helper = "funkscript/record";
     const source = `
 import { omit } from "${helper}"
 ts {
@@ -149,7 +149,7 @@ export log = () => logger.info("country %s count %d", "BG", 3)`;
   });
 
   it("checks forwarded JSX props and rejects unknown spreads", async () => {
-    const helper = "funscript/record";
+    const helper = "funkscript/record";
     const prefix = `
 import { omit } from "${helper}"
 ts {

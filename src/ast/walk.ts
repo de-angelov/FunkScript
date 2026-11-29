@@ -1,5 +1,5 @@
 /**
- * Generic AST traversal for FunScript syntax trees.
+ * Generic AST traversal for FunkScript syntax trees.
  * Traverses objects and arrays recursively, skipping the 'span' property.
  * A visitor can return `false` to skip visiting children of the current node.
  */

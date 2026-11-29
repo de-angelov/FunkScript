@@ -209,7 +209,7 @@ const program = Effect.gen(function* () {
     case "version":
     case "-v":
     case "--version":
-      return yield* Console.log(`funscript ${FUNSCRIPT_VERSION}`);
+      return yield* Console.log(`funkscript ${FUNSCRIPT_VERSION}`);
     case "help":
     case "-h":
     case "--help":

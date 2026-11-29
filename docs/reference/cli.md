@@ -2,262 +2,262 @@
 
 # CLI reference
 
-FunScript 0.2.3. This page is generated from [the CLI command catalogue](../../src/cli/commands.ts).
+FunkScript 0.2.3. This page is generated from [the CLI command catalogue](../../src/cli/commands.ts).
 
 ## Commands
 
-### `funscript build`
+### `funkscript build`
 
 ```text
-funscript build <file.fun|file.funx...> [--target bun] [--out <file>] [--outDir <dir>] [--sourcemap] [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin] [--watch] [--engine <auto|bun|esbuild>] [--fast]
+funkscript build <file.fun|file.funx...> [--target bun] [--out <file>] [--outDir <dir>] [--sourcemap] [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin] [--watch] [--engine <auto|bun|esbuild>] [--fast]
 ```
 
-Build FunScript files to TypeScript or TSX in dist/ by default, or bundle one entry and its local modules as a Bun executable.
+Build FunkScript files to TypeScript or TSX in dist/ by default, or bundle one entry and its local modules as a Bun executable.
 
 ```sh
-funscript build src/Button.funx --sourcemap
+funkscript build src/Button.funx --sourcemap
 ```
 
 ```sh
-funscript build src/cli/bin.fun --target bun --out dist/cli/bin.js
+funkscript build src/cli/bin.fun --target bun --out dist/cli/bin.js
 ```
 
-### `funscript emit`
+### `funkscript emit`
 
 ```text
-funscript emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin]
+funkscript emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin]
 ```
 
-Compile one FunScript file to TypeScript or TSX.
+Compile one FunkScript file to TypeScript or TSX.
 
 ```sh
-funscript emit src/main.fun --out src/main.ts --sourcemap
+funkscript emit src/main.fun --out src/main.ts --sourcemap
 ```
 
-### `funscript check`
+### `funkscript check`
 
 ```text
-funscript check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]
+funkscript check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]
 ```
 
 Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.
 
 ```sh
-funscript check examples/shapes.fun
+funkscript check examples/shapes.fun
 ```
 
 ```sh
-funscript check src/ --fix
+funkscript check src/ --fix
 ```
 
 ```sh
-funscript check src --sarif --warnings-as-errors
+funkscript check src --sarif --warnings-as-errors
 ```
 
-### `funscript tsc`
+### `funkscript tsc`
 
 ```text
-funscript tsc [TypeScript options]
+funkscript tsc [TypeScript options]
 ```
 
-Run the project's TypeScript compiler and map type-view diagnostics to FunScript sources.
+Run the project's TypeScript compiler and map type-view diagnostics to FunkScript sources.
 
 ```sh
-funscript tsc --noEmit
+funkscript tsc --noEmit
 ```
 
-### `funscript run`
+### `funkscript run`
 
 ```text
-funscript run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]
+funkscript run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]
 ```
 
-Bundle and run a FunScript program and its local imports with Node.js.
+Bundle and run a FunkScript program and its local imports with Node.js.
 
 ```sh
-funscript run examples/hello.fun
+funkscript run examples/hello.fun
 ```
 
 ```sh
-funscript run src/main.fun -- --verbose
+funkscript run src/main.fun -- --verbose
 ```
 
-### `funscript test`
+### `funkscript test`
 
 ```text
-funscript test [filters...] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]
+funkscript test [filters...] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]
 ```
 
-Run unit and integration tests across FunScript (.fun/.funx) and TypeScript modules.
+Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules.
 
 ```sh
-funscript test
-```
-
-```sh
-funscript test tests/native-funscript.test.fun
+funkscript test
 ```
 
 ```sh
-funscript test --watch
+funkscript test tests/native-funscript.test.fun
 ```
 
 ```sh
-funscript test --engine bun
+funkscript test --watch
 ```
 
-### `funscript init`
+```sh
+funkscript test --engine bun
+```
+
+### `funkscript init`
 
 ```text
-funscript init [directory] [--template <template>] [--force]
+funkscript init [directory] [--template <template>] [--force]
 ```
 
-Scaffold a new FunScript project with configured scripts, dependencies, and examples.
+Scaffold a new FunkScript project with configured scripts, dependencies, and examples.
 
 Aliases: `new`.
 
 ```sh
-funscript init my-app
+funkscript init my-app
 ```
 
 ```sh
-funscript init my-server --template bun-server
+funkscript init my-server --template bun-server
 ```
 
 ```sh
-funscript init my-ui --template vite-react
+funkscript init my-ui --template vite-react
 ```
 
 ```sh
-funscript init --template vite-solid
+funkscript init --template vite-solid
 ```
 
-### `funscript repl`
+### `funkscript repl`
 
 ```text
-funscript repl
+funkscript repl
 ```
 
 Start the interactive REPL.
 
 ```sh
-funscript repl
+funkscript repl
 ```
 
-### `funscript lsp`
+### `funkscript lsp`
 
 ```text
-funscript lsp [--stdio]
+funkscript lsp [--stdio]
 ```
 
 Start the Language Server Protocol server.
 
 ```sh
-funscript lsp --stdio
+funkscript lsp --stdio
 ```
 
-### `funscript fmt`
+### `funkscript fmt`
 
 ```text
-funscript fmt <file|directory|glob...> [--check|--diff] | fmt --stdin [--check|--diff] [--stdin-filepath <path>]
+funkscript fmt <file|directory|glob...> [--check|--diff] | fmt --stdin [--check|--diff] [--stdin-filepath <path>]
 ```
 
-Format FunScript files, directories or globs; check formatting, show a unified diff, or format source from standard input.
+Format FunkScript files, directories or globs; check formatting, show a unified diff, or format source from standard input.
 
 ```sh
-funscript fmt 'src/**/*.fun' --diff
+funkscript fmt 'src/**/*.fun' --diff
 ```
 
 ```sh
-funscript fmt --stdin --stdin-filepath src/main.fun
+funkscript fmt --stdin --stdin-filepath src/main.fun
 ```
 
-### `funscript doctor`
+### `funkscript doctor`
 
 ```text
-funscript doctor [--json]
+funkscript doctor [--json]
 ```
 
-Check project prerequisites and FunScript configuration.
+Check project prerequisites and FunkScript configuration.
 
 ```sh
-funscript doctor --json
+funkscript doctor --json
 ```
 
-### `funscript explain`
+### `funkscript explain`
 
 ```text
-funscript explain [topic] [--list] [--json]
+funkscript explain [topic] [--list] [--json]
 ```
 
 Display reference documentation, syntax, and examples for a language keyword, construct, effect, or operator.
 
 ```sh
-funscript explain
+funkscript explain
 ```
 
 ```sh
-funscript explain effect
+funkscript explain effect
 ```
 
 ```sh
-funscript explain match
+funkscript explain match
 ```
 
 ```sh
-funscript explain schema
+funkscript explain schema
 ```
 
 ```sh
-funscript explain --list
+funkscript explain --list
 ```
 
-### `funscript doc`
+### `funkscript doc`
 
 ```text
-funscript doc [files or directories...] [--outDir <dir>] [--format <html|markdown|json>] [--open] [--json]
+funkscript doc [files or directories...] [--outDir <dir>] [--format <html|markdown|json>] [--open] [--json]
 ```
 
-Generate documentation and interactive API reference from FunScript source files and doc comments.
+Generate documentation and interactive API reference from FunkScript source files and doc comments.
 
 ```sh
-funscript doc
-```
-
-```sh
-funscript doc src/ --outDir docs/html
+funkscript doc
 ```
 
 ```sh
-funscript doc --format markdown --outDir docs
+funkscript doc src/ --outDir docs/html
 ```
 
 ```sh
-funscript doc --open
+funkscript doc --format markdown --outDir docs
 ```
 
-### `funscript pipeline-style`
+```sh
+funkscript doc --open
+```
+
+### `funkscript pipeline-style`
 
 ```text
-funscript pipeline-style <bare|qualified> <file or directory...>
+funkscript pipeline-style <bare|qualified> <file or directory...>
 ```
 
 Convert pipeline stages while preserving compiler output.
 
 ```sh
-funscript pipeline-style bare src/
+funkscript pipeline-style bare src/
 ```
 
-### `funscript version`
+### `funkscript version`
 
 ```text
-funscript version
+funkscript version
 ```
 
-Display the FunScript version.
+Display the FunkScript version.
 
 Aliases: `-v`, `--version`.
 
 ```sh
-funscript version
+funkscript version
 ```

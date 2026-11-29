@@ -16,5 +16,5 @@ runRoot = (dispose: () => Void) =>
   => dispose()
 
 export main = () =>
-  console.log("Starting SolidJS in FunScript test...")
+  console.log("Starting SolidJS in FunkScript test...")
   => createRoot(runRoot)

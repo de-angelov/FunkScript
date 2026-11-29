@@ -1,16 +1,16 @@
 ---
 title: Overview
-description: What FunScript is, what it can do today, how the repository is organized, and how to get started.
+description: What FunkScript is, what it can do today, how the repository is organized, and how to get started.
 ---
 
-FunScript is a compact, indentation-based language that compiles to readable TypeScript for the
+FunkScript is a compact, indentation-based language that compiles to readable TypeScript for the
 [Effect](https://effect.website) v4 ecosystem. It is a notation for building typed programs with
 Effect, [ts-pattern](https://github.com/gvergnaud/ts-pattern), and
 [Mutative](https://github.com/unadlib/mutative): it keeps their semantics and the emitted code
 visible, while making effects, schemas, pipelines, pattern matching, and immutable updates less
 ceremonial.
 
-FunScript is not a replacement runtime, package manager, framework, or test runner. The generated
+FunkScript is not a replacement runtime, package manager, framework, or test runner. The generated
 code is ordinary TypeScript that still uses Effect, Vite, Vitest, and npm/pnpm/Bun directly.
 
 **Status:** experimental compiler and tooling under active development.
@@ -45,7 +45,7 @@ and portable.
 
 - Compile `.fun` and `.funx` sources to TypeScript and TSX.
 - Type-check sources with source-mapped diagnostics, including `--json` and `--sarif` output.
-- Format FunScript source and use the formatter through Prettier.
+- Format FunkScript source and use the formatter through Prettier.
 - Run programs locally through the CLI, bundling reachable local imports.
 - Use schemas, tagged unions, pattern matching, pipelines, effects, JSX, and services.
 - Integrate through the Vite plugin, esbuild and Bun plugins, and the VS Code extension.
@@ -98,17 +98,17 @@ node dist/cli/index.js run examples/hello.fun
 
 ### In a Node project
 
-Install FunScript plus the runtime libraries your source imports, then point scripts at explicit
+Install FunkScript plus the runtime libraries your source imports, then point scripts at explicit
 files or directories:
 
 ```json
 {
   "type": "module",
   "scripts": {
-    "check": "funscript check src",
-    "format": "funscript fmt src --check",
-    "run": "funscript run src/main.fun",
-    "build": "funscript build src/main.fun",
+    "check": "funkscript check src",
+    "format": "funkscript fmt src --check",
+    "run": "funkscript run src/main.fun",
+    "build": "funkscript build src/main.fun",
     "dev": "vite",
     "test": "vitest run"
   }
@@ -120,7 +120,7 @@ app imports `.fun` modules:
 
 ```ts
 import { defineConfig } from "vite";
-import { funscript } from "funscript/vite";
+import { funscript } from "funkscript/vite";
 
 export default defineConfig({
   plugins: [funscript()],

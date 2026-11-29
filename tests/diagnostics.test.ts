@@ -259,7 +259,7 @@ export bad = (x: Number) =>
 
       expect(err).toBeDefined();
       expect(err.message).toContain(
-        "FunScript uses '=> value' for explicit returns in function and effect blocks; replace 'return x' with '=> x'.",
+        "FunkScript uses '=> value' for explicit returns in function and effect blocks; replace 'return x' with '=> x'.",
       );
       expect(err.message).toContain(
         "docs/syntax.md#311-explicit-returns-and-conditional-execution",
@@ -269,7 +269,7 @@ export bad = (x: Number) =>
     it("rejects 'let' keyword with immutable and mutable binding alternatives", () => {
       const source = "let x = 1";
       expect(() => parseCode(source)).toThrow(
-        "FunScript has no 'let'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
+        "FunkScript has no 'let'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
       );
     });
   });

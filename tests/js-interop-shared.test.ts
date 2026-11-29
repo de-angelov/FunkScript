@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import { JsInteropError } from "funscript/js";
+import { JsInteropError } from "funkscript/js";
 import ts from "typescript";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -22,7 +22,7 @@ export run = effect {
         const result = await Effect.runPromise(
           compileString(source, path.join(dir, `${name}.fun`)),
         );
-        expect(result.typescript).toContain('from "funscript/js"');
+        expect(result.typescript).toContain('from "funkscript/js"');
         expect(result.typescript).not.toContain("class JsInteropError");
         const js = ts.transpileModule(result.typescript, {
           compilerOptions: {

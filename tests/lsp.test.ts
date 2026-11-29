@@ -27,7 +27,7 @@ import {
 } from "../src/lsp/index.js";
 import { format } from "../src/formatter/index.js";
 
-describe("FunScript LSP Server", () => {
+describe("FunkScript LSP Server", () => {
   it("shows inferred function types and preceding documentation on declarations and uses", () => {
     const source =
       '/// Say hello to someone.\nexport greet = (name: String) => "Hello, {name}!"\nexport message = greet("Ada")';
@@ -526,7 +526,7 @@ describe("FunScript LSP Server", () => {
   });
 
   describe("Document Synchronization & Diagnostic Reporting", () => {
-    it("publishes empty diagnostics for clean valid FunScript documents on didOpen", async () => {
+    it("publishes empty diagnostics for clean valid FunkScript documents on didOpen", async () => {
       const server = new FunScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
@@ -618,7 +618,7 @@ describe("FunScript LSP Server", () => {
       expect(diagnostics).toHaveLength(1);
       expect(diagnostics[0].severity).toBe(DiagnosticSeverity.Error);
       expect(diagnostics[0].source).toBe("funscript");
-      expect(diagnostics[0].message).toContain("FunScript has no 'let'");
+      expect(diagnostics[0].message).toContain("FunkScript has no 'let'");
       expect(diagnostics[0].range).toEqual({
         start: { line: 0, character: 0 },
         end: { line: 0, character: 3 },
@@ -653,7 +653,7 @@ describe("FunScript LSP Server", () => {
 
       expect(diagEvents).toHaveLength(1);
       const diag = diagEvents[0].diagnostics[0];
-      expect(diag.message).toContain("FunScript logical AND is 'and'");
+      expect(diag.message).toContain("FunkScript logical AND is 'and'");
       expect(diag.range).toEqual({
         start: { line: 1, character: 4 },
         end: { line: 1, character: 6 },
@@ -852,7 +852,7 @@ describe("FunScript LSP Server", () => {
       expect(server.getDocument("file:///doc2.fun")?.text).toBe("y = 2\n");
     });
 
-    it("validates FunScript effect block errors using validateFunScript helper", () => {
+    it("validates FunkScript effect block errors using validateFunScript helper", () => {
       const invalidEffectCode = `
 getUser = () =>
   effect {
@@ -997,7 +997,7 @@ calculate = (x: Number) =>
       expect(edit.newText).toBe('name = "Ada"\nage = 36\nisActive = true\n');
     });
 
-    it("formats functions and schemas conforming to FunScript formatting rules", async () => {
+    it("formats functions and schemas conforming to FunkScript formatting rules", async () => {
       const server = new FunScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
@@ -2960,7 +2960,7 @@ export schema Config = {
       const letHover = letRes.result as Hover;
       expect(letHover).toBeDefined();
       expect((letHover.contents as any).value).toContain(
-        "FunScript has no 'let'",
+        "FunkScript has no 'let'",
       );
     });
 
@@ -3134,7 +3134,7 @@ export schema Config = {
     });
   });
 
-  describe("CLI Stdio Integration (funscript lsp --stdio)", () => {
+  describe("CLI Stdio Integration (funkscript lsp --stdio)", () => {
     it("boots over stdio, responds to initialize, and publishes diagnostics", async () => {
       const cliPath = path.resolve(__dirname, "../dist/cli/index.js");
 
@@ -3207,7 +3207,7 @@ export schema Config = {
         (r) => r.method === "textDocument/publishDiagnostics",
       );
       expect(diagNotif.params.diagnostics[0].message).toContain(
-        "FunScript has no 'let'",
+        "FunkScript has no 'let'",
       );
 
       // 3. Open unformatted valid document and request formatting over stdio

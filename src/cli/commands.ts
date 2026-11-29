@@ -90,7 +90,7 @@ export function validateCliArgs(
     if (command === "run" && arg === "--") return undefined;
     if (!arg.startsWith("-") || arg === "-") continue;
     if (!allowed.has(arg))
-      return `Unknown option '${arg}' for '${command}'. Run 'funscript ${command} --help' for usage.`;
+      return `Unknown option '${arg}' for '${command}'. Run 'funkscript ${command} --help' for usage.`;
     if (
       values.has(arg) &&
       (!args[index + 1] || args[index + 1].startsWith("-"))
@@ -108,18 +108,18 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     usage:
       "build <file.fun|file.funx...> [--target bun] [--out <file>] [--outDir <dir>] [--sourcemap] [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin] [--watch] [--engine <auto|bun|esbuild>] [--fast]",
     description:
-      "Build FunScript files to TypeScript or TSX in dist/ by default, or bundle one entry and its local modules as a Bun executable.",
+      "Build FunkScript files to TypeScript or TSX in dist/ by default, or bundle one entry and its local modules as a Bun executable.",
     examples: [
-      "funscript build src/Button.funx --sourcemap",
-      "funscript build src/cli/bin.fun --target bun --out dist/cli/bin.js",
+      "funkscript build src/Button.funx --sourcemap",
+      "funkscript build src/cli/bin.fun --target bun --out dist/cli/bin.js",
     ],
   },
   {
     name: "emit",
     usage:
       "emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin]",
-    description: "Compile one FunScript file to TypeScript or TSX.",
-    examples: ["funscript emit src/main.fun --out src/main.ts --sourcemap"],
+    description: "Compile one FunkScript file to TypeScript or TSX.",
+    examples: ["funkscript emit src/main.fun --out src/main.ts --sourcemap"],
   },
   {
     name: "check",
@@ -128,27 +128,27 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     description:
       "Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.",
     examples: [
-      "funscript check examples/shapes.fun",
-      "funscript check src/ --fix",
-      "funscript check src --sarif --warnings-as-errors",
+      "funkscript check examples/shapes.fun",
+      "funkscript check src/ --fix",
+      "funkscript check src --sarif --warnings-as-errors",
     ],
   },
   {
     name: "tsc",
     usage: "tsc [TypeScript options]",
     description:
-      "Run the project's TypeScript compiler and map type-view diagnostics to FunScript sources.",
-    examples: ["funscript tsc --noEmit"],
+      "Run the project's TypeScript compiler and map type-view diagnostics to FunkScript sources.",
+    examples: ["funkscript tsc --noEmit"],
   },
   {
     name: "run",
     usage:
       "run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]",
     description:
-      "Bundle and run a FunScript program and its local imports with Node.js.",
+      "Bundle and run a FunkScript program and its local imports with Node.js.",
     examples: [
-      "funscript run examples/hello.fun",
-      "funscript run src/main.fun -- --verbose",
+      "funkscript run examples/hello.fun",
+      "funkscript run src/main.fun -- --verbose",
     ],
   },
   {
@@ -156,12 +156,12 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     usage:
       "test [filters...] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]",
     description:
-      "Run unit and integration tests across FunScript (.fun/.funx) and TypeScript modules.",
+      "Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules.",
     examples: [
-      "funscript test",
-      "funscript test tests/native-funscript.test.fun",
-      "funscript test --watch",
-      "funscript test --engine bun",
+      "funkscript test",
+      "funkscript test tests/native-funscript.test.fun",
+      "funkscript test --watch",
+      "funkscript test --engine bun",
     ],
   },
   {
@@ -169,42 +169,42 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     aliases: ["new"],
     usage: "init [directory] [--template <template>] [--force]",
     description:
-      "Scaffold a new FunScript project with configured scripts, dependencies, and examples.",
+      "Scaffold a new FunkScript project with configured scripts, dependencies, and examples.",
     examples: [
-      "funscript init my-app",
-      "funscript init my-server --template bun-server",
-      "funscript init my-ui --template vite-react",
-      "funscript init --template vite-solid",
+      "funkscript init my-app",
+      "funkscript init my-server --template bun-server",
+      "funkscript init my-ui --template vite-react",
+      "funkscript init --template vite-solid",
     ],
   },
   {
     name: "repl",
     usage: "repl",
     description: "Start the interactive REPL.",
-    examples: ["funscript repl"],
+    examples: ["funkscript repl"],
   },
   {
     name: "lsp",
     usage: "lsp [--stdio]",
     description: "Start the Language Server Protocol server.",
-    examples: ["funscript lsp --stdio"],
+    examples: ["funkscript lsp --stdio"],
   },
   {
     name: "fmt",
     usage:
       "fmt <file|directory|glob...> [--check|--diff] | fmt --stdin [--check|--diff] [--stdin-filepath <path>]",
     description:
-      "Format FunScript files, directories or globs; check formatting, show a unified diff, or format source from standard input.",
+      "Format FunkScript files, directories or globs; check formatting, show a unified diff, or format source from standard input.",
     examples: [
-      "funscript fmt 'src/**/*.fun' --diff",
-      "funscript fmt --stdin --stdin-filepath src/main.fun",
+      "funkscript fmt 'src/**/*.fun' --diff",
+      "funkscript fmt --stdin --stdin-filepath src/main.fun",
     ],
   },
   {
     name: "doctor",
     usage: "doctor [--json]",
-    description: "Check project prerequisites and FunScript configuration.",
-    examples: ["funscript doctor --json"],
+    description: "Check project prerequisites and FunkScript configuration.",
+    examples: ["funkscript doctor --json"],
   },
   {
     name: "explain",
@@ -212,11 +212,11 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     description:
       "Display reference documentation, syntax, and examples for a language keyword, construct, effect, or operator.",
     examples: [
-      "funscript explain",
-      "funscript explain effect",
-      "funscript explain match",
-      "funscript explain schema",
-      "funscript explain --list",
+      "funkscript explain",
+      "funkscript explain effect",
+      "funkscript explain match",
+      "funkscript explain schema",
+      "funkscript explain --list",
     ],
   },
   {
@@ -224,33 +224,33 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     usage:
       "doc [files or directories...] [--outDir <dir>] [--format <html|markdown|json>] [--open] [--json]",
     description:
-      "Generate documentation and interactive API reference from FunScript source files and doc comments.",
+      "Generate documentation and interactive API reference from FunkScript source files and doc comments.",
     examples: [
-      "funscript doc",
-      "funscript doc src/ --outDir docs/html",
-      "funscript doc --format markdown --outDir docs",
-      "funscript doc --open",
+      "funkscript doc",
+      "funkscript doc src/ --outDir docs/html",
+      "funkscript doc --format markdown --outDir docs",
+      "funkscript doc --open",
     ],
   },
   {
     name: "pipeline-style",
     usage: "pipeline-style <bare|qualified> <file or directory...>",
     description: "Convert pipeline stages while preserving compiler output.",
-    examples: ["funscript pipeline-style bare src/"],
+    examples: ["funkscript pipeline-style bare src/"],
   },
   {
     name: "version",
     aliases: ["-v", "--version"],
     usage: "version",
-    description: "Display the FunScript version.",
-    examples: ["funscript version"],
+    description: "Display the FunkScript version.",
+    examples: ["funkscript version"],
   },
 ];
 
 const commandLines = () =>
   CLI_COMMANDS.map(
     (command) =>
-      `  funscript ${command.usage}`.padEnd(104) + command.description,
+      `  funkscript ${command.usage}`.padEnd(104) + command.description,
   ).join("\n");
 
 export const renderCliHelp = (version: string, commandName?: string) => {
@@ -260,11 +260,11 @@ export const renderCliHelp = (version: string, commandName?: string) => {
         item.name === commandName || item.aliases?.includes(commandName),
     );
     if (!command)
-      return `Unknown command '${commandName}'. Run 'funscript --help' to see available commands.`;
-    return `FunScript ${version}\n\nUsage:\n  funscript ${command.usage}\n\n${command.description}\n\nExamples:\n${command.examples.map((example) => `  ${example}`).join("\n")}\n`;
+      return `Unknown command '${commandName}'. Run 'funkscript --help' to see available commands.`;
+    return `FunkScript ${version}\n\nUsage:\n  funkscript ${command.usage}\n\n${command.description}\n\nExamples:\n${command.examples.map((example) => `  ${example}`).join("\n")}\n`;
   }
   return `
-FunScript ${version} — A functional notation for TypeScript and Effect
+FunkScript ${version} — A functional notation for TypeScript and Effect
 
 Usage:
 ${commandLines()}
@@ -285,7 +285,7 @@ export const renderCliReference = (
 
 # CLI reference
 
-FunScript ${version}. This page is generated from [the CLI command catalogue](../../src/cli/commands.ts).
+FunkScript ${version}. This page is generated from [the CLI command catalogue](../../src/cli/commands.ts).
 
 ## Commands
 
@@ -296,6 +296,6 @@ ${CLI_COMMANDS.map((command) => {
   const examples = command.examples
     .map((example) => `\n\n\`\`\`sh\n${example}\n\`\`\``)
     .join("");
-  return `### \`funscript ${command.name}\`\n\n\`\`\`text\nfunscript ${command.usage}\n\`\`\`\n\n${command.description}${aliases}${examples}`;
+  return `### \`funkscript ${command.name}\`\n\n\`\`\`text\nfunkscript ${command.usage}\n\`\`\`\n\n${command.description}${aliases}${examples}`;
 }).join("\n\n")}
 `;

@@ -39,13 +39,13 @@ export const emitCommand = (
     if (!filePath) {
       process.exitCode = 1;
       return yield* Console.error(
-        "Usage: funscript emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--bin]",
+        "Usage: funkscript emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--bin]",
       );
     }
     if (isSourcemap && !outPath) {
       process.exitCode = 1;
       return yield* Console.error(
-        "funscript emit --sourcemap requires --out <file.ts|file.tsx>.",
+        "funkscript emit --sourcemap requires --out <file.ts|file.tsx>.",
       );
     }
 

@@ -175,7 +175,7 @@ export async function watchBuild(
         }
         if (options.out && all.length > 1)
           throw new Error(
-            "--out requires exactly one FunScript file with no local FunScript imports in watch mode",
+            "--out requires exactly one FunkScript file with no local FunkScript imports in watch mode",
           );
         if (!policyValid) {
           previous = signature;
@@ -186,7 +186,7 @@ export async function watchBuild(
         auditFailed = false;
         if (!entries.length) {
           managedOutputs.clear();
-          log("No FunScript files found; watching for changes.");
+          log("No FunkScript files found; watching for changes.");
         } else {
           const result = await Effect.runPromise(session.build(snapshot));
           if (signal.aborted) break;

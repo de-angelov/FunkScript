@@ -1,4 +1,4 @@
-// FunScript — Imported TypeScript schema declarations, validation, and error reporting.
+// FunkScript — Imported TypeScript schema declarations, validation, and error reporting.
 // Converts external TypeScript types into Effect Schemas at compile time using 'schema Name = from ts<Type>'.
 
 import type { UserProfile } from "./schema-types.js"
@@ -17,7 +17,7 @@ export decodeUserResult = (raw: Unknown) =>
 
 export main =
   effect {
-    _ <- Console.log("[FunScript] Validating imported TypeScript schema...")
+    _ <- Console.log("[FunkScript] Validating imported TypeScript schema...")
 
     // 1. Valid data decoding
     validInput = {

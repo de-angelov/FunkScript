@@ -21,7 +21,7 @@ export async function runTsc(
 ): Promise<number> {
   if (args.some((arg) => arg === "--watch" || arg === "-w"))
     throw new Error(
-      "funscript tsc does not support watch mode; use tsc directly for watch mode",
+      "funkscript tsc does not support watch mode; use tsc directly for watch mode",
     );
   const require = createRequire(path.join(cwd, "package.json"));
   const tsc = require.resolve("typescript/bin/tsc");

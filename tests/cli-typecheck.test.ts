@@ -33,7 +33,7 @@ afterAll(async () => {
 });
 
 describe("CLI static type-checking gates", () => {
-  it("resolves explicit FunScript and TypeScript imports to their named files", async () => {
+  it("resolves explicit FunkScript and TypeScript imports to their named files", async () => {
     const project = await fs.mkdtemp(path.join(directory, "explicit-imports-"));
     await fs.writeFile(path.join(project, "tsconfig.json"), "{}");
     await fs.writeFile(
@@ -65,7 +65,7 @@ describe("CLI static type-checking gates", () => {
     expect(error.stderr).toContain("Cannot find module './value.fun'");
   }, 30_000);
 
-  it("checks, builds, and runs direct FunScript imports and re-exports", async () => {
+  it("checks, builds, and runs direct FunkScript imports and re-exports", async () => {
     const project = await fs.mkdtemp(path.join(directory, "direct-imports-"));
     await fs.writeFile(path.join(project, "package.json"), '{"type":"module"}');
     await fs.writeFile(
