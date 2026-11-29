@@ -202,13 +202,50 @@ export area = (s: Shape) =>
       expect(res.typescript).toContain(
         '.with({ _tag: "Circle" }, ({ radius: r }) =>',
       );
-      expect(res.typescript).toContain('.with({ _tag: "Rectangle" },');
+      expect(res.typescript).toContain(
+        '.with({ _tag: "Rectangle" }, ({ width: w, height: h }) =>',
+      );
       expect(res.typescript).toContain('.with({ _tag: "Dot" },');
       expect(res.typescript).toContain(".exhaustive()");
       const { area } = evaluateTsExports(res.typescript);
       expect(area({ _tag: "Circle", radius: 2 })).toBe(12);
       expect(area({ _tag: "Rectangle", width: 3, height: 4 })).toBe(12);
       expect(area({ _tag: "Dot" })).toBe(0);
+    });
+
+    it("preserves guards and property reads when binding multiple variant fields", async () => {
+      const source = `schema Shape =
+  | Rectangle(width: Number, height: Number)
+  | Dot
+export describe = (s: Shape) =>
+  match s
+    | Rectangle(w, h) when w > 3 => w + h
+    | Rectangle(w, h) => w + h
+    | Dot => 0`;
+      const result = await Effect.runPromise(
+        compileString(source, "multi-binding.fun"),
+      );
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "multi-binding.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+      expect(result.typescript).toContain("({ width: w, height: h }) =>");
+      const { describe } = evaluateTsExports(result.typescript);
+      const reads: string[] = [];
+      const rectangle = {
+        _tag: "Rectangle",
+        get width() {
+          reads.push("width");
+          return 4;
+        },
+        get height() {
+          reads.push("height");
+          return 2;
+        },
+      };
+      expect(describe(rectangle)).toBe(6);
+      expect(reads).toEqual(["width", "height", "width", "height"]);
+      expect(describe({ _tag: "Dot" })).toBe(0);
     });
 
     it("compiles literal pattern matching with wildcard fallback", async () => {

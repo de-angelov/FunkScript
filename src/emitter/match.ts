@@ -618,20 +618,25 @@ export class MatchEmitter {
   ): string {
     if (
       pat?.kind === "ConstructorPattern" &&
-      pat.args.length === 1 &&
-      pat.args[0].kind === "VariablePattern" &&
+      pat.args.some((arg) => arg.kind === "VariablePattern") &&
+      pat.args.every((arg) =>
+        ["VariablePattern", "WildcardPattern", "LiteralPattern"].includes(
+          arg.kind,
+        ),
+      ) &&
       !JS_ERROR_NAMES.has(pat.constructorName.name)
     ) {
-      const fields = this.context.getVariantFields?.(pat.constructorName.name);
-      const field =
-        pat.constructorName.name === "Some"
-          ? "value"
-          : fields?.length === 1
-            ? fields[0]
-            : undefined;
-      if (field) {
-        const name = pat.args[0].name.name;
-        const parameter = `({ ${field}: ${name} })`;
+      const fields =
+        pat.constructorName.name === "Some" && pat.args.length === 1
+          ? ["value"]
+          : this.context.getVariantFields?.(pat.constructorName.name);
+      if (fields?.length === pat.args.length) {
+        const bindings = pat.args.flatMap((arg, index) =>
+          arg.kind === "VariablePattern"
+            ? [`${fields[index]}: ${arg.name.name}`]
+            : [],
+        );
+        const parameter = `({ ${bindings.join(", ")} })`;
         return body.kind === "BlockStatement"
           ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
           : `${parameter} => ${this.context.emitArrowExpression(body)}`;
