@@ -12,7 +12,7 @@ matching, and immutable updates less ceremonial.
 <!-- GENERATED: project-facts -->
 ## Generated project facts
 
-- Package: `funkscript` `0.2.3`
+- Package: `funkscript` `0.2.4`
 - Runtime: Effect `^4.1.2`
 - Source extensions: `.fun`, `.funx`
 - Runnable checked examples: 28
