@@ -753,6 +753,15 @@ export class MatchEmitter {
         (this.isSimpleBindingPattern(arg) ||
           patternHasOptionalField(arg, payloadFields))
       ) {
+        if (!patternHasOptionalField(arg, payloadFields)) {
+          const fields = this.collectRecordDestructuring(arg);
+          if (fields.length) {
+            const parameter = `({ value: { ${fields.join(", ")} } })`;
+            return body.kind === "BlockStatement"
+              ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
+              : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+          }
+        }
         const unpack = this.emitSomeRecordUnpack(
           arg,
           payloadFields,
@@ -775,10 +784,10 @@ export class MatchEmitter {
       if (arg.kind === "ArrayPattern" && this.isSimpleBindingPattern(arg)) {
         const bindingTarget = this.context.emitBindingTarget(arg);
         if (bindingTarget && bindingTarget !== "[]" && bindingTarget !== "{}") {
-          const unpack = `const { value: ${bindingTarget} } = $matched;`;
+          const parameter = `({ value: ${bindingTarget} })`;
           if (body.kind === "BlockStatement")
-            return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-          return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
+            return `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+          return `${parameter} => ${this.context.emitArrowExpression(body)}`;
         }
       } else if (vars.length > 0) {
         const unpack = this.emitPatternUnpackLines(pat, "$matched", {

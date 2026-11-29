@@ -843,7 +843,11 @@ export headOrEmpty = (optList: Option<Array<String>>) =>
     | None => "none"
 `;
       const res = await Effect.runPromise(compileString(source));
-      expect(res.typescript).toContain(".with");
+      expect(res.typescript).toContain("({ value: [head, ...tail] }) =>");
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "array-pattern.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
       const headOrEmpty = evaluateTsFunction(res.typescript, "headOrEmpty");
       expect(headOrEmpty(Option.some(["alpha", "beta", "gamma"]))).toBe(
         "alpha (1)",
@@ -915,6 +919,9 @@ export handleOptionalOrder = (opt) =>
     | None => "none"
 `;
       const res = await Effect.runPromise(compileString(source));
+      expect(res.typescript).toContain(
+        "({ value: { type: _type, id, ...meta } }) =>",
+      );
       const handleOptionalOrder = evaluateTsFunction(
         res.typescript,
         "handleOptionalOrder",
@@ -925,6 +932,26 @@ export handleOptionalOrder = (opt) =>
         ),
       ).toBe("O1 in-store");
       expect(handleOptionalOrder(Option.none())).toBe("none");
+    });
+
+    it("type-checks and destructures typed Some record payloads", async () => {
+      const source = `import { Option } from "effect"
+schema Person = { name: String, age: Number }
+export label = (input: Option<Person>): String =>
+  match input
+    | Some({ name, age }) => name + ":" + age
+    | None => "none"`;
+      const result = await Effect.runPromise(
+        compileString(source, "record-payload.fun"),
+      );
+      expect(result.typescript).toContain("({ value: { name, age } }) =>");
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "record-payload.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+      const label = evaluateTsFunction(result.typescript, "label");
+      expect(label(Option.some({ name: "Ada", age: 36 }))).toBe("Ada:36");
+      expect(label(Option.none())).toBe("none");
     });
 
     it("matches native JavaScript errors via ts-pattern P.instanceOf", async () => {
