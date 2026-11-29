@@ -1,4 +1,4 @@
 {
   "src/**/*.{ts,tsx,js,mjs}": ["eslint --fix"],
-  "*": ["prettier --ignore-unknown --write"]
+  "!(*.fun|*.funx)": ["prettier --ignore-unknown --write"]
 }
