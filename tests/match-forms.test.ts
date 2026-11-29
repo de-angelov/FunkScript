@@ -3,6 +3,7 @@ import { Effect, Equal, Data, pipe, Option } from "effect";
 import { match, P } from "ts-pattern";
 import ts from "typescript";
 import { compileString, CompilerError } from "../src/compiler.js";
+import { typeCheckSource } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
 
 function evaluateTsFunction(tsCode: string, fnName: string) {
@@ -198,10 +199,16 @@ export area = (s: Shape) =>
         'import { match, P } from "ts-pattern";',
       );
       expect(res.typescript).toContain("match(s)");
-      expect(res.typescript).toContain('.with({ _tag: "Circle" },');
+      expect(res.typescript).toContain(
+        '.with({ _tag: "Circle" }, ({ radius: r }) =>',
+      );
       expect(res.typescript).toContain('.with({ _tag: "Rectangle" },');
       expect(res.typescript).toContain('.with({ _tag: "Dot" },');
       expect(res.typescript).toContain(".exhaustive()");
+      const { area } = evaluateTsExports(res.typescript);
+      expect(area({ _tag: "Circle", radius: 2 })).toBe(12);
+      expect(area({ _tag: "Rectangle", width: 3, height: 4 })).toBe(12);
+      expect(area({ _tag: "Dot" })).toBe(0);
     });
 
     it("compiles literal pattern matching with wildcard fallback", async () => {
@@ -343,32 +350,47 @@ export getVal = (opt: Option) =>
         'import { match, P } from "ts-pattern";',
       );
       expect(res.typescript).toContain("pipe(\n  opt,\n  (($v) => match($v)");
-      expect(res.typescript).toContain('.with({ _tag: "Some" },');
+      expect(res.typescript).toContain(
+        '.with({ _tag: "Some" }, ({ value: v }) => (v * 10))',
+      );
       expect(res.typescript).toContain('.with({ _tag: "None" },');
       expect(res.typescript).toContain(".exhaustive()");
 
-      // End-to-end execution
-      type Option = Data.TaggedEnum<{
-        Some: { readonly value: number };
-        None: {};
-      }>;
-      const $Option = Data.taggedEnum<Option>();
-      const Some = (value: number) => $Option.Some({ value });
-      const None = $Option.None();
+      const { getVal } = evaluateTsExports(res.typescript);
+      expect(getVal({ _tag: "Some", value: 5 })).toBe(50);
+      expect(getVal({ _tag: "None" })).toBe(-1);
+    });
 
-      const getVal = (opt: any) =>
-        pipe(opt, (($v: any) =>
-          match($v)
-            .with({ _tag: "Some" }, ($matched: any) => {
-              const { _tag: _, ...__fields } = $matched;
-              const [v] = Object.values(__fields) as any[];
-              return v * 10;
-            })
-            .with({ _tag: "None" }, () => -1)
-            .exhaustive()) as any);
-
-      expect(getVal(Some(5))).toBe(50);
-      expect(getVal(None)).toBe(-1);
+    it("binds Some values in handlers while guards receive the full match", async () => {
+      const source = `import { Option } from "effect"
+export getValue = (input: Option<Number>) =>
+  match input
+    | Some(value) when value > 3 => value * 2
+    | Some(value) => value
+    | None => 0`;
+      const result = await Effect.runPromise(
+        compileString(source, "some-selection.fun"),
+      );
+      expect(result.typescript).toContain("({ value: value }) =>");
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "some-selection.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+      const getValue = evaluateTsFunction(result.typescript, "getValue");
+      expect(getValue(Option.some(5))).toBe(10);
+      expect(getValue(Option.some(2))).toBe(2);
+      expect(getValue(Option.none())).toBe(0);
+      const reads: number[] = [];
+      const observed = {
+        _tag: "Some",
+        get value() {
+          reads.push(1);
+          return reads.length;
+        },
+      };
+      expect(getValue(observed)).toBe(2);
+      expect(reads).toHaveLength(2);
+      expect(getValue({ _tag: "Some" })).toBeUndefined();
     });
 
     it("parses and formats inline pipeline match expression", () => {

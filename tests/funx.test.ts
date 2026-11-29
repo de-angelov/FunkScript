@@ -118,11 +118,11 @@ export View = (state: ViewState) =>
       );
       expect(res.typescript).toContain('.with({ _tag: "Failed" }');
       expect(res.typescript).toContain(
-        'return <div className="error-banner">{err.msg}</div>;',
+        '({ msg: err }) => <div className="error-banner">{err.msg}</div>',
       );
       expect(res.typescript).toContain('.with({ _tag: "Ready" }');
       expect(res.typescript).toContain(
-        'return <div className="content"><p>{info.content}</p></div>;',
+        '({ content: info }) => <div className="content"><p>{info.content}</p></div>',
       );
     });
 

@@ -381,10 +381,7 @@ export class MatchEmitter {
                   const target = this.context.emitBindingTarget(
                     (arm.pattern as ConstructorPattern).args[0],
                   );
-                  unpack =
-                    directOptional || isOptional
-                      ? `const { value: ${target} } = $matched;`
-                      : `const { value: ${target} } = $matched;`;
+                  unpack = `const { value: ${target} } = $matched;`;
                 } else if (
                   arm.pattern.kind === "ConstructorPattern" &&
                   JS_ERROR_NAMES.has(arm.pattern.constructorName.name)
@@ -619,6 +616,27 @@ export class MatchEmitter {
     scrutinee?: Expression,
     payloadFields?: Map<string, RecordFieldInfo>,
   ): string {
+    if (
+      pat?.kind === "ConstructorPattern" &&
+      pat.args.length === 1 &&
+      pat.args[0].kind === "VariablePattern" &&
+      !JS_ERROR_NAMES.has(pat.constructorName.name)
+    ) {
+      const fields = this.context.getVariantFields?.(pat.constructorName.name);
+      const field =
+        pat.constructorName.name === "Some"
+          ? "value"
+          : fields?.length === 1
+            ? fields[0]
+            : undefined;
+      if (field) {
+        const name = pat.args[0].name.name;
+        const parameter = `({ ${field}: ${name} })`;
+        return body.kind === "BlockStatement"
+          ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
+          : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+      }
+    }
     if (pat?.kind === "RecordPattern") {
       const scrutineeName =
         scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
@@ -749,15 +767,10 @@ export class MatchEmitter {
           return `() => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
         return `() => ${this.context.emitArrowExpression(body)}`;
       }
-      if (
-        arg.kind === "VariablePattern" ||
-        (arg.kind === "ArrayPattern" && this.isSimpleBindingPattern(arg))
-      ) {
+      if (arg.kind === "ArrayPattern" && this.isSimpleBindingPattern(arg)) {
         const bindingTarget = this.context.emitBindingTarget(arg);
         if (bindingTarget && bindingTarget !== "[]" && bindingTarget !== "{}") {
-          const unpack = isOptional
-            ? `const { value: ${bindingTarget} } = $matched;`
-            : `const { value: ${bindingTarget} } = $matched;`;
+          const unpack = `const { value: ${bindingTarget} } = $matched;`;
           if (body.kind === "BlockStatement")
             return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
           return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
