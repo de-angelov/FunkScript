@@ -40,10 +40,8 @@ The output remains readable and debuggable. JavaScript interop uses a small shar
 `funkscript/js` runtime adapter, so projects using that feature need the FunkScript package
 available at runtime.
 
-The package is named `funkscript`; update existing `funscript/*` imports to
-`funkscript/*` when migrating. The `funscript` command remains available as an
-alias for `funkscript`. Existing `funscript.config.fun` and VS Code settings
-continue to use their original names.
+The package is named `funkscript`. Existing `funscript.config.fun` and VS Code
+settings continue to use their original names for backwards compatibility.
 
 ## What works today
 
