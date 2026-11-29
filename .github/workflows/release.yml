@@ -12,6 +12,11 @@ on:
         required: true
         default: false
         type: boolean
+      publish:
+        description: Publish the verified tarball to npm using trusted publishing
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -71,7 +76,7 @@ jobs:
       - name: Upload GitHub Actions artifact
         uses: actions/upload-artifact@v4
         with:
-          name: funscript-npm-${{ inputs.version }}
+          name: funkscript-npm-${{ inputs.version }}
           path: release-artifact/*.tgz
           if-no-files-found: error
           retention-days: 30
@@ -87,7 +92,7 @@ jobs:
       - name: Download package artifact
         uses: actions/download-artifact@v4
         with:
-          name: funscript-npm-${{ inputs.version }}
+          name: funkscript-npm-${{ inputs.version }}
           path: release-artifact
 
       - name: Create draft release with package tarball
@@ -100,3 +105,28 @@ jobs:
           args=(--draft --target "$RELEASE_COMMIT" --title "FunkScript v${RELEASE_VERSION}" --generate-notes)
           if [[ "$PRERELEASE" == "true" ]]; then args+=(--prerelease); fi
           gh release create "v${RELEASE_VERSION}" release-artifact/*.tgz "${args[@]}"
+
+  npm-publish:
+    name: Publish verified package to npm
+    if: inputs.publish
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: funkscript-npm-${{ inputs.version }}
+          path: release-artifact
+      - name: Publish tarball
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [[ "$PRERELEASE" == "true" ]]; then tag=next; else tag=latest; fi
+          npm publish release-artifact/*.tgz --access public --tag "$tag"

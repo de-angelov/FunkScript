@@ -82,6 +82,8 @@ node dist/cli/index.js run examples/hello.fun
 Use `npm run docs:generate` after changing the CLI catalogue or package exports. CI runs
 `npm run docs:check` and fails if generated references are stale.
 
+For npm releases and trusted publishing setup, see [Publishing FunkScript](docs/npm-publishing.md).
+
 ## Core ideas
 
 - **Effect-first:** `effect { ... }` turns `<-` bindings into `Effect.gen` sequencing.
