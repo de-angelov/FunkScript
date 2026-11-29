@@ -15,5 +15,11 @@ VS Code `settings.json`:
 }
 ```
 
+Install the FunkScript CLI separately and make it available on your PATH:
+
+```sh
+npm install -g funkscript
+```
+
 The extension uses the `funkscript` executable by default. Set
-`funscript.serverPath` if it is installed at a different path.
+`funscript.serverPath` to its executable path if it is installed elsewhere.

@@ -30,7 +30,7 @@
     "./js": "./dist/interop/js.js"
   },
   "scripts": {
-    "build": "tsc && tsc -p editors/vscode",
+    "build": "tsc && npm --prefix editors/vscode run build",
     "check": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "typecheck": "tsc --noEmit",
     "benchmark": "node scripts/benchmark.mjs",

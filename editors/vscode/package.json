@@ -4,15 +4,22 @@
   "description": "FunkScript language support with syntax highlighting, language server, diagnostics, formatting, and snippets",
   "version": "0.1.0",
   "publisher": "funscript",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/de-angelov/FunkScript.git"
+  },
+  "homepage": "https://github.com/de-angelov/FunkScript#readme",
+  "bugs": "https://github.com/de-angelov/FunkScript/issues",
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.91.0"
   },
   "categories": [
     "Programming Languages",
     "Snippets",
     "Formatters"
   ],
-  "main": "./dist/extension.js",
+  "main": "./dist/extension.bundle.js",
   "activationEvents": [
     "onLanguage:funscript",
     "onLanguage:funscriptx",
@@ -155,7 +162,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p ./",
+    "build": "tsc -p ./ && esbuild dist/extension.js --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.bundle.js",
     "watch": "tsc -watch -p ./"
   },
   "dependencies": {

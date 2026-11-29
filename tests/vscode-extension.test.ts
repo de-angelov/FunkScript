@@ -164,7 +164,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       expect(pkg.name).toBe("funkscript-vscode");
       expect(pkg.displayName).toBe("FunkScript");
       expect(pkg.publisher).toBe("funscript");
-      expect(pkg.main).toBe("./dist/extension.js");
+      expect(pkg.main).toBe("./dist/extension.bundle.js");
       expect(pkg.engines?.vscode).toBeDefined();
     });
 
