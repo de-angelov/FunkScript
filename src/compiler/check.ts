@@ -1,3 +1,5 @@
+import { checkControlFlowRules } from "./rules/control-flow.js";
+import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
 import { isEntryModule, getEffectRunnerName } from "./entry-rules.js";
 export { isEntryModule } from "./entry-rules.js";
 import { checkCapturedMutInEffect } from "./effect-mutation-rule.js";
@@ -1146,6 +1148,22 @@ export const typeCheckVirtualFiles = (
 
           if (meta.ast) {
             const isEntry = isEntryModule(meta.funPath, meta.ast, cwd);
+            const controlFlowPolicy = {
+              allowHoles:
+                !!options?.allowHoles ||
+                isPathPolicyEnabled(
+                  options?.allowHolesPaths,
+                  cwd,
+                  meta.funPath,
+                ),
+              allowEarlyReturns:
+                !!options?.allowEarlyReturns ||
+                isPathPolicyEnabled(
+                  options?.allowEarlyReturnsPaths,
+                  cwd,
+                  meta.funPath,
+                ),
+            };
             const INPLACE_MUTATING_METHODS = new Set([
               "push",
               "pop",
@@ -1165,68 +1183,7 @@ export const typeCheckVirtualFiles = (
               "URIError",
             ]);
 
-            // § Pit of Success: Module-scope Ref allocation
-            for (const decl of meta.ast.body || []) {
-              const binding =
-                decl.kind === "ExportDeclaration" ? decl.declaration : decl;
-              if (
-                binding &&
-                binding.kind === "BindingDeclaration" &&
-                binding.init
-              ) {
-                const isRefMake = (expr: unknown): boolean => {
-                  if (!expr || typeof expr !== "object") return false;
-                  const e = expr as Record<string, unknown>;
-                  if (e.kind === "CallExpression") {
-                    const c = e.callee as Record<string, unknown> | undefined;
-                    if (c?.kind === "MemberExpression") {
-                      const obj = (c.object as { name?: string } | undefined)
-                        ?.name;
-                      const prop = (c.property as { name?: string } | undefined)
-                        ?.name;
-                      if (
-                        (obj === "Ref" ||
-                          obj === "SynchronizedRef" ||
-                          obj === "SubscriptionRef") &&
-                        (prop === "make" || prop === "unsafeMake")
-                      ) {
-                        return true;
-                      }
-                      if (
-                        obj === "Effect" &&
-                        (prop === "runSync" || prop === "runPromise") &&
-                        Array.isArray(e.args) &&
-                        e.args[0]
-                      ) {
-                        return isRefMake(e.args[0]);
-                      }
-                    } else if (
-                      c?.kind === "Identifier" &&
-                      (c as { name?: string }).name === "unsafeMake"
-                    ) {
-                      return true;
-                    }
-                  } else if (e.kind === "PipelineExpression") {
-                    return isRefMake(e.right);
-                  }
-                  return false;
-                };
-                if (isRefMake(binding.init)) {
-                  const name =
-                    "name" in binding.id
-                      ? ((binding.id as { name?: string }).name ?? "binding")
-                      : "binding";
-                  addAstDiag(
-                    binding.span || decl.span,
-                    "TOP_LEVEL_REF",
-                    `Top-level '${name}' allocates a mutable Ref at module scope. This creates ambient shared mutable state across concurrent fibers. Allocate Refs inside an effect block (e.g. 'ref <- Ref.make(...)') or provide them via a Layer service.`,
-                    "error",
-                    "Global mutable Refs introduce hidden shared state across fibers and requests, breaking concurrency isolation and testing.",
-                    "Allocate Refs inside an `effect { ... }` block or provide them via a `Layer` service.",
-                  );
-                }
-              }
-            }
+            checkModuleScopeRefs(meta.ast, addAstDiag);
             const processPropertySuggestion = (prop: string): string => {
               switch (prop) {
                 case "argv":
@@ -1322,60 +1279,12 @@ export const typeCheckVirtualFiles = (
                   ? false
                   : inMatchArm;
 
-              if (
-                node.kind === "TypedHole" &&
-                !options?.allowHoles &&
-                !isPathPolicyEnabled(
-                  options?.allowHolesPaths,
-                  cwd,
-                  meta.funPath,
-                )
-              ) {
-                const label = astString(node, "label") || "???";
-                addAstDiag(
-                  node.span,
-                  "TYPED_HOLE",
-                  `Typed hole '${label}' is unfinished code.`,
-                  "error",
-                  "Typed holes are placeholders for incomplete code during drafting. They throw at runtime and are prohibited by default in completed builds and type-checking.",
-                  "Implement this expression before building or type-checking.",
-                );
-              }
-
-              if (
-                node.kind === "WhenStatement" &&
-                astBool(node, "isEarlyReturn") &&
-                !options?.allowEarlyReturns &&
-                !isPathPolicyEnabled(
-                  options?.allowEarlyReturnsPaths,
-                  cwd,
-                  meta.funPath,
-                )
-              ) {
-                addAstDiag(
-                  node.span,
-                  "EARLY_RETURN",
-                  "Early returns ('when (...) =>') are disabled by default.",
-                  "error",
-                  "Early returns bypass functional purity and exhaustive matching guarantees. They are disabled by default in FunScript.",
-                  "Use 'match' for conditional branching or 'effect' blocks for sequential workflows, or enable 'allowEarlyReturns' in configuration.",
-                );
-              }
-
-              if (
-                node.kind === "MatchExpression" &&
-                !astBool(node, "isCatch") &&
-                currentInMatchArm
-              ) {
-                addAstDiag(
-                  node.span,
-                  "NESTED_MATCH",
-                  "Nested 'match' expression detected. In FunScript, nested matching is an anti-pattern ('match abuse'). Flatten branching by computing local variables beforehand, using multi-value tuple matching (e.g. 'match (a, b)'), adding 'when' guards, or sequencing Options with Effect blocks ('x <- opt').",
-                  "error",
-                  "Nested pattern matching creates a pyramid of doom and procedural ladder branching, obscuring domain logic.",
-                  "Flatten the match: 1) extract local variables before the match, 2) match multiple values with tuples `match (a, b)`, 3) use `when` guard clauses, or 4) sequence Options inside `effect { x <- opt }`.",
-                );
-              }
+              checkControlFlowRules(
+                node,
+                currentInMatchArm,
+                controlFlowPolicy,
+                addAstDiag,
+              );
 
               if (node.kind === "CallExpression") {
                 const callee = astChild(node, "callee");

@@ -1,6 +1,6 @@
 import type { ASTNode, Program, Span } from "../ast/types.js";
-import type { DiagnosticCategory } from "./check.js";
 import { collectPatternVars } from "./ast-inspection.js";
+import type { RuleDiagnostic } from "./rules/diagnostic.js";
 
 interface CheckScope {
   parent: CheckScope | null;
@@ -10,14 +10,7 @@ interface CheckScope {
 
 export function checkCapturedMutInEffect(
   ast: Program | null | undefined,
-  addAstDiag: (
-    span: Span | undefined,
-    code: string,
-    customMsg: string,
-    category: DiagnosticCategory,
-    explanation?: string,
-    suggestedAction?: string,
-  ) => void,
+  addAstDiag: RuleDiagnostic,
 ): void {
   if (!ast) return;
 

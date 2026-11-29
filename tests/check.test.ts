@@ -1902,6 +1902,31 @@ export calculateTax = (amount: Number): Number => ???
       expect(resultGood.errorCount).toBe(0);
     });
 
+    it("applies scoped hole and early-return policies only to matching files", async () => {
+      const code = `export calculate = (value: Number): Number =>
+  when (value #= 0) => 0
+  => ???`;
+      const options = {
+        allowHolesPaths: ["src/drafts"],
+        allowEarlyReturnsPaths: ["src/drafts"],
+      };
+      const allowed = await Effect.runPromise(
+        typeCheckSource(code, "src/drafts/calculate.fun", options),
+      );
+      expect(allowed.success, allowed.formattedOutput).toBe(true);
+      const denied = await Effect.runPromise(
+        typeCheckSource(code, "src/production/calculate.fun", options),
+      );
+      expect(denied.success).toBe(false);
+      expect(
+        denied.diagnostics.some(
+          (diagnostic) =>
+            diagnostic.diagnosticCode === "FS_EARLY_RETURN" ||
+            diagnostic.diagnosticCode === "FS_TYPED_HOLE",
+        ),
+      ).toBe(true);
+    });
+
     it("supports bare fromNullishOrElse in pipelines and direct calls with JSOptional params", async () => {
       const code = `
 export greetWithFallback = (name: JSOptional<String>): String =>
