@@ -62,7 +62,7 @@
       {
         "language": "funscriptx",
         "scopeName": "source.funx",
-        "path": "./syntaxes/funscript.tmLanguage.json"
+        "path": "./syntaxes/funscriptx.tmLanguage.json"
       }
     ],
     "commands": [

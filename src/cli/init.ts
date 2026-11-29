@@ -67,17 +67,17 @@ dist/
               check: "funkscript check",
             },
             dependencies: {
-              effect: "^3.10.0",
+              effect: "^4.1.2",
+              funkscript: `^${FUNSCRIPT_VERSION}`,
             },
             devDependencies: {
-              "@types/bun": "latest",
-              funkscript: `^${FUNSCRIPT_VERSION}`,
+              "@types/bun": "^1.4.4",
             },
           },
           null,
           2,
         ),
-        "bunfig.toml": `preload = ["funkscript/bun"]\n`,
+        "bunfig.toml": `preload = ["funkscript/bun/preload"]\n`,
         "tsconfig.json": JSON.stringify(
           {
             compilerOptions: {
@@ -94,21 +94,18 @@ dist/
           2,
         ),
         ".gitignore": gitignore,
-        "src/index.fun": `import { Console } from "effect"
+        "src/index.fun": `ts { const startServer = (handler: (req: Request) => Response) => Bun.serve({ port: 3000, fetch: handler }); }
 
-export handleRequest = (req: Request): Response =>
-  new Response("Hello from FunkScript on Bun!", {
-    headers: { "content-type": "text/plain" }
-  })
+export handleRequest = (_req: Request): Response => Response("Hello from FunkScript on Bun!")
 
-export main = Console.log("FunkScript Bun server ready on http://localhost:3000")
+export main = () => startServer(handleRequest)
 `,
         "tests/server.test.fun": `import { describe, it, expect } from "funkscript/test"
 import { handleRequest } from "../src/index.fun"
 
 suite = describe("HTTP Server", () =>
   it("returns 200 OK greeting", () =>
-    req = new Request("http://localhost:3000/")
+    req = Request("http://localhost:3000/")
     res = handleRequest(req)
     => expect(res.status).toBe(200)
   )
@@ -123,7 +120,7 @@ FunkScript application running on the Bun runtime with native \`bunfig.toml\` pr
 bun install
 bun run dev      # run live in watch mode with Bun
 bun run test     # run tests with native bun test
-bun run build    # bundle standalone executable with fast native Bun
+bun run build    # bundle an executable for Bun
 \`\`\`
 `,
       };
@@ -137,11 +134,13 @@ bun run build    # bundle standalone executable with fast native Bun
             type: "module",
             scripts: {
               dev: "vite",
-              build: "vite build",
+              build: "vite build && tsc --noEmit",
               test: "funkscript test",
               fmt: "funkscript fmt src",
             },
             dependencies: {
+              effect: "^4.1.2",
+              funkscript: `^${FUNSCRIPT_VERSION}`,
               react: "^19.0.0",
               "react-dom": "^19.0.0",
             },
@@ -149,7 +148,6 @@ bun run build    # bundle standalone executable with fast native Bun
               "@types/react": "^19.0.0",
               "@types/react-dom": "^19.0.0",
               "@vitejs/plugin-react": "^4.3.4",
-              funkscript: `^${FUNSCRIPT_VERSION}`,
               typescript: "^5.6.3",
               vite: "^5.4.11",
               vitest: "^2.1.8",
@@ -163,7 +161,7 @@ import react from "@vitejs/plugin-react";
 import { funscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscriptPlugin(), react()],
+  plugins: [funscriptPlugin({ types: { include: ["src"] } }), react()],
 });
 `,
         "index.html": `<!DOCTYPE html>
@@ -186,6 +184,8 @@ export default defineConfig({
               module: "ESNext",
               moduleResolution: "bundler",
               jsx: "react-jsx",
+              allowArbitraryExtensions: true,
+              rootDirs: [".", "./.funscript/types"],
               strict: true,
               skipLibCheck: true,
             },
@@ -218,6 +218,19 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>
 );
 `,
+        "tests/app.test.ts": `import { describe, it, expect } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { App } from "../src/App.funx";
+
+describe("App", () => {
+  it("renders the initial page", () => {
+    const html = renderToStaticMarkup(React.createElement(App));
+    expect(html).toContain("FunkScript + React");
+    expect(html).toContain("Count: 0");
+  });
+});
+`,
         "README.md": `# ${projectName}
 
 React + Vite web application built with FunkScript JSX (\`.funx\`).
@@ -240,15 +253,16 @@ npm run build   # build production bundle
             type: "module",
             scripts: {
               dev: "vite",
-              build: "vite build",
+              build: "vite build && tsc --noEmit",
               test: "funkscript test",
               fmt: "funkscript fmt src",
             },
             dependencies: {
+              effect: "^4.1.2",
+              funkscript: `^${FUNSCRIPT_VERSION}`,
               "solid-js": "^1.9.3",
             },
             devDependencies: {
-              funkscript: `^${FUNSCRIPT_VERSION}`,
               typescript: "^5.6.3",
               vite: "^5.4.11",
               "vite-plugin-solid": "^2.11.0",
@@ -263,7 +277,16 @@ import solid from "vite-plugin-solid";
 import { funscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscriptPlugin(), solid()],
+  plugins: [funscriptPlugin({ types: { include: ["src"] } }), solid({ extensions: [[".funx", { typescript: true }]] })],
+});
+`,
+        "vitest.config.ts": `import { defineConfig } from "vitest/config";
+import solid from "vite-plugin-solid";
+import { funscriptPlugin } from "funkscript/vite";
+
+export default defineConfig({
+  plugins: [funscriptPlugin(), solid({ ssr: true, extensions: [[".funx", { typescript: true }]] })],
+  test: { environment: "node" },
 });
 `,
         "index.html": `<!DOCTYPE html>
@@ -287,6 +310,8 @@ export default defineConfig({
               moduleResolution: "bundler",
               jsx: "preserve",
               jsxImportSource: "solid-js",
+              allowArbitraryExtensions: true,
+              rootDirs: [".", "./.funscript/types"],
               strict: true,
               skipLibCheck: true,
             },
@@ -301,7 +326,7 @@ export default defineConfig({
 export App = () =>
   [count, setCount] = createSignal(0)
 
-  => <div style={{ padding: "2rem", fontFamily: "sans-serif" }}>
+  => <div style="padding: 2rem; font-family: sans-serif">
     <h1>FunkScript + Solid</h1>
     <p>Fine-grained reactive UI built with FunkScript JSX.</p>
     <button onClick={() => setCount(count() + 1)}>
@@ -313,6 +338,18 @@ export App = () =>
 import { App } from "./App.funx";
 
 render(() => <App />, document.getElementById("root")!);
+`,
+        "tests/app.test.ts": `import { describe, it, expect } from "vitest";
+import { renderToString } from "solid-js/web";
+import { App } from "../src/App.funx";
+
+describe("App", () => {
+  it("renders the initial page", () => {
+    const html = renderToString(() => App());
+    expect(html).toContain("FunkScript + Solid");
+    expect(html).toContain("Count:");
+  });
+});
 `,
         "README.md": `# ${projectName}
 
@@ -343,10 +380,10 @@ npm run build   # build production bundle
               check: "funkscript check",
             },
             dependencies: {
-              effect: "^3.10.0",
+              effect: "^4.1.2",
+              funkscript: `^${FUNSCRIPT_VERSION}`,
             },
             devDependencies: {
-              funkscript: `^${FUNSCRIPT_VERSION}`,
               typescript: "^5.6.3",
               vitest: "^2.1.8",
             },
@@ -369,6 +406,14 @@ npm run build   # build production bundle
           null,
           2,
         ),
+        "vitest.config.ts": `import { defineConfig, configDefaults } from "vitest/config";
+import { funscriptPlugin } from "funkscript/vite";
+
+export default defineConfig({
+  plugins: [funscriptPlugin()],
+  test: { globals: true, include: [...configDefaults.include, "**/*.{test,spec}.{fun,funx}"] },
+});
+`,
         ".gitignore": gitignore,
         "src/main.fun": `import { Console, pipe, Array } from "effect"
 

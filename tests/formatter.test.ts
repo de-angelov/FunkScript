@@ -50,6 +50,20 @@ function operatorTree(source: string): unknown {
 }
 
 describe("FunkScript Code Formatter", () => {
+  it("keeps multiline callback bodies valid when formatting nested tests", () => {
+    const source = `suite = describe("HTTP Server", () =>
+  it("returns a response", () =>
+    req = Request("http://localhost:3000/")
+    res = handleRequest(req)
+    => expect(res.status).toBe(200)
+  )
+)
+`;
+    const formatted = format(source);
+    expect(formatted).not.toContain("=> {");
+    expect(() => format(formatted)).not.toThrow();
+    expect(format(formatted)).toBe(formatted);
+  });
   it("preserves Option and defaulted parameters in binding functions", () => {
     for (const source of [
       "export read = (value: Option<String>) => value",

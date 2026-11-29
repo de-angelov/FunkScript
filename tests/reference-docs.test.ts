@@ -19,6 +19,7 @@ import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 import { CLI_COMMANDS } from "../src/cli/commands.js";
 import { DOC_CATALOG, PARSED_DOC_EXAMPLES } from "../src/lsp/docs.js";
+import { typeCheck } from "./helpers/index.js";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -159,6 +160,14 @@ describe("generated reference documentation", () => {
       ).not.toThrow();
     },
   );
+
+  it("type-checks the export hover example", async () => {
+    const result = await typeCheck(
+      DOC_CATALOG.export.snippet,
+      "documentation-export.fun",
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
 
   describe("code-owned documentation fact assertions", () => {
     it("documents every lexer keyword and exact keyword count in syntax.md", async () => {

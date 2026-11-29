@@ -28,7 +28,12 @@ function isExpectedHoverError(error: unknown): boolean {
   return error instanceof FunScriptError || error instanceof URIError;
 }
 
-function symbolHover(source: string, uri: string, token: Token): Hover | null {
+function symbolHover(
+  source: string,
+  uri: string,
+  token: Token,
+  companion?: string,
+): Hover | null {
   if (
     token.type !== TokenType.IDENTIFIER &&
     token.type !== TokenType.UPPER_IDENTIFIER
@@ -40,7 +45,7 @@ function symbolHover(source: string, uri: string, token: Token): Hover | null {
     const result = Effect.runSync(
       compileString(source, filename, { context, sourcemap: false }),
     );
-    return symbolHoverFromResult(source, token, context, result);
+    return symbolHoverFromResult(source, token, context, result, companion);
   } catch (error) {
     if (!isExpectedHoverError(error)) throw error;
     return null;
@@ -52,6 +57,7 @@ function symbolHoverFromResult(
   token: Token,
   context: TypeScriptCompilationContext,
   result: CompileResult,
+  companion?: string,
 ): Hover | null {
   try {
     const schema = result.ast.body.flatMap((entry) => {
@@ -110,7 +116,15 @@ function symbolHoverFromResult(
       character: number;
     }> = [];
     const visit = (node: ts.Node): void => {
-      if (ts.isIdentifier(node) && node.text === token.value) {
+      if (
+        ts.isIdentifier(node) &&
+        node.text === token.value &&
+        (!companion ||
+          (ts.isPropertyAccessExpression(node.parent) &&
+            node.parent.name === node &&
+            ts.isIdentifier(node.parent.expression) &&
+            node.parent.expression.text === companion))
+      ) {
         const symbol = checked.checker.getSymbolAtLocation(node);
         if (symbol) {
           found.set(symbol, node);
@@ -465,10 +479,15 @@ function findHoverInTokens(
           new TypeScriptCompilationContext(filename),
         ).stageResolutions.get(token.span.start.offset);
         if (resolution) {
+          const resolved = `${resolution.module}.${resolution.method}`;
+          const typedHover = skipSymbol
+            ? null
+            : symbolHover(source, uri, token, resolution.module);
+          const typedDetails = typedHover?.contents;
           return {
             contents: {
               kind: MarkupKind.Markdown,
-              value: `Resolves to \`${resolution.module}.${resolution.method}\`.`,
+              value: `Resolves to \`${resolved}\`.${typeof typedDetails === "object" && "value" in typedDetails ? `\n\n${typedDetails.value}` : ""}`,
             },
             range: spanToRange(token.span),
           };

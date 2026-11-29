@@ -49,6 +49,35 @@
     "strings": {
       "patterns": [
         {
+          "name": "string.quoted.template.funscript",
+          "begin": "`",
+          "end": "`",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.funscript" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.funscript" }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.funscript",
+              "match": "\\\\."
+            },
+            {
+              "name": "meta.interpolation.funscript",
+              "begin": "\\$?\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": { "name": "punctuation.section.embedded.begin.funscript" }
+              },
+              "endCaptures": {
+                "0": { "name": "punctuation.section.embedded.end.funscript" }
+              },
+              "patterns": [{ "include": "$self" }]
+            }
+          ]
+        },
+        {
           "name": "string.quoted.double.funscript",
           "begin": "\"",
           "end": "\"",

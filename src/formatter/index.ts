@@ -1312,7 +1312,12 @@ export class Formatter {
         expr.body,
         indent + this.indentSize,
       );
-      return body ? `${sig} {\n${body}\n${this.spaces(indent)}}` : `${sig} {}`;
+      if (this.source.length === 0) {
+        return body
+          ? `${sig} {\n${body}\n${this.spaces(indent)}}`
+          : `${sig} {}`;
+      }
+      return `${sig}\n${body}`;
     } else if (
       expr.body.kind === "PipelineExpression" &&
       this.shouldExpandPipeline(

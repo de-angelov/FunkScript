@@ -201,7 +201,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const funxGrammar = grammars.find((g) => g.language === "funscriptx");
       expect(funxGrammar).toBeDefined();
       expect(funxGrammar.scopeName).toBe("source.funx");
-      expect(funxGrammar.path).toBe("./syntaxes/funscript.tmLanguage.json");
+      expect(funxGrammar.path).toBe("./syntaxes/funscriptx.tmLanguage.json");
     });
 
     it("configures activation events for onLanguage:funscript and onLanguage:funscriptx", async () => {

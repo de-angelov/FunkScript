@@ -66,7 +66,45 @@ describe("FunkScript LSP Server", () => {
     expect(hover?.contents).toMatchObject({
       value: expect.stringContaining("Array.map"),
     });
+    expect((hover?.contents as { value: string }).value).toContain("```ts");
+    expect((hover?.contents as { value: string }).value).toContain("=>");
+    expect((hover?.contents as { value: string }).value).toContain(
+      "Array.ReadonlyArray",
+    );
     expect(JSON.stringify(hover)).not.toContain("ambiguous");
+  });
+  it("shows the right companion type when different modules share a stage name", () => {
+    const source =
+      'import { Effect } from "effect"\nexport a =\n  [1, 2]\n  |> map((n) => n + 1)\nexport b =\n  Effect.succeed(1)\n  |> map((n) => n + 1)';
+    const uri = `file://${process.cwd()}/pipeline.fun`;
+    const array = findHover(source, uri, { line: 3, character: 6 });
+    const effect = findHover(source, uri, { line: 6, character: 6 });
+    const arrayText = (array?.contents as { value: string }).value;
+    const effectText = (effect?.contents as { value: string }).value;
+    expect(arrayText).toContain("Array.map");
+    expect(arrayText).toContain("Array.ReadonlyArray");
+    expect(effectText).toContain("Effect.map");
+    expect(effectText).toContain("Effect<");
+    expect(effectText).not.toContain("Array.ReadonlyArray");
+  });
+  it("returns the resolved pipeline signature through the language server", async () => {
+    const server = new FunScriptLspServer();
+    const uri = `file://${process.cwd()}/pipeline.fun`;
+    server.onDidOpenHandler({
+      textDocument: {
+        uri,
+        languageId: "funscript",
+        version: 1,
+        text: 'export names =\n  ["Ada", "Grace"]\n  |> map((name) => name)',
+      },
+    });
+    const hover = await server.onHoverHandler({
+      textDocument: { uri },
+      position: { line: 2, character: 6 },
+    });
+    expect((hover?.contents as { value: string }).value).toContain(
+      "Array.ReadonlyArray",
+    );
   });
   it("explains explicit alternatives when hovering an ambiguous bare stage", () => {
     const hover = findHover(

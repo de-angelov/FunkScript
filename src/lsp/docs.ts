@@ -119,11 +119,11 @@ export const DOC_MAP: Record<string, DocDef> = {
   ],
   export: [
     "keyword",
-    "export declaration = ...\nexport schema Name = ...\nexport service Name ...\nexport default <expression>",
+    "export name = value\nexport schema Name = ...\nexport error Name(...)\nexport service Name ...\nexport default expression",
     "Exports a binding, schema, error, service, or default value from the module.",
     "Exposes module members to other files. Supports both named exports (`export name = value`) and default exports (`export default expr`).",
-    'export greet = (name: string) => "Hello, " + name\nexport schema User = { id: string, name: string }\nexport default App',
-    ["import", "default"],
+    'export greet = (name: String) => "Hello, {name}!"\nexport schema User = { id: String, name: String }\nexport error ValidationError(message: String)\nexport default greet',
+    ["import", "default", "error"],
   ],
   default: [
     "keyword",
@@ -772,6 +772,7 @@ export const DOC_MAP: Record<string, DocDef> = {
 
 /** Complete examples checked against the lexer and parser in tests/reference-docs.test.ts. */
 export const PARSED_DOC_EXAMPLES = [
+  "export",
   "effect",
   "and",
   "not",

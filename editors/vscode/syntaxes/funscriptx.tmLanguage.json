@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "FunkScript JSX",
+  "scopeName": "source.funx",
+  "patterns": [
+    {
+      "include": "source.fun"
+    }
+  ]
+}

@@ -686,17 +686,26 @@ See also: `fail`, `schema`, `Effect.catchTag`.
 Exports a binding, schema, error, service, or default value from the module.
 
 ```funscript
-export declaration = ...
+export name = value
 export schema Name = ...
+export error Name(...)
 export service Name ...
-export default <expression>
+export default expression
 ```
 
 Exposes module members to other files. Supports both named exports (`export name = value`) and default exports (`export default expr`).
 
+### Syntax-checked example
+
+```funscript
+export greet = (name: String) => "Hello, {name}!"
+export schema User = { id: String, name: String }
+export error ValidationError(message: String)
+export default greet
+```
 
 
-See also: `import`, `default`.
+See also: `import`, `default`, `error`.
 
 ## `fail`
 
