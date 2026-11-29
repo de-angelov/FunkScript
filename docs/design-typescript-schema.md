@@ -84,19 +84,19 @@ escape when automatic conversion is ambiguous or unsupported.
 
 ## Candidate mapping and decision points
 
-| TypeScript shape | Possible schema mapping | Open behavior / tradeoff |
-| --- | --- | --- |
-| `string`, `number`, `boolean` | `Schema.String`, `Schema.Number`, `Schema.Boolean` | These accept broad primitive domains; they do not infer branded or refined domain constraints. |
-| `T[]` / `Array<T>` | `Schema.Array(convert(T))` is a candidate | Effect's `Schema.Array` declaration should be checked in the package API; generated static type and mutability policy need to agree. `ReadonlyArray<T>` has the same runtime array shape but a readonly static view. |
-| `{ a: string; b: number }` | struct schema with required fields | Decide whether unknown keys are preserved, stripped, or rejected. TypeScript's structural assignability alone does not choose a runtime policy. |
-| `{ a?: string }` | `Schema.optional(convert(string))` is a candidate field declaration | Effect 4.1.1 exports the `optional` struct-field combinator. Decide whether it means property absence, present-with-`undefined`, or both for decode and encode. The FunScript parser has no `?` field marker in either record schemas or record annotation types. |
-| `T \| null`, `T \| undefined` | `Schema.Union([convert(T), Schema.Null])` or the corresponding `Schema.Undefined` union | Effect 4.1.1 declares both `Null` and `Undefined` and helpers `NullOr`, `UndefinedOr`, and `NullishOr`. These represent values, not an absent struct key. Do not silently collapse either to `Option<T>`. |
-| `A \| B` | `Schema.Union([convert(A), convert(B)])` is a candidate | Effect 4.1.1 exports `Union`; overlapping structural members need an explicit decode/error policy. Discriminated unions may map more predictably when a literal tag exists. |
-| recursive interface/type alias | `Schema.suspend(() => schemaRef)` is a candidate | Effect 4.1.1 exports `suspend`. The converter still needs cycle detection and a defined cache entry before descending; recursive static aliases may include unsupported constructs. |
-| `readonly` fields / `ReadonlyArray<T>` | same validation shape, readonly static output | `readonly` is a static mutation constraint, not necessarily a runtime freeze. Decide whether it affects generated type only. |
-| index signature / extra keys | record/key schema or open struct | Generic keys and arbitrary values may require explicit `unknown` schema and a policy for undeclared keys. |
-| `unknown` | `Schema.Unknown` | It validates nothing. This is a passthrough escape, not proof of a domain shape. |
-| `any`, functions, conditional/mapped types, generics | reject, or explicit schema | Guessing semantics is unsafe; checker-resolved instantiations may help but could make conversion context-dependent. |
+| TypeScript shape                                     | Possible schema mapping                                                                 | Open behavior / tradeoff                                                                                                                                                                                                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `string`, `number`, `boolean`                        | `Schema.String`, `Schema.Number`, `Schema.Boolean`                                      | These accept broad primitive domains; they do not infer branded or refined domain constraints.                                                                                                                                                                    |
+| `T[]` / `Array<T>`                                   | `Schema.Array(convert(T))` is a candidate                                               | Effect's `Schema.Array` declaration should be checked in the package API; generated static type and mutability policy need to agree. `ReadonlyArray<T>` has the same runtime array shape but a readonly static view.                                              |
+| `{ a: string; b: number }`                           | struct schema with required fields                                                      | Decide whether unknown keys are preserved, stripped, or rejected. TypeScript's structural assignability alone does not choose a runtime policy.                                                                                                                   |
+| `{ a?: string }`                                     | `Schema.optional(convert(string))` is a candidate field declaration                     | Effect 4.1.1 exports the `optional` struct-field combinator. Decide whether it means property absence, present-with-`undefined`, or both for decode and encode. The FunScript parser has no `?` field marker in either record schemas or record annotation types. |
+| `T \| null`, `T \| undefined`                        | `Schema.Union([convert(T), Schema.Null])` or the corresponding `Schema.Undefined` union | Effect 4.1.1 declares both `Null` and `Undefined` and helpers `NullOr`, `UndefinedOr`, and `NullishOr`. These represent values, not an absent struct key. Do not silently collapse either to `Option<T>`.                                                         |
+| `A \| B`                                             | `Schema.Union([convert(A), convert(B)])` is a candidate                                 | Effect 4.1.1 exports `Union`; overlapping structural members need an explicit decode/error policy. Discriminated unions may map more predictably when a literal tag exists.                                                                                       |
+| recursive interface/type alias                       | `Schema.suspend(() => schemaRef)` is a candidate                                        | Effect 4.1.1 exports `suspend`. The converter still needs cycle detection and a defined cache entry before descending; recursive static aliases may include unsupported constructs.                                                                               |
+| `readonly` fields / `ReadonlyArray<T>`               | same validation shape, readonly static output                                           | `readonly` is a static mutation constraint, not necessarily a runtime freeze. Decide whether it affects generated type only.                                                                                                                                      |
+| index signature / extra keys                         | record/key schema or open struct                                                        | Generic keys and arbitrary values may require explicit `unknown` schema and a policy for undeclared keys.                                                                                                                                                         |
+| `unknown`                                            | `Schema.Unknown`                                                                        | It validates nothing. This is a passthrough escape, not proof of a domain shape.                                                                                                                                                                                  |
+| `any`, functions, conditional/mapped types, generics | reject, or explicit schema                                                              | Guessing semantics is unsafe; checker-resolved instantiations may help but could make conversion context-dependent.                                                                                                                                               |
 
 The Effect constructor names above are verified in the locked 4.1.1 source;
 the mappings from TypeScript types to those constructors remain proposals, not
@@ -151,7 +151,7 @@ defined.
   Uses `ts` as a declaration modifier directly in front of `schema`, aligning with FunScript's existing `js` declaration modifier (`export js greet = ...`):
   ```funscript
   import type { User as UserType } from "./model"
-
+  
   ts schema User = UserType
   export ts schema User = UserType
   ```
@@ -210,7 +210,7 @@ category hierarchies, so supporting it would make imported-schema derivation
 useful for real data rather than only flat records. It is currently rejected
 with a source-located `Recursive type 'RecursiveTree' ... is not supported`
 diagnostic by the converter's type-identity cycle guard in
-`src/compiler/imported-schemas.ts`.
+`src/compiler/schemas/imported-schemas.ts`.
 
 Effect 4.1.1 exposes `Schema.suspend`, which provides the necessary lazy
 reference, but merely wrapping the repeated child is insufficient: recursive
@@ -233,4 +233,3 @@ terminates for the recursive input and still rejects recursion that passes
 through unsupported members. These exercise both compiler termination and
 runtime traversal; no claim should be made that infinitely cyclic JavaScript
 object values are valid serialized data.
-

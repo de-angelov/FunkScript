@@ -144,7 +144,7 @@ isSame = (a: Number, b: Number) => a #= b
 FunScript pipelines (`value |> stage(...)`) allow bare stage names to resolve to companion module methods based on the inferred type of the receiver expression:
 
 1. **Type Inference Pass:** In `inferPipelineCompanions`, the compiler analyzes the pipeline input expression within the TypeScript compilation context.
-2. **Proven Receivers:** If the receiver expression has a proven type corresponding to an Effect or `effect/http` companion module (`Array`, `Option`, `Result`, `Effect`, `Stream`, `Chunk`, `Layer`, `Schedule`, `Schema`, `Record`, `String`, `DateTime`, `Config`, `Cause`, `Exit`, `Redacted`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HashMap`, `HashSet`, `HttpClient`, `HttpClientRequest`, `HttpClientResponse`, `HttpServerResponse`, `Headers`, `Cookies`, `UrlParams`), bare operations in [`PIPELINE_COMPANION_CATALOG`](../src/emitter/pipeline-catalog.ts) are automatically dispatched to that companion module.
+2. **Proven Receivers:** If the receiver expression has a proven type corresponding to an Effect or `effect/http` companion module (`Array`, `Option`, `Result`, `Effect`, `Stream`, `Chunk`, `Layer`, `Schedule`, `Schema`, `Record`, `String`, `DateTime`, `Config`, `Cause`, `Exit`, `Redacted`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HashMap`, `HashSet`, `HttpClient`, `HttpClientRequest`, `HttpClientResponse`, `HttpServerResponse`, `Headers`, `Cookies`, `UrlParams`), bare operations in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts) are automatically dispatched to that companion module.
 
 For example, when the receiver is a proven array:
 
@@ -166,7 +166,7 @@ FunScript strictly rejects priority fallback, default companion weighting, and h
 
 ### Ambiguity Diagnostics Contract
 
-When a bare stage matches multiple candidate modules in [`PIPELINE_COMPANION_CATALOG`](../src/emitter/pipeline-catalog.ts) and the receiver cannot be proven to a single companion, the compiler throws a `PipelineResolutionError`:
+When a bare stage matches multiple candidate modules in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts) and the receiver cannot be proven to a single companion, the compiler throws a `PipelineResolutionError`:
 
 ```
 <name> is ambiguous for this pipeline; write <Module1>.<name>(...) or <Module2>.<name>(...)

@@ -6,15 +6,15 @@ import {
   type SchemaDeclaration,
   type Span,
   type TypeReferenceNode,
-} from "../ast/types.js";
-import { renderImport } from "../emitter/imports.js";
+} from "../../ast/types.js";
+import { renderImport } from "../../emitter/imports.js";
 import {
   emitTypeNode,
   emitTypeParameters,
   type TypeEmitterContext,
-} from "../emitter/types.js";
-import { FunScriptError } from "../errors.js";
-import { type TypeScriptCompilationContext } from "./typescript-context.js";
+} from "../../emitter/types.js";
+import { FunScriptError } from "../../errors.js";
+import { type TypeScriptCompilationContext } from "../typescript-context.js";
 
 export class ImportedSchemaError extends FunScriptError {
   readonly _tag = "ImportedSchemaError";

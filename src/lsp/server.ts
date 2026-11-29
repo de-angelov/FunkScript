@@ -1,22 +1,13 @@
+import { workspaceSnapshot, isExpectedFsAccessError } from "./workspace.js";
 import { EventEmitter } from "node:events";
 import * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  watch as watchDirectory,
-  type FSWatcher,
-} from "node:fs";
+import { existsSync, watch as watchDirectory, type FSWatcher } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
-import {
-  FunScriptError,
-  isFileNotFoundError,
-  toErrorMessage,
-} from "../errors.js";
+import { FunScriptError, toErrorMessage } from "../errors.js";
 
 function isExpectedUriError(error: unknown): boolean {
   return error instanceof URIError || error instanceof TypeError;
@@ -26,14 +17,6 @@ function isExpectedSyntaxError(error: unknown): boolean {
   return error instanceof FunScriptError || isExpectedUriError(error);
 }
 
-function isExpectedFsAccessError(error: unknown): boolean {
-  if (isFileNotFoundError(error)) return true;
-  if (typeof error !== "object" || error === null || !("code" in error)) {
-    return false;
-  }
-  const code = (error as { code?: unknown }).code;
-  return code === "EACCES" || code === "EPERM" || code === "ENOSYS";
-}
 import {
   createConnection,
   CodeActionKind,
@@ -1008,64 +991,12 @@ export class FunScriptLspServer extends EventEmitter {
     });
   }
 
-  /** Read a fresh workspace view; unsaved open buffers always win over disk. */
-  private workspaceSnapshot(): {
-    fun: TextDocumentItem[];
-    interop: TextDocumentItem[];
-  } | null {
-    if (!this.workspaceRoots.length) return null;
-    const files = new Map<string, TextDocumentItem>();
-    const visited = new Set<string>();
-    const excluded = new Set([
-      "node_modules",
-      ".git",
-      ".funscript",
-      "dist",
-      "build",
-      "coverage",
-    ]);
-    const walk = (directory: string): void => {
-      if (visited.has(directory)) return;
-      visited.add(directory);
-      for (const entry of readdirSync(directory, { withFileTypes: true })) {
-        if (excluded.has(entry.name)) continue;
-        const path = join(directory, entry.name);
-        if (entry.isSymbolicLink())
-          throw new Error("Workspace contains an unindexed symbolic link");
-        if (entry.isDirectory()) {
-          walk(path);
-          continue;
-        }
-        if (
-          !entry.isFile() ||
-          !/\.(?:fun|funs|funx|[cm]?[jt]sx?)$/.test(entry.name)
-        )
-          continue;
-        const uri = pathToFileURL(path).href;
-        files.set(uri, {
-          uri,
-          languageId: "",
-          version: 0,
-          text: readFileSync(path, "utf8"),
-        });
-      }
-    };
-    try {
-      for (const root of this.workspaceRoots) walk(root);
-    } catch (error) {
-      if (!isExpectedFsAccessError(error)) throw error;
-      return null;
-    }
-    for (const doc of [
-      ...this.documents.values(),
-      ...this.interopDocuments.values(),
-    ])
-      files.set(doc.uri, doc);
-    const all = [...files.values()];
-    return {
-      fun: all.filter((doc) => /\.(?:fun|funs|funx)$/.test(doc.uri)),
-      interop: all.filter((doc) => /\.[cm]?[jt]sx?$/.test(doc.uri)),
-    };
+  private workspaceSnapshot() {
+    return workspaceSnapshot(
+      this.workspaceRoots,
+      this.documents.values(),
+      this.interopDocuments.values(),
+    );
   }
 
   public async handleMessage(msg: Message): Promise<ResponseMessage | void> {

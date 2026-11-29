@@ -7,7 +7,7 @@ import {
 import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
-} from "../emitter/pipeline-catalog.js";
+} from "../compiler/pipelines/catalog.js";
 import { DOC_CATALOG, getAllDocKeywords } from "./docs.js";
 
 export interface IndexedDocument {

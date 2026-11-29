@@ -6,7 +6,8 @@ import * as path from "node:path";
 import { uniq } from "es-toolkit";
 import { compileString } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
-import { sourceOutputCollision } from "./output-collisions.js";
+import { sourceOutputCollision } from "../compiler/modules/output-collisions.js";
+import { planBuildOutputs } from "../compiler/modules/output-plan.js";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
@@ -325,57 +326,16 @@ export const buildCommand = (
       );
     }
 
-    // Resolve every destination before compiling or writing, so a collision never
-    // leaves a partially overwritten build. With --outDir, preserve paths relative
-    // to the common input root (for example src/a/main.fun -> dist/a/main.ts).
-    const rootsForLayout = [
-      ...sourceRoots,
-      ...filesToBuild.map((file) => path.dirname(path.resolve(file))),
-    ];
-    const commonSourceRoot = rootsForLayout.length
-      ? rootsForLayout
-          .map((root) => root.split(path.sep))
-          .reduce((common, parts) => {
-            let length = 0;
-            while (
-              length < common.length &&
-              length < parts.length &&
-              common[length] === parts[length]
-            )
-              length++;
-            return common.slice(0, length);
-          })
-          .join(path.sep) || path.parse(sourceRoots[0]).root
-      : process.cwd();
-    const destinations = new Map<string, string[]>();
-    for (const filePath of filesToBuild) {
-      const ext = filePath.endsWith(".funx") ? ".tsx" : ".ts";
-      const baseName = path.basename(filePath, path.extname(filePath)) + ext;
-      const target =
-        outPath && filesToBuild.length === 1
-          ? outPath
-          : buildOutDir
-            ? path.join(
-                buildOutDir,
-                path
-                  .relative(commonSourceRoot, path.resolve(filePath))
-                  .replace(/\.funx?$/, ext),
-              )
-            : path.join(path.dirname(filePath), baseName);
-      const key = path.resolve(target);
-      destinations.set(key, [...(destinations.get(key) ?? []), filePath]);
-    }
-    const collisions = [...destinations].filter(
-      ([, inputs]) => inputs.length > 1,
-    );
-    if (collisions.length) {
+    let plannedOutputs: Map<string, string>;
+    try {
+      plannedOutputs = planBuildOutputs(filesToBuild, sourceRoots, {
+        cwd: process.cwd(),
+        out: outPath,
+        outDir: buildOutDir,
+      });
+    } catch (error) {
       process.exitCode = 1;
-      for (const [destination, inputs] of collisions) {
-        yield* Console.error(
-          `Build output collision at '${destination}': ${inputs.join(", ")}`,
-        );
-      }
-      return;
+      return yield* Console.error(toErrorMessage(error));
     }
 
     if (
@@ -416,23 +376,7 @@ export const buildCommand = (
     for (const filePath of filesToBuild) {
       const source = yield* readFile(filePath);
 
-      let targetOut: string;
-      if (outPath && filesToBuild.length === 1) {
-        targetOut = outPath;
-      } else {
-        const ext = filePath.endsWith(".funx") ? ".tsx" : ".ts";
-        const baseName = path.basename(filePath, path.extname(filePath)) + ext;
-        if (buildOutDir) {
-          targetOut = path.join(
-            buildOutDir,
-            path
-              .relative(commonSourceRoot, path.resolve(filePath))
-              .replace(/\.funx?$/, ext),
-          );
-        } else {
-          targetOut = path.join(path.dirname(filePath), baseName);
-        }
-      }
+      const targetOut = plannedOutputs.get(filePath)!;
 
       const result = yield* compileString(source, filePath, {
         sourcemap: isSourcemap,

@@ -8,7 +8,7 @@ import {
   type PipelineExpression,
   type Program,
   type Span,
-} from "../ast/types.js";
+} from "../../ast/types.js";
 import {
   type StageResolution,
   COMPARISON_METHOD_MAP,
@@ -19,20 +19,20 @@ import {
   ES_TOOLKIT_TIMING_DATA_LAST,
   Emitter,
   PipelineResolutionError,
-} from "../emitter/emitter.js";
+} from "../../emitter/emitter.js";
 import {
   DURATION_COMPANION_METHODS,
   STRING_COMPANION_METHODS,
-} from "../emitter/pipeline-resolution.js";
+} from "./resolution.js";
 import {
   COMPANION_IMPORT_SOURCE,
   type PipelineCompanionModule,
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
-} from "../emitter/pipeline-catalog.js";
-import { FunScriptError } from "../errors.js";
-import { walkAst } from "../ast/walk.js";
-import { type TypeScriptCompilationContext } from "./typescript-context.js";
+} from "./catalog.js";
+import { FunScriptError } from "../../errors.js";
+import { walkAst } from "../../ast/walk.js";
+import { type TypeScriptCompilationContext } from "../typescript-context.js";
 
 function addPatternNames(pat: Pattern, names: Set<string>): void {
   if (pat.kind === "VariablePattern") names.add(pat.name.name);
@@ -162,7 +162,7 @@ export function inferPipelineCompanions(
   importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>,
   importedRecordContracts?: ReadonlyMap<
     string,
-    import("../ast/types.js").RecordTypeNode
+    import("../../ast/types.js").RecordTypeNode
   >,
   importedGenericDataSchemas?: ReadonlyMap<string, number>,
   importedIdentitySchemas?: ReadonlySet<string>,
@@ -170,7 +170,7 @@ export function inferPipelineCompanions(
   tolerateUnresolvedStages = false,
   importedNullishSchemas?: ReadonlyMap<
     string,
-    ReadonlyMap<string, import("../ast/types.js").TypeNode>
+    ReadonlyMap<string, import("../../ast/types.js").TypeNode>
   >,
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
 ): PipelineCompanionMap {

@@ -1,3 +1,5 @@
+import { emitTaggedMatch } from "./tagged-match.js";
+import { collectLocalBindings } from "./local-bindings.js";
 import ts from "typescript";
 import { indentContinuation } from "./indent.js";
 import {
@@ -6,7 +8,6 @@ import {
   type BindingTarget,
   type CallExpression,
   type EffectBlockExpression,
-  type EffectStatement,
   type ErrorDeclaration,
   type Expression,
   type FunctionBody,
@@ -22,7 +23,6 @@ import {
   type JSXTagName,
   type JSXText,
   type MatchExpression,
-  type MatchArm,
   type MemberExpression,
   type MutBlockExpression,
   type ParBlockExpression,
@@ -77,12 +77,12 @@ import {
   COMPANION_IMPORT_SOURCE,
   PIPELINE_COMPANION_CATALOG,
   type PipelineCompanionModule,
-} from "./pipeline-catalog.js";
+} from "../compiler/pipelines/catalog.js";
 import {
   COMPARISON_METHOD_MAP,
   ES_TOOLKIT_METHODS,
   PipelineResolver,
-} from "./pipeline-resolution.js";
+} from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers } from "./runtime-helpers.js";
 import { emitSchemaDeclaration, emitSchemaTypeField } from "./schemas.js";
 import {
@@ -110,7 +110,7 @@ export {
   ES_TOOLKIT_STRING_METHODS,
   ES_TOOLKIT_TIMING_DATA_LAST,
   PipelineResolutionError,
-} from "./pipeline-resolution.js";
+} from "../compiler/pipelines/resolution.js";
 
 export interface StageResolution {
   module: string;
@@ -2829,7 +2829,7 @@ export class Emitter {
           this.variableTypeScopes.push(new Map(varTypeEntries));
           this.recordScopes.push(records);
           this.localBindingScopes.push(
-            this.collectLocalBindings(
+            collectLocalBindings(
               expr.body.kind === "BlockStatement" ? expr.body.statements : [],
             ),
           );
@@ -2942,7 +2942,25 @@ export class Emitter {
       getTypeNodeForExpression: (expression) =>
         this.getTypeNodeForExpression(expression),
       emitTaggedMatch: (expression, arms, inputType, source) =>
-        this.emitTaggedMatch(expression, arms, inputType, source),
+        emitTaggedMatch(
+          {
+            taggedUnionVariants: this.taggedUnionVariants,
+            taggedUnionParameters: this.taggedUnionParameters,
+            localBindingScopes: this.localBindingScopes,
+            importedTaggedUnionNames: this.importedTaggedUnionNames,
+            getTypeNodeForExpression: (value) =>
+              this.getTypeNodeForExpression(value),
+            isKnownTaggedConstructor: (value, variants, seen) =>
+              this.isKnownTaggedConstructor(value, variants, seen),
+            emitExpression: (value) => this.emitExpression(value),
+            emitTypeParameters: (params, arrow) =>
+              this.emitTypeParameters(params, arrow),
+          },
+          expression,
+          arms,
+          inputType,
+          source,
+        ),
       requireTsPattern: () => {
         this.needsTsPattern = true;
       },
@@ -3046,102 +3064,6 @@ export class Emitter {
     }).emitMatchExpression(expr, pipelineScrutineeType, pipelineSource);
   }
 
-  private emitTaggedMatch(
-    expression: Expression | undefined,
-    arms: MatchArm[],
-    inputType?: TypeNode,
-    pipelineSource?: Expression,
-  ): string | undefined {
-    const constructors = arms.flatMap((arm) =>
-      arm.pattern.kind === "ConstructorPattern"
-        ? [arm.pattern.constructorName.name]
-        : [],
-    );
-    if (new Set(constructors).size < 2) return undefined;
-    const candidates = [...this.taggedUnionVariants].filter(
-      ([name, variants]) =>
-        this.taggedUnionParameters.has(name) &&
-        constructors.every((variant) => variants.has(variant)),
-    );
-    const visible = candidates.filter(([name]) => !name.startsWith("import("));
-    const chosen = visible.length ? visible : candidates;
-    if (chosen.length !== 1) return undefined;
-    const [name] = chosen[0];
-    const source = expression ?? pipelineSource;
-    const localSource =
-      source?.kind === "Identifier" &&
-      this.localBindingScopes.some((scope) => scope.has(source.name));
-    const knownType = localSource
-      ? undefined
-      : expression
-        ? this.getTypeNodeForExpression(expression)
-        : inputType;
-    if (knownType) return undefined;
-    if (
-      !source ||
-      !this.isKnownTaggedConstructor(
-        source,
-        this.taggedUnionVariants.get(name)!,
-        new Set(),
-      )
-    )
-      return undefined;
-    const input = expression ? this.emitExpression(expression) : "$v";
-    const params = this.taggedUnionParameters.get(name)!;
-    if (params.length === 0) return `match<${name}>(${input})`;
-    if (this.importedTaggedUnionNames.has(name)) {
-      const anyArgs = params.map(() => "any").join(", ");
-      const inferredNames = params.map((_, index) => `$funscriptType${index}`);
-      const inferredArgs = inferredNames
-        .map((param) => `infer ${param}`)
-        .join(", ");
-      const resultType = `$funscriptInput extends ${name}<${inferredArgs}> ? ${name}<${inferredNames.join(", ")}> : never`;
-      return `match((<$funscriptInput extends ${name}<${anyArgs}>>($value: $funscriptInput): ${resultType} => $value as unknown as ${resultType})(${input}))`;
-    }
-    const typeParams = this.emitTypeParameters(params, true);
-    const args = params.map((param) => param.name.name).join(", ");
-    return `match((${typeParams}($value: ${name}<${args}>): ${name}<${args}> => $value)(${input}))`;
-  }
-
-  private collectLocalBindings(
-    statements: readonly (Statement | EffectStatement)[],
-  ): Map<string, { init: Expression; isMut: boolean }> {
-    const bindings = new Map<string, { init: Expression; isMut: boolean }>();
-    for (const statement of statements) {
-      if (statement.kind === "BindingDeclaration" && "name" in statement.id) {
-        bindings.set(statement.id.name, statement);
-      }
-      if (
-        statement.kind === "EffectBindStatement" &&
-        statement.id.kind === "Identifier" &&
-        statement.effect.kind === "CallExpression"
-      ) {
-        const { callee, args } = statement.effect;
-        if (
-          callee.kind === "MemberExpression" &&
-          callee.object.kind === "UpperIdentifier" &&
-          callee.object.name === "Effect"
-        ) {
-          let value: Expression | undefined;
-          if (callee.property.name === "succeed") value = args[0];
-          if (
-            callee.property.name === "sync" &&
-            args[0]?.kind === "FunctionExpression" &&
-            args[0].params.length === 0
-          ) {
-            value =
-              args[0].body.kind === "BlockStatement"
-                ? args[0].body.finalExpression
-                : args[0].body;
-          }
-          if (value)
-            bindings.set(statement.id.name, { init: value, isMut: false });
-        }
-      }
-    }
-    return bindings;
-  }
-
   private isKnownTaggedConstructor(
     expression: Expression,
     variants: ReadonlySet<string>,
@@ -3198,7 +3120,7 @@ export class Emitter {
         if (!result) return false;
         if (fn.body.kind === "BlockStatement")
           this.localBindingScopes.push(
-            this.collectLocalBindings(fn.body.statements),
+            collectLocalBindings(fn.body.statements),
           );
         try {
           return this.isKnownTaggedConstructor(result, variants, nextSeen);
@@ -3235,7 +3157,7 @@ export class Emitter {
   }
 
   public emitEffectBlockExpression(expr: EffectBlockExpression): string {
-    this.localBindingScopes.push(this.collectLocalBindings(expr.body));
+    this.localBindingScopes.push(collectLocalBindings(expr.body));
     try {
       return emitEffectBlockExpression(this, expr);
     } finally {

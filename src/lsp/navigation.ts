@@ -14,6 +14,7 @@ import type { Program } from "../ast/types.js";
 import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
+import { resolveFunModule } from "../compiler/modules/resolution.js";
 import { DefinitionFinder, findDefinition, spanToRange } from "./definition.js";
 import {
   ParsedDocumentCache,
@@ -91,6 +92,23 @@ class NavigationAnalysis {
       if (!isExpectedUriError(error)) throw error;
       return undefined;
     }
+    const available = new Map<string, Doc>();
+    for (const candidate of this.documents) {
+      if (!candidate.uri.startsWith("file:")) continue;
+      try {
+        available.set(fileURLToPath(candidate.uri), candidate);
+      } catch (error) {
+        if (!isExpectedUriError(error)) throw error;
+      }
+    }
+    const funTarget = resolveFunModule(
+      fileURLToPath(doc.uri),
+      modulePath,
+      (file) => available.has(file),
+      { directories: true },
+    );
+    if (funTarget) return available.get(funTarget);
+    if (/\.funx?$/.test(modulePath)) return undefined;
     const stem = base.endsWith(".js") ? base.slice(0, -3) : base;
     const candidates = new Set([
       base,

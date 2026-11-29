@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import * as path from "node:path";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
-import { resolveImportedRecordFunctions } from "../src/compiler/imported-record-functions.js";
+import { resolveImportedRecordFunctions } from "../src/compiler/schemas/imported-record-functions.js";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import type { TypeNode } from "../src/ast/types.js";
 

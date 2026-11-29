@@ -11,6 +11,7 @@ import {
   isModuleNotFoundError,
 } from "../errors.js";
 import { packageFingerprint } from "./package-fingerprint.js";
+import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
 
 /**
  * Fingerprint only dependency graphs entirely represented by this snapshot.
@@ -68,7 +69,7 @@ export function incrementalDependencyKeys(
       createHash("sha256").update(source).digest("hex"),
     ]),
   );
-  const exists = (file: string) => sources.has(file) || fs.existsSync(file);
+  const exists = (file: string) => sources.has(file) || sourceFileExists(file);
   for (const [filename, source] of sources) {
     const dependencies: string[] = [];
     const packages: string[] = [];
@@ -148,32 +149,14 @@ export function incrementalDependencyKeys(
           else packages.push(fingerprint);
           continue;
         }
-        const requested = path.resolve(path.dirname(filename), specifier);
-        let candidates: string[] = [];
-        if (/\.funx?$/.test(requested)) candidates = [requested];
-        else if (requested.endsWith(".js")) {
-          const base = requested.slice(0, -3);
-          if (
-            [
-              requested,
-              `${base}.ts`,
-              `${base}.tsx`,
-              `${base}.jsx`,
-              `${base}.d.ts`,
-              `${base}.d.mts`,
-              `${base}.d.cts`,
-            ].some(exists)
-          ) {
-            safe = false;
-            continue;
-          }
-          candidates = [`${base}.fun`, `${base}.funx`].filter(exists);
-        }
-        if (candidates.length !== 1 || !sources.has(candidates[0])) {
+        const target = resolveFunModule(filename, specifier, exists, {
+          directories: true,
+        });
+        if (!target || !sources.has(target)) {
           safe = false;
           continue;
         }
-        dependencies.push(candidates[0]);
+        dependencies.push(target);
       }
     } catch (error) {
       if (!(error instanceof FunScriptError)) throw error;

@@ -10,7 +10,7 @@ import type {
   Program,
 } from "../ast/types.js";
 import { isExpectedSyntaxError } from "../errors.js";
-import { COMPANION_IMPORT_SOURCE } from "../emitter/pipeline-catalog.js";
+import { COMPANION_IMPORT_SOURCE } from "../compiler/pipelines/catalog.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";

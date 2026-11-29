@@ -3,12 +3,12 @@ import type {
   Expression,
   Identifier,
   RecordEntry,
-} from "../ast/types.js";
+} from "../../ast/types.js";
 import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
   type PipelineCompanionModule,
-} from "./pipeline-catalog.js";
+} from "./catalog.js";
 
 export const STRING_COMPANION_METHODS = new Set([
   ...PIPELINE_COMPANION_CATALOG.String,

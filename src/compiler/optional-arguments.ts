@@ -8,6 +8,7 @@ import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
+import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
 
 /** Determine optional argument conversions from types, never from runtime shape. */
 export function resolveOptionalArguments(
@@ -74,19 +75,16 @@ export function resolveOptionalArguments(
       )
         continue;
       const specifier = item.source.parts[0].value;
-      if (!specifier.startsWith(".") || !/\.(?:js|funx?)$/.test(specifier))
-        continue;
-      const target = path.resolve(path.dirname(currentFile), specifier);
-      const candidates = /\.funx?$/.test(target)
-        ? [target]
-        : [target.slice(0, -3) + ".fun", target.slice(0, -3) + ".funx"];
-      for (const file of candidates) {
-        const norm = path.resolve(file);
-        if (!visited.has(norm) && fs.existsSync(file)) {
-          visited.add(norm);
-          known.set(file, fs.readFileSync(file, "utf8"));
-          queue.push(file);
-        }
+      const file = resolveFunModule(
+        currentFile,
+        specifier,
+        (candidate) => known.has(candidate) || sourceFileExists(candidate),
+        { directories: true },
+      );
+      if (file && !visited.has(file)) {
+        visited.add(file);
+        if (!known.has(file)) known.set(file, fs.readFileSync(file, "utf8"));
+        queue.push(file);
       }
     }
   }

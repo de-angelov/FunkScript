@@ -5,7 +5,7 @@ import { TypeScriptCompilationContext } from "../compiler/typescript-context.js"
 import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
-} from "../emitter/pipeline-catalog.js";
+} from "../compiler/pipelines/catalog.js";
 import { Lexer } from "../lexer/lexer.js";
 import { BANNED_KEYWORDS, KEYWORDS } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";

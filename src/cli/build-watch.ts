@@ -11,7 +11,8 @@ import {
   type FunScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { collectCliFiles } from "./typecheck.js";
-import { sourceOutputCollision } from "./output-collisions.js";
+import { sourceOutputCollision } from "../compiler/modules/output-collisions.js";
+import { planBuildOutputs } from "../compiler/modules/output-plan.js";
 
 export interface WatchBuildOptions {
   targets: string[];
@@ -40,25 +41,6 @@ const sourceRootForFile = (filename: string): string => {
   return srcIndex > 0
     ? parts.slice(0, srcIndex + 1).join(path.sep)
     : path.dirname(filename);
-};
-
-const commonDirectory = (directories: string[]): string => {
-  const [first, ...rest] = directories.map((directory) =>
-    path.resolve(directory),
-  );
-  if (!first) return process.cwd();
-  const commonParts = rest.reduce((common, directory) => {
-    const parts = directory.split(path.sep);
-    let length = 0;
-    while (
-      length < common.length &&
-      length < parts.length &&
-      common[length] === parts[length]
-    )
-      length++;
-    return common.slice(0, length);
-  }, first.split(path.sep));
-  return commonParts.join(path.sep) || path.parse(first).root;
 };
 
 /** Poll complete source and dependency snapshots; never overlap builds. */
@@ -263,29 +245,13 @@ export async function watchBuild(
                 return stat?.isDirectory() ? root : sourceRootForFile(root);
               }),
             );
-            const commonRoot = commonDirectory([
-              ...targetRoots,
-              ...outputFiles.map((file) => path.dirname(file)),
-            ]);
-            const destinations = new Set<string>();
+            const plannedOutputs = planBuildOutputs(outputFiles, targetRoots, {
+              cwd,
+              out: options.out,
+              outDir: options.outDir,
+            });
             const writes = outputFiles.map((file) => {
-              const ext = file.endsWith(".funx") ? ".tsx" : ".ts";
-              const outputRelative = path
-                .relative(commonRoot, file)
-                .replace(/\.funx?$/, ext);
-              const destination = path.resolve(
-                cwd,
-                options.out && outputFiles.length === 1
-                  ? options.out
-                  : options.outDir
-                    ? path.join(options.outDir, outputRelative)
-                    : file.replace(/\.funx?$/, ext),
-              );
-              if (destinations.has(destination) || sources.has(destination))
-                throw new Error(
-                  `Multiple inputs or an input would be overwritten by ${destination}`,
-                );
-              destinations.add(destination);
+              const destination = plannedOutputs.get(file)!;
               const content = result.outputs[file];
               if (content === undefined)
                 throw new Error(`Missing build output for ${file}`);

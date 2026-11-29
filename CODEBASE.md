@@ -30,6 +30,12 @@ source (.fun/.funx)
 Type-checking of generated TypeScript happens separately via `src/compiler/check.ts` (tsc API)
 and powers `funscript check`, `funscript build`, and `funscript run`.
 
+Local source module resolution and output-path collision rules live in
+`src/compiler/modules/`. CLI graph collection, checker resolution, imported
+record analysis, and incremental dependency tracking share those rules. The
+TypeScript host and runtime plugins retain their own external-module and loader
+integration, respectively.
+
 ---
 
 ## 2. Repository layout
@@ -62,6 +68,7 @@ funscript/
 ```
 
 Generated references live under `docs/reference/` and are produced from code:
+
 - `docs/reference/cli.md` from `src/cli/commands.ts` (`CLI_COMMANDS`)
 - `docs/reference/language.md` from `src/lsp/docs.ts` (`DOC_CATALOG`)
 - `docs/reference/api.md` from `package.json` exports
@@ -104,9 +111,15 @@ Everything is a tagged union via `kind: "..."`. Top-level declarations:
 
 ```ts
 TopLevelDeclaration =
-  ImportDeclaration | ExportDeclaration | ExportDefaultDeclaration |
-  SchemaDeclaration | ErrorDeclaration | ServiceDeclaration |
-  BindingDeclaration | TsEscapeDeclaration | WhenStatement
+  ImportDeclaration |
+  ExportDeclaration |
+  ExportDefaultDeclaration |
+  SchemaDeclaration |
+  ErrorDeclaration |
+  ServiceDeclaration |
+  BindingDeclaration |
+  TsEscapeDeclaration |
+  WhenStatement;
 ```
 
 Key expression nodes: `PipelineExpression`, `BinaryExpression`, `UnaryExpression`,
@@ -144,6 +157,7 @@ Precedence chain (low to high): pipeline -> logical or -> logical and -> equalit
 handled in primary and statement contexts.
 
 When adding syntax:
+
 1. Add AST node interface in `src/ast/types.ts`.
 2. Add parsing in the appropriate `parse*` method.
 3. Add emitter case.
@@ -156,6 +170,7 @@ When adding syntax:
 ## 7. Compiler orchestration (`src/compiler.ts`)
 
 `compileString(source, filename, options)`:
+
 1. `new Lexer(...).tokenize()`
 2. `new Parser(...).parse()`
 3. Build `TypeScriptCompilationContext` (if not provided).
@@ -175,19 +190,19 @@ Cross-module analysis uses `options.virtualSources: Map<absPath, source>` and `s
 
 ## 8. Semantic passes (`src/compiler/`)
 
-| File | Role |
-| --- | --- |
-| `typescript-context.ts` | Reuses a ts.CompilerHost/Program across passes for one file. |
-| `numeric-comparisons.ts` | Marks `__funscriptNumericOperand(...)` wrappers, checks via tsc that both operands are numbers; throws `NumericComparisonError` with span. |
-| `pipeline-companions.ts` | Marks `__funscriptPipelineSource` and `__funscriptDirectCall` markers, runs tsc to infer types across stages, resolves companion modules and abstract functions (chaining inferred stage types), and resolves typed comparisons (`lessThan`, `greaterThan`, etc.). |
-| `js-interop-nullability.ts` | Resolves awaited TS type of `__funscriptJs` calls to set nullable flag. |
-| `imported-schemas.ts` | Resolves `schema X = from ts<T>` from imported TS types. |
-| `imported-record-functions.ts` | Tracks functions with optional-record params across modules. |
-| `package-record-contracts.ts` | Resolves record contracts from package `.d.ts`. |
-| `record-contracts.ts` | `isRecordContract`: a record with callable/Effect fields is a compile-time contract, not a codec. |
-| `check.ts` | tsc-based type checking + source-map location remapping. |
+| File                                   | Role                                                                                                                                                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `typescript-context.ts`                | Reuses a ts.CompilerHost/Program across passes for one file.                                                                                                                                                                                                       |
+| `numeric-comparisons.ts`               | Marks `__funscriptNumericOperand(...)` wrappers, checks via tsc that both operands are numbers; throws `NumericComparisonError` with span.                                                                                                                         |
+| `pipelines/companions.ts`              | Marks `__funscriptPipelineSource` and `__funscriptDirectCall` markers, runs tsc to infer types across stages, resolves companion modules and abstract functions (chaining inferred stage types), and resolves typed comparisons (`lessThan`, `greaterThan`, etc.). |
+| `js-interop-nullability.ts`            | Resolves awaited TS type of `__funscriptJs` calls to set nullable flag.                                                                                                                                                                                            |
+| `schemas/imported-schemas.ts`          | Resolves `schema X = from ts<T>` from imported TS types.                                                                                                                                                                                                           |
+| `schemas/imported-record-functions.ts` | Tracks functions with optional-record params across modules.                                                                                                                                                                                                       |
+| `package-record-contracts.ts`          | Resolves record contracts from package `.d.ts`.                                                                                                                                                                                                                    |
+| `record-contracts.ts`                  | `isRecordContract`: a record with callable/Effect fields is a compile-time contract, not a codec.                                                                                                                                                                  |
+| `check.ts`                             | tsc-based type checking + source-map location remapping.                                                                                                                                                                                                           |
 
-These passes work by emitting *marked* code (identity wrappers) and asking TypeScript for types,
+These passes work by emitting _marked_ code (identity wrappers) and asking TypeScript for types,
 then feeding facts back into the real emitter. This is a key pattern: **probe with tsc, emit for real**.
 
 ---
@@ -195,6 +210,7 @@ then feeding facts back into the real emitter. This is a key pattern: **probe wi
 ## 9. Emitter (`src/emitter/emitter.ts`, 1738 lines)
 
 `Emitter.emit()`:
+
 - Validates record contracts (throws if used outside direct function params).
 - Emits top-level declarations.
 - Generates header imports based on `effectImports`, `needsTsPattern`, `needsMutative`, etc.
@@ -206,7 +222,7 @@ then feeding facts back into the real emitter. This is a key pattern: **probe wi
 Pipeline emission (`emitPipelineExpression`) is the most intricate: resolves companion module
 (Array/Effect/Option/Result/Chunk/Schedule/Layer/Stream/Schema/Number/String/...) and rewrites
 `x |> f` into `pipe(x, ...)` with companion-qualified calls. Catalog in
-`src/emitter/pipeline-catalog.ts` (`PIPELINE_COMPANION_CATALOG`, `pipelineCompanionCandidates`).
+`src/compiler/pipelines/catalog.ts` (`PIPELINE_COMPANION_CATALOG`, `pipelineCompanionCandidates`).
 
 Service declarations emit `Context.Tag` + Layer wiring. Error declarations emit tagged errors.
 
@@ -272,6 +288,7 @@ Conformance tests (`tests/conformance.test.ts`) compare `.fun`/`.funx` inputs to
 / `.expected.error` golden files under `tests/fixtures/conformance/`.
 
 When changing behavior:
+
 - Update or add golden files carefully (they are the spec).
 - Run `npm test`.
 - For formatting, `npm run fmt:check` and `npm run prettier:check`.
@@ -284,6 +301,7 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 ## 16. Common edit recipes
 
 **Add a new keyword/operator**
+
 1. `src/lexer/tokens.ts`: `TokenType`, `KEYWORDS` (and `BANNED_*` if retiring).
 2. `src/lexer/lexer.ts`: tokenization if multi-char.
 3. `src/parser/parser.ts`: parse at correct precedence.
@@ -294,6 +312,7 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 8. Tests + `npm run docs:generate`.
 
 **Add a new top-level declaration**
+
 1. AST: `TopLevelDeclaration` union + interface.
 2. Parser: `parseTopLevelDeclaration`.
 3. Emitter: `emitTopLevelDeclaration` case.
@@ -302,6 +321,7 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 6. Tests/goldens.
 
 **Add a new expression**
+
 1. AST interface + `Expression` union.
 2. Parser precedence placement.
 3. Emitter case.
@@ -310,20 +330,24 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 6. Tests.
 
 **Change pipeline companion resolution**
-- `src/emitter/pipeline-catalog.ts` for catalog lists.
-- `src/compiler/pipeline-companions.ts` for type inference.
+
+- `src/compiler/pipelines/catalog.ts` for catalog lists.
+- `src/compiler/pipelines/companions.ts` for type inference.
 - Tests: `tests/pipeline-catalog.test.ts`, `tests/conformance-pipeline.test.ts`.
 
 **Change numeric comparison rules**
+
 - `src/compiler/numeric-comparisons.ts`.
 - Docs `docs/syntax.md` section 4.2.
 
 **Add a CLI command**
+
 - `src/cli/commands.ts` `CLI_COMMANDS`.
 - `src/cli/index.ts` dispatch + implementation.
 - Regenerate docs.
 
 **Add an LSP feature**
+
 - `src/lsp/*.ts`; wire in `server.ts`.
 
 ---
@@ -351,26 +375,26 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 
 ## 18. Key files quick reference
 
-| Task | File |
-| --- | --- |
-| AST definitions | `src/ast/types.ts` |
-| Tokens/keywords | `src/lexer/tokens.ts` |
-| Lexer | `src/lexer/lexer.ts` |
-| Parser | `src/parser/parser.ts` |
-| Compile orchestrator | `src/compiler.ts` |
-| Type checker | `src/compiler/check.ts` |
-| TS context | `src/compiler/typescript-context.ts` |
-| Emitter | `src/emitter/emitter.ts` |
-| Pipeline catalog | `src/emitter/pipeline-catalog.ts` |
-| Imports helper | `src/emitter/imports.ts` |
-| Formatter | `src/formatter/index.ts` |
-| Prettier plugin | `src/formatter/prettier.ts` |
-| LSP server | `src/lsp/server.ts` |
-| LSP docs | `src/lsp/docs.ts` |
-| CLI | `src/cli/index.ts`, `src/cli/commands.ts` |
-| Vite plugin | `src/plugins/vite.ts` |
-| Public exports | `src/index.ts` |
-| Errors | `src/errors.ts` |
+| Task                 | File                                      |
+| -------------------- | ----------------------------------------- |
+| AST definitions      | `src/ast/types.ts`                        |
+| Tokens/keywords      | `src/lexer/tokens.ts`                     |
+| Lexer                | `src/lexer/lexer.ts`                      |
+| Parser               | `src/parser/parser.ts`                    |
+| Compile orchestrator | `src/compiler.ts`                         |
+| Type checker         | `src/compiler/check.ts`                   |
+| TS context           | `src/compiler/typescript-context.ts`      |
+| Emitter              | `src/emitter/emitter.ts`                  |
+| Pipeline catalog     | `src/compiler/pipelines/catalog.ts`       |
+| Imports helper       | `src/emitter/imports.ts`                  |
+| Formatter            | `src/formatter/index.ts`                  |
+| Prettier plugin      | `src/formatter/prettier.ts`               |
+| LSP server           | `src/lsp/server.ts`                       |
+| LSP docs             | `src/lsp/docs.ts`                         |
+| CLI                  | `src/cli/index.ts`, `src/cli/commands.ts` |
+| Vite plugin          | `src/plugins/vite.ts`                     |
+| Public exports       | `src/index.ts`                            |
+| Errors               | `src/errors.ts`                           |
 
 ---
 
@@ -397,4 +421,4 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 
 ---
 
-*This guide is maintained by hand. Update it when you add modules or change the pipeline.*
+_This guide is maintained by hand. Update it when you add modules or change the pipeline._

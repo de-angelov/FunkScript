@@ -7,7 +7,7 @@ import type { Span } from "../ast/types.js";
 import {
   ImportedSchemaError,
   resolveImportedSchemas,
-} from "../compiler/imported-schemas.js";
+} from "../compiler/schemas/imported-schemas.js";
 import { validateBooleanOperators } from "../compiler/boolean-operators.js";
 import { validateNumericComparisons } from "../compiler/numeric-comparisons.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";

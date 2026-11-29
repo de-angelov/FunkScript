@@ -6,6 +6,10 @@ import { typeCheckFiles } from "../compiler/check.js";
 import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
+import {
+  resolveFunModule,
+  sourceFileExists,
+} from "../compiler/modules/resolution.js";
 
 /** Include local FunScript modules in the checker's virtual TypeScript program. */
 export const collectCliFiles = (
@@ -40,46 +44,10 @@ export const collectCliFiles = (
         const specifier = declaration.source.parts
           .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
           .join("");
-        if (!specifier.startsWith(".")) continue;
-        const target = path.resolve(path.dirname(file), specifier);
-        const stem = target.replace(/\.(?:js|jsx|ts|tsx|fun|funx)$/, "");
-        const isFun = /\.funx?$/.test(target);
-        const exists = (candidate: string) =>
-          fs.stat(candidate).then(
-            (stat) => stat.isFile(),
-            () => false,
-          );
-        if (!isFun) {
-          // Leave actual JS/TS targets to TypeScript instead of adding a competing
-          // FunScript file with the same stem to the virtual program.
-          const regular = [
-            target,
-            `${stem}.ts`,
-            `${stem}.tsx`,
-            `${stem}.jsx`,
-            `${stem}.d.ts`,
-            `${stem}.d.mts`,
-            `${stem}.d.cts`,
-          ];
-          if (
-            (yield* Effect.promise(() =>
-              Promise.all(regular.map(exists)),
-            )).some(Boolean)
-          )
-            continue;
-        }
-        const candidates = isFun
-          ? [target]
-          : [
-              `${stem}.fun`,
-              `${stem}.funx`,
-              path.join(target, "index.fun"),
-              path.join(target, "index.funx"),
-            ];
-        const matches = (yield* Effect.promise(() =>
-          Promise.all(candidates.map(exists)),
-        )).flatMap((found, i) => (found ? [candidates[i]] : []));
-        if (matches.length === 1) files.add(matches[0]);
+        const target = resolveFunModule(file, specifier, sourceFileExists, {
+          directories: true,
+        });
+        if (target) files.add(target);
       }
     }
     return [...files];

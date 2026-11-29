@@ -7,11 +7,11 @@ import {
   type Position,
 } from "vscode-languageserver/node";
 import { compileString, type CompileResult } from "../compiler.js";
-import { resolveImportedSchemas } from "../compiler/imported-schemas.js";
-import { inferPipelineCompanions } from "../compiler/pipeline-companions.js";
+import { resolveImportedSchemas } from "../compiler/schemas/imported-schemas.js";
+import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Emitter } from "../emitter/emitter.js";
-import { pipelineCompanionCandidates } from "../emitter/pipeline-catalog.js";
+import { pipelineCompanionCandidates } from "../compiler/pipelines/catalog.js";
 import { Lexer } from "../lexer/lexer.js";
 import {
   BANNED_KEYWORDS,

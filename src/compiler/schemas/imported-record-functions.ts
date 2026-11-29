@@ -9,11 +9,12 @@ import type {
   RecordTypeNode,
   TypeNode,
   TypeParameter,
-} from "../ast/types.js";
-import { FunScriptError, isFileNotFoundError } from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
-import { isRecordContract, recordContractType } from "./record-contracts.js";
+} from "../../ast/types.js";
+import { FunScriptError, isFileNotFoundError } from "../../errors.js";
+import { Lexer } from "../../lexer/lexer.js";
+import { Parser } from "../../parser/parser.js";
+import { isRecordContract, recordContractType } from "../record-contracts.js";
+import { resolveFunModule, sourceFileExists } from "../modules/resolution.js";
 
 /** Resolve only unambiguous FunScript functions; unknown targets remain restricted. */
 export function resolveImportedRecordFunctions(
@@ -40,7 +41,7 @@ export function resolveImportedRecordFunctions(
     }
   };
   const exists = (file: string): boolean =>
-    virtualSources?.has(path.resolve(file)) === true || fs.existsSync(file);
+    virtualSources?.has(path.resolve(file)) === true || sourceFileExists(file);
   const targetOf = (
     item: ImportDeclaration | ExportFromDeclaration,
     from: string,
@@ -52,26 +53,7 @@ export function resolveImportedRecordFunctions(
     )
       return undefined;
     const source = item.source.parts[0].value;
-    if (!source.startsWith(".")) return undefined;
-    const requested = path.resolve(path.dirname(from), source);
-    if (/\.funx?$/.test(requested))
-      return exists(requested) ? requested : undefined;
-    if (!requested.endsWith(".js")) return undefined;
-    const base = requested.slice(0, -3);
-    if (
-      [
-        requested,
-        `${base}.ts`,
-        `${base}.tsx`,
-        `${base}.jsx`,
-        `${base}.d.ts`,
-        `${base}.d.mts`,
-        `${base}.d.cts`,
-      ].some(exists)
-    )
-      return undefined;
-    const candidates = [`${base}.fun`, `${base}.funx`].filter(exists);
-    return candidates.length === 1 ? candidates[0] : undefined;
+    return resolveFunModule(from, source, exists, { directories: true });
   };
   const programAt = (file: string): Program | undefined => {
     if (programs.has(file)) return programs.get(file);
@@ -94,7 +76,7 @@ export function resolveImportedRecordFunctions(
   };
   const isIdentityRecord = (
     program: Program,
-    declaration: import("../ast/types.js").SchemaDeclaration,
+    declaration: import("../../ast/types.js").SchemaDeclaration,
   ): boolean => {
     if (
       declaration.body.kind !== "RecordSchema" ||
@@ -142,12 +124,12 @@ export function resolveImportedRecordFunctions(
     const found: Array<
       | {
           kind: "schema";
-          declaration: import("../ast/types.js").SchemaDeclaration;
+          declaration: import("../../ast/types.js").SchemaDeclaration;
         }
       | {
           kind: "reexport";
           declaration: ExportFromDeclaration;
-          spec: import("../ast/types.js").ImportSpecifier;
+          spec: import("../../ast/types.js").ImportSpecifier;
         }
       | { kind: "other" }
     > = [];
@@ -216,12 +198,12 @@ export function resolveImportedRecordFunctions(
     const found: Array<
       | {
           kind: "schema";
-          declaration: import("../ast/types.js").SchemaDeclaration;
+          declaration: import("../../ast/types.js").SchemaDeclaration;
         }
       | {
           kind: "reexport";
           declaration: ExportFromDeclaration;
-          spec: import("../ast/types.js").ImportSpecifier;
+          spec: import("../../ast/types.js").ImportSpecifier;
         }
       | { kind: "provider"; declaration: BindingDeclaration }
       | { kind: "other" }
@@ -330,12 +312,12 @@ export function resolveImportedRecordFunctions(
     const candidates: Array<
       | {
           kind: "schema";
-          declaration: import("../ast/types.js").SchemaDeclaration;
+          declaration: import("../../ast/types.js").SchemaDeclaration;
         }
       | {
           kind: "reexport";
           declaration: ExportFromDeclaration;
-          spec: import("../ast/types.js").ImportSpecifier;
+          spec: import("../../ast/types.js").ImportSpecifier;
         }
       | { kind: "other" }
     > = [];
@@ -378,7 +360,7 @@ export function resolveImportedRecordFunctions(
   const dataDeclaration = (
     program: Program,
     file: string,
-    decl: import("../ast/types.js").SchemaDeclaration,
+    decl: import("../../ast/types.js").SchemaDeclaration,
     seen: Set<string>,
   ): boolean => {
     if (
@@ -451,7 +433,7 @@ export function resolveImportedRecordFunctions(
     file: string,
     name: string,
     seen: Set<string>,
-    eagerOwner?: import("../ast/types.js").SchemaDeclaration,
+    eagerOwner?: import("../../ast/types.js").SchemaDeclaration,
   ): boolean => {
     const declarations = program.body.map((item) =>
       item.kind === "ExportDeclaration" ? item.declaration : item,
@@ -499,12 +481,12 @@ export function resolveImportedRecordFunctions(
     const candidates: Array<
       | {
           kind: "schema";
-          declaration: import("../ast/types.js").SchemaDeclaration;
+          declaration: import("../../ast/types.js").SchemaDeclaration;
         }
       | {
           kind: "reexport";
           declaration: ExportFromDeclaration;
-          spec: import("../ast/types.js").ImportSpecifier;
+          spec: import("../../ast/types.js").ImportSpecifier;
         }
       | { kind: "other" }
     > = [];
@@ -549,7 +531,7 @@ export function resolveImportedRecordFunctions(
   const genericArity = (
     program: Program,
     file: string,
-    decl: import("../ast/types.js").SchemaDeclaration,
+    decl: import("../../ast/types.js").SchemaDeclaration,
     seen: Set<string>,
   ): number | undefined => {
     if (
@@ -703,12 +685,12 @@ export function resolveImportedRecordFunctions(
     const candidates: Array<
       | {
           kind: "schema";
-          declaration: import("../ast/types.js").SchemaDeclaration;
+          declaration: import("../../ast/types.js").SchemaDeclaration;
         }
       | {
           kind: "reexport";
           declaration: ExportFromDeclaration;
-          spec: import("../ast/types.js").ImportSpecifier;
+          spec: import("../../ast/types.js").ImportSpecifier;
         }
       | { kind: "other" }
     > = [];

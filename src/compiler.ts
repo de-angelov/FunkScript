@@ -7,24 +7,22 @@ import {
   type BindingTarget,
   type Pattern,
   type Program,
-  type RecordTypeNode,
   type Span,
 } from "./ast/types.js";
 import { walkAst } from "./ast/walk.js";
-import { resolveImportedRecordFunctions } from "./compiler/imported-record-functions.js";
-import { resolveImportedSchemas } from "./compiler/imported-schemas.js";
+import { collectImportedSchemaFacts } from "./compiler/schemas/analysis.js";
+import { resolveImportedSchemas } from "./compiler/schemas/imported-schemas.js";
 import { applyJsInteropNullability } from "./compiler/js-interop-nullability.js";
 import { validateBooleanOperators } from "./compiler/boolean-operators.js";
 import { validateNumericComparisons } from "./compiler/numeric-comparisons.js";
 import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
-import { resolvePackageRecordContracts } from "./compiler/package-record-contracts.js";
-import { inferPipelineCompanions } from "./compiler/pipeline-companions.js";
+import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
 import { isPathPolicyEnabled } from "./compiler/project-config.js";
 import { generateSourceMap } from "./compiler/source-map.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 import { prepareAssemblyScript } from "./emitter/assemblyscript.js";
 import { Emitter, type EmitterOptions } from "./emitter/emitter.js";
-import { PIPELINE_COMPANION_CATALOG } from "./emitter/pipeline-catalog.js";
+import { PIPELINE_COMPANION_CATALOG } from "./compiler/pipelines/catalog.js";
 import { FunScriptError, toErrorMessage } from "./errors.js";
 import { Lexer, type LexerError } from "./lexer/lexer.js";
 import { Parser, type ParseError } from "./parser/parser.js";
@@ -655,32 +653,20 @@ export const compileString = (
             options?.context ??
             new TypeScriptCompilationContext(options?.sourcePath ?? filename);
           context.setFilename(options?.sourcePath ?? filename);
-          const importedRecordContracts = new Map<string, RecordTypeNode>();
-          const importedIdentitySchemas = new Set<string>();
-          const importedGenericDataSchemas = new Map<string, number>();
-          const importedDataSchemas = new Set<string>();
-          const importedNullishSchemas = new Map<
-            string,
-            Map<string, import("./ast/types.js").TypeNode>
-          >();
-          const importedTaggedUnionVariants = new Map<string, Set<string>>();
-          const importedRecordFunctions = resolveImportedRecordFunctions(
-            ast,
-            options?.sourcePath ?? filename,
-            options?.virtualSources,
+          const {
             importedRecordContracts,
             importedIdentitySchemas,
             importedGenericDataSchemas,
             importedDataSchemas,
             importedNullishSchemas,
             importedTaggedUnionVariants,
-          );
-          for (const [name, contract] of resolvePackageRecordContracts(
+            importedRecordFunctions,
+          } = collectImportedSchemaFacts(
             ast,
+            options?.sourcePath ?? filename,
             context,
-            importedRecordContracts,
-          ))
-            importedRecordContracts.set(name, contract);
+            options?.virtualSources,
+          );
           if (!options?.pipelineAnalysisOnly) {
             validateNumericComparisons(
               ast,

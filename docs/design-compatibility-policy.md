@@ -9,10 +9,11 @@ This document surveys compatibility policy options for FunScript. As the languag
 3. **Newly Ambiguous Pipeline Operations:** Managing pipeline companion resolution when catalog expansions or type inference limits introduce ambiguity diagnostics.
 
 ### Boundary and Scope
+
 - **In Scope:**
-  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/pipeline-catalog.ts#L50-L60) and [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L663-L667).
+  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L60) and [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L663-L667).
   - Auditing historical and documented breaking syntax changes in [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L533-L560) and [tooling.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/tooling.md#L1-L60).
-  - Auditing ambiguous pipeline diagnostics in [emitter.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764) and [pipeline-companions.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipeline-companions.ts#L8-L75).
+  - Auditing ambiguous pipeline diagnostics in [emitter.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764) and [pipeline-companions.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75).
   - Presenting concrete, actionable policy options across alias removal, breaking syntax, and newly ambiguous operations.
   - Analyzing versioning strategies, notice periods, and migration tooling tradeoffs.
   - Providing representative code examples and comparative evaluation criteria.
@@ -28,23 +29,27 @@ This document surveys compatibility policy options for FunScript. As the languag
 An audit of the current compiler, documentation, and test suite identifies the technical constraints and historical practices governing compatibility:
 
 ### 1. Current Effect Compatibility Aliases
+
 - **Compiler Pipeline Catalog:**
-  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/pipeline-catalog.ts#L50-L54), FunScript retains historical spellings where Effect v4 introduced renames:
+  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54), FunScript retains historical spellings where Effect v4 introduced renames:
   ```ts
-  export const EFFECT_PIPELINE_COMPATIBILITY_ALIASES: Readonly<Record<string, string>> = {
+  export const EFFECT_PIPELINE_COMPATIBILITY_ALIASES: Readonly<
+    Record<string, string>
+  > = {
     catchAll: "catch",
   };
   ```
-  In [`pipelineCompanionCandidates`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/pipeline-catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
+  In [`pipelineCompanionCandidates`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
 - **Authoritative Syntax Contract:**
   Section 4.2 of [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L663-L667) explicitly defines the status of these aliases:
-  > *"Effect companion names follow the installed Effect API. Existing Effect pipeline compatibility aliases are retained explicitly in the compiler's catalog; they are exceptions for compatibility, not a general naming convention for new operations."*
+  > _"Effect companion names follow the installed Effect API. Existing Effect pipeline compatibility aliases are retained explicitly in the compiler's catalog; they are exceptions for compatibility, not a general naming convention for new operations."_
 - **Historical Precedent for Alias Removal:**
   Commit `e603284` removed legacy `Number` comparison aliases (such as `greaterThan` in favor of `isGreaterThan`, and `lessThan` in favor of `isLessThan`) across examples, documentation, and tests, synchronizing FunScript with Effect's public exports and reinforcing native comparison operators.
 - **Blessed Type Aliases:**
   Section 12.1 of [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L1935-L1970) blesses standard Effect type aliases (`Effect`, `Option`, `Either`, `Layer`, `Stream`, `Array`, `Queue`, `Fiber`, `Deferred`, `PubSub`, `Ref`, `Scope`) which auto-inject imports and map to their canonical TypeScript representations.
 
 ### 2. Documented Breaking Syntax Changes
+
 - **Explicit Return Invariant:**
   Commit `7ec6982` eliminated implicit final expression returns. Function blocks and effect blocks require explicit `=> value` returns ([syntax.md#L533-L560](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L533-L560), [syntax.md#L1530-L1580](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L1530-L1580)). Bare trailing expressions in blocks are rejected by the parser.
 - **Relational Comparisons Restricted to Numbers:**
@@ -53,8 +58,9 @@ An audit of the current compiler, documentation, and test suite identifies the t
   FunScript explicitly rejects traditional imperative constructs (`for`, `while`, `do`, `break`, `continue`, `return`, `if/else`, ternary `? :`) and legacy symbol booleans (`&&`, `||`, `!`) in favor of `match`, `when`, and `and`/`or`/`not` ([syntax.md#L125-L135](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L125-L135)).
 
 ### 3. Pipeline Companion Resolution and Ambiguity Diagnostics
+
 - **Type-Directed Resolution Without Priority Fallback:**
-  Pipeline stage companion inference in [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipeline-companions.ts#L8-L75) uses TypeScript's type checker on provisional emitted code to determine the receiver type.
+  Pipeline stage companion inference in [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75) uses TypeScript's type checker on provisional emitted code to determine the receiver type.
 - **Strict Ambiguity Diagnostic:**
   When a bare stage cannot be proven to belong to a specific companion and multiple candidate modules offer that operation name (e.g., `map` present in `Array`, `Effect`, `Option`, `Result`, and `Chunk`), [`assertPipelineStageIsNotAmbiguous`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764) raises a compile-time `PipelineResolutionError`:
   ```text
@@ -63,6 +69,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
   The compiler architecture intentionally avoids fallback heuristics or precedence orders between companions.
 
 ### 4. Tooling and CLI Context
+
 - As documented in [tooling.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/tooling.md#L1-L60), the CLI exposes a minimal, composable command surface (`check`, `fmt`, `run`, `build`). It does not currently provide automated migration commands (`migrate`), project scaffolding (`new`), or configuration-driven transformation hooks.
 
 ---
@@ -85,7 +92,7 @@ When upstream Effect renames or deprecates an API (as occurred with `catchAll` -
 
 ### Option 1A: Upstream Lockstep (Zero Retention)
 
-Under this policy, FunScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/pipeline-catalog.ts#L50-L54).
+Under this policy, FunScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54).
 
 - **Workflow:**
   1. Upgrade `effect` in `package.json`.
@@ -98,8 +105,8 @@ Under this policy, FunScript treats upstream Effect exports as the sole source o
   # Error: catchAll is not a recognized pipeline operation. Write Effect.catch(...)
   ```
 - **Tradeoffs:**
-  - *Advantages:* Zero catalog maintenance overhead; compiler never carries obsolete baggage; documentation remains 100% aligned with current Effect documentation.
-  - *Disadvantages:* Causes immediate compile breaks for downstream users upgrading FunScript; forces simultaneous refactoring of all consumer call sites.
+  - _Advantages:_ Zero catalog maintenance overhead; compiler never carries obsolete baggage; documentation remains 100% aligned with current Effect documentation.
+  - _Disadvantages:_ Causes immediate compile breaks for downstream users upgrading FunScript; forces simultaneous refactoring of all consumer call sites.
 
 ### Option 1B: Deprecation Notice Window with Static Diagnostics
 
@@ -119,8 +126,8 @@ Under this policy, aliases are retained for a defined notice period (e.g., two m
   # Diagnostic: 'catchAll' is deprecated. Use 'catch' instead (scheduled removal in v0.4.0).
   ```
 - **Tradeoffs:**
-  - *Advantages:* Gives users advance visibility without breaking continuous integration; predictable deprecation timeline; smooth adoption curve.
-  - *Disadvantages:* Requires introducing warning diagnostic severity in the compiler (which currently uses binary pass/fail errors); increases catalog complexity during transition.
+  - _Advantages:_ Gives users advance visibility without breaking continuous integration; predictable deprecation timeline; smooth adoption curve.
+  - _Disadvantages:_ Requires introducing warning diagnostic severity in the compiler (which currently uses binary pass/fail errors); increases catalog complexity during transition.
 
 ### Option 1C: Automated Migration Tooling (Codemod-Assisted Retirement)
 
@@ -139,16 +146,16 @@ Under this policy, aliases are retired alongside a dedicated CLI migration flag 
   # export recover = task |> catch(fallback)
   ```
 - **Tradeoffs:**
-  - *Advantages:* Eliminates manual developer toil; ensures mechanical accuracy across large repositories; facilitates rapid ecosystem modernization.
-  - *Disadvantages:* Substantial engineering investment required to build and maintain safe AST/token rewriting tooling; adds CLI surface beyond current minimal design.
+  - _Advantages:_ Eliminates manual developer toil; ensures mechanical accuracy across large repositories; facilitates rapid ecosystem modernization.
+  - _Disadvantages:_ Substantial engineering investment required to build and maintain safe AST/token rewriting tooling; adds CLI surface beyond current minimal design.
 
 ### Option 1D: Permanent Compatibility Shims (Indefinite Retention)
 
 Under this policy, once an alias is accepted into `EFFECT_PIPELINE_COMPATIBILITY_ALIASES`, it is retained indefinitely.
 
 - **Tradeoffs:**
-  - *Advantages:* Permanent backwards compatibility for source code; zero migration churn.
-  - *Disadvantages:* Perpetual compiler baggage; high risk of naming collisions if upstream Effect introduces an unrelated function with the old name; creates divergence between FunScript and Effect ecosystems.
+  - _Advantages:_ Permanent backwards compatibility for source code; zero migration churn.
+  - _Disadvantages:_ Perpetual compiler baggage; high risk of naming collisions if upstream Effect introduces an unrelated function with the old name; creates divergence between FunScript and Effect ecosystems.
 
 ---
 
@@ -176,8 +183,8 @@ Adhere to standard Semantic Versioning. During `0.x.y` development, breaking syn
   - Group syntax breaking changes into scheduled minor (pre-1.0) or major releases.
   - Document migrations in `CHANGELOG.md` and update `docs/syntax.md`.
 - **Tradeoffs:**
-  - *Advantages:* Universally understood industry standard; clear expectations for dependency managers and package consumers; prevents unexpected CI failures on patch updates.
-  - *Disadvantages:* Can slow down language iteration if release cycles are infrequent; may accumulate breaking changes into large, disruptive upgrade hurdles.
+  - _Advantages:_ Universally understood industry standard; clear expectations for dependency managers and package consumers; prevents unexpected CI failures on patch updates.
+  - _Disadvantages:_ Can slow down language iteration if release cycles are infrequent; may accumulate breaking changes into large, disruptive upgrade hurdles.
 
 ### Option 2B: Staged "Warn-Then-Error" Enforcement
 
@@ -194,11 +201,11 @@ Introduce breaking grammar or invariant changes in two sequential release cycles
     match x | 0 => "zero" | _ => "other"
   }
   ```
-  - *Phase 1:* Accepted, but emits warning: *"Trailing match without explicit return '=>' is deprecated"*.
-  - *Phase 2:* Hard parse error: *"Function block must end with explicit return '=> value'"*.
+  - _Phase 1:_ Accepted, but emits warning: _"Trailing match without explicit return '=>' is deprecated"_.
+  - _Phase 2:_ Hard parse error: _"Function block must end with explicit return '=> value'"_.
 - **Tradeoffs:**
-  - *Advantages:* Provides early discovery in developer editors before builds are blocked; allows phased repository modernization.
-  - *Disadvantages:* Requires dual-state parsing logic; delays language cleanup by at least one release cycle.
+  - _Advantages:_ Provides early discovery in developer editors before builds are blocked; allows phased repository modernization.
+  - _Disadvantages:_ Requires dual-state parsing logic; delays language cleanup by at least one release cycle.
 
 ### Option 2C: Language Editions / Feature Flags (`funscript.json`)
 
@@ -208,14 +215,14 @@ Allow repositories to specify a language edition (e.g. `"edition": "2026"`) or f
   - The compiler selects parser/checker rules based on the declared edition.
   - Newer editions enable strict invariants (e.g. mandatory explicit returns everywhere, stricter schema coercions), while older editions preserve legacy parsing.
 - **Tradeoffs:**
-  - *Advantages:* Decouples compiler toolchain upgrades from code refactoring; permits gradual multi-package migration within monorepos.
-  - *Disadvantages:* Heavy complexity burden on the parser, AST, and documentation; fragments the FunScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L368-L400).
+  - _Advantages:_ Decouples compiler toolchain upgrades from code refactoring; permits gradual multi-package migration within monorepos.
+  - _Disadvantages:_ Heavy complexity burden on the parser, AST, and documentation; fragments the FunScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L368-L400).
 
 ---
 
 ## Area 3: Newly Ambiguous Pipeline Operations Policy Options
 
-FunScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipeline-companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/pipeline-catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764).
+FunScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764).
 
 Crucially, **expanding the catalog** (for example, adding `Stream`, `Schedule`, or `Layer` operations, or upstream Effect adding new methods) can turn previously unambiguous bare calls into ambiguous compile errors.
 
@@ -244,20 +251,20 @@ Maintain the existing core language invariant: **ambiguous pipeline operations a
   # map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)
   ```
 - **Tradeoffs:**
-  - *Advantages:* Perfectly sound; eliminates silent runtime or semantic bugs; guarantees deterministic TypeScript output; adheres strictly to [TECH.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/TECH.md#L9-L13).
-  - *Disadvantages:* Any addition to `PIPELINE_COMPANION_CATALOG` that creates a new shared method name can break existing untyped bare call sites.
+  - _Advantages:_ Perfectly sound; eliminates silent runtime or semantic bugs; guarantees deterministic TypeScript output; adheres strictly to [TECH.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/TECH.md#L9-L13).
+  - _Disadvantages:_ Any addition to `PIPELINE_COMPANION_CATALOG` that creates a new shared method name can break existing untyped bare call sites.
 
 ### Option 3B: Catalog Expansion Gating and Collision Impact Audits
 
-Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/pipeline-catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
+Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
 
 - **Workflow:**
   1. Maintain an automated test checking cross-module method name overlap in the catalog.
-  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/pipeline-catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
+  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
   3. Release notes explicitly list newly ambiguous operations and migration paths.
 - **Tradeoffs:**
-  - *Advantages:* Protects developers from sudden compile failures on routine compiler upgrades; maintains rigorous oversight of the companion catalog.
-  - *Disadvantages:* Slows down the integration of rich Effect modules into FunScript's bare pipeline syntax.
+  - _Advantages:_ Protects developers from sudden compile failures on routine compiler upgrades; maintains rigorous oversight of the companion catalog.
+  - _Disadvantages:_ Slows down the integration of rich Effect modules into FunScript's bare pipeline syntax.
 
 ### Option 3C: First-Class Editor Quick-Fixes and Disambiguation Diagnostics
 
@@ -273,17 +280,18 @@ Retain strict compiler rejection (Option 3A), but augment the Language Server Pr
    ```funscript
    export process = (data: Array<Number>) => data |> map((x) => x + 1)
    ```
+
 - **Tradeoffs:**
-  - *Advantages:* Resolves developer ambiguity in seconds without weakening type safety or introducing resolver heuristics; keeps compiler output deterministic.
-  - *Disadvantages:* Requires LSP code action implementation; does not alter CI failures for existing code until addressed by the developer.
+  - _Advantages:_ Resolves developer ambiguity in seconds without weakening type safety or introducing resolver heuristics; keeps compiler output deterministic.
+  - _Disadvantages:_ Requires LSP code action implementation; does not alter CI failures for existing code until addressed by the developer.
 
 ### Option 3D: Lexical Companion Directives (`using` / Module Scopes) — Evaluated and Discouraged
 
 Under this concept, a source file or block could declare a fallback companion (e.g., `using companion Effect`). If receiver type inference failed, the compiler would select `Effect` rather than raising an ambiguity diagnostic.
 
 - **Tradeoffs and Analysis:**
-  - *Advantages:* Reduces qualification noise in files dominated by a single data type.
-  - *Disadvantages:* **Directly violates core FunScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
+  - _Advantages:_ Reduces qualification noise in files dominated by a single data type.
+  - _Disadvantages:_ **Directly violates core FunScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
 
 ---
 
@@ -291,13 +299,13 @@ Under this concept, a source file or block could declare a fallback companion (e
 
 The following matrix contrasts the primary policy options across critical engineering dimensions:
 
-| Dimension | Option A (Strict / Immediate) | Option B (Staged / Notice Period) | Option C (Tooling / Codemod) |
-| :--- | :--- | :--- | :--- |
-| **Semantic Correctness** | **Highest:** Invariants strictly enforced immediately; zero ambiguous states. | **High:** Eventual consistency; temporary tolerance of legacy forms with warnings. | **High:** Automated transformations ensure exact semantic parity. |
-| **Developer Upgrade Friction** | **High:** Builds break immediately on upgrade; requires immediate manual edits. | **Low:** Advance notice via non-fatal warnings allows scheduled refactoring. | **Lowest:** Single command modernizes codebase automatically. |
-| **Compiler & Catalog Complexity** | **Lowest:** No deprecation state, no fallback logic, minimal catalog surface. | **Medium:** Requires warning diagnostic infrastructure and catalog versioning. | **High:** Requires AST transformation framework and CLI command surface. |
-| **Upstream Effect Synchronization** | **Instant:** Mirrors installed Effect exports directly. | **Lagged:** Carries aliases across notice windows. | **Managed:** Rapidly transitions code to match upstream releases. |
-| **Language Dialect Drift** | **None:** Exactly one valid syntax across all projects. | **Minimal:** Deprecations are short-lived. | **None:** Code is quickly brought up to current standard. |
+| Dimension                           | Option A (Strict / Immediate)                                                   | Option B (Staged / Notice Period)                                                  | Option C (Tooling / Codemod)                                             |
+| :---------------------------------- | :------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
+| **Semantic Correctness**            | **Highest:** Invariants strictly enforced immediately; zero ambiguous states.   | **High:** Eventual consistency; temporary tolerance of legacy forms with warnings. | **High:** Automated transformations ensure exact semantic parity.        |
+| **Developer Upgrade Friction**      | **High:** Builds break immediately on upgrade; requires immediate manual edits. | **Low:** Advance notice via non-fatal warnings allows scheduled refactoring.       | **Lowest:** Single command modernizes codebase automatically.            |
+| **Compiler & Catalog Complexity**   | **Lowest:** No deprecation state, no fallback logic, minimal catalog surface.   | **Medium:** Requires warning diagnostic infrastructure and catalog versioning.     | **High:** Requires AST transformation framework and CLI command surface. |
+| **Upstream Effect Synchronization** | **Instant:** Mirrors installed Effect exports directly.                         | **Lagged:** Carries aliases across notice windows.                                 | **Managed:** Rapidly transitions code to match upstream releases.        |
+| **Language Dialect Drift**          | **None:** Exactly one valid syntax across all projects.                         | **Minimal:** Deprecations are short-lived.                                         | **None:** Code is quickly brought up to current standard.                |
 
 ---
 
@@ -323,6 +331,7 @@ A comprehensive compatibility policy coordinates versioning cadence, notice dura
 ```
 
 ### 1. Versioning Strategy
+
 - **Pre-1.0 (`0.x.y`):**
   - Patch releases (`0.x.y` where `y > 0`): Bug fixes, internal refactorings, performance improvements, and non-colliding catalog additions only. Zero breaking changes.
   - Minor releases (`0.x.0`): May introduce breaking syntax changes or retire deprecated aliases, provided they were announced in prior minor versions.
@@ -331,6 +340,7 @@ A comprehensive compatibility policy coordinates versioning cadence, notice dura
   - Minor releases (`1.Y.0`): Backward-compatible feature additions, deprecation warnings for upcoming breaking changes, and non-colliding catalog additions.
 
 ### 2. Notice Windows and Deprecation Lifecycle
+
 - **Minimum Notice Duration:** Deprecated aliases and legacy syntax must remain supported as warnings for at least **one full minor release cycle** before removal (e.g. deprecated in `0.3.0`, removed in `0.4.0` or `1.0.0`).
 - **Actionable Diagnostic Messages:** Every deprecation diagnostic must specify:
   1. The deprecated construct.
@@ -338,9 +348,10 @@ A comprehensive compatibility policy coordinates versioning cadence, notice dura
   3. The scheduled removal version.
 
 ### 3. Migration Strategy
+
 - In the absence of a standalone `funscript migrate` tool, every breaking change must provide:
   1. Clear, side-by-side migration patterns in `docs/syntax.md`.
-  2. Actionable compile diagnostics that cite the exact replacement syntax (e.g. *"write Effect.catch(...) instead of catchAll"*).
+  2. Actionable compile diagnostics that cite the exact replacement syntax (e.g. _"write Effect.catch(...) instead of catchAll"_).
   3. Formatter idempotence for newly accepted canonical forms.
 
 ---
@@ -355,4 +366,3 @@ A comprehensive compatibility policy coordinates versioning cadence, notice dura
 - **Effect Aliases:** Remove historical Effect compatibility aliases (such as `catchAll` in favor of `catch`, `fork` in favor of `forkChild`) to remain 100% synchronized with upstream Effect v4 public exports.
 - **Breaking Syntax:** Statically reject outdated syntax with actionable error diagnostics that cite the canonical form.
 - **Pipeline Ambiguity:** Disallow heuristic guessing or module precedence; require explicit qualification (e.g. `Array.map`, `Effect.map`) when a bare stage is ambiguous across companion modules.
-

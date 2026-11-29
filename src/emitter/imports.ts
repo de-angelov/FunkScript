@@ -1,12 +1,5 @@
 import type { ExportFromDeclaration, ImportDeclaration } from "../ast/types.js";
-
-/** FunScript source modules become JavaScript modules after TypeScript compilation. */
-export function emittedModuleSource(source: string): string {
-  return source.replace(
-    /^(('|"))((?:\.\.?\/).*?)\.(?:funx?|tsx?)\2$/,
-    "$1$3.js$2",
-  );
-}
+import { emittedModuleSource } from "../compiler/modules/resolution.js";
 
 /** Render an import while preserving the distinction between `import {}` and a bare import. */
 export function renderImport(
