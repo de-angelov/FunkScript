@@ -68,6 +68,8 @@ export interface CompileOptions {
   sourcePath?: string;
   /** Emit modular subpath imports (e.g. 'effect/Effect', 'effect/Option') instead of barrel imports from 'effect'. */
   modularEffectImports?: boolean;
+  /** Preserve direct FunScript specifiers for runtime loaders. @internal */
+  preserveFunImports?: boolean;
 }
 
 export interface CompileResult {
@@ -751,6 +753,7 @@ export const compileString = (
             importedTaggedUnionVariants,
             isJsx: filename.endsWith(".funx"),
             modularEffectImports: options?.modularEffectImports,
+            preserveFunImports: options?.preserveFunImports,
             context,
           };
           const optionalResolutions = resolveOptionalArguments(

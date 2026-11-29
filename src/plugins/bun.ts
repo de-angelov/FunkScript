@@ -293,6 +293,7 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
         const loader = isFunx ? "tsx" : "ts";
 
         const compileOptions = {
+          preserveFunImports: true,
           noTs:
             options.noTs ||
             isPathPolicyEnabled(projectPolicy.noTs, process.cwd(), args.path),

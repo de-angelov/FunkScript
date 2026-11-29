@@ -1,0 +1,48 @@
+import { existsSync } from "node:fs";
+import * as path from "node:path";
+import { FunScriptError } from "../errors.js";
+import { Lexer } from "../lexer/lexer.js";
+import { Parser } from "../parser/parser.js";
+
+export function sourceOutputCollision(
+  sources: ReadonlyMap<string, string>,
+): string | undefined {
+  const stems = new Map(
+    [...sources.keys()].map((file) => [
+      path.resolve(file).replace(/\.funx?$/, ""),
+      path.resolve(file),
+    ]),
+  );
+  for (const [file, source] of sources) {
+    let declarations;
+    try {
+      declarations = new Parser(
+        new Lexer(source, file).tokenize(),
+        file,
+        source,
+      ).parse().body;
+    } catch (error) {
+      if (!(error instanceof FunScriptError)) throw error;
+      continue;
+    }
+    for (const declaration of declarations) {
+      if (
+        declaration.kind !== "ImportDeclaration" &&
+        declaration.kind !== "ExportFromDeclaration"
+      )
+        continue;
+      if (
+        declaration.source.parts.length !== 1 ||
+        declaration.source.parts[0].kind !== "StringRawPart"
+      )
+        continue;
+      const specifier = declaration.source.parts[0].value;
+      if (!/^\.{1,2}\//.test(specifier) || !/\.tsx?$/.test(specifier)) continue;
+      const target = path.resolve(path.dirname(file), specifier);
+      const conflict = stems.get(target.replace(/\.tsx?$/, ""));
+      if (conflict && existsSync(target))
+        return `Build output collision: '${conflict}' and '${target}' both compile to the same JavaScript module. Rename one of the files.`;
+    }
+  }
+  return undefined;
+}

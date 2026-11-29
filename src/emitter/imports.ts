@@ -1,9 +1,17 @@
 import type { ExportFromDeclaration, ImportDeclaration } from "../ast/types.js";
 
+/** FunScript source modules become JavaScript modules after TypeScript compilation. */
+export function emittedModuleSource(source: string): string {
+  return source.replace(
+    /^(('|"))((?:\.\.?\/).*?)\.(?:funx?|tsx?)\2$/,
+    "$1$3.js$2",
+  );
+}
+
 /** Render an import while preserving the distinction between `import {}` and a bare import. */
 export function renderImport(
   decl: ImportDeclaration,
-  source = decl.source.raw,
+  source = emittedModuleSource(decl.source.raw),
   modularEffectImports = false,
 ): string {
   if (decl.isSideEffect) return `import ${source};`;
@@ -76,7 +84,7 @@ export function renderImport(
 /** Render a named re-export without creating local bindings. */
 export function renderExportFrom(
   decl: ExportFromDeclaration,
-  source = decl.source.raw,
+  source = emittedModuleSource(decl.source.raw),
 ): string {
   const specifiers = decl.specifiers
     .map(

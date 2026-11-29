@@ -11,6 +11,7 @@ import {
   type FunScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { collectCliFiles } from "./typecheck.js";
+import { sourceOutputCollision } from "./output-collisions.js";
 
 export interface WatchBuildOptions {
   targets: string[];
@@ -247,6 +248,13 @@ export async function watchBuild(
             if (!currentPolicyValid) {
               auditFailed = true;
               throw new Error("Source policy audit failed");
+            }
+            const collision = sourceOutputCollision(
+              new Map(Object.entries(currentSources)),
+            );
+            if (collision) {
+              process.exitCode = 1;
+              throw new Error(collision);
             }
             const outputFiles = all;
             const targetRoots = await Promise.all(

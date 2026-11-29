@@ -238,6 +238,7 @@ export function funscriptEsbuildPlugin(
 
         const result = await Effect.runPromise(
           compileString(source, filename, {
+            preserveFunImports: true,
             sourcemap,
             noTs:
               options.noTs ||

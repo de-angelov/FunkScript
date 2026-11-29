@@ -7,6 +7,31 @@ import { funscriptEsbuildPlugin } from "../src/plugins/esbuild.js";
 import defaultPlugin from "../src/plugins/esbuild.js";
 
 describe("ESBuild Plugin (funscript-esbuild)", () => {
+  it("honors direct FunScript paths when a JavaScript companion exists", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "esbuild-direct-"));
+    try {
+      await fs.writeFile(path.join(dir, "value.fun"), "export answer = 42\n");
+      await fs.writeFile(
+        path.join(dir, "value.js"),
+        "export const answer = 99;\n",
+      );
+      await fs.writeFile(
+        path.join(dir, "main.fun"),
+        'import { answer } from "./value.fun"\nexport result = answer\n',
+      );
+      const result = await build({
+        entryPoints: [path.join(dir, "main.fun")],
+        bundle: true,
+        format: "esm",
+        write: false,
+        plugins: [funscriptEsbuildPlugin({ cwd: dir })],
+      });
+      expect(result.outputFiles[0].text).toContain("42");
+      expect(result.outputFiles[0].text).not.toContain("99");
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
   it("exports funscriptEsbuildPlugin as named and default export", () => {
     expect(typeof funscriptEsbuildPlugin).toBe("function");
     expect(typeof defaultPlugin).toBe("function");

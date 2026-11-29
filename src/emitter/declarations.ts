@@ -40,6 +40,7 @@ export interface DeclarationEmitterContext {
   recordField?(expr: Expression): RecordFieldInfo | undefined;
   isPrimitive(expr: Expression): boolean;
   modularEffectImports?: boolean;
+  preserveFunImports?: boolean;
   getRecordTypeNode?(name: string): RecordTypeNode | undefined;
   getTypeNodeForExpression?(expr: Expression): TypeNode | undefined;
 }
@@ -881,9 +882,16 @@ export function emitTopLevelDeclaration(
 ): string {
   switch (decl.kind) {
     case "ImportDeclaration":
-      return renderImport(decl, undefined, ctx.modularEffectImports);
+      return renderImport(
+        decl,
+        ctx.preserveFunImports ? decl.source.raw : undefined,
+        ctx.modularEffectImports,
+      );
     case "ExportFromDeclaration":
-      return renderExportFrom(decl);
+      return renderExportFrom(
+        decl,
+        ctx.preserveFunImports ? decl.source.raw : undefined,
+      );
     case "ExportDeclaration":
       return emitTopLevelDeclaration(ctx, decl.declaration, true);
     case "ExportDefaultDeclaration":

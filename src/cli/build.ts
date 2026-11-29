@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { uniq } from "es-toolkit";
 import { compileString } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
+import { sourceOutputCollision } from "./output-collisions.js";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
@@ -310,6 +311,13 @@ export const buildCommand = (
 
     const entryFiles = uniq(filesToBuild.map((file) => path.resolve(file)));
     filesToBuild = uniq(yield* collectCliFiles(entryFiles));
+    const sources = new Map<string, string>();
+    for (const file of filesToBuild) sources.set(file, yield* readFile(file));
+    const collision = sourceOutputCollision(sources);
+    if (collision) {
+      process.exitCode = 1;
+      return yield* Console.error(collision);
+    }
     if (outPath && filesToBuild.length > 1) {
       process.exitCode = 1;
       return yield* Console.error(

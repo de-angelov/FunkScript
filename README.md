@@ -47,6 +47,12 @@ available at runtime.
 - Use schemas, tagged unions, pattern matching, pipelines, effects, JSX, services, and the LSP.
 - Integrate through the Vite plugin and the VS Code extension.
 
+Local modules can be imported by their source paths, for example
+`import { User } from "./user.fun"`, `import { Page } from "./page.funx"`,
+or `import { helper } from "./helper.ts"`. When emitting TypeScript, these
+paths become `.js` specifiers for the compiled JavaScript modules. Existing
+`.js` specifiers are also supported.
+
 The exact CLI surface is generated from the implementation: see the [CLI reference](docs/reference/cli.md).
 Package entry points are likewise generated in the [API reference](docs/reference/api.md).
 For language rules accepted by the compiler, [the syntax guide](docs/syntax.md) is authoritative;

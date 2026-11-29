@@ -74,13 +74,13 @@ export function resolveOptionalArguments(
       )
         continue;
       const specifier = item.source.parts[0].value;
-      if (!specifier.startsWith(".") || !specifier.endsWith(".js")) continue;
-      const base = path.resolve(
-        path.dirname(currentFile),
-        specifier.slice(0, -3),
-      );
-      for (const ext of [".fun", ".funx"]) {
-        const file = base + ext;
+      if (!specifier.startsWith(".") || !/\.(?:js|funx?)$/.test(specifier))
+        continue;
+      const target = path.resolve(path.dirname(currentFile), specifier);
+      const candidates = /\.funx?$/.test(target)
+        ? [target]
+        : [target.slice(0, -3) + ".fun", target.slice(0, -3) + ".funx"];
+      for (const file of candidates) {
         const norm = path.resolve(file);
         if (!visited.has(norm) && fs.existsSync(file)) {
           visited.add(norm);
@@ -113,6 +113,7 @@ export function resolveOptionalArguments(
   }
   const marked = new Emitter(ast, undefined, {
     ...options,
+    preserveFunImports: false,
     markCallArguments: true,
     allowAmbiguousPipeline: true,
   }).emit();

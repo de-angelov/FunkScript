@@ -161,6 +161,7 @@ export interface EmitterOptions {
   isJsx?: boolean;
   context?: import("../compiler/typescript-context.js").TypeScriptCompilationContext;
   modularEffectImports?: boolean;
+  preserveFunImports?: boolean;
 }
 
 export const EFFECT_MODULE_NAMES = new Set([
@@ -649,6 +650,7 @@ export class Emitter {
   private importedTaggedUnionNames = new Set<string>();
   private importedTaggedFactories = new Map<string, string>();
   public modularEffectImports: boolean;
+  public preserveFunImports: boolean;
 
   public getRecordTypeNode(
     name: string,
@@ -666,6 +668,7 @@ export class Emitter {
     public options: EmitterOptions = {},
   ) {
     this.modularEffectImports = options.modularEffectImports ?? false;
+    this.preserveFunImports = options.preserveFunImports ?? false;
     for (const [name, contract] of options.importedRecordContracts ?? [])
       this.recordContracts.set(name, contract);
     for (const [name, fields] of options.importedNullishSchemas ?? [])

@@ -149,6 +149,7 @@ function getCompilerOptions(
   return {
     ...baseOptions,
     noEmit: true,
+    allowImportingTsExtensions: true,
     ...userOptions,
   };
 }
@@ -1023,7 +1024,7 @@ export const typeCheckVirtualFiles = (
           ? path.normalize(filePath)
           : path.normalize(path.join(cwd, filePath));
         const ext = fullFunPath.endsWith(".funx") ? ".tsx" : ".ts";
-        const virtualTsPath = fullFunPath.replace(/\.(fun|funx)$/, ext);
+        const virtualTsPath = fullFunPath + ext;
 
         let compiled;
         const effectOnly = isEffectOnlyFile(
@@ -1098,6 +1099,7 @@ export const typeCheckVirtualFiles = (
             compiled = await Effect.runPromise(
               compileString(source, filePath, {
                 sourcemap: true,
+                preserveFunImports: true,
                 sourcePath: fullFunPath,
                 virtualSources,
                 noTs,
@@ -1268,7 +1270,7 @@ export const typeCheckVirtualFiles = (
           if (!(key in virtualInputFiles) && !virtualSources.has(key)) {
             cache.compiledFiles.delete(key);
             const ext = key.endsWith(".funx") ? ".tsx" : ".ts";
-            cache.sourceFiles.delete(key.replace(/\.(fun|funx)$/, ext));
+            cache.sourceFiles.delete(key + ext);
           }
         }
       }
@@ -1420,6 +1422,53 @@ export const typeCheckVirtualFiles = (
         },
         writeFile: () => {},
       };
+
+      // Keep FunScript sources at distinct virtual paths so an explicit .fun
+      // import cannot accidentally bind to a same-named TypeScript module.
+      host.resolveModuleNames = (names, containingFile) =>
+        names.map((name) => {
+          if (/^\.{1,2}\//.test(name)) {
+            const requested = path.resolve(path.dirname(containingFile), name);
+            if (/\.funx?$/.test(requested)) {
+              const virtual =
+                requested + (requested.endsWith(".funx") ? ".tsx" : ".ts");
+              return virtualTsFiles.has(virtual)
+                ? {
+                    resolvedFileName: virtual,
+                    extension: requested.endsWith(".funx")
+                      ? ts.Extension.Tsx
+                      : ts.Extension.Ts,
+                  }
+                : undefined;
+            }
+            if (name.endsWith(".js")) {
+              const regular = ts.resolveModuleName(
+                name,
+                containingFile,
+                compilerOptions,
+                defaultHost,
+              ).resolvedModule;
+              if (regular) return regular;
+              const stem = requested.slice(0, -3);
+              const candidates = [stem + ".fun.ts", stem + ".funx.tsx"].filter(
+                (file) => virtualTsFiles.has(file),
+              );
+              if (candidates.length === 1)
+                return {
+                  resolvedFileName: candidates[0],
+                  extension: candidates[0].endsWith(".tsx")
+                    ? ts.Extension.Tsx
+                    : ts.Extension.Ts,
+                };
+            }
+          }
+          return ts.resolveModuleName(
+            name,
+            containingFile,
+            compilerOptions,
+            host,
+          ).resolvedModule;
+        });
 
       const tsDiagnostics: TypeCheckDiagnostic[] = [...earlyDiagnostics];
 

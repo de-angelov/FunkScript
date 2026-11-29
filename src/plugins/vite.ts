@@ -222,6 +222,7 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
       }
       const res = await Effect.runPromise(
         compileString(code, cleanId, {
+          preserveFunImports: true,
           noTs:
             options.noTs ||
             isPathPolicyEnabled(projectPolicy.noTs, policyRoot, cleanId),
