@@ -1,5 +1,7 @@
 # FunkScript
 
+<img src="https://raw.githubusercontent.com/de-angelov/FunkScript/main/funscript.png" alt="FunkScript's purple chameleon mascot wearing sunglasses" width="480">
+
 > A compact, indentation-based language that compiles to readable TypeScript for the Effect v4 ecosystem.
 
 FunkScript is a notation for building typed TypeScript programs with [Effect](https://effect.website),
