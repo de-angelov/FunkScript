@@ -3,7 +3,7 @@
   "displayName": "FunkScript",
   "description": "FunkScript language support with syntax highlighting, language server, diagnostics, formatting, and snippets",
   "version": "0.1.0",
-  "publisher": "funscript",
+  "publisher": "de-angelov",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -126,14 +126,14 @@
     "configurationDefaults": {
       "[funscript]": {
         "editor.formatOnSave": true,
-        "editor.defaultFormatter": "funscript.funkscript-vscode",
+        "editor.defaultFormatter": "de-angelov.funkscript-vscode",
         "editor.codeActionsOnSave": {
           "source.fixAll": "explicit"
         }
       },
       "[funscriptx]": {
         "editor.formatOnSave": true,
-        "editor.defaultFormatter": "funscript.funkscript-vscode",
+        "editor.defaultFormatter": "de-angelov.funkscript-vscode",
         "editor.codeActionsOnSave": {
           "source.fixAll": "explicit"
         }

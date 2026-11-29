@@ -163,7 +163,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
 
       expect(pkg.name).toBe("funkscript-vscode");
       expect(pkg.displayName).toBe("FunkScript");
-      expect(pkg.publisher).toBe("funscript");
+      expect(pkg.publisher).toBe("de-angelov");
       expect(pkg.main).toBe("./dist/extension.bundle.js");
       expect(pkg.engines?.vscode).toBeDefined();
     });
@@ -624,7 +624,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       expect(funDefaults).toBeDefined();
       expect(funDefaults["editor.formatOnSave"]).toBe(true);
       expect(funDefaults["editor.defaultFormatter"]).toBe(
-        "funscript.funkscript-vscode",
+        "de-angelov.funkscript-vscode",
       );
       expect(funDefaults["editor.codeActionsOnSave"]).toBeDefined();
 
@@ -633,7 +633,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       expect(funxDefaults).toBeDefined();
       expect(funxDefaults["editor.formatOnSave"]).toBe(true);
       expect(funxDefaults["editor.defaultFormatter"]).toBe(
-        "funscript.funkscript-vscode",
+        "de-angelov.funkscript-vscode",
       );
     });
 
