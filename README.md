@@ -67,8 +67,8 @@ comes from `src/lsp/docs.ts` and supplies editor hover help.
 ## Quick start from a checkout
 
 ```sh
-git clone https://github.com/de-angelov/funscript.git
-cd funscript
+git clone https://github.com/de-angelov/FunkScript.git
+cd FunkScript
 npm ci
 npm run build
 
