@@ -49,6 +49,12 @@ interface MatchEmitterContext {
   isTaggedUnionVariant?(type: string, variant: string): boolean;
   recordContracts?: Map<string, RecordTypeNode>;
   getTypeNodeForExpression?(expression: Expression): TypeNode | undefined;
+  emitTaggedMatch?(
+    expression: Expression | undefined,
+    arms: MatchArm[],
+    inputType?: TypeNode,
+    pipelineSource?: Expression,
+  ): string | undefined;
   isOptionalParameter(name: string): boolean;
   isOptionalValue(expression: Expression): boolean;
   requireTsPattern(): void;
@@ -76,6 +82,7 @@ export class MatchEmitter {
   public emitMatchExpression(
     expr: MatchExpression,
     pipelineScrutineeType?: TypeNode,
+    pipelineSource?: Expression,
   ): string {
     if (expr.isCatch) {
       return this.emitCatchExpression(expr);
@@ -154,8 +161,9 @@ export class MatchEmitter {
     this.context.requireTsPattern();
     const isPipe = Boolean(expr.isPipeline);
     let code = isPipe
-      ? `(($v) => match($v)`
-      : `match(${this.context.emitExpression(expr.scrutinee!)})`;
+      ? `(($v) => ${this.context.emitTaggedMatch?.(undefined, expr.arms, pipelineScrutineeType, pipelineSource) ?? "match($v)"}`
+      : (this.context.emitTaggedMatch?.(expr.scrutinee, expr.arms) ??
+        `match(${this.context.emitExpression(expr.scrutinee!)})`);
     const optionalRecord = expr.scrutinee
       ? this.context.recordField(expr.scrutinee)
       : undefined;

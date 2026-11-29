@@ -295,7 +295,9 @@ export function emitSchemaDeclaration(
               ...requiredParams.map((tp) => tp.name.name),
               ...optionalParams.map((tp) => `${tp.name.name} = never`),
             ];
-            constrTypeParams = `<${paramsList.join(", ")}>`;
+            // A trailing comma disambiguates a single generic parameter from
+            // a JSX opening tag in emitted TSX files.
+            constrTypeParams = `<${paramsList.join(", ")}${paramsList.length === 1 ? "," : ""}>`;
           }
           const params = v.fields
             .map((f) => `${f.name.name}: ${ctx.emitTypeNode(f.typeAnnotation)}`)

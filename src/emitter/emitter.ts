@@ -6,6 +6,7 @@ import {
   type BindingTarget,
   type CallExpression,
   type EffectBlockExpression,
+  type EffectStatement,
   type ErrorDeclaration,
   type Expression,
   type FunctionBody,
@@ -21,6 +22,7 @@ import {
   type JSXTagName,
   type JSXText,
   type MatchExpression,
+  type MatchArm,
   type MemberExpression,
   type MutBlockExpression,
   type ParBlockExpression,
@@ -574,6 +576,9 @@ export class Emitter {
   private effectImports = new Set<string>();
   public parameterScopes: Array<Map<string, boolean>> = [];
   public variableTypeScopes: Array<Map<string, TypeNode | undefined>> = [];
+  private localBindingScopes: Array<
+    Map<string, { init: Expression; isMut: boolean }>
+  > = [];
   public recordScopes: Array<
     Map<string, Map<string, RecordFieldInfo> | undefined>
   > = [];
@@ -640,6 +645,9 @@ export class Emitter {
   public checkedTaggedSchemas = new Map<string, TaggedUnionSchema>();
   public variantFields = new Map<string, string[]>();
   private taggedUnionVariants = new Map<string, Set<string>>();
+  private taggedUnionParameters = new Map<string, TypeParameter[]>();
+  private importedTaggedUnionNames = new Set<string>();
+  private importedTaggedFactories = new Map<string, string>();
   public modularEffectImports: boolean;
 
   public getRecordTypeNode(
@@ -662,8 +670,21 @@ export class Emitter {
       this.recordContracts.set(name, contract);
     for (const [name, fields] of options.importedNullishSchemas ?? [])
       this.nullishSchemaFields.set(name, new Map(fields));
-    for (const [name, variants] of options.importedTaggedUnionVariants ?? [])
+    for (const [name, variants] of options.importedTaggedUnionVariants ?? []) {
+      const returnedVariant = (
+        variants as ReadonlySet<string> & { returnedVariant?: string }
+      ).returnedVariant;
+      if (returnedVariant) {
+        this.importedTaggedFactories.set(name, returnedVariant);
+        continue;
+      }
       this.taggedUnionVariants.set(name, new Set(variants));
+      this.importedTaggedUnionNames.add(name);
+      const parameters = (
+        variants as ReadonlySet<string> & { typeParameters?: TypeParameter[] }
+      ).typeParameters;
+      if (parameters) this.taggedUnionParameters.set(name, parameters);
+    }
     // Source-map emission renders declarations individually, but resolution
     // still needs the bindings from the complete source program.
     let unsafeSchemaBinding = false;
@@ -809,6 +830,8 @@ export class Emitter {
         decl.kind === "SchemaDeclaration" &&
         decl.body.kind === "TaggedUnionSchema"
       ) {
+        this.taggedUnionParameters.set(decl.id.name, decl.typeParams ?? []);
+        this.importedTaggedUnionNames.delete(decl.id.name);
         this.taggedUnionVariants.set(
           decl.id.name,
           new Set(decl.body.variants.map((variant) => variant.name.name)),
@@ -2260,6 +2283,7 @@ export class Emitter {
           return this.emitMatchExpression(
             s,
             this.getTypeNodeForExpression(stages[0]),
+            stages[0],
           );
         }
 
@@ -2801,6 +2825,11 @@ export class Emitter {
           this.parameterScopes.push(new Map(paramScopeEntries));
           this.variableTypeScopes.push(new Map(varTypeEntries));
           this.recordScopes.push(records);
+          this.localBindingScopes.push(
+            this.collectLocalBindings(
+              expr.body.kind === "BlockStatement" ? expr.body.statements : [],
+            ),
+          );
           try {
             if (
               traceName &&
@@ -2824,6 +2853,7 @@ export class Emitter {
               ? `Effect.fn(${JSON.stringify(traceName)})(${result})`
               : result;
           } finally {
+            this.localBindingScopes.pop();
             this.recordScopes.pop();
             this.parameterScopes.pop();
             this.variableTypeScopes.pop();
@@ -2888,6 +2918,7 @@ export class Emitter {
   private emitMatchExpression(
     expr: MatchExpression,
     pipelineScrutineeType?: TypeNode,
+    pipelineSource?: Expression,
   ): string {
     return new MatchEmitter({
       emitExpression: (expression) => this.emitExpression(expression),
@@ -2907,6 +2938,8 @@ export class Emitter {
       addEffectImport: (name) => this.addEffectImport(name),
       getTypeNodeForExpression: (expression) =>
         this.getTypeNodeForExpression(expression),
+      emitTaggedMatch: (expression, arms, inputType, source) =>
+        this.emitTaggedMatch(expression, arms, inputType, source),
       requireTsPattern: () => {
         this.needsTsPattern = true;
       },
@@ -3007,11 +3040,204 @@ export class Emitter {
         this.parameterScopes.pop();
         this.recordScopes.pop();
       },
-    }).emitMatchExpression(expr, pipelineScrutineeType);
+    }).emitMatchExpression(expr, pipelineScrutineeType, pipelineSource);
+  }
+
+  private emitTaggedMatch(
+    expression: Expression | undefined,
+    arms: MatchArm[],
+    inputType?: TypeNode,
+    pipelineSource?: Expression,
+  ): string | undefined {
+    const constructors = arms.flatMap((arm) =>
+      arm.pattern.kind === "ConstructorPattern"
+        ? [arm.pattern.constructorName.name]
+        : [],
+    );
+    if (new Set(constructors).size < 2) return undefined;
+    const candidates = [...this.taggedUnionVariants].filter(
+      ([name, variants]) =>
+        this.taggedUnionParameters.has(name) &&
+        constructors.every((variant) => variants.has(variant)),
+    );
+    const visible = candidates.filter(([name]) => !name.startsWith("import("));
+    const chosen = visible.length ? visible : candidates;
+    if (chosen.length !== 1) return undefined;
+    const [name] = chosen[0];
+    const source = expression ?? pipelineSource;
+    const localSource =
+      source?.kind === "Identifier" &&
+      this.localBindingScopes.some((scope) => scope.has(source.name));
+    const knownType = localSource
+      ? undefined
+      : expression
+        ? this.getTypeNodeForExpression(expression)
+        : inputType;
+    if (knownType) return undefined;
+    if (
+      !source ||
+      !this.isKnownTaggedConstructor(
+        source,
+        this.taggedUnionVariants.get(name)!,
+        new Set(),
+      )
+    )
+      return undefined;
+    const input = expression ? this.emitExpression(expression) : "$v";
+    const params = this.taggedUnionParameters.get(name)!;
+    if (params.length === 0) return `match<${name}>(${input})`;
+    if (this.importedTaggedUnionNames.has(name)) {
+      const anyArgs = params.map(() => "any").join(", ");
+      const inferredNames = params.map((_, index) => `$funscriptType${index}`);
+      const inferredArgs = inferredNames
+        .map((param) => `infer ${param}`)
+        .join(", ");
+      const resultType = `$funscriptInput extends ${name}<${inferredArgs}> ? ${name}<${inferredNames.join(", ")}> : never`;
+      return `match((<$funscriptInput extends ${name}<${anyArgs}>>($value: $funscriptInput): ${resultType} => $value as unknown as ${resultType})(${input}))`;
+    }
+    const typeParams = this.emitTypeParameters(params, true);
+    const args = params.map((param) => param.name.name).join(", ");
+    return `match((${typeParams}($value: ${name}<${args}>): ${name}<${args}> => $value)(${input}))`;
+  }
+
+  private collectLocalBindings(
+    statements: readonly (Statement | EffectStatement)[],
+  ): Map<string, { init: Expression; isMut: boolean }> {
+    const bindings = new Map<string, { init: Expression; isMut: boolean }>();
+    for (const statement of statements) {
+      if (statement.kind === "BindingDeclaration" && "name" in statement.id) {
+        bindings.set(statement.id.name, statement);
+      }
+      if (
+        statement.kind === "EffectBindStatement" &&
+        statement.id.kind === "Identifier" &&
+        statement.effect.kind === "CallExpression"
+      ) {
+        const { callee, args } = statement.effect;
+        if (
+          callee.kind === "MemberExpression" &&
+          callee.object.kind === "UpperIdentifier" &&
+          callee.object.name === "Effect"
+        ) {
+          let value: Expression | undefined;
+          if (callee.property.name === "succeed") value = args[0];
+          if (
+            callee.property.name === "sync" &&
+            args[0]?.kind === "FunctionExpression" &&
+            args[0].params.length === 0
+          ) {
+            value =
+              args[0].body.kind === "BlockStatement"
+                ? args[0].body.finalExpression
+                : args[0].body;
+          }
+          if (value)
+            bindings.set(statement.id.name, { init: value, isMut: false });
+        }
+      }
+    }
+    return bindings;
+  }
+
+  private isKnownTaggedConstructor(
+    expression: Expression,
+    variants: ReadonlySet<string>,
+    seen: Set<string>,
+  ): boolean {
+    const candidate =
+      expression.kind === "CallExpression" ? expression.callee : expression;
+    if (
+      expression.kind === "CallExpression" &&
+      candidate.kind === "Identifier"
+    ) {
+      const variant = this.importedTaggedFactories.get(candidate.name);
+      if (
+        variant &&
+        variants.has(variant) &&
+        !seen.has(candidate.name) &&
+        !this.bindings.has(candidate.name) &&
+        !this.localBindingScopes.some((scope) => scope.has(candidate.name)) &&
+        !this.parameterScopes.some((scope) => scope.has(candidate.name))
+      )
+        return true;
+    }
+    if (
+      (candidate.kind === "Identifier" ||
+        candidate.kind === "UpperIdentifier") &&
+      variants.has(candidate.name) &&
+      !seen.has(candidate.name)
+    ) {
+      return (
+        !this.bindings.has(candidate.name) &&
+        !this.localBindingScopes.some((scope) => scope.has(candidate.name)) &&
+        !this.parameterScopes.some((scope) => scope.has(candidate.name))
+      );
+    }
+    if (
+      expression.kind === "CallExpression" &&
+      candidate.kind === "Identifier" &&
+      !seen.has(candidate.name)
+    ) {
+      const binding = this.findLocalBinding(candidate.name);
+      if (
+        binding &&
+        !binding.isMut &&
+        binding.init.kind === "FunctionExpression"
+      ) {
+        const fn = binding.init;
+        const nextSeen = new Set([
+          ...seen,
+          candidate.name,
+          ...fn.params.flatMap((param) => this.collectBindingNames(param.name)),
+        ]);
+        const result =
+          fn.body.kind === "BlockStatement" ? fn.body.finalExpression : fn.body;
+        if (!result) return false;
+        if (fn.body.kind === "BlockStatement")
+          this.localBindingScopes.push(
+            this.collectLocalBindings(fn.body.statements),
+          );
+        try {
+          return this.isKnownTaggedConstructor(result, variants, nextSeen);
+        } finally {
+          if (fn.body.kind === "BlockStatement") this.localBindingScopes.pop();
+        }
+      }
+    }
+    if (expression.kind !== "Identifier" || seen.has(expression.name))
+      return false;
+    const binding = this.findLocalBinding(expression.name);
+    return (
+      !!binding &&
+      !binding.isMut &&
+      this.isKnownTaggedConstructor(
+        binding.init,
+        variants,
+        new Set([...seen, expression.name]),
+      )
+    );
+  }
+
+  private findLocalBinding(
+    name: string,
+  ): { init: Expression; isMut: boolean } | undefined {
+    let binding: { init: Expression; isMut: boolean } | undefined;
+    for (let i = this.localBindingScopes.length - 1; i >= 0; i--) {
+      binding = this.localBindingScopes[i].get(name);
+      if (binding) break;
+    }
+    if (!binding && this.parameterScopes.some((scope) => scope.has(name)))
+      return undefined;
+    return binding ?? this.bindings.get(name);
   }
 
   public emitEffectBlockExpression(expr: EffectBlockExpression): string {
-    return emitEffectBlockExpression(this, expr);
+    this.localBindingScopes.push(this.collectLocalBindings(expr.body));
+    try {
+      return emitEffectBlockExpression(this, expr);
+    } finally {
+      this.localBindingScopes.pop();
+    }
   }
 
   public emitParBlockExpression(expr: ParBlockExpression): string {

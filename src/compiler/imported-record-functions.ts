@@ -8,6 +8,7 @@ import type {
   Program,
   RecordTypeNode,
   TypeNode,
+  TypeParameter,
 } from "../ast/types.js";
 import { FunScriptError, isFileNotFoundError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
@@ -200,7 +201,14 @@ export function resolveImportedRecordFunctions(
     file: string,
     name: string,
     seen: Set<string>,
-  ): Set<string> | undefined => {
+  ):
+    | (Set<string> & {
+        typeParameters: TypeParameter[];
+        schemaName: string;
+        sourceFile: string;
+        returnedVariant?: string;
+      })
+    | undefined => {
     const key = `${file}\0tagged\0${name}`;
     if (seen.has(key)) return undefined;
     const program = programAt(file);
@@ -215,6 +223,7 @@ export function resolveImportedRecordFunctions(
           declaration: ExportFromDeclaration;
           spec: import("../ast/types.js").ImportSpecifier;
         }
+      | { kind: "provider"; declaration: BindingDeclaration }
       | { kind: "other" }
     > = [];
     for (const item of program.body) {
@@ -222,12 +231,22 @@ export function resolveImportedRecordFunctions(
         item.kind === "ExportDeclaration" &&
         "id" in item.declaration &&
         "name" in item.declaration.id &&
-        item.declaration.id.name === name
+        (item.declaration.id.name === name ||
+          (item.declaration.kind === "SchemaDeclaration" &&
+            item.declaration.body.kind === "TaggedUnionSchema" &&
+            item.declaration.body.variants.some(
+              (variant) => variant.name.name === name,
+            )))
       ) {
         found.push(
           item.declaration.kind === "SchemaDeclaration"
             ? { kind: "schema", declaration: item.declaration }
-            : { kind: "other" },
+            : item.declaration.kind === "BindingDeclaration" &&
+                !item.declaration.isMut &&
+                !item.declaration.isJs &&
+                item.declaration.init.kind === "FunctionExpression"
+              ? { kind: "provider", declaration: item.declaration }
+              : { kind: "other" },
         );
       } else if (item.kind === "ExportFromDeclaration") {
         for (const spec of item.specifiers)
@@ -248,10 +267,54 @@ export function resolveImportedRecordFunctions(
           )
         : undefined;
     }
+    if (candidate.kind === "provider") {
+      const fn = candidate.declaration.init;
+      if (fn.kind !== "FunctionExpression") return undefined;
+      const body =
+        fn.body.kind === "BlockStatement" ? fn.body.finalExpression : fn.body;
+      if (
+        !body ||
+        body.kind !== "CallExpression" ||
+        body.callee.kind !== "UpperIdentifier"
+      )
+        return undefined;
+      const variant = body.callee.name;
+      if (
+        fn.params.some(
+          (param) => "name" in param.name && param.name.name === variant,
+        )
+      )
+        return undefined;
+      if (
+        fn.body.kind === "BlockStatement" &&
+        fn.body.statements.some(
+          (stmt) =>
+            stmt.kind === "BindingDeclaration" &&
+            "name" in stmt.id &&
+            stmt.id.name === variant,
+        )
+      )
+        return undefined;
+      const parent = resolveTaggedUnionExport(
+        file,
+        variant,
+        new Set(seen).add(key),
+      );
+      return parent?.has(variant)
+        ? Object.assign(parent, { returnedVariant: variant })
+        : undefined;
+    }
     if (candidate.declaration.body.kind !== "TaggedUnionSchema")
       return undefined;
-    return new Set(
-      candidate.declaration.body.variants.map((variant) => variant.name.name),
+    return Object.assign(
+      new Set(
+        candidate.declaration.body.variants.map((variant) => variant.name.name),
+      ),
+      {
+        typeParameters: candidate.declaration.typeParams ?? [],
+        schemaName: candidate.declaration.id.name,
+        sourceFile: file,
+      },
     );
   };
   const resolveIdentityExport = (
@@ -869,19 +932,46 @@ export function resolveImportedRecordFunctions(
         resolveIdentityExport(target, spec.imported.name, new Set())
       )
         importedIdentitySchemas?.add(spec.local.name);
+      const taggedVariants = resolveTaggedUnionExport(
+        target,
+        spec.imported.name,
+        new Set(),
+      );
+      if (taggedVariants) {
+        let localName = spec.local.name;
+        if (spec.imported.name !== taggedVariants.schemaName) {
+          let relative = path
+            .relative(
+              path.dirname(path.resolve(filename)),
+              taggedVariants.sourceFile,
+            )
+            .replace(/\\/g, "/")
+            .replace(/\.funx?$/, ".js");
+          if (!relative.startsWith(".")) relative = `./${relative}`;
+          localName = `import(${JSON.stringify(relative)}).${taggedVariants.schemaName}`;
+        }
+        if (
+          taggedVariants.returnedVariant &&
+          !item.isTypeOnly &&
+          !spec.isTypeOnly
+        ) {
+          importedTaggedUnionVariants?.set(spec.local.name, taggedVariants);
+          const parent = Object.assign(new Set(taggedVariants), {
+            typeParameters: taggedVariants.typeParameters,
+            schemaName: taggedVariants.schemaName,
+            sourceFile: taggedVariants.sourceFile,
+          });
+          importedTaggedUnionVariants?.set(localName, parent);
+        } else {
+          importedTaggedUnionVariants?.set(localName, taggedVariants);
+        }
+      }
       if (item.isTypeOnly || spec.isTypeOnly) continue;
       if (resolveDataExport(target, spec.imported.name, new Set()))
         importedDataSchemas?.add(spec.local.name);
       const arity = resolveGenericExport(target, spec.imported.name, new Set());
       if (arity !== undefined)
         importedGenericDataSchemas?.set(spec.local.name, arity);
-      const taggedVariants = resolveTaggedUnionExport(
-        target,
-        spec.imported.name,
-        new Set(),
-      );
-      if (taggedVariants)
-        importedTaggedUnionVariants?.set(spec.local.name, taggedVariants);
       const positions = resolveExport(target, spec.imported.name, new Set());
       if (positions) result.set(spec.local.name, positions);
     }

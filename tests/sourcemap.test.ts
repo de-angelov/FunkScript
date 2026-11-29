@@ -26,6 +26,28 @@ describe("Source Map Generation (.map) using magic-string", () => {
   });
 
   describe("compileString source map emission", () => {
+    it("maps matches widened from a specific tagged constructor", async () => {
+      const code = `schema Box<A> =
+  | Full(value: A)
+  | Empty
+export result = match Full(5)
+  | Full(value) => value + 1
+  | Empty => 0`;
+      const result = await Effect.runPromise(
+        compileString(code, "variant-map.fun"),
+      );
+      const lines = result.typescript.split("\n");
+      const line = lines.findIndex((text) =>
+        text.includes("export const result"),
+      );
+      expect(line).toBeGreaterThanOrEqual(0);
+      const position = originalPositionFor(
+        new TraceMap(result.map!.toString()),
+        { line: line + 1, column: 0 },
+      );
+      expect(position.source).toBe("variant-map.fun");
+      expect(position.line).toBe(4);
+    });
     it("maps declarations after a merged generated import", async () => {
       const code = `import { Console } from "effect"
 export clean = (name: String) => name |> String.trim

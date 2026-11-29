@@ -10,7 +10,10 @@ import {
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 import { Emitter } from "../src/emitter/emitter.js";
-import { typeCheckSource } from "../src/compiler/check.js";
+import {
+  typeCheckSource,
+  typeCheckVirtualFiles,
+} from "../src/compiler/check.js";
 import {
   compile,
   compileFailure,
@@ -412,19 +415,176 @@ export schema Shape =
 schema Extract = { name: String }
 export radius = Circle(2).radius
 export tag = Point._tag
+export circleResult = match Circle(2)
+  | Circle(r) => r
+  | Rect(w, _) => w
+  | Point => 0
 export schema Box<A> =
   | Full(value: A)
   | Empty
 export contents = Full("hello").value
+export boxResult = match Full(5)
+  | Full(value) => value + 1
+  | Empty => 0
+box = Full(10)
+export aliasResult = match box
+  | Full(value) => value + 1
+  | Empty => 0
+export pipedResult = Full(8) |> match
+  | Full(value) => value + 1
+  | Empty => 0
+export localResult = () =>
+  localBox = Full(12)
+  => match localBox
+    | Full(value) => value + 1
+    | Empty => 0
+export effectResult = effect {
+  value <- Effect.sync(() => Full(20))
+  => match value
+    | Full(contents) => contents + 1
+    | Empty => 0
+}
+produce = (n: Number) => Full(n)
+export functionResult = match produce(30)
+  | Full(value) => value + 1
+  | Empty => 0
 `;
     const checked = await Effect.runPromise(
       typeCheckSource(source, "variant-precision.fun"),
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
+    const checkedTsx = await Effect.runPromise(
+      typeCheckSource(source, "variant-precision.funx"),
+    );
+    expect(checkedTsx.success, checkedTsx.formattedOutput).toBe(true);
     const values = await execute(source);
     expect(values.radius).toBe(2);
     expect(values.tag).toBe("Point");
     expect(values.contents).toBe("hello");
+    expect(values.circleResult).toBe(2);
+    expect(values.boxResult).toBe(6);
+    expect(values.aliasResult).toBe(11);
+    expect(values.pipedResult).toBe(9);
+    expect(values.localResult()).toBe(13);
+    expect(await Effect.runPromise(values.effectResult)).toBe(21);
+    expect(values.functionResult).toBe(31);
+    const invalid = await Effect.runPromise(
+      typeCheckSource(
+        `
+schema Box<A> =
+  | Full(value: A)
+  | Empty
+export bad = match Full("text")
+  | Full(value) => value - 1
+  | Empty => 0
+`,
+        "invalid-variant-match.fun",
+      ),
+    );
+    expect(invalid.success).toBe(false);
+  });
+
+  it("matches imported tagged constructors across all variants", async () => {
+    const files = {
+      "shapes.fun": `export schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number)`,
+      "app.fun": `import { Shape, Circle, Rect } from "./shapes.js"
+export describe = match Circle(2)
+  | Circle(radius) => radius
+  | Rect(width) => width`,
+    };
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(files, {
+        compilerOptions: { rootDir: process.cwd() },
+      }),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
+  it("does not impose a local union on an unrelated foreign match", async () => {
+    const source = `
+schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number)
+ts { declare function getForeign(): { _tag: "Circle"; radius: string } | { _tag: "Rect"; width: string }; }
+export describe = match getForeign()
+  | Circle(radius) => radius
+  | Rect(width) => width
+`;
+    const result = await Effect.runPromise(
+      typeCheckSource(source, "foreign-match.fun"),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
+  it("matches imported generic variants with inferred payload types", async () => {
+    const files = {
+      "box.fun": `export schema Box<A> =
+  | Full(value: A)
+  | Empty`,
+      "app.fun": `import type { Box } from "./box.js"
+import { Full, Empty } from "./box.js"
+export result = Full(5) |> match
+  | Full(value) => value + 1
+  | Empty => 0`,
+    };
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(files, {
+        compilerOptions: { rootDir: process.cwd() },
+      }),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
+  it("matches imported constructors without importing their parent union", async () => {
+    const files = {
+      "box.fun": `export schema Box<A> =
+  | Full(value: A)
+  | Empty
+export makeBox = (value: Number) => Full(value)`,
+      "app.fun": `import { Full, Empty, makeBox } from "./box.js"
+export result = Full("hello") |> match
+  | Full(value) => value + "!"
+  | Empty => "empty"
+export made = match makeBox(5)
+  | Full(value) => value + 1
+  | Empty => 0`,
+    };
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(files, {
+        compilerOptions: { rootDir: process.cwd() },
+      }),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+    const tsx = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        { "box.fun": files["box.fun"], "app.funx": files["app.fun"] },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(tsx.success, tsx.formattedOutput).toBe(true);
+    const invalid = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          ...files,
+          "app.fun": files["app.fun"].replace('value + "!"', "value - 1"),
+        },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(invalid.success).toBe(false);
+    const reexported = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          ...files,
+          "barrel.fun": 'export { Full, Empty, makeBox } from "./box.js"',
+          "app.fun": files["app.fun"].replace('"./box.js"', '"./barrel.js"'),
+        },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(reexported.success, reexported.formattedOutput).toBe(true);
   });
 
   it("emits Array schemas for fields in Schema.Struct", async () => {
