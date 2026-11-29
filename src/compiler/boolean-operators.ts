@@ -92,8 +92,17 @@ export function validateBooleanOperators(
       ts.isNumericLiteral(node.arguments[0]) &&
       ts.isStringLiteral(node.arguments[1])
     ) {
-      const type = checker.getTypeAtLocation(node.arguments[2]);
-      if (!isDefinitelyBoolean(type)) {
+      const operand = node.arguments[2];
+      const type = checker.getTypeAtLocation(operand);
+      let definitelyBoolean = isDefinitelyBoolean(type);
+      if (!definitelyBoolean && ts.isCallExpression(operand)) {
+        const signature = checker.getResolvedSignature(operand);
+        const predicate = signature
+          ? checker.getTypePredicateOfSignature(signature)
+          : undefined;
+        if (predicate) definitelyBoolean = true;
+      }
+      if (!definitelyBoolean) {
         const operator = node.arguments[1].text;
         const received = checker.typeToString(type);
         throw new FunScriptError(

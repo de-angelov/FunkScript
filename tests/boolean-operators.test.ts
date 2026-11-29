@@ -46,4 +46,14 @@ describe("boolean-only 'and' / 'or' enforcement", () => {
       ),
     ).rejects.toThrow(/Logical '(and|or)' requires boolean operands/);
   });
+
+  it("allows type-guard calls as 'and' operands", async () => {
+    const code = `export check = (value: Unknown) => Array.isArray(value) and (value.length > 0)`;
+    const compiled = await compile(code);
+    expect(compiled.typescript).toContain("&&");
+    const checked = await Effect.runPromise(
+      typeCheckSource(code, "boolean-type-guard.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
 });
