@@ -1,3 +1,4 @@
+import { OperatorParser } from "./operator-expressions.js";
 import { parsePipeline } from "./pipeline-expressions.js";
 import {
   type ArrayExpression,
@@ -473,7 +474,7 @@ export class Parser {
 
   public parseExpression(): Expression {
     return parsePipeline(this, {
-      logical: () => this.parseLogicalOr(),
+      logical: () => new OperatorParser(this).parseLogicalOr(),
       mut: () => this.parseMutBlock(),
       match: (isCatch) => this.parseMatchExpression(true, isCatch),
     });
@@ -502,168 +503,6 @@ export class Parser {
       body,
       span: { start, end: body.span.end },
     };
-  }
-
-  private parseLogicalOr(): Expression {
-    let expr = this.parseLogicalAnd();
-    while (this.match(TokenType.OR)) {
-      const right = this.parseLogicalAnd();
-      expr = {
-        kind: "BinaryExpression",
-        operator: "or",
-        left: expr,
-        right,
-        span: { start: expr.span.start, end: right.span.end },
-      };
-    }
-    return expr;
-  }
-
-  private parseLogicalAnd(): Expression {
-    let expr = this.parseEquality();
-    while (this.match(TokenType.AND)) {
-      const right = this.parseEquality();
-      expr = {
-        kind: "BinaryExpression",
-        operator: "and",
-        left: expr,
-        right,
-        span: { start: expr.span.start, end: right.span.end },
-      };
-    }
-    return expr;
-  }
-
-  private isPrimitiveLiteral(expr: Expression): boolean {
-    if (
-      expr.kind === "NumberLiteral" ||
-      expr.kind === "StringLiteral" ||
-      expr.kind === "BooleanLiteral"
-    ) {
-      return true;
-    }
-    if (
-      expr.kind === "UnaryExpression" &&
-      this.isPrimitiveLiteral(expr.argument)
-    ) {
-      return true;
-    }
-    if (expr.kind === "BinaryExpression") {
-      return true;
-    }
-    return false;
-  }
-
-  private parseEquality(): Expression {
-    let expr = this.parseComparison();
-    while (
-      this.match(
-        TokenType.VALUE_EQ,
-        TokenType.VALUE_NEQ,
-        TokenType.REF_EQ,
-        TokenType.REF_NEQ,
-      )
-    ) {
-      const opTok = this.previous();
-      const op = opTok.value as "#=" | "#!" | "@=" | "@!";
-      const right = this.parseComparison();
-      if (op === "@=" || op === "@!") {
-        if (this.isPrimitiveLiteral(expr) || this.isPrimitiveLiteral(right)) {
-          throw new ParseError(
-            `Reference identity operator '${op}' cannot be used with primitive values; use '#=' or '#!' for value equality`,
-            opTok.span,
-          );
-        }
-      }
-      expr = {
-        kind: "BinaryExpression",
-        operator: op,
-        left: expr,
-        right,
-        span: { start: expr.span.start, end: right.span.end },
-      };
-    }
-    return expr;
-  }
-
-  private parseComparison(): Expression {
-    let expr = this.parseAdditive();
-    while (
-      this.match(TokenType.LT, TokenType.LTE, TokenType.GT, TokenType.GTE)
-    ) {
-      const op = this.previous().value as "<" | "<=" | ">" | ">=";
-      const right = this.parseAdditive();
-      expr = {
-        kind: "BinaryExpression",
-        operator: op,
-        left: expr,
-        right,
-        span: { start: expr.span.start, end: right.span.end },
-      };
-    }
-    return expr;
-  }
-
-  private parseAdditive(): Expression {
-    let expr = this.parseMultiplicative();
-    while (this.match(TokenType.PLUS, TokenType.MINUS)) {
-      const op = this.previous().value as "+" | "-";
-      const right = this.parseMultiplicative();
-      expr = {
-        kind: "BinaryExpression",
-        operator: op,
-        left: expr,
-        right,
-        span: { start: expr.span.start, end: right.span.end },
-      };
-    }
-    return expr;
-  }
-
-  private parseMultiplicative(): Expression {
-    let expr = this.parseExponent();
-    while (this.match(TokenType.STAR, TokenType.SLASH, TokenType.PERCENT)) {
-      const op = this.previous().value as "*" | "/" | "%";
-      const right = this.parseExponent();
-      expr = {
-        kind: "BinaryExpression",
-        operator: op,
-        left: expr,
-        right,
-        span: { start: expr.span.start, end: right.span.end },
-      };
-    }
-    return expr;
-  }
-
-  private parseExponent(): Expression {
-    let expr = this.parseUnary();
-    if (this.match(TokenType.STARSTAR)) {
-      const right = this.parseExponent(); // Right-associative
-      expr = {
-        kind: "BinaryExpression",
-        operator: "**",
-        left: expr,
-        right,
-        span: { start: expr.span.start, end: right.span.end },
-      };
-    }
-    return expr;
-  }
-
-  private parseUnary(): Expression {
-    if (this.match(TokenType.NOT, TokenType.MINUS)) {
-      const start = this.previous().span.start;
-      const op = this.previous().value as "not" | "-";
-      const arg = this.parseUnary();
-      return {
-        kind: "UnaryExpression",
-        operator: op,
-        argument: arg,
-        span: { start, end: arg.span.end },
-      };
-    }
-    return this.parsePostfix();
   }
 
   public parsePostfix(): Expression {

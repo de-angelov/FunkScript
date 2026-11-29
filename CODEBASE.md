@@ -36,6 +36,11 @@ record analysis, and incremental dependency tracking share those rules. The
 TypeScript host and runtime plugins retain their own external-module and loader
 integration, respectively.
 
+Operator precedence parsing lives in `src/parser/operator-expressions.ts`;
+pipeline parsing is in `src/parser/pipeline-expressions.ts`. Tagged-constructor
+analysis and match emission are grouped in `src/emitter/tagged-match.ts`, and
+entry-module checks are in `src/compiler/entry-rules.ts`.
+
 ---
 
 ## 2. Repository layout

@@ -2950,8 +2950,10 @@ export class Emitter {
             importedTaggedUnionNames: this.importedTaggedUnionNames,
             getTypeNodeForExpression: (value) =>
               this.getTypeNodeForExpression(value),
-            isKnownTaggedConstructor: (value, variants, seen) =>
-              this.isKnownTaggedConstructor(value, variants, seen),
+            parameterScopes: this.parameterScopes,
+            bindings: this.bindings,
+            importedTaggedFactories: this.importedTaggedFactories,
+            collectBindingNames: (target) => this.collectBindingNames(target),
             emitExpression: (value) => this.emitExpression(value),
             emitTypeParameters: (params, arrow) =>
               this.emitTypeParameters(params, arrow),
@@ -3062,98 +3064,6 @@ export class Emitter {
         this.recordScopes.pop();
       },
     }).emitMatchExpression(expr, pipelineScrutineeType, pipelineSource);
-  }
-
-  private isKnownTaggedConstructor(
-    expression: Expression,
-    variants: ReadonlySet<string>,
-    seen: Set<string>,
-  ): boolean {
-    const candidate =
-      expression.kind === "CallExpression" ? expression.callee : expression;
-    if (
-      expression.kind === "CallExpression" &&
-      candidate.kind === "Identifier"
-    ) {
-      const variant = this.importedTaggedFactories.get(candidate.name);
-      if (
-        variant &&
-        variants.has(variant) &&
-        !seen.has(candidate.name) &&
-        !this.bindings.has(candidate.name) &&
-        !this.localBindingScopes.some((scope) => scope.has(candidate.name)) &&
-        !this.parameterScopes.some((scope) => scope.has(candidate.name))
-      )
-        return true;
-    }
-    if (
-      (candidate.kind === "Identifier" ||
-        candidate.kind === "UpperIdentifier") &&
-      variants.has(candidate.name) &&
-      !seen.has(candidate.name)
-    ) {
-      return (
-        !this.bindings.has(candidate.name) &&
-        !this.localBindingScopes.some((scope) => scope.has(candidate.name)) &&
-        !this.parameterScopes.some((scope) => scope.has(candidate.name))
-      );
-    }
-    if (
-      expression.kind === "CallExpression" &&
-      candidate.kind === "Identifier" &&
-      !seen.has(candidate.name)
-    ) {
-      const binding = this.findLocalBinding(candidate.name);
-      if (
-        binding &&
-        !binding.isMut &&
-        binding.init.kind === "FunctionExpression"
-      ) {
-        const fn = binding.init;
-        const nextSeen = new Set([
-          ...seen,
-          candidate.name,
-          ...fn.params.flatMap((param) => this.collectBindingNames(param.name)),
-        ]);
-        const result =
-          fn.body.kind === "BlockStatement" ? fn.body.finalExpression : fn.body;
-        if (!result) return false;
-        if (fn.body.kind === "BlockStatement")
-          this.localBindingScopes.push(
-            collectLocalBindings(fn.body.statements),
-          );
-        try {
-          return this.isKnownTaggedConstructor(result, variants, nextSeen);
-        } finally {
-          if (fn.body.kind === "BlockStatement") this.localBindingScopes.pop();
-        }
-      }
-    }
-    if (expression.kind !== "Identifier" || seen.has(expression.name))
-      return false;
-    const binding = this.findLocalBinding(expression.name);
-    return (
-      !!binding &&
-      !binding.isMut &&
-      this.isKnownTaggedConstructor(
-        binding.init,
-        variants,
-        new Set([...seen, expression.name]),
-      )
-    );
-  }
-
-  private findLocalBinding(
-    name: string,
-  ): { init: Expression; isMut: boolean } | undefined {
-    let binding: { init: Expression; isMut: boolean } | undefined;
-    for (let i = this.localBindingScopes.length - 1; i >= 0; i--) {
-      binding = this.localBindingScopes[i].get(name);
-      if (binding) break;
-    }
-    if (!binding && this.parameterScopes.some((scope) => scope.has(name)))
-      return undefined;
-    return binding ?? this.bindings.get(name);
   }
 
   public emitEffectBlockExpression(expr: EffectBlockExpression): string {
