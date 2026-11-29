@@ -50,6 +50,11 @@ try {
     join(temp, "node_modules", manifest.name, "dist", "cli", "index.js"),
     "--help",
   ]);
+  if (process.platform !== "win32") {
+    for (const bin of ["funkscript", "funscript"]) {
+      run(join(temp, "node_modules", ".bin", bin), ["--version"]);
+    }
+  }
   writeFileSync(
     join(temp, "interop.fun"),
     `ts { const foreign = (): Promise<string> => Promise.resolve("ok"); }

@@ -10,8 +10,8 @@
   "bugs": "https://github.com/de-angelov/FunkScript/issues",
   "type": "module",
   "bin": {
-    "funkscript": "./dist/cli/index.js",
-    "funscript": "./dist/cli/index.js"
+    "funkscript": "dist/cli/index.js",
+    "funscript": "dist/cli/index.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
