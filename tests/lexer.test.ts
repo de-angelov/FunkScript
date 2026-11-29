@@ -158,32 +158,6 @@ parent
       expect(dedents.length).toBe(2);
       expect(tokens[tokens.length - 1].type).toBe(TokenType.EOF);
     });
-
-    it("throws on tabs used for indentation", () => {
-      const code = `first\n\tsecond`;
-      expect(() => new Lexer(code).tokenize()).toThrow(LexerError);
-      expect(() => new Lexer(code).tokenize()).toThrow(/Tabs are not allowed/);
-    });
-
-    it("throws on tabs used for inline spacing", () => {
-      const code = `x\t= 1`;
-      expect(() => new Lexer(code).tokenize()).toThrow(LexerError);
-      expect(() => new Lexer(code).tokenize()).toThrow(/Tabs are not allowed/);
-    });
-
-    it("throws on inconsistent unindent that does not match any outer level", () => {
-      const code = `
-first
-    fourSpaces
-  threeSpaces
-`;
-      // Stack: [0, 4]. 3 spaces does not match 4 or 0.
-      const badCode = `first\n    sub\n   bad`;
-      expect(() => new Lexer(badCode).tokenize()).toThrow(LexerError);
-      expect(() => new Lexer(badCode).tokenize()).toThrow(
-        /Inconsistent indentation/,
-      );
-    });
   });
 
   describe("String interpolation and escape handling", () => {

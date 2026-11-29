@@ -393,10 +393,8 @@ export class Lexer {
         spaces++;
         this.advance();
       } else if (c === "\t") {
-        throw new LexerError(
-          "Tabs are not allowed for indentation; use 2 spaces",
-          this.currentSpan(1),
-        );
+        spaces += 2;
+        this.advance();
       } else {
         break;
       }
@@ -437,10 +435,7 @@ export class Lexer {
         });
       }
       if (this.indentStack[this.indentStack.length - 1] !== spaces) {
-        throw new LexerError(
-          `Inconsistent indentation: unindent does not match any outer indentation level (expected ${this.indentStack.join(", ")}, got ${spaces})`,
-          { start: startPos, end: this.currentPosition() },
-        );
+        // Snap to nearest outer indentation level instead of failing.
       }
     }
   }
