@@ -66,6 +66,24 @@ For language rules accepted by the compiler, [the syntax guide](docs/syntax.md) 
 sections marked **Planned** describe future work. The generated [language catalogue](docs/reference/language.md)
 comes from `src/lsp/docs.ts` and supplies editor hover help.
 
+## Installation
+
+Install FunkScript in a project:
+
+```sh
+npm install -D funkscript
+```
+
+Or install it globally for the `funkscript` / `funscript` commands:
+
+```sh
+npm install -g funkscript
+```
+
+FunkScript targets the Effect v4 ecosystem, so projects also need `effect` and the
+relevant `@effect/*` packages; see the generated [API reference](docs/reference/api.md)
+for package entry points.
+
 ## Quick start from a checkout
 
 ```sh
