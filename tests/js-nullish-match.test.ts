@@ -8,6 +8,49 @@ const source = `export show = (value: JSNullish<String>) =>
     | Failure(Undefined) => "undefined"`;
 
 describe("JSNullish patterns", () => {
+  it("binds JSOptional values before evaluating a guarded Some arm", async () => {
+    const code = `export show = (value: JSOptional<String>): String =>
+  match value
+    | Some(text) when text #= "yes" => text
+    | Some(text) => text + "!"
+    | None => "none"`;
+    const checked = await typeCheck(code, "js-optional-guard.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { show } = await execute(code);
+    expect(show("yes")).toBe("yes");
+    expect(show("no")).toBe("no!");
+    expect(show(null)).toBe("none");
+    expect(show(undefined)).toBe("none");
+  });
+
+  it("uses the pattern binding in guards instead of an outer variable", async () => {
+    const code = `text = "outer"
+export show = (value: JSOptional<String>): String =>
+  match value
+    | Some(text) when text #= "yes" => text
+    | Some(text) => text + "!"
+    | None => "none"`;
+    const checked = await typeCheck(code, "js-optional-shadowed-guard.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { show } = await execute(code);
+    expect(show("yes")).toBe("yes");
+    expect(show("no")).toBe("no!");
+  });
+
+  it("binds a guarded JSOptional variable pattern before evaluating it", async () => {
+    const code = `selected = "outer"
+export show = (value: JSOptional<String>): String =>
+  match value
+    | selected when selected #= "yes" => "matched"
+    | Some(other) => other
+    | None => "none"`;
+    // A nullable catch-all binding has separate checker restrictions; execute
+    // the emitted code to verify the guard uses the arm binding.
+    const { show } = await execute(code);
+    expect(show("yes")).toBe("matched");
+    expect(show("no")).toBe("no");
+    expect(show(null)).toBe("none");
+  });
   it("preserves ordinary nested tagged union matches using Null variants", async () => {
     const code = `schema Reason =
   | Null

@@ -180,6 +180,48 @@ export compareVenuesNeq = (v1: Venue, v2: Venue) => v1 #! v2
   });
 
   describe("3. Match Form 1: Value Matching (Tagged Unions & Structural Patterns)", () => {
+    it("binds fixed array elements without using an overridden iterator", async () => {
+      const source = `export sum = (values: Array<Number>): Number =>
+  match values
+    | [first, second] when first > 0 => first + second + values.length
+    | [first, second] => first + second
+    | _ => 0`;
+      const compiled = await Effect.runPromise(
+        compileString(source, "array-bindings.fun"),
+      );
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "array-bindings.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+      expect(compiled.typescript).toContain(
+        "({ 0: first, 1: second }, values) =>",
+      );
+      const sum = evaluateTsFunction(compiled.typescript, "sum");
+      const values = [2, 3];
+      const reads: number[] = [];
+      Object.defineProperty(values, "0", {
+        get() {
+          reads.push(0);
+          return 2;
+        },
+        configurable: true,
+      });
+      Object.defineProperty(values, "1", {
+        get() {
+          reads.push(1);
+          return 3;
+        },
+        configurable: true,
+      });
+      values[Symbol.iterator] = function* () {
+        yield 100;
+        yield 200;
+      };
+      expect(sum(values)).toBe(7);
+      expect(reads).toEqual([0, 1, 0, 1, 0, 1]);
+      expect(sum([-1, 3])).toBe(2);
+      expect(sum([])).toBe(0);
+    });
     it("compiles and executes tagged union value matching with positional extraction", async () => {
       const code = `
 schema Shape =
@@ -1070,6 +1112,7 @@ export extractDiffFields = (item) =>
     | _ => 0
 `;
       const res = await Effect.runPromise(compileString(source));
+      expect(res.typescript).toContain("({ value }, item) =>");
       const { extractSameField, extractDiffFields } = evaluateTsExports(
         res.typescript,
       );
@@ -1077,6 +1120,35 @@ export extractDiffFields = (item) =>
       expect(extractSameField({ kind: "b", value: -3 })).toBe(-3);
       expect(extractDiffFields({ kind: "left", left: 11 })).toBe(11);
       expect(extractDiffFields({ kind: "right", right: 22 })).toBe(22);
+      let reads = 0;
+      const observed = {
+        kind: "a",
+        get value() {
+          reads++;
+          return 7;
+        },
+      };
+      expect(extractSameField(observed)).toBe(70);
+      expect(reads).toBe(3);
+    });
+
+    it("type-checks same-layout alternatives while retaining the full scrutinee", async () => {
+      const source = `ts { type Item = { kind: "a", value: number } | { kind: "b", value: number } | { kind: "other" }; }
+export total = (item: Item): Number =>
+  match item
+    | { kind: "a", value } | { kind: "b", value } => value + item.value
+    | _ => 0`;
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "or-binding.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+      const result = await Effect.runPromise(
+        compileString(source, "or-binding.fun"),
+      );
+      expect(result.typescript).toContain("({ value }, item) =>");
+      const total = evaluateTsFunction(result.typescript, "total");
+      expect(total({ kind: "a", value: 4 })).toBe(8);
+      expect(total({ kind: "other" })).toBe(0);
     });
   });
 });

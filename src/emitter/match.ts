@@ -675,6 +675,27 @@ export class MatchEmitter {
     if (pat?.kind === "ArrayPattern") {
       const scrutineeName =
         scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
+      const names = this.collectPatternVariables(pat);
+      if (
+        names.length > 0 &&
+        new Set(names).size === names.length &&
+        (!scrutineeName || !names.includes(scrutineeName)) &&
+        pat.elements.every(
+          (element) =>
+            element.kind === "VariablePattern" ||
+            element.kind === "WildcardPattern",
+        )
+      ) {
+        const bindings = pat.elements.flatMap((element, index) =>
+          element.kind === "VariablePattern"
+            ? [`${index}: ${element.name.name}`]
+            : [],
+        );
+        const parameter = `({ ${bindings.join(", ")} }${scrutineeName ? `, ${scrutineeName}` : ""})`;
+        return body.kind === "BlockStatement"
+          ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
+          : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+      }
       const lines: string[] = [];
       if (scrutineeName) {
         lines.push(`const ${scrutineeName} = $matched;`);
@@ -698,6 +719,37 @@ export class MatchEmitter {
     ) {
       const scrutineeName =
         scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
+      const first = pat.patterns[0];
+      if (first?.kind === "RecordPattern") {
+        const signature = this.patternBindingSignature(first);
+        const names = this.collectPatternVariables(first);
+        const safe =
+          names.length > 0 &&
+          new Set(names).size === names.length &&
+          (!scrutineeName || !names.includes(scrutineeName)) &&
+          pat.patterns.every(
+            (alternative) =>
+              alternative.kind === "RecordPattern" &&
+              this.patternBindingSignature(alternative) === signature &&
+              alternative.fields.every(
+                (field) =>
+                  !field.isRest &&
+                  (!field.pattern ||
+                    [
+                      "VariablePattern",
+                      "WildcardPattern",
+                      "LiteralPattern",
+                    ].includes(field.pattern.kind)),
+              ),
+          );
+        if (safe) {
+          const bindings = this.collectRecordDestructuring(first);
+          const parameter = `({ ${bindings.join(", ")} }${scrutineeName ? `, ${scrutineeName}` : ""})`;
+          return body.kind === "BlockStatement"
+            ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
+            : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+        }
+      }
       const unpackLines = this.emitPatternUnpackLines(pat, "$matched");
       if (unpackLines.length > 0) {
         const lines: string[] = [];
@@ -1527,7 +1579,10 @@ export class MatchEmitter {
 
       if (arm.guard) {
         const g = this.context.emitExpression(arm.guard);
-        cond = cond === "true" ? g : `(${cond} && (${g}))`;
+        const guard = bindings.length
+          ? `(() => { ${bindings.join(" ")} return (${g}); })()`
+          : `(${g})`;
+        cond = cond === "true" ? guard : `(${cond} && ${guard})`;
       }
 
       const bodyCode =
