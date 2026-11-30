@@ -47,6 +47,11 @@ describe("flexible indentation", () => {
     expect(format(formatted)).toBe(formatted);
   });
 
+  it("keeps allowing commas and closing braces on later lines", () => {
+    const source = 'import {\n  Console\n  , Effect\n} from "effect"\n';
+    expect(format(source)).toBe('import { Console, Effect } from "effect"\n');
+  });
+
   it.each([
     'import {\n // first\n A, B as C, // pair\n // last\n type T\n // closing\n} from "pkg"\n',
     'import {\n       A,\n  B, // mixed widths\n     C\n} from "pkg"\n',

@@ -331,7 +331,20 @@ export function parseImportDeclaration(
           local: localId,
           span: { start: importedId.span.start, end: localId.span.end },
         });
-        skipImportWhitespace();
+        // Keep the newline as a recovery boundary if the next token cannot
+        // continue the import; it may start another top-level declaration.
+        let lookahead = 0;
+        while (
+          ctx.peekAhead(lookahead).type === TokenType.NEWLINE ||
+          ctx.peekAhead(lookahead).type === TokenType.INDENT ||
+          ctx.peekAhead(lookahead).type === TokenType.DEDENT
+        )
+          lookahead++;
+        if (
+          ctx.peekAhead(lookahead).type === TokenType.COMMA ||
+          ctx.peekAhead(lookahead).type === TokenType.RBRACE
+        )
+          skipImportWhitespace();
         if (!ctx.match(TokenType.COMMA)) break;
         skipImportWhitespace();
       } while (!ctx.check(TokenType.RBRACE));

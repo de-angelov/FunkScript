@@ -32,7 +32,7 @@ describe("FunkScript Unified Error Hierarchy", () => {
 
   it("Lexer throws LexerError inheriting from FunScriptError", () => {
     expect(() => {
-      new Lexer("\tinvalidTabIndentation").tokenize();
+      new Lexer("value = 1\n    nested = 2\n  partial = 3").tokenize();
     }).toThrowError(FunScriptError);
   });
 
