@@ -64,10 +64,7 @@ parentPort?.on("message", (request: Request) => {
         for (const cache of caches.values()) {
           cache.compiledFiles.delete(filename);
           cache.sourceFiles.delete(
-            filename.replace(
-              /\.(fun|funx)$/,
-              filename.endsWith(".funx") ? ".tsx" : ".ts",
-            ),
+            filename + (filename.endsWith(".funx") ? ".tsx" : ".ts"),
           );
         }
       }

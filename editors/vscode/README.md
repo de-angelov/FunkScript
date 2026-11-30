@@ -23,3 +23,5 @@ npm install -g funkscript
 
 The extension uses the `funkscript` executable by default. Set
 `funscript.serverPath` to its executable path if it is installed elsewhere.
+Hover over the FunkScript status bar item to see the configured command and
+server version; these details also appear in the FunkScript output channel.

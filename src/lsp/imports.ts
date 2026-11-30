@@ -14,6 +14,19 @@ import { COMPANION_IMPORT_SOURCE } from "../compiler/pipelines/catalog.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
+import { extractComments } from "../formatter/comments.js";
+
+function hasImportComments(source: string, decl: ImportDeclaration): boolean {
+  const lineEnd = source.indexOf("\n", decl.span.end.offset);
+  return (
+    extractComments(
+      source.slice(
+        decl.span.start.offset,
+        lineEnd < 0 ? source.length : lineEnd,
+      ),
+    ).length > 0
+  );
+}
 
 export const EFFECT_MODULE_EXPORTS = new Set([
   "Array",
@@ -167,6 +180,7 @@ export function findAutoImportCodeActions(
   if (
     targetSource === "effect" &&
     existingEffectImport &&
+    !hasImportComments(source, existingEffectImport) &&
     existingEffectImport.specifiers.length > 0
   ) {
     // Add to existing import { ... } from "effect"
@@ -295,7 +309,12 @@ export function findRemoveUnusedImportsCodeActions(
   const organizeEdits: TextEdit[] = [];
 
   for (const decl of importDecls) {
-    if (decl.isSideEffect || decl.defaultBinding || decl.namespaceBinding) {
+    if (
+      decl.isSideEffect ||
+      decl.defaultBinding ||
+      decl.namespaceBinding ||
+      hasImportComments(source, decl)
+    ) {
       continue;
     }
 

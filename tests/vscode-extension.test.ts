@@ -731,6 +731,33 @@ describe("VS Code Extension Package (TASK-018)", () => {
       expect(statusBar?.tooltip).toBe("Error occurred");
     });
 
+    it("shows the configured server command and version in the status tooltip", async () => {
+      const vscode = await import("vscode");
+      const executable = path.resolve("dist/cli/index.js");
+      const configuration = vi.mocked(vscode.workspace.getConfiguration);
+      configuration.mockReturnValueOnce({
+        get: (key: string) => (key === "serverPath" ? executable : "off"),
+      } as any);
+      const { activate, deactivate } =
+        await import("../editors/vscode/src/extension.js");
+      activate({ subscriptions: [] } as any);
+      try {
+        await vi.waitFor(
+          () => {
+            expect(mockStatusBarItem.tooltip).toContain(
+              `Command: ${executable}`,
+            );
+            expect(mockStatusBarItem.tooltip).toMatch(
+              /funkscript \d+\.\d+\.\d+|version unavailable/,
+            );
+          },
+          { timeout: 10000 },
+        );
+      } finally {
+        await deactivate();
+      }
+    });
+
     it("checks CLI availability and fails gracefully when CLI is missing", async () => {
       const {
         checkCliAvailability,

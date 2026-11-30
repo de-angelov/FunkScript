@@ -74,6 +74,20 @@ export function buildServerOptions(serverPath = "funkscript"): ServerOptions {
   };
 }
 
+function showServerDetails(
+  serverPath: string,
+  activeClient: LanguageClient,
+): void {
+  cp.execFile(serverPath, ["version"], { timeout: 5000 }, (error, stdout) => {
+    if (client !== activeClient || activeClient.state !== State.Running) return;
+    const version =
+      !error && stdout.trim() ? stdout.trim() : "version unavailable";
+    const details = `FunkScript Language Server: ${version}\nCommand: ${serverPath}`;
+    updateStatusBar(ServerStatus.Ready, `${details}\nClick to restart`);
+    outputChannel?.appendLine(details);
+  });
+}
+
 export function buildClientOptions(
   outChannel?: vscode.LogOutputChannel,
   traceChannel?: vscode.LogOutputChannel,
@@ -228,6 +242,7 @@ export async function restartServer(): Promise<void> {
     await client.start();
     syncOpenInteropDocuments(client);
     updateStatusBar(ServerStatus.Ready);
+    showServerDetails(serverPath, client);
     vscode.window.showInformationMessage(
       "FunkScript Language Server restarted successfully.",
     );
@@ -482,6 +497,7 @@ export function activate(context: vscode.ExtensionContext): void {
     () => {
       if (client) syncOpenInteropDocuments(client);
       updateStatusBar(ServerStatus.Ready);
+      if (client) showServerDetails(serverPath, client);
     },
     (error: unknown) => {
       const msg = error instanceof Error ? error.message : String(error);

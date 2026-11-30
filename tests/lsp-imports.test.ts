@@ -10,6 +10,18 @@ describe("LSP Auto-Import and Remove Unused Imports Code Actions", () => {
   const uri = `file://${path.resolve(process.cwd(), "tests/fixtures/import-test.fun")}`;
 
   describe("Auto-Import", () => {
+    it("adds a separate import rather than deleting comments in an existing import", () => {
+      const source =
+        'import {\n  // logging\n  Console,\n  Ref\n} from "effect"\nexport value = Array.map\n';
+      const actions = findAutoImportCodeActions(source, uri, {
+        start: { line: 5, character: 16 },
+        end: { line: 5, character: 21 },
+      });
+      const edit = actions[0]?.edit?.changes?.[uri]?.[0];
+      expect(edit?.range.start).toEqual({ line: 5, character: 0 });
+      expect(edit?.range.end).toEqual(edit?.range.start);
+      expect(edit?.newText).toBe('import { Array } from "effect"\n');
+    });
     it("suggests auto-importing an unimported Effect module into existing import", () => {
       const source = `
 import { Console } from "effect"
@@ -110,6 +122,15 @@ export main = (s: Scope) =>
   });
 
   describe("Remove Unused Imports", () => {
+    it("does not offer edits that discard comments inside an import", () => {
+      const source =
+        'import {\n  // logging\n  Console,\n  // concurrency\n  Ref\n} from "effect"\nexport value = Console.log("ok")\n';
+      const actions = findRemoveUnusedImportsCodeActions(source, uri, {
+        start: { line: 0, character: 0 },
+        end: { line: 5, character: 15 },
+      });
+      expect(actions).toEqual([]);
+    });
     it("suggests removing an unused specifier from a partially used import", () => {
       const source = `
 import { Console, Ref, Array } from "effect"

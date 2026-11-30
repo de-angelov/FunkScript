@@ -1,4 +1,4 @@
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   DiagnosticSeverity,
   type Diagnostic,
@@ -134,7 +134,8 @@ export function validateFunScript(
   const { diagnostics, ast } = validateSyntax(source, uri);
   if (!diagnostics.length && ast) {
     try {
-      const context = new TypeScriptCompilationContext(uri);
+      const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+      const context = new TypeScriptCompilationContext(filename);
       if (!ast.body.some((decl) => decl.kind === "AsDeclaration"))
         validateNumericComparisons(ast, source, context);
       validateBooleanOperators(ast, source, context);

@@ -890,6 +890,13 @@ describe("FunkScript LSP Server", () => {
       expect(server.getDocument("file:///doc2.fun")?.text).toBe("y = 2\n");
     });
 
+    it("accepts type-guard calls in boolean expressions without false diagnostics", () => {
+      const source = `export check = (value: Unknown) => Array.isArray(value) and (value.length > 0)`;
+      expect(
+        validateFunScript(source, `file://${process.cwd()}/type-guard.fun`),
+      ).toEqual([]);
+    });
+
     it("validates FunkScript effect block errors using validateFunScript helper", () => {
       const invalidEffectCode = `
 getUser = () =>
