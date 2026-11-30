@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -41,25 +42,39 @@ async function scaffold(template: TemplateType): Promise<string> {
   return projectDir;
 }
 
-function run(cwd: string, command: string, args: string[]): string {
+function execute(cwd: string, command: string, args: string[]) {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !/^(npm_|VITEST)/i.test(key)),
+    Object.entries(process.env).filter(
+      ([key]) => !/^(npm_|VITEST)/i.test(key) && key !== "NODE_ENV",
+    ),
   );
-  const result = spawnSync(command, args, {
-    cwd,
-    env,
-    encoding: "utf8",
-    timeout: 90_000,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  if (result.error) throw result.error;
-  if (!result.stdout && command === process.execPath)
-    console.log("[DEBUG-init-audit]", {
-      NODE_ENV: process.env.NODE_ENV,
-      NODE_OPTIONS: process.env.NODE_OPTIONS,
-      NODE_CHANNEL_FD: process.env.NODE_CHANNEL_FD,
-      npm_lifecycle_event: process.env.npm_lifecycle_event,
+  const capture = fsSync.mkdtempSync(path.join(os.tmpdir(), "funk-command-"));
+  const stdoutPath = path.join(capture, "stdout");
+  const stderrPath = path.join(capture, "stderr");
+  const stdout = fsSync.openSync(stdoutPath, "w");
+  const stderr = fsSync.openSync(stderrPath, "w");
+  try {
+    const result = spawnSync(command, args, {
+      cwd,
+      env,
+      timeout: 90_000,
+      stdio: ["ignore", stdout, stderr],
     });
+    if (result.error) throw result.error;
+    return {
+      status: result.status,
+      stdout: fsSync.readFileSync(stdoutPath, "utf8"),
+      stderr: fsSync.readFileSync(stderrPath, "utf8"),
+    };
+  } finally {
+    fsSync.closeSync(stdout);
+    fsSync.closeSync(stderr);
+    fsSync.rmSync(capture, { recursive: true, force: true });
+  }
+}
+
+function run(cwd: string, command: string, args: string[]): string {
+  const result = execute(cwd, command, args);
   if (result.status !== 0)
     throw new Error(
       `${command} ${args.join(" ")} failed: ${result.stdout}\n${result.stderr}`,
@@ -75,17 +90,10 @@ afterEach(async () => {
 describe.skipIf(process.platform === "win32")("initialized projects", () => {
   it("runs, tests, formats, checks, and builds the CLI template", async () => {
     const dir = await scaffold("effect-cli");
-    run(dir, "npm", ["run", "run"]);
-    expect(
-      run(dir, process.execPath, [
-        path.join(root, "dist/cli/index.js"),
-        "run",
-        "src/main.fun",
-      ]),
-    ).toContain("Hello, World!");
+    expect(run(dir, "npm", ["run", "run"])).toContain("Hello, World!");
     run(dir, "npm", ["run", "check"]);
     run(dir, "npm", ["run", "fmt"]);
-    run(dir, "npm", ["run", "test"]);
+    expect(run(dir, "npm", ["run", "test"])).toContain("1 passed");
     run(dir, "npm", ["run", "build"]);
   }, 120_000);
 
@@ -94,7 +102,7 @@ describe.skipIf(process.platform === "win32")("initialized projects", () => {
     async (template) => {
       const dir = await scaffold(template);
       run(dir, "npm", ["run", "fmt"]);
-      run(dir, "npm", ["run", "test"]);
+      expect(run(dir, "npm", ["run", "test"])).toContain("1 passed");
       run(dir, "npm", ["run", "build"]);
       if (template === "vite-solid") {
         const assets = path.join(dir, "dist/assets");
@@ -110,11 +118,7 @@ describe.skipIf(process.platform === "win32")("initialized projects", () => {
           path.join(dir, "src/main.tsx"),
           '\nconst invalid: number = "not a number";\n',
         );
-        const badBuild = spawnSync("npm", ["run", "build"], {
-          cwd: dir,
-          encoding: "utf8",
-          timeout: 90_000,
-        });
+        const badBuild = execute(dir, "npm", ["run", "build"]);
         expect(badBuild.status).not.toBe(0);
         expect(`${badBuild.stdout}\n${badBuild.stderr}`).toContain("TS2322");
       }
