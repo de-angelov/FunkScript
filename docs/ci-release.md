@@ -1,60 +1,48 @@
-# CI and npm release operations
+# CI and release operations
 
 ## Continuous integration
 
-The `CI` workflow runs for pull requests targeting `main` and pushes to `main`. It
-uses the latest LTS Node.js, installs from `package-lock.json` with `npm ci`, builds both the
-compiler and VS Code extension, checks formatting on supported `.fun` examples
-with the CLI and Prettier, checks a `.funx` JSX fixture, runs the Vitest
-suite and the separate example application integration suite with bounded worker concurrency, and installs the packed artifact in a clean consumer project on the latest LTS Node.js and the minimum supported Node.js 20. The formatter preserves JSX source; `.funx` files with embedded
-TypeScript blocks and several `.fun` examples with embedded TypeScript or
-multiline strings remain outside the formatting check until those formatter
-cases are supported. Superseded runs for the same pull request or branch are
-cancelled.
-The workflow needs no repository secrets and maintains `contents: write` repository permissions to auto-rebuild and commit updated reference documentation if documentation drift is detected.
-On failure it uploads the captured build and test logs (and any generated source
-maps) as a short-lived Actions artifact.
+The `CI` workflow checks pushes and pull requests to `main`. It installs Node.js,
+Bun and the locked dependencies, builds the compiler and VS Code extension, and
+runs the repository's formatting, lint, test, documentation and package checks.
 
-## Preparing a release
+## Releasing npm and the VS Code extension
 
-CI verifies changes; it does not publish packages. The manual `Prepare npm
-Release` workflow runs the PR checks, including the packed consumer smoke test, on `main`, checks that the required version input exactly
-matches `package.json`, packs the npm package, and uploads the tarball. Its final
-job waits on the `npm-release` GitHub environment, then creates a **draft** GitHub
-release with the tarball attached and its tag targeting the verified commit. A maintainer reviews the draft and release notes
-before publishing the GitHub release. No npm publish command is present in this
-workflow.
+The manually started **Release npm and VS Code** workflow increments the npm
+package and extension versions independently. For example, `patch` advances
+`0.2.5` to `0.2.6` and `0.1.0` to `0.1.1`. Select `minor` or `major` for a
+larger increment. A new release always publishes both packages.
 
-Before running it, maintainers should:
+Before using the workflow:
 
-1. Merge the intended release commit to `main`, update `package.json` and
-   `package-lock.json` to the release version, and confirm CI passes.
-2. In repository Settings → Environments, create `npm-release` and configure
-   required reviewers. Do not permit self-review if the repository's policy
-   requires a separate approver.
-3. In Actions → Prepare npm Release → Run workflow, enter the exact package
-   version and select whether it is a prerelease. The environment approval is the
-   explicit release approval before a draft release is created.
-4. Inspect the uploaded tarball and draft release contents before publishing the
-   GitHub release.
+1. Configure npm trusted publishing for `funkscript` with repository owner
+   `de-angelov`, repository `FunkScript`, workflow `release.yml`, and environment
+   `npm-release`. The npm publish job needs the `id-token: write` permission;
+   the workflow does not use an npm token.
+2. In the Visual Studio Marketplace publisher's **Trusted Publishing** settings,
+   authorize owner `de-angelov`, repository `FunkScript`, workflow `release.yml`,
+   and leave environment empty. The old `vscode-publish.yml` policy does not
+   authorize the unified workflow. The publisher ID must be `de-angelov`.
+3. Make sure GitHub Actions can push the release commit to `main`. If branch
+   protection prevents that, configure an appropriate authorized bypass or use a
+   release pull request instead; the workflow stops before publishing if the
+   push fails. Configure the existing `npm-release` environment as desired.
 
-No repository secret is needed to create this draft GitHub release; GitHub's
-workflow token receives `contents: write` only in the approval-gated release job.
-The verification job has read-only permissions. The workflow declares no npm
-token and does not publish to npm.
+Run the workflow on `main` and choose an increment. It checks out that exact
+commit, bumps both manifests and the npm lockfile, regenerates reference docs,
+runs the PR checks and extension grammar tests, and builds an npm tarball and a
+VSIX. It then confirms `main` did not change, commits the verified version changes,
+and publishes those artifacts to npm and the Marketplace using OIDC. The
+verified artifacts remain available from the workflow run for 30 days.
 
-## Future npm publishing and rollback
+Publishing to two registries is not atomic. If one succeeds and the other fails,
+run the workflow again with `increment: resume`, the full SHA of its generated
+`Release npm ... and VS Code ...` commit, and `publish_target` set to the failed
+publisher. Resume rebuilds and verifies the artifacts from that exact commit
+without incrementing either version. Do not retry a package that was already
+published: registry versions are immutable. A failure before the version commit
+can be retried as a new release. If `main` changes while a new release is being
+verified, the workflow stops before committing or publishing; run it again.
 
-The release job does not request an OIDC token or invoke `npm publish`. Before enabling npm trusted publishing, maintainers must configure
-the npm package's trusted publisher to the exact GitHub owner, repository, and
-release workflow, and configure the repository's `npm-release` environment
-reviewers. Verify npm's current trusted publishing requirements at that time.
-Only after TASK-064 is approved and completed may an authorized change add the
-OIDC permission and publish step. Do not add long-lived npm automation tokens.
-
-If package publication is later enabled, npm versions are immutable and cannot be
-overwritten. For a bad release, deprecate the affected version with an explanatory
-message, fix the issue, and publish a new patch version; do not attempt to replace
-the tarball. For a draft GitHub release, delete the draft or edit it before
-publishing. After publication, use a follow-up release and clear release notes to
-identify the corrected version.
+For a bad npm release, deprecate the affected version with an explanation and
+publish a corrected version. Do not try to overwrite an existing version.

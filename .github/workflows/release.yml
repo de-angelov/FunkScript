@@ -1,120 +1,149 @@
-name: Prepare npm Release
+name: Release npm and VS Code
 
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Exact package version to release (must match package.json)
+      increment:
+        description: Version increment for both packages, or resume the current versions
+        type: choice
+        options: [patch, minor, major, resume]
+        default: patch
         required: true
+      publish_target:
+        description: Publish both packages, or retry only one after a partial release
+        type: choice
+        options: [both, npm, vscode]
+        default: both
+        required: true
+      resume_sha:
+        description: Full release commit SHA (required only when resuming)
         type: string
-      prerelease:
-        description: Mark the GitHub release as a prerelease
-        required: true
-        default: false
-        type: boolean
-      publish:
-        description: Publish the verified tarball to npm using trusted publishing
-        required: true
-        default: false
-        type: boolean
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.version }}
+  group: funk-release
   cancel-in-progress: false
 
 jobs:
-  verify:
-    name: Verify package and prepare artifact
+  prepare:
+    name: Version, verify, and package
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     outputs:
-      commit: ${{ steps.release_commit.outputs.sha }}
+      base_sha: ${{ steps.versions.outputs.base_sha }}
+      npm_version: ${{ steps.versions.outputs.npm_version }}
+      vscode_version: ${{ steps.versions.outputs.vscode_version }}
     steps:
-      - name: Checkout release commit
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: main
-
-      - name: Record verified commit
-        id: release_commit
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+          ref: ${{ inputs.increment == 'resume' && inputs.resume_sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: npm
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Verify package
-        run: npm run pr:check
-
-      - name: Validate requested version
+      - run: npm ci
+      - name: Increment versions and regenerate references
+        id: versions
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          INCREMENT: ${{ inputs.increment }}
+          PUBLISH_TARGET: ${{ inputs.publish_target }}
+          RESUME_SHA: ${{ inputs.resume_sha }}
         run: |
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-            if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(process.env.RELEASE_VERSION ?? "")) {
-              throw new Error("Release version must be an exact semantic version");
-            }
-            if (pkg.version !== process.env.RELEASE_VERSION) {
-              throw new Error(`Input version ${process.env.RELEASE_VERSION} does not match package.json ${pkg.version}`);
-            }
-          '
-
-      - name: Create npm tarball
-        run: mkdir -p release-artifact && npm pack --pack-destination release-artifact
-
-      - name: Upload GitHub Actions artifact
-        uses: actions/upload-artifact@v4
+          set -euo pipefail
+          if [[ "$INCREMENT" == resume ]]; then
+            [[ "$RESUME_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'resume_sha must be the full release commit SHA.' >&2; exit 1; }
+            [[ "$(git rev-parse HEAD)" == "$RESUME_SHA" ]] || exit 1
+            git fetch origin main
+            git merge-base --is-ancestor "$RESUME_SHA" origin/main || { echo 'Release commit is not on main.' >&2; exit 1; }
+            expected="Release npm $(node -p 'require("./package.json").version') and VS Code $(node -p 'require("./editors/vscode/package.json").version')"
+            [[ "$(git log -1 --pretty=%s)" == "$expected" ]] || { echo 'resume_sha must identify a commit created by this release workflow.' >&2; exit 1; }
+          elif [[ "$PUBLISH_TARGET" != both ]]; then
+            echo 'A new release must publish both packages. Use resume to retry a single publisher.' >&2
+            exit 1
+          fi
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ "$INCREMENT" != resume ]]; then
+            npm version "$INCREMENT" --no-git-tag-version --ignore-scripts
+            npm --prefix editors/vscode version "$INCREMENT" --no-git-tag-version --ignore-scripts
+            npm run docs:generate
+          fi
+          echo "npm_version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          echo "vscode_version=$(node -p 'require("./editors/vscode/package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Verify both packages
+        run: |
+          npm run pr:check
+          npx vitest run --maxWorkers=2 --minWorkers=1 tests/vscode-extension.test.ts tests/vscode-grammar.test.ts
+      - name: Package verified artifacts and version changes
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          npm pack --pack-destination "$RUNNER_TEMP/release"
+          (cd editors/vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "$RUNNER_TEMP/release/funkscript.vsix")
+          while IFS= read -r file; do
+            case "$file" in
+              package.json|package-lock.json|editors/vscode/package.json|README.md|docs/syntax.md|docs/reference/*) ;;
+              *) echo "Unexpected modified file during release: $file" >&2; exit 1 ;;
+            esac
+          done < <(git diff --name-only)
+          git diff --binary > "$RUNNER_TEMP/release/version.patch"
+      - uses: actions/upload-artifact@v4
         with:
-          name: funkscript-npm-${{ inputs.version }}
-          path: release-artifact/*.tgz
+          name: verified-release
+          path: ${{ runner.temp }}/release/
           if-no-files-found: error
           retention-days: 30
 
-  github-release:
-    name: Create draft GitHub release
-    needs: verify
+  commit:
+    name: Commit verified versions to main
+    needs: prepare
     runs-on: ubuntu-latest
-    environment: npm-release
     permissions:
       contents: write
+    outputs:
+      release_sha: ${{ steps.commit.outputs.release_sha }}
     steps:
-      - name: Download package artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: funkscript-npm-${{ inputs.version }}
-          path: release-artifact
-
-      - name: Create draft release with package tarball
+          ref: ${{ needs.prepare.outputs.base_sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-release
+          path: ${{ runner.temp }}/release
+      - name: Commit and push only if main is unchanged
+        id: commit
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
-          PRERELEASE: ${{ inputs.prerelease }}
-          RELEASE_COMMIT: ${{ needs.verify.outputs.commit }}
+          INCREMENT: ${{ inputs.increment }}
+          BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
+          NPM_VERSION: ${{ needs.prepare.outputs.npm_version }}
+          VSCODE_VERSION: ${{ needs.prepare.outputs.vscode_version }}
         run: |
-          args=(--draft --target "$RELEASE_COMMIT" --title "FunkScript v${RELEASE_VERSION}" --generate-notes)
-          if [[ "$PRERELEASE" == "true" ]]; then args+=(--prerelease); fi
-          gh release create "v${RELEASE_VERSION}" release-artifact/*.tgz "${args[@]}"
+          set -euo pipefail
+          git fetch origin main
+          if [[ "$INCREMENT" != resume ]]; then
+            if [[ "$(git rev-parse origin/main)" != "$BASE_SHA" ]]; then
+              echo 'main changed during verification; rerun the workflow against the new head.' >&2
+              exit 1
+            fi
+            git apply --index "$RUNNER_TEMP/release/version.patch"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Release npm ${NPM_VERSION} and VS Code ${VSCODE_VERSION}"
+            git push origin HEAD:main
+          fi
+          echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   npm-publish:
-    name: Publish verified package to npm
-    if: inputs.publish
-    needs: verify
+    name: Publish npm package
+    needs: [prepare, commit]
+    if: inputs.publish_target != 'vscode'
     runs-on: ubuntu-latest
     environment: npm-release
     permissions:
@@ -125,13 +154,32 @@ jobs:
         with:
           node-version: lts/*
           registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest
       - uses: actions/download-artifact@v4
         with:
-          name: funkscript-npm-${{ inputs.version }}
-          path: release-artifact
-      - name: Publish tarball
-        env:
-          PRERELEASE: ${{ inputs.prerelease }}
-        run: |
-          if [[ "$PRERELEASE" == "true" ]]; then tag=next; else tag=latest; fi
-          npm publish release-artifact/*.tgz --access public --tag "$tag"
+          name: verified-release
+          path: ${{ runner.temp }}/release
+      - name: Publish verified npm tarball
+        run: npm publish "$RUNNER_TEMP"/release/*.tgz --access public
+
+  vscode-publish:
+    name: Publish VS Code extension
+    needs: [prepare, commit, npm-publish]
+    if: >-
+      always() && needs.prepare.result == 'success' && needs.commit.result == 'success' &&
+      inputs.publish_target != 'npm' &&
+      (needs.npm-publish.result == 'success' || needs.npm-publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-release
+          path: ${{ runner.temp }}/release
+      - name: Publish verified extension
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "$RUNNER_TEMP/release/funkscript.vsix"
