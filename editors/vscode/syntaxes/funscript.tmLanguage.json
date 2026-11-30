@@ -47,6 +47,23 @@
     "jsx-element": {
       "patterns": [
         {
+          "name": "meta.jsx.fragment.funscript",
+          "begin": "<>",
+          "end": "</>",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.tag.begin.funscript" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.tag.end.funscript" }
+          },
+          "patterns": [
+            { "include": "#jsx-element" },
+            { "include": "#jsx" },
+            { "include": "#jsx-body-expression" },
+            { "name": "meta.jsx.text.funscript", "match": "[^<{]+" }
+          ]
+        },
+        {
           "name": "meta.jsx.element.funscript",
           "begin": "(<)([A-Z][a-zA-Z0-9_$.-]*)(?=\\s|/?>)",
           "end": "(</)(\\2)(\\s*>)|(/>)",

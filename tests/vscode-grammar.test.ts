@@ -139,6 +139,24 @@ describe("VS Code TextMate grammars", () => {
         (token) => body.slice(token.startIndex, token.endIndex) === "name",
       );
       expect(expression?.scopes).toContain("variable.other.funscript");
+      const fragment = "<>Hello and <b>{name}</b></>";
+      const fragmentTokens = grammar!.tokenizeLine(
+        fragment,
+        textmate.INITIAL,
+      ).tokens;
+      expect(
+        fragmentTokens.find((token) =>
+          fragment
+            .slice(token.startIndex, token.endIndex)
+            .includes("Hello and"),
+        )?.scopes,
+      ).toContain("meta.jsx.text.funscript");
+      expect(
+        fragmentTokens.find(
+          (token) =>
+            fragment.slice(token.startIndex, token.endIndex) === "name",
+        )?.scopes,
+      ).toContain("variable.other.funscript");
       const complex =
         "<Card {...props} options={{ value: score > 1 }} disabled> Hello and welcome</Card>";
       const complexTokens = grammar!.tokenizeLine(
