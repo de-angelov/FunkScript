@@ -32,7 +32,7 @@ jobs:
         run: |
           node -e 'const p = require("./editors/vscode/package.json"); if (p.version !== process.env.RELEASE_VERSION) throw new Error("Version must match the extension manifest")'
       - run: npm run build
-      - run: npx vitest run --maxWorkers=2 --minWorkers=1 tests/vscode-extension.test.ts
+      - run: npx vitest run --maxWorkers=2 --minWorkers=1 tests/vscode-extension.test.ts tests/vscode-grammar.test.ts
       - name: Package extension
         working-directory: editors/vscode
         run: npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "$RUNNER_TEMP/funkscript.vsix"
