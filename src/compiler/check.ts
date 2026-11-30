@@ -1,5 +1,10 @@
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
+import { findScopedResourceEscape } from "./rules/resource-escape.js";
+import {
+  createResourceProviderResolver,
+  effectImportNames,
+} from "./rules/resource-providers.js";
 import { isEntryModule, getEffectRunnerName } from "./entry-rules.js";
 export { isEntryModule } from "./entry-rules.js";
 import { checkCapturedMutInEffect } from "./effect-mutation-rule.js";
@@ -2100,8 +2105,85 @@ export const typeCheckVirtualFiles = (
                   (finalExpr?.kind === "Identifier" ||
                     finalExpr?.kind === "UpperIdentifier") &&
                   astName(finalExpr) === "Void";
+                const isIndependentLiteral = (
+                  expr: AstInspectNode | null,
+                ): boolean => {
+                  if (!expr) return false;
+                  if (
+                    [
+                      "NumberLiteral",
+                      "StringLiteral",
+                      "BooleanLiteral",
+                      "TemplateLiteral",
+                    ].includes(expr.kind)
+                  )
+                    return true;
+                  if (expr.kind === "ArrayExpression")
+                    return astChildren(expr, "elements").every(
+                      isIndependentLiteral,
+                    );
+                  if (expr.kind === "RecordExpression")
+                    return astChildren(expr, "entries").every(
+                      (entry) =>
+                        (entry.kind === "FieldEntry" ||
+                          entry.kind === "DotPathEntry") &&
+                        isIndependentLiteral(astChild(entry, "value")),
+                    );
+                  return false;
+                };
 
-                if (!isUnit) {
+                if (!isUnit && !isIndependentLiteral(finalExpr)) {
+                  // Function parameters shadow module bindings, including
+                  // inside nested functions. Never follow a shadowed name.
+                  const shadowed = new Set<string>();
+                  const collectEnclosingParams = (
+                    candidate: AstInspectNode,
+                  ): void => {
+                    if (
+                      !candidate.span ||
+                      !node.span ||
+                      candidate.span.start.offset > node.span.start.offset ||
+                      candidate.span.end.offset < node.span.end.offset
+                    )
+                      return;
+                    if (candidate.kind === "FunctionExpression") {
+                      for (const param of astChildren(candidate, "params")) {
+                        for (const name of collectPatternVars(
+                          astChild(param, "name"),
+                        ))
+                          shadowed.add(name);
+                      }
+                    }
+                    for (const [key, value] of Object.entries(
+                      asRecord(candidate),
+                    )) {
+                      if (key === "span") continue;
+                      if (Array.isArray(value)) {
+                        for (const item of value)
+                          if (isAstNode(item)) collectEnclosingParams(item);
+                      } else if (isAstNode(value))
+                        collectEnclosingParams(value);
+                    }
+                  };
+                  if (meta.ast) collectEnclosingParams(meta.ast);
+                  for (const statement of astChildren(node, "body")) {
+                    if (
+                      statement.kind === "BindingDeclaration" ||
+                      statement.kind === "EffectBindStatement"
+                    ) {
+                      for (const name of collectPatternVars(
+                        astChild(statement, "id"),
+                      ))
+                        shadowed.add(name);
+                    }
+                  }
+                  const imports = effectImportNames(meta.ast);
+                  for (const name of shadowed) {
+                    imports.effect.delete(name);
+                    imports.scope.delete(name);
+                    imports.acquire.delete(name);
+                    imports.finalizer.delete(name);
+                  }
                   const findFinalizer = (
                     n: unknown,
                     allowAcquire: boolean,
@@ -2121,7 +2203,8 @@ export const typeCheckVirtualFiles = (
                           callee.property as { name?: string } | undefined
                         )?.name;
                         if (
-                          (obj === "Effect" || obj === "Scope") &&
+                          !!obj &&
+                          (imports.effect.has(obj) || imports.scope.has(obj)) &&
                           (prop === "addFinalizer" ||
                             (allowAcquire && prop === "acquireRelease"))
                         ) {
@@ -2133,8 +2216,10 @@ export const typeCheckVirtualFiles = (
                       } else if (callee?.kind === "Identifier") {
                         const calleeName = (callee as { name?: string }).name;
                         if (
-                          calleeName === "addFinalizer" ||
-                          (allowAcquire && calleeName === "acquireRelease")
+                          (!!calleeName && imports.finalizer.has(calleeName)) ||
+                          (allowAcquire &&
+                            !!calleeName &&
+                            imports.acquire.has(calleeName))
                         ) {
                           return {
                             name: calleeName,
@@ -2175,10 +2260,11 @@ export const typeCheckVirtualFiles = (
                     detectedCall = findFinalizer(finalExpr, false);
                   }
 
-                  // Follow simple local aliases and providers only
-                  // when the acquired value itself is returned from this scope.
-                  // Derived values (e.g. resource.fd) remain valid consumers.
-                  if (!detectedCall && finalExpr?.kind === "Identifier") {
+                  // Follow resources through aliases, returned containers and
+                  // captured closures. An eagerly read property can be an
+                  // independent value, but a closure reading it captures the
+                  // resource itself for later use.
+                  if (!detectedCall && finalExpr) {
                     const bindings = new Map<string, AstInspectNode>();
                     for (const item of meta.ast?.body ?? []) {
                       const decl =
@@ -2192,39 +2278,6 @@ export const typeCheckVirtualFiles = (
                         bindings.set(decl.id.name, decl.init);
                       }
                     }
-                    // Function parameters shadow module bindings, including
-                    // inside nested functions. Never follow a shadowed name.
-                    const shadowed = new Set<string>();
-                    const collectEnclosingParams = (
-                      candidate: AstInspectNode,
-                    ): void => {
-                      if (
-                        !candidate.span ||
-                        !node.span ||
-                        candidate.span.start.offset > node.span.start.offset ||
-                        candidate.span.end.offset < node.span.end.offset
-                      )
-                        return;
-                      if (candidate.kind === "FunctionExpression") {
-                        for (const param of astChildren(candidate, "params")) {
-                          for (const name of collectPatternVars(
-                            astChild(param, "name"),
-                          ))
-                            shadowed.add(name);
-                        }
-                      }
-                      for (const [key, value] of Object.entries(
-                        asRecord(candidate),
-                      )) {
-                        if (key === "span") continue;
-                        if (Array.isArray(value)) {
-                          for (const item of value)
-                            if (isAstNode(item)) collectEnclosingParams(item);
-                        } else if (isAstNode(value))
-                          collectEnclosingParams(value);
-                      }
-                    };
-                    if (meta.ast) collectEnclosingParams(meta.ast);
                     for (const name of shadowed) bindings.delete(name);
                     for (const stmt of astChildren(node, "body")) {
                       if (stmt.kind === "BindingDeclaration") {
@@ -2233,96 +2286,33 @@ export const typeCheckVirtualFiles = (
                         if (name && init) bindings.set(name, init);
                       }
                     }
-                    const resolveReturned = (
-                      name: string | undefined,
-                      seen: Set<string>,
-                    ): AstInspectNode | undefined => {
-                      if (!name || seen.has(name)) return undefined;
-                      const stmts = astChildren(node, "body");
-                      const bind = stmts.find(
-                        (stmt) =>
-                          stmt.kind === "EffectBindStatement" &&
-                          astName(astChild(stmt, "id")) === name,
-                      );
-                      if (bind) return bind;
-                      const alias = stmts.find(
-                        (stmt) =>
-                          stmt.kind === "BindingDeclaration" &&
-                          astName(astChild(stmt, "id")) === name,
-                      );
-                      const init = astChild(alias, "init");
-                      return init?.kind === "Identifier"
-                        ? resolveReturned(
-                            astName(init),
-                            new Set([...seen, name]),
-                          )
-                        : undefined;
-                    };
-                    const bind = resolveReturned(astName(finalExpr), new Set());
-                    const source = astChild(bind, "effect");
-                    const followsAcquire = (
-                      expr: AstInspectNode | null,
-                      seen: Set<string>,
-                    ): boolean => {
-                      if (!expr) return false;
-                      if (expr.kind === "Identifier") {
-                        const name = astName(expr);
-                        if (!name || seen.has(name)) return false;
-                        const next = bindings.get(name);
-                        if (!next) return false;
-                        return followsAcquire(next, new Set([...seen, name]));
-                      }
-                      if (expr.kind === "FunctionExpression") {
-                        const nestedSeen = new Set(seen);
-                        for (const param of astChildren(expr, "params")) {
-                          for (const name of collectPatternVars(
-                            astChild(param, "name"),
-                          ))
-                            nestedSeen.add(name);
-                        }
-                        return followsAcquire(
-                          astChild(expr, "body"),
-                          nestedSeen,
+                    const programs = new Map<string, Program>();
+                    for (const entry of virtualSourceMap.values()) {
+                      if (entry.ast)
+                        programs.set(
+                          path.resolve(cwd, entry.funPath),
+                          entry.ast,
                         );
-                      }
-                      if (expr.kind === "BlockStatement") {
-                        return followsAcquire(
-                          astChild(expr, "finalExpression"),
-                          seen,
-                        );
-                      }
-                      if (
-                        expr.kind === "EffectBlockExpression" &&
-                        astBool(expr, "unscoped")
-                      ) {
-                        const result = astChild(expr, "finalExpression");
-                        if (result?.kind !== "Identifier") return false;
-                        const bind = astChildren(expr, "body").find(
-                          (stmt) =>
-                            stmt.kind === "EffectBindStatement" &&
-                            astName(astChild(stmt, "id")) === astName(result),
-                        );
-                        return followsAcquire(astChild(bind, "effect"), seen);
-                      }
-                      if (expr.kind === "CallExpression") {
-                        const callee = astChild(expr, "callee");
-                        const member = getMemberNames(callee);
-                        if (
-                          (member?.object === "Effect" &&
-                            member.property === "acquireRelease") ||
-                          (callee?.kind === "Identifier" &&
-                            astName(callee) === "acquireRelease")
-                        )
-                          return true;
-                        if (callee?.kind === "Identifier") {
-                          return followsAcquire(callee, seen);
-                        }
-                      }
-                      return false;
-                    };
-                    if (source && followsAcquire(source, new Set())) {
+                    }
+                    const followsAcquire = createResourceProviderResolver({
+                      rootFile: path.resolve(cwd, meta.funPath),
+                      rootAst: meta.ast!,
+                      rootBindings: bindings,
+                      rootImports: imports,
+                      shadowed,
+                      sources: virtualSources,
+                      programs,
+                    });
+                    const source = findScopedResourceEscape(
+                      node,
+                      finalExpr,
+                      sf,
+                      checker,
+                      followsAcquire,
+                    );
+                    if (source) {
                       detectedCall = {
-                        name: "Effect.acquireRelease (through an alias)",
+                        name: "a scope-bound provider",
                         span: source.span ?? node.span!,
                       };
                     }
@@ -2333,10 +2323,12 @@ export const typeCheckVirtualFiles = (
                     addAstDiag(
                       callInfo.span,
                       "PREMATURE_FINALIZER_CLOSE",
-                      `Finalizer registered with '${callInfo.name}' in a scoped effect block will execute immediately when this function returns, closing the returned resource.`,
+                      callInfo.name === "a scope-bound provider"
+                        ? "A scope-bound resource escapes this effect through the returned value. Its scope closes before the caller can use it."
+                        : `Finalizer registered with '${callInfo.name}' in a scoped effect block will execute immediately when this function returns, closing the returned resource or a resource it captures.`,
                       "error",
-                      "By default, 'effect' blocks create a scoped boundary ('Effect.scoped'). Any finalizer registered via 'Effect.addFinalizer' or 'Effect.acquireRelease' executes as soon as the block returns, tearing down the resource before the caller can use it.",
-                      "Change 'effect' to 'effect (unscoped)' so the resource's lifetime is bound to the caller's scope, or return 'Void' if all work is completed inside this block.",
+                      "By default, 'effect' blocks create a scoped boundary ('Effect.scoped'). Scope-bound resources are finalized as soon as the block returns, before the caller can use them.",
+                      "Change 'effect' to 'effect (unscoped)' so the resource's lifetime is bound to the caller's scope, or finish using the resource inside this block and return an independent value.",
                     );
                   }
                 }

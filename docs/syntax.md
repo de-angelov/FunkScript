@@ -2144,16 +2144,26 @@ export const spawnScopedProcess = (cmd: ReadonlyArray<string>, cwd: string) =>
 `funkscript check` reports a likely premature close when a scoped `effect` block
 registers a finalizer and returns a non-Void value, or returns a resource bound
 from `Effect.acquireRelease`. The latter check follows simple local aliases and
-providers, including unscoped providers. Returning a derived value such as
-`resource.fd` is allowed. The check is conservative and does not trace every
-imported provider or container holding a resource, so resource lifetimes still
-need review at module boundaries.
+providers, including named imports, namespace imports, and named re-exports of
+FunkScript providers. It also recognizes Effect's `makeSpanScoped` and
+`forkScoped` as scope-bound values. The check follows
+resources into returned records, arrays, aliases, and closures, and rejects
+object-valued properties that may still depend on the resource. It permits
+independent literals and primitive properties such as a numeric `resource.fd`
+when their type can be established. A primitive handle can itself represent a
+resource, so returning one may still be unsafe; the check is conservative and
+does not provide Rust-style lifetime guarantees. Unrecognized providers,
+dynamic interop, and other indirect escapes still need review. Requiring an
+Effect `Scope` alone does not establish that a result is scope-bound; unknown
+external providers are not automatically treated as resource constructors.
+This diagnostic is part of `funkscript check` and the normal checked `run` and
+`build` paths. Transpilation alone and `--no-check` do not enforce it.
 
 ```text
-src/proc.fun:4:8 - error PREMATURE_FINALIZER_CLOSE: Finalizer registered with 'Effect.addFinalizer' in a scoped effect block will execute immediately when this function returns, closing the returned resource.
+src/proc.fun:4:8 - error PREMATURE_FINALIZER_CLOSE: Finalizer registered with 'Effect.addFinalizer' in a scoped effect block will execute immediately when this function returns, closing the returned resource or a resource it captures.
   4 |   _ <- Effect.addFinalizer(() => proc.kill("SIGTERM"))
     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  help: Change 'effect' to 'effect (unscoped)' so the resource's lifetime is bound to the caller's scope, or return 'Void' if all work is completed inside this block.
+  help: Change 'effect' to 'effect (unscoped)' so the resource's lifetime is bound to the caller's scope, or finish using the resource inside this block and return an independent value.
 ```
 
 #### Direct service calls

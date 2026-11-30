@@ -27,6 +27,7 @@ export interface StatementEmitterContext {
   emitMemberProperty(expr: MemberExpression): string;
   activeDraftParams: Set<string>;
   effectModuleBindings: Set<string>;
+  isImportedNamespace(name: string): boolean;
   isUserBinding(name: string): boolean;
   addEffectImport(name: string): void;
 }
@@ -139,6 +140,7 @@ export function emitEffectCall(
       if (
         EFFECT_BUILTIN_MODULES.has(obj.name) ||
         ctx.effectModuleBindings.has(obj.name) ||
+        ctx.isImportedNamespace(obj.name) ||
         obj.name === "Promise"
       ) {
         if (

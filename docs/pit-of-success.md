@@ -656,6 +656,11 @@ it and runs its finalizers (`acquireRelease`, `ensuring`). `funkscript check` ad
 - `FS_PREMATURE_FINALIZER_CLOSE` is an error when a scoped `effect` registers `Effect.addFinalizer` or
   `Effect.acquireRelease` and returns a non-Void resource (suggest `effect (unscoped)` so the resource's
   lifetime is bound to the caller's scope);
+- The resource escape guard follows local aliases, returned records and arrays,
+  closures, object-valued properties, and named or namespace-imported FunkScript
+  providers, including named re-exports. It also recognizes Effect's scoped
+  spans and fibers.
+  It remains a best-effort analysis, not a proof of lifetime safety.
 - closure-captured `mut` across fibers is already a compile error (§1.5); shared state uses
   `Ref`, `SynchronizedRef`, `Queue`, or `PubSub`.
 

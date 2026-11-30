@@ -585,6 +585,7 @@ export class Emitter {
   > = [];
   private userEffectBindings = new Set<string>();
   public effectModuleBindings = new Set<string>();
+  private moduleNamespaceBindings = new Set<string>();
   private userEsToolkitBindings = new Set<string>();
   public userImportBindings = new Set<string>();
   private esToolkitImports = new Set<string>();
@@ -714,8 +715,10 @@ export class Emitter {
           for (const spec of item.specifiers) {
             if (!spec.isTypeOnly) this.userImportBindings.add(spec.local.name);
           }
-          if (item.namespaceBinding)
+          if (item.namespaceBinding) {
             this.userImportBindings.add(item.namespaceBinding.name);
+            this.moduleNamespaceBindings.add(item.namespaceBinding.name);
+          }
         }
       }
       if (item.kind === "ImportDeclaration" && item.source.raw === '"effect"') {
@@ -2312,6 +2315,15 @@ export class Emitter {
       this.userEsToolkitBindings.has(name) ||
       this.declaredTypeNames.has(name) ||
       this.parameterScopes.some((scope) => scope.has(name))
+    );
+  }
+
+  public isImportedNamespace(name: string): boolean {
+    return (
+      this.moduleNamespaceBindings.has(name) &&
+      !this.bindings.has(name) &&
+      !this.parameterScopes.some((scope) => scope.has(name)) &&
+      !this.localBindingScopes.some((scope) => scope.has(name))
     );
   }
 
