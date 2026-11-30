@@ -9,7 +9,7 @@ newline              = "\r\n" | "\n" | "\r" ;
 comment              = "//", { all_characters - newline }, (newline | EOF) ;
 
 (* Layout tokens emitted by indentation-aware lexer *)
-INDENT               = (* increase in indentation level (2 spaces) *) ;
+INDENT               = (* increase in indentation level *) ;
 DEDENT               = (* decrease in indentation level *) ;
 NEWLINE              = (* significant newline terminating a statement *) ;
 

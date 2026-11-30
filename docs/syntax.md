@@ -199,20 +199,24 @@ feature is either rejected by the parser or deliberately confined to raw TypeScr
 
 FunkScript is indentation-sensitive.
 
-- Indentation is **2 spaces per level**.
-- Tabs are an error.
-- Mixed tabs and spaces are an error.
+- Indent a block more than its parent; the indentation width does not have to be
+  two spaces. Statements in the same block must align.
+- Spaces and tabs may be used for indentation and inline spacing. Tabs advance to
+  the next **four-column tab stop**, regardless of the editor's tab-width setting;
+  mixed tabs and spaces are measured using the same rule.
 - A block is opened by a construct that expects one (`=>`, `match`, `effect`, `schema`,
   `service`, etc.).
-- Each level is exactly two spaces deeper than its parent. The first line of a block
-  establishes the base for that block; it must be parent + 2 spaces.
+- The first line of a block establishes its indentation level. A dedented line must
+  align with an existing outer level; otherwise the compiler reports the actual and
+  expected columns rather than guessing which block the line belongs to.
 - Blank lines and comment-only lines do not affect indentation.
 - Dedenting closes the current block. When indentation decreases across a newline, the
   lexer emits all pending `DEDENT` tokens **before** evaluating continuation rules (such
   as a leading `|>` or `.`), ensuring pipeline stages aligned with an outer block
   attach to the outer block rather than its final inner statement.
 
-The formatter always produces 2-space indentation. There is no configuration.
+The formatter uses spaces and defaults to 2-space indentation; `indentSize` in
+`funscript.config.fun` can change the formatter's indentation width.
 
 ### 1.3 Comments
 

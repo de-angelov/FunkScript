@@ -1453,7 +1453,8 @@ funkscript build
 
 A canonical formatter with no configuration:
 
-- 2 spaces, no tabs, no semicolons in FunkScript.
+- The formatter defaults to 2 spaces; indentation accepts spaces and tabs at
+  four-column tab stops. FunkScript does not use semicolons.
 - One pipeline stage per line for three or more stages.
 - Match arms aligned under `match`.
 - Blank line between top-level declarations.

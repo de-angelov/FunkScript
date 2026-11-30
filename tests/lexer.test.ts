@@ -92,6 +92,41 @@ describe("FunkScript Lexer", () => {
   });
 
   describe("Indentation handling (indent/dedent stack)", () => {
+    it("accepts consistent indentation at arbitrary widths", () => {
+      const tokens = new Lexer(
+        "root\n   child\n       leaf\n   sibling\nnext",
+      ).tokenize();
+      expect(
+        tokens.filter((token) => token.type === TokenType.INDENT),
+      ).toHaveLength(2);
+      expect(
+        tokens.filter((token) => token.type === TokenType.DEDENT),
+      ).toHaveLength(2);
+    });
+
+    it("aligns tabs and spaces using four-column tab stops", () => {
+      const tabbed = new Lexer("root\n\tchild\n \tpeer\nnext").tokenize();
+      const spaced = new Lexer("root\n    child\n    peer\nnext").tokenize();
+      const shape = (tokens: typeof tabbed) =>
+        tokens.map(({ type, value }) => [type, value]);
+      expect(shape(tabbed)).toEqual(shape(spaced));
+      expect(
+        tabbed.find((token) => token.value === "peer")?.span.start.column,
+      ).toBe(3);
+    });
+
+    it("accepts tabs inside arrays and between tokens", () => {
+      const source = "export values\t= [\n\t1,\n\t2\n]\n";
+      expect(() => new Lexer(source).tokenize()).not.toThrow();
+    });
+
+    it("rejects a dedent that does not align with an open block", () => {
+      const source = "root\n  outer\n      inner\n     ambiguous\n";
+      expect(() => new Lexer(source).tokenize()).toThrow(
+        /Indentation.*5.*0, 2, 6/,
+      );
+    });
+
     it("handles 2-space indentation (INDENT and DEDENT)", () => {
       const code = `match x\n  | 1 => "one"\n  | _ => "other"`;
       const lexer = new Lexer(code);

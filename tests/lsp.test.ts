@@ -698,7 +698,7 @@ describe("FunkScript LSP Server", () => {
       });
     });
 
-    it("reports diagnostic for tabs indentation", async () => {
+    it("reports an actionable diagnostic for ambiguous indentation", async () => {
       const server = new FunScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
@@ -715,19 +715,19 @@ describe("FunkScript LSP Server", () => {
         method: "textDocument/didOpen",
         params: {
           textDocument: {
-            uri: "file:///workspace/error-tabs.fun",
+            uri: "file:///workspace/error-indent.fun",
             languageId: "funscript",
             version: 1,
-            text: "x\t= 1\n",
+            text: "f = () =>\n  when true\n      x = 1\n     y = 2\n  => 0\n",
           },
         },
       });
 
       expect(diagEvents).toHaveLength(1);
       const diag = diagEvents[0].diagnostics[0];
-      expect(diag.message).toContain("Tabs are not allowed");
-      expect(diag.range.start.line).toBe(0);
-      expect(diag.range.start.character).toBe(1);
+      expect(diag.message).toContain("Indentation");
+      expect(diag.range.start.line).toBe(3);
+      expect(diag.range.start.character).toBe(0);
     });
 
     it("reports parser syntax errors with token positions", async () => {

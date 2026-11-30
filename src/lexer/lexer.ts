@@ -8,6 +8,8 @@ import {
   TokenType,
 } from "./tokens.js";
 
+const TAB_WIDTH = 4;
+
 export class LexerError extends FunScriptError {
   constructor(message: string, span: Span) {
     super(message, span);
@@ -119,12 +121,6 @@ export class Lexer {
 
       // Whitespace (inline)
       if (char === " " || char === "\t") {
-        if (char === "\t") {
-          throw new LexerError(
-            "Tabs are not allowed for indentation or spacing; use 2 spaces",
-            this.currentSpan(1),
-          );
-        }
         this.advance();
         continue;
       }
@@ -393,7 +389,7 @@ export class Lexer {
         spaces++;
         this.advance();
       } else if (c === "\t") {
-        spaces += 2;
+        spaces += TAB_WIDTH - (spaces % TAB_WIDTH);
         this.advance();
       } else {
         break;
@@ -423,6 +419,12 @@ export class Lexer {
         span: { start: startPos, end: this.currentPosition() },
       });
     } else if (spaces < currentIndent) {
+      if (!this.indentStack.includes(spaces)) {
+        throw new LexerError(
+          `Indentation does not match an open block: found ${spaces} columns; expected one of ${this.indentStack.join(", ")}. Align this line with an existing block; tabs use 4-column stops.`,
+          { start: startPos, end: this.currentPosition() },
+        );
+      }
       while (
         this.indentStack.length > 1 &&
         this.indentStack[this.indentStack.length - 1] > spaces
@@ -433,9 +435,6 @@ export class Lexer {
           value: "",
           span: { start: startPos, end: this.currentPosition() },
         });
-      }
-      if (this.indentStack[this.indentStack.length - 1] !== spaces) {
-        // Snap to nearest outer indentation level instead of failing.
       }
     }
   }

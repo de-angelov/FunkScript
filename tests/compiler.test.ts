@@ -1418,12 +1418,16 @@ export unfinished = () => ??? "implement later"
       expect(failure2.message).toContain("FunkScript logical NOT is 'not'");
     });
 
-    it("fails with CompilerError diagnostic when encountering tabs", async () => {
+    it("reports ambiguous indentation as a CompilerError", async () => {
       const failure = await Effect.runPromise(
-        Effect.flip(compileString(`x\t= 1`)),
+        Effect.flip(
+          compileString(
+            "f = () =>\n  when true\n      x = 1\n     y = 2\n  => 0\n",
+          ),
+        ),
       );
       expect(failure).toBeInstanceOf(CompilerError);
-      expect(failure.message).toContain("Tabs are not allowed");
+      expect(failure.message).toContain("Indentation");
     });
 
     it("fails with CompilerError diagnostic when encountering syntax errors in parser", async () => {
