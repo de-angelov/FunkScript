@@ -198,6 +198,17 @@ export class CommentAttachments {
         }
         return false;
       }
+      if (kind === "ImportDeclaration" && node.span) {
+        const span = node.span as Span;
+        // Import formatting handles comments within the declaration itself.
+        // The end line is excluded so a trailing declaration comment is handled normally.
+        if (span.end.line > span.start.line) {
+          rawCodeRanges.push({
+            start: span.start.line,
+            end: span.end.line - 1,
+          });
+        }
+      }
     });
 
     for (const c of this.comments) {
@@ -275,6 +286,7 @@ export class CommentAttachments {
       entries?: AstInspectNode[];
       left?: AstInspectNode;
       right?: AstInspectNode;
+      consequent?: AstInspectNode;
     };
     switch (node.kind) {
       case "Program":
@@ -302,6 +314,8 @@ export class CommentAttachments {
           ...(n.statements ?? []),
           ...(n.finalExpression ? [n.finalExpression] : []),
         ];
+      case "WhenStatement":
+        return n.consequent ? [n.consequent] : [];
       case "EffectBlockExpression":
         return [
           ...((n.body as AstInspectNode[] | undefined) ?? []),

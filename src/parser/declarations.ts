@@ -277,6 +277,16 @@ export function parseImportDeclaration(
     namespaceBinding = ctx.parseAnyIdentifier();
   } else {
     ctx.consume(TokenType.LBRACE, "Expected '{' or '*' in import declaration");
+    const skipImportWhitespace = () => {
+      while (
+        ctx.match(TokenType.NEWLINE) ||
+        ctx.match(TokenType.INDENT) ||
+        ctx.match(TokenType.DEDENT)
+      ) {
+        // Consume indentation tokens that only separate import specifiers.
+      }
+    };
+    skipImportWhitespace();
     if (!ctx.check(TokenType.RBRACE)) {
       do {
         let specTypeOnly = false;
@@ -321,7 +331,10 @@ export function parseImportDeclaration(
           local: localId,
           span: { start: importedId.span.start, end: localId.span.end },
         });
-      } while (ctx.match(TokenType.COMMA) && !ctx.check(TokenType.RBRACE));
+        skipImportWhitespace();
+        if (!ctx.match(TokenType.COMMA)) break;
+        skipImportWhitespace();
+      } while (!ctx.check(TokenType.RBRACE));
     }
     ctx.consume(TokenType.RBRACE, "Expected '}' after import specifiers");
   }

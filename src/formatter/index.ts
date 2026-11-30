@@ -45,6 +45,7 @@ import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { ASSOCIATIVITY, PRECEDENCE } from "./operator-precedence.js";
 import {
   CommentAttachments,
+  extractComments,
   type Comment,
   type AstInspectNode,
 } from "./comments.js";
@@ -254,11 +255,73 @@ export class Formatter {
   }
 
   private formatImportDeclaration(decl: ImportDeclaration): string {
+    const original = this.source.slice(
+      decl.span.start.offset,
+      decl.span.end.offset,
+    );
     const firstPart = decl.source.parts[0];
     const rawVal =
       firstPart && firstPart.kind === "StringRawPart" ? firstPart.value : "";
     const source = `"${this.escapeStringPart(rawVal)}"`;
-    return renderImport(decl, source).slice(0, -1);
+    const rendered = renderImport(decl, source).slice(0, -1);
+    const comments = extractComments(original);
+    if (comments.length === 0) return rendered;
+
+    // Line comments need a multiline import so they stay next to their specifier.
+    const open = rendered.indexOf("{");
+    const close = rendered.indexOf("}", open);
+    if (open < 0 || close < 0) return original;
+    const lines = [rendered.slice(0, open + 1)];
+    const indent = this.spaces(this.indentSize);
+    let commentIndex = 0;
+    const position = (comment: Comment) => ({
+      line: comment.line + decl.span.start.line - 1,
+      column:
+        comment.line === 1
+          ? comment.col + decl.span.start.column - 1
+          : comment.col,
+    });
+    const before = (comment: Comment, line: number, column: number) => {
+      const pos = position(comment);
+      return pos.line < line || (pos.line === line && pos.column < column);
+    };
+    for (const specifier of decl.specifiers) {
+      while (
+        commentIndex < comments.length &&
+        before(
+          comments[commentIndex],
+          specifier.span.start.line,
+          specifier.span.start.column,
+        )
+      ) {
+        const comment = comments[commentIndex++];
+        if (
+          comment.isTrailing &&
+          position(comment).line === decl.span.start.line
+        ) {
+          lines[0] += `  ${comment.text}`;
+        } else {
+          lines.push(`${indent}${comment.text}`);
+        }
+      }
+      const name = specifier.imported.name;
+      const alias =
+        specifier.local.name === name ? "" : ` as ${specifier.local.name}`;
+      let line = `${indent}${specifier.isTypeOnly ? "type " : ""}${name}${alias},`;
+      if (
+        commentIndex < comments.length &&
+        comments[commentIndex].isTrailing &&
+        position(comments[commentIndex]).line === specifier.span.end.line
+      ) {
+        line += `  ${comments[commentIndex++].text}`;
+      }
+      lines.push(line);
+    }
+    while (commentIndex < comments.length) {
+      lines.push(`${indent}${comments[commentIndex++].text}`);
+    }
+    lines.push(rendered.slice(close));
+    return lines.join("\n");
   }
 
   private formatTypeParameters(

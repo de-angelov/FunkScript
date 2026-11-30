@@ -29,8 +29,22 @@ export class Lexer {
   private parenLevel = 0;
   private bracketLevel = 0;
   private braceStack: (
-    "record" | "block" | "interpolation" | "template_interpolation" | "jsx_expr"
+    | "record"
+    | "block"
+    | "import"
+    | "interpolation"
+    | "template_interpolation"
+    | "jsx_expr"
   )[] = [];
+
+  private isImportBrace(): boolean {
+    for (let i = this.tokens.length - 1; i >= 0; i--) {
+      const type = this.tokens[i].type;
+      if (type === TokenType.IMPORT) return true;
+      if (type === TokenType.NEWLINE || type === TokenType.LBRACE) return false;
+    }
+    return false;
+  }
 
   private isBlockBrace(): boolean {
     const lastToken = this.tokens[this.tokens.length - 1];
@@ -284,7 +298,13 @@ export class Lexer {
           this.emitToken(TokenType.RBRACKET, "]", 1);
           break;
         case "{":
-          this.braceStack.push(this.isBlockBrace() ? "block" : "record");
+          this.braceStack.push(
+            this.isImportBrace()
+              ? "import"
+              : this.isBlockBrace()
+                ? "block"
+                : "record",
+          );
           this.emitToken(TokenType.LBRACE, "{", 1);
           break;
         case "}":
@@ -375,7 +395,11 @@ export class Lexer {
   }
 
   private handleIndentation(): void {
-    if (this.bracketLevel > 0 || this.isInJsxChildrenOrTag()) {
+    if (
+      this.bracketLevel > 0 ||
+      this.braceStack[this.braceStack.length - 1] === "import" ||
+      this.isInJsxChildrenOrTag()
+    ) {
       this.atLineStart = false;
       return;
     }
@@ -972,7 +996,8 @@ export class Lexer {
           (raw === "type" &&
             lastToken?.type === TokenType.EXPORT &&
             /^[ \t]*\{/.test(this.source.slice(this.offset))) ||
-          this.braceStack[this.braceStack.length - 1] === "record"
+          this.braceStack[this.braceStack.length - 1] === "record" ||
+          this.braceStack[this.braceStack.length - 1] === "import"
         ) {
           this.tokens.push({
             type: TokenType.IDENTIFIER,

@@ -1,8 +1,89 @@
 import { describe, expect, it } from "vitest";
+import prettier from "prettier";
 import { format } from "../src/formatter/index.js";
+import prettierPlugin from "../src/formatter/prettier.js";
+import { Lexer } from "../src/lexer/lexer.js";
+import { Parser } from "../src/parser/parser.js";
 import { execute, typeCheck } from "./helpers/index.js";
 
+function importBindings(source: string): unknown {
+  const declaration = new Parser(new Lexer(source).tokenize()).parse().body[0];
+  if (declaration.kind !== "ImportDeclaration")
+    throw new Error("Expected import");
+  return {
+    isTypeOnly: declaration.isTypeOnly,
+    defaultBinding: declaration.defaultBinding?.name,
+    specifiers: declaration.specifiers.map((specifier) => ({
+      imported: specifier.imported.name,
+      local: specifier.local.name,
+      isTypeOnly: specifier.isTypeOnly,
+    })),
+    source: declaration.source.parts.map((part) =>
+      part.kind === "StringRawPart" ? part.value : part.kind,
+    ),
+  };
+}
+
 describe("flexible indentation", () => {
+  it("formats commented imports consistently through the Prettier plugin", async () => {
+    const source = 'import {\n     A, // first\n  B\n} from "pkg"\n';
+    const expected = format(source, { indentSize: 4 });
+    expect(
+      await prettier.format(source, {
+        parser: "funscript",
+        plugins: [prettierPlugin],
+        tabWidth: 4,
+      }),
+    ).toBe(expected);
+    expect(expected).toContain("    A,  // first");
+  });
+  it("normalizes multiline imports without changing their bindings", () => {
+    const source =
+      'import Default, {\n\tConsole,\n\tEffect as E,\n\ttype Config,\n} from "effect"\n';
+    const formatted = format(source);
+    expect(formatted).toBe(
+      'import Default, { Console, Effect as E, type Config } from "effect"\n',
+    );
+    expect(format(formatted)).toBe(formatted);
+  });
+
+  it.each([
+    'import {\n // first\n A, B as C, // pair\n // last\n type T\n // closing\n} from "pkg"\n',
+    'import {\n       A,\n  B, // mixed widths\n     C\n} from "pkg"\n',
+    'import type {\n\t// types\n\tA as B,\n\tC,\n} from "pkg"\n',
+    'import Default, {\n // default alias\n default as Other,\n A\n} from "pkg"\n',
+  ])("preserves import bindings and comments through formatting", (source) => {
+    const formatted = format(source);
+    expect(importBindings(formatted)).toEqual(importBindings(source));
+    expect(formatted.match(/\/\/[^\n]*/g)).toEqual(source.match(/\/\/[^\n]*/g));
+    expect(formatted).not.toContain("\t");
+    expect(format(formatted)).toBe(formatted);
+  });
+
+  it("preserves comments inside multiline imports", () => {
+    const source =
+      'import { // services\n\t// output\n\tConsole, // used for logging\n\tEffect as E, type Config\n} from "effect" // library\n';
+    const formatted = format(source);
+    expect(formatted).toBe(
+      'import {  // services\n  // output\n  Console,  // used for logging\n  Effect as E,\n  type Config,\n} from "effect"  // library\n',
+    );
+    expect(format(formatted)).toBe(formatted);
+  });
+
+  it("keeps comments inside their when block", () => {
+    const source = `run = (x: Number) =>
+    when (x > 0)
+       // positive
+       Console.log("yes")
+    // done
+    => x
+`;
+    const formatted = format(source);
+    expect(formatted).toMatch(
+      /when \(x > 0\) \{\n\s+\/\/ positive\n\s+Console\.log/,
+    );
+    expect(format(formatted)).toBe(formatted);
+  });
   it("keeps uneven but consistent block widths in their intended scope", async () => {
     const source = `ts { declare function report(message: string): void; }
 export run = (flag: Boolean) =>
