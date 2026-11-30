@@ -90,6 +90,136 @@ describe("VS Code TextMate grammars", () => {
             token.scopes.some((s) => s.startsWith("string.")),
         ),
       ).toBe(true);
+
+      const generic = "value: Option<String> = None()";
+      const genericTokens = grammar!.tokenizeLine(
+        generic,
+        textmate.INITIAL,
+      ).tokens;
+      const genericType = genericTokens.find(
+        (token) => generic.slice(token.startIndex, token.endIndex) === "String",
+      );
+      expect(genericType?.scopes).toContain("entity.name.type.funscript");
+      expect(genericType?.scopes).not.toContain(
+        "support.class.component.funscript",
+      );
+
+      const jsx = "<input disabled checked={true} />";
+      const jsxTokens = grammar!.tokenizeLine(jsx, textmate.INITIAL).tokens;
+      const booleanAttribute = jsxTokens.find(
+        (token) => jsx.slice(token.startIndex, token.endIndex) === "disabled",
+      );
+      expect(booleanAttribute?.scopes).toContain(
+        "entity.other.attribute-name.funscript",
+      );
+      const adjacent = "<p>Hello<Button disabled /></p>";
+      const adjacentTokens = grammar!.tokenizeLine(
+        adjacent,
+        textmate.INITIAL,
+      ).tokens;
+      const component = adjacentTokens.find(
+        (token) =>
+          adjacent.slice(token.startIndex, token.endIndex) === "Button",
+      );
+      expect(component?.scopes).toContain("support.class.component.funscript");
+      const body = '<p class="error" safe>Hello and welcome {name}</p>';
+      const bodyTokens = grammar!.tokenizeLine(body, textmate.INITIAL).tokens;
+      const text = bodyTokens.find((token) =>
+        body.slice(token.startIndex, token.endIndex).includes("and welcome"),
+      );
+      expect(text?.scopes).toContain("meta.jsx.text.funscript");
+      expect(text?.scopes).not.toContain("keyword.operator.logical.funscript");
+      const attribute = bodyTokens.find(
+        (token) => body.slice(token.startIndex, token.endIndex) === "safe",
+      );
+      expect(attribute?.scopes).toContain(
+        "entity.other.attribute-name.funscript",
+      );
+      const expression = bodyTokens.find(
+        (token) => body.slice(token.startIndex, token.endIndex) === "name",
+      );
+      expect(expression?.scopes).toContain("variable.other.funscript");
+      const nestedElement = "<div>Hi <Button>and {name}</Button> there</div>";
+      const nestedElementTokens = grammar!.tokenizeLine(
+        nestedElement,
+        textmate.INITIAL,
+      ).tokens;
+      expect(
+        nestedElementTokens.find(
+          (token) =>
+            nestedElement.slice(token.startIndex, token.endIndex) === "Button",
+        )?.scopes,
+      ).toContain("support.class.component.funscript");
+      expect(
+        nestedElementTokens.find((token) =>
+          nestedElement
+            .slice(token.startIndex, token.endIndex)
+            .includes("and "),
+        )?.scopes,
+      ).toContain("meta.jsx.text.funscript");
+      const nestedType = "result: Result<Option<String>, Error> = value";
+      const nestedTokens = grammar!.tokenizeLine(
+        nestedType,
+        textmate.INITIAL,
+      ).tokens;
+      expect(
+        nestedTokens.find(
+          (token) =>
+            nestedType.slice(token.startIndex, token.endIndex) === "String",
+        )?.scopes,
+      ).toContain("entity.name.type.funscript");
+      expect(
+        nestedTokens.find(
+          (token) =>
+            nestedType.slice(token.startIndex, token.endIndex) === "Error",
+        )?.scopes,
+      ).toContain("entity.name.type.funscript");
+
+      let state = textmate.INITIAL;
+      for (const [line, expected, scopeName] of [
+        ["<input", "input", "entity.name.tag.funscript"],
+        ['  class="error"', "class", "entity.other.attribute-name.funscript"],
+        ["  disabled", "disabled", "entity.other.attribute-name.funscript"],
+        ["  value={name}", "name", "variable.other.funscript"],
+        ["/>", "/>", "punctuation.definition.tag.end.funscript"],
+        ["export value = 1", "export", "keyword.control.funscript"],
+      ]) {
+        const result = grammar!.tokenizeLine(line, state);
+        state = result.ruleStack;
+        expect(
+          result.tokens.find(
+            (token) =>
+              line.slice(token.startIndex, token.endIndex) === expected,
+          )?.scopes,
+        ).toContain(scopeName);
+      }
+      state = textmate.INITIAL;
+      for (const [line, expected, scopeName] of [
+        ['<html lang="en">', "html", "entity.name.tag.funscript"],
+        [
+          '  <p class="error" safe>',
+          "safe",
+          "entity.other.attribute-name.funscript",
+        ],
+        [
+          "    Hello and welcome",
+          "    Hello and welcome",
+          "meta.jsx.text.funscript",
+        ],
+        ["    {name}", "name", "variable.other.funscript"],
+        ["  </p>", "p", "entity.name.tag.funscript"],
+        ["</html>", "html", "entity.name.tag.funscript"],
+        ["export value = 1", "export", "keyword.control.funscript"],
+      ]) {
+        const result = grammar!.tokenizeLine(line, state);
+        state = result.ruleStack;
+        expect(
+          result.tokens.find(
+            (token) =>
+              line.slice(token.startIndex, token.endIndex) === expected,
+          )?.scopes,
+        ).toContain(scopeName);
+      }
       expect(
         templateTokens.some(
           (token) =>
