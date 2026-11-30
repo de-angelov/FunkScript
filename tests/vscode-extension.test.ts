@@ -442,14 +442,14 @@ describe("VS Code Extension Package (TASK-018)", () => {
 
       const tsRule = grammar.repository["ts-escape"].patterns[0];
       const tsMatch = "ts { import('effect').Effect }".match(
-        new RegExp(tsRule.match),
+        new RegExp(tsRule.begin),
       );
 
       expect(tsMatch).not.toBeNull();
       expect(tsMatch?.[1]).toBe("ts");
       expect(tsMatch?.[2]).toBe("{");
-      expect(tsMatch?.[3]?.trim()).toBe("import('effect').Effect");
-      expect(tsMatch?.[4]).toBe("}");
+      expect(tsRule.contentName).toBe("meta.embedded.block.typescript");
+      expect(tsRule.patterns).toContainEqual({ include: "source.ts" });
     });
   });
 

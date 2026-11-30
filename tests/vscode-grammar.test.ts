@@ -33,6 +33,24 @@ describe("VS Code TextMate grammars", () => {
         createOnigString: (value) => new oniguruma.OnigString(value),
       }),
       loadGrammar: async (scope) => {
+        if (scope === "source.ts") {
+          return textmate.parseRawGrammar(
+            JSON.stringify({
+              scopeName: "source.ts",
+              patterns: [
+                { name: "comment.line.double-slash.ts", match: "//.*$" },
+                {
+                  name: "string.quoted.double.ts",
+                  begin: '"',
+                  end: '"',
+                  patterns: [{ match: "\\\\." }],
+                },
+                { name: "keyword.control.ts", match: "\\b(?:const|return)\\b" },
+              ],
+            }),
+            "typescript.json",
+          );
+        }
         const file = registrations.get(scope);
         return file
           ? textmate.parseRawGrammar(await readFile(file, "utf8"), file)
@@ -219,6 +237,23 @@ describe("VS Code TextMate grammars", () => {
         ["  disabled", "disabled", "entity.other.attribute-name.funscript"],
         ["  value={name}", "name", "variable.other.funscript"],
         ["/>", "/>", "punctuation.definition.tag.end.funscript"],
+        ["export value = 1", "export", "keyword.control.funscript"],
+      ]) {
+        const result = grammar!.tokenizeLine(line, state);
+        state = result.ruleStack;
+        expect(
+          result.tokens.find(
+            (token) =>
+              line.slice(token.startIndex, token.endIndex) === expected,
+          )?.scopes,
+        ).toContain(scopeName);
+      }
+      state = textmate.INITIAL;
+      for (const [line, expected, scopeName] of [
+        ["ts {", "ts", "keyword.other.ts.funscript"],
+        ['  const obj = { text: "}" }', "const", "keyword.control.ts"],
+        ["  return obj", "return", "keyword.control.ts"],
+        ["}", "}", "punctuation.section.block.end.funscript"],
         ["export value = 1", "export", "keyword.control.funscript"],
       ]) {
         const result = grammar!.tokenizeLine(line, state);
