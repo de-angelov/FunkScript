@@ -131,6 +131,35 @@ export work = effect {
     );
   });
 
+  it.each([
+    ["match resource | _ => 42", false],
+    ["match resource | item => { handle: item }", true],
+  ])(
+    "tracks an imported provider's match result: %s",
+    async (value, escapes) => {
+      const files = {
+        "provider.fun": `import { Effect } from "effect"
+export open = () => effect (unscoped) {
+  resource <- Effect.acquireRelease(Effect.succeed({ fd: 1 }), (_) => Effect.void)
+  => ${value}
+}`,
+        "consumer.fun": `import { open } from "./provider.fun"
+export work = effect {
+  value <- open()
+  => value
+}`,
+      };
+      const result = await Effect.runPromise(typeCheckVirtualFiles(files));
+      expect(
+        result.diagnostics.some(
+          (d) =>
+            d.file.endsWith("consumer.fun") &&
+            d.diagnosticCode === "FS_PREMATURE_FINALIZER_CLOSE",
+        ),
+      ).toBe(escapes);
+    },
+  );
+
   it("recognizes an aliased acquireRelease import", async () => {
     const source = `import { Effect } from "effect"
 import { acquireRelease as managed } from "effect/Effect"

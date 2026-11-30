@@ -10,11 +10,10 @@ import {
   astName,
   collectPatternVars,
   getMemberNames,
-  asRecord,
-  isAstNode,
   type AstInspectNode,
 } from "../ast-inspection.js";
 import { resolveFunModule } from "../modules/resolution.js";
+import { findResourceEscape } from "./resource-escape.js";
 
 const scopedEffectProviders = new Set([
   "acquireRelease",
@@ -240,88 +239,16 @@ export function createResourceProviderResolver(options: {
       return follows(astChild(expr, "finalExpression"), seen, context);
     if (expr.kind === "EffectBlockExpression" && astBool(expr, "unscoped")) {
       const result = astChild(expr, "finalExpression");
-      const statements = astChildren(expr, "body");
-      const returnedResource = (
-        value: AstInspectNode | null,
-        hidden: Set<string>,
-        visited: Set<string>,
-        closure: boolean,
-      ): boolean => {
-        if (!value) return false;
-        if (
-          [
-            "StringLiteral",
-            "TemplateLiteral",
-            "NumberLiteral",
-            "BooleanLiteral",
-          ].includes(value.kind)
+      return !!(
+        result &&
+        findResourceEscape(
+          expr,
+          result,
+          (source, localSeen) =>
+            follows(source, new Set([...seen, ...localSeen]), context),
+          () => true,
         )
-          return false;
-        if (value.kind === "Identifier") {
-          const name = astName(value);
-          if (!name || hidden.has(name) || visited.has(name)) return false;
-          const binding = statements.find(
-            (stmt) =>
-              (stmt.kind === "EffectBindStatement" ||
-                stmt.kind === "BindingDeclaration") &&
-              astName(astChild(stmt, "id")) === name,
-          );
-          if (binding?.kind === "EffectBindStatement")
-            return follows(astChild(binding, "effect"), seen, context);
-          return returnedResource(
-            astChild(binding, "init"),
-            hidden,
-            new Set([...visited, name]),
-            closure,
-          );
-        }
-        if (
-          value.kind === "MemberExpression" ||
-          value.kind === "IndexExpression"
-        )
-          return (
-            closure &&
-            returnedResource(astChild(value, "object"), hidden, visited, true)
-          );
-        if (value.kind === "FunctionExpression") {
-          const nested = new Set(hidden);
-          for (const param of astChildren(value, "params"))
-            for (const name of collectPatternVars(astChild(param, "name")))
-              nested.add(name);
-          return returnedResource(
-            astChild(value, "body"),
-            nested,
-            visited,
-            true,
-          );
-        }
-        if (value.kind === "FieldEntry" || value.kind === "DotPathEntry")
-          return returnedResource(
-            astChild(value, "value"),
-            hidden,
-            visited,
-            closure,
-          );
-        if (value.kind === "ShorthandEntry")
-          return returnedResource(
-            astChild(value, "key"),
-            hidden,
-            visited,
-            closure,
-          );
-        for (const [key, child] of Object.entries(asRecord(value))) {
-          if (key === "span" || key === "typeAnnotation") continue;
-          for (const item of Array.isArray(child) ? child : [child]) {
-            if (
-              isAstNode(item) &&
-              returnedResource(item, hidden, visited, closure)
-            )
-              return true;
-          }
-        }
-        return false;
-      };
-      return returnedResource(result, new Set(), new Set(), false);
+      );
     }
     if (expr.kind === "CallExpression") {
       const callee = astChild(expr, "callee");
