@@ -48,46 +48,111 @@
       "patterns": [
         {
           "name": "meta.jsx.element.funscript",
-          "begin": "(<)([A-Z][a-zA-Z0-9_$.-]*)((?:\\s+[a-zA-Z_:][a-zA-Z0-9_:.-]*(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|\\{[^{}<>]*\\}))?)*\\s*)(>)",
-          "end": "(</)(\\2)(\\s*>)",
+          "begin": "(<)([A-Z][a-zA-Z0-9_$.-]*)(?=\\s|/?>)",
+          "end": "(</)(\\2)(\\s*>)|(/>)",
           "beginCaptures": {
-            "1": { "name": "punctuation.definition.tag.begin.funscript" },
-            "2": { "name": "support.class.component.funscript" },
-            "3": { "patterns": [{ "include": "#jsx-attributes" }] },
-            "4": { "name": "punctuation.definition.tag.end.funscript" }
+            "1": {
+              "name": "punctuation.definition.tag.begin.funscript"
+            },
+            "2": {
+              "name": "support.class.component.funscript"
+            }
           },
           "endCaptures": {
-            "1": { "name": "punctuation.definition.tag.begin.funscript" },
-            "2": { "name": "support.class.component.funscript" },
-            "3": { "name": "punctuation.definition.tag.end.funscript" }
+            "1": {
+              "name": "punctuation.definition.tag.begin.funscript"
+            },
+            "2": {
+              "name": "support.class.component.funscript"
+            },
+            "3": {
+              "name": "punctuation.definition.tag.end.funscript"
+            },
+            "4": {
+              "name": "punctuation.definition.tag.end.funscript"
+            }
           },
           "patterns": [
-            { "include": "#jsx-element" },
-            { "include": "#jsx" },
-            { "include": "#jsx-body-expression" },
-            { "name": "meta.jsx.text.funscript", "match": "[^<{]+" }
+            {
+              "include": "#jsx-multiline-header"
+            },
+            {
+              "include": "#jsx-element"
+            },
+            {
+              "include": "#jsx"
+            },
+            {
+              "include": "#jsx-body-expression"
+            },
+            {
+              "name": "meta.jsx.text.funscript",
+              "match": "[^<{]+"
+            }
           ]
         },
         {
           "name": "meta.jsx.element.funscript",
-          "begin": "(<)([a-z][a-zA-Z0-9_$.-]*)((?:\\s+[a-zA-Z_:][a-zA-Z0-9_:.-]*(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|\\{[^{}<>]*\\}))?)*\\s*)(>)",
-          "end": "(</)(\\2)(\\s*>)",
+          "begin": "(<)([a-z][a-zA-Z0-9_$.-]*)(?=\\s|/?>)",
+          "end": "(</)(\\2)(\\s*>)|(/>)",
           "beginCaptures": {
-            "1": { "name": "punctuation.definition.tag.begin.funscript" },
-            "2": { "name": "entity.name.tag.funscript" },
-            "3": { "patterns": [{ "include": "#jsx-attributes" }] },
-            "4": { "name": "punctuation.definition.tag.end.funscript" }
+            "1": {
+              "name": "punctuation.definition.tag.begin.funscript"
+            },
+            "2": {
+              "name": "entity.name.tag.funscript"
+            }
           },
           "endCaptures": {
-            "1": { "name": "punctuation.definition.tag.begin.funscript" },
-            "2": { "name": "entity.name.tag.funscript" },
-            "3": { "name": "punctuation.definition.tag.end.funscript" }
+            "1": {
+              "name": "punctuation.definition.tag.begin.funscript"
+            },
+            "2": {
+              "name": "entity.name.tag.funscript"
+            },
+            "3": {
+              "name": "punctuation.definition.tag.end.funscript"
+            },
+            "4": {
+              "name": "punctuation.definition.tag.end.funscript"
+            }
           },
           "patterns": [
-            { "include": "#jsx-element" },
-            { "include": "#jsx" },
-            { "include": "#jsx-body-expression" },
-            { "name": "meta.jsx.text.funscript", "match": "[^<{]+" }
+            {
+              "include": "#jsx-multiline-header"
+            },
+            {
+              "include": "#jsx-element"
+            },
+            {
+              "include": "#jsx"
+            },
+            {
+              "include": "#jsx-body-expression"
+            },
+            {
+              "name": "meta.jsx.text.funscript",
+              "match": "[^<{]+"
+            }
+          ]
+        }
+      ]
+    },
+    "jsx-multiline-header": {
+      "patterns": [
+        {
+          "name": "meta.jsx.tag.funscript",
+          "begin": "\\G(?<=\\w)(?=\\s|/?>)",
+          "end": "(?=/>)|(>)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.tag.end.funscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#jsx-attributes"
+            }
           ]
         }
       ]
@@ -99,14 +164,22 @@
           "begin": "\\{",
           "end": "\\}",
           "beginCaptures": {
-            "0": { "name": "punctuation.section.embedded.begin.funscript" }
+            "0": {
+              "name": "punctuation.section.embedded.begin.funscript"
+            }
           },
           "endCaptures": {
-            "0": { "name": "punctuation.section.embedded.end.funscript" }
+            "0": {
+              "name": "punctuation.section.embedded.end.funscript"
+            }
           },
           "patterns": [
-            { "include": "#jsx-body-expression" },
-            { "include": "$self" }
+            {
+              "include": "#jsx-body-expression"
+            },
+            {
+              "include": "$self"
+            }
           ]
         }
       ]
@@ -118,7 +191,9 @@
           "begin": "([:=,(|]\\s*)([A-Z][a-zA-Z0-9_]*)(<)(?=[A-Z])",
           "end": ">",
           "beginCaptures": {
-            "2": { "name": "entity.name.type.funscript" },
+            "2": {
+              "name": "entity.name.type.funscript"
+            },
             "3": {
               "name": "punctuation.definition.typeparameters.begin.funscript"
             }
@@ -129,9 +204,15 @@
             }
           },
           "patterns": [
-            { "include": "#generic-inner" },
-            { "include": "#types" },
-            { "include": "#operators" }
+            {
+              "include": "#generic-inner"
+            },
+            {
+              "include": "#types"
+            },
+            {
+              "include": "#operators"
+            }
           ]
         }
       ]
@@ -143,7 +224,9 @@
           "begin": "\\b([A-Z][a-zA-Z0-9_]*)(<)(?=[A-Z])",
           "end": ">",
           "beginCaptures": {
-            "1": { "name": "entity.name.type.funscript" },
+            "1": {
+              "name": "entity.name.type.funscript"
+            },
             "2": {
               "name": "punctuation.definition.typeparameters.begin.funscript"
             }
@@ -154,9 +237,15 @@
             }
           },
           "patterns": [
-            { "include": "#generic-inner" },
-            { "include": "#types" },
-            { "include": "#operators" }
+            {
+              "include": "#generic-inner"
+            },
+            {
+              "include": "#types"
+            },
+            {
+              "include": "#operators"
+            }
           ]
         }
       ]
@@ -176,10 +265,14 @@
           "begin": "`",
           "end": "`",
           "beginCaptures": {
-            "0": { "name": "punctuation.definition.string.begin.funscript" }
+            "0": {
+              "name": "punctuation.definition.string.begin.funscript"
+            }
           },
           "endCaptures": {
-            "0": { "name": "punctuation.definition.string.end.funscript" }
+            "0": {
+              "name": "punctuation.definition.string.end.funscript"
+            }
           },
           "patterns": [
             {
@@ -191,12 +284,20 @@
               "begin": "\\$?\\{",
               "end": "\\}",
               "beginCaptures": {
-                "0": { "name": "punctuation.section.embedded.begin.funscript" }
+                "0": {
+                  "name": "punctuation.section.embedded.begin.funscript"
+                }
               },
               "endCaptures": {
-                "0": { "name": "punctuation.section.embedded.end.funscript" }
+                "0": {
+                  "name": "punctuation.section.embedded.end.funscript"
+                }
               },
-              "patterns": [{ "include": "$self" }]
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
             }
           ]
         },
@@ -494,6 +595,9 @@
             }
           },
           "patterns": [
+            {
+              "include": "#jsx-body-expression"
+            },
             {
               "include": "$self"
             }

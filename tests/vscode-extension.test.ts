@@ -249,7 +249,11 @@ describe("VS Code Extension Package (TASK-018)", () => {
             expect(() => new RegExp(p.match, "u")).not.toThrow();
           }
           if (p.begin) {
-            expect(() => new RegExp(p.begin, "u")).not.toThrow();
+            // TextMate uses Oniguruma's \\G anchor, which JavaScript lacks.
+            // The actual Oniguruma grammar is exercised by vscode-grammar tests.
+            expect(
+              () => new RegExp(p.begin.replaceAll("\\G", ""), "u"),
+            ).not.toThrow();
           }
           if (p.end) {
             expect(() => new RegExp(p.end, "u")).not.toThrow();

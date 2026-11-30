@@ -139,6 +139,25 @@ describe("VS Code TextMate grammars", () => {
         (token) => body.slice(token.startIndex, token.endIndex) === "name",
       );
       expect(expression?.scopes).toContain("variable.other.funscript");
+      const complex =
+        "<Card {...props} options={{ value: score > 1 }} disabled> Hello and welcome</Card>";
+      const complexTokens = grammar!.tokenizeLine(
+        complex,
+        textmate.INITIAL,
+      ).tokens;
+      expect(
+        complexTokens.find(
+          (token) =>
+            complex.slice(token.startIndex, token.endIndex) === "disabled",
+        )?.scopes,
+      ).toContain("entity.other.attribute-name.funscript");
+      expect(
+        complexTokens.find((token) =>
+          complex
+            .slice(token.startIndex, token.endIndex)
+            .includes("Hello and welcome"),
+        )?.scopes,
+      ).toContain("meta.jsx.text.funscript");
       const nestedElement = "<div>Hi <Button>and {name}</Button> there</div>";
       const nestedElementTokens = grammar!.tokenizeLine(
         nestedElement,
@@ -182,6 +201,25 @@ describe("VS Code TextMate grammars", () => {
         ["  disabled", "disabled", "entity.other.attribute-name.funscript"],
         ["  value={name}", "name", "variable.other.funscript"],
         ["/>", "/>", "punctuation.definition.tag.end.funscript"],
+        ["export value = 1", "export", "keyword.control.funscript"],
+      ]) {
+        const result = grammar!.tokenizeLine(line, state);
+        state = result.ruleStack;
+        expect(
+          result.tokens.find(
+            (token) =>
+              line.slice(token.startIndex, token.endIndex) === expected,
+          )?.scopes,
+        ).toContain(scopeName);
+      }
+      state = textmate.INITIAL;
+      for (const [line, expected, scopeName] of [
+        ["<section", "section", "entity.name.tag.funscript"],
+        ['  title="hello"', "title", "entity.other.attribute-name.funscript"],
+        [">", ">", "punctuation.definition.tag.end.funscript"],
+        ["", "", "meta.jsx.element.funscript"],
+        ["Hello and welcome", "Hello and welcome", "meta.jsx.text.funscript"],
+        ["</section>", "section", "entity.name.tag.funscript"],
         ["export value = 1", "export", "keyword.control.funscript"],
       ]) {
         const result = grammar!.tokenizeLine(line, state);
