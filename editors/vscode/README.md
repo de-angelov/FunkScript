@@ -1,8 +1,13 @@
 # FunkScript for VS Code
 
 The extension provides language support and formatting for `.fun` and `.funx`
-files through the FunkScript language server. To format on save, add this to your
-VS Code `settings.json`:
+files through the FunkScript language server.
+
+While editing a function call, signature help displays parameter types,
+overloads, and the active argument. Use VS Code's **Trigger Parameter Hints**
+command to reopen it.
+
+To format on save, add this to your VS Code `settings.json`:
 
 ```json
 {

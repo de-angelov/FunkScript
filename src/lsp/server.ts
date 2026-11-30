@@ -53,6 +53,8 @@ import {
   type PublishDiagnosticsParams,
   type ReferenceParams,
   type RenameParams,
+  type SignatureHelp,
+  type SignatureHelpParams,
   type RequestMessage,
   type ResponseMessage,
   type SymbolInformation,
@@ -75,6 +77,7 @@ import {
   findRemoveUnusedImportsCodeActions,
 } from "./imports.js";
 import { findInlayHints } from "./inlay-hints.js";
+import { findSignatureHelp } from "./signature-help.js";
 import { InteropRenameSession, renameInterop } from "./interop-rename.js";
 import { findFillMatchArmsCodeActions } from "./match-arms.js";
 import { findThunkPipelineCodeActions } from "./thunk-pipeline.js";
@@ -219,6 +222,7 @@ export class FunScriptLspServer extends EventEmitter {
     );
     connection.onDefinition((params) => this.onDefinitionHandler(params));
     connection.onHover((params) => this.onHoverHandler(params));
+    connection.onSignatureHelp((params) => this.onSignatureHelpHandler(params));
     connection.onCompletion((params) => this.onCompletionHandler(params));
     connection.onDocumentSymbol((params) =>
       this.onDocumentSymbolHandler(params),
@@ -273,6 +277,10 @@ export class FunScriptLspServer extends EventEmitter {
         referencesProvider: true,
         renameProvider: { prepareProvider: true },
         hoverProvider: true,
+        signatureHelpProvider: {
+          triggerCharacters: ["(", ","],
+          retriggerCharacters: [","],
+        },
         completionProvider: {
           resolveProvider: false,
           triggerCharacters: [".", "<", ">"],
@@ -700,6 +708,20 @@ export class FunScriptLspServer extends EventEmitter {
     return findInlayHints(doc.text, uri, params?.range);
   }
 
+  public onSignatureHelpHandler(
+    params: SignatureHelpParams,
+  ): SignatureHelp | null {
+    const uri = params?.textDocument?.uri;
+    const doc = uri ? this.documents.get(uri) : undefined;
+    if (!doc || !params?.position) return null;
+    return findSignatureHelp(
+      doc.text,
+      uri,
+      params.position,
+      this.getDocuments(),
+    );
+  }
+
   public onCompletionHandler(params: CompletionParams): CompletionItem[] {
     const uri = params?.textDocument?.uri;
     const doc = uri ? this.documents.get(uri) : undefined;
@@ -1084,6 +1106,14 @@ export class FunScriptLspServer extends EventEmitter {
         jsonrpc: "2.0",
         id: req.id,
         result,
+      };
+    }
+
+    if (req.method === "textDocument/signatureHelp") {
+      return {
+        jsonrpc: "2.0",
+        id: req.id,
+        result: this.onSignatureHelpHandler(req.params as SignatureHelpParams),
       };
     }
 

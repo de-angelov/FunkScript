@@ -391,6 +391,10 @@ describe("FunkScript LSP Server", () => {
           referencesProvider: true,
           renameProvider: { prepareProvider: true },
           hoverProvider: true,
+          signatureHelpProvider: {
+            triggerCharacters: ["(", ","],
+            retriggerCharacters: [","],
+          },
           completionProvider: {
             resolveProvider: false,
             triggerCharacters: [".", "<", ">"],
