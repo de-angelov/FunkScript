@@ -11,7 +11,10 @@ runs the repository's formatting, lint, test, documentation and package checks.
 The manually started **Release npm and VS Code** workflow increments the npm
 package and extension versions independently. For example, `patch` advances
 `0.2.5` to `0.2.6` and `0.1.0` to `0.1.1`. Select `minor` or `major` for a
-larger increment. A new release always publishes both packages.
+larger increment. Choose `both`, `npm`, or `vscode` to publish a new release.
+Only the selected packages have their versions incremented. In GitHub Actions,
+open **Release npm and VS Code**, select **Run workflow**, and choose the target
+and version increment from the dropdown menus.
 
 Before using the workflow:
 
@@ -28,11 +31,12 @@ Before using the workflow:
    release pull request instead; the workflow stops before publishing if the
    push fails. Configure the existing `npm-release` environment as desired.
 
-Run the workflow on `main` and choose an increment. It checks out that exact
-commit, bumps both manifests and the npm lockfile, regenerates reference docs,
+Run a workflow on `main` and choose an increment. The release workflow checks out
+the selected main commit, bumps the selected manifests and npm lockfile as needed,
+regenerates reference docs,
 runs the PR checks and extension grammar tests, and builds an npm tarball and a
 VSIX. It then confirms `main` did not change, commits the verified version changes,
-and publishes those artifacts to npm and the Marketplace using OIDC. The
+and publishes the selected artifacts using OIDC. The
 verified artifacts remain available from the workflow run for 30 days.
 
 Publishing to two registries is not atomic. If one succeeds and the other fails,

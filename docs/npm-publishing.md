@@ -10,15 +10,13 @@ the repository root. Complete npm's authentication and two-factor prompts.
 The package name and version must be available on npm. Publishing is permanent
 for that name and version.
 
-For subsequent releases, update the version in `package.json` and
-`package-lock.json`, regenerate references with `npm run docs:generate`, and
-merge the changes into `main`. Configure npm trusted publishing for the GitHub
-repository `de-angelov/FunkScript`, workflow file `release.yml`, and environment
-`npm-release`. Allow direct `npm publish` for the trusted publisher. Run the
-**Prepare npm Release** workflow with the exact version and `publish` enabled.
-The workflow verifies the package, creates a draft GitHub release, and publishes
-the verified tarball. Prereleases receive the `next` npm tag; other releases
-receive `latest`.
+For subsequent releases, configure npm trusted publishing for repository
+`de-angelov/FunkScript`, workflow file `release.yml`, and environment
+`npm-release`. Run **Release npm and VS Code** on `main`, choose `npm` as the
+publish target and select a version increment. The workflow verifies the package,
+increments its version, commits the changes, and publishes the tarball. The
+same workflow can also publish both packages together. See [CI and release operations](ci-release.md) for
+setup and retry instructions.
 
 Trusted publishing requires configuration in the npm package settings and a
 GitHub-hosted runner; adding the workflow alone does not authorize it. See

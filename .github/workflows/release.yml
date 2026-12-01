@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       increment:
-        description: Version increment for both packages, or resume the current versions
+        description: Version increment for selected packages, or resume a release
         type: choice
         options: [patch, minor, major, resume]
         default: patch
         required: true
       publish_target:
-        description: Publish both packages, or retry only one after a partial release
+        description: Choose which packages to publish
         type: choice
         options: [both, npm, vscode]
         default: both
@@ -63,15 +63,22 @@ jobs:
             git fetch origin main
             git merge-base --is-ancestor "$RESUME_SHA" origin/main || { echo 'Release commit is not on main.' >&2; exit 1; }
             expected="Release npm $(node -p 'require("./package.json").version') and VS Code $(node -p 'require("./editors/vscode/package.json").version')"
-            [[ "$(git log -1 --pretty=%s)" == "$expected" ]] || { echo 'resume_sha must identify a commit created by this release workflow.' >&2; exit 1; }
-          elif [[ "$PUBLISH_TARGET" != both ]]; then
-            echo 'A new release must publish both packages. Use resume to retry a single publisher.' >&2
-            exit 1
+            subject="$(git log -1 --pretty=%s)"
+            case "$subject" in
+              "$expected") ;;
+              "$expected (npm only)") [[ "$PUBLISH_TARGET" == npm ]] || { echo 'This commit released npm only.' >&2; exit 1; } ;;
+              "$expected (VS Code only)") [[ "$PUBLISH_TARGET" == vscode ]] || { echo 'This commit released VS Code only.' >&2; exit 1; } ;;
+              *) echo 'resume_sha must identify a commit created by this release workflow.' >&2; exit 1 ;;
+            esac
           fi
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [[ "$INCREMENT" != resume ]]; then
-            npm version "$INCREMENT" --no-git-tag-version --ignore-scripts
-            npm --prefix editors/vscode version "$INCREMENT" --no-git-tag-version --ignore-scripts
+            if [[ "$PUBLISH_TARGET" != vscode ]]; then
+              npm version "$INCREMENT" --no-git-tag-version --ignore-scripts
+            fi
+            if [[ "$PUBLISH_TARGET" != npm ]]; then
+              npm --prefix editors/vscode version "$INCREMENT" --no-git-tag-version --ignore-scripts
+            fi
             npm run docs:generate
           fi
           echo "npm_version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
@@ -124,6 +131,7 @@ jobs:
           BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
           NPM_VERSION: ${{ needs.prepare.outputs.npm_version }}
           VSCODE_VERSION: ${{ needs.prepare.outputs.vscode_version }}
+          PUBLISH_TARGET: ${{ inputs.publish_target }}
         run: |
           set -euo pipefail
           git fetch origin main
@@ -135,7 +143,12 @@ jobs:
             git apply --index "$RUNNER_TEMP/release/version.patch"
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m "Release npm ${NPM_VERSION} and VS Code ${VSCODE_VERSION}"
+            subject="Release npm ${NPM_VERSION} and VS Code ${VSCODE_VERSION}"
+            case "$PUBLISH_TARGET" in
+              npm) subject="$subject (npm only)" ;;
+              vscode) subject="$subject (VS Code only)" ;;
+            esac
+            git commit -m "$subject"
             git push origin HEAD:main
           fi
           echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
