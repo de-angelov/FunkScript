@@ -5,6 +5,11 @@ import * as path from "node:path";
 import ts from "typescript";
 import { compileString } from "../compiler.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
+import {
+  DEFAULT_TYPE_VIEW_DIR,
+  TYPE_VIEW_MANIFEST,
+} from "../compiler/type-view-paths.js";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
 
 export interface TypeViewOptions {
   /** Project-relative source directories or files. Defaults to ["app"]. */
@@ -69,11 +74,14 @@ export class TypeView {
 
   constructor(root: string, options: TypeViewOptions = {}) {
     this.root = path.resolve(root);
-    this.outDir = path.resolve(this.root, options.outDir ?? ".funscript/types");
+    this.outDir = path.resolve(
+      this.root,
+      options.outDir ?? DEFAULT_TYPE_VIEW_DIR,
+    );
     this.inputs = (options.include ?? ["app"]).map((input) =>
       path.resolve(this.root, input),
     );
-    this.manifest = path.join(this.outDir, ".funscript-type-view.json");
+    this.manifest = path.join(this.outDir, TYPE_VIEW_MANIFEST);
     this.context = new TypeScriptCompilationContext(
       path.join(this.root, "__funscript_type_view__.fun"),
     );
@@ -116,7 +124,7 @@ export class TypeView {
       throw error;
     }
     if (stat.isSymbolicLink()) return [];
-    if (stat.isFile()) return /\.funx?$/.test(entry) ? [entry] : [];
+    if (stat.isFile()) return isFunSourceFile(entry) ? [entry] : [];
     if (!stat.isDirectory()) return [];
     const entries = await fs.readdir(entry, { withFileTypes: true });
     const nested = entries

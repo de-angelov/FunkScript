@@ -12,6 +12,11 @@ import {
   typeCheckFiles,
 } from "../compiler/check.js";
 import { FunScriptError, isFileNotFoundError } from "../errors.js";
+import {
+  DEFAULT_TYPE_VIEW_DIR,
+  TYPE_VIEW_MANIFEST,
+} from "../compiler/type-view-paths.js";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { rewriteRelativeImports } from "../plugins/type-view.js";
 
 /** Run the project's TypeScript compiler, mapping verified type-view diagnostics. */
@@ -46,9 +51,9 @@ export async function runTsc(
     child.on("close", (code) => resolve({ stdout, stderr, code: code ?? 1 }));
   });
 
-  const outDir = path.join(cwd, ".funscript", "types");
+  const outDir = path.join(cwd, DEFAULT_TYPE_VIEW_DIR);
   const manifest: unknown = await fs
-    .readFile(path.join(outDir, ".funscript-type-view.json"), "utf8")
+    .readFile(path.join(outDir, TYPE_VIEW_MANIFEST), "utf8")
     .then(
       (text) => {
         try {
@@ -67,7 +72,7 @@ export async function runTsc(
       ? Object.keys(manifest)
       : [];
   for (const item of manifestFiles) {
-    if (typeof item !== "string" || !/\.funx?$/.test(item)) continue;
+    if (typeof item !== "string" || !isFunSourceFile(item)) continue;
     const original = path.resolve(cwd, item);
     const relative = path.relative(cwd, original);
     if (relative.startsWith("..") || path.isAbsolute(relative)) continue;

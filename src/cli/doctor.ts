@@ -5,6 +5,11 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { loadProjectConfig } from "../compiler/project-config.js";
+import {
+  DEFAULT_TYPE_VIEW_DIR,
+  TYPE_VIEW_MANIFEST,
+} from "../compiler/type-view-paths.js";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { isModuleNotFoundError, toErrorMessage } from "../errors.js";
 import { findFunFiles } from "./io.js";
 
@@ -121,7 +126,8 @@ export const doctorCommand = (args: string[]) =>
     );
 
     const manifestPath = path.resolve(
-      ".funscript/types/.funscript-type-view.json",
+      DEFAULT_TYPE_VIEW_DIR,
+      TYPE_VIEW_MANIFEST,
     );
     const manifestText = yield* Effect.promise(() =>
       fs.readFile(manifestPath, "utf8").catch(() => undefined),
@@ -138,7 +144,7 @@ export const doctorCommand = (args: string[]) =>
       const stale = sourcePaths.filter(
         (source): source is string =>
           typeof source === "string" &&
-          /\.funx?$/.test(source) &&
+          isFunSourceFile(source) &&
           !existsSync(path.resolve(source)),
       );
       add(

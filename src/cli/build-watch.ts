@@ -13,6 +13,9 @@ import {
 import { collectCliFiles } from "./typecheck.js";
 import { sourceOutputCollision } from "../compiler/modules/output-collisions.js";
 import { planBuildOutputs } from "../compiler/modules/output-plan.js";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
+
+const VOLATILE_REFRESH_INTERVAL_MS = 15_000;
 
 export interface WatchBuildOptions {
   targets: string[];
@@ -75,13 +78,13 @@ export async function watchBuild(
   const findFiles = async (target: string): Promise<string[]> => {
     const stat = await fs.stat(target).catch(() => undefined);
     if (!stat) return [];
-    if (!stat.isDirectory()) return /\.funx?$/.test(target) ? [target] : [];
+    if (!stat.isDirectory()) return isFunSourceFile(target) ? [target] : [];
     const files: string[] = [];
     for (const entry of await fs.readdir(target, { withFileTypes: true })) {
       if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
       if (
         entry.isDirectory() ||
-        (entry.isFile() && /\.funx?$/.test(entry.name))
+        (entry.isFile() && isFunSourceFile(entry.name))
       )
         files.push(...(await findFiles(path.join(target, entry.name))));
     }
@@ -136,7 +139,7 @@ export async function watchBuild(
         signature !== previous ||
         outputChanged ||
         auditFailed ||
-        (volatile && Date.now() - volatileAt >= 15000)
+        (volatile && Date.now() - volatileAt >= VOLATILE_REFRESH_INTERVAL_MS)
       ) {
         if (signal.aborted) break;
         if (!session || nextPolicyKey !== policyKey) {

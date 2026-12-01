@@ -17,6 +17,25 @@ export interface FunScriptProjectConfig {
   allowEarlyReturns?: boolean | string[];
 }
 
+const CONFIG_FIELDS = [
+  "noTs",
+  "noGlobalThis",
+  "barePipelines",
+  "effectOnly",
+  "format",
+  "modularEffectImports",
+  "noDeepDestructure",
+  "maxDestructureDepth",
+  "allowHoles",
+  "allowEarlyReturns",
+];
+const MIN_DESTRUCTURE_DEPTH = 1;
+const MAX_DESTRUCTURE_DEPTH = 10;
+const FORMAT_BOUNDS = {
+  indentSize: { min: 1, max: 8 },
+  lineWidth: { min: 40, max: 240 },
+} as const;
+
 /** Read a literal FunkScript record without compiling or executing project code. */
 export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
   const file = path.resolve(cwd, "funscript.config.fun");
@@ -49,21 +68,12 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
     for (const entry of binding.init.entries) {
       if (
         entry.kind !== "FieldEntry" ||
-        ![
-          "noTs",
-          "noGlobalThis",
-          "barePipelines",
-          "effectOnly",
-          "format",
-          "modularEffectImports",
-          "noDeepDestructure",
-          "maxDestructureDepth",
-          "allowHoles",
-          "allowEarlyReturns",
-        ].includes(entry.key.name)
+        !CONFIG_FIELDS.includes(entry.key.name)
       ) {
         throw new Error(
-          "config accepts only 'noTs', 'noGlobalThis', 'barePipelines', 'effectOnly', 'format', 'modularEffectImports', 'noDeepDestructure', 'maxDestructureDepth', 'allowHoles', and 'allowEarlyReturns'",
+          `config accepts only ${CONFIG_FIELDS.slice(0, -1)
+            .map((field) => `'${field}'`)
+            .join(", ")}, and '${CONFIG_FIELDS.at(-1)}'`,
         );
       }
       const name = entry.key.name;
@@ -73,11 +83,11 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
         if (
           entry.value.kind !== "NumberLiteral" ||
           !Number.isInteger(entry.value.value) ||
-          entry.value.value < 1 ||
-          entry.value.value > 10
+          entry.value.value < MIN_DESTRUCTURE_DEPTH ||
+          entry.value.value > MAX_DESTRUCTURE_DEPTH
         ) {
           throw new Error(
-            "maxDestructureDepth must be an integer between 1 and 10",
+            `maxDestructureDepth must be an integer between ${MIN_DESTRUCTURE_DEPTH} and ${MAX_DESTRUCTURE_DEPTH}`,
           );
         }
         config.maxDestructureDepth = entry.value.value;
@@ -94,14 +104,15 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
           const key = field.key.name as "indentSize" | "lineWidth";
           if (format[key] !== undefined)
             throw new Error(`duplicate format field '${key}'`);
+          const { min, max } = FORMAT_BOUNDS[key];
           if (
             field.value.kind !== "NumberLiteral" ||
             !Number.isInteger(field.value.value) ||
-            field.value.value < (key === "indentSize" ? 1 : 40) ||
-            field.value.value > (key === "indentSize" ? 8 : 240)
+            field.value.value < min ||
+            field.value.value > max
           )
             throw new Error(
-              `${key} must be an integer between ${key === "indentSize" ? "1 and 8" : "40 and 240"}`,
+              `${key} must be an integer between ${min} and ${max}`,
             );
           format[key] = field.value.value;
         }
