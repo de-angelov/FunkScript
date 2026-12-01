@@ -1,13 +1,37 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   findAutoImportCodeActions,
+  findImportCodeActions,
   findRemoveUnusedImportsCodeActions,
 } from "../src/lsp/imports.js";
+import { Parser } from "../src/parser/parser.js";
 import { FunScriptLspServer } from "../src/lsp/index.js";
 import * as path from "node:path";
 
 describe("LSP Auto-Import and Remove Unused Imports Code Actions", () => {
   const uri = `file://${path.resolve(process.cwd(), "tests/fixtures/import-test.fun")}`;
+
+  it("parses once to produce both import action kinds", () => {
+    const source =
+      'import { Console } from "effect"\nexport value = Ref.make(0)\n';
+    const range = {
+      start: { line: 1, character: 16 },
+      end: { line: 1, character: 19 },
+    };
+    const parse = vi.spyOn(Parser.prototype, "parse");
+    try {
+      const actions = findImportCodeActions(source, uri, range);
+      expect(
+        actions.some((action) => action.title.includes("Add import { Ref }")),
+      ).toBe(true);
+      expect(
+        actions.some((action) => action.title === "Remove all unused imports"),
+      ).toBe(true);
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
+  });
 
   describe("Auto-Import", () => {
     it("adds a separate import rather than deleting comments in an existing import", () => {

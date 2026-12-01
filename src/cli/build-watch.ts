@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { uniq } from "es-toolkit";
-import type { CheckOptions } from "../compiler/check.js";
 import { IncrementalBuildSession } from "../compiler/incremental-build.js";
 import { incrementalDependencyKeys } from "../compiler/incremental-dependencies.js";
 import {
@@ -11,6 +10,7 @@ import {
   type FunScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { collectCliFiles } from "./typecheck.js";
+import { checkOptionsFromPolicy } from "./check-policy.js";
 import { sourceOutputCollision } from "../compiler/modules/output-collisions.js";
 import { planBuildOutputs } from "../compiler/modules/output-plan.js";
 import { isFunSourceFile } from "../compiler/modules/source-files.js";
@@ -143,36 +143,14 @@ export async function watchBuild(
       ) {
         if (signal.aborted) break;
         if (!session || nextPolicyKey !== policyKey) {
-          const checks: Omit<CheckOptions, "cwd" | "cache"> = {
+          const checks = checkOptionsFromPolicy(policy, {
             noTs: options.flags.noTs || policy.noTs === true,
             noGlobalThis:
               options.flags.noGlobalThis || policy.noGlobalThis === true,
             barePipelines:
               options.flags.barePipelines || policy.barePipelines === true,
-            noDeepDestructure:
-              options.flags.noDeepDestructure ||
-              policy.noDeepDestructure === true,
-            maxDestructureDepth: policy.maxDestructureDepth,
-            noTsPaths: Array.isArray(policy.noTs) ? policy.noTs : undefined,
-            noGlobalThisPaths: Array.isArray(policy.noGlobalThis)
-              ? policy.noGlobalThis
-              : undefined,
-            barePipelinesPaths: Array.isArray(policy.barePipelines)
-              ? policy.barePipelines
-              : undefined,
-            noDeepDestructurePaths: Array.isArray(policy.noDeepDestructure)
-              ? policy.noDeepDestructure
-              : undefined,
-            allowHoles: policy.allowHoles === true,
-            allowHolesPaths: Array.isArray(policy.allowHoles)
-              ? policy.allowHoles
-              : undefined,
-            allowEarlyReturns: policy.allowEarlyReturns === true,
-            allowEarlyReturnsPaths: Array.isArray(policy.allowEarlyReturns)
-              ? policy.allowEarlyReturns
-              : undefined,
-            effectOnly: policy.effectOnly,
-          };
+            noDeepDestructure: options.flags.noDeepDestructure,
+          });
           session = new IncrementalBuildSession(cwd, checks);
           policyKey = nextPolicyKey;
         }

@@ -24,20 +24,26 @@ function spanAtOffset(source: string, offset: number): Span {
   return { start: position, end: position };
 }
 
+function comparisonHelper(operator: string): string {
+  switch (operator) {
+    case ">=":
+      return "isGreaterThanOrEqualTo";
+    case "<=":
+      return "isLessThanOrEqualTo";
+    case ">":
+      return "isGreaterThan";
+    default:
+      return "isLessThan";
+  }
+}
+
 function comparisonError(
   source: string,
   offset: number,
   operator: string,
   received: string,
 ): NumericComparisonError {
-  const helper =
-    operator === ">="
-      ? "isGreaterThanOrEqualTo"
-      : operator === "<="
-        ? "isLessThanOrEqualTo"
-        : operator === ">"
-          ? "isGreaterThan"
-          : "isLessThan";
+  const helper = comparisonHelper(operator);
   const suggestion =
     received === "string" || received.startsWith('"')
       ? `Order.${helper}(String.Order)(...)`

@@ -10,6 +10,7 @@ import {
 import { buildRunBundle, isBunAvailable } from "./build-bun.js";
 import { checkNoTsPaths } from "./io.js";
 import { checkCliFiles } from "./typecheck.js";
+import { commandCheckOptions } from "./check-policy.js";
 
 let projectPolicy: FunScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
@@ -69,36 +70,10 @@ export const runCommand = (
       return;
     if (
       !commandArgs.includes("--no-check") &&
-      !(yield* checkCliFiles([filePath], {
-        noTs: commandArgs.includes("--no-ts"),
-        noGlobalThis: commandArgs.includes("--no-global-this"),
-        barePipelines: commandArgs.includes("--bare-pipelines"),
-        noDeepDestructure:
-          commandArgs.includes("--no-deep-destructure") ||
-          projectPolicy.noDeepDestructure === true,
-        maxDestructureDepth: projectPolicy.maxDestructureDepth,
-        effectOnly: projectPolicy.effectOnly,
-        noTsPaths: Array.isArray(projectPolicy.noTs)
-          ? projectPolicy.noTs
-          : undefined,
-        noGlobalThisPaths: Array.isArray(projectPolicy.noGlobalThis)
-          ? projectPolicy.noGlobalThis
-          : undefined,
-        barePipelinesPaths: Array.isArray(projectPolicy.barePipelines)
-          ? projectPolicy.barePipelines
-          : undefined,
-        noDeepDestructurePaths: Array.isArray(projectPolicy.noDeepDestructure)
-          ? projectPolicy.noDeepDestructure
-          : undefined,
-        allowHoles: projectPolicy.allowHoles === true,
-        allowHolesPaths: Array.isArray(projectPolicy.allowHoles)
-          ? projectPolicy.allowHoles
-          : undefined,
-        allowEarlyReturns: projectPolicy.allowEarlyReturns === true,
-        allowEarlyReturnsPaths: Array.isArray(projectPolicy.allowEarlyReturns)
-          ? projectPolicy.allowEarlyReturns
-          : undefined,
-      }))
+      !(yield* checkCliFiles(
+        [filePath],
+        commandCheckOptions(projectPolicy, commandArgs),
+      ))
     )
       return;
 

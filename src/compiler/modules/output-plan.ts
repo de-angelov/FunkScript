@@ -24,15 +24,17 @@ export function planBuildOutputs(
   for (let i = 0; i < files.length; i++) {
     const file = absoluteFiles[i];
     const extension = file.endsWith(".funx") ? ".tsx" : ".ts";
-    const output =
-      options.out && files.length === 1
-        ? options.out
-        : options.outDir
-          ? path.join(
-              options.outDir,
-              path.relative(commonRoot, file).replace(/\.funx?$/, extension),
-            )
-          : file.replace(/\.funx?$/, extension);
+    let output: string;
+    if (options.out && files.length === 1) {
+      output = options.out;
+    } else if (options.outDir) {
+      output = path.join(
+        options.outDir,
+        path.relative(commonRoot, file).replace(/\.funx?$/, extension),
+      );
+    } else {
+      output = file.replace(/\.funx?$/, extension);
+    }
     const destination = path.resolve(options.cwd, output);
     const previous = destinations.get(destination);
     if (previous || absoluteFiles.includes(destination))

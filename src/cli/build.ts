@@ -17,6 +17,7 @@ import { buildBunExecutable } from "./build-bun.js";
 import { watchBuild } from "./build-watch.js";
 import { checkNoTsPaths, findFunFiles, readFile, writeFile } from "./io.js";
 import { checkCliFiles, collectCliFiles } from "./typecheck.js";
+import { commandCheckOptions } from "./check-policy.js";
 
 let projectPolicy: FunScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
@@ -257,36 +258,10 @@ export const buildCommand = (
         );
       if (
         !args.includes("--no-check") &&
-        !(yield* checkCliFiles([entryFile], {
-          noTs: args.includes("--no-ts"),
-          noGlobalThis: args.includes("--no-global-this"),
-          barePipelines: args.includes("--bare-pipelines"),
-          noDeepDestructure:
-            args.includes("--no-deep-destructure") ||
-            projectPolicy.noDeepDestructure === true,
-          maxDestructureDepth: projectPolicy.maxDestructureDepth,
-          effectOnly: projectPolicy.effectOnly,
-          noTsPaths: Array.isArray(projectPolicy.noTs)
-            ? projectPolicy.noTs
-            : undefined,
-          noGlobalThisPaths: Array.isArray(projectPolicy.noGlobalThis)
-            ? projectPolicy.noGlobalThis
-            : undefined,
-          barePipelinesPaths: Array.isArray(projectPolicy.barePipelines)
-            ? projectPolicy.barePipelines
-            : undefined,
-          noDeepDestructurePaths: Array.isArray(projectPolicy.noDeepDestructure)
-            ? projectPolicy.noDeepDestructure
-            : undefined,
-          allowHoles: projectPolicy.allowHoles === true,
-          allowHolesPaths: Array.isArray(projectPolicy.allowHoles)
-            ? projectPolicy.allowHoles
-            : undefined,
-          allowEarlyReturns: projectPolicy.allowEarlyReturns === true,
-          allowEarlyReturnsPaths: Array.isArray(projectPolicy.allowEarlyReturns)
-            ? projectPolicy.allowEarlyReturns
-            : undefined,
-        }))
+        !(yield* checkCliFiles(
+          [entryFile],
+          commandCheckOptions(projectPolicy, args),
+        ))
       )
         return;
       yield* Effect.tryPromise({
@@ -340,36 +315,10 @@ export const buildCommand = (
 
     if (
       !args.includes("--no-check") &&
-      !(yield* checkCliFiles(filesToBuild, {
-        noTs: args.includes("--no-ts"),
-        noGlobalThis: args.includes("--no-global-this"),
-        barePipelines: args.includes("--bare-pipelines"),
-        noDeepDestructure:
-          args.includes("--no-deep-destructure") ||
-          projectPolicy.noDeepDestructure === true,
-        maxDestructureDepth: projectPolicy.maxDestructureDepth,
-        effectOnly: projectPolicy.effectOnly,
-        noTsPaths: Array.isArray(projectPolicy.noTs)
-          ? projectPolicy.noTs
-          : undefined,
-        noGlobalThisPaths: Array.isArray(projectPolicy.noGlobalThis)
-          ? projectPolicy.noGlobalThis
-          : undefined,
-        barePipelinesPaths: Array.isArray(projectPolicy.barePipelines)
-          ? projectPolicy.barePipelines
-          : undefined,
-        noDeepDestructurePaths: Array.isArray(projectPolicy.noDeepDestructure)
-          ? projectPolicy.noDeepDestructure
-          : undefined,
-        allowHoles: projectPolicy.allowHoles === true,
-        allowHolesPaths: Array.isArray(projectPolicy.allowHoles)
-          ? projectPolicy.allowHoles
-          : undefined,
-        allowEarlyReturns: projectPolicy.allowEarlyReturns === true,
-        allowEarlyReturnsPaths: Array.isArray(projectPolicy.allowEarlyReturns)
-          ? projectPolicy.allowEarlyReturns
-          : undefined,
-      }))
+      !(yield* checkCliFiles(
+        filesToBuild,
+        commandCheckOptions(projectPolicy, args),
+      ))
     )
       return;
 

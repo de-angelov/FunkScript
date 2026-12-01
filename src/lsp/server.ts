@@ -72,10 +72,7 @@ import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
 import { complete } from "./completion.js";
 import { findHoverAsync } from "./hover.js";
-import {
-  findAutoImportCodeActions,
-  findRemoveUnusedImportsCodeActions,
-} from "./imports.js";
+import { findImportCodeActions } from "./imports.js";
 import { findInlayHints } from "./inlay-hints.js";
 import { findSignatureHelp } from "./signature-help.js";
 import { InteropRenameSession, renameInterop } from "./interop-rename.js";
@@ -313,20 +310,7 @@ export class FunScriptLspServer extends EventEmitter {
     if (params?.textDocument) {
       this.documentRevision++;
       this.cancelCodeActionsFor(params.textDocument.uri);
-      this.documents.set(params.textDocument.uri, params.textDocument);
-      this.syncProjectConfigWatchers();
-      const diagnostics = validateSyntax(
-        params.textDocument.text,
-        params.textDocument.uri,
-      ).diagnostics;
-      if (diagnostics.length) this.syntaxErrors.add(params.textDocument.uri);
-      else this.syntaxErrors.delete(params.textDocument.uri);
-      this.publishDiagnostics(
-        params.textDocument.uri,
-        params.textDocument.version,
-        diagnostics,
-      );
-      this.scheduleTypeDiagnostics();
+      this.updateDocument(params.textDocument);
     }
   }
 
@@ -346,21 +330,18 @@ export class FunScriptLspServer extends EventEmitter {
         version: updatedVersion,
         text: newText,
       };
-      this.documents.set(params.textDocument.uri, updatedDoc);
-      this.syncProjectConfigWatchers();
-      const diagnostics = validateSyntax(
-        newText,
-        params.textDocument.uri,
-      ).diagnostics;
-      if (diagnostics.length) this.syntaxErrors.add(updatedDoc.uri);
-      else this.syntaxErrors.delete(updatedDoc.uri);
-      this.publishDiagnostics(
-        params.textDocument.uri,
-        updatedVersion,
-        diagnostics,
-      );
-      this.scheduleTypeDiagnostics();
+      this.updateDocument(updatedDoc);
     }
+  }
+
+  private updateDocument(document: TextDocumentItem): void {
+    this.documents.set(document.uri, document);
+    this.syncProjectConfigWatchers();
+    const diagnostics = validateSyntax(document.text, document.uri).diagnostics;
+    if (diagnostics.length) this.syntaxErrors.add(document.uri);
+    else this.syntaxErrors.delete(document.uri);
+    this.publishDiagnostics(document.uri, document.version, diagnostics);
+    this.scheduleTypeDiagnostics();
   }
 
   public onDidCloseHandler(params: DidCloseTextDocumentParams): void {
@@ -549,26 +530,9 @@ export class FunScriptLspServer extends EventEmitter {
     }
 
     try {
-      const autoImportActions = findAutoImportCodeActions(
-        doc.text,
-        uri,
-        params.range,
-      );
-      actions.push(...autoImportActions);
+      actions.push(...findImportCodeActions(doc.text, uri, params.range));
     } catch (error) {
-      /* Auto import gracefully declines. */
-      if (!isExpectedSyntaxError(error)) throw error;
-    }
-
-    try {
-      const unusedImportActions = findRemoveUnusedImportsCodeActions(
-        doc.text,
-        uri,
-        params.range,
-      );
-      actions.push(...unusedImportActions);
-    } catch (error) {
-      /* Remove unused imports gracefully declines. */
+      /* Import actions gracefully decline on invalid syntax. */
       if (!isExpectedSyntaxError(error)) throw error;
     }
 

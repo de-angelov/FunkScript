@@ -8,6 +8,7 @@ import { loadProjectConfig } from "../compiler/project-config.js";
 import {
   DEFAULT_TYPE_VIEW_DIR,
   TYPE_VIEW_MANIFEST,
+  typeViewManifestSources,
 } from "../compiler/type-view-paths.js";
 import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { isModuleNotFoundError, toErrorMessage } from "../errors.js";
@@ -136,11 +137,7 @@ export const doctorCommand = (args: string[]) =>
       if (manifestText === undefined)
         throw Object.assign(new Error("file not found"), { code: "ENOENT" });
       const manifest: unknown = JSON.parse(manifestText);
-      const sourcePaths = Array.isArray(manifest)
-        ? manifest
-        : manifest && typeof manifest === "object"
-          ? Object.keys(manifest)
-          : [];
+      const sourcePaths = typeViewManifestSources(manifest);
       const stale = sourcePaths.filter(
         (source): source is string =>
           typeof source === "string" &&

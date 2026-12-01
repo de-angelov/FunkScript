@@ -8,8 +8,12 @@ import {
   isPathPolicyEnabled,
   loadProjectConfig,
 } from "../compiler/project-config.js";
-import type { ServerBoundaryOptions } from "./bun.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
+import {
+  matchesAnyPattern,
+  createServerBoundary,
+  type ServerBoundaryOptions,
+} from "./server-boundary.js";
 
 export { TypeView, type ServerBoundaryOptions, type TypeViewOptions };
 
@@ -45,19 +49,6 @@ export interface EsbuildPluginOptions {
   executable?: boolean;
   /** Explicit entry file for runMain insertion (defaults to the first compiled module). */
   entryFile?: string;
-}
-
-function matchesPattern(value: string, pattern: string | RegExp): boolean {
-  return typeof pattern === "string"
-    ? value.includes(pattern)
-    : pattern.test(value);
-}
-
-function matchesAnyPattern(
-  value: string,
-  patterns: (string | RegExp)[],
-): boolean {
-  return patterns.some((p) => matchesPattern(value, p));
 }
 
 function isEsbuildEntry(
@@ -116,49 +107,19 @@ export function funscriptEsbuildPlugin(
         await ensureTypeView();
       }
 
-      const boundaryOption = options.serverBoundary;
-      const boundaryEnabled =
-        typeof boundaryOption === "boolean"
-          ? boundaryOption
-          : boundaryOption
-            ? boundaryOption.enabled !== false
-            : false;
-
-      const serverPatterns = (typeof boundaryOption === "object" &&
-        boundaryOption?.serverPatterns) || [/\.server(\.|$)/];
-      const allowedImporters =
-        (typeof boundaryOption === "object" &&
-          boundaryOption?.allowedImporters) ||
-        [];
-
+      const violatesServerBoundary = createServerBoundary(
+        options.serverBoundary,
+      );
       build.onResolve({ filter: /.*/ }, async (args) => {
         const specifier = args.path;
-
-        // Check server boundary enforcement
-        if (
-          boundaryEnabled &&
-          args.importer &&
-          matchesAnyPattern(specifier, serverPatterns)
-        ) {
-          const isServerImporter = matchesAnyPattern(
-            args.importer,
-            serverPatterns,
-          );
-          if (!isServerImporter) {
-            const isAllowedImporter = matchesAnyPattern(
-              args.importer,
-              allowedImporters,
-            );
-            if (!isAllowedImporter) {
-              return {
-                errors: [
-                  {
-                    text: `[funscript-esbuild] Server module '${specifier}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptEsbuildPlugin().`,
-                  },
-                ],
-              };
-            }
-          }
+        if (violatesServerBoundary(specifier, args.importer)) {
+          return {
+            errors: [
+              {
+                text: `[funscript-esbuild] Server module '${specifier}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptEsbuildPlugin().`,
+              },
+            ],
+          };
         }
 
         if (!specifier.startsWith(".") && !path.isAbsolute(specifier)) {

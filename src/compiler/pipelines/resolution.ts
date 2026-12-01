@@ -84,6 +84,28 @@ export const ES_TOOLKIT_METHODS = new Set([
   ...ES_TOOLKIT_TIMING_DATA_LAST,
 ]);
 
+/** Translate FunkScript stage names to their Effect companion operations. */
+function companionOperationName(
+  name: string,
+  companion: CompanionModule,
+): string {
+  if (name === "lines") return "linesIterator";
+  if (name === "decode") return "decodeUnknown";
+  if (
+    (companion === "Number" || companion === "DateTime") &&
+    name in COMPARISON_METHOD_MAP
+  )
+    return COMPARISON_METHOD_MAP[name];
+  return name;
+}
+
+function bareStageName(stage: Expression): string | undefined {
+  if (stage.kind === "Identifier") return stage.name;
+  if (stage.kind === "CallExpression" && stage.callee.kind === "Identifier")
+    return stage.callee.name;
+  return undefined;
+}
+
 export class PipelineResolutionError extends Error {
   constructor(
     message: string,
@@ -139,17 +161,12 @@ export class PipelineResolver {
       if (binding && binding.init !== source)
         return this.inferPipelineCompanion(binding.init);
     }
-    const companionSource =
-      source.kind === "CallExpression" &&
-      source.callee.kind === "MemberExpression" &&
-      source.callee.object.kind === "UpperIdentifier"
-        ? source.callee.object
-        : source.kind === "MemberExpression" &&
-            source.object.kind === "UpperIdentifier"
-          ? source.object
-          : undefined;
-    if (companionSource) {
-      const module = companionSource.name;
+    const member = source.kind === "CallExpression" ? source.callee : source;
+    if (
+      member.kind === "MemberExpression" &&
+      member.object.kind === "UpperIdentifier"
+    ) {
+      const module = member.object.name;
       if (module in PIPELINE_COMPANION_CATALOG)
         return module as CompanionModule;
     }
@@ -445,15 +462,7 @@ export class PipelineResolver {
               },
               property: {
                 ...stage.callee,
-                name:
-                  name === "lines"
-                    ? "linesIterator"
-                    : name === "decode"
-                      ? "decodeUnknown"
-                      : (companion === "Number" || companion === "DateTime") &&
-                          name in COMPARISON_METHOD_MAP
-                        ? COMPARISON_METHOD_MAP[name]
-                        : name,
+                name: companionOperationName(name, companion),
               },
               span: stage.callee.span,
             },
@@ -651,12 +660,7 @@ export class PipelineResolver {
     stage: Expression,
     preferredCompanion?: CompanionModule,
   ): void {
-    const name =
-      stage.kind === "Identifier"
-        ? stage.name
-        : stage.kind === "CallExpression" && stage.callee.kind === "Identifier"
-          ? stage.callee.name
-          : undefined;
+    const name = bareStageName(stage);
     if (!name || preferredCompanion) return;
     if (
       name === "js" ||

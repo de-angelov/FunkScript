@@ -2,6 +2,7 @@ import MagicString, { Bundle, type SourceMap } from "magic-string";
 import ts from "typescript";
 import type { Program } from "../ast/types.js";
 import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
+import { funSourceToTypeScriptFile } from "./modules/source-files.js";
 
 /** Map generated TypeScript back to declarations in the original source. */
 export function generateSourceMap(
@@ -12,13 +13,8 @@ export function generateSourceMap(
   emitterOptions: EmitterOptions,
   outputFile?: string,
 ): SourceMap {
-  const outTarget = outputFile
-    ? outputFile
-    : filename.endsWith(".funx")
-      ? `${filename.slice(0, -5)}.tsx`
-      : filename.endsWith(".fun")
-        ? `${filename.slice(0, -4)}.ts`
-        : `${filename}.ts`;
+  const outTarget =
+    outputFile || funSourceToTypeScriptFile(filename) || `${filename}.ts`;
 
   const s = new MagicString(source);
   const movedImports: Array<{

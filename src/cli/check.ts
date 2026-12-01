@@ -14,6 +14,7 @@ import { auditIdiomaticFunScript } from "../tooling/idiomatic.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { checkNoTsPaths, findFunFiles } from "./io.js";
 import { collectCliFiles } from "./typecheck.js";
+import { commandCheckOptions } from "./check-policy.js";
 
 let projectPolicy: FunScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
@@ -197,36 +198,10 @@ export const checkCommand = (
     }
 
     const allFiles = yield* collectCliFiles(filesToCheck);
-    const result = yield* typeCheckFiles(allFiles, {
-      noTs: args.includes("--no-ts"),
-      noGlobalThis: args.includes("--no-global-this"),
-      barePipelines: args.includes("--bare-pipelines"),
-      noDeepDestructure:
-        args.includes("--no-deep-destructure") ||
-        projectPolicy.noDeepDestructure === true,
-      maxDestructureDepth: projectPolicy.maxDestructureDepth,
-      effectOnly: projectPolicy.effectOnly,
-      noTsPaths: Array.isArray(projectPolicy.noTs)
-        ? projectPolicy.noTs
-        : undefined,
-      noGlobalThisPaths: Array.isArray(projectPolicy.noGlobalThis)
-        ? projectPolicy.noGlobalThis
-        : undefined,
-      barePipelinesPaths: Array.isArray(projectPolicy.barePipelines)
-        ? projectPolicy.barePipelines
-        : undefined,
-      noDeepDestructurePaths: Array.isArray(projectPolicy.noDeepDestructure)
-        ? projectPolicy.noDeepDestructure
-        : undefined,
-      allowHoles: projectPolicy.allowHoles === true,
-      allowHolesPaths: Array.isArray(projectPolicy.allowHoles)
-        ? projectPolicy.allowHoles
-        : undefined,
-      allowEarlyReturns: projectPolicy.allowEarlyReturns === true,
-      allowEarlyReturnsPaths: Array.isArray(projectPolicy.allowEarlyReturns)
-        ? projectPolicy.allowEarlyReturns
-        : undefined,
-    });
+    const result = yield* typeCheckFiles(
+      allFiles,
+      commandCheckOptions(projectPolicy, args),
+    );
     const success =
       result.success &&
       idiomaticPassed &&

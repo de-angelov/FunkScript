@@ -10,25 +10,12 @@ import {
 } from "../compiler/project-config.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
+import {
+  createServerBoundary,
+  type ServerBoundaryOptions,
+} from "./server-boundary.js";
 
-export interface ServerBoundaryOptions {
-  /**
-   * Whether to enforce compile-time separation of server modules in client builds.
-   * Defaults to false (opt-in).
-   */
-  enabled?: boolean;
-  /**
-   * Matchers for server-only modules that must not be bundled into client builds.
-   * Defaults to [/\.server(\.|$)/].
-   */
-  serverPatterns?: (string | RegExp)[];
-  /**
-   * Matchers for permitted boundary/bridge modules (e.g. route modules in full-stack
-   * frameworks) where a framework compiler plugin tree-shakes server code from client outputs.
-   * Defaults to [].
-   */
-  allowedImporters?: (string | RegExp)[];
-}
+export type { ServerBoundaryOptions } from "./server-boundary.js";
 
 export interface FunscriptPluginOptions {
   /** Reject raw TypeScript escapes in compiled FunkScript modules. */
@@ -58,19 +45,6 @@ export interface FunscriptPluginOptions {
    * Defaults to false.
    */
   serverBoundary?: boolean | ServerBoundaryOptions;
-}
-
-function matchesPattern(value: string, pattern: string | RegExp): boolean {
-  return typeof pattern === "string"
-    ? value.includes(pattern)
-    : pattern.test(value);
-}
-
-function matchesAnyPattern(
-  value: string,
-  patterns: (string | RegExp)[],
-): boolean {
-  return patterns.some((p) => matchesPattern(value, p));
 }
 
 /**
@@ -126,37 +100,13 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
     },
 
     async resolveId(source, importer, resolveOptions) {
-      const boundaryOption = options.serverBoundary;
-      const boundaryEnabled =
-        typeof boundaryOption === "boolean"
-          ? boundaryOption
-          : boundaryOption
-            ? boundaryOption.enabled !== false
-            : false;
-
-      if (boundaryEnabled && importer && !resolveOptions?.ssr) {
-        const serverPatterns = (typeof boundaryOption === "object" &&
-          boundaryOption?.serverPatterns) || [/\.server(\.|$)/];
-
-        if (matchesAnyPattern(source, serverPatterns)) {
-          const isServerImporter = matchesAnyPattern(importer, serverPatterns);
-          if (!isServerImporter) {
-            const allowedImporters =
-              (typeof boundaryOption === "object" &&
-                boundaryOption?.allowedImporters) ||
-              [];
-
-            const isAllowedImporter = matchesAnyPattern(
-              importer,
-              allowedImporters,
-            );
-            if (!isAllowedImporter) {
-              throw new Error(
-                `[vite-plugin-funscript] Server module '${source}' cannot be imported into client module '${importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptPlugin().`,
-              );
-            }
-          }
-        }
+      if (
+        !resolveOptions?.ssr &&
+        createServerBoundary(options.serverBoundary)(source, importer)
+      ) {
+        throw new Error(
+          `[vite-plugin-funscript] Server module '${source}' cannot be imported into client module '${importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptPlugin().`,
+        );
       }
 
       if (

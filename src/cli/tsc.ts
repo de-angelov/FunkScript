@@ -15,6 +15,7 @@ import { FunScriptError, isFileNotFoundError } from "../errors.js";
 import {
   DEFAULT_TYPE_VIEW_DIR,
   TYPE_VIEW_MANIFEST,
+  typeViewManifestSources,
 } from "../compiler/type-view-paths.js";
 import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { rewriteRelativeImports } from "../plugins/type-view.js";
@@ -66,11 +67,7 @@ export async function runTsc(
       () => [],
     );
   const views = new Map<string, string>();
-  const manifestFiles = Array.isArray(manifest)
-    ? manifest
-    : manifest && typeof manifest === "object"
-      ? Object.keys(manifest)
-      : [];
+  const manifestFiles = typeViewManifestSources(manifest);
   for (const item of manifestFiles) {
     if (typeof item !== "string" || !isFunSourceFile(item)) continue;
     const original = path.resolve(cwd, item);

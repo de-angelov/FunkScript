@@ -58,6 +58,12 @@ function tupleClassName(elements: string[]): string {
   return `__fs_tuple_${elements.length}_${elements.map(sanitize).join("_")}`;
 }
 
+function assemblyScriptValueType(type: string): string {
+  if (BOOLEAN_TYPES.has(type)) return "bool";
+  const tuple = parseTupleElementTypeList(type);
+  return tuple ? tupleClassName(tuple) : type;
+}
+
 function transformKernelSource(code: string): {
   transformed: string;
   allTuples: Map<string, string[]>;
@@ -366,19 +372,12 @@ export async function prepareAssemblyScript(
 
       for (const [clsName, elemTypes] of allTuples) {
         const fieldsDef = elemTypes
-          .map(
-            (t, fi) =>
-              `  _${fi}: ${BOOLEAN_TYPES.has(t) ? "bool" : parseTupleElementTypeList(t) ? tupleClassName(parseTupleElementTypeList(t)!) : t};`,
-          )
+          .map((t, fi) => `  _${fi}: ${assemblyScriptValueType(t)};`)
           .join("\n");
         let opDef = "";
         const firstType = elemTypes[0];
         if (elemTypes.every((t) => t === firstType)) {
-          const asElem = BOOLEAN_TYPES.has(firstType)
-            ? "bool"
-            : parseTupleElementTypeList(firstType)
-              ? tupleClassName(parseTupleElementTypeList(firstType)!)
-              : firstType;
+          const asElem = assemblyScriptValueType(firstType);
           const branches = elemTypes
             .map((_, fi) => `if (index == ${fi}) return this._${fi};`)
             .join(" ");
@@ -387,10 +386,7 @@ export async function prepareAssemblyScript(
         compileSource += `class ${clsName} {\n${fieldsDef}${opDef}\n}\n`;
 
         const ctorParams = elemTypes
-          .map(
-            (t, fi) =>
-              `_${fi}: ${BOOLEAN_TYPES.has(t) ? "bool" : parseTupleElementTypeList(t) ? tupleClassName(parseTupleElementTypeList(t)!) : t}`,
-          )
+          .map((t, fi) => `_${fi}: ${assemblyScriptValueType(t)}`)
           .join(", ");
         const ctorBody = elemTypes
           .map((_, fi) => `o._${fi} = _${fi};`)
@@ -399,33 +395,19 @@ export async function prepareAssemblyScript(
 
         for (let fi = 0; fi < elemTypes.length; fi++) {
           const t = elemTypes[fi];
-          const asType = BOOLEAN_TYPES.has(t)
-            ? "bool"
-            : parseTupleElementTypeList(t)
-              ? tupleClassName(parseTupleElementTypeList(t)!)
-              : t;
+          const asType = assemblyScriptValueType(t);
           compileSource += `export function __fs_get_${clsName}_${fi}(o: ${clsName}): ${asType} { return o._${fi}; }\n`;
         }
       }
 
       for (const cls of classes.values()) {
         for (const field of cls.fields) {
-          const tupleElems = parseTupleElementTypeList(field.type);
-          const asFieldType = BOOLEAN_TYPES.has(field.type)
-            ? "bool"
-            : tupleElems
-              ? tupleClassName(tupleElems)
-              : field.type;
+          const asFieldType = assemblyScriptValueType(field.type);
           compileSource += `export function __fs_get_${cls.name}_${field.name}(obj: ${cls.name}): ${asFieldType} { return obj.${field.name}; }\n`;
         }
         const ctorParams = cls.fields
           .map((f) => {
-            const tupleElems = parseTupleElementTypeList(f.type);
-            const asType = BOOLEAN_TYPES.has(f.type)
-              ? "bool"
-              : tupleElems
-                ? tupleClassName(tupleElems)
-                : f.type;
+            const asType = assemblyScriptValueType(f.type);
             return `${f.name}: ${asType}`;
           })
           .join(", ");
@@ -457,11 +439,7 @@ export async function prepareAssemblyScript(
 
       for (const elem of arrayElemTypes) {
         const tupleElems = parseTupleElementTypeList(elem);
-        const asElem = BOOLEAN_TYPES.has(elem)
-          ? "bool"
-          : tupleElems
-            ? tupleClassName(tupleElems)
-            : elem;
+        const asElem = assemblyScriptValueType(elem);
         const safeElem =
           elem === "boolean"
             ? "bool"
@@ -788,38 +766,34 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
           ? tupleClassName(tupleElems)
           : elem;
     const tsElem = toTsType(elem);
-    const elemReadExpr = BOOLEAN_TYPES.has(elem)
-      ? "Boolean(raw)"
-      : elem === "string"
-        ? `${prefix}ReadString(exports, raw)`
-        : classes.has(elem)
-          ? `${prefix}Read_${elem}(exports, raw)`
-          : tupleElems
-            ? `${prefix}Read_${tupleClassName(tupleElems)}(exports, raw)`
-            : elem === "i64"
-              ? "BigInt.asIntN(64, raw)"
-              : elem === "u64"
-                ? "BigInt.asUintN(64, raw)"
-                : elem === "u32"
-                  ? "(raw >>> 0)"
-                  : "raw";
+    const elemReadExpr = (() => {
+      if (BOOLEAN_TYPES.has(elem)) return "Boolean(raw)";
+      if (elem === "string") return `${prefix}ReadString(exports, raw)`;
+      if (classes.has(elem)) return `${prefix}Read_${elem}(exports, raw)`;
+      if (tupleElems)
+        return `${prefix}Read_${tupleClassName(tupleElems)}(exports, raw)`;
+      if (elem === "i64") return "BigInt.asIntN(64, raw)";
+      if (elem === "u64") return "BigInt.asUintN(64, raw)";
+      if (elem === "u32") return "(raw >>> 0)";
+      return "raw";
+    })();
 
-    const itemAllocExpr = BOOLEAN_TYPES.has(elem)
-      ? ""
-      : elem === "string"
-        ? `const __v = ${prefix}AllocString(exports, item);`
-        : classes.has(elem)
-          ? `const __v = ${prefix}Alloc_${elem}(exports, item);`
-          : tupleElems
-            ? `const __v = ${prefix}Alloc_${tupleClassName(tupleElems)}(exports, item);`
-            : "";
-    const itemVal = BOOLEAN_TYPES.has(elem)
-      ? "item ? 1 : 0"
-      : elem === "string" || classes.has(elem) || tupleElems
-        ? "__v"
-        : elem === "u32"
-          ? "(item >>> 0)"
-          : "item";
+    const itemAllocExpr = (() => {
+      if (BOOLEAN_TYPES.has(elem)) return "";
+      if (elem === "string")
+        return `const __v = ${prefix}AllocString(exports, item);`;
+      if (classes.has(elem))
+        return `const __v = ${prefix}Alloc_${elem}(exports, item);`;
+      if (tupleElems)
+        return `const __v = ${prefix}Alloc_${tupleClassName(tupleElems)}(exports, item);`;
+      return "";
+    })();
+    const itemVal = (() => {
+      if (BOOLEAN_TYPES.has(elem)) return "item ? 1 : 0";
+      if (elem === "string" || classes.has(elem) || tupleElems) return "__v";
+      if (elem === "u32") return "(item >>> 0)";
+      return "item";
+    })();
 
     lines.push(
       `function ${prefix}Read_Array_${safeElem}(exports: Record<string, unknown>, ptr: number): ${tsElem}[] {`,
@@ -971,18 +945,22 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         .join(" ");
       return `${head} ${checks}`;
     }
-    const invalid =
-      type === "i64"
-        ? `typeof ${valExpr} !== "bigint" || ${valExpr} < -9223372036854775808n || ${valExpr} > 9223372036854775807n`
-        : type === "u64"
-          ? `typeof ${valExpr} !== "bigint" || ${valExpr} < 0n || ${valExpr} > 18446744073709551615n`
-          : type === "i32"
-            ? `!Number.isInteger(${valExpr}) || ${valExpr} < -2147483648 || ${valExpr} > 2147483647`
-            : type === "u32"
-              ? `!Number.isInteger(${valExpr}) || ${valExpr} < 0 || ${valExpr} > 4294967295`
-              : type === "f32"
-                ? `!Number.isFinite(${valExpr}) || Math.abs(${valExpr}) > 3.4028234663852886e38`
-                : `!Number.isFinite(${valExpr})`;
+    const invalid = (() => {
+      switch (type) {
+        case "i64":
+          return `typeof ${valExpr} !== "bigint" || ${valExpr} < -9223372036854775808n || ${valExpr} > 9223372036854775807n`;
+        case "u64":
+          return `typeof ${valExpr} !== "bigint" || ${valExpr} < 0n || ${valExpr} > 18446744073709551615n`;
+        case "i32":
+          return `!Number.isInteger(${valExpr}) || ${valExpr} < -2147483648 || ${valExpr} > 2147483647`;
+        case "u32":
+          return `!Number.isInteger(${valExpr}) || ${valExpr} < 0 || ${valExpr} > 4294967295`;
+        case "f32":
+          return `!Number.isFinite(${valExpr}) || Math.abs(${valExpr}) > 3.4028234663852886e38`;
+        default:
+          return `!Number.isFinite(${valExpr})`;
+      }
+    })();
     return `if (${invalid}) return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(type)}, value: ${valExpr} });`;
   };
 
@@ -1026,20 +1004,15 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
       decl.code.includes("Array") ||
       decl.code.includes("new ") ||
       decl.code.includes("v128");
-    const wasmFnType =
+    const wasmResultType =
       fn.result === "void"
-        ? "(...args: (number | bigint)[]) => void"
-        : isBufferResult ||
-            isStringResult ||
-            isClassResult ||
-            isArrayResult ||
-            isTupleResult
-          ? "(...args: (number | bigint)[]) => number"
-          : isBooleanResult
-            ? "(...args: (number | bigint)[]) => number"
-            : BIGINT_SCALAR_TYPES.has(fn.result)
-              ? "(...args: (number | bigint)[]) => bigint"
-              : `(...args: (number | bigint)[]) => number`;
+        ? "void"
+        : !isHandleResult &&
+            !isBooleanResult &&
+            BIGINT_SCALAR_TYPES.has(fn.result)
+          ? "bigint"
+          : "number";
+    const wasmFnType = `(...args: (number | bigint)[]) => ${wasmResultType}`;
 
     const errorType = `{ readonly _tag: "WasmInputError"; readonly function: string; readonly parameter: string; readonly expected: string; readonly value: unknown } | { readonly _tag: "WasmTrapError"; readonly function: string; readonly cause: unknown } | { readonly _tag: "WasmInitializationError"; readonly function: string; readonly cause: unknown }`;
 
@@ -1053,38 +1026,31 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
     let effectTryBody: string;
     let rawBody: string;
 
-    const readExpr =
-      fn.result === "void"
-        ? ""
-        : isBooleanResult
-          ? `Boolean(__res)`
-          : isBufferResult
-            ? `${prefix}Read(exports, __res, ${toJsTypedArray(fn.result)})`
-            : isStringResult
-              ? `${prefix}ReadString(exports, __res)`
-              : isClassResult
-                ? `${prefix}Read_${fn.result}(exports, __res)`
-                : isTupleResult
-                  ? `${prefix}Read_${tupleClassName(parseTupleElementTypeList(fn.result)!)}(exports, __res)`
-                  : isArrayResult
-                    ? (() => {
-                        const elem = parseArrayElementType(fn.result)!;
-                        const tupleElems = parseTupleElementTypeList(elem);
-                        const safeElem =
-                          elem === "boolean"
-                            ? "bool"
-                            : tupleElems
-                              ? tupleClassName(tupleElems)
-                              : elem;
-                        return `${prefix}Read_Array_${safeElem}(exports, __res)`;
-                      })()
-                    : fn.result === "u32"
-                      ? `((__res) >>> 0)`
-                      : fn.result === "u64"
-                        ? `BigInt.asUintN(64, __res as bigint)`
-                        : fn.result === "i64"
-                          ? `BigInt.asIntN(64, __res as bigint)`
-                          : `__res`;
+    const readExpr = (() => {
+      if (fn.result === "void") return "";
+      if (isBooleanResult) return "Boolean(__res)";
+      if (isBufferResult)
+        return `${prefix}Read(exports, __res, ${toJsTypedArray(fn.result)})`;
+      if (isStringResult) return `${prefix}ReadString(exports, __res)`;
+      if (isClassResult) return `${prefix}Read_${fn.result}(exports, __res)`;
+      if (isTupleResult)
+        return `${prefix}Read_${tupleClassName(parseTupleElementTypeList(fn.result)!)}(exports, __res)`;
+      if (isArrayResult) {
+        const elem = parseArrayElementType(fn.result)!;
+        const tupleElems = parseTupleElementTypeList(elem);
+        const safeElem =
+          elem === "boolean"
+            ? "bool"
+            : tupleElems
+              ? tupleClassName(tupleElems)
+              : elem;
+        return `${prefix}Read_Array_${safeElem}(exports, __res)`;
+      }
+      if (fn.result === "u32") return "((__res) >>> 0)";
+      if (fn.result === "u64") return "BigInt.asUintN(64, __res as bigint)";
+      if (fn.result === "i64") return "BigInt.asIntN(64, __res as bigint)";
+      return "__res";
+    })();
 
     if (!hasBuffers) {
       const passed = fn.params
@@ -1094,30 +1060,18 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         .join(", ");
       const call = `(${prefix}Get()[${JSON.stringify(fn.name)}] as ${wasmFnType})(${passed})`;
       const effectCall = `(exports[${JSON.stringify(fn.name)}] as ${wasmFnType})(${passed})`;
-      const raw =
-        fn.result === "void"
-          ? `${call};`
-          : isBooleanResult
-            ? `Boolean(${call})`
-            : fn.result === "u32"
-              ? `(${call} as number >>> 0)`
-              : fn.result === "u64"
-                ? `BigInt.asUintN(64, ${call} as bigint)`
-                : fn.result === "i64"
-                  ? `BigInt.asIntN(64, ${call} as bigint)`
-                  : call;
-      const effectRaw =
-        fn.result === "void"
-          ? `${effectCall};`
-          : isBooleanResult
-            ? `Boolean(${effectCall})`
-            : fn.result === "u32"
-              ? `(${effectCall} as number >>> 0)`
-              : fn.result === "u64"
-                ? `BigInt.asUintN(64, ${effectCall} as bigint)`
-                : fn.result === "i64"
-                  ? `BigInt.asIntN(64, ${effectCall} as bigint)`
-                  : effectCall;
+      const convertCallResult = (callExpr: string): string => {
+        if (fn.result === "void") return `${callExpr};`;
+        if (isBooleanResult) return `Boolean(${callExpr})`;
+        if (fn.result === "u32") return `(${callExpr} as number >>> 0)`;
+        if (fn.result === "u64")
+          return `BigInt.asUintN(64, ${callExpr} as bigint)`;
+        if (fn.result === "i64")
+          return `BigInt.asIntN(64, ${callExpr} as bigint)`;
+        return callExpr;
+      };
+      const raw = convertCallResult(call);
+      const effectRaw = convertCallResult(effectCall);
       syncBody = fn.result === "void" ? raw : `return ${raw};`;
       effectTryBody = fn.result === "void" ? effectRaw : `return ${effectRaw};`;
       rawBody = syncBody;

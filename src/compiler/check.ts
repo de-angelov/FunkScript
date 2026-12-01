@@ -1975,56 +1975,36 @@ export const typeCheckVirtualFiles = (
                 return false;
               };
 
+              let succeedCallee: AstInspectNode | null = null;
+              let succeedValue: AstInspectNode | null = null;
               if (node.kind === "CallExpression") {
-                const callee = astChild(node, "callee");
-                const calleeMember = getMemberNames(callee);
-                const isSucceed =
-                  (calleeMember?.object === "Effect" &&
-                    calleeMember.property === "succeed") ||
-                  (callee?.kind === "Identifier" &&
-                    astName(callee) === "succeed");
-                const args = astChildren(node, "args");
-                if (isSucceed && args.length > 0) {
-                  const arg = args[0];
-                  if (
-                    (arg.kind === "CallExpression" &&
-                      !isPureDataConstructor(arg)) ||
-                    arg.kind === "NewExpression"
-                  ) {
-                    addAstDiag(
-                      arg.span || node.span,
-                      "EAGER_SUCCEED",
-                      "`Effect.succeed` evaluates its argument eagerly at construction time. If the expression contains function calls or side effects, use `Effect.sync(() => ...)` for deferred evaluation.",
-                      "warning",
-                      "Passing a function call or constructor to Effect.succeed executes it immediately upon effect construction, not when the effect runs.",
-                      "Use `Effect.sync(() => ...)` or `Effect.try(...)` to defer evaluation until the effect is executed.",
-                    );
-                  }
-                }
+                succeedCallee = astChild(node, "callee");
+                succeedValue = astChildren(node, "args")[0] ?? null;
               } else if (node.kind === "PipelineExpression") {
-                const r = astChild(node, "right");
-                const rMember = getMemberNames(r);
-                const isSucceed =
-                  (rMember?.object === "Effect" &&
-                    rMember.property === "succeed") ||
-                  (r?.kind === "Identifier" && astName(r) === "succeed");
-                if (isSucceed) {
-                  const left = astChild(node, "left");
-                  if (
-                    (left?.kind === "CallExpression" &&
-                      !isPureDataConstructor(left)) ||
-                    left?.kind === "NewExpression"
-                  ) {
-                    addAstDiag(
-                      left.span || node.span,
-                      "EAGER_SUCCEED",
-                      "`Effect.succeed` evaluates its argument eagerly at construction time. If the expression contains function calls or side effects, use `Effect.sync(() => ...)` for deferred evaluation.",
-                      "warning",
-                      "Passing a function call or constructor to Effect.succeed executes it immediately upon effect construction, not when the effect runs.",
-                      "Use `Effect.sync(() => ...)` or `Effect.try(...)` to defer evaluation until the effect is executed.",
-                    );
-                  }
-                }
+                succeedCallee = astChild(node, "right");
+                succeedValue = astChild(node, "left");
+              }
+              const succeedMember = getMemberNames(succeedCallee);
+              const isSucceed =
+                (succeedMember?.object === "Effect" &&
+                  succeedMember.property === "succeed") ||
+                (succeedCallee?.kind === "Identifier" &&
+                  astName(succeedCallee) === "succeed");
+              if (
+                isSucceed &&
+                succeedValue &&
+                ((succeedValue.kind === "CallExpression" &&
+                  !isPureDataConstructor(succeedValue)) ||
+                  succeedValue.kind === "NewExpression")
+              ) {
+                addAstDiag(
+                  succeedValue.span || node.span,
+                  "EAGER_SUCCEED",
+                  "`Effect.succeed` evaluates its argument eagerly at construction time. If the expression contains function calls or side effects, use `Effect.sync(() => ...)` for deferred evaluation.",
+                  "warning",
+                  "Passing a function call or constructor to Effect.succeed executes it immediately upon effect construction, not when the effect runs.",
+                  "Use `Effect.sync(() => ...)` or `Effect.try(...)` to defer evaluation until the effect is executed.",
+                );
               }
 
               if (

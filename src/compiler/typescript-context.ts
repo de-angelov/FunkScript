@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { isFileNotFoundError } from "../errors.js";
+import { funSourceToTypeScriptFile } from "./modules/source-files.js";
 
 // Declaration files are immutable for the lifetime of a process in the common
 // case. Share parsed ASTs between compilation contexts, while checking file
@@ -174,13 +175,11 @@ export class TypeScriptCompilationContext {
   }
 
   setFilename(filename: string, reuseProgram = false): void {
-    const nextFile = filename.endsWith(".funx")
-      ? filename.slice(0, -5) + ".tsx"
-      : filename.endsWith(".fun")
-        ? filename.slice(0, -4) + ".ts"
-        : filename.endsWith(".ts") || filename.endsWith(".tsx")
-          ? filename
-          : filename + ".ts";
+    const nextFile =
+      funSourceToTypeScriptFile(filename) ??
+      (filename.endsWith(".ts") || filename.endsWith(".tsx")
+        ? filename
+        : `${filename}.ts`);
     if (this.virtualFile && this.virtualFile !== nextFile && !reuseProgram)
       this.program = undefined;
     // Directory tooling can opt into using the old Program as an incremental

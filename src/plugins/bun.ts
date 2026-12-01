@@ -12,27 +12,16 @@ import { TypeScriptCompilationContext } from "../compiler/typescript-context.js"
 import { isFileNotFoundError } from "../errors.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
+import {
+  matchesAnyPattern,
+  isServerBoundaryEnabled,
+  createServerBoundary,
+  type ServerBoundaryOptions,
+} from "./server-boundary.js";
 
 export { TypeView, type TypeViewOptions };
 
-export interface ServerBoundaryOptions {
-  /**
-   * Whether to enforce compile-time separation of server modules in client builds.
-   * Defaults to false (opt-in).
-   */
-  enabled?: boolean;
-  /**
-   * Matchers for server-only modules that must not be bundled into client builds.
-   * Defaults to [/\.server(\.|$)/].
-   */
-  serverPatterns?: (string | RegExp)[];
-  /**
-   * Matchers for permitted boundary/bridge modules (e.g. route modules in full-stack
-   * frameworks) where a framework compiler plugin tree-shakes server code from client outputs.
-   * Defaults to [].
-   */
-  allowedImporters?: (string | RegExp)[];
-}
+export type { ServerBoundaryOptions } from "./server-boundary.js";
 
 export interface BunPluginOptions {
   /** Reject raw TypeScript escapes in compiled FunkScript modules. */
@@ -139,19 +128,6 @@ export interface BunPlugin {
   setup(build: BunPluginBuilder): void | Promise<void>;
 }
 
-function matchesPattern(value: string, pattern: string | RegExp): boolean {
-  return typeof pattern === "string"
-    ? value.includes(pattern)
-    : pattern.test(value);
-}
-
-function matchesAnyPattern(
-  value: string,
-  patterns: (string | RegExp)[],
-): boolean {
-  return patterns.some((p) => matchesPattern(value, p));
-}
-
 /**
  * Bun runtime loader plugin for FunkScript and FunX (.fun, .funx) compilation.
  * Compiles FunkScript in-memory directly to TypeScript for Bun's JavaScriptCore runtime,
@@ -190,43 +166,15 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
         await ensureTypeView();
       }
 
-      const boundaryOption = options.serverBoundary;
-      const boundaryEnabled =
-        typeof boundaryOption === "boolean"
-          ? boundaryOption
-          : boundaryOption
-            ? boundaryOption.enabled !== false
-            : false;
-
-      if (boundaryEnabled || resolveJsToFun) {
-        const serverPatterns = (typeof boundaryOption === "object" &&
-          boundaryOption?.serverPatterns) || [/\.server(\.|$)/];
-        const allowedImporters =
-          (typeof boundaryOption === "object" &&
-            boundaryOption?.allowedImporters) ||
-          [];
-
+      const violatesServerBoundary = createServerBoundary(
+        options.serverBoundary,
+      );
+      if (isServerBoundaryEnabled(options.serverBoundary) || resolveJsToFun) {
         build.onResolve({ filter: /.*/ }, (args) => {
-          if (
-            boundaryEnabled &&
-            args.importer &&
-            matchesAnyPattern(args.path, serverPatterns)
-          ) {
-            const isServerImporter = matchesAnyPattern(
-              args.importer,
-              serverPatterns,
+          if (violatesServerBoundary(args.path, args.importer)) {
+            throw new Error(
+              `[bun-plugin-funscript] Server module '${args.path}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptBunPlugin().`,
             );
-            if (!isServerImporter) {
-              const isAllowedImporter = matchesAnyPattern(
-                args.importer,
-                allowedImporters,
-              );
-              if (!isAllowedImporter) {
-                throw new Error(
-                  `[bun-plugin-funscript] Server module '${args.path}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptBunPlugin().`,
-                );
-              }
-            }
           }
 
           if (resolveJsToFun) {

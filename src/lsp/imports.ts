@@ -93,23 +93,57 @@ function formatImportSpecifier(spec: ImportSpecifier): string {
   return `${typePrefix}${binding}`;
 }
 
+type ImportAnalysis = { tokens: Token[]; program: Program };
+
+function analyzeImports(
+  source: string,
+  uri: string,
+): ImportAnalysis | undefined {
+  if (!source.trim()) return undefined;
+  try {
+    const tokens = new Lexer(source, uri).tokenize();
+    const program = new Parser(tokens, uri, source).parse();
+    return { tokens, program };
+  } catch (error) {
+    if (!isExpectedSyntaxError(error)) throw error;
+    return undefined;
+  }
+}
+
+/** Compute both import actions from a single request-scoped parse. */
+export function findImportCodeActions(
+  source: string,
+  uri: string,
+  range: Range,
+): CodeAction[] {
+  const analysis = analyzeImports(source, uri);
+  if (!analysis) return [];
+  const actions: CodeAction[] = [];
+  for (const find of [autoImportActions, removeUnusedImportActions]) {
+    try {
+      actions.push(...find(source, uri, range, analysis));
+    } catch (error) {
+      if (!isExpectedSyntaxError(error)) throw error;
+    }
+  }
+  return actions;
+}
+
 export function findAutoImportCodeActions(
   source: string,
   uri: string,
   range: Range,
 ): CodeAction[] {
-  if (!source || !source.trim()) return [];
+  const analysis = analyzeImports(source, uri);
+  return analysis ? autoImportActions(source, uri, range, analysis) : [];
+}
 
-  let tokens: Token[];
-  let program: Program;
-  try {
-    tokens = new Lexer(source, uri).tokenize();
-    program = new Parser(tokens, uri, source).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return [];
-  }
-
+function autoImportActions(
+  source: string,
+  uri: string,
+  range: Range,
+  { tokens, program }: ImportAnalysis,
+): CodeAction[] {
   // Find identifier token under cursor/range
   const targetToken = tokens.find((t) => {
     if (
@@ -265,18 +299,18 @@ export function findRemoveUnusedImportsCodeActions(
   uri: string,
   range: Range,
 ): CodeAction[] {
-  if (!source || !source.trim()) return [];
+  const analysis = analyzeImports(source, uri);
+  return analysis
+    ? removeUnusedImportActions(source, uri, range, analysis)
+    : [];
+}
 
-  let tokens: Token[];
-  let program: Program;
-  try {
-    tokens = new Lexer(source, uri).tokenize();
-    program = new Parser(tokens, uri, source).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return [];
-  }
-
+function removeUnusedImportActions(
+  source: string,
+  uri: string,
+  range: Range,
+  { tokens, program }: ImportAnalysis,
+): CodeAction[] {
   const importDecls: ImportDeclaration[] = [];
   for (const entry of program.body) {
     if (entry.kind === "ImportDeclaration") {

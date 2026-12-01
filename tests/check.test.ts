@@ -728,14 +728,18 @@ import { Effect } from "effect"
 
 compute = () => 42
 export task = Effect.succeed(compute())
+export piped = compute() |> Effect.succeed
 export literal = Effect.succeed(42)
 `.trim(),
           "task.fun",
         ),
       );
 
-      const eager = result.diagnostics.find((d) => d.code === "EAGER_SUCCEED");
-      expect(eager).toBeDefined();
+      const warnings = result.diagnostics.filter(
+        (d) => d.code === "EAGER_SUCCEED",
+      );
+      expect(warnings).toHaveLength(2);
+      const eager = warnings[0];
       expect(eager?.diagnosticCode).toBe("FS_EAGER_SUCCEED");
       expect(eager?.category).toBe("warning");
       expect(eager?.message).toContain("Effect.succeed");

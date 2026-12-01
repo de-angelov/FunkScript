@@ -1,14 +1,15 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type {
-  DocumentSymbol,
-  Location,
-  LocationLink,
-  PrepareRenameResult,
-  SymbolInformation,
-  TextDocumentItem,
-  TextEdit,
-  WorkspaceEdit,
+import {
+  SymbolKind,
+  type DocumentSymbol,
+  type Location,
+  type LocationLink,
+  type PrepareRenameResult,
+  type SymbolInformation,
+  type TextDocumentItem,
+  type TextEdit,
+  type WorkspaceEdit,
 } from "vscode-languageserver/node";
 import type { Program } from "../ast/types.js";
 import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
@@ -484,14 +485,10 @@ export function documentSymbols(source: string, uri: string): DocumentSymbol[] {
     const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
     if (!("id" in decl) || !("name" in decl.id)) continue;
     const id = decl.id;
-    const kind =
-      decl.kind === "SchemaDeclaration"
-        ? 5
-        : decl.kind === "ServiceDeclaration"
-          ? 11
-          : decl.kind === "ErrorDeclaration"
-            ? 5
-            : 12;
+    let kind: DocumentSymbol["kind"] = SymbolKind.Function;
+    if (decl.kind === "SchemaDeclaration" || decl.kind === "ErrorDeclaration")
+      kind = SymbolKind.Class;
+    else if (decl.kind === "ServiceDeclaration") kind = SymbolKind.Interface;
     symbols.push({
       name: id.name,
       kind,
