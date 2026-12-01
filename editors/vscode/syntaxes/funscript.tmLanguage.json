@@ -16,10 +16,7 @@
       "include": "#generic-types"
     },
     {
-      "include": "#jsx-element"
-    },
-    {
-      "include": "#jsx"
+      "include": "#jsx-top-level"
     },
     {
       "include": "#keywords"
@@ -44,6 +41,15 @@
     }
   ],
   "repository": {
+    "jsx-top-level": {
+      "patterns": [
+        {
+          "begin": "(?<![\\w)\\]][ \\t]*)(?=<(?:[a-zA-Z]|/|>))",
+          "end": "(?<=>)",
+          "patterns": [{ "include": "#jsx-element" }, { "include": "#jsx" }]
+        }
+      ]
+    },
     "jsx-element": {
       "patterns": [
         {

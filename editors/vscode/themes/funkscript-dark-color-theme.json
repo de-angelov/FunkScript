@@ -1,0 +1,25 @@
+{
+  "name": "FunkScript Dark",
+  "type": "dark",
+  "colors": {},
+  "tokenColors": [
+    { "scope": "comment", "settings": { "foreground": "#6A9955" } },
+    { "scope": "string", "settings": { "foreground": "#CE9178" } },
+    { "scope": "constant.numeric", "settings": { "foreground": "#B5CEA8" } },
+    { "scope": "keyword", "settings": { "foreground": "#C586C0" } },
+    {
+      "scope": "entity.name.function, support.function",
+      "settings": { "foreground": "#DCDCAA" }
+    },
+    {
+      "scope": "entity.name.type, support.type",
+      "settings": { "foreground": "#4EC9B0" }
+    },
+    { "scope": "variable", "settings": { "foreground": "#9CDCFE" } },
+    { "scope": "invalid", "settings": { "foreground": "#F44747" } },
+    {
+      "scope": ["source.fun keyword.operator", "source.funx keyword.operator"],
+      "settings": { "foreground": "#B0B0B0" }
+    }
+  ]
+}

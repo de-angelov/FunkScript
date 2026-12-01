@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as cp from "node:child_process";
 import * as path from "node:path";
+import { existsSync } from "node:fs";
 import {
   LanguageClient,
   type LanguageClientOptions,
@@ -13,6 +14,36 @@ let client: LanguageClient | undefined;
 let statusBarItem: vscode.StatusBarItem | undefined;
 let outputChannel: vscode.LogOutputChannel | undefined;
 let traceOutputChannel: vscode.LogOutputChannel | undefined;
+let fileWatcher: vscode.FileSystemWatcher | undefined;
+let restartQueue: Promise<void> = Promise.resolve();
+let shuttingDown = false;
+
+function releaseWatcher(): void {
+  fileWatcher?.dispose();
+  fileWatcher = undefined;
+}
+
+function trackedClientOptions(): LanguageClientOptions {
+  releaseWatcher();
+  const options = buildClientOptions(outputChannel, traceOutputChannel);
+  fileWatcher = options.synchronize?.fileEvents as vscode.FileSystemWatcher;
+  return options;
+}
+
+function documentWorkingDirectory(doc: vscode.TextDocument): string {
+  let directory = path.dirname(doc.fileName);
+  for (;;) {
+    if (existsSync(path.join(directory, "funscript.config.fun")))
+      return directory;
+    const parent = path.dirname(directory);
+    if (parent === directory) break;
+    directory = parent;
+  }
+  return (
+    vscode.workspace.getWorkspaceFolder(doc.uri)?.uri?.fsPath ??
+    path.dirname(doc.fileName)
+  );
+}
 
 export enum ServerStatus {
   Starting = "starting",
@@ -109,10 +140,11 @@ export function buildClientOptions(
 
 export async function checkCliAvailability(
   serverPath: string,
+  cwd?: string,
 ): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     try {
-      const proc = cp.spawn(serverPath, ["version"], { stdio: "ignore" });
+      const proc = cp.spawn(serverPath, ["version"], { stdio: "ignore", cwd });
       proc.on("error", () => resolve(false));
       proc.on("exit", (code) => resolve(code === 0));
     } catch {
@@ -173,7 +205,14 @@ function handleOpenSettings(selection: string | undefined): void {
   }
 }
 
-export async function restartServer(): Promise<void> {
+export function restartServer(): Promise<void> {
+  if (shuttingDown) return Promise.resolve();
+  const pending = restartQueue.then(performRestart);
+  restartQueue = pending.catch(() => {});
+  return pending;
+}
+
+async function performRestart(): Promise<void> {
   const config = vscode.workspace.getConfiguration("funscript");
   const serverPath = config.get<string>("serverPath") || "funkscript";
 
@@ -211,9 +250,10 @@ export async function restartServer(): Promise<void> {
     }
     client = undefined;
   }
+  releaseWatcher();
 
   const serverOptions = buildServerOptions(serverPath);
-  const clientOptions = buildClientOptions(outputChannel, traceOutputChannel);
+  const clientOptions = trackedClientOptions();
 
   client = new LanguageClient(
     "funscriptLsp",
@@ -221,8 +261,10 @@ export async function restartServer(): Promise<void> {
     serverOptions,
     clientOptions,
   );
+  const activeClient = client;
 
-  client.onDidChangeState((e) => {
+  activeClient.onDidChangeState((e) => {
+    if (client !== activeClient) return;
     if (e.newState === State.Running) {
       if (client) syncOpenInteropDocuments(client);
       updateStatusBar(ServerStatus.Ready);
@@ -233,16 +275,17 @@ export async function restartServer(): Promise<void> {
 
   const traceSetting = config.get<string>("trace.server") || "off";
   try {
-    await client.setTrace(Trace.fromString(traceSetting));
+    await activeClient.setTrace(Trace.fromString(traceSetting));
   } catch {
     // ignore trace configuration errors
   }
 
   try {
-    await client.start();
-    syncOpenInteropDocuments(client);
+    await activeClient.start();
+    if (client !== activeClient) return;
+    syncOpenInteropDocuments(activeClient);
     updateStatusBar(ServerStatus.Ready);
-    showServerDetails(serverPath, client);
+    showServerDetails(serverPath, activeClient);
     vscode.window.showInformationMessage(
       "FunkScript Language Server restarted successfully.",
     );
@@ -275,14 +318,16 @@ export async function checkCurrentFile(): Promise<void> {
     return;
   }
 
-  if (editor.document.isDirty) {
-    await editor.document.save();
-  }
+  if (editor.document.isDirty && !(await editor.document.save())) return;
 
-  const config = vscode.workspace.getConfiguration("funscript");
+  const config = vscode.workspace.getConfiguration(
+    "funscript",
+    editor.document.uri,
+  );
   const serverPath = config.get<string>("serverPath") || "funkscript";
 
-  const available = await checkCliAvailability(serverPath);
+  const cwd = documentWorkingDirectory(editor.document);
+  const available = await checkCliAvailability(serverPath, cwd);
   if (!available) {
     void vscode.window
       .showErrorMessage(
@@ -294,20 +339,25 @@ export async function checkCurrentFile(): Promise<void> {
   }
 
   const filePath = editor.document.fileName;
-  cp.execFile(serverPath, ["check", filePath], (error, stdout, stderr) => {
-    if (error) {
-      const output = `${stdout || ""}\n${stderr || ""}`.trim();
-      outputChannel?.appendLine(`[Check Failed] ${filePath}\n${output}`);
-      outputChannel?.show(true);
-      vscode.window.showErrorMessage(
-        `FunkScript check found errors in ${path.basename(filePath)}. See FunkScript output channel for details.`,
-      );
-    } else {
-      vscode.window.showInformationMessage(
-        `✓ ${path.basename(filePath)} checked successfully (0 errors).`,
-      );
-    }
-  });
+  cp.execFile(
+    serverPath,
+    ["check", filePath],
+    { cwd },
+    (error, stdout, stderr) => {
+      if (error) {
+        const output = `${stdout || ""}\n${stderr || ""}`.trim();
+        outputChannel?.appendLine(`[Check Failed] ${filePath}\n${output}`);
+        outputChannel?.show(true);
+        vscode.window.showErrorMessage(
+          `FunkScript check found errors in ${path.basename(filePath)}. See FunkScript output channel for details.`,
+        );
+      } else {
+        vscode.window.showInformationMessage(
+          `✓ ${path.basename(filePath)} checked successfully (0 errors).`,
+        );
+      }
+    },
+  );
 }
 
 export async function formatCurrentFile(): Promise<void> {
@@ -352,14 +402,16 @@ export async function openGeneratedTypeScript(): Promise<void> {
     return;
   }
 
-  if (editor.document.isDirty) {
-    await editor.document.save();
-  }
+  if (editor.document.isDirty && !(await editor.document.save())) return;
 
-  const config = vscode.workspace.getConfiguration("funscript");
+  const config = vscode.workspace.getConfiguration(
+    "funscript",
+    editor.document.uri,
+  );
   const serverPath = config.get<string>("serverPath") || "funkscript";
 
-  const available = await checkCliAvailability(serverPath);
+  const cwd = documentWorkingDirectory(editor.document);
+  const available = await checkCliAvailability(serverPath, cwd);
   if (!available) {
     void vscode.window
       .showErrorMessage(
@@ -371,29 +423,35 @@ export async function openGeneratedTypeScript(): Promise<void> {
   }
 
   const filePath = editor.document.fileName;
-  cp.execFile(serverPath, ["emit", filePath], async (error, stdout, stderr) => {
-    if (error) {
-      const output = `${stdout || ""}\n${stderr || ""}`.trim();
-      outputChannel?.appendLine(`[Emit Failed] ${filePath}\n${output}`);
-      outputChannel?.show(true);
-      vscode.window.showErrorMessage(
-        `Failed to generate TypeScript for ${path.basename(filePath)}. See FunkScript output channel.`,
-      );
-      return;
-    }
+  cp.execFile(
+    serverPath,
+    ["emit", filePath],
+    { cwd },
+    async (error, stdout, stderr) => {
+      if (error) {
+        const output = `${stdout || ""}\n${stderr || ""}`.trim();
+        outputChannel?.appendLine(`[Emit Failed] ${filePath}\n${output}`);
+        outputChannel?.show(true);
+        vscode.window.showErrorMessage(
+          `Failed to generate TypeScript for ${path.basename(filePath)}. See FunkScript output channel.`,
+        );
+        return;
+      }
 
-    const isFunx = filePath.endsWith(".funx");
-    const doc = await vscode.workspace.openTextDocument({
-      language: isFunx ? "typescriptreact" : "typescript",
-      content: stdout,
-    });
-    await vscode.window.showTextDocument(doc, {
-      viewColumn: vscode.ViewColumn.Beside,
-    });
-  });
+      const isFunx = filePath.endsWith(".funx");
+      const doc = await vscode.workspace.openTextDocument({
+        language: isFunx ? "typescriptreact" : "typescript",
+        content: stdout,
+      });
+      await vscode.window.showTextDocument(doc, {
+        viewColumn: vscode.ViewColumn.Beside,
+      });
+    },
+  );
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  shuttingDown = false;
   outputChannel = vscode.window.createOutputChannel("FunkScript", {
     log: true,
   });
@@ -468,7 +526,7 @@ export function activate(context: vscode.ExtensionContext): void {
   updateStatusBar(ServerStatus.Starting);
 
   const serverOptions = buildServerOptions(serverPath);
-  const clientOptions = buildClientOptions(outputChannel, traceOutputChannel);
+  const clientOptions = trackedClientOptions();
 
   client = new LanguageClient(
     "funscriptLsp",
@@ -476,8 +534,10 @@ export function activate(context: vscode.ExtensionContext): void {
     serverOptions,
     clientOptions,
   );
+  const activeClient = client;
 
-  client.onDidChangeState((e) => {
+  activeClient.onDidChangeState((e) => {
+    if (client !== activeClient) return;
     if (e.newState === State.Running) {
       if (client) syncOpenInteropDocuments(client);
       updateStatusBar(ServerStatus.Ready);
@@ -488,18 +548,20 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const traceSetting = config.get<string>("trace.server") || "off";
   try {
-    void client.setTrace(Trace.fromString(traceSetting));
+    void activeClient.setTrace(Trace.fromString(traceSetting));
   } catch {
     // ignore trace configuration errors
   }
 
-  client.start().then(
+  activeClient.start().then(
     () => {
+      if (client !== activeClient) return;
       if (client) syncOpenInteropDocuments(client);
       updateStatusBar(ServerStatus.Ready);
       if (client) showServerDetails(serverPath, client);
     },
     (error: unknown) => {
+      if (client !== activeClient) return;
       const msg = error instanceof Error ? error.message : String(error);
       updateStatusBar(ServerStatus.Error, "Language server failed to start");
       outputChannel?.appendLine(
@@ -515,11 +577,14 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 }
 
-export function deactivate(): Thenable<void> | undefined {
-  if (!client) {
-    return undefined;
-  }
-  const stopPromise = client.stop();
+export async function deactivate(): Promise<void> {
+  shuttingDown = true;
+  await restartQueue;
+  const current = client;
   client = undefined;
-  return stopPromise;
+  try {
+    await current?.stop();
+  } finally {
+    releaseWatcher();
+  }
 }

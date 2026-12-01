@@ -12,6 +12,87 @@ function hoverName(source: string, name: string): string {
 }
 
 describe("data schema and contract hover", () => {
+  it("shows a union schema instead of any", () => {
+    const source = `export error ValidationError(message: String)
+export error UsernameTaken(message: String)
+export error InvalidCredentials(message: String)
+export error DatabaseError(message: String)
+export error CryptoError(message: String)
+export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | DatabaseError | CryptoError`;
+    const hover = hoverName(source, "AppError");
+    expect(hover).toContain("ValidationError");
+    expect(hover).toContain("UsernameTaken");
+    expect(hover).toContain("CryptoError");
+    expect(hover).not.toMatch(/\bany\b/);
+  });
+
+  it("preserves generic parameters and multiline schema declarations", () => {
+    expect(hoverName("schema Choice<A> = A | String", "Choice")).toContain(
+      "schema Choice<A> = A | String",
+    );
+    expect(
+      hoverName('schema Color =\n  | "red"\n  | "blue"', "Color"),
+    ).toContain('schema Color =\n  | "red"\n  | "blue"');
+  });
+
+  it("shows alias and tagged-union schema declarations", () => {
+    expect(hoverName("schema UserId = String", "UserId")).toContain(
+      "schema UserId = String",
+    );
+    const source =
+      "schema Animal =\n  | Cat(name: String)\n  | Dog(name: String)";
+    expect(hoverName(source, "Animal")).toContain(source);
+  });
+
+  it("resolves local schema type references without reporting any", () => {
+    const source = "schema UserId = String\nread = (id: UserId) => id";
+    const hover = findHover(source, "file:///project/model.fun", {
+      line: 1,
+      character: source.split("\n")[1].indexOf("UserId"),
+    });
+    const text =
+      (hover?.contents as { value?: string } | undefined)?.value ?? "";
+    expect(text).toContain("string");
+    expect(text).not.toMatch(/\bany\b/);
+  });
+
+  it("resolves union and record schema references", () => {
+    for (const [declaration, name, annotation] of [
+      ["schema E = String | Number", "E", "E"],
+      ["schema Person = { name: String }", "Person", "Person"],
+    ]) {
+      const source = `${declaration}\nread = (value: ${annotation}) => value`;
+      const hover = findHover(source, "file:///project/model.fun", {
+        line: 1,
+        character: source.split("\n")[1].indexOf(annotation),
+      });
+      const text =
+        (hover?.contents as { value?: string } | undefined)?.value ?? "";
+      expect(text, name).not.toMatch(/\bany\b/);
+      expect(text, name).toContain(name);
+      if (name === "E") expect(text).toContain("String | Number");
+    }
+  });
+
+  it("does not mistake a shadowing generic type parameter for a schema", () => {
+    const source =
+      "schema Item = String\nidentity = <Item>(value: Item) => value";
+    const line = source.split("\n")[1];
+    const hover = findHover(source, "file:///project/model.fun", {
+      line: 1,
+      character: line.lastIndexOf("Item"),
+    });
+    expect(JSON.stringify(hover)).not.toContain("schema Item = String");
+  });
+
+  it("shows the generic schema declaration for a generic reference", () => {
+    const source = "schema Maybe<A> = A | String\nfoo: Maybe<Number> = 42";
+    const hover = findHover(source, "file:///project/model.fun", {
+      line: 1,
+      character: source.split("\n")[1].indexOf("Maybe"),
+    });
+    expect(JSON.stringify(hover)).toContain("schema Maybe<A> = A | String");
+  });
   it("explains how to instantiate a generic data schema", () => {
     const hover = hoverName(
       "export schema Page<A> = { items: Array<A>, next: Option<String> }",

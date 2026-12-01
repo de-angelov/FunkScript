@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { format } from "../src/formatter/index.js";
 import {
   loadProjectConfig,
@@ -59,12 +60,12 @@ describe("formatter project settings", () => {
   });
 
   it("applies project settings in the editor ahead of the client tab size", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "fun-format-lsp-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "fun format lsp-"));
     writeFileSync(
       path.join(dir, "funscript.config.fun"),
       "export config = { format: { indentSize: 4, lineWidth: 40 } }",
     );
-    const uri = `file://${dir}/a.fun`;
+    const uri = pathToFileURL(path.join(dir, "a.fun")).href;
     const server = new FunScriptLspServer();
     server.onDidOpenHandler({
       textDocument: {
@@ -79,5 +80,27 @@ describe("formatter project settings", () => {
       options: { tabSize: 2, insertSpaces: true },
     });
     expect(edits?.[0].newText).toContain('\n    "aaaaaaaaaaaa",');
+  });
+
+  it("formats untitled documents without resolving a filesystem path", () => {
+    const uri = "untitled:Untitled-1.fun";
+    const server = new FunScriptLspServer();
+    try {
+      server.onDidOpenHandler({
+        textDocument: {
+          uri,
+          languageId: "funscript",
+          version: 1,
+          text: "value=1\n",
+        },
+      });
+      const edits = server.onFormattingHandler({
+        textDocument: { uri },
+        options: { tabSize: 2, insertSpaces: true },
+      });
+      expect(edits?.[0].newText).toBe("value = 1\n");
+    } finally {
+      server.onShutdownHandler();
+    }
   });
 });

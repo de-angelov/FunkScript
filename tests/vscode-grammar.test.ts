@@ -9,6 +9,19 @@ const extension = resolve(import.meta.dirname, "../editors/vscode");
 const require = createRequire(import.meta.url);
 
 describe("VS Code TextMate grammars", () => {
+  it("does not autoclose or bracket-match the comparison operator", async () => {
+    const config = JSON.parse(
+      await readFile(resolve(extension, "language-configuration.json"), "utf8"),
+    );
+    expect(
+      config.autoClosingPairs.some(
+        (pair: { open: string }) => pair.open === "<",
+      ),
+    ).toBe(false);
+    expect(config.brackets.some((pair: string[]) => pair[0] === "<")).toBe(
+      false,
+    );
+  });
   it("loads the registered .fun and .funx scopes and highlights code", async () => {
     const manifest = JSON.parse(
       await readFile(resolve(extension, "package.json"), "utf8"),
@@ -93,6 +106,31 @@ describe("VS Code TextMate grammars", () => {
               token.scopes.some((s) => s.startsWith("keyword.operator.")),
           ),
         ).toBe(true);
+      }
+      for (const line of [
+        "result = x <y + 2",
+        "result = x   <y + 2",
+        "result = x <User + 2",
+      ]) {
+        const comparison = grammar!.tokenizeLine(line, textmate.INITIAL);
+        const less = comparison.tokens.find(
+          (token) => line.slice(token.startIndex, token.endIndex) === "<",
+        );
+        expect(less?.scopes, line).toContain(
+          "keyword.operator.comparison.funscript",
+        );
+        const following = "export next = 3";
+        const nextTokens = grammar!.tokenizeLine(
+          following,
+          comparison.ruleStack,
+        ).tokens;
+        expect(
+          nextTokens.find(
+            (token) =>
+              following.slice(token.startIndex, token.endIndex) === "export",
+          )?.scopes,
+          line,
+        ).toContain("keyword.control.funscript");
       }
       const template = "`Hello, ${name}!`";
       const templateTokens = grammar!.tokenizeLine(

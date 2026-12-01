@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import * as os from "node:os";
 import { spawn } from "node:child_process";
 import { StreamMessageReader, StreamMessageWriter } from "../src/lsp/index.js";
 
@@ -25,6 +26,7 @@ const mockOutputChannel = {
 const registeredCommands = new Map<string, Function>();
 const workspaceEvents = new Map<string, Function>();
 const openDocuments: any[] = [];
+const createdClients: any[] = [];
 
 vi.mock("vscode", () => {
   return {
@@ -110,6 +112,7 @@ vi.mock("vscode-languageclient/node", () => {
       this.name = name;
       this.serverOptions = serverOptions;
       this.clientOptions = clientOptions;
+      createdClients.push(this);
     }
 
     start() {
@@ -605,6 +608,167 @@ describe("VS Code Extension Package (TASK-018)", () => {
 
   describe("VS Code Product Experience (TASK-058)", () => {
     const snippetsPath = path.join(extensionDir, "snippets/funscript.json");
+
+    it("does not run check or emit when saving fails", async () => {
+      const vscode = await import("vscode");
+      const { checkCurrentFile, openGeneratedTypeScript } =
+        await import("../editors/vscode/src/extension.js");
+      const save = vi.fn().mockResolvedValue(false);
+      const window = vscode.window as any;
+      const previous = window.activeTextEditor;
+      const getConfig = vi.mocked(vscode.workspace.getConfiguration);
+      getConfig.mockClear();
+      window.activeTextEditor = {
+        document: {
+          languageId: "funscript",
+          fileName: "/project/app.fun",
+          isUntitled: false,
+          isDirty: true,
+          save,
+        },
+      };
+      try {
+        await checkCurrentFile();
+        await openGeneratedTypeScript();
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(getConfig).not.toHaveBeenCalled();
+      } finally {
+        window.activeTextEditor = previous;
+      }
+    });
+
+    it("runs check and emit in the nearest project directory with a relative CLI path", async () => {
+      const vscode = await import("vscode");
+      const { checkCurrentFile, openGeneratedTypeScript } =
+        await import("../editors/vscode/src/extension.js");
+      const directory = await fs.mkdtemp(
+        path.join(os.tmpdir(), "funkscript-extension-"),
+      );
+      const project = path.join(directory, "nested-project");
+      await fs.mkdir(path.join(project, "src"), { recursive: true });
+      await fs.writeFile(
+        path.join(project, "funscript.config.fun"),
+        "export config = {}",
+      );
+      const executable = path.join(project, "fake-cli");
+      const marker = path.join(directory, "calls.txt");
+      await fs.writeFile(
+        executable,
+        `#!/usr/bin/env node\nconst fs = require('node:fs');\nif (process.argv[2] !== 'version') fs.appendFileSync(${JSON.stringify(marker)}, process.argv[2] + ':' + process.cwd() + '\\n');\n`,
+      );
+      await fs.chmod(executable, 0o755);
+      const window = vscode.window as any;
+      const previous = window.activeTextEditor;
+      const getConfig = vi.mocked(vscode.workspace.getConfiguration);
+      const getFolder = vi.mocked(vscode.workspace.getWorkspaceFolder);
+      const uri = {
+        scheme: "file",
+        fsPath: path.join(project, "src", "app.fun"),
+        toString: () => "file:///app.fun",
+      };
+      window.activeTextEditor = {
+        document: {
+          uri,
+          languageId: "funscript",
+          fileName: uri.fsPath,
+          isUntitled: false,
+          isDirty: false,
+        },
+      };
+      getConfig.mockReturnValue({ get: () => "./fake-cli" } as any);
+      getFolder.mockReturnValue({ uri: { fsPath: directory } } as any);
+      try {
+        await checkCurrentFile();
+        await openGeneratedTypeScript();
+        await vi.waitFor(async () => {
+          const calls = await fs.readFile(marker, "utf8");
+          expect(calls).toContain(`check:${project}`);
+          expect(calls).toContain(`emit:${project}`);
+        });
+      } finally {
+        window.activeTextEditor = previous;
+        getConfig.mockReset().mockImplementation(
+          () =>
+            ({
+              get: (_key: string, value?: any) => value ?? "funscript",
+            }) as any,
+        );
+        getFolder.mockReset().mockReturnValue({} as any);
+        await fs.rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it("serializes concurrent restarts and disposes each previous watcher", async () => {
+      const vscode = await import("vscode");
+      const { activate, restartServer, deactivate } =
+        await import("../editors/vscode/src/extension.js");
+      const config = vi.mocked(vscode.workspace.getConfiguration);
+      config.mockReturnValue({
+        get: (key: string) =>
+          key === "serverPath" ? path.resolve("dist/cli/index.js") : "off",
+      } as any);
+      const watcherFactory = vi.mocked(
+        vscode.workspace.createFileSystemWatcher,
+      );
+      watcherFactory.mockClear();
+      createdClients.length = 0;
+      try {
+        activate({ subscriptions: [] } as any);
+        await Promise.all([restartServer(), restartServer()]);
+        expect(createdClients).toHaveLength(3);
+        expect(createdClients[0].stopped).toBe(true);
+        expect(createdClients[1].stopped).toBe(true);
+        expect(createdClients[2].stopped).toBe(false);
+        expect(
+          watcherFactory.mock.results[0].value.dispose,
+        ).toHaveBeenCalledOnce();
+        expect(
+          watcherFactory.mock.results[1].value.dispose,
+        ).toHaveBeenCalledOnce();
+        await deactivate();
+        expect(
+          watcherFactory.mock.results[2].value.dispose,
+        ).toHaveBeenCalledOnce();
+      } finally {
+        await deactivate();
+        config.mockReset().mockImplementation(
+          () =>
+            ({
+              get: (_key: string, value?: any) => value ?? "funscript",
+            }) as any,
+        );
+      }
+    });
+
+    it("waits for a pending restart before deactivation", async () => {
+      const vscode = await import("vscode");
+      const { activate, restartServer, deactivate, getClient } =
+        await import("../editors/vscode/src/extension.js");
+      const config = vi.mocked(vscode.workspace.getConfiguration);
+      config.mockReturnValue({
+        get: (key: string) =>
+          key === "serverPath" ? path.resolve("dist/cli/index.js") : "off",
+      } as any);
+      createdClients.length = 0;
+      try {
+        activate({ subscriptions: [] } as any);
+        const restarting = restartServer();
+        const stopping = deactivate();
+        const lateRestart = restartServer();
+        await Promise.all([restarting, stopping, lateRestart]);
+        expect(getClient()).toBeUndefined();
+        expect(createdClients).toHaveLength(2);
+        expect(createdClients.every((item) => item.stopped)).toBe(true);
+      } finally {
+        await deactivate();
+        config.mockReset().mockImplementation(
+          () =>
+            ({
+              get: (_key: string, value?: any) => value ?? "funscript",
+            }) as any,
+        );
+      }
+    });
 
     it("declares extension commands in package.json", async () => {
       const content = await fs.readFile(packageJsonPath, "utf-8");

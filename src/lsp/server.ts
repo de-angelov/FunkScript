@@ -72,6 +72,11 @@ import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
 import { complete } from "./completion.js";
 import { findHoverAsync } from "./hover.js";
+import { formatSelection } from "./range-format.js";
+import {
+  hasRelativeImportedName,
+  importedFunSchemaHover,
+} from "./schema-import-hover.js";
 import { findImportCodeActions } from "./imports.js";
 import { findInlayHints } from "./inlay-hints.js";
 import { findSignatureHelp } from "./signature-help.js";
@@ -267,7 +272,6 @@ export class FunScriptLspServer extends EventEmitter {
       capabilities: {
         textDocumentSync: TextDocumentSyncKind.Full,
         documentFormattingProvider: true,
-        documentRangeFormattingProvider: true,
         definitionProvider: true,
         documentSymbolProvider: true,
         workspaceSymbolProvider: true,
@@ -376,7 +380,7 @@ export class FunScriptLspServer extends EventEmitter {
         params.options.tabSize > 0
           ? params.options.tabSize
           : undefined;
-      const filename = uri ? new URL(uri).pathname : undefined;
+      const filename = uri.startsWith("file:") ? fileURLToPath(uri) : undefined;
       const projectFormat = filename
         ? loadFormatConfigForFile(filename)
         : undefined;
@@ -611,26 +615,25 @@ export class FunScriptLspServer extends EventEmitter {
     const doc = uri ? this.documents.get(uri) : undefined;
     if (!doc) return null;
 
-    // The formatter currently operates on complete syntax trees. Only accept a
-    // range that covers the full document; partial edits could alter unrelated code.
     const lines = doc.text.split("\n");
     const lastLine = lines.length - 1;
     const end = params.range?.end;
     const start = params.range?.start;
-    if (
-      !start ||
-      !end ||
-      start.line !== 0 ||
-      start.character !== 0 ||
-      end.line < lastLine ||
-      (end.line === lastLine && end.character < lines[lastLine].length)
-    ) {
-      return null;
-    }
-    return this.onFormattingHandler({
+    if (!start || !end) return null;
+    const formatting = this.onFormattingHandler({
       textDocument: params.textDocument,
       options: params.options,
     });
+    if (!formatting) return null;
+    if (!formatting.length) return [];
+    if (
+      start.line === 0 &&
+      start.character === 0 &&
+      (end.line > lastLine ||
+        (end.line === lastLine && end.character >= lines[lastLine].length))
+    )
+      return formatting;
+    return formatSelection(doc.text, formatting[0].newText, uri, params.range);
   }
 
   public onDefinitionHandler(
@@ -650,7 +653,7 @@ export class FunScriptLspServer extends EventEmitter {
       doc.text,
       uri,
       params.position,
-      this.workspaceSnapshot()?.fun ?? this.getDocuments(),
+      this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
       clientSupportsLink,
     );
   }
@@ -662,6 +665,35 @@ export class FunScriptLspServer extends EventEmitter {
       return null;
     }
 
+    const line = doc.text.split("\n")[params.position.line] ?? "";
+    const before = line.slice(0, params.position.character);
+    const after = line.slice(params.position.character);
+    const word =
+      (before.match(/[A-Za-z0-9_]*$/)?.[0] ?? "") +
+      (after.match(/^[A-Za-z0-9_]*/)?.[0] ?? "");
+    if (
+      /^[A-Z]/.test(word) &&
+      /\bimport\b/.test(doc.text) &&
+      hasRelativeImportedName(doc.text, uri, word)
+    ) {
+      let imported = await importedFunSchemaHover(
+        doc.text,
+        uri,
+        params.position,
+        this.getDocuments(),
+      );
+      if (!imported) {
+        const snapshot = this.workspaceSnapshot(true);
+        if (snapshot)
+          imported = await importedFunSchemaHover(
+            doc.text,
+            uri,
+            params.position,
+            snapshot.fun,
+          );
+      }
+      if (imported) return imported;
+    }
     return findHoverAsync(doc.text, uri, params.position);
   }
 
@@ -710,7 +742,10 @@ export class FunScriptLspServer extends EventEmitter {
   public onWorkspaceSymbolHandler(
     params: WorkspaceSymbolParams,
   ): SymbolInformation[] {
-    return workspaceSymbols(this.getDocuments(), params?.query ?? "");
+    return workspaceSymbols(
+      this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
+      params?.query ?? "",
+    );
   }
 
   public onReferencesHandler(params: ReferenceParams): Location[] {
@@ -721,7 +756,7 @@ export class FunScriptLspServer extends EventEmitter {
           doc.text,
           uri,
           params.position,
-          this.workspaceSnapshot()?.fun ?? this.getDocuments(),
+          this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
           params.context.includeDeclaration,
         )
       : [];
@@ -977,11 +1012,12 @@ export class FunScriptLspServer extends EventEmitter {
     });
   }
 
-  private workspaceSnapshot() {
+  private workspaceSnapshot(allowIncomplete = false) {
     return workspaceSnapshot(
       this.workspaceRoots,
       this.documents.values(),
       this.interopDocuments.values(),
+      { allowIncomplete },
     );
   }
 

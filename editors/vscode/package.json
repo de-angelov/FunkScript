@@ -29,6 +29,13 @@
     "onCommand:funscript.openGeneratedTs"
   ],
   "contributes": {
+    "themes": [
+      {
+        "label": "FunkScript Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/funkscript-dark-color-theme.json"
+      }
+    ],
     "languages": [
       {
         "id": "funscript",
@@ -125,6 +132,7 @@
     ],
     "configurationDefaults": {
       "[funscript]": {
+        "editor.inlayHints.enabled": "off",
         "editor.formatOnSave": true,
         "editor.defaultFormatter": "de-angelov.funkscript-vscode",
         "editor.codeActionsOnSave": {
@@ -132,6 +140,7 @@
         }
       },
       "[funscriptx]": {
+        "editor.inlayHints.enabled": "off",
         "editor.formatOnSave": true,
         "editor.defaultFormatter": "de-angelov.funkscript-vscode",
         "editor.codeActionsOnSave": {

@@ -384,7 +384,6 @@ describe("FunkScript LSP Server", () => {
         capabilities: {
           textDocumentSync: TextDocumentSyncKind.Full,
           documentFormattingProvider: true,
-          documentRangeFormattingProvider: true,
           definitionProvider: true,
           documentSymbolProvider: true,
           workspaceSymbolProvider: true,
@@ -1201,7 +1200,7 @@ export schema Config = {
       expect(response.result).toBeNull();
     });
 
-    it("matches CLI formatting for .funx documents and declines partial ranges", async () => {
+    it("matches CLI formatting for .funx documents and accepts unchanged partial ranges", async () => {
       const server = new FunScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
@@ -1244,7 +1243,7 @@ export schema Config = {
           end: { line: 0, character: 4 },
         },
       } as any);
-      expect(partial).toBeNull();
+      expect(partial).toEqual([]);
     });
 
     it("returns empty array for empty documents", async () => {

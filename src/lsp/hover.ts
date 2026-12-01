@@ -20,7 +20,7 @@ import {
   type Token,
 } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
-import { spanToRange } from "./definition.js";
+import { findDefinition, spanToRange } from "./definition.js";
 import { getHoverDocumentation } from "./docs.js";
 import { FunScriptError } from "../errors.js";
 
@@ -60,6 +60,30 @@ function symbolHoverFromResult(
   companion?: string,
 ): Hover | null {
   try {
+    const schemaDeclaration = result.ast.body.flatMap((entry) => {
+      const decl =
+        entry.kind === "ExportDeclaration" ? entry.declaration : entry;
+      return decl.kind === "SchemaDeclaration" &&
+        decl.body.kind !== "RecordSchema" &&
+        decl.body.kind !== "ImportedTsSchema" &&
+        decl.id.span.start.offset === token.span.start.offset
+        ? [decl]
+        : [];
+    });
+    if (schemaDeclaration.length === 1) {
+      const decl = schemaDeclaration[0];
+      const signature = source.slice(
+        decl.id.span.start.offset,
+        decl.body.span.end.offset,
+      );
+      return {
+        contents: {
+          kind: MarkupKind.Markdown,
+          value: `\`\`\`fun\nschema ${signature}\n\`\`\``,
+        },
+        range: spanToRange(token.span),
+      };
+    }
     const schema = result.ast.body.flatMap((entry) => {
       const decl =
         entry.kind === "ExportDeclaration" ? entry.declaration : entry;
@@ -162,8 +186,58 @@ function symbolHoverFromResult(
       symbol = candidates[0].symbol;
       node = candidates[0].node;
     }
+    const valueType = checked.checker.getTypeOfSymbolAtLocation(symbol, node);
+    const resolvedType =
+      valueType.flags & ts.TypeFlags.Any &&
+      symbol.flags & ts.SymbolFlags.TypeAlias
+        ? checked.checker.getDeclaredTypeOfSymbol(symbol)
+        : valueType;
+    if (
+      resolvedType.flags & ts.TypeFlags.Any ||
+      checked.checker.typeToString(resolvedType, node) === token.value ||
+      checked.checker
+        .typeToString(resolvedType, node)
+        .startsWith(`${token.value}<`)
+    ) {
+      const location = findDefinition(
+        source,
+        "file:///hover.fun",
+        {
+          line: token.span.start.line - 1,
+          character: token.span.start.column - 1,
+        },
+        true,
+      );
+      const target = Array.isArray(location)
+        ? location[0]?.targetSelectionRange.start
+        : undefined;
+      const declaration = result.ast.body.flatMap((entry) => {
+        const decl =
+          entry.kind === "ExportDeclaration" ? entry.declaration : entry;
+        return decl.kind === "SchemaDeclaration" &&
+          target &&
+          decl.id.span.start.line - 1 === target.line &&
+          decl.id.span.start.column - 1 === target.character
+          ? [decl]
+          : [];
+      });
+      if (declaration.length === 1) {
+        const decl = declaration[0];
+        const signature = source.slice(
+          decl.id.span.start.offset,
+          decl.body.span.end.offset,
+        );
+        return {
+          contents: {
+            kind: MarkupKind.Markdown,
+            value: `\`\`\`fun\nschema ${signature}\n\`\`\``,
+          },
+          range: spanToRange(token.span),
+        };
+      }
+    }
     const type = checked.checker.typeToString(
-      checked.checker.getTypeOfSymbolAtLocation(symbol, node),
+      resolvedType,
       node,
       ts.TypeFormatFlags.NoTruncation,
     );

@@ -1,5 +1,6 @@
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   SymbolKind,
   type DocumentSymbol,
@@ -26,6 +27,16 @@ import {
 type Doc = Pick<TextDocumentItem, "uri" | "text">;
 type AnalyzedDocument = ParsedDocument;
 
+/** Treat symlink aliases of a file as one document when resolving symbols. */
+function documentKey(uri: string): string {
+  if (!uri.startsWith("file:")) return uri;
+  try {
+    return realpathSync(fileURLToPath(uri));
+  } catch {
+    return uri;
+  }
+}
+
 function parse(source: string, uri: string): Program | null {
   try {
     return new Parser(new Lexer(source, uri).tokenize(), uri, source).parse();
@@ -48,7 +59,7 @@ class NavigationAnalysis {
     private readonly cache = new ParsedDocumentCache(),
   ) {
     this.documents = [
-      ...docs.filter((doc) => doc.uri !== uri),
+      ...docs.filter((doc) => documentKey(doc.uri) !== documentKey(uri)),
       { uri, text: source },
     ];
   }
@@ -98,6 +109,8 @@ class NavigationAnalysis {
       if (!candidate.uri.startsWith("file:")) continue;
       try {
         available.set(fileURLToPath(candidate.uri), candidate);
+        const canonical = documentKey(candidate.uri);
+        available.set(canonical, candidate);
       } catch (error) {
         if (!isExpectedUriError(error)) throw error;
       }
@@ -105,10 +118,16 @@ class NavigationAnalysis {
     const funTarget = resolveFunModule(
       fileURLToPath(doc.uri),
       modulePath,
-      (file) => available.has(file),
+      (file) =>
+        available.has(file) ||
+        available.has(documentKey(pathToFileURL(file).href)),
       { directories: true },
     );
-    if (funTarget) return available.get(funTarget);
+    if (funTarget)
+      return (
+        available.get(funTarget) ??
+        available.get(documentKey(pathToFileURL(funTarget).href))
+      );
     if (/\.funx?$/.test(modulePath)) return undefined;
     const stem = base.endsWith(".js") ? base.slice(0, -3) : base;
     const candidates = new Set([
@@ -425,7 +444,10 @@ export function rename(
   const current = { uri, text: source };
   const key = analysis.renameIdentity(current, selected);
   if (!key) return null;
-  const allDocs = [...docs.filter((doc) => doc.uri !== uri), current];
+  const allDocs = [
+    ...docs.filter((doc) => documentKey(doc.uri) !== documentKey(uri)),
+    current,
+  ];
   const locations: Location[] = [];
   for (const doc of allDocs) {
     const analyzed = analysis.document(doc);
