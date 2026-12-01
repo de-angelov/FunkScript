@@ -166,7 +166,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-          registry-url: https://registry.npmjs.org
+      # Do not set registry-url: setup-node writes a token placeholder that can
+      # interfere with npm's automatic OIDC authentication.
       - run: npm install -g npm@latest
       - uses: actions/download-artifact@v4
         with:

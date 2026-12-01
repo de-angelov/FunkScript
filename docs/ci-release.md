@@ -21,7 +21,9 @@ Before using the workflow:
 1. Configure npm trusted publishing for `funkscript` with repository owner
    `de-angelov`, repository `FunkScript`, workflow `release.yml`, and environment
    `npm-release`. The npm publish job needs the `id-token: write` permission;
-   the workflow does not use an npm token.
+   the workflow does not use an npm token. Enable direct publishing for the
+   trusted publisher. The npm job leaves `registry-url` unset so setup-node does
+   not add an authentication-token placeholder.
 2. In the Visual Studio Marketplace publisher's **Trusted Publishing** settings,
    authorize owner `de-angelov`, repository `FunkScript`, workflow `release.yml`,
    and leave environment empty. The old `vscode-publish.yml` policy does not
