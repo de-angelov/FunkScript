@@ -42,10 +42,11 @@ and publishes the selected artifacts using OIDC. The
 verified artifacts remain available from the workflow run for 30 days.
 
 Publishing to two registries is not atomic. If one succeeds and the other fails,
-run the workflow again with `increment: resume`, the full SHA of its generated
-`Release npm ... and VS Code ...` commit, and `publish_target` set to the failed
-publisher. Resume rebuilds and verifies the artifacts from that exact commit
-without incrementing either version. Do not retry a package that was already
+run the workflow again with `increment: resume` and `publish_target` set to
+the failed publisher. By default, resume selects the latest `Release npm ...
+and VS Code ...` commit on main. To resume an older release, supply its full
+commit SHA in `resume_sha`. Resume rebuilds and verifies the artifacts from that
+release commit without incrementing either version. Do not retry a package that was already
 published: registry versions are immutable. A failure before the version commit
 can be retried as a new release. If `main` changes while a new release is being
 verified, the workflow stops before committing or publishing; run it again.

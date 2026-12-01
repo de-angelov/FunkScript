@@ -16,7 +16,7 @@ on:
         default: both
         required: true
       resume_sha:
-        description: Full release commit SHA (required only when resuming)
+        description: Optional full release commit SHA (resume defaults to the latest release)
         type: string
         required: false
 
@@ -39,8 +39,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.increment == 'resume' && inputs.resume_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
+      - name: Select release commit to resume
+        id: resume
+        if: inputs.increment == 'resume'
+        env:
+          REQUESTED_SHA: ${{ inputs.resume_sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          release_sha="$REQUESTED_SHA"
+          if [[ -z "$release_sha" ]]; then
+            release_sha="$(git log origin/main --first-parent --format=%H --grep='^Release npm .* and VS Code ' -1)"
+            [[ -n "$release_sha" ]] || { echo 'No release commit found on main; supply resume_sha explicitly.' >&2; exit 1; }
+          fi
+          [[ "$release_sha" =~ ^[a-f0-9]{40}$ ]] || { echo 'resume_sha must be the full release commit SHA.' >&2; exit 1; }
+          git merge-base --is-ancestor "$release_sha" origin/main || { echo 'Release commit is not on main.' >&2; exit 1; }
+          git checkout --detach "$release_sha"
+          echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
+          echo "Resuming release commit $release_sha"
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -54,14 +72,12 @@ jobs:
         env:
           INCREMENT: ${{ inputs.increment }}
           PUBLISH_TARGET: ${{ inputs.publish_target }}
-          RESUME_SHA: ${{ inputs.resume_sha }}
+          RESUME_SHA: ${{ steps.resume.outputs.sha }}
         run: |
           set -euo pipefail
           if [[ "$INCREMENT" == resume ]]; then
             [[ "$RESUME_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'resume_sha must be the full release commit SHA.' >&2; exit 1; }
             [[ "$(git rev-parse HEAD)" == "$RESUME_SHA" ]] || exit 1
-            git fetch origin main
-            git merge-base --is-ancestor "$RESUME_SHA" origin/main || { echo 'Release commit is not on main.' >&2; exit 1; }
             expected="Release npm $(node -p 'require("./package.json").version') and VS Code $(node -p 'require("./editors/vscode/package.json").version')"
             subject="$(git log -1 --pretty=%s)"
             case "$subject" in
