@@ -26,7 +26,14 @@ describe("compiler version health", () => {
           join(root, ".vscode/settings.json"),
           JSON.stringify({ "funscript.serverPath": join(bin, "funkscript") }),
         );
-        const checks = await inspectCompilerVersions(root, "2.0.0");
+        const checks = await inspectCompilerVersions(
+          root,
+          "2.0.0",
+          join(bin, "funkscript"),
+        );
+        expect(
+          checks.find((check) => check.name === "Project compiler")?.status,
+        ).toBe("pass");
         expect(
           checks.find((check) => check.name === "VS Code server setting"),
         ).toMatchObject({
@@ -84,6 +91,27 @@ describe("compiler version health", () => {
       expect(
         same.find((check) => check.name === "Project compiler")?.status,
       ).toBe("pass");
+      await writeFile(
+        join(other, "package.json"),
+        '{"name":"funkscript","version":"2.0.0"}',
+      );
+      const separate = await inspectCompilerVersions(
+        root,
+        "2.0.0",
+        join(other, "cli.js"),
+      );
+      expect(
+        separate.find((check) => check.name === "Project compiler"),
+      ).toMatchObject({
+        status: "warning",
+        message: expect.stringContaining("different installation"),
+      });
+      expect(
+        separate.find((check) => check.name === "VS Code server setting"),
+      ).toMatchObject({
+        status: "warning",
+        message: expect.stringContaining("different installation"),
+      });
       await writeFile(
         join(root, ".vscode/settings.json"),
         JSON.stringify({ "funscript.serverPath": join(other, "missing.js") }),
