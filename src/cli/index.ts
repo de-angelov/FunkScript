@@ -9,6 +9,13 @@ import {
 } from "../compiler/project-config.js";
 import { startLspServer } from "../lsp/index.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
+import {
+  COMMAND_PARSE_OPTIONS,
+  hasHelpFlag,
+  hasWatchFlag,
+  parseCommandArgs,
+  parseHelpTarget,
+} from "./args.js";
 import { buildCommand } from "./build.js";
 import { checkCommand } from "./check.js";
 import { cleanCommand } from "./clean.js";
@@ -23,6 +30,7 @@ import { initProject } from "./init.js";
 import { toErrorMessage } from "../errors.js";
 import { findFunFiles } from "./io.js";
 import { pipelineStyleCommand } from "./pipeline-style.js";
+import { applyProjectPolicyFlags } from "./policy.js";
 import { startRepl } from "./repl.js";
 import { runCommand } from "./run.js";
 import { testCommand } from "./test.js";
@@ -50,18 +58,16 @@ const replCommand = (_args: string[]) =>
 
 const initCommand = (args: string[]) =>
   Effect.gen(function* () {
-    const templateIndex = args.indexOf("--template");
-    const template = templateIndex !== -1 ? args[templateIndex + 1] : undefined;
-    const isForce = args.includes("--force");
-    const targetDir =
-      args.find(
-        (arg, i) =>
-          !arg.startsWith("-") &&
-          (templateIndex === -1 ||
-            (i !== templateIndex && i !== templateIndex + 1)),
-      ) ?? ".";
+    const { values, positionals } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS.init,
+    );
+    const targetDir = positionals[0] ?? ".";
 
-    yield* initProject(targetDir, { template, force: isForce });
+    yield* initProject(targetDir, {
+      template: values.template,
+      force: Boolean(values.force),
+    });
   });
 
 const helpCommand = Console.log(renderCliHelp(FUNSCRIPT_VERSION));
@@ -69,12 +75,12 @@ const helpCommand = Console.log(renderCliHelp(FUNSCRIPT_VERSION));
 const program = Effect.gen(function* () {
   const argv = process.argv.slice(2);
   const command = argv[0];
-  const commandArgs = argv.slice(1);
+  let commandArgs = argv.slice(1);
   if (command === "help") {
-    const helpTarget = commandArgs.find((arg) => !arg.startsWith("-"));
+    const helpTarget = parseHelpTarget(commandArgs);
     return yield* Console.log(renderCliHelp(FUNSCRIPT_VERSION, helpTarget));
   }
-  if (command && commandArgs.some((arg) => arg === "--help" || arg === "-h")) {
+  if (command && hasHelpFlag(commandArgs)) {
     return yield* Console.log(renderCliHelp(FUNSCRIPT_VERSION, command));
   }
   if (
@@ -95,25 +101,9 @@ const program = Effect.gen(function* () {
     });
     if (
       command !== "tsc" &&
-      !(command === "build" && commandArgs.includes("--watch"))
+      !(command === "build" && hasWatchFlag(commandArgs))
     ) {
-      if (projectPolicy.noTs === true && !commandArgs.includes("--no-ts"))
-        commandArgs.push("--no-ts");
-      if (
-        projectPolicy.noGlobalThis === true &&
-        !commandArgs.includes("--no-global-this")
-      )
-        commandArgs.push("--no-global-this");
-      if (
-        projectPolicy.barePipelines === true &&
-        !commandArgs.includes("--bare-pipelines")
-      )
-        commandArgs.push("--bare-pipelines");
-      if (
-        projectPolicy.noDeepDestructure === true &&
-        !commandArgs.includes("--no-deep-destructure")
-      )
-        commandArgs.push("--no-deep-destructure");
+      commandArgs = applyProjectPolicyFlags(commandArgs, projectPolicy);
     }
   }
 

@@ -3,37 +3,33 @@ import * as Effect from "effect/Effect";
 import * as fs from "node:fs/promises";
 import { generateDocs } from "../tooling/doc.js";
 import { toErrorMessage } from "../errors.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { findFunFiles } from "./io.js";
 
 export const docCommand = (args: string[]) =>
   Effect.gen(function* () {
-    let outDir = "docs/api";
-    let format: "html" | "markdown" | "json" = "html";
-    let open = false;
-    const targets: string[] = [];
-
-    for (let i = 0; i < args.length; i++) {
-      const arg = args[i];
-      if (arg === "--outDir" && args[i + 1]) {
-        outDir = args[++i];
-      } else if (arg === "--format" && args[i + 1]) {
-        const fmt = args[++i];
-        if (fmt === "html" || fmt === "markdown" || fmt === "json") {
-          format = fmt;
-        } else {
-          process.exitCode = 1;
-          return yield* Console.error(
-            `error: Unsupported format '${fmt}'. Expected 'html', 'markdown', or 'json'.`,
-          );
-        }
-      } else if (arg === "--json") {
-        format = "json";
-      } else if (arg === "--open") {
-        open = true;
-      } else if (!arg.startsWith("-")) {
-        targets.push(arg);
-      }
+    const { values, positionals } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS.doc,
+    );
+    const outDir = values.outDir ?? "docs/api";
+    const rawFormat = values.format;
+    if (
+      rawFormat !== undefined &&
+      rawFormat !== "html" &&
+      rawFormat !== "markdown" &&
+      rawFormat !== "json"
+    ) {
+      process.exitCode = 1;
+      return yield* Console.error(
+        `error: Unsupported format '${rawFormat}'. Expected 'html', 'markdown', or 'json'.`,
+      );
     }
+    const format: "html" | "markdown" | "json" = values.json
+      ? "json"
+      : (rawFormat ?? "html");
+    const open = Boolean(values.open);
+    const targets = [...positionals];
 
     if (targets.length === 0) {
       const hasSrc = yield* Effect.tryPromise({

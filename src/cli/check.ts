@@ -16,10 +16,11 @@ import {
 import { format } from "../formatter/index.js";
 import { auditIdiomaticFunScript } from "../tooling/idiomatic.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { checkNoTsPaths, findFunFiles } from "./io.js";
 import { collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
-import { hasNoTsPolicy } from "./policy.js";
+import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
 
 let projectPolicy: FunScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
@@ -35,18 +36,22 @@ export const checkCommand = (
 ) =>
   Effect.gen(function* () {
     projectPolicy = initialProjectPolicy;
-    const isIdiomatic = args.includes("--idiomatic");
-    const jsonOutput = args.includes("--json");
-    const sarifOutput = args.includes("--sarif");
-    const warningsAsErrors = args.includes("--warnings-as-errors");
-    const isFix = args.includes("--fix");
+    const { values, positionals: rawFileArgs } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS.check,
+    );
+    const isIdiomatic = Boolean(values.idiomatic);
+    const jsonOutput = Boolean(values.json);
+    const sarifOutput = Boolean(values.sarif);
+    const warningsAsErrors = Boolean(values["warnings-as-errors"]);
+    const isFix = Boolean(values.fix);
+    const policyFlags = policyFlagsFromValues(values);
     if (jsonOutput && sarifOutput) {
       process.exitCode = 1;
       return yield* Console.error(
         "Choose one diagnostic format: --json or --sarif.",
       );
     }
-    const rawFileArgs = args.filter((arg) => !arg.startsWith("--"));
 
     let filesToCheck: string[] = [];
     if (rawFileArgs.length === 0) {
@@ -59,10 +64,10 @@ export const checkCommand = (
       });
       const searchDir = hasSrc ? "src" : ".";
       if (
-        hasNoTsPolicy(projectPolicy, args) &&
+        hasNoTsPolicy(projectPolicy, policyFlags) &&
         !(yield* checkNoTsPathsProxy(
           [searchDir],
-          !(args.includes("--no-ts") || projectPolicy.noTs === true),
+          !(policyFlags.noTs || projectPolicy.noTs === true),
         ))
       )
         return;
@@ -80,10 +85,10 @@ export const checkCommand = (
       }
     } else {
       if (
-        hasNoTsPolicy(projectPolicy, args) &&
+        hasNoTsPolicy(projectPolicy, policyFlags) &&
         !(yield* checkNoTsPathsProxy(
           rawFileArgs,
-          !(args.includes("--no-ts") || projectPolicy.noTs === true),
+          !(policyFlags.noTs || projectPolicy.noTs === true),
         ))
       )
         return;
@@ -123,7 +128,7 @@ export const checkCommand = (
           let updated = original;
 
           if (
-            args.includes("--bare-pipelines") ||
+            policyFlags.barePipelines ||
             projectPolicy.barePipelines === true
           ) {
             const pipeRes = convertPipelineStyle(
@@ -199,7 +204,7 @@ export const checkCommand = (
     const allFiles = yield* collectCliFiles(filesToCheck);
     const result = yield* typeCheckFiles(
       allFiles,
-      commandCheckOptions(projectPolicy, args),
+      commandCheckOptions(projectPolicy, policyFlags),
     );
     const success =
       result.success &&

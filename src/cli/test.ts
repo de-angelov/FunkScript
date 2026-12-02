@@ -4,35 +4,24 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { FunScriptError, isFileNotFoundError } from "../errors.js";
+import { parseTestArgs } from "./args.js";
 import { findFunFiles } from "./io.js";
 
 export const testCommand = (args: string[]) =>
   Effect.gen(function* () {
-    const isWatch = args.includes("--watch");
-    const engineIndex = args.indexOf("--engine");
-    const engine = engineIndex !== -1 ? args[engineIndex + 1] : undefined;
-    if (engineIndex !== -1 && engine !== "vitest" && engine !== "bun") {
+    const { isWatch, engine, isFast, forwardArgs } = parseTestArgs(args);
+    if (engine !== undefined && engine !== "vitest" && engine !== "bun") {
       process.exitCode = 1;
       return yield* Console.error(
-        `Unsupported test engine '${engine ?? ""}'; supported engines: vitest, bun.`,
+        `Unsupported test engine '${engine}'; supported engines: vitest, bun.`,
       );
     }
-    const isFast = args.includes("--fast");
     const isBun =
       engine === "bun" ||
       isFast ||
       (!engine &&
         typeof process !== "undefined" &&
         Boolean(process.versions?.bun));
-
-    const forwardArgs = args.filter(
-      (arg, i) =>
-        arg !== "--watch" &&
-        arg !== "--engine" &&
-        arg !== "--fast" &&
-        arg !== "--no-check" &&
-        (engineIndex === -1 || i !== engineIndex + 1),
-    );
 
     if (isBun) {
       const explicitFunFiles = forwardArgs.filter((arg) =>

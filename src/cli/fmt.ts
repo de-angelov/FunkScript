@@ -6,24 +6,19 @@ import * as path from "node:path";
 import { loadFormatConfigForFile } from "../compiler/project-config.js";
 import { format } from "../formatter/index.js";
 import { toErrorMessage } from "../errors.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { findFormatFiles, readFile, readStdin, writeFile } from "./io.js";
 
 export const fmtCommand = (args: string[]) =>
   Effect.gen(function* () {
-    const isCheck = args.includes("--check");
-    const isDiff = args.includes("--diff");
-    const isStdin = args.includes("--stdin");
-    const stdinPathIndex = args.indexOf("--stdin-filepath");
-    const stdinFilepath =
-      stdinPathIndex >= 0 ? args[stdinPathIndex + 1] : undefined;
-    const fileArgs = args.filter(
-      (arg, index) =>
-        arg !== "--check" &&
-        arg !== "--diff" &&
-        arg !== "--stdin" &&
-        arg !== "--stdin-filepath" &&
-        !(stdinPathIndex >= 0 && index === stdinPathIndex + 1),
+    const { values, positionals: fileArgs } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS.fmt,
     );
+    const isCheck = Boolean(values.check);
+    const isDiff = Boolean(values.diff);
+    const isStdin = Boolean(values.stdin);
+    const stdinFilepath = values["stdin-filepath"];
 
     if (isStdin) {
       if (fileArgs.length) {

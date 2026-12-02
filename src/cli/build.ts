@@ -9,14 +9,15 @@ import { toErrorMessage } from "../errors.js";
 import { sourceOutputCollision } from "../compiler/modules/output-collisions.js";
 import { planBuildOutputs } from "../compiler/modules/output-plan.js";
 import type { FunScriptProjectConfig } from "../compiler/project-config.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { buildBunExecutable } from "./build-bun.js";
 import { watchBuild } from "./build-watch.js";
 import { checkNoTsPaths, findFunFiles, readFile, writeFile } from "./io.js";
 import { checkCliFiles, collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import {
-  cliPolicyFlags,
   hasNoTsPolicy,
+  policyFlagsFromValues,
   resolveCliPolicyOptions,
 } from "./policy.js";
 
@@ -34,24 +35,31 @@ export const buildCommand = (
 ) =>
   Effect.gen(function* () {
     projectPolicy = initialProjectPolicy;
-    const isSourcemap = args.includes("--sourcemap");
-    const isBin = args.includes("--bin");
-    const outIndex = args.indexOf("--out");
-    const outPath = outIndex !== -1 ? args[outIndex + 1] : undefined;
-    const outDirIndex = args.indexOf("--outDir");
-    const outDir = outDirIndex !== -1 ? args[outDirIndex + 1] : undefined;
-    const targetIndex = args.indexOf("--target");
-    const target = targetIndex !== -1 ? args[targetIndex + 1] : undefined;
-    const engineIndex = args.indexOf("--engine");
-    const rawEngine = engineIndex !== -1 ? args[engineIndex + 1] : undefined;
-    if (engineIndex !== -1 && rawEngine !== "esbuild" && rawEngine !== "bun") {
+    const { values, positionals: rawFileArgs } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS.build,
+    );
+    const isSourcemap = Boolean(values.sourcemap);
+    const isBin = Boolean(values.bin);
+    const outPath = values.out;
+    const outDir = values.outDir;
+    const target = values.target;
+    const rawEngine = values.engine;
+    if (
+      rawEngine !== undefined &&
+      rawEngine !== "esbuild" &&
+      rawEngine !== "bun"
+    ) {
       process.exitCode = 1;
       return yield* Console.error(
-        `Unsupported build engine '${rawEngine ?? ""}'; supported engines: esbuild, bun.`,
+        `Unsupported build engine '${rawEngine}'; supported engines: esbuild, bun.`,
       );
     }
-    const engine = rawEngine as "bun" | "esbuild" | undefined;
-    const isFast = args.includes("--fast");
+    const engine = rawEngine;
+    const isFast = Boolean(values.fast);
+    const isWatch = Boolean(values.watch);
+    const noCheck = Boolean(values["no-check"]);
+    const policyFlags = policyFlagsFromValues(values);
     if (target !== undefined && target !== "bun") {
       process.exitCode = 1;
       return yield* Console.error(
@@ -63,34 +71,10 @@ export const buildCommand = (
     // explicit single-file escape hatch for callers that need another layout.
     const buildOutDir = outDir ?? (outPath ? undefined : "dist");
 
-    const rawFileArgs = args.filter((arg, i) => {
-      if (
-        arg === "--sourcemap" ||
-        arg === "--no-check" ||
-        arg === "--no-ts" ||
-        arg === "--no-global-this" ||
-        arg === "--bare-pipelines" ||
-        arg === "--no-deep-destructure" ||
-        arg === "--bin" ||
-        arg === "--watch" ||
-        arg === "--fast"
-      )
-        return false;
-      if (arg === "--out" || (outIndex !== -1 && i === outIndex + 1))
-        return false;
-      if (arg === "--outDir" || (outDirIndex !== -1 && i === outDirIndex + 1))
-        return false;
-      if (arg === "--target" || (targetIndex !== -1 && i === targetIndex + 1))
-        return false;
-      if (arg === "--engine" || (engineIndex !== -1 && i === engineIndex + 1))
-        return false;
-      return true;
-    });
-
     let filesToBuild: string[] = [];
     let sourceRoots: string[] = [];
 
-    if (!args.includes("--watch")) {
+    if (!isWatch) {
       if (rawFileArgs.length === 0) {
         const hasSrc = yield* Effect.tryPromise({
           try: async () => {
@@ -102,10 +86,10 @@ export const buildCommand = (
         const searchDir = hasSrc ? "src" : ".";
         sourceRoots = [path.resolve(searchDir)];
         if (
-          hasNoTsPolicy(projectPolicy, args) &&
+          hasNoTsPolicy(projectPolicy, policyFlags) &&
           !(yield* checkNoTsPathsProxy(
             [searchDir],
-            !(args.includes("--no-ts") || projectPolicy.noTs === true),
+            !(policyFlags.noTs || projectPolicy.noTs === true),
           ))
         )
           return;
@@ -118,10 +102,10 @@ export const buildCommand = (
         });
       } else {
         if (
-          hasNoTsPolicy(projectPolicy, args) &&
+          hasNoTsPolicy(projectPolicy, policyFlags) &&
           !(yield* checkNoTsPathsProxy(
             rawFileArgs,
-            !(args.includes("--no-ts") || projectPolicy.noTs === true),
+            !(policyFlags.noTs || projectPolicy.noTs === true),
           ))
         )
           return;
@@ -158,14 +142,14 @@ export const buildCommand = (
       }
     }
 
-    if (args.includes("--watch")) {
+    if (isWatch) {
       if (bunTarget) {
         process.exitCode = 1;
         return yield* Console.error(
           "Watch mode does not support --target bun.",
         );
       }
-      if (isSourcemap || isBin || args.includes("--no-check")) {
+      if (isSourcemap || isBin || noCheck) {
         process.exitCode = 1;
         return yield* Console.error(
           "Watch mode does not yet support --sourcemap, --bin, or --no-check.",
@@ -185,17 +169,17 @@ export const buildCommand = (
                 targets: rawFileArgs,
                 out: outPath,
                 outDir: outDir ?? (outPath ? undefined : "dist"),
-                flags: cliPolicyFlags(args),
+                flags: policyFlags,
                 onOutput: (file, content) => ownedOutputs.set(file, content),
                 audit: async (targets, policy) => {
                   projectPolicy = policy;
                   const active = targets.filter((target) => existsSync(target));
-                  if (!active.length || !hasNoTsPolicy(policy, args))
+                  if (!active.length || !hasNoTsPolicy(policy, policyFlags))
                     return true;
                   const valid = await Effect.runPromise(
                     checkNoTsPathsProxy(
                       active,
-                      !(args.includes("--no-ts") || policy.noTs === true),
+                      !(policyFlags.noTs || policy.noTs === true),
                       ownedOutputs,
                       auditFailed,
                     ),
@@ -241,23 +225,22 @@ export const buildCommand = (
             `${path.basename(entryFile).replace(/\.funx?$/, "")}.js`,
         );
       if (
-        !args.includes("--no-check") &&
+        !noCheck &&
         !(yield* checkCliFiles(
           [entryFile],
-          commandCheckOptions(projectPolicy, args),
+          commandCheckOptions(projectPolicy, policyFlags),
         ))
       )
         return;
-      const bunFlags = cliPolicyFlags(args);
       yield* Effect.tryPromise({
         try: () =>
           buildBunExecutable(entryFile, targetOut, {
             sourcemap: isSourcemap,
-            noTs: bunFlags.noTs,
-            noGlobalThis: bunFlags.noGlobalThis,
-            barePipelines: bunFlags.barePipelines,
+            noTs: policyFlags.noTs,
+            noGlobalThis: policyFlags.noGlobalThis,
+            barePipelines: policyFlags.barePipelines,
             noDeepDestructure:
-              bunFlags.noDeepDestructure ||
+              policyFlags.noDeepDestructure ||
               projectPolicy.noDeepDestructure === true,
             maxDestructureDepth: projectPolicy.maxDestructureDepth,
             allowEarlyReturns: projectPolicy.allowEarlyReturns === true,
@@ -299,10 +282,10 @@ export const buildCommand = (
     }
 
     if (
-      !args.includes("--no-check") &&
+      !noCheck &&
       !(yield* checkCliFiles(
         filesToBuild,
-        commandCheckOptions(projectPolicy, args),
+        commandCheckOptions(projectPolicy, policyFlags),
       ))
     )
       return;
@@ -316,7 +299,7 @@ export const buildCommand = (
         sourcemap: isSourcemap,
         ...resolveCliPolicyOptions(
           projectPolicy,
-          args,
+          policyFlags,
           process.cwd(),
           filePath,
         ),
