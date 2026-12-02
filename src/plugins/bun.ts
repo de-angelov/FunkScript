@@ -3,21 +3,25 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { compileString } from "../compiler.js";
-import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  loadProjectConfig,
-} from "../compiler/project-config.js";
+import { loadProjectConfig } from "../compiler/project-config.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { isFileNotFoundError } from "../errors.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
 import {
-  matchesAnyPattern,
   isServerBoundaryEnabled,
   createServerBoundary,
   type ServerBoundaryOptions,
 } from "./server-boundary.js";
+import {
+  appendInlineSourceMap,
+  appendMainRunner,
+  assertServerBoundary,
+  createLazyTypeView,
+  resolveCompanionFunFile,
+  resolvePluginCompileOptions,
+  shouldProcessFile,
+} from "./shared.js";
 
 export { TypeView, type TypeViewOptions };
 
@@ -31,6 +35,8 @@ export interface BunPluginOptions {
   noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
   allowEarlyReturns?: boolean;
+  /** Working directory for resolving project configs and files. Defaults to process.cwd(). */
+  cwd?: string;
   /**
    * Filter pattern for files to compile.
    * Defaults to /\.funx?$/
@@ -134,36 +140,20 @@ export interface BunPlugin {
  * with full parity to the Vite plugin (TypeView .d.ts generation, server boundaries, and resolution).
  */
 export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
-  const projectPolicy = loadProjectConfig(process.cwd());
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+  const projectPolicy = loadProjectConfig(cwd);
   const filter = options.filter ?? /\.funx?$/;
   const resolveJsToFun = options.resolveJsToFun ?? true;
   const context = new TypeScriptCompilationContext(
-    path.resolve("__funscript_bun__.fun"),
+    path.resolve(cwd, "__funscript_bun__.fun"),
   );
-
-  let typeView: TypeView | undefined;
-  let typeViewInitPromise: Promise<void> | undefined;
-
-  const ensureTypeView = async () => {
-    if (options.types && !typeView) {
-      const tv = new TypeView(process.cwd(), options.types);
-      typeView = tv;
-      typeViewInitPromise = tv.generate().catch((err) => {
-        typeView = undefined;
-        typeViewInitPromise = undefined;
-        throw err;
-      });
-    }
-    if (typeViewInitPromise) {
-      await typeViewInitPromise;
-    }
-  };
+  const typeView = createLazyTypeView(cwd, options.types);
 
   return {
     name: "bun-plugin-funscript",
     async setup(build: BunPluginBuilder) {
       if (options.types) {
-        await ensureTypeView();
+        await typeView.ensure();
       }
 
       const violatesServerBoundary = createServerBoundary(
@@ -171,63 +161,38 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
       );
       if (isServerBoundaryEnabled(options.serverBoundary) || resolveJsToFun) {
         build.onResolve({ filter: /.*/ }, (args) => {
-          if (violatesServerBoundary(args.path, args.importer)) {
-            throw new Error(
-              `[bun-plugin-funscript] Server module '${args.path}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptBunPlugin().`,
-            );
+          assertServerBoundary(
+            "bun-plugin-funscript",
+            "funscriptBunPlugin",
+            violatesServerBoundary,
+            args.path,
+            args.importer,
+          );
+
+          if (!resolveJsToFun) {
+            return undefined;
           }
-
-          if (resolveJsToFun) {
-            if (!args.path.endsWith(".js") && !args.path.endsWith(".jsx")) {
-              return undefined;
-            }
-            if (!args.path.startsWith(".") && !path.isAbsolute(args.path)) {
-              return undefined;
-            }
-            const dir = args.importer
-              ? path.dirname(args.importer)
-              : args.resolveDir || process.cwd();
-            const target = path.isAbsolute(args.path)
-              ? args.path
-              : path.resolve(dir, args.path);
-            try {
-              if (fs.statSync(target).isFile()) {
-                return undefined;
-              }
-            } catch {
-              // File doesn't exist as .js/.jsx; fall back to companion .fun/.funx
-            }
-            const base = target.slice(0, target.lastIndexOf("."));
-
-            for (const ext of [".fun", ".funx"]) {
-              const candidate = base + ext;
-              if (fs.existsSync(candidate)) {
-                return { path: candidate };
-              }
-            }
+          if (!args.path.endsWith(".js") && !args.path.endsWith(".jsx")) {
+            return undefined;
           }
-
-          return undefined;
+          if (!args.path.startsWith(".") && !path.isAbsolute(args.path)) {
+            return undefined;
+          }
+          const dir = args.importer
+            ? path.dirname(args.importer)
+            : args.resolveDir || cwd;
+          const target = path.isAbsolute(args.path)
+            ? args.path
+            : path.resolve(dir, args.path);
+          return resolveCompanionFunFile(target).then((companion) =>
+            companion ? { path: companion } : undefined,
+          );
         });
       }
 
       build.onLoad({ filter }, async (args) => {
-        if (options.include) {
-          const includes = Array.isArray(options.include)
-            ? options.include
-            : [options.include];
-          if (!matchesAnyPattern(args.path, includes as (string | RegExp)[])) {
-            return undefined;
-          }
-        }
-
-        if (options.exclude) {
-          const excludes = Array.isArray(options.exclude)
-            ? options.exclude
-            : [options.exclude];
-          if (matchesAnyPattern(args.path, excludes as (string | RegExp)[])) {
-            return undefined;
-          }
+        if (!shouldProcessFile(args.path, options.include, options.exclude)) {
+          return undefined;
         }
 
         let text: string;
@@ -240,46 +205,12 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
         const isFunx = args.path.endsWith(".funx");
         const loader = isFunx ? "tsx" : "ts";
 
-        const compileOptions = {
-          preserveFunImports: true,
-          noTs:
-            options.noTs ||
-            isPathPolicyEnabled(projectPolicy.noTs, process.cwd(), args.path),
-          noGlobalThis:
-            options.noGlobalThis ||
-            isPathPolicyEnabled(
-              projectPolicy.noGlobalThis,
-              process.cwd(),
-              args.path,
-            ),
-          barePipelines:
-            options.barePipelines ||
-            isPathPolicyEnabled(
-              projectPolicy.barePipelines,
-              process.cwd(),
-              args.path,
-            ),
-          noDeepDestructure:
-            options.noDeepDestructure ||
-            isPathPolicyEnabled(
-              projectPolicy.noDeepDestructure,
-              process.cwd(),
-              args.path,
-            ),
-          maxDestructureDepth:
-            options.maxDestructureDepth ?? projectPolicy.maxDestructureDepth,
-          allowEarlyReturns:
-            options.allowEarlyReturns ||
-            isPathPolicyEnabled(
-              projectPolicy.allowEarlyReturns,
-              process.cwd(),
-              args.path,
-            ),
-          effectOnly: isEffectOnlyFile(projectPolicy, process.cwd(), args.path),
-          effectOnlyDirectories: projectPolicy.effectOnly,
-          policyRoot: process.cwd(),
-          sourcemap: options.sourcemap ?? true,
-        };
+        const compileOptions = resolvePluginCompileOptions(
+          options,
+          projectPolicy,
+          cwd,
+          args.path,
+        );
 
         const cacheEnabled =
           !options.types && process.env.FUNSCRIPT_NO_CACHE !== "1";
@@ -296,7 +227,7 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
             .update(text)
             .digest("hex");
           cachePath = path.join(
-            process.cwd(),
+            cwd,
             ".funscript",
             "bun-cache",
             `${cacheKey}.json`,
@@ -330,11 +261,7 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
           contents = res.typescript;
           const rawMap = res.sourcemap ?? res.map;
           if (compileOptions.sourcemap && rawMap) {
-            const encodedMap = Buffer.from(
-              JSON.stringify(rawMap),
-              "utf8",
-            ).toString("base64");
-            contents = `${contents}\n//# sourceMappingURL=data:application/json;base64,${encodedMap}\n`;
+            contents = appendInlineSourceMap(contents, rawMap);
           }
           if (cachePath) {
             try {
@@ -356,25 +283,22 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
         }
 
         if (options.types) {
-          await ensureTypeView();
-          if (typeView) {
-            await typeView.update(args.path);
-          }
+          await typeView.update(args.path);
         }
         const isEntry = options.entryFile
-          ? path.resolve(args.path) === path.resolve(options.entryFile)
+          ? path.resolve(cwd, args.path) === path.resolve(cwd, options.entryFile)
           : typeof process !== "undefined" &&
             Boolean(process.argv?.[1]) &&
-            path.resolve(args.path) === path.resolve(process.argv[1]);
+            path.resolve(cwd, args.path) === path.resolve(cwd, process.argv[1]);
         const shouldRunMain =
           options.runMain ||
           options.executable ||
           (options.runMain !== false &&
             typeof process !== "undefined" &&
             process.argv?.[1] &&
-            path.resolve(args.path) === path.resolve(process.argv[1]));
+            path.resolve(cwd, args.path) === path.resolve(cwd, process.argv[1]));
         if (shouldRunMain && isEntry) {
-          contents = `${contents}\nimport * as __funscript_effect from "effect";\nif (typeof main !== "undefined") {\n  if (__funscript_effect.Effect.isEffect(main)) await __funscript_effect.Effect.runPromise(main);\n  else if (typeof main === "function") await main();\n}\n`;
+          contents = appendMainRunner(contents);
         }
 
         return {

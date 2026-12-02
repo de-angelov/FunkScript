@@ -4,12 +4,9 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { compileString } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
-import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  type FunScriptProjectConfig,
-} from "../compiler/project-config.js";
+import type { FunScriptProjectConfig } from "../compiler/project-config.js";
 import { checkNoTsPaths, readFile, writeFile } from "./io.js";
+import { hasNoTsPolicy, resolveCliPolicyOptions } from "./policy.js";
 
 export const emitCommand = (
   args: string[],
@@ -50,10 +47,7 @@ export const emitCommand = (
     }
 
     if (
-      (args.includes("--no-ts") ||
-        projectPolicy.noTs === true ||
-        projectPolicy.effectOnly?.length ||
-        Array.isArray(projectPolicy.noTs)) &&
+      hasNoTsPolicy(projectPolicy, args) &&
       !(yield* checkNoTsPaths(
         [filePath],
         !(args.includes("--no-ts") || projectPolicy.noTs === true),
@@ -66,45 +60,7 @@ export const emitCommand = (
     const source = yield* readFile(filePath);
     const result = yield* compileString(source, filePath, {
       sourcemap: isSourcemap,
-      noTs:
-        args.includes("--no-ts") ||
-        isPathPolicyEnabled(projectPolicy.noTs, process.cwd(), filePath),
-      noGlobalThis:
-        args.includes("--no-global-this") ||
-        isPathPolicyEnabled(
-          projectPolicy.noGlobalThis,
-          process.cwd(),
-          filePath,
-        ),
-      barePipelines:
-        args.includes("--bare-pipelines") ||
-        isPathPolicyEnabled(
-          projectPolicy.barePipelines,
-          process.cwd(),
-          filePath,
-        ),
-      noDeepDestructure:
-        args.includes("--no-deep-destructure") ||
-        isPathPolicyEnabled(
-          projectPolicy.noDeepDestructure,
-          process.cwd(),
-          filePath,
-        ),
-      maxDestructureDepth: projectPolicy.maxDestructureDepth,
-      allowHoles: isPathPolicyEnabled(
-        projectPolicy.allowHoles,
-        process.cwd(),
-        filePath,
-      ),
-      allowEarlyReturns: isPathPolicyEnabled(
-        projectPolicy.allowEarlyReturns,
-        process.cwd(),
-        filePath,
-      ),
-      effectOnly: isEffectOnlyFile(projectPolicy, process.cwd(), filePath),
-      effectOnlyDirectories: projectPolicy.effectOnly,
-      modularEffectImports: projectPolicy.modularEffectImports,
-      policyRoot: process.cwd(),
+      ...resolveCliPolicyOptions(projectPolicy, args, process.cwd(), filePath),
       outputFile: outPath ? path.basename(outPath) : undefined,
     });
 

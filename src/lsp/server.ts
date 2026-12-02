@@ -361,14 +361,43 @@ export class FunScriptLspServer extends EventEmitter {
     }
   }
 
+  private resolveDocument(
+    params: { textDocument?: { uri?: string } } | undefined,
+  ): { uri: string; doc: TextDocumentItem } | undefined {
+    const uri = params?.textDocument?.uri;
+    const doc = uri ? this.documents.get(uri) : undefined;
+    return uri && doc ? { uri, doc } : undefined;
+  }
+
+  private fullDocumentRange(text: string): {
+    start: { line: number; character: number };
+    end: { line: number; character: number };
+  } {
+    const lines = text.split("\n");
+    const lastLine = Math.max(0, lines.length - 1);
+    return {
+      start: { line: 0, character: 0 },
+      end: { line: lastLine, character: lines[lastLine].length },
+    };
+  }
+
+  private collectSyntaxSafe<T>(fn: () => T[]): T[] {
+    try {
+      return fn();
+    } catch (error) {
+      if (!isExpectedSyntaxError(error)) throw error;
+      return [];
+    }
+  }
+
   public onFormattingHandler(
     params: DocumentFormattingParams,
   ): TextEdit[] | null {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc) {
+    const entry = this.resolveDocument(params);
+    if (!entry) {
       return null;
     }
+    const { uri, doc } = entry;
 
     if (doc.text.trim().length === 0) {
       return [];
@@ -390,15 +419,8 @@ export class FunScriptLspServer extends EventEmitter {
         ...(filename ? { filename } : {}),
       });
 
-      const lines = doc.text.split("\n");
-      const lastLine = Math.max(0, lines.length - 1);
-      const lastChar = lines[lastLine].length;
-
       const edit: TextEdit = {
-        range: {
-          start: { line: 0, character: 0 },
-          end: { line: lastLine, character: lastChar },
-        },
+        range: this.fullDocumentRange(doc.text),
         newText: formatted,
       };
 
@@ -489,70 +511,64 @@ export class FunScriptLspServer extends EventEmitter {
   }
 
   public onCodeActionHandler(params: CodeActionParams): CodeAction[] {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc || !doc.text.trim()) return [];
+    const entry = this.resolveDocument(params);
+    if (!entry || !entry.doc.text.trim()) return [];
+    const { uri, doc } = entry;
     const actions: CodeAction[] = [];
     const lines = doc.text.split("\n");
-    const wholeRange = {
-      start: { line: 0, character: 0 },
-      end: { line: lines.length - 1, character: lines.at(-1)!.length },
-    };
+    const wholeRange = this.fullDocumentRange(doc.text);
     const offset = (position: { line: number; character: number }) =>
       lines
         .slice(0, position.line)
         .reduce((n, line) => n + line.length + 1, 0) + position.character;
-    try {
-      const filename = uri ? fileURLToPath(uri) : undefined;
-      const formatted = format(doc.text, {
-        ...(filename ? loadFormatConfigForFile(filename) : {}),
-        filename,
-      });
-      if (formatted !== doc.text)
-        actions.push({
-          title: "Format document",
-          kind: "source",
-          edit: {
-            changes: { [uri]: [{ range: wholeRange, newText: formatted }] },
-          },
+
+    actions.push(
+      ...this.collectSyntaxSafe(() => {
+        const filename = fileURLToPath(uri);
+        const formatted = format(doc.text, {
+          ...loadFormatConfigForFile(filename),
+          filename,
         });
-    } catch (error) {
-      /* Invalid source has no formatting action. */
-      if (!isExpectedSyntaxError(error)) throw error;
-    }
+        return formatted !== doc.text
+          ? [
+              {
+                title: "Format document",
+                kind: "source",
+                edit: {
+                  changes: {
+                    [uri]: [{ range: wholeRange, newText: formatted }],
+                  },
+                },
+              },
+            ]
+          : [];
+      }),
+    );
 
-    try {
-      const matchActions = findFillMatchArmsCodeActions(
-        doc.text,
-        uri,
-        params.range,
-      );
-      actions.push(...matchActions);
-    } catch (error) {
-      /* Code actions gracefully decline on invalid syntax. */
-      if (!isExpectedSyntaxError(error)) throw error;
-    }
+    actions.push(
+      ...this.collectSyntaxSafe(() =>
+        findFillMatchArmsCodeActions(doc.text, uri, params.range),
+      ),
+    );
 
-    try {
-      actions.push(...findImportCodeActions(doc.text, uri, params.range));
-    } catch (error) {
-      /* Import actions gracefully decline on invalid syntax. */
-      if (!isExpectedSyntaxError(error)) throw error;
-    }
+    actions.push(
+      ...this.collectSyntaxSafe(() =>
+        findImportCodeActions(doc.text, uri, params.range),
+      ),
+    );
 
     actions.push(...findThunkPipelineCodeActions(doc.text, uri, params.range));
 
-    try {
-      const errorChannelActions = findErrorChannelCodeActions(
-        doc.text,
-        uri,
-        params.range,
-        params.context?.diagnostics,
-      );
-      actions.push(...errorChannelActions);
-    } catch (error) {
-      if (!isExpectedSyntaxError(error)) throw error;
-    }
+    actions.push(
+      ...this.collectSyntaxSafe(() =>
+        findErrorChannelCodeActions(
+          doc.text,
+          uri,
+          params.range,
+          params.context?.diagnostics,
+        ),
+      ),
+    );
 
     if (!doc.text.includes("|>")) return actions;
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
@@ -562,48 +578,55 @@ export class FunScriptLspServer extends EventEmitter {
         : d.message?.value?.includes("Redundant pipeline prefix"),
     );
     if (redundantDiag) {
-      try {
-        const result = convertPipelineStyle(doc.text, filename, "bare", {
-          start: offset(params.range.start),
-          end: offset(params.range.end),
-        });
-        if (result.changed) {
-          actions.push({
-            title: "Remove redundant pipeline prefix",
-            kind: CodeActionKind.QuickFix,
-            diagnostics: [redundantDiag],
-            isPreferred: true,
-            edit: {
-              changes: { [uri]: [{ range: wholeRange, newText: result.text }] },
-            },
+      actions.push(
+        ...this.collectSyntaxSafe(() => {
+          const result = convertPipelineStyle(doc.text, filename, "bare", {
+            start: offset(params.range.start),
+            end: offset(params.range.end),
           });
-        }
-      } catch (error) {
-        /* Incomplete or ambiguous source cannot safely be rewritten. */
-        if (!isExpectedSyntaxError(error)) throw error;
-      }
+          return result.changed
+            ? [
+                {
+                  title: "Remove redundant pipeline prefix",
+                  kind: CodeActionKind.QuickFix,
+                  diagnostics: [redundantDiag],
+                  isPreferred: true,
+                  edit: {
+                    changes: {
+                      [uri]: [{ range: wholeRange, newText: result.text }],
+                    },
+                  },
+                },
+              ]
+            : [];
+        }),
+      );
     }
     for (const style of ["bare", "qualified"] as const) {
-      try {
-        const result = convertPipelineStyle(doc.text, filename, style, {
-          start: offset(params.range.start),
-          end: offset(params.range.end),
-        });
-        if (result.changed)
-          actions.push({
-            title:
-              style === "bare"
-                ? "Use bare pipeline stages"
-                : "Qualify pipeline stages",
-            kind: "refactor.rewrite",
-            edit: {
-              changes: { [uri]: [{ range: wholeRange, newText: result.text }] },
-            },
+      actions.push(
+        ...this.collectSyntaxSafe(() => {
+          const result = convertPipelineStyle(doc.text, filename, style, {
+            start: offset(params.range.start),
+            end: offset(params.range.end),
           });
-      } catch (error) {
-        /* Incomplete or ambiguous source cannot safely be rewritten. */
-        if (!isExpectedSyntaxError(error)) throw error;
-      }
+          return result.changed
+            ? [
+                {
+                  title:
+                    style === "bare"
+                      ? "Use bare pipeline stages"
+                      : "Qualify pipeline stages",
+                  kind: "refactor.rewrite",
+                  edit: {
+                    changes: {
+                      [uri]: [{ range: wholeRange, newText: result.text }],
+                    },
+                  },
+                },
+              ]
+            : [];
+        }),
+      );
     }
     return actions;
   }
@@ -611,12 +634,11 @@ export class FunScriptLspServer extends EventEmitter {
   public onRangeFormattingHandler(
     params: DocumentRangeFormattingParams,
   ): TextEdit[] | null {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc) return null;
+    const entry = this.resolveDocument(params);
+    if (!entry) return null;
+    const { uri, doc } = entry;
 
-    const lines = doc.text.split("\n");
-    const lastLine = lines.length - 1;
+    const wholeRange = this.fullDocumentRange(doc.text);
     const end = params.range?.end;
     const start = params.range?.start;
     if (!start || !end) return null;
@@ -629,8 +651,9 @@ export class FunScriptLspServer extends EventEmitter {
     if (
       start.line === 0 &&
       start.character === 0 &&
-      (end.line > lastLine ||
-        (end.line === lastLine && end.character >= lines[lastLine].length))
+      (end.line > wholeRange.end.line ||
+        (end.line === wholeRange.end.line &&
+          end.character >= wholeRange.end.character))
     )
       return formatting;
     return formatSelection(doc.text, formatting[0].newText, uri, params.range);
@@ -639,11 +662,11 @@ export class FunScriptLspServer extends EventEmitter {
   public onDefinitionHandler(
     params: DefinitionParams,
   ): Location | Location[] | LocationLink[] | null {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc || !params?.position) {
+    const entry = this.resolveDocument(params);
+    if (!entry || !params?.position) {
       return null;
     }
+    const { uri, doc } = entry;
 
     const clientSupportsLink = Boolean(
       this.clientCapabilities?.textDocument?.definition?.linkSupport,
@@ -659,11 +682,11 @@ export class FunScriptLspServer extends EventEmitter {
   }
 
   public async onHoverHandler(params: HoverParams): Promise<Hover | null> {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc || !params?.position) {
+    const entry = this.resolveDocument(params);
+    if (!entry || !params?.position) {
       return null;
     }
+    const { uri, doc } = entry;
 
     const line = doc.text.split("\n")[params.position.line] ?? "";
     const before = line.slice(0, params.position.character);
@@ -698,45 +721,41 @@ export class FunScriptLspServer extends EventEmitter {
   }
 
   public onInlayHintHandler(params: InlayHintParams): InlayHint[] {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc) return [];
-    return findInlayHints(doc.text, uri, params?.range);
+    const entry = this.resolveDocument(params);
+    if (!entry) return [];
+    return findInlayHints(entry.doc.text, entry.uri, params?.range);
   }
 
   public onSignatureHelpHandler(
     params: SignatureHelpParams,
   ): SignatureHelp | null {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc || !params?.position) return null;
+    const entry = this.resolveDocument(params);
+    if (!entry || !params?.position) return null;
     return findSignatureHelp(
-      doc.text,
-      uri,
+      entry.doc.text,
+      entry.uri,
       params.position,
       this.getDocuments(),
     );
   }
 
   public onCompletionHandler(params: CompletionParams): CompletionItem[] {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc || !params?.position) return [];
+    const entry = this.resolveDocument(params);
+    if (!entry || !params?.position) return [];
     return complete(
-      doc.text,
-      uri,
+      entry.doc.text,
+      entry.uri,
       params.position,
       this.getDocuments(),
-      this.pipelineCompletionInputs.get(uri),
+      this.pipelineCompletionInputs.get(entry.uri),
     );
   }
 
   public onDocumentSymbolHandler(
     params: DocumentSymbolParams,
   ): DocumentSymbol[] {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    return doc ? documentSymbols(doc.text, uri) : [];
+    const entry = this.resolveDocument(params);
+    return entry ? documentSymbols(entry.doc.text, entry.uri) : [];
   }
 
   public onWorkspaceSymbolHandler(
@@ -749,12 +768,11 @@ export class FunScriptLspServer extends EventEmitter {
   }
 
   public onReferencesHandler(params: ReferenceParams): Location[] {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    return doc
+    const entry = this.resolveDocument(params);
+    return entry
       ? references(
-          doc.text,
-          uri,
+          entry.doc.text,
+          entry.uri,
           params.position,
           this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
           params.context.includeDeclaration,
@@ -765,12 +783,12 @@ export class FunScriptLspServer extends EventEmitter {
   public onPrepareRenameHandler(
     params: PrepareRenameParams,
   ): PrepareRenameResult | null {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
+    const entry = this.resolveDocument(params);
     const snapshot = this.workspaceSnapshot();
     if (this.isInitialized && (!this.workspaceRoots.length || !snapshot))
       return null;
-    if (!doc) return null;
+    if (!entry) return null;
+    const { uri, doc } = entry;
     const selected = prepareRename(
       doc.text,
       uri,
@@ -897,9 +915,9 @@ export class FunScriptLspServer extends EventEmitter {
   }
 
   public onRenameHandler(params: RenameParams): WorkspaceEdit | null {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    if (!doc) return null;
+    const entry = this.resolveDocument(params);
+    if (!entry) return null;
+    const { uri, doc } = entry;
     if (this.isInitialized && !this.inWorkspace(uri)) return null;
     const snapshot = this.workspaceSnapshot();
     if (this.isInitialized && (!this.workspaceRoots.length || !snapshot))

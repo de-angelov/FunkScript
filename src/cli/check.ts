@@ -19,6 +19,7 @@ import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { checkNoTsPaths, findFunFiles } from "./io.js";
 import { collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
+import { hasNoTsPolicy } from "./policy.js";
 
 let projectPolicy: FunScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
@@ -58,10 +59,7 @@ export const checkCommand = (
       });
       const searchDir = hasSrc ? "src" : ".";
       if (
-        (args.includes("--no-ts") ||
-          projectPolicy.noTs === true ||
-          projectPolicy.effectOnly?.length ||
-          Array.isArray(projectPolicy.noTs)) &&
+        hasNoTsPolicy(projectPolicy, args) &&
         !(yield* checkNoTsPathsProxy(
           [searchDir],
           !(args.includes("--no-ts") || projectPolicy.noTs === true),
@@ -82,10 +80,7 @@ export const checkCommand = (
       }
     } else {
       if (
-        (args.includes("--no-ts") ||
-          projectPolicy.noTs === true ||
-          projectPolicy.effectOnly?.length ||
-          Array.isArray(projectPolicy.noTs)) &&
+        hasNoTsPolicy(projectPolicy, args) &&
         !(yield* checkNoTsPathsProxy(
           rawFileArgs,
           !(args.includes("--no-ts") || projectPolicy.noTs === true),
