@@ -94,6 +94,11 @@ import {
   workspaceSymbols,
 } from "./navigation.js";
 import { ParsedDocumentCache } from "./parsed-documents.js";
+import {
+  fullDocumentRange,
+  lineTextAt,
+  toTextDocument,
+} from "./text-document.js";
 import { validateFunScript, validateSyntax } from "./validation.js";
 export { toDiagnostic, validateFunScript } from "./validation.js";
 
@@ -378,12 +383,7 @@ export class FunScriptLspServer extends EventEmitter {
     start: { line: number; character: number };
     end: { line: number; character: number };
   } {
-    const lines = text.split("\n");
-    const lastLine = Math.max(0, lines.length - 1);
-    return {
-      start: { line: 0, character: 0 },
-      end: { line: lastLine, character: lines[lastLine].length },
-    };
+    return fullDocumentRange(text);
   }
 
   private collectSyntaxSafe<T>(fn: () => T[]): T[] {
@@ -530,12 +530,8 @@ export class FunScriptLspServer extends EventEmitter {
       doc,
       params.context?.diagnostics ?? [],
     );
-    const lines = doc.text.split("\n");
-    const wholeRange = this.fullDocumentRange(doc.text);
-    const offset = (position: { line: number; character: number }) =>
-      lines
-        .slice(0, position.line)
-        .reduce((n, line) => n + line.length + 1, 0) + position.character;
+    const textDoc = toTextDocument(doc);
+    const wholeRange = fullDocumentRange(textDoc);
 
     actions.push(
       ...this.collectSyntaxSafe(() => {
@@ -596,8 +592,8 @@ export class FunScriptLspServer extends EventEmitter {
       actions.push(
         ...this.collectSyntaxSafe(() => {
           const result = convertPipelineStyle(doc.text, filename, "bare", {
-            start: offset(params.range.start),
-            end: offset(params.range.end),
+            start: textDoc.offsetAt(params.range.start),
+            end: textDoc.offsetAt(params.range.end),
           });
           return result.changed
             ? [
@@ -621,8 +617,8 @@ export class FunScriptLspServer extends EventEmitter {
       actions.push(
         ...this.collectSyntaxSafe(() => {
           const result = convertPipelineStyle(doc.text, filename, style, {
-            start: offset(params.range.start),
-            end: offset(params.range.end),
+            start: textDoc.offsetAt(params.range.start),
+            end: textDoc.offsetAt(params.range.end),
           });
           return result.changed
             ? [
@@ -703,7 +699,7 @@ export class FunScriptLspServer extends EventEmitter {
     }
     const { uri, doc } = entry;
 
-    const line = doc.text.split("\n")[params.position.line] ?? "";
+    const line = lineTextAt(toTextDocument(doc), params.position.line) ?? "";
     const before = line.slice(0, params.position.character);
     const after = line.slice(params.position.character);
     const word =

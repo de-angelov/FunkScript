@@ -17,20 +17,7 @@ import { isExpectedSyntaxError } from "../errors.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
-
-function offsetToPosition(source: string, offset: number): Position {
-  let line = 0;
-  let character = 0;
-  for (let i = 0; i < offset && i < source.length; i++) {
-    if (source[i] === "\n") {
-      line++;
-      character = 0;
-    } else {
-      character++;
-    }
-  }
-  return { line, character };
-}
+import { createTextDocument } from "./text-document.js";
 
 function isInsideRange(pos: Position, range?: Range): boolean {
   if (!range) return true;
@@ -131,6 +118,7 @@ export function findInlayHints(
   };
   visitTs(checked.sourceFile);
 
+  const doc = createTextDocument(source, uri);
   const hints: InlayHint[] = [];
 
   const visitAst = (node: unknown, scope?: ts.Node): void => {
@@ -203,7 +191,7 @@ export function findInlayHints(
                   }
 
                   if (parenOffset !== -1) {
-                    const pos = offsetToPosition(source, parenOffset);
+                    const pos = doc.positionAt(parenOffset);
                     if (isInsideRange(pos, range)) {
                       hints.push({
                         position: pos,

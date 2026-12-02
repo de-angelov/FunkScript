@@ -60,6 +60,11 @@ import {
   spanToRange,
 } from "./definition.js";
 import { getHoverDocumentation } from "./docs.js";
+import {
+  createTextDocument,
+  lineTextAt,
+  type TextDocument,
+} from "./text-document.js";
 
 export interface HoverDocument {
   uri: string;
@@ -244,11 +249,11 @@ function extractLeadingDocComment(
   source: string,
   oneBasedLine: number,
 ): string | null {
-  const lines = source.split(/\r?\n/);
+  const doc = createTextDocument(source);
   const commentLines: string[] = [];
   let idx = oneBasedLine - 2;
   while (idx >= 0) {
-    const trimmed = lines[idx].trim();
+    const trimmed = (lineTextAt(doc, idx) ?? "").trim();
     if (trimmed.startsWith("//")) {
       commentLines.push(trimmed.replace(/^\/\/\/?\s?/, ""));
       idx--;
@@ -1870,24 +1875,24 @@ function findHoverInTokens(
 }
 
 function isSuppressedInFunxLineFallback(
-  lines: string[],
+  doc: TextDocument,
   lineIndex: number,
   charIndex: number,
   uri: string,
 ): boolean {
   if (!uri.endsWith(".funx")) return false;
-  const currentLine = lines[lineIndex] ?? "";
-  const upToCursor = lines
-    .slice(0, lineIndex)
-    .concat(currentLine.slice(0, charIndex))
-    .join("\n");
+  const currentLine = lineTextAt(doc, lineIndex) ?? "";
+  const upToCursor = doc.getText({
+    start: { line: 0, character: 0 },
+    end: { line: lineIndex, character: charIndex },
+  });
   const ctx = detectJsxContext(upToCursor);
   if (ctx.kind !== "normal") return true;
   if (charIndex < currentLine.length) {
-    const throughChar = lines
-      .slice(0, lineIndex)
-      .concat(currentLine.slice(0, charIndex + 1))
-      .join("\n");
+    const throughChar = doc.getText({
+      start: { line: 0, character: 0 },
+      end: { line: lineIndex, character: charIndex + 1 },
+    });
     if (detectJsxContext(throughChar).kind !== "normal") {
       return true;
     }
@@ -1899,13 +1904,13 @@ function findHoverInLineText(
   currentLine: string,
   lineIndex: number,
   charIndex: number,
-  lines?: string[],
+  doc?: TextDocument,
   uri?: string,
 ): Hover | null {
   if (
-    lines &&
+    doc &&
     uri &&
-    isSuppressedInFunxLineFallback(lines, lineIndex, charIndex, uri)
+    isSuppressedInFunxLineFallback(doc, lineIndex, charIndex, uri)
   ) {
     return null;
   }
@@ -2127,15 +2132,15 @@ export function findHover(
     ? skipSymbolOrDocuments
     : documents;
 
-  const lines = source.split("\n");
+  const doc = createTextDocument(source, uri);
   const lineIndex = position.line;
   const charIndex = position.character;
 
-  if (lineIndex < 0 || lineIndex >= lines.length) {
+  const currentLine = lineTextAt(doc, lineIndex);
+  if (currentLine === undefined) {
     return null;
   }
 
-  const currentLine = lines[lineIndex];
   if (charIndex < 0 || charIndex > currentLine.length) {
     return null;
   }
@@ -2183,7 +2188,7 @@ export function findHover(
   }
 
   // 2. Fallback to line text-based inspection (e.g. if lexer threw or comments/unparsed code)
-  return findHoverInLineText(currentLine, lineIndex, charIndex, lines, uri);
+  return findHoverInLineText(currentLine, lineIndex, charIndex, doc, uri);
 }
 
 /** Async hover retains synchronous behavior for ordinary sources and compiles Wasm blocks when needed. */

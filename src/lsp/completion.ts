@@ -27,6 +27,11 @@ import {
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { DOC_CATALOG, getAllDocKeywords } from "./docs.js";
+import {
+  createTextDocument,
+  lineRangeAt,
+  lineTextAt,
+} from "./text-document.js";
 
 export interface IndexedDocument {
   uri: string;
@@ -1128,9 +1133,14 @@ function parseCleanPrefixAst(source: string, uri: string): Program | null {
   const direct = tryParse(source, uri);
   if (direct) return direct;
   // When the user is mid-edit on a JSX tag, strip trailing lines until a clean AST parses
-  const lines = source.split("\n");
-  for (let end = lines.length - 1; end >= 1; end--) {
-    const candidate = lines.slice(0, end).join("\n");
+  const doc = createTextDocument(source, uri);
+  for (let end = doc.lineCount - 1; end >= 1; end--) {
+    const endRange = lineRangeAt(doc, end - 1);
+    if (!endRange) continue;
+    const candidate = doc.getText({
+      start: { line: 0, character: 0 },
+      end: endRange.end,
+    });
     const parsed = tryParse(candidate, uri);
     if (parsed) return parsed;
   }
@@ -1355,19 +1365,15 @@ export function complete(
   pipelineAnalysis?: { source: string; inputs: Array<[number, string]> },
 ): CompletionItem[] {
   const isFunx = uri.endsWith(".funx");
-  const lines = source.split("\n");
-  const line = lines[position.line] ?? "";
+  const doc = createTextDocument(source, uri);
+  const line = lineTextAt(doc, position.line) ?? "";
   const before = line.slice(0, position.character);
-  const priorSource =
-    lines.slice(0, position.line).join("\n") +
-    (position.line > 0 ? "\n" : "") +
-    before;
-  const sourceUpToCursor = lines
-    .slice(0, position.line)
-    .concat(before)
-    .join("\n");
+  const priorSource = doc.getText({
+    start: { line: 0, character: 0 },
+    end: position,
+  });
   const jsxCtx: JsxCursorContext = isFunx
-    ? detectJsxContext(sourceUpToCursor)
+    ? detectJsxContext(priorSource)
     : { kind: "normal" };
 
   if (isFunx && jsxCtx.kind === "non-jsx") {
