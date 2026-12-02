@@ -14,6 +14,7 @@ import { TypeScriptCompilationContext } from "../compiler/typescript-context.js"
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { attachRepairHints } from "../compiler/diagnostics-json.js";
+import { syntaxGuidance } from "../compiler/syntax-guidance.js";
 
 export function toDiagnostic(
   error: unknown,
@@ -56,6 +57,7 @@ export function toDiagnostic(
   let rawMessage =
     typeof err.message === "string" ? err.message : String(error);
   rawMessage = rawMessage.replace(/\s+at line \d+, col \d+$/, "");
+  const guidance = syntaxGuidance(rawMessage);
 
   const errorCode =
     typeof error === "object" && error !== null && "code" in error
@@ -121,11 +123,13 @@ export function toDiagnostic(
       explanation:
         error instanceof ImportedSchemaError
           ? error.explanation
-          : "The FunkScript source could not be parsed.",
+          : (guidance?.explanation ??
+            "The FunkScript source could not be parsed."),
       suggestedAction:
         error instanceof ImportedSchemaError
           ? error.suggestedAction
-          : "Fix the syntax at the highlighted location and run `funkscript check` again.",
+          : (guidance?.suggestedAction ??
+            "Fix the syntax at the highlighted location and run `funkscript check` again."),
       ...(repair
         ? { funCode: repair.funCode, repairHints: repair.repairHints }
         : {}),

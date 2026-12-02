@@ -1,4 +1,5 @@
 import { checkControlFlowRules } from "./rules/control-flow.js";
+import { syntaxGuidance } from "./syntax-guidance.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
 import { findScopedResourceEscape } from "./rules/resource-escape.js";
 import {
@@ -364,13 +365,16 @@ export const typeCheckVirtualFiles = (
               compErr.error instanceof ImportedSchemaError
                 ? compErr.error
                 : undefined;
+            const guidance = syntaxGuidance(compErr.message);
             let code = schemaError ? "IMPORTED_SCHEMA" : "SYNTAX";
             let diagnosticCode = schemaError?.code ?? "FS_SYNTAX";
             let explanation =
               schemaError?.explanation ??
+              guidance?.explanation ??
               "The FunkScript source could not be parsed.";
             let suggestedAction =
               schemaError?.suggestedAction ??
+              guidance?.suggestedAction ??
               "Fix the syntax at the highlighted location and run `funkscript check` again.";
 
             if (compErr.message.includes("Typed hole")) {
@@ -759,6 +763,20 @@ export const typeCheckVirtualFiles = (
             explanation = message;
             suggestedAction =
               "Use '<- js <expr>' to lift foreign asynchronous calls into the effect block.";
+          }
+
+          const missingField =
+            diag.code === 2741
+              ? message.match(
+                  /^Property '([^']+)' is missing in type .+ but required in type /,
+                )
+              : null;
+          if (missingField) {
+            const field = missingField[1];
+            message = `This value is missing the required field '${field}'.`;
+            explanation =
+              "The value does not contain a field required by its declared type.";
+            suggestedAction = `Add the '${field}' field with a value of the expected type.`;
           }
 
           if (

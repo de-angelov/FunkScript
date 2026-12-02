@@ -7,6 +7,7 @@
     "line": 1,
     "column": 23,
     "message": "logical AND is 'and'",
+    "help": "Replace '&&' with 'and'",
     "hintKind": "replace-banned-syntax",
     "replacement": "and"
   },
@@ -20,6 +21,16 @@
     "message": "Missing variant: 'Overnight'",
     "help": "Add arm '| Overnight => ...'",
     "hintKind": "add-match-arms"
+  },
+  {
+    "name": "A record missing a required field",
+    "source": "missing-record-field.fun",
+    "fixed": "missing-record-field.fixed.fun",
+    "code": "TS2741",
+    "line": 2,
+    "column": 8,
+    "message": "missing the required field 'email'",
+    "help": "Add the 'email' field"
   },
   {
     "name": "An unhandled Effect error channel",
