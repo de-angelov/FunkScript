@@ -559,5 +559,21 @@ arr = [<li />, <li />]
         /Expected tag name after '<\/', found '1'/,
       );
     });
+
+    it("does not tokenize '</' as a JSX closing tag outside JSX children", () => {
+      const exprTokens = new Lexer(`a</b`, "test.funx").tokenize();
+      expect(
+        exprTokens.some((t) => t.type === TokenType.JSX_CLOSING_TAG_OPEN),
+      ).toBe(false);
+      expect(exprTokens.some((t) => t.type === TokenType.LT)).toBe(true);
+
+      const nestedTokens = new Lexer(
+        `<div>{a</b}</div>`,
+        "test.funx",
+      ).tokenize();
+      expect(
+        nestedTokens.filter((t) => t.type === TokenType.JSX_CLOSING_TAG_OPEN),
+      ).toHaveLength(1);
+    });
   });
 });

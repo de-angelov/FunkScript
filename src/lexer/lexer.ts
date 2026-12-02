@@ -341,7 +341,7 @@ export class Lexer {
           }
           break;
         case "<":
-          if (this.isFunx && this.matchAhead("</")) {
+          if (this.isFunx && this.matchAhead("</") && this.isInJsxChildren()) {
             this.emitToken(TokenType.JSX_CLOSING_TAG_OPEN, "</", 2);
             this.jsxStack.push({ kind: "closing_tag", hasTagName: false });
           } else if (this.isJsxTagStart()) {
@@ -1280,6 +1280,14 @@ export class Lexer {
     return false;
   }
 
+  private isInJsxChildren(): boolean {
+    return (
+      !this.braceStack.includes("interpolation") &&
+      this.jsxStack.length > 0 &&
+      this.jsxStack[this.jsxStack.length - 1].kind === "children"
+    );
+  }
+
   private isJsxTagStart(): boolean {
     if (!this.isFunx) return false;
     if (this.peek() !== "<") return false;
@@ -1289,13 +1297,11 @@ export class Lexer {
     // JSX attributes.
     if (this.isGenericFunctionStart()) return false;
 
-    // Followed by tag name start, or / for closing tag, or > for fragment
+    // Followed by tag name start, or > for fragment
     const next = this.peekAhead(1);
-    if (!this.isAlpha(next) && next !== "_" && next !== "/" && next !== ">") {
+    if (!this.isAlpha(next) && next !== "_" && next !== ">") {
       return false;
     }
-
-    if (next === "/") return true;
 
     // Disambiguate from comparison operator (<) and generics
     const prevToken =
