@@ -28,7 +28,7 @@
     "code": "FS_UNHANDLED_ERROR",
     "line": 5,
     "column": 56,
-    "message": "Effect error channel mismatch",
+    "message": "Effect error channel mismatch: expected never, got Boom.",
     "help": "Handle the failing error"
   }
 ]

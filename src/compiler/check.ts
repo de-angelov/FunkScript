@@ -801,12 +801,27 @@ export const typeCheckVirtualFiles = (
                 actual[1] !== expected[1]) ||
               neverTargetMismatch
             ) {
+              const errorNames = new Set(
+                (meta.ast?.body ?? []).flatMap((entry) => {
+                  const decl =
+                    entry.kind === "ExportDeclaration"
+                      ? entry.declaration
+                      : entry;
+                  return decl.kind === "ErrorDeclaration" ? [decl.id.name] : [];
+                }),
+              );
+              const displayErrorType = (type: string) =>
+                type.replace(
+                  /\b([A-Za-z_][\w]*)\$Class\b/g,
+                  (generated, name: string) =>
+                    errorNames.has(name) ? name : generated,
+                );
               code = "UNHANDLED_ERROR";
               explanation =
                 "An Effect's typed error channel does not match the expected failure type.";
               suggestedAction =
                 "Handle the failing error with Effect.catchTag/Effect.catch, or update the declared error type.";
-              message = `Effect error channel mismatch: expected ${expected[1]}, got ${actual[1]}.`;
+              message = `Effect error channel mismatch: expected ${displayErrorType(expected[1])}, got ${displayErrorType(actual[1])}.`;
             }
           }
 
