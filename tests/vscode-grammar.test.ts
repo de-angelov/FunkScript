@@ -74,6 +74,47 @@ describe("VS Code TextMate grammars", () => {
     for (const scope of ["source.fun", "source.funx"]) {
       const grammar = await registry.loadGrammar(scope);
       expect(grammar, scope).toBeDefined();
+      for (const [sample, operator] of [
+        ["handleAuthErrors = <R>(operation: Effect<R>) => operation", "=>"],
+        ["handle = <R, E>(operation: Effect<R, E>) => operation", "=>"],
+        ["handler: Effect<(value: String) => Number>", "=>"],
+        ["handler: Effect<String | (value: String) => Number>", "=>"],
+        ["handler: Effect<String |>> sync>", "|>>"],
+        ["handler: Effect<(value: String) => Result<Number>> = value", "=>"],
+        ["handler: Effect<(value: String) => Number |> map>", "|>"],
+        ["handler: Effect<(value: String) => Number |>> sync>", "|>>"],
+      ]) {
+        const tokens = grammar!.tokenizeLine(sample, textmate.INITIAL).tokens;
+        const token = tokens.find(
+          (entry) =>
+            sample.slice(entry.startIndex, entry.endIndex) === operator,
+        );
+        expect(token?.scopes, `${scope}: ${sample}`).toContain(
+          operator === "=>"
+            ? "keyword.operator.arrow.right.funscript"
+            : "keyword.operator.pipeline.funscript",
+        );
+      }
+      const declaration = "handleAuthErrors = <R>(operation: Effect<R>) =>";
+      const afterDeclaration = grammar!.tokenizeLine(
+        declaration,
+        textmate.INITIAL,
+      );
+      const nextLine = "  operation |> catch";
+      const nextLineTokens = grammar!.tokenizeLine(
+        nextLine,
+        afterDeclaration.ruleStack,
+      ).tokens;
+      const nextPipeline = nextLineTokens.find(
+        (token) => nextLine.slice(token.startIndex, token.endIndex) === "|>",
+      );
+      expect(nextPipeline?.scopes, scope).toContain(
+        "keyword.operator.pipeline.funscript",
+      );
+      expect(
+        nextPipeline?.scopes.some((name) => name.includes("jsx")),
+        scope,
+      ).toBe(false);
       for (const [sample, word, expected] of [
         [
           "registerHandler = (credentials) => credentials",
