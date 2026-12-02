@@ -8,16 +8,17 @@ import { compileString } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
 import { sourceOutputCollision } from "../compiler/modules/output-collisions.js";
 import { planBuildOutputs } from "../compiler/modules/output-plan.js";
-import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  type FunScriptProjectConfig,
-} from "../compiler/project-config.js";
+import type { FunScriptProjectConfig } from "../compiler/project-config.js";
 import { buildBunExecutable } from "./build-bun.js";
 import { watchBuild } from "./build-watch.js";
 import { checkNoTsPaths, findFunFiles, readFile, writeFile } from "./io.js";
 import { checkCliFiles, collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
+import {
+  cliPolicyFlags,
+  hasNoTsPolicy,
+  resolveCliPolicyOptions,
+} from "./policy.js";
 
 let projectPolicy: FunScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
@@ -101,10 +102,7 @@ export const buildCommand = (
         const searchDir = hasSrc ? "src" : ".";
         sourceRoots = [path.resolve(searchDir)];
         if (
-          (args.includes("--no-ts") ||
-            projectPolicy.noTs === true ||
-            projectPolicy.effectOnly?.length ||
-            Array.isArray(projectPolicy.noTs)) &&
+          hasNoTsPolicy(projectPolicy, args) &&
           !(yield* checkNoTsPathsProxy(
             [searchDir],
             !(args.includes("--no-ts") || projectPolicy.noTs === true),
@@ -120,10 +118,7 @@ export const buildCommand = (
         });
       } else {
         if (
-          (args.includes("--no-ts") ||
-            projectPolicy.noTs === true ||
-            projectPolicy.effectOnly?.length ||
-            Array.isArray(projectPolicy.noTs)) &&
+          hasNoTsPolicy(projectPolicy, args) &&
           !(yield* checkNoTsPathsProxy(
             rawFileArgs,
             !(args.includes("--no-ts") || projectPolicy.noTs === true),
@@ -190,23 +185,12 @@ export const buildCommand = (
                 targets: rawFileArgs,
                 out: outPath,
                 outDir: outDir ?? (outPath ? undefined : "dist"),
-                flags: {
-                  noTs: args.includes("--no-ts"),
-                  noGlobalThis: args.includes("--no-global-this"),
-                  barePipelines: args.includes("--bare-pipelines"),
-                  noDeepDestructure: args.includes("--no-deep-destructure"),
-                },
+                flags: cliPolicyFlags(args),
                 onOutput: (file, content) => ownedOutputs.set(file, content),
                 audit: async (targets, policy) => {
                   projectPolicy = policy;
                   const active = targets.filter((target) => existsSync(target));
-                  if (
-                    !active.length ||
-                    (!args.includes("--no-ts") &&
-                      policy.noTs !== true &&
-                      !policy.effectOnly?.length &&
-                      !Array.isArray(policy.noTs))
-                  )
+                  if (!active.length || !hasNoTsPolicy(policy, args))
                     return true;
                   const valid = await Effect.runPromise(
                     checkNoTsPathsProxy(
@@ -264,15 +248,16 @@ export const buildCommand = (
         ))
       )
         return;
+      const bunFlags = cliPolicyFlags(args);
       yield* Effect.tryPromise({
         try: () =>
           buildBunExecutable(entryFile, targetOut, {
             sourcemap: isSourcemap,
-            noTs: args.includes("--no-ts"),
-            noGlobalThis: args.includes("--no-global-this"),
-            barePipelines: args.includes("--bare-pipelines"),
+            noTs: bunFlags.noTs,
+            noGlobalThis: bunFlags.noGlobalThis,
+            barePipelines: bunFlags.barePipelines,
             noDeepDestructure:
-              args.includes("--no-deep-destructure") ||
+              bunFlags.noDeepDestructure ||
               projectPolicy.noDeepDestructure === true,
             maxDestructureDepth: projectPolicy.maxDestructureDepth,
             allowEarlyReturns: projectPolicy.allowEarlyReturns === true,
@@ -329,45 +314,12 @@ export const buildCommand = (
 
       const result = yield* compileString(source, filePath, {
         sourcemap: isSourcemap,
-        noTs:
-          args.includes("--no-ts") ||
-          isPathPolicyEnabled(projectPolicy.noTs, process.cwd(), filePath),
-        noGlobalThis:
-          args.includes("--no-global-this") ||
-          isPathPolicyEnabled(
-            projectPolicy.noGlobalThis,
-            process.cwd(),
-            filePath,
-          ),
-        barePipelines:
-          args.includes("--bare-pipelines") ||
-          isPathPolicyEnabled(
-            projectPolicy.barePipelines,
-            process.cwd(),
-            filePath,
-          ),
-        noDeepDestructure:
-          args.includes("--no-deep-destructure") ||
-          isPathPolicyEnabled(
-            projectPolicy.noDeepDestructure,
-            process.cwd(),
-            filePath,
-          ),
-        maxDestructureDepth: projectPolicy.maxDestructureDepth,
-        allowHoles: isPathPolicyEnabled(
-          projectPolicy.allowHoles,
+        ...resolveCliPolicyOptions(
+          projectPolicy,
+          args,
           process.cwd(),
           filePath,
         ),
-        allowEarlyReturns: isPathPolicyEnabled(
-          projectPolicy.allowEarlyReturns,
-          process.cwd(),
-          filePath,
-        ),
-        effectOnly: isEffectOnlyFile(projectPolicy, process.cwd(), filePath),
-        effectOnlyDirectories: projectPolicy.effectOnly,
-        modularEffectImports: projectPolicy.modularEffectImports,
-        policyRoot: process.cwd(),
         outputFile: path.basename(targetOut),
       });
 

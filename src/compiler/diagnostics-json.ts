@@ -4,6 +4,7 @@ import type {
   TaggedUnionSchema,
 } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
+import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { BANNED_KEYWORDS, BANNED_SYMBOLS } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
@@ -380,7 +381,8 @@ function inferMissingArmsFromSource(
           }
         }
       }
-    } catch {
+    } catch (error) {
+      if (!(error instanceof FunScriptError)) throw error;
       // Fall back to diagnostic message parsing when source cannot be parsed.
     }
   }
@@ -577,7 +579,8 @@ function inferMissingServicesFromSource(
     );
     const ordered = declared.filter((name) => found.has(name));
     return { matched: true, services: ordered };
-  } catch {
+  } catch (error) {
+    if (!(error instanceof FunScriptError)) throw error;
     return { matched: true, services: [] };
   }
 }

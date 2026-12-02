@@ -3,17 +3,21 @@ import type { BuildOptions, Plugin, PluginBuild } from "esbuild";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { compileString } from "../compiler.js";
-import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  loadProjectConfig,
-} from "../compiler/project-config.js";
+import { loadProjectConfig } from "../compiler/project-config.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
 import {
-  matchesAnyPattern,
   createServerBoundary,
   type ServerBoundaryOptions,
 } from "./server-boundary.js";
+import {
+  appendInlineSourceMap,
+  appendMainRunner,
+  createLazyTypeView,
+  formatServerBoundaryError,
+  resolveCompanionFunFile,
+  resolvePluginCompileOptions,
+  shouldProcessFile,
+} from "./shared.js";
 
 export { TypeView, type ServerBoundaryOptions, type TypeViewOptions };
 
@@ -82,29 +86,13 @@ export function funscriptEsbuildPlugin(
   const filter = options.filter ?? /\.funx?$/;
   const resolveJsToFun = options.resolveJsToFun ?? true;
 
-  let typeView: TypeView | undefined;
-  let typeViewInitPromise: Promise<void> | undefined;
-
-  const ensureTypeView = async () => {
-    if (options.types && !typeView) {
-      const tv = new TypeView(cwd, options.types);
-      typeView = tv;
-      typeViewInitPromise = tv.generate().catch((err) => {
-        typeView = undefined;
-        typeViewInitPromise = undefined;
-        throw err;
-      });
-    }
-    if (typeViewInitPromise) {
-      await typeViewInitPromise;
-    }
-  };
+  const typeView = createLazyTypeView(cwd, options.types);
 
   return {
     name: "funscript-esbuild",
     async setup(build: PluginBuild) {
       if (options.types) {
-        await ensureTypeView();
+        await typeView.ensure();
       }
 
       const violatesServerBoundary = createServerBoundary(
@@ -116,7 +104,12 @@ export function funscriptEsbuildPlugin(
           return {
             errors: [
               {
-                text: `[funscript-esbuild] Server module '${specifier}' cannot be imported into client module '${args.importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptEsbuildPlugin().`,
+                text: formatServerBoundaryError(
+                  "funscript-esbuild",
+                  "funscriptEsbuildPlugin",
+                  specifier,
+                  args.importer,
+                ),
               },
             ],
           };
@@ -138,29 +131,11 @@ export function funscriptEsbuildPlugin(
           return { path: target };
         }
 
-        // If target file already exists as JS/TS, let standard resolver handle it
-        if (
-          await fs.stat(target).then(
-            (s) => s.isFile(),
-            () => false,
-          )
-        ) {
-          return undefined;
-        }
-
         // If resolveJsToFun is enabled, check companion .fun/.funx
         if (resolveJsToFun) {
-          const stem = target.replace(/\.(?:[cm]?[jt]sx?)$/, "");
-          for (const extension of [".fun", ".funx"]) {
-            const candidate = stem + extension;
-            if (
-              await fs.stat(candidate).then(
-                (s) => s.isFile(),
-                () => false,
-              )
-            ) {
-              return { path: candidate };
-            }
+          const companion = await resolveCompanionFunFile(target);
+          if (companion) {
+            return { path: companion };
           }
         }
 
@@ -170,22 +145,8 @@ export function funscriptEsbuildPlugin(
       build.onLoad({ filter }, async (args) => {
         const filename = path.resolve(args.path);
 
-        if (options.include) {
-          const includes = Array.isArray(options.include)
-            ? options.include
-            : [options.include];
-          if (!matchesAnyPattern(filename, includes as (string | RegExp)[])) {
-            return undefined;
-          }
-        }
-
-        if (options.exclude) {
-          const excludes = Array.isArray(options.exclude)
-            ? options.exclude
-            : [options.exclude];
-          if (matchesAnyPattern(filename, excludes as (string | RegExp)[])) {
-            return undefined;
-          }
+        if (!shouldProcessFile(filename, options.include, options.exclude)) {
+          return undefined;
         }
 
         const source =
@@ -199,41 +160,18 @@ export function funscriptEsbuildPlugin(
 
         const result = await Effect.runPromise(
           compileString(source, filename, {
-            preserveFunImports: true,
-            sourcemap,
-            noTs:
-              options.noTs ||
-              isPathPolicyEnabled(projectPolicy.noTs, cwd, filename),
-            noGlobalThis:
-              options.noGlobalThis ||
-              isPathPolicyEnabled(projectPolicy.noGlobalThis, cwd, filename),
-            barePipelines:
-              options.barePipelines ||
-              isPathPolicyEnabled(projectPolicy.barePipelines, cwd, filename),
-            noDeepDestructure:
-              options.noDeepDestructure ||
-              isPathPolicyEnabled(
-                projectPolicy.noDeepDestructure,
-                cwd,
-                filename,
-              ),
-            maxDestructureDepth:
-              options.maxDestructureDepth ?? projectPolicy.maxDestructureDepth,
-            allowEarlyReturns:
-              options.allowEarlyReturns ||
-              isPathPolicyEnabled(
-                projectPolicy.allowEarlyReturns,
-                cwd,
-                filename,
-              ),
-            effectOnly: isEffectOnlyFile(projectPolicy, cwd, filename),
-            effectOnlyDirectories: projectPolicy.effectOnly,
-            policyRoot: cwd,
+            ...resolvePluginCompileOptions(
+              options,
+              projectPolicy,
+              cwd,
+              filename,
+              sourcemap,
+            ),
             virtualSources: options.virtualSources,
           }),
         );
 
-        if (typeView) {
+        if (options.types) {
           await typeView.update(filename);
         }
 
@@ -245,15 +183,11 @@ export function funscriptEsbuildPlugin(
           build.initialOptions.entryPoints,
         );
         if ((options.runMain || options.executable) && isEntry) {
-          contents = `${contents}\nimport * as __funscript_effect from "effect";\nif (typeof main !== "undefined") {\n  if (__funscript_effect.Effect.isEffect(main)) await __funscript_effect.Effect.runPromise(main);\n  else if (typeof main === "function") await main();\n}\n`;
+          contents = appendMainRunner(contents);
         }
         const rawMap = result.sourcemap ?? result.map;
         if (sourcemap && rawMap) {
-          const encodedMap = Buffer.from(
-            JSON.stringify(rawMap),
-            "utf8",
-          ).toString("base64");
-          contents = `${contents}\n//# sourceMappingURL=data:application/json;base64,${encodedMap}\n`;
+          contents = appendInlineSourceMap(contents, rawMap);
         }
 
         return {

@@ -1,5 +1,6 @@
 import type { CheckOptions } from "../compiler/check.js";
 import type { FunScriptProjectConfig } from "../compiler/project-config.js";
+import { cliPolicyFlags } from "./policy.js";
 
 type PolicyFlags = Pick<
   CheckOptions,
@@ -45,10 +46,5 @@ export function commandCheckOptions(
   policy: FunScriptProjectConfig,
   args: readonly string[],
 ) {
-  return checkOptionsFromPolicy(policy, {
-    noTs: args.includes("--no-ts"),
-    noGlobalThis: args.includes("--no-global-this"),
-    barePipelines: args.includes("--bare-pipelines"),
-    noDeepDestructure: args.includes("--no-deep-destructure"),
-  });
+  return checkOptionsFromPolicy(policy, cliPolicyFlags(args));
 }

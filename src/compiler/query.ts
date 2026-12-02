@@ -16,13 +16,10 @@ import type {
 } from "../ast/types.js";
 import { compileString, CompilerError } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
-import { DEFAULT_COMPILER_OPTIONS } from "./check.js";
-import { resolveFunModule } from "./modules/resolution.js";
 import {
-  JSX_INTRINSICS_DECLARATION,
-  TS_RESET_DECLARATION,
-  TYPE_FEST_DECLARATION,
-} from "./typescript-context.js";
+  createVirtualFunProgram,
+  loadTsCompilerOptions,
+} from "./ts-host.js";
 
 export interface EffectChannelInfo {
   success: string;
@@ -88,27 +85,6 @@ interface TopLevelDeclEntry {
     | ErrorDeclaration
     | ServiceDeclaration
     | BindingDeclaration;
-}
-
-function getCompilerOptions(cwd: string): ts.CompilerOptions {
-  let baseOptions: ts.CompilerOptions = { ...DEFAULT_COMPILER_OPTIONS };
-  const configPath = ts.findConfigFile(cwd, ts.sys.fileExists, "tsconfig.json");
-  if (configPath) {
-    const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
-    if (!configFile.error && configFile.config) {
-      const parsed = ts.parseJsonConfigFileContent(
-        configFile.config,
-        ts.sys,
-        path.dirname(configPath),
-      );
-      baseOptions = { ...baseOptions, ...parsed.options };
-    }
-  }
-  return {
-    ...baseOptions,
-    noEmit: true,
-    allowImportingTsExtensions: true,
-  };
 }
 
 function toVirtualTsPath(fullFunPath: string): string {
@@ -872,7 +848,7 @@ export const queryVirtualFiles = (
   Effect.tryPromise({
     try: async () => {
       const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
-      const compilerOptions = getCompilerOptions(cwd);
+      const compilerOptions = loadTsCompilerOptions(cwd);
 
       const virtualTsFiles = new Map<string, string>();
       const compiledFiles: CompiledVirtualFile[] = [];
@@ -922,149 +898,13 @@ export const queryVirtualFiles = (
         });
       }
 
-      const hasTsx = Array.from(virtualTsFiles.keys()).some((fileName) =>
-        fileName.endsWith(".tsx"),
-      );
-      const hasJsxIntrinsicTypes = Array.from(virtualTsFiles.values()).some(
-        (src) => /namespace\s+JSX[\s\S]*?IntrinsicElements/.test(src),
-      );
-      if (hasTsx && !hasJsxIntrinsicTypes) {
-        const jsxTypesPath = path.join(
-          cwd,
-          "__funscript_jsx_intrinsics__.d.ts",
-        );
-        virtualTsFiles.set(jsxTypesPath, JSX_INTRINSICS_DECLARATION);
-      }
-
-      virtualTsFiles.set(
-        path.join(cwd, "__funscript_ts_reset__.d.ts"),
-        TS_RESET_DECLARATION,
-      );
-      virtualTsFiles.set(
-        path.join(cwd, "__funscript_type_fest__.d.ts"),
-        TYPE_FEST_DECLARATION,
-      );
-
       const files: FileQueryReport[] = [];
 
       if (compiledFiles.length > 0) {
-        const defaultHost = ts.createCompilerHost(compilerOptions);
-
-        const resolveVirtualContent = (
-          fileName: string,
-        ): string | undefined => {
-          const norm = path.normalize(fileName);
-          const direct = virtualTsFiles.get(norm);
-          if (direct !== undefined) return direct;
-          if (virtualTsFiles.has(norm + ".ts"))
-            return virtualTsFiles.get(norm + ".ts");
-          if (virtualTsFiles.has(norm + ".tsx"))
-            return virtualTsFiles.get(norm + ".tsx");
-          if (
-            norm.endsWith(".js") &&
-            virtualTsFiles.has(norm.slice(0, -3) + ".ts")
-          ) {
-            return virtualTsFiles.get(norm.slice(0, -3) + ".ts");
-          }
-          if (
-            norm.endsWith(".jsx") &&
-            virtualTsFiles.has(norm.slice(0, -4) + ".tsx")
-          ) {
-            return virtualTsFiles.get(norm.slice(0, -4) + ".tsx");
-          }
-          if (path.basename(fileName) === "__funscript_type_fest__.d.ts") {
-            return TYPE_FEST_DECLARATION;
-          }
-          if (path.basename(fileName) === "__funscript_ts_reset__.d.ts") {
-            return TS_RESET_DECLARATION;
-          }
-          if (path.basename(fileName) === "__funscript_jsx_intrinsics__.d.ts") {
-            return JSX_INTRINSICS_DECLARATION;
-          }
-          return undefined;
-        };
-
-        const host: ts.CompilerHost = {
-          ...defaultHost,
-          getSourceFile: (
-            fileName,
-            languageVersion,
-            onError,
-            shouldCreateNewSourceFile,
-          ) => {
-            const content = resolveVirtualContent(fileName);
-            if (content !== undefined) {
-              return ts.createSourceFile(
-                fileName,
-                content,
-                languageVersion,
-                true,
-              );
-            }
-            return defaultHost.getSourceFile(
-              fileName,
-              languageVersion,
-              onError,
-              shouldCreateNewSourceFile,
-            );
-          },
-          fileExists: (fileName) => {
-            if (resolveVirtualContent(fileName) !== undefined) return true;
-            return defaultHost.fileExists(fileName);
-          },
-          readFile: (fileName) => {
-            const content = resolveVirtualContent(fileName);
-            if (content !== undefined) return content;
-            return defaultHost.readFile(fileName);
-          },
-          writeFile: () => {},
-        };
-
-        host.resolveModuleNames = (names, containingFile) =>
-          names.map((name) => {
-            if (/^\.{1,2}\//.test(name)) {
-              if (name.endsWith(".js")) {
-                const regular = ts.resolveModuleName(
-                  name,
-                  containingFile,
-                  compilerOptions,
-                  defaultHost,
-                ).resolvedModule;
-                if (regular) return regular;
-              }
-              const source = resolveFunModule(
-                containingFile,
-                name,
-                (file) =>
-                  /\.funx?$/.test(file) &&
-                  virtualTsFiles.has(
-                    file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
-                  ),
-                { directories: true },
-              );
-              if (source) {
-                return {
-                  resolvedFileName:
-                    source + (source.endsWith(".funx") ? ".tsx" : ".ts"),
-                  extension: source.endsWith(".funx")
-                    ? ts.Extension.Tsx
-                    : ts.Extension.Ts,
-                };
-              }
-              if (/\.funx?$/.test(name)) return undefined;
-            }
-            return ts.resolveModuleName(
-              name,
-              containingFile,
-              compilerOptions,
-              host,
-            ).resolvedModule;
-          });
-
-        const program = ts.createProgram({
-          rootNames: Array.from(virtualTsFiles.keys()),
-          options: compilerOptions,
-          host,
+        const program = createVirtualFunProgram({
+          cwd,
+          virtualTsFiles,
+          compilerOptions,
         });
         const checker = program.getTypeChecker();
 
