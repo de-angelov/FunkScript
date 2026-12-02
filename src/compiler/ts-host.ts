@@ -21,7 +21,7 @@ export const DEFAULT_COMPILER_OPTIONS: ts.CompilerOptions = {
   jsx: ts.JsxEmit.Preserve,
 };
 
-export interface VirtualSourceCacheEntry {
+interface VirtualSourceCacheEntry {
   mtime?: number;
   stamp?: string;
   sourceFile: ts.SourceFile;
@@ -59,7 +59,7 @@ export function loadTsCompilerOptions(
 }
 
 /** Inject virtual __funscript_*.d.ts ambient shims into virtualTsFiles. */
-export function addVirtualFunShims(
+function addVirtualFunShims(
   virtualTsFiles: Map<string, string>,
   cwd: string,
 ): void {
@@ -98,7 +98,7 @@ function getFileStamp(fileName: string): string | undefined {
 }
 
 /** Create a TypeScript CompilerHost backed by virtual compiled .ts/.tsx sources. */
-export function createVirtualFunCompilerHost(options: {
+function createVirtualFunCompilerHost(options: {
   virtualTsFiles: ReadonlyMap<string, string>;
   compilerOptions: ts.CompilerOptions;
   cache?: Pick<VirtualHostCache, "sourceFiles">;
@@ -114,10 +114,7 @@ export function createVirtualFunCompilerHost(options: {
       return virtualTsFiles.get(norm + ".ts");
     if (virtualTsFiles.has(norm + ".tsx"))
       return virtualTsFiles.get(norm + ".tsx");
-    if (
-      norm.endsWith(".js") &&
-      virtualTsFiles.has(norm.slice(0, -3) + ".ts")
-    ) {
+    if (norm.endsWith(".js") && virtualTsFiles.has(norm.slice(0, -3) + ".ts")) {
       return virtualTsFiles.get(norm.slice(0, -3) + ".ts");
     }
     if (

@@ -1,7 +1,5 @@
 import * as path from "node:path";
-import * as syncFs from "node:fs";
 import type { Program } from "../ast/types.js";
-import { isFileNotFoundError } from "../errors.js";
 import { astName, astChild, type AstInspectNode } from "./ast-inspection.js";
 import {
   loadProjectConfig,
@@ -36,29 +34,7 @@ function loadExplicitEntryConfig(
   projectConfig?: FunScriptProjectConfig,
 ): readonly string[] | undefined {
   const funConfig = projectConfig ?? loadProjectConfig(cwd);
-  if (Array.isArray(funConfig.entry)) {
-    return funConfig.entry;
-  }
-
-  try {
-    const configPath = path.join(cwd, "funscript.json");
-    if (syncFs.existsSync(configPath)) {
-      const config = JSON.parse(syncFs.readFileSync(configPath, "utf8")) as {
-        entry?: unknown;
-      };
-      if (Array.isArray(config.entry)) {
-        return config.entry.filter(
-          (entry): entry is string => typeof entry === "string",
-        );
-      }
-    }
-  } catch (error) {
-    if (!isFileNotFoundError(error) && !(error instanceof SyntaxError)) {
-      throw error;
-    }
-  }
-
-  return undefined;
+  return Array.isArray(funConfig.entry) ? funConfig.entry : undefined;
 }
 
 function isDefaultEntryFilename(funPath: string, cwd: string): boolean {

@@ -123,7 +123,7 @@ generated output, but not in idiomatic FunkScript:
   `Config`).
 - **Running effects mid-program:** `Effect.runPromise`, `runSync`, `runFork`,
   `runCallback`, `run*Exit`, `Runtime.run*`, and `ManagedRuntime` outside modules listed
-  as `entry` in `funscript.json` (see §9.7).
+  as `entry` in `funscript.config.fun` (see §9.7).
 - **Detached fibers and unbounded concurrency:** `Effect.forkDetach` / `forkDetach`
   outside entry modules (use `Effect.forkScoped` or `Effect.forkChild`), and
   `concurrency: "unbounded"` options in `Effect.all` / `Effect.forEach` (see §9.8 and §12.3.1).
@@ -2366,7 +2366,7 @@ Rules:
 
 - `Effect.runPromise`, `runSync`, `runFork`, `runCallback`, `runPromiseExit`,
   `runSyncExit`, `Runtime.run*`, and `ManagedRuntime` are allowed only in modules listed
-  under `entry` in `funscript.json` (default `["src/main.fun"]`). Anywhere else they are a
+  under `entry` in `funscript.config.fun` (default `["src/main.fun"]`). Anywhere else they are a
   `funkscript check` error.
 - Real runtime boundaries — an HTTP framework handler, a CLI library callback, a
   serverless handler — are added to `entry` explicitly, so every place that crosses from
@@ -3269,7 +3269,7 @@ These are the choices that came out of checking the surface for ambiguity:
 | No TypeScript `as` casts (Option C)                                           | TypeScript `as T` / `as any` / `as const` assertions are not supported (`as` is only for `as { ... }` AssemblyScript kernels and import aliases); `UUID("1")` / `Pair([1, "ok"])` use schema constructors, so brands cannot be forged and narrowing is non-magical. |
 | `Clock` / `DateTime` / `Random` instead of `Date.now` / `Math.random`         | Time and randomness are services, so tests control them with `TestClock` and seeded `Random`.                                                                                                                                                            |
 | `Config` instead of `process.env`                                             | Configuration is typed, `Schema`-validated, `Redacted` for secrets, and overridable via `ConfigProvider` in tests.                                                                                                                                       |
-| `run*` only in `entry` modules                                                | Library code describes effects; `export main` is run once with `runMain`, and every Promise boundary is listed in `funscript.json`.                                                                                                                      |
+| `run*` only in `entry` modules                                                | Library code describes effects; `export main` is run once with `runMain`, and every Promise boundary is listed in `funscript.config.fun`.                                                                                                               |
 | No `go` / `chan` / `select` syntax                                            | Effect fibers, `Queue`, and `Effect.race` already are goroutines, channels, and select — structured, interruptible, and typed. `forkScoped` is the default fork; `forkDetach` and unbounded concurrency are flagged.                                     |
 | `and`/`or`/`not` only                                                         | One boolean spelling; symbols are rejected, not normalized.                                                                                                                                                                                              |
 | Only `match` (no `if`, `then`, `else`, `switch`, or `? :`)                    | One branching construct for both structural patterns (`match x`) and boolean conditions (`match` without a scrutinee), keeping the active keyword set to 20. |

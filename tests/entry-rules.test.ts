@@ -155,7 +155,7 @@ export main = Effect.runPromise(Effect.succeed(2))
     }
   });
 
-  it("preserves funscript.json entry fallback and enforces it strictly", () => {
+  it("ignores legacy funscript.json when funscript.config.fun defines no entry", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "funscript-json-entry-"));
     try {
       writeFileSync(
@@ -164,9 +164,10 @@ export main = Effect.runPromise(Effect.succeed(2))
       );
 
       const astWithMain = parseAst("export main = 1");
-      expect(isEntryModule("src/job.fun", astWithMain, dir)).toBe(true);
-      expect(isEntryModule("src/main.fun", astWithMain, dir)).toBe(false);
-      expect(isEntryModule("other/job.fun", astWithMain, dir)).toBe(false);
+      expect(
+        isEntryModule("src/job.fun", parseAst("export value = 1"), dir),
+      ).toBe(false);
+      expect(isEntryModule("src/main.fun", astWithMain, dir)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

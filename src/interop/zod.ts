@@ -76,7 +76,9 @@ function isZodAsyncError(err: unknown): boolean {
 function isEffectAsyncDecodeError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   if (/async/i.test(err.message)) return true;
-  const cause = (err as { cause?: { reasons?: Array<{ defect?: { _tag?: string } }> } }).cause;
+  const cause = (
+    err as { cause?: { reasons?: Array<{ defect?: { _tag?: string } }> } }
+  ).cause;
   return (
     cause?.reasons?.some(
       (reason) => reason.defect?._tag === "AsyncFiberError",
@@ -206,12 +208,9 @@ export function toZod<A, I = unknown>(
 }
 
 /**
- * Schema decoder helper compatible across Effect versions.
- * In Effect v4, delegates to Schema.decodeUnknownEffect.
+ * Schema decoder helper delegating to Effect Schema.decodeUnknownEffect.
  */
 export const decodeUnknown: typeof Schema.decodeUnknownEffect =
-  ((Schema as unknown as Record<string, unknown>).decodeUnknown as
-    typeof Schema.decodeUnknownEffect | undefined) ??
   Schema.decodeUnknownEffect;
 export const decodeUnknownSync = Schema.decodeUnknownSync;
 export const decodeUnknownPromise = Schema.decodeUnknownPromise;
@@ -227,10 +226,7 @@ export const InteropSchema: typeof Schema & {
 } = new Proxy(Schema, {
   get(target, prop, receiver) {
     if (prop === "decodeUnknown" || prop === "decode") {
-      return (
-        (target as Record<string, unknown>).decodeUnknown ??
-        target.decodeUnknownEffect
-      );
+      return target.decodeUnknownEffect;
     }
     return Reflect.get(target, prop, receiver) as unknown;
   },
