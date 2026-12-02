@@ -84,6 +84,7 @@ import { InteropRenameSession, renameInterop } from "./interop-rename.js";
 import { findFillMatchArmsCodeActions } from "./match-arms.js";
 import { findThunkPipelineCodeActions } from "./thunk-pipeline.js";
 import { findErrorChannelCodeActions } from "./error-channel.js";
+import { findDiagnosticRepairActions } from "./repair-actions.js";
 import {
   documentSymbols,
   findWorkspaceDefinition,
@@ -341,7 +342,11 @@ export class FunScriptLspServer extends EventEmitter {
   private updateDocument(document: TextDocumentItem): void {
     this.documents.set(document.uri, document);
     this.syncProjectConfigWatchers();
-    const diagnostics = validateSyntax(document.text, document.uri).diagnostics;
+    const diagnostics = validateSyntax(
+      document.text,
+      document.uri,
+      document.version,
+    ).diagnostics;
     if (diagnostics.length) this.syntaxErrors.add(document.uri);
     else this.syntaxErrors.delete(document.uri);
     this.publishDiagnostics(document.uri, document.version, diagnostics);
@@ -427,10 +432,17 @@ export class FunScriptLspServer extends EventEmitter {
             if (!pending) return;
             this.pendingCodeActions.delete(message.id);
             const current = this.documents.get(pending.uri);
+            const supportsVersionedEdits =
+              this.clientCapabilities?.workspace?.workspaceEdit
+                ?.documentChanges === true;
             pending.resolve(
               current?.version === pending.version &&
                 current.text === pending.text
-                ? message.result
+                ? supportsVersionedEdits
+                  ? message.result
+                  : message.result.filter(
+                      (action) => !action.edit?.documentChanges,
+                    )
                 : [],
             );
           },
@@ -492,7 +504,10 @@ export class FunScriptLspServer extends EventEmitter {
     const uri = params?.textDocument?.uri;
     const doc = uri ? this.documents.get(uri) : undefined;
     if (!doc || !doc.text.trim()) return [];
-    const actions: CodeAction[] = [];
+    const actions: CodeAction[] = findDiagnosticRepairActions(
+      doc,
+      params.context?.diagnostics ?? [],
+    );
     const lines = doc.text.split("\n");
     const wholeRange = {
       start: { line: 0, character: 0 },

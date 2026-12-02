@@ -20,6 +20,7 @@ export function toDiagnostic(
   error: unknown,
   source?: string,
   file?: string,
+  documentVersion?: number,
 ): Diagnostic {
   const err = error as { span?: Span; message?: string };
   const span: Span | undefined = err.span;
@@ -120,6 +121,7 @@ export function toDiagnostic(
     data: {
       primaryMessage: rawMessage,
       diagnosticCode: code === "FS_LEXER" ? "FS_SYNTAX" : code,
+      ...(documentVersion !== undefined ? { documentVersion } : {}),
       explanation:
         error instanceof ImportedSchemaError
           ? error.explanation
@@ -140,6 +142,7 @@ export function toDiagnostic(
 export function validateSyntax(
   source: string,
   uri: string,
+  documentVersion?: number,
 ): { diagnostics: Diagnostic[]; ast?: import("../ast/types.js").Program } {
   const diagnostics: Diagnostic[] = [];
   try {
@@ -155,6 +158,7 @@ export function validateSyntax(
           firstDiagnostic,
           source,
           uri.startsWith("file:") ? fileURLToPath(uri) : uri,
+          documentVersion,
         ),
       );
     return { diagnostics, ast };
@@ -164,6 +168,7 @@ export function validateSyntax(
         error,
         source,
         uri.startsWith("file:") ? fileURLToPath(uri) : uri,
+        documentVersion,
       ),
     );
     return { diagnostics };
@@ -173,8 +178,9 @@ export function validateSyntax(
 export function validateFunScript(
   source: string,
   uri: string = "<anonymous>",
+  documentVersion?: number,
 ): Diagnostic[] {
-  const { diagnostics, ast } = validateSyntax(source, uri);
+  const { diagnostics, ast } = validateSyntax(source, uri, documentVersion);
   if (!diagnostics.length && ast) {
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
     try {
@@ -184,7 +190,7 @@ export function validateFunScript(
       validateBooleanOperators(ast, source, context);
       resolveImportedSchemas(ast, context);
     } catch (error: unknown) {
-      diagnostics.push(toDiagnostic(error, source, filename));
+      diagnostics.push(toDiagnostic(error, source, filename, documentVersion));
     }
   }
   return diagnostics;
