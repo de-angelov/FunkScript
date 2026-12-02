@@ -1,0 +1,34 @@
+[
+  {
+    "name": "A JavaScript boolean operator in FunkScript",
+    "source": "boolean-operator.fun",
+    "fixed": "boolean-operator.fixed.fun",
+    "code": "FS_SYNTAX",
+    "line": 1,
+    "column": 23,
+    "message": "logical AND is 'and'",
+    "hintKind": "replace-banned-syntax",
+    "replacement": "and"
+  },
+  {
+    "name": "A match missing a union variant",
+    "source": "missing-match-arm.fun",
+    "fixed": "missing-match-arm.fixed.fun",
+    "code": "FS_NON_EXHAUSTIVE_MATCH",
+    "line": 7,
+    "column": 3,
+    "message": "Missing variant: 'Overnight'",
+    "help": "Add arm '| Overnight => ...'",
+    "hintKind": "add-match-arms"
+  },
+  {
+    "name": "An unhandled Effect error channel",
+    "source": "unhandled-effect-error.fun",
+    "fixed": "unhandled-effect-error.fixed.fun",
+    "code": "FS_UNHANDLED_ERROR",
+    "line": 5,
+    "column": 56,
+    "message": "Effect error channel mismatch",
+    "help": "Handle the failing error"
+  }
+]
