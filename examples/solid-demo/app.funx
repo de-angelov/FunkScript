@@ -1,0 +1,111 @@
+import { Array } from "effect"
+import { createSignal, createMemo, For } from "solid-js"
+import { render } from "solid-js/web"
+
+schema Todo = {
+  id: Number
+  title: String
+  completed: Boolean
+}
+
+schema Filter =
+  | All
+  | Active
+  | Completed
+
+initialTodos: Array<Todo> = [
+  {
+    id: 1
+    title: "Explore FunkScript"
+    completed: true
+  },
+  {
+    id: 2
+    title: "Build a Solid component"
+    completed: false
+  },
+  {
+    id: 3
+    title: "Ship something useful"
+    completed: false
+  }
+]
+
+visibleTodos = (todos: Array<Todo>, filter: Filter): Array<Todo> =>
+  match filter
+    | All => todos
+    | Active => todos |> Array.filter((todo) => not todo.completed)
+    | Completed => todos |> Array.filter((todo) => todo.completed)
+
+widenFilter = (value: Filter): Filter => value
+
+App = () =>
+  [todos, setTodos] = createSignal(initialTodos)
+  [filter, setFilter] = createSignal(widenFilter(All))
+  [title, setTitle] = createSignal("")
+  [nextId, setNextId] = createSignal(4)
+  visible = createMemo(() => visibleTodos(todos(), filter()))
+  remaining = createMemo(() =>
+    todos()
+    |> Array.filter((todo) => not todo.completed)
+    |> length
+  )
+  addTodo = () =>
+    trimmed = title().trim()
+    match trimmed #= ""
+      | true => false
+      | false =>
+          setTodos((current) =>
+            current
+            |> append({
+              id: nextId()
+              title: trimmed
+              completed: false
+            })
+          )
+          setNextId((id) => id + 1)
+          setTitle("")
+          => true
+  toggleTodo = (id: Number) =>
+    setTodos((current) =>
+      current
+      |> map((todo) =>
+        match todo.id #= id
+          | true => {
+            ...todo
+            completed: not todo.completed
+          }
+          | false => todo
+      )
+    )
+  removeTodo = (id: Number) => setTodos((current) => current |> Array.filter((todo) => todo.id #! id))
+  todoRow = (todo: Todo) =>
+    <li>
+      <label>
+        <input type="checkbox" checked={todo.completed} onChange={() => toggleTodo(todo.id)} />
+        <span class={match todo.completed | true => "done" | false => ""}>{todo.title}</span>
+      </label>
+      <button type="button" class="remove" aria-label="Remove {todo.title}" onClick={() => removeTodo(todo.id)}>×</button>
+    </li>
+  => <main>
+    <header>
+      <p class="eyebrow">SOLID × FUNKSCRIPT</p>
+      <h1>Make room for what matters.</h1>
+      <p>A little list, powered by signals and immutable updates.</p>
+    </header>
+    <section class="panel" aria-label="Todo list">
+      <div class="entry">
+        <input aria-label="New task" placeholder="What needs doing?" value={title()} onInput={(event) => setTitle(event.currentTarget.value)} />
+        <button type="button" onClick={addTodo}>Add task</button>
+      </div>
+      <nav aria-label="Filter tasks">
+        <button type="button" aria-pressed={filter()._tag #= "All"} onClick={() => setFilter(All)}>All</button>
+        <button type="button" aria-pressed={filter()._tag #= "Active"} onClick={() => setFilter(Active)}>Active</button>
+        <button type="button" aria-pressed={filter()._tag #= "Completed"} onClick={() => setFilter(Completed)}>Completed</button>
+      </nav>
+      <ul><For each={visible()}>{todoRow}</For></ul>
+      <footer>{remaining()} remaining · {todos().length} total</footer>
+    </section>
+  </main>
+
+mount = render(() => <App />, document.body)

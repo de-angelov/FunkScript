@@ -25,8 +25,7 @@ Every entry below is compiled by `npm run test:examples`.
 | [`examples/rest-api-server.fun`](../../examples/rest-api-server.fun) | `FunkScript` |
 | [`examples/service-shape.fun`](../../examples/service-shape.fun) | `FunkScript` |
 | [`examples/shapes.fun`](../../examples/shapes.fun) | `FunkScript` |
-| [`examples/solid-demo/domain.fun`](../../examples/solid-demo/domain.fun) | `FunkScript` |
-| [`examples/solid-demo/solid-in-funscript.fun`](../../examples/solid-demo/solid-in-funscript.fun) | `FunkScript` |
+| [`examples/solid-demo/app.funx`](../../examples/solid-demo/app.funx) | `FunkScript JSX` |
 | [`examples/sql-tagged-templates.fun`](../../examples/sql-tagged-templates.fun) | `FunkScript` |
 | [`examples/sqlite-repository.fun`](../../examples/sqlite-repository.fun) | `FunkScript` |
 | [`examples/todo-dashboard.funx`](../../examples/todo-dashboard.funx) | `FunkScript JSX` |

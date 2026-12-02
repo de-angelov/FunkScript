@@ -2338,6 +2338,17 @@ export const typeCheckVirtualFiles = (
           }
 
           const reportUnhandledNullishReturn = (expr: ts.Expression) => {
+            let value = expr;
+            while (ts.isParenthesizedExpression(value))
+              value = value.expression;
+            // JSX syntax constructs an element even when a framework's broad
+            // JSX.Element type also permits null or undefined children.
+            if (
+              ts.isJsxElement(value) ||
+              ts.isJsxSelfClosingElement(value) ||
+              ts.isJsxFragment(value)
+            )
+              return;
             const retType = checker.getTypeAtLocation(expr);
             if (hasNullishMember(retType)) {
               addCustomDiag(
