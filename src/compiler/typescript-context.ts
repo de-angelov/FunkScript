@@ -1,16 +1,12 @@
-import * as fs from "node:fs";
-import path from "node:path";
+import * as path from "node:path";
 import ts from "typescript";
-import { isFileNotFoundError } from "../errors.js";
 import { funSourceToTypeScriptFile } from "./modules/source-files.js";
-
-// Declaration files are immutable for the lifetime of a process in the common
-// case. Share parsed ASTs between compilation contexts, while checking file
-// metadata so edits to node_modules are still picked up.
-const declarationFiles = new Map<
-  string,
-  { stamp: string; sourceFile: ts.SourceFile }
->();
+import {
+  getDeclarationCacheKey,
+  getFileStamp,
+  isDeclarationFilePath,
+  sharedDeclarationSourceFiles,
+} from "./ts-host.js";
 
 export const TS_RESET_DECLARATION =
   '/// <reference types="@total-typescript/ts-reset" />\n' +
@@ -98,17 +94,8 @@ export class TypeScriptCompilationContext {
       return undefined;
     };
 
-    const getFileStamp = (name: string): string => {
-      // ctime also changes when a file is replaced or edited and its mtime
-      // is restored; mtime and size alone can reuse stale files.
-      try {
-        const stat = fs.statSync(name, { bigint: true });
-        return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
-      } catch (error) {
-        if (!isFileNotFoundError(error)) throw error;
-        return "missing";
-      }
-    };
+    const getStampOrMissing = (name: string): string =>
+      getFileStamp(name) ?? "missing";
 
     const host = ts.createCompilerHost(this.options, true);
     const getSourceFile = host.getSourceFile.bind(host);
@@ -138,9 +125,14 @@ export class TypeScriptCompilationContext {
         sourceFiles.set(norm, { stamp: "virtual", sourceFile: sf });
         return sf;
       }
-      if (/\.d\.(?:ts|mts|cts)$/.test(name)) {
-        const stamp = getFileStamp(name);
-        const cached = declarationFiles.get(norm);
+      if (isDeclarationFilePath(name)) {
+        const declKey = getDeclarationCacheKey(
+          norm,
+          version,
+          this.options.moduleResolution,
+        );
+        const stamp = getStampOrMissing(name);
+        const cached = sharedDeclarationSourceFiles.get(declKey);
         if (cached?.stamp === stamp && !shouldCreateNewSourceFile)
           return cached.sourceFile;
         const sf = getSourceFile(
@@ -149,10 +141,12 @@ export class TypeScriptCompilationContext {
           onError,
           shouldCreateNewSourceFile,
         );
-        if (sf) declarationFiles.set(norm, { stamp, sourceFile: sf });
+        if (sf && stamp !== "missing") {
+          sharedDeclarationSourceFiles.set(declKey, { stamp, sourceFile: sf });
+        }
         return sf;
       }
-      const stamp = getFileStamp(name);
+      const stamp = getStampOrMissing(name);
       const cached = sourceFiles.get(norm);
       if (cached?.stamp === stamp && !shouldCreateNewSourceFile)
         return cached.sourceFile;

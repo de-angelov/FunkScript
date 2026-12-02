@@ -11,10 +11,12 @@ import type {
 } from "../ast/types.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { COMPANION_IMPORT_SOURCE } from "../compiler/pipelines/catalog.js";
-import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
-import { Parser } from "../parser/parser.js";
 import { extractComments } from "../formatter/comments.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
 import {
   createTextDocument,
   lineLengthAt,
@@ -103,16 +105,13 @@ type ImportAnalysis = { tokens: Token[]; program: Program };
 function analyzeImports(
   source: string,
   uri: string,
+  cache?: ParsedDocumentCache,
 ): ImportAnalysis | undefined {
   if (!source.trim()) return undefined;
-  try {
-    const tokens = new Lexer(source, uri).tokenize();
-    const program = new Parser(tokens, uri, source).parse();
-    return { tokens, program };
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return undefined;
-  }
+  const parsed = getParsedDocument(source, uri, cache);
+  return parsed.tokens && parsed.ast
+    ? { tokens: parsed.tokens, program: parsed.ast }
+    : undefined;
 }
 
 /** Compute both import actions from a single request-scoped parse. */
@@ -120,8 +119,9 @@ export function findImportCodeActions(
   source: string,
   uri: string,
   range: Range,
+  cache?: ParsedDocumentCache,
 ): CodeAction[] {
-  const analysis = analyzeImports(source, uri);
+  const analysis = analyzeImports(source, uri, cache);
   if (!analysis) return [];
   const actions: CodeAction[] = [];
   for (const find of [autoImportActions, removeUnusedImportActions]) {

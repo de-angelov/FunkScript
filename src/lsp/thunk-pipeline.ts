@@ -5,9 +5,10 @@ import {
 } from "vscode-languageserver/node";
 import type { CallExpression, FunctionExpression } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
-import { isExpectedSyntaxError } from "../errors.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
 import { createTextDocument } from "./text-document.js";
 
 const THUNK_CONSTRUCTORS = new Set([
@@ -24,19 +25,11 @@ export function findThunkPipelineCodeActions(
   source: string,
   uri: string,
   range: Range,
+  cache?: ParsedDocumentCache,
 ): CodeAction[] {
   if (!/\(\s*\)/.test(source)) return [];
-  let program;
-  try {
-    program = new Parser(
-      new Lexer(source, uri).tokenize(),
-      uri,
-      source,
-    ).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return [];
-  }
+  const program = getParsedDocument(source, uri, cache).ast;
+  if (!program) return [];
   const doc = createTextDocument(source, uri);
   const start = doc.offsetAt(range.start);
   const end = doc.offsetAt(range.end);

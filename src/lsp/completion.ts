@@ -19,14 +19,9 @@ import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
 } from "../compiler/pipelines/catalog.js";
-import {
-  isExpectedSyntaxError,
-  isExpectedUriError,
-  isFileNotFoundError,
-} from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
+import { isExpectedUriError, isFileNotFoundError } from "../errors.js";
 import { DOC_CATALOG, getAllDocKeywords } from "./docs.js";
+import { getParsedDocument, ParsedDocumentCache } from "./parsed-documents.js";
 import {
   createTextDocument,
   lineRangeAt,
@@ -606,13 +601,12 @@ function formatTypeNode(typeNode: TypeNode): string {
   }
 }
 
-function tryParse(source: string, uri: string): Program | null {
-  try {
-    return new Parser(new Lexer(source, uri).tokenize(), uri).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return null;
-  }
+function tryParse(
+  source: string,
+  uri: string,
+  cache?: ParsedDocumentCache,
+): Program | null {
+  return getParsedDocument(source, uri, cache).ast;
 }
 
 function resolveModuleDoc(
@@ -671,8 +665,9 @@ function collectServiceMembersFromText(
   text: string,
   uri: string,
   serviceName: string,
+  cache?: ParsedDocumentCache,
 ): Array<{ name: string; detail: string }> {
-  const ast = tryParse(text, uri);
+  const ast = tryParse(text, uri, cache);
   if (ast) {
     for (const top of ast.body) {
       const inner = top.kind === "ExportDeclaration" ? top.declaration : top;
@@ -708,13 +703,14 @@ function collectSchemaMembersFromText(
   text: string,
   uri: string,
   schemaName: string,
+  cache?: ParsedDocumentCache,
 ): Array<{ name: string; kind: CompletionItemKind; detail: string }> {
   const results: Array<{
     name: string;
     kind: CompletionItemKind;
     detail: string;
   }> = [];
-  const ast = tryParse(text, uri);
+  const ast = tryParse(text, uri, cache);
   if (ast) {
     for (const top of ast.body) {
       const inner = top.kind === "ExportDeclaration" ? top.declaration : top;
@@ -828,8 +824,9 @@ function collectRecordBindingMembersFromText(
   text: string,
   uri: string,
   bindingName: string,
+  cache?: ParsedDocumentCache,
 ): Array<{ name: string; kind: CompletionItemKind; detail: string }> {
-  const ast = tryParse(text, uri);
+  const ast = tryParse(text, uri, cache);
   if (ast) {
     for (const top of ast.body) {
       const inner = top.kind === "ExportDeclaration" ? top.declaration : top;
@@ -853,6 +850,7 @@ function collectRecordBindingMembersFromText(
             text,
             uri,
             inner.typeAnnotation.name.name,
+            cache,
           );
         }
       }
@@ -936,8 +934,9 @@ function collectRecordBindingMembersFromText(
 function collectExportedSymbolsFromText(
   text: string,
   uri: string,
+  cache?: ParsedDocumentCache,
 ): Array<{ name: string; kind: CompletionItemKind; detail: string }> {
-  const ast = tryParse(text, uri);
+  const ast = tryParse(text, uri, cache);
   const results: Array<{
     name: string;
     kind: CompletionItemKind;
@@ -1068,6 +1067,7 @@ function resolvePropsFromTypeNode(
   ownerText: string,
   ownerUri: string,
   documents: IndexedDocument[],
+  cache?: ParsedDocumentCache,
 ): Array<{ name: string; type: string }> {
   if (typeNode.kind === "RecordTypeNode") {
     return typeNode.fields.map((f) => ({
@@ -1081,6 +1081,7 @@ function resolvePropsFromTypeNode(
       ownerText,
       ownerUri,
       schemaName,
+      cache,
     );
     if (localFields.length > 0) {
       return localFields.map((f) => ({ name: f.name, type: f.detail }));
@@ -1092,6 +1093,7 @@ function resolvePropsFromTypeNode(
         importedSchema.doc.text,
         importedSchema.doc.uri,
         importedSchema.exportedName,
+        cache,
       ).map((f) => ({ name: f.name, type: f.detail }));
     }
   }
@@ -1103,6 +1105,7 @@ function resolveFunctionComponentProps(
   ownerText: string,
   ownerUri: string,
   documents: IndexedDocument[],
+  cache?: ParsedDocumentCache,
 ): Array<{ name: string; type: string }> {
   if (binding.init.kind === "FunctionExpression") {
     const firstParam = binding.init.params[0];
@@ -1112,6 +1115,7 @@ function resolveFunctionComponentProps(
         ownerText,
         ownerUri,
         documents,
+        cache,
       );
     }
   }
@@ -1123,14 +1127,19 @@ function resolveFunctionComponentProps(
         ownerText,
         ownerUri,
         documents,
+        cache,
       );
     }
   }
   return [];
 }
 
-function parseCleanPrefixAst(source: string, uri: string): Program | null {
-  const direct = tryParse(source, uri);
+function parseCleanPrefixAst(
+  source: string,
+  uri: string,
+  cache?: ParsedDocumentCache,
+): Program | null {
+  const direct = tryParse(source, uri, cache);
   if (direct) return direct;
   // When the user is mid-edit on a JSX tag, strip trailing lines until a clean AST parses
   const doc = createTextDocument(source, uri);
@@ -1152,6 +1161,7 @@ function collectComponentProps(
   uri: string,
   tagName: string,
   documents: IndexedDocument[],
+  cache?: ParsedDocumentCache,
 ): Array<{ name: string; type: string }> {
   const dotIdx = tagName.indexOf(".");
   if (dotIdx !== -1) {
@@ -1171,7 +1181,7 @@ function collectComponentProps(
     } else {
       const ns = collectNamespaceImports(source, uri, documents).get(objName);
       if (ns) {
-        const nsAst = parseCleanPrefixAst(ns.doc.text, ns.doc.uri);
+        const nsAst = parseCleanPrefixAst(ns.doc.text, ns.doc.uri, cache);
         const memberBinding = nsAst
           ? findBindingInProgram(nsAst, propName)
           : null;
@@ -1181,12 +1191,13 @@ function collectComponentProps(
             ns.doc.text,
             ns.doc.uri,
             documents,
+            cache,
           );
         }
       }
     }
 
-    const ast = parseCleanPrefixAst(ownerText, ownerUri);
+    const ast = parseCleanPrefixAst(ownerText, ownerUri, cache);
     const binding = ast ? findBindingInProgram(ast, targetObjName) : null;
     if (binding && binding.init.kind === "RecordExpression") {
       const field = binding.init.entries.find(
@@ -1204,6 +1215,7 @@ function collectComponentProps(
             ownerText,
             ownerUri,
             documents,
+            cache,
           );
         }
       }
@@ -1222,7 +1234,7 @@ function collectComponentProps(
     targetName = imported.exportedName;
   }
 
-  const ast = parseCleanPrefixAst(ownerText, ownerUri);
+  const ast = parseCleanPrefixAst(ownerText, ownerUri, cache);
   if (ast) {
     const binding = findBindingInProgram(ast, targetName);
     if (binding) {
@@ -1231,6 +1243,7 @@ function collectComponentProps(
         ownerText,
         ownerUri,
         documents,
+        cache,
       );
       if (props.length > 0) return props;
     }
@@ -1256,6 +1269,7 @@ function collectComponentProps(
       ownerText,
       ownerUri,
       paramType,
+      cache,
     );
     if (schemaFields.length > 0) {
       return schemaFields.map((f) => ({ name: f.name, type: f.detail }));
@@ -1267,6 +1281,7 @@ function collectComponentProps(
         importedSchema.doc.text,
         importedSchema.doc.uri,
         importedSchema.exportedName,
+        cache,
       ).map((f) => ({ name: f.name, type: f.detail }));
     }
   }
@@ -1363,7 +1378,9 @@ export function complete(
   position: Position,
   documents: IndexedDocument[],
   pipelineAnalysis?: { source: string; inputs: Array<[number, string]> },
+  cache?: ParsedDocumentCache,
 ): CompletionItem[] {
+  const parsedCache = cache ?? new ParsedDocumentCache();
   const isFunx = uri.endsWith(".funx");
   const doc = createTextDocument(source, uri);
   const line = lineTextAt(doc, position.line) ?? "";
@@ -1435,6 +1452,7 @@ export function complete(
       uri,
       jsxCtx.tagName,
       documents,
+      parsedCache,
     )) {
       if (jsxCtx.usedAttrs.has(prop.name)) continue;
       add(
@@ -1482,13 +1500,19 @@ export function complete(
   const add = makeItemAdder(prefix, range, items, member);
 
   if (member) {
-    for (const item of collectSchemaMembersFromText(source, uri, member)) {
+    for (const item of collectSchemaMembersFromText(
+      source,
+      uri,
+      member,
+      parsedCache,
+    )) {
       add(item.name, item.kind, item.detail);
     }
     for (const svcMethod of collectServiceMembersFromText(
       source,
       uri,
       member,
+      parsedCache,
     )) {
       add(
         svcMethod.name,
@@ -1501,6 +1525,7 @@ export function complete(
       source,
       uri,
       member,
+      parsedCache,
     )) {
       add(recField.name, recField.kind, recField.detail);
     }
@@ -1513,6 +1538,7 @@ export function complete(
         importedTarget.doc.text,
         importedTarget.doc.uri,
         importedTarget.exportedName,
+        parsedCache,
       )) {
         add(
           svcMethod.name,
@@ -1525,6 +1551,7 @@ export function complete(
         importedTarget.doc.text,
         importedTarget.doc.uri,
         importedTarget.exportedName,
+        parsedCache,
       )) {
         add(item.name, item.kind, item.detail);
       }
@@ -1532,6 +1559,7 @@ export function complete(
         importedTarget.doc.text,
         importedTarget.doc.uri,
         importedTarget.exportedName,
+        parsedCache,
       )) {
         add(
           recField.name,
@@ -1549,6 +1577,7 @@ export function complete(
       for (const exp of collectExportedSymbolsFromText(
         namespaceTarget.doc.text,
         namespaceTarget.doc.uri,
+        parsedCache,
       )) {
         add(
           exp.name,

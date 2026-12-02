@@ -32,6 +32,43 @@ export interface VirtualHostCache {
   sourceFiles: Map<string, VirtualSourceCacheEntry>;
 }
 
+/**
+ * Declaration files are immutable in the common case. Share parsed ASTs across
+ * compilation contexts and virtual checks while checking file metadata stamps.
+ */
+export const sharedDeclarationSourceFiles = new Map<
+  string,
+  { stamp: string; sourceFile: ts.SourceFile }
+>();
+
+export function isDeclarationFilePath(fileName: string): boolean {
+  return /\.d\.(?:ts|mts|cts)$/.test(fileName);
+}
+
+export function getDeclarationCacheKey(
+  norm: string,
+  languageVersion: ts.ScriptTarget | ts.CreateSourceFileOptions,
+  moduleResolution?: ts.ModuleResolutionKind,
+): string {
+  const target =
+    typeof languageVersion === "number"
+      ? String(languageVersion)
+      : `${languageVersion.languageVersion}:${languageVersion.impliedNodeFormat ?? ""}`;
+  return `${norm}:${target}:${moduleResolution ?? ""}`;
+}
+
+export function getFileStamp(fileName: string): string | undefined {
+  // Include ctime so replaced files whose mtime is restored are never reused.
+  try {
+    const stat = syncFs.statSync(fileName, { bigint: true });
+    return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+  } catch (error) {
+    // Missing files are never reused.
+    if (!isFileNotFoundError(error)) throw error;
+    return undefined;
+  }
+}
+
 /** Load tsconfig.json options from cwd merged with FunkScript defaults. */
 export function loadTsCompilerOptions(
   cwd: string,
@@ -86,17 +123,6 @@ function addVirtualFunShims(
   );
 }
 
-function getFileStamp(fileName: string): string | undefined {
-  try {
-    const stat = syncFs.statSync(fileName, { bigint: true });
-    return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
-  } catch (error) {
-    // Missing files are never reused.
-    if (!isFileNotFoundError(error)) throw error;
-    return undefined;
-  }
-}
-
 /** Create a TypeScript CompilerHost backed by virtual compiled .ts/.tsx sources. */
 function createVirtualFunCompilerHost(options: {
   virtualTsFiles: ReadonlyMap<string, string>;
@@ -104,7 +130,7 @@ function createVirtualFunCompilerHost(options: {
   cache?: Pick<VirtualHostCache, "sourceFiles">;
 }): ts.CompilerHost {
   const { virtualTsFiles, compilerOptions, cache } = options;
-  const defaultHost = ts.createCompilerHost(compilerOptions);
+  const defaultHost = ts.createCompilerHost(compilerOptions, true);
 
   const resolveVirtualContent = (fileName: string): string | undefined => {
     const norm = path.normalize(fileName);
@@ -162,6 +188,34 @@ function createVirtualFunCompilerHost(options: {
           return sf;
         }
         return ts.createSourceFile(fileName, content, languageVersion, true);
+      }
+
+      if (!shouldCreateNewSourceFile && isDeclarationFilePath(fileName)) {
+        const declKey = getDeclarationCacheKey(
+          norm,
+          languageVersion,
+          compilerOptions.moduleResolution,
+        );
+        const stamp = getFileStamp(fileName);
+        if (stamp !== undefined) {
+          const cachedDecl = sharedDeclarationSourceFiles.get(declKey);
+          if (cachedDecl?.stamp === stamp) {
+            return cachedDecl.sourceFile;
+          }
+          const sf = defaultHost.getSourceFile(
+            fileName,
+            languageVersion,
+            onError,
+            shouldCreateNewSourceFile,
+          );
+          if (sf) {
+            sharedDeclarationSourceFiles.set(declKey, {
+              stamp,
+              sourceFile: sf,
+            });
+          }
+          return sf;
+        }
       }
 
       if (cache) {

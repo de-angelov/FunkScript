@@ -12,13 +12,11 @@ import {
   type TextEdit,
   type WorkspaceEdit,
 } from "vscode-languageserver/node";
-import type { Program } from "../ast/types.js";
-import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
+import { isExpectedUriError } from "../errors.js";
 import { resolveFunModule } from "../compiler/modules/resolution.js";
 import { DefinitionFinder, findDefinition, spanToRange } from "./definition.js";
 import {
+  getParsedDocument,
   ParsedDocumentCache,
   type Occurrence,
   type ParsedDocument,
@@ -34,15 +32,6 @@ function documentKey(uri: string): string {
     return realpathSync(fileURLToPath(uri));
   } catch {
     return uri;
-  }
-}
-
-function parse(source: string, uri: string): Program | null {
-  try {
-    return new Parser(new Lexer(source, uri).tokenize(), uri, source).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return null;
   }
 }
 
@@ -380,8 +369,9 @@ export function references(
   position: { line: number; character: number },
   docs: Doc[],
   includeDeclaration: boolean,
+  cache?: ParsedDocumentCache,
 ): Location[] {
-  const analysis = new NavigationAnalysis(source, uri, docs);
+  const analysis = new NavigationAnalysis(source, uri, docs, cache);
   const selected = analysis.selected(uri, position);
   return selected ? analysis.references(uri, selected, includeDeclaration) : [];
 }
@@ -499,8 +489,12 @@ export function rename(
   return { changes };
 }
 
-export function documentSymbols(source: string, uri: string): DocumentSymbol[] {
-  const ast = parse(source, uri);
+export function documentSymbols(
+  source: string,
+  uri: string,
+  cache?: ParsedDocumentCache,
+): DocumentSymbol[] {
+  const ast = getParsedDocument(source, uri, cache).ast;
   if (!ast) return [];
   const symbols: DocumentSymbol[] = [];
   for (const top of ast.body) {
@@ -524,10 +518,11 @@ export function documentSymbols(source: string, uri: string): DocumentSymbol[] {
 export function workspaceSymbols(
   docs: Doc[],
   query: string,
+  cache?: ParsedDocumentCache,
 ): SymbolInformation[] {
   const needle = query.toLowerCase();
   return docs.flatMap((doc) =>
-    documentSymbols(doc.text, doc.uri)
+    documentSymbols(doc.text, doc.uri, cache)
       .filter((symbol) => symbol.name.toLowerCase().includes(needle))
       .map((symbol) => ({
         name: symbol.name,
@@ -544,12 +539,14 @@ export function findWorkspaceDefinition(
   position: { line: number; character: number },
   docs: Doc[],
   linkSupport = false,
+  cache?: ParsedDocumentCache,
 ): Location | LocationLink[] | null {
-  const analysis = new NavigationAnalysis(source, uri, docs);
+  const analysis = new NavigationAnalysis(source, uri, docs, cache);
   const occ = analysis.selected(uri, position);
   if (!occ) return null;
   const imported = analysis.importedForOccurrence({ uri, text: source }, occ);
-  if (!imported) return findDefinition(source, uri, position, linkSupport);
+  if (!imported)
+    return findDefinition(source, uri, position, linkSupport, cache);
   const resolved = analysis.resolveExport(imported.doc, imported.exportedName);
   if (!resolved) return null;
   const target = resolved.doc;

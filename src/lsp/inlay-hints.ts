@@ -15,8 +15,10 @@ import type {
 import { compileString } from "../compiler.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
 import { createTextDocument } from "./text-document.js";
 
 function isInsideRange(pos: Position, range?: Range): boolean {
@@ -77,18 +79,12 @@ export function findInlayHints(
   source: string,
   uri: string,
   range?: Range,
+  cache?: ParsedDocumentCache,
 ): InlayHint[] {
   if (!source || source.trim().length === 0) return [];
 
-  let program: Program;
-  try {
-    const lexer = new Lexer(source, uri);
-    const tokens = lexer.tokenize();
-    program = new Parser(tokens, uri, source).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return [];
-  }
+  const program: Program | null = getParsedDocument(source, uri, cache).ast;
+  if (!program) return [];
 
   const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
   const context = new TypeScriptCompilationContext(filename);

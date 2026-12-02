@@ -8,13 +8,13 @@ import type {
   FunctionExpression,
   MatchExpression,
   Pattern,
-  Program,
   RecordSchema,
   TypeNode,
 } from "../ast/types.js";
-import { isExpectedSyntaxError } from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
 import {
   createTextDocument,
   lineLengthAt,
@@ -81,18 +81,12 @@ export function findFillMatchArmsCodeActions(
   source: string,
   uri: string,
   range: Range,
+  cache?: ParsedDocumentCache,
 ): CodeAction[] {
   if (!source || !source.includes("match")) return [];
 
-  let program: Program;
-  try {
-    const lexer = new Lexer(source, uri);
-    const tokens = lexer.tokenize();
-    program = new Parser(tokens, uri, source).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return [];
-  }
+  const program = getParsedDocument(source, uri, cache).ast;
+  if (!program) return [];
 
   // 1. Collect all declared tagged union schemas in the module
   const schemas = new Map<string, VariantInfo[]>(BUILTIN_SCHEMAS);

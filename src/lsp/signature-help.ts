@@ -14,6 +14,10 @@ import { resolveFunModule } from "../compiler/modules/resolution.js";
 import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
 import { createTextDocument, strictOffsetAt } from "./text-document.js";
 
 const marker = "__funkscript_signature_help_argument__";
@@ -90,20 +94,25 @@ export function findSignatureHelp(
   uri: string,
   position: Position,
   documents: ReadonlyArray<{ uri: string; text: string }> = [],
+  cache?: ParsedDocumentCache,
 ): SignatureHelp | null {
   const offset = cursorOffset(source, position);
   if (offset === undefined || source.includes(marker)) return null;
   try {
-    let tokens: Token[];
-    try {
-      tokens = new Lexer(source, uri).tokenize();
-    } catch (error) {
-      if (!(error instanceof FunScriptError)) throw error;
-      // The cursor is often inside a string that has not been closed yet.
-      tokens = new Lexer(
-        source.slice(0, offset) + '"' + source.slice(offset),
-        uri,
-      ).tokenize();
+    let tokens: Token[] | null = cache
+      ? getParsedDocument(source, uri, cache).tokens
+      : null;
+    if (!tokens) {
+      try {
+        tokens = new Lexer(source, uri).tokenize();
+      } catch (error) {
+        if (!(error instanceof FunScriptError)) throw error;
+        // The cursor is often inside a string that has not been closed yet.
+        tokens = new Lexer(
+          source.slice(0, offset) + '"' + source.slice(offset),
+          uri,
+        ).tokenize();
+      }
     }
     const active = activeArgument(tokens, offset);
     if (!active) return null;

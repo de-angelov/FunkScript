@@ -563,17 +563,34 @@ export class FunScriptLspServer extends EventEmitter {
 
     actions.push(
       ...this.collectSyntaxSafe(() =>
-        findFillMatchArmsCodeActions(doc.text, uri, params.range),
+        findFillMatchArmsCodeActions(
+          doc.text,
+          uri,
+          params.range,
+          this.parsedDocuments,
+        ),
       ),
     );
 
     actions.push(
       ...this.collectSyntaxSafe(() =>
-        findImportCodeActions(doc.text, uri, params.range),
+        findImportCodeActions(
+          doc.text,
+          uri,
+          params.range,
+          this.parsedDocuments,
+        ),
       ),
     );
 
-    actions.push(...findThunkPipelineCodeActions(doc.text, uri, params.range));
+    actions.push(
+      ...findThunkPipelineCodeActions(
+        doc.text,
+        uri,
+        params.range,
+        this.parsedDocuments,
+      ),
+    );
 
     actions.push(
       ...this.collectSyntaxSafe(() =>
@@ -694,6 +711,7 @@ export class FunScriptLspServer extends EventEmitter {
       params.position,
       this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
       clientSupportsLink,
+      this.parsedDocuments,
     );
   }
 
@@ -713,13 +731,14 @@ export class FunScriptLspServer extends EventEmitter {
     if (
       /^[A-Z]/.test(word) &&
       /\bimport\b/.test(doc.text) &&
-      hasRelativeImportedName(doc.text, uri, word)
+      hasRelativeImportedName(doc.text, uri, word, this.parsedDocuments)
     ) {
       let imported = await importedFunSchemaHover(
         doc.text,
         uri,
         params.position,
         this.getDocuments(),
+        this.parsedDocuments,
       );
       if (!imported) {
         const snapshot = this.workspaceSnapshot(true);
@@ -729,17 +748,23 @@ export class FunScriptLspServer extends EventEmitter {
             uri,
             params.position,
             snapshot.fun,
+            this.parsedDocuments,
           );
       }
       if (imported) return imported;
     }
-    return findHoverAsync(doc.text, uri, params.position);
+    return findHoverAsync(doc.text, uri, params.position, this.parsedDocuments);
   }
 
   public onInlayHintHandler(params: InlayHintParams): InlayHint[] {
     const entry = this.resolveDocument(params);
     if (!entry) return [];
-    return findInlayHints(entry.doc.text, entry.uri, params?.range);
+    return findInlayHints(
+      entry.doc.text,
+      entry.uri,
+      params?.range,
+      this.parsedDocuments,
+    );
   }
 
   public onSignatureHelpHandler(
@@ -752,6 +777,7 @@ export class FunScriptLspServer extends EventEmitter {
       entry.uri,
       params.position,
       this.getDocuments(),
+      this.parsedDocuments,
     );
   }
 
@@ -764,6 +790,7 @@ export class FunScriptLspServer extends EventEmitter {
       params.position,
       this.getDocuments(),
       this.pipelineCompletionInputs.get(entry.uri),
+      this.parsedDocuments,
     );
   }
 
@@ -771,7 +798,9 @@ export class FunScriptLspServer extends EventEmitter {
     params: DocumentSymbolParams,
   ): DocumentSymbol[] {
     const entry = this.resolveDocument(params);
-    return entry ? documentSymbols(entry.doc.text, entry.uri) : [];
+    return entry
+      ? documentSymbols(entry.doc.text, entry.uri, this.parsedDocuments)
+      : [];
   }
 
   public onWorkspaceSymbolHandler(
@@ -780,6 +809,7 @@ export class FunScriptLspServer extends EventEmitter {
     return workspaceSymbols(
       this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
       params?.query ?? "",
+      this.parsedDocuments,
     );
   }
 
@@ -792,6 +822,7 @@ export class FunScriptLspServer extends EventEmitter {
           params.position,
           this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
           params.context.includeDeclaration,
+          this.parsedDocuments,
         )
       : [];
   }
