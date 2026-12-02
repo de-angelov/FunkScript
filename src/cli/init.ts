@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { toErrorMessage } from "../errors.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
+import { FUNKSCRIPT_SKILL_MD } from "./init-skill.js";
 
 export type TemplateType =
   "effect-cli" | "bun-server" | "vite-react" | "vite-solid";
@@ -499,7 +500,10 @@ export function initProject(targetDir: string, options: InitOptions = {}) {
       }
     }
 
-    const files = getTemplateFiles(projectName, resolvedTemplate);
+    const files = {
+      ...getTemplateFiles(projectName, resolvedTemplate),
+      ".agents/skills/funkscript/SKILL.md": FUNKSCRIPT_SKILL_MD,
+    };
 
     yield* Effect.tryPromise({
       try: async () => {

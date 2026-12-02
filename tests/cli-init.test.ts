@@ -76,6 +76,19 @@ describe("cli/init", () => {
         "utf8",
       );
       expect(readme).toContain("# my-cli");
+
+      const skill = await fs.readFile(
+        path.join(projectDir, ".agents/skills/funkscript/SKILL.md"),
+        "utf8",
+      );
+      const repoSkill = await fs.readFile(
+        path.resolve(".agents/skills/funkscript/SKILL.md"),
+        "utf8",
+      );
+      expect(skill).toBe(repoSkill);
+      expect(skill).toContain("name: funkscript");
+      expect(skill).toContain("funkscript check --json");
+      expect(skill).toContain("funkscript query");
     });
 
     it("scaffolds bun-server template", async () => {

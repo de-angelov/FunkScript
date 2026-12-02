@@ -1,0 +1,91 @@
+---
+name: funkscript
+description: >-
+  Author, debug, type-check, and refactor FunkScript (.fun / .funx) programs
+  using the canonical Effect v4 syntax and CLI workflow (explain, fmt, check --json,
+  query --json, test, run). Use whenever writing, reviewing, or fixing .fun or
+  .funx code in a FunkScript project.
+---
+
+# FunkScript Authoring & Agent Loop
+
+FunkScript (`.fun`, `.funx` for JSX) is an indentation-based language that compiles to readable TypeScript on the Effect v4 + `ts-pattern` + `Mutative` ecosystem. There is one canonical construct per job; JS/TS escape idioms are rejected by the parser or `funkscript check`.
+
+## Agent Edit & Verification Loop
+
+Follow this loop instead of guessing types or scraping prose logs:
+
+1. **Look up syntax from the compiler catalogue (never guess):**
+   ```sh
+   funkscript explain <topic> --json   # or: funkscript explain --list --json
+   ```
+2. **Edit `.fun` / `.funx` files, then format:**
+   ```sh
+   funkscript fmt src tests
+   ```
+3. **Run machine-readable type & policy checks and inspect `repairHints`:**
+   ```sh
+   funkscript check --json --idiomatic
+   ```
+   - Apply deterministic `repairHints[].edits` when emitted (e.g. `_ <- expr` for bare non-final effects, missing `match` arms, `|> Effect.provide(<Service>Live)`).
+4. **Inspect resolved `Effect<A, E, R>` channels, schemas, and `???` holes:**
+   ```sh
+   funkscript query src --json
+   funkscript query src --symbol <name> --json
+   funkscript query src --escapes --json   # audit ts {}, js, | _ =>, ???
+   ```
+5. **Run tests or entrypoints:**
+   ```sh
+   funkscript test
+   funkscript run src/main.fun
+   ```
+
+## Canonical Surface Cheat Sheet
+
+| Job            | FunkScript Way                                           | Notes                                                    |
+| -------------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| Binding        | `x = 1` / `x: Number = 1`                                | Immutable by default                                     |
+| Function       | `add = (a: Number, b: Number) => a + b`                  | Block bodies close with `=> expr`                        |
+| Pipeline       | `xs \|> Array.map((x) => x * 2)`                         | `\|>` eager, `\|>>` deferred                             |
+| Schema / Union | `export schema User = { id: String }`                    | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`     |
+| TS Schema      | `ts schema Name = ImportedTsType`                        | Wrap external TS types cleanly                           |
+| Error          | `export error NotFound(id: String)`                      | Recoverable error in Effect `E` channel                  |
+| Service / DI   | `export service Repo` + `Layer.succeed` / `Layer.effect` | Provide with `\|> Effect.provide(RepoLive)`              |
+| Effect block   | `effect { u <- Repo.find(id); => u }`                    | Discard side effects explicitly: `_ <- Console.log(...)` |
+| Match          | `match x \| Some(v) => v \| None => 0`                   | Omit `\| _ =>` for compile-time exhaustiveness           |
+| Guard          | `\| Circle(r) when r <= 0 => 0`                          | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"` |
+| Local draft    | `mut d = user` / `u \|> mut (d) => d.name = "Ada"`       | Shallow record update: `{ ...u, name: "Ada" }`           |
+| Absence        | `Option<String>` (`Option.some`, `Option.none()`)        | Never use `null` or `undefined`                          |
+| Equality       | `#=` / `#!` (value), `@=` / `@!` (reference)             | Never use `==`, `===`, `!=`, `!==`                       |
+| Booleans       | `and`, `or`, `not`                                       | Never use `&&`, `\|\|`, `!`                              |
+| Typed hole     | `???` or `??? "todo"`                                    | Query expected type via `funkscript query --json`        |
+| JSX (`.funx`)  | `<Card title={t} {...rest}>{body}</Card>`                | Fragments `<>...</>`                                     |
+
+## Micro-Patterns (Testing & JS Interop)
+
+```funkscript
+// 1. Native test file (tests/*.test.fun)
+import { describe, it, expect } from "funkscript/test"
+
+suite = describe("Math", () =>
+  it("adds", () => expect(1 + 2).toBe(3))
+)
+```
+
+```funkscript
+// 2. Promise / nullable JS interop (lifts Promise<T | null> -> Effect<Option<T>, JsInteropError>)
+ts { const fetchRaw = (id: string): Promise<string | null> => Promise.resolve(id); }
+
+loadName = (id: String) => effect {
+  raw <- js fetchRaw(id)
+  => raw |> Option.getOrElse(() => "guest")
+}
+```
+
+## Banned JS/TS Habits (Do Not Emit)
+
+- **Bindings & mutation:** `let`, `var`, `const`, `++`, `--`, top-level `mut`.
+- **Control flow:** `if`, `else`, `switch`, ternary `? :`, `for`, `while`, `return` (use `match`, `when`, `=> value`, `Array.*`, `Effect.forEach`).
+- **Errors & async:** `throw`, `try`, `catch`, `finally`, `async`, `await`, `Promise` (use `effect`, `error`, `Effect.tryPromise`, `js`).
+- **Types & nullability:** `class`, `interface`, `enum`, `type`, `data`, `null`, `undefined`, `any`, `as` casts, `??`.
+- **Hidden globals:** `Date.now()`, `Math.random()`, `process.env` (use `Clock`, `Random`, `Config`), and unjustified `ts { ... }` blocks outside FFI boundaries.
