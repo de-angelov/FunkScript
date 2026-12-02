@@ -40,6 +40,10 @@ vi.mock("vscode", () => {
       showWarningMessage: vi.fn().mockResolvedValue(undefined),
       showErrorMessage: vi.fn().mockResolvedValue(undefined),
       showTextDocument: vi.fn().mockResolvedValue({}),
+      onDidChangeActiveTextEditor: vi.fn((callback: Function) => {
+        workspaceEvents.set("activeEditor", callback);
+        return { dispose: vi.fn() };
+      }),
       activeTextEditor: undefined,
     },
     commands: {
@@ -60,6 +64,18 @@ vi.mock("vscode", () => {
       createFileSystemWatcher: vi.fn((pattern: string) => ({
         pattern,
         dispose: vi.fn(),
+        onDidCreate: vi.fn((callback: Function) => {
+          workspaceEvents.set("dependencyCreate", callback);
+          return { dispose: vi.fn() };
+        }),
+        onDidChange: vi.fn((callback: Function) => {
+          workspaceEvents.set("dependencyChange", callback);
+          return { dispose: vi.fn() };
+        }),
+        onDidDelete: vi.fn((callback: Function) => {
+          workspaceEvents.set("dependencyDelete", callback);
+          return { dispose: vi.fn() };
+        }),
       })),
       onDidChangeConfiguration: vi.fn(() => ({ dispose: vi.fn() })),
       onDidOpenTextDocument: vi.fn((callback: Function) => {
@@ -720,14 +736,14 @@ describe("VS Code Extension Package (TASK-018)", () => {
         expect(createdClients[1].stopped).toBe(true);
         expect(createdClients[2].stopped).toBe(false);
         expect(
-          watcherFactory.mock.results[0].value.dispose,
+          watcherFactory.mock.results[1].value.dispose,
         ).toHaveBeenCalledOnce();
         expect(
-          watcherFactory.mock.results[1].value.dispose,
+          watcherFactory.mock.results[2].value.dispose,
         ).toHaveBeenCalledOnce();
         await deactivate();
         expect(
-          watcherFactory.mock.results[2].value.dispose,
+          watcherFactory.mock.results[3].value.dispose,
         ).toHaveBeenCalledOnce();
       } finally {
         await deactivate();
@@ -737,6 +753,138 @@ describe("VS Code Extension Package (TASK-018)", () => {
               get: (_key: string, value?: any) => value ?? "funscript",
             }) as any,
         );
+      }
+    });
+
+    it("uses the nearest workspace compiler and respects explicit configuration", async () => {
+      const { findWorkspaceServer, resolveServerPath } =
+        await import("../editors/vscode/src/extension.js");
+      const vscode = await import("vscode");
+      const configuration = vi.mocked(vscode.workspace.getConfiguration);
+      const getFolder = vi.mocked(vscode.workspace.getWorkspaceFolder);
+      const directory = await fs.mkdtemp(
+        path.join(os.tmpdir(), "funkscript-server-"),
+      );
+      try {
+        const outer = path.join(directory, "node_modules/funkscript");
+        const inner = path.join(directory, "nested/node_modules/funkscript");
+        for (const dir of [outer, inner]) {
+          await fs.mkdir(path.join(dir, "dist"), { recursive: true });
+          await fs.writeFile(
+            path.join(dir, "package.json"),
+            JSON.stringify({ bin: { funkscript: "dist/cli.js" } }),
+          );
+          await fs.writeFile(path.join(dir, "dist/cli.js"), "");
+        }
+        expect(
+          findWorkspaceServer(path.join(directory, "nested"), directory),
+        ).toBe(path.join(inner, "dist/cli.js"));
+        expect(
+          findWorkspaceServer(path.join(directory, "other"), directory),
+        ).toBe(path.join(outer, "dist/cli.js"));
+        expect(findWorkspaceServer(os.tmpdir(), directory)).toBeUndefined();
+        const doc = {
+          fileName: path.join(directory, "nested/app.fun"),
+          uri: {},
+        } as any;
+        getFolder.mockReturnValue({ uri: { fsPath: directory } } as any);
+        configuration.mockReturnValue({
+          get: () => "funkscript",
+          inspect: () => ({ globalValue: "funkscript" }),
+        } as any);
+        expect(resolveServerPath(doc)).toBe("funkscript");
+        configuration.mockReturnValue({
+          get: () => "funkscript",
+          inspect: () => ({ defaultValue: "funkscript" }),
+        } as any);
+        expect(resolveServerPath(doc)).toBe(path.join(inner, "dist/cli.js"));
+      } finally {
+        configuration.mockReset().mockImplementation(
+          () =>
+            ({
+              get: (_key: string, value?: any) => value ?? "funscript",
+            }) as any,
+        );
+        getFolder.mockReset().mockReturnValue({} as any);
+        await fs.rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it("switches workspace compiler and restarts after dependency changes", async () => {
+      const vscode = await import("vscode");
+      const { activate, deactivate } =
+        await import("../editors/vscode/src/extension.js");
+      const directory = await fs.mkdtemp(
+        path.join(os.tmpdir(), "funkscript-workspaces-"),
+      );
+      const configuration = vi.mocked(vscode.workspace.getConfiguration);
+      const getFolder = vi.mocked(vscode.workspace.getWorkspaceFolder);
+      const window = vscode.window as any;
+      const previous = window.activeTextEditor;
+      try {
+        const docs = [];
+        for (const name of ["one", "two"]) {
+          const root = path.join(directory, name);
+          const pkg = path.join(root, "node_modules/funkscript");
+          await fs.mkdir(pkg, { recursive: true });
+          await fs.writeFile(
+            path.join(pkg, "package.json"),
+            JSON.stringify({ bin: "cli.js" }),
+          );
+          await fs.writeFile(
+            path.join(pkg, "cli.js"),
+            "console.log('funkscript 1.0.0')",
+          );
+          docs.push({
+            fileName: path.join(root, "app.fun"),
+            languageId: "funscript",
+            uri: { fsPath: path.join(root, "app.fun"), scheme: "file" },
+          });
+        }
+        getFolder.mockImplementation(
+          (uri: any) =>
+            ({
+              uri: {
+                fsPath: path.join(
+                  directory,
+                  uri.fsPath.includes("/one/") ? "one" : "two",
+                ),
+              },
+            }) as any,
+        );
+        configuration.mockReturnValue({
+          get: (key: string) => (key === "serverPath" ? "funkscript" : "off"),
+          inspect: () => ({ defaultValue: "funkscript" }),
+        } as any);
+        window.activeTextEditor = { document: docs[0] };
+        createdClients.length = 0;
+        activate({ subscriptions: [] } as any);
+        expect(createdClients[0].serverOptions.args[0]).toContain(
+          "one/node_modules/funkscript/cli.js",
+        );
+        window.activeTextEditor = { document: docs[1] };
+        workspaceEvents.get("activeEditor")!({ document: docs[1] });
+        await vi.waitFor(() => expect(createdClients).toHaveLength(2));
+        expect(createdClients[1].serverOptions.args[0]).toContain(
+          "two/node_modules/funkscript/cli.js",
+        );
+        workspaceEvents.get("dependencyChange")!({
+          fsPath: path.join(directory, "two/package-lock.json"),
+        });
+        await vi.waitFor(() => expect(createdClients).toHaveLength(3), {
+          timeout: 5000,
+        });
+      } finally {
+        await deactivate();
+        window.activeTextEditor = previous;
+        configuration.mockReset().mockImplementation(
+          () =>
+            ({
+              get: (_key: string, value?: any) => value ?? "funscript",
+            }) as any,
+        );
+        getFolder.mockReset().mockReturnValue({} as any);
+        await fs.rm(directory, { recursive: true, force: true });
       }
     });
 
@@ -903,7 +1051,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const vscode = await import("vscode");
       const executable = path.resolve("dist/cli/index.js");
       const configuration = vi.mocked(vscode.workspace.getConfiguration);
-      configuration.mockReturnValueOnce({
+      configuration.mockReturnValue({
         get: (key: string) => (key === "serverPath" ? executable : "off"),
       } as any);
       const { activate, deactivate } =
@@ -923,6 +1071,12 @@ describe("VS Code Extension Package (TASK-018)", () => {
         );
       } finally {
         await deactivate();
+        configuration.mockReset().mockImplementation(
+          () =>
+            ({
+              get: (_key: string, value?: any) => value ?? "funscript",
+            }) as any,
+        );
       }
     });
 

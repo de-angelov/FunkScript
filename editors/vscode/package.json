@@ -155,7 +155,7 @@
         "funscript.serverPath": {
           "type": "string",
           "default": "funkscript",
-          "description": "Path to the funkscript executable for the LSP server and commands"
+          "description": "Override the FunkScript executable for the language server and commands. By default, use the workspace installation, then PATH."
         },
         "funscript.trace.server": {
           "type": "string",
