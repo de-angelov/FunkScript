@@ -12,6 +12,7 @@ import {
 export function toLspDiagnostic(
   item: TypeCheckDiagnostic,
   source: string,
+  documentVersion?: number,
 ): Diagnostic {
   const details = attachRepairHints(diagnosticFields(item), source);
   return {
@@ -41,6 +42,7 @@ export function toLspDiagnostic(
       suggestedAction: details.help,
       funCode: details.funCode,
       repairHints: details.repairHints,
+      ...(documentVersion !== undefined ? { documentVersion } : {}),
     },
   };
 }

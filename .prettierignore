@@ -1,6 +1,11 @@
 node_modules
 dist
+.funscript
+.funscript-cache
+site/.astro
 docs/reference
 README.md
 docs/syntax.md
-tests/fixtures/conformance/**/*.expected.ts
+# Most fixtures preserve exact or intentionally invalid source text.
+tests/fixtures/*
+!tests/fixtures/formatter/

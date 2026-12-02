@@ -33,11 +33,16 @@ Use `--sarif` for SARIF 2.1.0 output. Add `--warnings-as-errors` to make warning
 Language-server diagnostics expose the same canonical code, explanation, suggested action, and
 repair hints in their `data` field. Their standard LSP `code` remains the original compiler or
 TypeScript code for compatibility; LSP positions use zero-based lines and columns.
+The language server offers versioned quick fixes for boolean operator replacements. It recomputes
+those edits against the current document and declines stale or inconsistent diagnostic data. Other
+repair hints remain available as metadata for clients; some require type information or a choice
+between alternatives before they can be applied safely.
 
 Run `funkscript doctor` to check the Node version, package module mode, compiler dependencies,
 FunkScript config, source files, duplicate `.fun`/`.funx` stems, and generated type-view manifest.
 It also compares the running compiler with the project installation and reports an explicit
-workspace VS Code server setting. The VS Code status bar identifies the server actually running;
+workspace VS Code server setting. Different installations are reported even when their version
+strings match, since their contents may differ. The VS Code status bar identifies the server actually running;
 `doctor` cannot inspect the editor process or user-level VS Code settings.
 `--json` returns the same checks in machine-readable form; required failures exit nonzero.
 

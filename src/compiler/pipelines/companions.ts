@@ -303,7 +303,8 @@ export function inferPipelineCompanions(
   let prevCompanions: PipelineCompanionMap | undefined;
   let prevStageResolutions: ReadonlyMap<number, StageResolution> | undefined;
   let prevProgressScore = -1;
-  let checkedResult: { sourceFile: ts.SourceFile; checker: ts.TypeChecker } | undefined;
+  let checkedResult:
+    { sourceFile: ts.SourceFile; checker: ts.TypeChecker } | undefined;
   const pipelineSourceNodes = new Map<number, ts.CallExpression>();
   const pipelineStageInputNodes = new Map<number, ts.CallExpression>();
   const directCallNodes = new Map<number, ts.CallExpression>();
@@ -315,10 +316,7 @@ export function inferPipelineCompanions(
   const scopeParent = new Map<number, number>();
   const scopeDeclaredNames = new Map<number, Set<string>>();
   const pipelineScopeIds = new Map<number, number>();
-  const bindingCompanions = new Map<
-    number,
-    Map<string, CompanionModule>
-  >();
+  const bindingCompanions = new Map<number, Map<string, CompanionModule>>();
   const pipelineScopeBindings = new Map<number, Set<string>>();
   let nextScopeId = 1;
 
@@ -578,7 +576,8 @@ export function inferPipelineCompanions(
       if (/^Schema(?:<|$)/.test(printed) || isSchemaType(type)) return "Schema";
       if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))
         return undefined;
-      if (checker.isArrayType(type) || checker.isTupleType(type)) return "Array";
+      if (checker.isArrayType(type) || checker.isTupleType(type))
+        return "Array";
       if (type.flags & ts.TypeFlags.NumberLike) return "Number";
       if (type.flags & ts.TypeFlags.StringLike) return "String";
       if (type.flags & ts.TypeFlags.BooleanLike) return "Boolean";
@@ -705,776 +704,790 @@ export function inferPipelineCompanions(
 
     // 1. Process pipelines stage-by-stage
     for (const pipeline of pipelines) {
-    const stages = unrollPipeline(pipeline);
-    const deferredStages = new Set<number>();
-    let pipeNode: Expression = pipeline;
-    while (pipeNode.kind === "PipelineExpression") {
-      if (pipeNode.deferred)
-        deferredStages.add(pipeNode.right.span.start.offset);
-      pipeNode = pipeNode.left;
-    }
-    const s0 = stages[0];
-    const sourceNode = pipelineSourceNodes.get(s0.span.start.offset);
-    if (!sourceNode) continue;
+      const stages = unrollPipeline(pipeline);
+      const deferredStages = new Set<number>();
+      let pipeNode: Expression = pipeline;
+      while (pipeNode.kind === "PipelineExpression") {
+        if (pipeNode.deferred)
+          deferredStages.add(pipeNode.right.span.start.offset);
+        pipeNode = pipeNode.left;
+      }
+      const s0 = stages[0];
+      const sourceNode = pipelineSourceNodes.get(s0.span.start.offset);
+      if (!sourceNode) continue;
 
-    let currentType = checker.getTypeAtLocation(sourceNode.arguments[1]);
-    let currentCompanion = companionForType(currentType);
-    if (
-      s0.kind === "Identifier" &&
-      !currentCompanion &&
-      (currentType.flags &
-        (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) !==
-        0
-    ) {
-      const pipeScopeId = pipelineScopeIds.get(pipeline.span.start.offset) ?? 0;
-      currentCompanion = lookupBindingCompanion(pipeScopeId, s0.name);
-    }
+      let currentType = checker.getTypeAtLocation(sourceNode.arguments[1]);
+      let currentCompanion = companionForType(currentType);
+      if (
+        s0.kind === "Identifier" &&
+        !currentCompanion &&
+        (currentType.flags &
+          (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) !==
+          0
+      ) {
+        const pipeScopeId =
+          pipelineScopeIds.get(pipeline.span.start.offset) ?? 0;
+        currentCompanion = lookupBindingCompanion(pipeScopeId, s0.name);
+      }
 
-    // Schema constructors such as Schema.String are values whose inferred
-    // TypeScript type is the decoded value (string), not the schema module.
-    // Preserve the syntactic proof so schema combinators can resolve.
-    if (
-      s0.kind === "MemberExpression" &&
-      s0.object.kind === "UpperIdentifier" &&
-      s0.object.name === "Schema"
-    ) {
-      currentCompanion = "Schema";
-    }
+      // Schema constructors such as Schema.String are values whose inferred
+      // TypeScript type is the decoded value (string), not the schema module.
+      // Preserve the syntactic proof so schema combinators can resolve.
+      if (
+        s0.kind === "MemberExpression" &&
+        s0.object.kind === "UpperIdentifier" &&
+        s0.object.name === "Schema"
+      ) {
+        currentCompanion = "Schema";
+      }
 
-    if (!currentCompanion && ts.isCallExpression(sourceNode.parent)) {
-      for (const stage of sourceNode.parent.arguments.slice(1)) {
-        if (
-          ts.isCallExpression(stage) &&
-          ((ts.isIdentifier(stage.expression) &&
-            stage.expression.text === "decode") ||
-            (ts.isPropertyAccessExpression(stage.expression) &&
-              (stage.expression.name.text === "decode" ||
-                stage.expression.name.text === "decodeUnknown"))) &&
-          stage.arguments.length >= 1
-        ) {
-          const targetArg = stage.arguments[0];
+      if (!currentCompanion && ts.isCallExpression(sourceNode.parent)) {
+        for (const stage of sourceNode.parent.arguments.slice(1)) {
           if (
-            (ts.isIdentifier(targetArg) && schemaNames.has(targetArg.text)) ||
-            isSchemaType(checker.getTypeAtLocation(targetArg))
+            ts.isCallExpression(stage) &&
+            ((ts.isIdentifier(stage.expression) &&
+              stage.expression.text === "decode") ||
+              (ts.isPropertyAccessExpression(stage.expression) &&
+                (stage.expression.name.text === "decode" ||
+                  stage.expression.name.text === "decodeUnknown"))) &&
+            stage.arguments.length >= 1
           ) {
-            currentCompanion = "Schema";
-            break;
-          }
-        }
-      }
-    }
-
-    if (currentCompanion && currentCompanion in PIPELINE_COMPANION_CATALOG) {
-      companions.set(
-        s0.span.start.offset,
-        currentCompanion as PipelineCompanionModule,
-      );
-    }
-
-    // Resolve subsequent stages
-    for (let i = 1; i < stages.length; i++) {
-      try {
-      const stage = stages[i];
-      const stageInputNode = pipelineStageInputNodes.get(
-        stage.span.start.offset,
-      );
-      if (stageInputNode) {
-        const stageInputType = checker.getTypeAtLocation(
-          stageInputNode.arguments[1],
-        );
-        // The wrapper used to expose the stage input to TypeScript can lose
-        // the concrete type at the first pipe boundary (Effect.pipe's
-        // overloads may infer `any`). Preserve the type we already tracked
-        // from the pipeline source or preceding stage in that case.
-        currentCompanion = companionForType(stageInputType) ?? currentCompanion;
-        currentType =
-          stageInputType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)
-            ? currentType
-            : stageInputType;
-        stageInputCompanions.set(
-          stage.span.start.offset,
-          currentCompanion ?? "Unknown",
-        );
-      } else if (currentCompanion)
-        stageInputCompanions.set(stage.span.start.offset, currentCompanion);
-      let fnName: string | undefined;
-      let isExplicit = false;
-      let explicitModule: string | undefined;
-
-      if (stage.kind === "Identifier" || stage.kind === "UpperIdentifier") {
-        fnName = stage.name;
-      } else if (
-        stage.kind === "CallExpression" &&
-        (stage.callee.kind === "Identifier" ||
-          stage.callee.kind === "UpperIdentifier")
-      ) {
-        fnName = stage.callee.name;
-      } else if (
-        stage.kind === "CallExpression" &&
-        stage.callee.kind === "MemberExpression" &&
-        (stage.callee.object.kind === "UpperIdentifier" ||
-          stage.callee.object.kind === "Identifier")
-      ) {
-        explicitModule = stage.callee.object.name;
-        fnName = stage.callee.property.name;
-        isExplicit = true;
-      } else if (
-        stage.kind === "MemberExpression" &&
-        (stage.object.kind === "UpperIdentifier" ||
-          stage.object.kind === "Identifier")
-      ) {
-        explicitModule = stage.object.name;
-        fnName = stage.property.name;
-        isExplicit = true;
-      }
-
-      if (deferredStages.has(stage.span.start.offset)) {
-        currentCompanion = undefined;
-        if (
-          !isExplicit &&
-          fnName &&
-          stage.kind === "Identifier" &&
-          [
-            "sync",
-            "suspend",
-            "promise",
-            "try",
-            "tryPromise",
-            "failSync",
-          ].includes(fnName) &&
-          !isShadowed(stage.span.start.offset, fnName)
-        ) {
-          stageResolutions.set(stage.span.start.offset, {
-            module: "Effect",
-            method: fnName,
-          });
-          currentCompanion = "Effect";
-          continue;
-        }
-      }
-
-      if (
-        !isExplicit &&
-        currentCompanion === "Effect" &&
-        fnName &&
-        !isShadowed(stage.span.start.offset, fnName) &&
-        (fnName === "catchAll" || fnName === "fork")
-      ) {
-        const replacement = fnName === "catchAll" ? "catch" : "forkChild";
-        throw new PipelineResolutionError(
-          `${fnName} was removed; use ${replacement} instead.`,
-          stage.span,
-        );
-      }
-
-      if (isExplicit && explicitModule) {
-        if (
-          explicitModule === "Math" &&
-          fnName &&
-          (ES_TOOLKIT_MATH_DATA_LAST.has(fnName) ||
-            ES_TOOLKIT_MATH_COLLECTION.has(fnName))
-        ) {
-          if (fnName === "inRange") {
-            currentCompanion = "Boolean";
-            currentType = checker.getBooleanType();
-          } else {
-            currentCompanion = "Number";
-            currentType = checker.getNumberType();
-          }
-          continue;
-        }
-        if (
-          explicitModule === "String" &&
-          fnName &&
-          ES_TOOLKIT_STRING_METHODS.has(fnName)
-        ) {
-          currentCompanion = "String";
-          currentType = checker.getStringType();
-          continue;
-        }
-        if (
-          explicitModule === "Struct" &&
-          fnName &&
-          STRUCT_COMPANION_METHODS.has(fnName)
-        ) {
-          currentCompanion = "Struct";
-          continue;
-        }
-        stageResolutions.set(stage.span.start.offset, {
-          module: explicitModule,
-          method: fnName,
-        });
-        if (
-          fnName &&
-          !isShadowed(stage.span.start.offset, fnName) &&
-          currentCompanion === explicitModule &&
-          PIPELINE_COMPANION_CATALOG[
-            currentCompanion as PipelineCompanionModule
-          ]?.includes(fnName)
-        ) {
-          bareStageResolutions.set(stage.span.start.offset, {
-            module: currentCompanion,
-            method: fnName,
-          });
-        }
-        const sym = checker.resolveName(
-          explicitModule,
-          sourceFile,
-          ts.SymbolFlags.Value | ts.SymbolFlags.Namespace,
-          false,
-        );
-        if (sym && fnName) {
-          const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
-          const prop =
-            checker.getPropertyOfType(symType, fnName) ??
-            sym.exports?.get(ts.escapeLeadingUnderscores(fnName));
-          if (prop) {
-            const propType = checker.getTypeOfSymbolAtLocation(
-              prop,
-              sourceFile,
-            );
-            let ret = propType.getCallSignatures()[0]?.getReturnType();
-            if (ret && ret.getCallSignatures().length > 0) {
-              ret = ret.getCallSignatures()[0].getReturnType();
-            }
-            if (ret) {
-              currentType = ret;
-              currentCompanion = companionForType(ret);
+            const targetArg = stage.arguments[0];
+            if (
+              (ts.isIdentifier(targetArg) && schemaNames.has(targetArg.text)) ||
+              isSchemaType(checker.getTypeAtLocation(targetArg))
+            ) {
+              currentCompanion = "Schema";
+              break;
             }
           }
         }
-        continue;
       }
 
-      if (!fnName) continue;
-
-      // `js`, `runPromise`, and `runSync` are language pipeline runners handled directly by the emitter;
-      // their input is intentionally an Effect, not a companion operation.
-      // Built-in codec helpers (decodeJson, encodeJson) are handled directly by emitter.
-      if (
-        fnName === "js" ||
-        fnName === "runPromise" ||
-        fnName === "runSync" ||
-        fnName === "decodeJson" ||
-        fnName === "decodeJsonSync" ||
-        fnName === "encodeJson" ||
-        fnName === "encodeJsonSync"
-      )
-        continue;
-
-      // User scope wins: local bindings and explicit imports take precedence
-      // over type-directed companion dispatch.
-      if (isShadowed(stage.span.start.offset, fnName)) continue;
-
-      // 0. Universal 'dbg' stage: inspects value in place without altering companion or type
-      if (fnName === "dbg") continue;
-
-      // 1. Comparison operations (lessThan, greaterThan, between, etc.)
-      if (fnName in COMPARISON_METHOD_MAP) {
-        const method = COMPARISON_METHOD_MAP[fnName];
-        if (
-          currentCompanion === "Number" ||
-          Boolean(currentType.flags & ts.TypeFlags.NumberLike)
-        ) {
-          stageResolutions.set(stage.span.start.offset, {
-            module: "Number",
-            method,
-            isComparison: true,
-          });
-          currentCompanion = "Boolean";
-          currentType = checker.getBooleanType();
-          continue;
-        }
-        if (currentCompanion === "DateTime" || isDateTimeType(currentType)) {
-          stageResolutions.set(stage.span.start.offset, {
-            module: "DateTime",
-            method,
-            isComparison: true,
-          });
-          currentCompanion = "Boolean";
-          currentType = checker.getBooleanType();
-          continue;
-        }
-        const isUnprovenOrOrderedUnion =
-          !currentType ||
-          Boolean(
-            currentType.flags &
-              (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never),
-          ) ||
-          (currentType.isUnion() &&
-            currentType.types.some(
-              (member) =>
-                Boolean(member.flags & ts.TypeFlags.NumberLike) ||
-                isDateTimeType(member),
-            ));
-        if (tolerateUnresolvedStages) {
-          currentCompanion = undefined;
-          continue;
-        }
-        if (isUnprovenOrOrderedUnion) {
-          throw new PipelineResolutionError(
-            `${fnName} is ambiguous for this pipeline; write Number.${method}(...) or DateTime.${method}(...)`,
-            stage.span,
-          );
-        }
-        const typeStr = checker.typeToString(currentType);
-        throw new PipelineResolutionError(
-          `< or comparison '${fnName}' is only available for supported ordered types (Number, DateTime); this operand has type ${typeStr}. Use Order.isLessThan(...) or an explicit domain Order. See docs/syntax.md#42-equality-and-comparisons.`,
-          stage.span,
-        );
-      }
-
-      // 1b. Non-comparison Number companion operations (increment, decrement)
-      if (NUMBER_COMPANION_METHODS.has(fnName)) {
-        if (
-          currentCompanion === "Number" ||
-          Boolean(currentType.flags & ts.TypeFlags.NumberLike)
-        ) {
-          stageResolutions.set(stage.span.start.offset, {
-            module: "Number",
-            method: fnName,
-          });
-          currentCompanion = "Number";
-          currentType = checker.getNumberType();
-          continue;
-        }
-        if (tolerateUnresolvedStages) {
-          currentCompanion = undefined;
-          continue;
-        }
-        const typeStr = checker.typeToString(currentType);
-        throw new PipelineResolutionError(
-          `${fnName} requires a proven Number receiver type (received ${typeStr}); write Number.${fnName}(...) explicitly or type the receiver.`,
-          stage.span,
-        );
-      }
-
-      // 2. String companion operations
-      if (
-        currentCompanion === "String" &&
-        STRING_COMPANION_METHODS.has(fnName) &&
-        !ES_TOOLKIT_STRING_METHODS.has(fnName)
-      ) {
-        const method = fnName === "lines" ? "linesIterator" : fnName;
-        stageResolutions.set(stage.span.start.offset, {
-          module: "String",
-          method,
-        });
-        if (fnName === "lines" || fnName === "split") {
-          currentCompanion = "Array";
-        } else {
-          currentCompanion = "String";
-        }
-        continue;
-      }
-
-      // 3. Duration operations
-      if (DURATION_COMPANION_METHODS.has(fnName)) {
-        if (
-          currentCompanion === "Number" ||
-          Boolean(currentType.flags & ts.TypeFlags.NumberLike)
-        ) {
-          stageResolutions.set(stage.span.start.offset, {
-            module: "Duration",
-            method: fnName,
-          });
-          currentCompanion = "Duration";
-          continue;
-        }
-        if (tolerateUnresolvedStages) {
-          currentCompanion = undefined;
-          continue;
-        }
-        const typeStr = checker.typeToString(currentType);
-        throw new PipelineResolutionError(
-          `${fnName} requires a proven Number receiver type (received ${typeStr}); write Duration.${fnName}(...) explicitly or type the receiver.`,
-          stage.span,
-        );
-      }
-
-      // 3b. Struct filtering operations (pick, omit)
-      if (STRUCT_COMPANION_METHODS.has(fnName)) {
-        if (
-          currentCompanion === "Struct" ||
-          isRecordOrStructType(currentType)
-        ) {
-          stageInputCompanions.set(stage.span.start.offset, "Struct");
-          currentCompanion = "Struct";
-          continue;
-        }
-        if (tolerateUnresolvedStages) {
-          currentCompanion = undefined;
-          continue;
-        }
-        const typeStr = checker.typeToString(currentType);
-        throw new PipelineResolutionError(
-          `${fnName} requires a proven record or Struct receiver type (received ${typeStr}); write Struct.${fnName}(...) explicitly or type the receiver.`,
-          stage.span,
-        );
-      }
-
-      // 4. Catalog module operations (Array, Option, Effect, etc.)
       if (currentCompanion && currentCompanion in PIPELINE_COMPANION_CATALOG) {
-        const catalog =
-          PIPELINE_COMPANION_CATALOG[
-            currentCompanion as PipelineCompanionModule
-          ];
-        if (
-          !ES_TOOLKIT_STRING_METHODS.has(fnName) &&
-          catalog.includes(fnName)
-        ) {
-          const method = fnName;
-          stageResolutions.set(stage.span.start.offset, {
-            module: currentCompanion,
-            method,
-          });
-          if (currentCompanion === "Array") {
-            if (
-              fnName === "head" ||
-              fnName === "last" ||
-              fnName === "findFirst" ||
-              fnName === "findLast" ||
-              fnName === "findFirstIndex" ||
-              fnName === "findLastIndex" ||
-              fnName === "get" ||
-              fnName === "min" ||
-              fnName === "max"
-            ) {
-              currentCompanion = "Option";
-              currentType = checker.getAnyType();
-            } else if (fnName === "length" || fnName === "countBy") {
-              currentCompanion = "Number";
-              currentType = checker.getNumberType();
-            } else if (fnName === "join") {
-              currentCompanion = "String";
-              currentType = checker.getStringType();
-            } else if (
-              fnName === "some" ||
-              fnName === "every" ||
-              fnName === "contains" ||
-              fnName === "containsWith" ||
-              fnName === "isEmptyArray" ||
-              fnName === "isNonEmptyArray"
-            ) {
-              currentCompanion = "Boolean";
-              currentType = checker.getBooleanType();
-            } else if (
-              fnName === "headNonEmpty" ||
-              fnName === "lastNonEmpty" ||
-              fnName === "getUnsafe" ||
-              fnName === "reduce" ||
-              fnName === "reduceRight" ||
-              fnName === "match" ||
-              fnName === "matchLeft" ||
-              fnName === "matchRight"
-            ) {
-              currentCompanion = undefined;
-              currentType = checker.getAnyType();
-            }
-          } else if (currentCompanion === "Option") {
-            if (fnName === "toArray") {
-              currentCompanion = "Array";
-              currentType = checker.getAnyType();
-            } else if (fnName === "orElseResult") {
-              currentCompanion = "Result";
-              currentType = checker.getAnyType();
-            } else if (
-              fnName === "isSome" ||
-              fnName === "isNone" ||
-              fnName === "contains" ||
-              fnName === "exists"
-            ) {
-              currentCompanion = "Boolean";
-              currentType = checker.getBooleanType();
-            } else if (
-              fnName === "getOrElse" ||
-              fnName === "getOrNull" ||
-              fnName === "getOrUndefined" ||
-              fnName === "getOrThrow" ||
-              fnName === "getOrThrowWith" ||
-              fnName === "match" ||
-              fnName === "reduceCompact"
-            ) {
-              currentCompanion = undefined;
-              currentType = checker.getAnyType();
-            }
-          } else if (currentCompanion === "Result") {
-            if (fnName === "getSuccess" || fnName === "getFailure") {
-              currentCompanion = "Option";
-              currentType = checker.getAnyType();
-            } else if (
-              fnName === "getOrElse" ||
-              fnName === "getOrNull" ||
-              fnName === "getOrUndefined" ||
-              fnName === "getOrThrow" ||
-              fnName === "getOrThrowWith" ||
-              fnName === "merge" ||
-              fnName === "match"
-            ) {
-              currentCompanion = undefined;
-              currentType = checker.getAnyType();
-            }
-          } else if (currentCompanion === "Chunk") {
-            if (
-              fnName === "head" ||
-              fnName === "last" ||
-              fnName === "get" ||
-              fnName === "findFirst" ||
-              fnName === "findLast" ||
-              fnName === "findFirstIndex" ||
-              fnName === "findLastIndex"
-            ) {
-              currentCompanion = "Option";
-              currentType = checker.getAnyType();
-            } else if (fnName === "toArray" || fnName === "toReadonlyArray") {
-              currentCompanion = "Array";
-              currentType = checker.getAnyType();
-            } else if (fnName === "size") {
-              currentCompanion = "Number";
-              currentType = checker.getNumberType();
-            } else if (fnName === "containsWith") {
-              currentCompanion = "Boolean";
-              currentType = checker.getBooleanType();
-            } else if (
-              fnName === "headNonEmpty" ||
-              fnName === "lastNonEmpty" ||
-              fnName === "headUnsafe" ||
-              fnName === "lastUnsafe" ||
-              fnName === "getUnsafe"
-            ) {
-              currentCompanion = undefined;
-              currentType = checker.getAnyType();
-            }
-          }
-          continue;
-        }
+        companions.set(
+          s0.span.start.offset,
+          currentCompanion as PipelineCompanionModule,
+        );
       }
 
-      // 4b. es-toolkit operations (pure string, math data-last, timing)
-      if (
-        ES_TOOLKIT_METHODS.has(fnName) &&
-        !isShadowed(stage.span.start.offset, fnName)
-      ) {
-        if (ES_TOOLKIT_STRING_METHODS.has(fnName)) {
-          if (
-            currentCompanion === "String" ||
-            Boolean(currentType.flags & ts.TypeFlags.StringLike)
-          ) {
-            stageInputCompanions.set(stage.span.start.offset, "String");
-            currentCompanion = "String";
-            currentType = checker.getStringType();
-            continue;
-          }
-          if (tolerateUnresolvedStages) {
-            currentCompanion = undefined;
-            continue;
-          }
-          const typeStr = checker.typeToString(currentType);
-          throw new PipelineResolutionError(
-            `${fnName} requires a proven String receiver type (received ${typeStr}); write String.${fnName}(...) explicitly or type the receiver.`,
-            stage.span,
+      // Resolve subsequent stages
+      for (let i = 1; i < stages.length; i++) {
+        try {
+          const stage = stages[i];
+          const stageInputNode = pipelineStageInputNodes.get(
+            stage.span.start.offset,
           );
-        }
-        if (ES_TOOLKIT_MATH_DATA_LAST.has(fnName)) {
-          if (
-            currentCompanion === "Number" ||
-            Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+          if (stageInputNode) {
+            const stageInputType = checker.getTypeAtLocation(
+              stageInputNode.arguments[1],
+            );
+            // The wrapper used to expose the stage input to TypeScript can lose
+            // the concrete type at the first pipe boundary (Effect.pipe's
+            // overloads may infer `any`). Preserve the type we already tracked
+            // from the pipeline source or preceding stage in that case.
+            currentCompanion =
+              companionForType(stageInputType) ?? currentCompanion;
+            currentType =
+              stageInputType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)
+                ? currentType
+                : stageInputType;
+            stageInputCompanions.set(
+              stage.span.start.offset,
+              currentCompanion ?? "Unknown",
+            );
+          } else if (currentCompanion)
+            stageInputCompanions.set(stage.span.start.offset, currentCompanion);
+          let fnName: string | undefined;
+          let isExplicit = false;
+          let explicitModule: string | undefined;
+
+          if (stage.kind === "Identifier" || stage.kind === "UpperIdentifier") {
+            fnName = stage.name;
+          } else if (
+            stage.kind === "CallExpression" &&
+            (stage.callee.kind === "Identifier" ||
+              stage.callee.kind === "UpperIdentifier")
           ) {
-            stageInputCompanions.set(stage.span.start.offset, "Number");
-            if (fnName === "inRange") {
-              currentCompanion = "Boolean";
-              currentType = checker.getBooleanType();
-            } else {
-              currentCompanion = "Number";
-              currentType = checker.getNumberType();
-            }
-            continue;
+            fnName = stage.callee.name;
+          } else if (
+            stage.kind === "CallExpression" &&
+            stage.callee.kind === "MemberExpression" &&
+            (stage.callee.object.kind === "UpperIdentifier" ||
+              stage.callee.object.kind === "Identifier")
+          ) {
+            explicitModule = stage.callee.object.name;
+            fnName = stage.callee.property.name;
+            isExplicit = true;
+          } else if (
+            stage.kind === "MemberExpression" &&
+            (stage.object.kind === "UpperIdentifier" ||
+              stage.object.kind === "Identifier")
+          ) {
+            explicitModule = stage.object.name;
+            fnName = stage.property.name;
+            isExplicit = true;
           }
-          if (tolerateUnresolvedStages) {
+
+          if (deferredStages.has(stage.span.start.offset)) {
             currentCompanion = undefined;
-            continue;
+            if (
+              !isExplicit &&
+              fnName &&
+              stage.kind === "Identifier" &&
+              [
+                "sync",
+                "suspend",
+                "promise",
+                "try",
+                "tryPromise",
+                "failSync",
+              ].includes(fnName) &&
+              !isShadowed(stage.span.start.offset, fnName)
+            ) {
+              stageResolutions.set(stage.span.start.offset, {
+                module: "Effect",
+                method: fnName,
+              });
+              currentCompanion = "Effect";
+              continue;
+            }
           }
-          if (fnName === "clamp") {
+
+          if (
+            !isExplicit &&
+            currentCompanion === "Effect" &&
+            fnName &&
+            !isShadowed(stage.span.start.offset, fnName) &&
+            (fnName === "catchAll" || fnName === "fork")
+          ) {
+            const replacement = fnName === "catchAll" ? "catch" : "forkChild";
             throw new PipelineResolutionError(
-              `clamp is ambiguous for this pipeline; write Math.clamp(...) or DateTime.clamp(...)`,
+              `${fnName} was removed; use ${replacement} instead.`,
               stage.span,
             );
           }
-          const typeStr = checker.typeToString(currentType);
-          throw new PipelineResolutionError(
-            `${fnName} requires a proven Number receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
-            stage.span,
-          );
-        }
-        if (ES_TOOLKIT_MATH_COLLECTION.has(fnName)) {
-          if (
-            currentCompanion === "Array" ||
-            checker.isArrayType(currentType) ||
-            checker.isTupleType(currentType)
-          ) {
-            stageInputCompanions.set(stage.span.start.offset, "Array");
-            currentCompanion = "Number";
-            currentType = checker.getNumberType();
-            continue;
-          }
-          if (tolerateUnresolvedStages) {
-            currentCompanion = undefined;
-            continue;
-          }
-          const typeStr = checker.typeToString(currentType);
-          throw new PipelineResolutionError(
-            `${fnName} requires a proven Array receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
-            stage.span,
-          );
-        }
-        if (ES_TOOLKIT_TIMING_DATA_LAST.has(fnName)) {
-          if (isFunctionType(currentType)) {
-            stageInputCompanions.set(stage.span.start.offset, "Function");
-            currentCompanion = undefined;
-            currentType = checker.getAnyType();
-            continue;
-          }
-          if (tolerateUnresolvedStages) {
-            currentCompanion = undefined;
-            continue;
-          }
-          throw new PipelineResolutionError(
-            `${fnName} is ambiguous for this pipeline; write Stream.${fnName}(...) or type the receiver as a function`,
-            stage.span,
-          );
-        }
-      }
 
-      // 5. Custom Abstractions (e.g. HttpClient, HttpResponse)
-      if (currentCompanion) {
-        const sym =
-          checker.resolveName(
-            currentCompanion,
-            sourceFile,
-            ts.SymbolFlags.Value | ts.SymbolFlags.Namespace,
-            false,
-          ) ??
-          checker.resolveName(
-            currentCompanion,
-            sourceFile,
-            ts.SymbolFlags.Type,
-            false,
-          );
-        if (sym) {
-          const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
-          const prop =
-            checker.getPropertyOfType(symType, fnName) ??
-            sym.exports?.get(ts.escapeLeadingUnderscores(fnName));
-          if (prop) {
+          if (isExplicit && explicitModule) {
+            if (
+              explicitModule === "Math" &&
+              fnName &&
+              (ES_TOOLKIT_MATH_DATA_LAST.has(fnName) ||
+                ES_TOOLKIT_MATH_COLLECTION.has(fnName))
+            ) {
+              if (fnName === "inRange") {
+                currentCompanion = "Boolean";
+                currentType = checker.getBooleanType();
+              } else {
+                currentCompanion = "Number";
+                currentType = checker.getNumberType();
+              }
+              continue;
+            }
+            if (
+              explicitModule === "String" &&
+              fnName &&
+              ES_TOOLKIT_STRING_METHODS.has(fnName)
+            ) {
+              currentCompanion = "String";
+              currentType = checker.getStringType();
+              continue;
+            }
+            if (
+              explicitModule === "Struct" &&
+              fnName &&
+              STRUCT_COMPANION_METHODS.has(fnName)
+            ) {
+              currentCompanion = "Struct";
+              continue;
+            }
             stageResolutions.set(stage.span.start.offset, {
-              module: currentCompanion,
+              module: explicitModule,
               method: fnName,
             });
-            const propType = checker.getTypeOfSymbolAtLocation(
-              prop,
+            if (
+              fnName &&
+              !isShadowed(stage.span.start.offset, fnName) &&
+              currentCompanion === explicitModule &&
+              PIPELINE_COMPANION_CATALOG[
+                currentCompanion as PipelineCompanionModule
+              ]?.includes(fnName)
+            ) {
+              bareStageResolutions.set(stage.span.start.offset, {
+                module: currentCompanion,
+                method: fnName,
+              });
+            }
+            const sym = checker.resolveName(
+              explicitModule,
               sourceFile,
+              ts.SymbolFlags.Value | ts.SymbolFlags.Namespace,
+              false,
             );
-            let ret = propType.getCallSignatures()[0]?.getReturnType();
-            if (ret && ret.getCallSignatures().length > 0) {
-              ret = ret.getCallSignatures()[0].getReturnType();
-            }
-            if (ret) {
-              currentType = ret;
-              currentCompanion = companionForType(ret);
+            if (sym && fnName) {
+              const symType = checker.getTypeOfSymbolAtLocation(
+                sym,
+                sourceFile,
+              );
+              const prop =
+                checker.getPropertyOfType(symType, fnName) ??
+                sym.exports?.get(ts.escapeLeadingUnderscores(fnName));
+              if (prop) {
+                const propType = checker.getTypeOfSymbolAtLocation(
+                  prop,
+                  sourceFile,
+                );
+                let ret = propType.getCallSignatures()[0]?.getReturnType();
+                if (ret && ret.getCallSignatures().length > 0) {
+                  ret = ret.getCallSignatures()[0].getReturnType();
+                }
+                if (ret) {
+                  currentType = ret;
+                  currentCompanion = companionForType(ret);
+                }
+              }
             }
             continue;
           }
-        }
-        if (!isShadowed(stage.span.start.offset, fnName)) {
-          if (tolerateUnresolvedStages) {
-            currentCompanion = undefined;
+
+          if (!fnName) continue;
+
+          // `js`, `runPromise`, and `runSync` are language pipeline runners handled directly by the emitter;
+          // their input is intentionally an Effect, not a companion operation.
+          // Built-in codec helpers (decodeJson, encodeJson) are handled directly by emitter.
+          if (
+            fnName === "js" ||
+            fnName === "runPromise" ||
+            fnName === "runSync" ||
+            fnName === "decodeJson" ||
+            fnName === "decodeJsonSync" ||
+            fnName === "encodeJson" ||
+            fnName === "encodeJsonSync"
+          )
+            continue;
+
+          // User scope wins: local bindings and explicit imports take precedence
+          // over type-directed companion dispatch.
+          if (isShadowed(stage.span.start.offset, fnName)) continue;
+
+          // 0. Universal 'dbg' stage: inspects value in place without altering companion or type
+          if (fnName === "dbg") continue;
+
+          // 1. Comparison operations (lessThan, greaterThan, between, etc.)
+          if (fnName in COMPARISON_METHOD_MAP) {
+            const method = COMPARISON_METHOD_MAP[fnName];
+            if (
+              currentCompanion === "Number" ||
+              Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+            ) {
+              stageResolutions.set(stage.span.start.offset, {
+                module: "Number",
+                method,
+                isComparison: true,
+              });
+              currentCompanion = "Boolean";
+              currentType = checker.getBooleanType();
+              continue;
+            }
+            if (
+              currentCompanion === "DateTime" ||
+              isDateTimeType(currentType)
+            ) {
+              stageResolutions.set(stage.span.start.offset, {
+                module: "DateTime",
+                method,
+                isComparison: true,
+              });
+              currentCompanion = "Boolean";
+              currentType = checker.getBooleanType();
+              continue;
+            }
+            const isUnprovenOrOrderedUnion =
+              !currentType ||
+              Boolean(
+                currentType.flags &
+                (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never),
+              ) ||
+              (currentType.isUnion() &&
+                currentType.types.some(
+                  (member) =>
+                    Boolean(member.flags & ts.TypeFlags.NumberLike) ||
+                    isDateTimeType(member),
+                ));
+            if (tolerateUnresolvedStages) {
+              currentCompanion = undefined;
+              continue;
+            }
+            if (isUnprovenOrOrderedUnion) {
+              throw new PipelineResolutionError(
+                `${fnName} is ambiguous for this pipeline; write Number.${method}(...) or DateTime.${method}(...)`,
+                stage.span,
+              );
+            }
+            const typeStr = checker.typeToString(currentType);
+            throw new PipelineResolutionError(
+              `< or comparison '${fnName}' is only available for supported ordered types (Number, DateTime); this operand has type ${typeStr}. Use Order.isLessThan(...) or an explicit domain Order. See docs/syntax.md#42-equality-and-comparisons.`,
+              stage.span,
+            );
+          }
+
+          // 1b. Non-comparison Number companion operations (increment, decrement)
+          if (NUMBER_COMPANION_METHODS.has(fnName)) {
+            if (
+              currentCompanion === "Number" ||
+              Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+            ) {
+              stageResolutions.set(stage.span.start.offset, {
+                module: "Number",
+                method: fnName,
+              });
+              currentCompanion = "Number";
+              currentType = checker.getNumberType();
+              continue;
+            }
+            if (tolerateUnresolvedStages) {
+              currentCompanion = undefined;
+              continue;
+            }
+            const typeStr = checker.typeToString(currentType);
+            throw new PipelineResolutionError(
+              `${fnName} requires a proven Number receiver type (received ${typeStr}); write Number.${fnName}(...) explicitly or type the receiver.`,
+              stage.span,
+            );
+          }
+
+          // 2. String companion operations
+          if (
+            currentCompanion === "String" &&
+            STRING_COMPANION_METHODS.has(fnName) &&
+            !ES_TOOLKIT_STRING_METHODS.has(fnName)
+          ) {
+            const method = fnName === "lines" ? "linesIterator" : fnName;
+            stageResolutions.set(stage.span.start.offset, {
+              module: "String",
+              method,
+            });
+            if (fnName === "lines" || fnName === "split") {
+              currentCompanion = "Array";
+            } else {
+              currentCompanion = "String";
+            }
             continue;
           }
-          throw new PipelineResolutionError(
-            `${fnName} cannot be resolved for ${currentCompanion}. Explicit Module.${fnName} qualification is available.`,
-            stage.span,
-          );
-        }
-      }
 
-      // 6. Undefined companion: check candidate ambiguity
-      if (!currentCompanion) {
-        if (
-          fnName === "retry" &&
-          stage.kind === "CallExpression" &&
-          stage.args.length === 1 &&
-          stage.args[0].kind === "RecordExpression"
-        ) {
-          stageResolutions.set(stage.span.start.offset, {
-            module: "Effect",
-            method: "retry",
-          });
-          currentCompanion = "Effect";
-          continue;
-        }
-        if (fnName in COMPARISON_METHOD_MAP) continue;
-        const candidates = pipelineCompanionCandidates(fnName);
-        if (candidates.length > 1) {
-          if (tolerateUnresolvedStages) continue;
-          const optionHint = candidates.includes("Option")
-            ? " (or lift nullable JS values with fromNullishOr(...) first)"
-            : "";
-          throw new PipelineResolutionError(
-            `${fnName} is ambiguous for this pipeline; write ${candidates.map((m) => `${m}.${fnName}(...)`).join(" or ")}${optionHint}`,
-            stage.span,
-          );
-        } else if (candidates.length === 1) {
-          stageResolutions.set(stage.span.start.offset, {
-            module: candidates[0],
-            method: fnName,
-          });
-          currentCompanion = candidates[0];
-          continue;
-        }
-      }
-      } catch (err) {
-        if (
-          err instanceof PipelineResolutionError &&
-          !tolerateUnresolvedStages
-        ) {
-          pendingDiagnostic ??= err;
-          break;
-        }
-        throw err;
-      }
-    }
+          // 3. Duration operations
+          if (DURATION_COMPANION_METHODS.has(fnName)) {
+            if (
+              currentCompanion === "Number" ||
+              Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+            ) {
+              stageResolutions.set(stage.span.start.offset, {
+                module: "Duration",
+                method: fnName,
+              });
+              currentCompanion = "Duration";
+              continue;
+            }
+            if (tolerateUnresolvedStages) {
+              currentCompanion = undefined;
+              continue;
+            }
+            const typeStr = checker.typeToString(currentType);
+            throw new PipelineResolutionError(
+              `${fnName} requires a proven Number receiver type (received ${typeStr}); write Duration.${fnName}(...) explicitly or type the receiver.`,
+              stage.span,
+            );
+          }
 
-    const bindingInfo = pipelineBindingNames.get(pipeline.span.start.offset);
-    if (
-      bindingInfo &&
-      currentCompanion &&
-      (currentCompanion in PIPELINE_COMPANION_CATALOG ||
-        currentCompanion === "Number" ||
-        currentCompanion === "Duration" ||
-        currentCompanion === "Struct")
-    ) {
-      let targetScopeId = bindingInfo.scopeId;
-      if (bindingInfo.isAssignment) {
-        let sid: number | undefined = bindingInfo.scopeId;
-        while (sid !== undefined) {
-          if (scopeDeclaredNames.get(sid)?.has(bindingInfo.name)) {
-            targetScopeId = sid;
+          // 3b. Struct filtering operations (pick, omit)
+          if (STRUCT_COMPANION_METHODS.has(fnName)) {
+            if (
+              currentCompanion === "Struct" ||
+              isRecordOrStructType(currentType)
+            ) {
+              stageInputCompanions.set(stage.span.start.offset, "Struct");
+              currentCompanion = "Struct";
+              continue;
+            }
+            if (tolerateUnresolvedStages) {
+              currentCompanion = undefined;
+              continue;
+            }
+            const typeStr = checker.typeToString(currentType);
+            throw new PipelineResolutionError(
+              `${fnName} requires a proven record or Struct receiver type (received ${typeStr}); write Struct.${fnName}(...) explicitly or type the receiver.`,
+              stage.span,
+            );
+          }
+
+          // 4. Catalog module operations (Array, Option, Effect, etc.)
+          if (
+            currentCompanion &&
+            currentCompanion in PIPELINE_COMPANION_CATALOG
+          ) {
+            const catalog =
+              PIPELINE_COMPANION_CATALOG[
+                currentCompanion as PipelineCompanionModule
+              ];
+            if (
+              !ES_TOOLKIT_STRING_METHODS.has(fnName) &&
+              catalog.includes(fnName)
+            ) {
+              const method = fnName;
+              stageResolutions.set(stage.span.start.offset, {
+                module: currentCompanion,
+                method,
+              });
+              if (currentCompanion === "Array") {
+                if (
+                  fnName === "head" ||
+                  fnName === "last" ||
+                  fnName === "findFirst" ||
+                  fnName === "findLast" ||
+                  fnName === "findFirstIndex" ||
+                  fnName === "findLastIndex" ||
+                  fnName === "get" ||
+                  fnName === "min" ||
+                  fnName === "max"
+                ) {
+                  currentCompanion = "Option";
+                  currentType = checker.getAnyType();
+                } else if (fnName === "length" || fnName === "countBy") {
+                  currentCompanion = "Number";
+                  currentType = checker.getNumberType();
+                } else if (fnName === "join") {
+                  currentCompanion = "String";
+                  currentType = checker.getStringType();
+                } else if (
+                  fnName === "some" ||
+                  fnName === "every" ||
+                  fnName === "contains" ||
+                  fnName === "containsWith" ||
+                  fnName === "isEmptyArray" ||
+                  fnName === "isNonEmptyArray"
+                ) {
+                  currentCompanion = "Boolean";
+                  currentType = checker.getBooleanType();
+                } else if (
+                  fnName === "headNonEmpty" ||
+                  fnName === "lastNonEmpty" ||
+                  fnName === "getUnsafe" ||
+                  fnName === "reduce" ||
+                  fnName === "reduceRight" ||
+                  fnName === "match" ||
+                  fnName === "matchLeft" ||
+                  fnName === "matchRight"
+                ) {
+                  currentCompanion = undefined;
+                  currentType = checker.getAnyType();
+                }
+              } else if (currentCompanion === "Option") {
+                if (fnName === "toArray") {
+                  currentCompanion = "Array";
+                  currentType = checker.getAnyType();
+                } else if (fnName === "orElseResult") {
+                  currentCompanion = "Result";
+                  currentType = checker.getAnyType();
+                } else if (
+                  fnName === "isSome" ||
+                  fnName === "isNone" ||
+                  fnName === "contains" ||
+                  fnName === "exists"
+                ) {
+                  currentCompanion = "Boolean";
+                  currentType = checker.getBooleanType();
+                } else if (
+                  fnName === "getOrElse" ||
+                  fnName === "getOrNull" ||
+                  fnName === "getOrUndefined" ||
+                  fnName === "getOrThrow" ||
+                  fnName === "getOrThrowWith" ||
+                  fnName === "match" ||
+                  fnName === "reduceCompact"
+                ) {
+                  currentCompanion = undefined;
+                  currentType = checker.getAnyType();
+                }
+              } else if (currentCompanion === "Result") {
+                if (fnName === "getSuccess" || fnName === "getFailure") {
+                  currentCompanion = "Option";
+                  currentType = checker.getAnyType();
+                } else if (
+                  fnName === "getOrElse" ||
+                  fnName === "getOrNull" ||
+                  fnName === "getOrUndefined" ||
+                  fnName === "getOrThrow" ||
+                  fnName === "getOrThrowWith" ||
+                  fnName === "merge" ||
+                  fnName === "match"
+                ) {
+                  currentCompanion = undefined;
+                  currentType = checker.getAnyType();
+                }
+              } else if (currentCompanion === "Chunk") {
+                if (
+                  fnName === "head" ||
+                  fnName === "last" ||
+                  fnName === "get" ||
+                  fnName === "findFirst" ||
+                  fnName === "findLast" ||
+                  fnName === "findFirstIndex" ||
+                  fnName === "findLastIndex"
+                ) {
+                  currentCompanion = "Option";
+                  currentType = checker.getAnyType();
+                } else if (
+                  fnName === "toArray" ||
+                  fnName === "toReadonlyArray"
+                ) {
+                  currentCompanion = "Array";
+                  currentType = checker.getAnyType();
+                } else if (fnName === "size") {
+                  currentCompanion = "Number";
+                  currentType = checker.getNumberType();
+                } else if (fnName === "containsWith") {
+                  currentCompanion = "Boolean";
+                  currentType = checker.getBooleanType();
+                } else if (
+                  fnName === "headNonEmpty" ||
+                  fnName === "lastNonEmpty" ||
+                  fnName === "headUnsafe" ||
+                  fnName === "lastUnsafe" ||
+                  fnName === "getUnsafe"
+                ) {
+                  currentCompanion = undefined;
+                  currentType = checker.getAnyType();
+                }
+              }
+              continue;
+            }
+          }
+
+          // 4b. es-toolkit operations (pure string, math data-last, timing)
+          if (
+            ES_TOOLKIT_METHODS.has(fnName) &&
+            !isShadowed(stage.span.start.offset, fnName)
+          ) {
+            if (ES_TOOLKIT_STRING_METHODS.has(fnName)) {
+              if (
+                currentCompanion === "String" ||
+                Boolean(currentType.flags & ts.TypeFlags.StringLike)
+              ) {
+                stageInputCompanions.set(stage.span.start.offset, "String");
+                currentCompanion = "String";
+                currentType = checker.getStringType();
+                continue;
+              }
+              if (tolerateUnresolvedStages) {
+                currentCompanion = undefined;
+                continue;
+              }
+              const typeStr = checker.typeToString(currentType);
+              throw new PipelineResolutionError(
+                `${fnName} requires a proven String receiver type (received ${typeStr}); write String.${fnName}(...) explicitly or type the receiver.`,
+                stage.span,
+              );
+            }
+            if (ES_TOOLKIT_MATH_DATA_LAST.has(fnName)) {
+              if (
+                currentCompanion === "Number" ||
+                Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+              ) {
+                stageInputCompanions.set(stage.span.start.offset, "Number");
+                if (fnName === "inRange") {
+                  currentCompanion = "Boolean";
+                  currentType = checker.getBooleanType();
+                } else {
+                  currentCompanion = "Number";
+                  currentType = checker.getNumberType();
+                }
+                continue;
+              }
+              if (tolerateUnresolvedStages) {
+                currentCompanion = undefined;
+                continue;
+              }
+              if (fnName === "clamp") {
+                throw new PipelineResolutionError(
+                  `clamp is ambiguous for this pipeline; write Math.clamp(...) or DateTime.clamp(...)`,
+                  stage.span,
+                );
+              }
+              const typeStr = checker.typeToString(currentType);
+              throw new PipelineResolutionError(
+                `${fnName} requires a proven Number receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
+                stage.span,
+              );
+            }
+            if (ES_TOOLKIT_MATH_COLLECTION.has(fnName)) {
+              if (
+                currentCompanion === "Array" ||
+                checker.isArrayType(currentType) ||
+                checker.isTupleType(currentType)
+              ) {
+                stageInputCompanions.set(stage.span.start.offset, "Array");
+                currentCompanion = "Number";
+                currentType = checker.getNumberType();
+                continue;
+              }
+              if (tolerateUnresolvedStages) {
+                currentCompanion = undefined;
+                continue;
+              }
+              const typeStr = checker.typeToString(currentType);
+              throw new PipelineResolutionError(
+                `${fnName} requires a proven Array receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
+                stage.span,
+              );
+            }
+            if (ES_TOOLKIT_TIMING_DATA_LAST.has(fnName)) {
+              if (isFunctionType(currentType)) {
+                stageInputCompanions.set(stage.span.start.offset, "Function");
+                currentCompanion = undefined;
+                currentType = checker.getAnyType();
+                continue;
+              }
+              if (tolerateUnresolvedStages) {
+                currentCompanion = undefined;
+                continue;
+              }
+              throw new PipelineResolutionError(
+                `${fnName} is ambiguous for this pipeline; write Stream.${fnName}(...) or type the receiver as a function`,
+                stage.span,
+              );
+            }
+          }
+
+          // 5. Custom Abstractions (e.g. HttpClient, HttpResponse)
+          if (currentCompanion) {
+            const sym =
+              checker.resolveName(
+                currentCompanion,
+                sourceFile,
+                ts.SymbolFlags.Value | ts.SymbolFlags.Namespace,
+                false,
+              ) ??
+              checker.resolveName(
+                currentCompanion,
+                sourceFile,
+                ts.SymbolFlags.Type,
+                false,
+              );
+            if (sym) {
+              const symType = checker.getTypeOfSymbolAtLocation(
+                sym,
+                sourceFile,
+              );
+              const prop =
+                checker.getPropertyOfType(symType, fnName) ??
+                sym.exports?.get(ts.escapeLeadingUnderscores(fnName));
+              if (prop) {
+                stageResolutions.set(stage.span.start.offset, {
+                  module: currentCompanion,
+                  method: fnName,
+                });
+                const propType = checker.getTypeOfSymbolAtLocation(
+                  prop,
+                  sourceFile,
+                );
+                let ret = propType.getCallSignatures()[0]?.getReturnType();
+                if (ret && ret.getCallSignatures().length > 0) {
+                  ret = ret.getCallSignatures()[0].getReturnType();
+                }
+                if (ret) {
+                  currentType = ret;
+                  currentCompanion = companionForType(ret);
+                }
+                continue;
+              }
+            }
+            if (!isShadowed(stage.span.start.offset, fnName)) {
+              if (tolerateUnresolvedStages) {
+                currentCompanion = undefined;
+                continue;
+              }
+              throw new PipelineResolutionError(
+                `${fnName} cannot be resolved for ${currentCompanion}. Explicit Module.${fnName} qualification is available.`,
+                stage.span,
+              );
+            }
+          }
+
+          // 6. Undefined companion: check candidate ambiguity
+          if (!currentCompanion) {
+            if (
+              fnName === "retry" &&
+              stage.kind === "CallExpression" &&
+              stage.args.length === 1 &&
+              stage.args[0].kind === "RecordExpression"
+            ) {
+              stageResolutions.set(stage.span.start.offset, {
+                module: "Effect",
+                method: "retry",
+              });
+              currentCompanion = "Effect";
+              continue;
+            }
+            if (fnName in COMPARISON_METHOD_MAP) continue;
+            const candidates = pipelineCompanionCandidates(fnName);
+            if (candidates.length > 1) {
+              if (tolerateUnresolvedStages) continue;
+              const optionHint = candidates.includes("Option")
+                ? " (or lift nullable JS values with fromNullishOr(...) first)"
+                : "";
+              throw new PipelineResolutionError(
+                `${fnName} is ambiguous for this pipeline; write ${candidates.map((m) => `${m}.${fnName}(...)`).join(" or ")}${optionHint}`,
+                stage.span,
+              );
+            } else if (candidates.length === 1) {
+              stageResolutions.set(stage.span.start.offset, {
+                module: candidates[0],
+                method: fnName,
+              });
+              currentCompanion = candidates[0];
+              continue;
+            }
+          }
+        } catch (err) {
+          if (
+            err instanceof PipelineResolutionError &&
+            !tolerateUnresolvedStages
+          ) {
+            pendingDiagnostic ??= err;
             break;
           }
-          sid = scopeParent.get(sid);
+          throw err;
         }
       }
-      let scopeMap = bindingCompanions.get(targetScopeId);
-      if (!scopeMap) {
-        scopeMap = new Map();
-        bindingCompanions.set(targetScopeId, scopeMap);
+
+      const bindingInfo = pipelineBindingNames.get(pipeline.span.start.offset);
+      if (
+        bindingInfo &&
+        currentCompanion &&
+        (currentCompanion in PIPELINE_COMPANION_CATALOG ||
+          currentCompanion === "Number" ||
+          currentCompanion === "Duration" ||
+          currentCompanion === "Struct")
+      ) {
+        let targetScopeId = bindingInfo.scopeId;
+        if (bindingInfo.isAssignment) {
+          let sid: number | undefined = bindingInfo.scopeId;
+          while (sid !== undefined) {
+            if (scopeDeclaredNames.get(sid)?.has(bindingInfo.name)) {
+              targetScopeId = sid;
+              break;
+            }
+            sid = scopeParent.get(sid);
+          }
+        }
+        let scopeMap = bindingCompanions.get(targetScopeId);
+        if (!scopeMap) {
+          scopeMap = new Map();
+          bindingCompanions.set(targetScopeId, scopeMap);
+        }
+        scopeMap.set(bindingInfo.name, currentCompanion as CompanionModule);
       }
-      scopeMap.set(
-        bindingInfo.name,
-        currentCompanion as CompanionModule,
-      );
     }
-  }
 
     if (!pendingDiagnostic) break;
     let progressScore = stageResolutions.size;

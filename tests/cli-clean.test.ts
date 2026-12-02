@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { cleanProject } from "../src/cli/clean.js";
@@ -116,7 +122,9 @@ describe("funkscript clean CLI command", () => {
       "clean",
       "--help",
     ]);
-    expect(helpOut).toContain("funkscript clean [--outDir <dir>] [--dry-run] [--json]");
+    expect(helpOut).toContain(
+      "funkscript clean [--outDir <dir>] [--dry-run] [--json]",
+    );
 
     await expect(
       execFileAsync(process.execPath, [CLI_PATH, "clean", "--bogus"]),

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { Effect, Schema, Data, pipe, Array as EffectArray, Context, Layer } from "effect";
+import {
+  Effect,
+  Schema,
+  Data,
+  pipe,
+  Array as EffectArray,
+  Context,
+  Layer,
+} from "effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import ts from "typescript";
@@ -84,7 +92,11 @@ async function verifyPositiveFixture(
   ).toBe(expected.trim());
 
   if (options?.evalExports && options.verifyEval) {
-    const exported = evalModule(result.typescript, options.evalExports, options?.scope);
+    const exported = evalModule(
+      result.typescript,
+      options.evalExports,
+      options?.scope,
+    );
     await options.verifyEval(exported);
   }
 }

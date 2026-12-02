@@ -2,7 +2,8 @@
   "name": "funkscript-vscode",
   "displayName": "FunkScript",
   "description": "FunkScript language support with syntax highlighting, language server, diagnostics, formatting, and snippets",
-  "version": "0.1.4",
+  "icon": "icon.png",
+  "version": "0.1.5",
   "publisher": "de-angelov",
   "license": "MIT",
   "repository": {

@@ -30,7 +30,7 @@ parentPort?.on("message", (request: Request) => {
     const filenames = new Map<string, string>();
     const semantic = new Map<string, Diagnostic[]>();
     for (const doc of request.documents) {
-      const direct = validateFunScript(doc.text, doc.uri);
+      const direct = validateFunScript(doc.text, doc.uri, doc.version);
       semantic.set(doc.uri, direct);
       if (direct.length)
         parentPort?.postMessage({
@@ -131,7 +131,7 @@ parentPort?.on("message", (request: Request) => {
         if (direct.length || !filename) return [];
         const mapped: Diagnostic[] = (
           checkedDiagnostics.get(filename) ?? []
-        ).map((item) => toLspDiagnostic(item, doc.text));
+        ).map((item) => toLspDiagnostic(item, doc.text, doc.version));
         return [{ uri: doc.uri, version: doc.version, diagnostics: mapped }];
       },
     );

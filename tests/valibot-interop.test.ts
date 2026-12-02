@@ -11,8 +11,12 @@ describe("Effect Schema and Valibot interop", () => {
       note: Schema.optional(Schema.String),
     });
     const valibotSchema = toValibotSchema(effectSchema);
-    expect(v.safeParse(valibotSchema, { name: "Ada", scores: [1, 2] }).success).toBe(true);
-    expect(v.safeParse(valibotSchema, { name: 3, scores: [] }).success).toBe(false);
+    expect(
+      v.safeParse(valibotSchema, { name: "Ada", scores: [1, 2] }).success,
+    ).toBe(true);
+    expect(v.safeParse(valibotSchema, { name: 3, scores: [] }).success).toBe(
+      false,
+    );
   });
 
   it("converts Effect tagged unions to Valibot variants", () => {
@@ -21,8 +25,12 @@ describe("Effect Schema and Valibot interop", () => {
       Schema.Struct({ kind: Schema.Literal("count"), value: Schema.Number }),
     ]);
     const valibotSchema = toValibotSchema(effectSchema);
-    expect(v.safeParse(valibotSchema, { kind: "count", value: 4 }).success).toBe(true);
-    expect(v.safeParse(valibotSchema, { kind: "count", value: "four" }).success).toBe(false);
+    expect(
+      v.safeParse(valibotSchema, { kind: "count", value: 4 }).success,
+    ).toBe(true);
+    expect(
+      v.safeParse(valibotSchema, { kind: "count", value: "four" }).success,
+    ).toBe(false);
   });
 
   it("converts Valibot schemas to Effect schemas and reports decode paths", async () => {
@@ -33,16 +41,29 @@ describe("Effect Schema and Valibot interop", () => {
     });
     const effectSchema = fromValibotSchema(valibotSchema);
     const value = { profile: { name: "Ada" }, values: [1, 2] };
-    await expect(Effect.runPromise(Schema.decodeUnknownEffect(effectSchema)(value))).resolves.toEqual(value);
-    expect(() => Schema.decodeUnknownSync(effectSchema)({ profile: { name: 1 }, values: [] })).toThrow(/profile/);
+    await expect(
+      Effect.runPromise(Schema.decodeUnknownEffect(effectSchema)(value)),
+    ).resolves.toEqual(value);
+    expect(() =>
+      Schema.decodeUnknownSync(effectSchema)({
+        profile: { name: 1 },
+        values: [],
+      }),
+    ).toThrow(/profile/);
   });
 
   it("converts Valibot unions and variants to Effect decoders", () => {
-    const schema = fromValibotSchema(v.variant("kind", [
-      v.object({ kind: v.literal("text"), value: v.string() }),
-      v.object({ kind: v.literal("count"), value: v.number() }),
-    ]));
-    expect(Schema.decodeUnknownSync(schema)({ kind: "text", value: "ok" })).toEqual({ kind: "text", value: "ok" });
-    expect(() => Schema.decodeUnknownSync(schema)({ kind: "count", value: "bad" })).toThrow();
+    const schema = fromValibotSchema(
+      v.variant("kind", [
+        v.object({ kind: v.literal("text"), value: v.string() }),
+        v.object({ kind: v.literal("count"), value: v.number() }),
+      ]),
+    );
+    expect(
+      Schema.decodeUnknownSync(schema)({ kind: "text", value: "ok" }),
+    ).toEqual({ kind: "text", value: "ok" });
+    expect(() =>
+      Schema.decodeUnknownSync(schema)({ kind: "count", value: "bad" }),
+    ).toThrow();
   });
 });

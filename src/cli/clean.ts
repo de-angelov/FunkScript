@@ -122,9 +122,7 @@ export const cleanCommand = (args: string[]) =>
         `Nothing to clean (checked ${outDir}, ${typeViewRootDir()}).`,
       );
     } else if (dryRun) {
-      yield* Console.log(
-        `Dry run: would remove ${result.targets.join(", ")}`,
-      );
+      yield* Console.log(`Dry run: would remove ${result.targets.join(", ")}`);
     } else {
       yield* Console.log(`✓ Cleaned ${result.removed.join(", ")}`);
     }

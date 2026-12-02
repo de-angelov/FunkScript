@@ -250,7 +250,7 @@ function formatMissingMatchArm(unionMember: string): string {
   return `| _ => ???`;
 }
 
-function extractNonExhaustiveArms(message: string): string[] {
+export function extractNonExhaustiveArms(message: string): string[] {
   const marker = "NonExhaustiveError<";
   const idx = message.indexOf(marker);
   if (idx === -1) return [];

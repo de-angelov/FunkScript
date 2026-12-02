@@ -25,7 +25,9 @@ export test = (c: HttpClient) => c |> Afn |> Bfn
     const result = await compile(code);
     expect(result.typescript).toContain("HttpClient.Afn");
     expect(result.typescript).toContain("HttpResponse.Bfn");
-    expect(result.typescript).toContain("pipe(\n  c,\n  HttpClient.Afn,\n  HttpResponse.Bfn\n)");
+    expect(result.typescript).toContain(
+      "pipe(\n  c,\n  HttpClient.Afn,\n  HttpResponse.Bfn\n)",
+    );
   });
 
   it("resolves pipeline call stages with arguments on abstractions", async () => {
@@ -47,7 +49,9 @@ export test = (c: HttpClient) => c |> get("/api/items") |> json
     const result = await compile(code);
     expect(result.typescript).toContain('HttpClient.get("/api/items")');
     expect(result.typescript).toContain("HttpResponse.json");
-    expect(result.typescript).toContain('pipe(\n  c,\n  HttpClient.get("/api/items"),\n  HttpResponse.json\n)');
+    expect(result.typescript).toContain(
+      'pipe(\n  c,\n  HttpClient.get("/api/items"),\n  HttpResponse.json\n)',
+    );
   });
 
   it("resolves score |> lessThan(deadline) against Number and lowers to Number.isLessThan", async () => {
@@ -60,12 +64,24 @@ export checkBetween = (score: Number, min: Number, max: Number) => score |> betw
 `.trim();
 
     const result = await compile(code);
-    expect(result.typescript).toContain("import { Number, pipe } from \"effect\";");
-    expect(result.typescript).toContain("pipe(\n  score,\n  Number.isLessThan(deadline)\n)");
-    expect(result.typescript).toContain("pipe(\n  score,\n  Number.isGreaterThan(limit)\n)");
-    expect(result.typescript).toContain("pipe(\n  score,\n  Number.isLessThanOrEqualTo(bound)\n)");
-    expect(result.typescript).toContain("pipe(\n  score,\n  Number.isGreaterThanOrEqualTo(bound)\n)");
-    expect(result.typescript).toContain("pipe(\n  score,\n  Number.between(min, max)\n)");
+    expect(result.typescript).toContain(
+      'import { Number, pipe } from "effect";',
+    );
+    expect(result.typescript).toContain(
+      "pipe(\n  score,\n  Number.isLessThan(deadline)\n)",
+    );
+    expect(result.typescript).toContain(
+      "pipe(\n  score,\n  Number.isGreaterThan(limit)\n)",
+    );
+    expect(result.typescript).toContain(
+      "pipe(\n  score,\n  Number.isLessThanOrEqualTo(bound)\n)",
+    );
+    expect(result.typescript).toContain(
+      "pipe(\n  score,\n  Number.isGreaterThanOrEqualTo(bound)\n)",
+    );
+    expect(result.typescript).toContain(
+      "pipe(\n  score,\n  Number.between(min, max)\n)",
+    );
   });
 
   it("resolves timestamp |> lessThan(deadline) against DateTime and lowers to DateTime.isLessThan", async () => {
@@ -92,9 +108,15 @@ export directBetween = (score: Number, min: Number, max: Number) => between(scor
 
     const result = await compile(code);
     expect(result.typescript).toContain("Number.isLessThan(score, deadline)");
-    expect(result.typescript).toContain("Number.isGreaterThan(score, deadline)");
-    expect(result.typescript).toContain("Number.isLessThanOrEqualTo(score, deadline)");
-    expect(result.typescript).toContain("Number.isGreaterThanOrEqualTo(score, deadline)");
+    expect(result.typescript).toContain(
+      "Number.isGreaterThan(score, deadline)",
+    );
+    expect(result.typescript).toContain(
+      "Number.isLessThanOrEqualTo(score, deadline)",
+    );
+    expect(result.typescript).toContain(
+      "Number.isGreaterThanOrEqualTo(score, deadline)",
+    );
     expect(result.typescript).toContain("Number.between(score, min, max)");
   });
 
@@ -157,6 +179,8 @@ export test = (c: HttpClient) => c |> HttpClient.Afn |> HttpResponse.Bfn
 `.trim();
 
     const result = await compile(code);
-    expect(result.typescript).toContain("pipe(\n  c,\n  HttpClient.Afn,\n  HttpResponse.Bfn\n)");
+    expect(result.typescript).toContain(
+      "pipe(\n  c,\n  HttpClient.Afn,\n  HttpResponse.Bfn\n)",
+    );
   });
 });

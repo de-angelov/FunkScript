@@ -26,17 +26,23 @@ type DoctorCheck = {
   message: string;
 };
 
-async function packageVersionFromEntry(
+async function packageDetailsFromEntry(
   entry: string,
-): Promise<string | undefined> {
-  let directory = path.dirname(entry);
+): Promise<{ version: string; root: string } | undefined> {
+  let realEntry: string;
+  try {
+    realEntry = await fs.realpath(entry);
+  } catch {
+    return undefined;
+  }
+  let directory = path.dirname(realEntry);
   for (;;) {
     try {
       const pkg = JSON.parse(
         await fs.readFile(path.join(directory, "package.json"), "utf8"),
       ) as { name?: unknown; version?: unknown };
       if (pkg.name === "funkscript" && typeof pkg.version === "string")
-        return pkg.version;
+        return { version: pkg.version, root: directory };
     } catch {
       // Continue through parents when there is no readable package manifest.
     }
@@ -50,6 +56,7 @@ async function packageVersionFromEntry(
 export async function inspectCompilerVersions(
   root: string,
   runningVersion: string,
+  runningEntry?: string,
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [
     {
@@ -58,22 +65,33 @@ export async function inspectCompilerVersions(
       message: `FunkScript ${runningVersion}`,
     },
   ];
-  let installedVersion: string | undefined;
+  let installed: { version: string; root: string } | undefined;
   let entry: string | undefined;
   try {
     entry = createRequire(path.join(root, "package.json")).resolve(
       "funkscript",
     );
-    installedVersion = await packageVersionFromEntry(entry);
+    installed = await packageDetailsFromEntry(entry);
   } catch (error) {
     if (!isModuleNotFoundError(error)) throw error;
   }
+  const running = runningEntry
+    ? await packageDetailsFromEntry(runningEntry)
+    : undefined;
+  const differentRunningInstall = !!(
+    running &&
+    installed &&
+    running.root !== installed.root
+  );
   checks.push(
-    installedVersion
+    installed
       ? {
           name: "Project compiler",
-          status: installedVersion === runningVersion ? "pass" : "warning",
-          message: `Project resolves FunkScript ${installedVersion} at ${entry}; running compiler is ${runningVersion}`,
+          status:
+            installed.version === runningVersion && !differentRunningInstall
+              ? "pass"
+              : "warning",
+          message: `Project resolves FunkScript ${installed.version} at ${entry}; running compiler is ${runningVersion}${differentRunningInstall ? " from a different installation" : ""}`,
         }
       : {
           name: "Project compiler",
@@ -108,18 +126,24 @@ export async function inspectCompilerVersions(
       if (typeof configured === "string" && configured.trim()) {
         const missingPath =
           path.isAbsolute(configured) && !existsSync(configured);
-        const configuredVersion =
+        const configuredPackage =
           path.isAbsolute(configured) && !missingPath
-            ? await packageVersionFromEntry(configured)
+            ? await packageDetailsFromEntry(configured)
             : undefined;
+        const differentConfiguredInstall = !!(
+          configuredPackage &&
+          installed &&
+          configuredPackage.root !== installed.root
+        );
         checks.push({
           name: "VS Code server setting",
           status:
-            !configuredVersion ||
-            (installedVersion && configuredVersion !== installedVersion)
+            !configuredPackage ||
+            (installed && configuredPackage.version !== installed.version) ||
+            differentConfiguredInstall
               ? "warning"
               : "pass",
-          message: `Workspace config specifies ${configured}${configuredVersion ? ` (FunkScript ${configuredVersion})` : missingPath ? " (file not found)" : " (version not determined)"}; check the VS Code status bar for the running server.`,
+          message: `Workspace config specifies ${configured}${configuredPackage ? ` (FunkScript ${configuredPackage.version}${differentConfiguredInstall ? ", different installation from the project" : ""})` : missingPath ? " (file not found)" : " (version not determined)"}; check the VS Code status bar for the running server.`,
         });
       }
     }
@@ -188,7 +212,11 @@ export const doctorCommand = (args: string[]) =>
 
     checks.push(
       ...(yield* Effect.promise(() =>
-        inspectCompilerVersions(process.cwd(), FUNSCRIPT_VERSION),
+        inspectCompilerVersions(
+          process.cwd(),
+          FUNSCRIPT_VERSION,
+          process.argv[1],
+        ),
       )),
     );
 
