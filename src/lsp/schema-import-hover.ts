@@ -36,7 +36,7 @@ export function hasRelativeImportedName(
   }
 }
 
-/** Resolve only imported schema symbols, leaving ordinary hover and shadowing intact. */
+/** Resolve imported schemas and errors, leaving ordinary hover and shadowing intact. */
 export async function importedFunSchemaHover(
   source: string,
   uri: string,
@@ -57,16 +57,33 @@ export async function importedFunSchemaHover(
       target.text,
     ).parse();
     const selected = link.targetSelectionRange.start;
-    const schema = ast.body.some((entry) => {
+    const declaration = ast.body.find((entry) => {
       const decl =
         entry.kind === "ExportDeclaration" ? entry.declaration : entry;
       return (
-        decl.kind === "SchemaDeclaration" &&
+        (decl.kind === "SchemaDeclaration" ||
+          decl.kind === "ErrorDeclaration") &&
         decl.id.span.start.line - 1 === selected.line &&
         decl.id.span.start.column - 1 === selected.character
       );
     });
-    if (!schema) return null;
+    if (!declaration) return null;
+    const decl =
+      declaration.kind === "ExportDeclaration"
+        ? declaration.declaration
+        : declaration;
+    if (decl.kind === "ErrorDeclaration") {
+      const signature = target.text
+        .slice(declaration.span.start.offset, declaration.span.end.offset)
+        .trim();
+      return {
+        contents: {
+          kind: "markdown",
+          value: `\`\`\`funscript\n${signature}\n\`\`\``,
+        },
+        range: link.originSelectionRange,
+      };
+    }
     const hover = await findHoverAsync(target.text, target.uri, selected);
     return hover ? { ...hover, range: link.originSelectionRange } : null;
   } catch (error) {
