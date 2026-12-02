@@ -458,7 +458,7 @@ export function initProject(targetDir: string, options: InitOptions = {}) {
   return Effect.gen(function* () {
     const cwd = path.resolve(options.cwd ?? process.cwd());
     const destDir = path.resolve(cwd, targetDir);
-    const projectName = path.basename(destDir) || "my-funscript-app";
+    const projectName = path.basename(destDir) || "my-funkscript-app";
 
     const resolvedTemplate = resolveTemplate(options.template);
     if (!resolvedTemplate) {

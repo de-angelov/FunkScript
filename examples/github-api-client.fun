@@ -57,14 +57,14 @@ export executeFetch = (repoPath: String) =>
             openIssuesCount: 42
           }
         })
-    | "funscript/funscript" =>
+    | "funkscript/funkscript" =>
         Promise.resolve({
           status: 200
           message: ""
           json: {
             id: 202
-            name: "funscript"
-            fullName: "funscript/funscript"
+            name: "funkscript"
+            fullName: "funkscript/funkscript"
             description: "Lightweight functional notation compiling directly to TypeScript"
             stargazersCount: 1337
             forksCount: 88
@@ -141,7 +141,7 @@ export main =
     _ <- Console.log(formatApiResponse(r1))
 
     // 2. Fetch second valid repository
-    r2 <- fetchRepo("funscript/funscript")
+    r2 <- fetchRepo("funkscript/funkscript")
     _ <- Console.log(formatApiResponse(r2))
 
     // 3. Handle 403 Rate Limited response

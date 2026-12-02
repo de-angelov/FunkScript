@@ -94,8 +94,8 @@ form and rejects the other one.
 | Type-driven placeholder        | `???`                                                                   | `Never` throw + `checker.getContextualType`                                                      | `TODO as any`                                        |
 | Function                       | `=>` lambda; block bodies end in `=> value`                             | arrow function                                                                                   | `function`, method shorthand, classes, `return`      |
 | Module                         | ESM named exports, `export` prefix, `export { ... } from`               | ESM                                                                                              | CommonJS, default exports, local `export { ... }`    |
-| Package                        | npm/pnpm/Bun via `funscript add`                                        | npm                                                                                              | a FunkScript registry                                 |
-| Build/test                     | Vite/Vitest via `funscript`                                             | Vite/Vitest                                                                                      | a second bundler/test runner by default              |
+| Package                        | npm/pnpm/Bun (or `funkscript add` when planned)                         | npm                                                                                              | a FunkScript registry                                 |
+| Build/test                     | Vite / Bun / esbuild & `funkscript test`                                | Vite/Vitest                                                                                      | a second bundler/test runner by default              |
 
 ### 0.1 Banned surface
 
@@ -2924,7 +2924,7 @@ How `???` works:
      |   cart  : Cart
      |   total : number
    ```
-3. **Dev vs. build:** `???` emits a structured warning in `funscript dev`, `funkscript test`, and
+3. **Dev vs. build:** `???` emits a structured warning in `funkscript dev`, `funkscript test`, and
    `funkscript check` (so you can run and test other branches while sketching code), and is a
    **hard error** in `funkscript build` and `funkscript check --strict` so an unfinished hole never
    ships to production.

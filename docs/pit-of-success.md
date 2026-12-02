@@ -824,7 +824,7 @@ fails. That is the Go-like contract: the compiler is the first reviewer.
 
 ### 3.2 `vite` / `bun` / `esbuild` fast loop
 
-_(Note: `funscript dev` is not implemented as a CLI wrapper; run `vite` or `bun` directly with the FunkScript plugin.)_
+_(Note: `funkscript dev` is not implemented as a CLI wrapper; run `vite` or `bun` directly with the FunkScript plugin.)_
 
 - Starts Vite (`funkscript/vite`), Bun (`funkscript/bun`, `funkscript/bun/preload`), or esbuild (`funkscript/esbuild`) with the FunkScript plugin.
 - Compiles `.fun`/`.funx` on demand with source maps and policy enforcement from `funscript.config.fun`.
@@ -887,7 +887,7 @@ It includes:
 
 ### 3.6 Package management stays in npm / pnpm / Bun
 
-_(Note: `funscript add` is not implemented as a CLI wrapper.)_ Use `npm`, `pnpm`, or `bun` directly to update `package.json` and lockfiles. There is no FunkScript package registry and no new lockfile format. The ecosystem is npm; FunkScript is a tool on top.
+_(Note: `funkscript add` is not implemented as a CLI wrapper.)_ Use `npm`, `pnpm`, or `bun` directly to update `package.json` and lockfiles. There is no FunkScript package registry and no new lockfile format. The ecosystem is npm; FunkScript is a tool on top.
 
 ### 3.7 The editor is part of the toolchain
 

@@ -14,7 +14,7 @@ describe("CLI Test Command (funkscript test)", () => {
     expect(typeof testingAdapter.assert).toBe("function");
   });
 
-  it("displays test command in funkscript --help and funscript help test", () => {
+  it("displays test command in funkscript --help and funkscript help test", () => {
     const helpAll = spawnSync("node", [CLI_PATH, "--help"], {
       encoding: "utf8",
     });
