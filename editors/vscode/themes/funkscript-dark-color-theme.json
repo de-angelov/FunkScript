@@ -20,6 +20,25 @@
     {
       "scope": ["source.fun keyword.operator", "source.funx keyword.operator"],
       "settings": { "foreground": "#B0B0B0" }
+    },
+    {
+      "scope": [
+        "keyword.operator.pipeline.funscript",
+        "keyword.operator.arrow.left.funscript",
+        "keyword.operator.arrow.right.funscript"
+      ],
+      "settings": { "foreground": "#C586C0" }
+    },
+    {
+      "scope": [
+        "keyword.operator.comparison.funscript",
+        "keyword.operator.logical.funscript"
+      ],
+      "settings": { "foreground": "#D4D4D4" }
+    },
+    {
+      "scope": "keyword.operator.typed-hole.funscript",
+      "settings": { "foreground": "#DCDCAA" }
     }
   ]
 }

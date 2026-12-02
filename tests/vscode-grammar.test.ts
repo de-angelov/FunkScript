@@ -74,6 +74,36 @@ describe("VS Code TextMate grammars", () => {
     for (const scope of ["source.fun", "source.funx"]) {
       const grammar = await registry.loadGrammar(scope);
       expect(grammar, scope).toBeDefined();
+      for (const [sample, word, expected] of [
+        [
+          "registerHandler = (credentials) => credentials",
+          "registerHandler",
+          "entity.name.function.funscript",
+        ],
+        [
+          "session <- Auth.register(credentials)",
+          "register",
+          "entity.name.function.call.funscript",
+        ],
+        [
+          "operation |> handleAuthErrors",
+          "|>",
+          "keyword.operator.pipeline.funscript",
+        ],
+        [
+          "session <- Auth.register(credentials)",
+          "<-",
+          "keyword.operator.arrow.left.funscript",
+        ],
+        ["left #= right", "#=", "keyword.operator.comparison.funscript"],
+      ]) {
+        const token = grammar!
+          .tokenizeLine(sample, textmate.INITIAL)
+          .tokens.find(
+            (token) => sample.slice(token.startIndex, token.endIndex) === word,
+          );
+        expect(token?.scopes, sample).toContain(expected);
+      }
       const line = "export view = (name: String) => <div>{name}</div>";
       const tokens = grammar!.tokenizeLine(line, textmate.INITIAL).tokens;
       expect(

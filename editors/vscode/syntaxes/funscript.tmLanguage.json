@@ -25,6 +25,9 @@
       "include": "#booleans"
     },
     {
+      "include": "#functions"
+    },
+    {
       "include": "#types"
     },
     {
@@ -642,6 +645,18 @@
               "include": "$self"
             }
           ]
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "entity.name.function.funscript",
+          "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*=\\s*\\([^\\n]*\\)\\s*=>)"
+        },
+        {
+          "name": "entity.name.function.call.funscript",
+          "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*\\()"
         }
       ]
     },
