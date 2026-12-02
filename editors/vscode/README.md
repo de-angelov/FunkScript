@@ -7,7 +7,7 @@ While editing a function call, signature help displays parameter types,
 overloads, and the active argument. Use VS Code's **Trigger Parameter Hints**
 command to reopen it.
 
-To format on save, add this to your VS Code `settings.json`:
+The extension enables format-on-save (`editor.formatOnSave: true`), sets `de-angelov.funkscript-vscode` as the default formatter, enables `source.fixAll` on save, and disables inlay hints (`editor.inlayHints.enabled: "off"`) by default for `[funscript]` and `[funscriptx]`. You can override these defaults in your VS Code `settings.json`, for example:
 
 ```json
 {
@@ -19,6 +19,18 @@ To format on save, add this to your VS Code `settings.json`:
   }
 }
 ```
+
+## Commands
+
+- **FunkScript: Check Current File** (`funscript.checkFile`)
+- **FunkScript: Format Current File** (`funscript.formatFile`)
+- **FunkScript: Restart Language Server** (`funscript.restartServer`)
+- **FunkScript: Open Generated TypeScript** (`funscript.openGeneratedTs`)
+
+## Settings
+
+- `funscript.serverPath` (default `"funkscript"`): Path to the `funkscript` executable for the LSP server and commands.
+- `funscript.trace.server` (`"off"` | `"messages"` | `"verbose"`, default `"off"`): Traces communication between VS Code and the FunkScript language server.
 
 Install the FunkScript CLI separately and make it available on your PATH:
 

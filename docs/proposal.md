@@ -14,7 +14,7 @@
 **File extension:** `.fun`
 **CLI:** `funscript`
 **Target runtime:** Node.js 20+, Bun, Deno, browsers (where Effect runs)
-**Target libraries:** Effect 3.x, ts-pattern 5.x, Mutative 1.x
+**Target libraries:** Effect v4 (`^4.1.2`), ts-pattern 5.x, Mutative 1.x
 **Standard library:** Effect TS (there is no separate FunkScript standard library)
 **Type checker:** TypeScript 5.6+
 
@@ -30,7 +30,7 @@ forms are identified as such in that reference.
 
 ## Current strictness contract
 
-The implementation targets the Effect 3.x and TypeScript 5.6+ dependencies in
+The implementation targets the Effect v4 (`^4.1.2`) and TypeScript 5.6+ dependencies in
 `package.json`. Examples use PascalCase FunkScript types and unified `=>` arrows;
 functions are immutable bindings (`name = (params) => ...`), with `() =>` for no
 arguments. `fn` and `function` are not function declaration forms.
@@ -469,7 +469,7 @@ Rules:
   `mut x = ...` (allowed only inside function bodies or `effect` blocks, never at module
   top-level) and are updated with `=`. A `mut` binding cannot be mutated across a closure
   boundary; shared or concurrent state uses `Effect.Ref`.
-- There is no `new` and no class. Plain data and tagged unions use `type`; dependencies
+- There is no `new` and no class. Plain data, tagged unions, and type aliases use `schema`; dependencies
   use `service`.
 - A top-level binding is private unless prefixed with `export`.
 
@@ -587,7 +587,7 @@ Rules:
 - Commas are optional when fields or elements are on separate lines; a newline at the
   top level of a record/array literal is a separator. The formatter inserts commas in the
   emitted TypeScript.
-- All records, arrays, and Schema-backed `type` values are deeply `readonly` at rest.
+- All records, arrays, and Schema-backed `schema` values are deeply `readonly` at rest.
 - Shallow record spreads (`{ ...user, age: 37 }`) emit native JavaScript object spreads.
   When a record with a leading `...base` spread contains nested dot-path keys
   (`{ ...user, address.city: "Paris" }`), or when a `mut` binding / `|> mut (draft) => ...`
@@ -655,7 +655,7 @@ export const Color = Schema.Union(
 Nullary variant constructors are values, not functions: write `Red`, not `Red()`.
 Constructor names are unique across all tagged-union `schema` and `error` declarations in a
 module; they share one value namespace. `_tag` is reserved. An exported tagged-union
-`type` exports the type, the companion `Schema.Union` constant, and the variant
+`schema` exports the type, the companion `Schema.Union` constant, and the variant
 constructors; the generated `$<Name>` helper value is private. Use `Circle(...)`/`Red` in
 FunkScript, not `$Shape.Circle(...)`.
 
@@ -1075,9 +1075,9 @@ Rules:
   logic. Fields with defaults (`role: T = "member"`) lower to `Schema.optionalWith(..., { default: () => "member" })`.
   All fields are deeply `readonly` at rest; updates use `{ ...user, a.b: 1 }` or
   `mut draft = user` / `|> mut (draft) => ...` lowered to Mutative's `create(...)`.
-- Tagged-union `type` declarations (`type Shape = | Circle(radius: Number) | Rect(...)`)
+- Tagged-union `schema` declarations (`schema Shape = | Circle(radius: Number) | Rect(...)`)
   generate `Data.TaggedEnum`, positional constructors, and a companion `Schema.Union`.
-- Non-data `type` declarations (containing function arrows, generics, `Effect`, `Layer`,
+- Non-data `schema` declarations (containing function arrows, generics, `Effect`, `Layer`,
   `Stream`, or services) emit compile-time TypeScript `type` aliases only.
 - `error` declarations generate schema-backed tagged error classes (`Schema.TaggedError`).
 - `???` (and `??? "label"`) is a typed hole: it lowers to a `Never`-typed throwing IIFE,
@@ -1098,11 +1098,11 @@ pair = Pair([1, "ok"])
 - Explicit `any` is a compiler error in FunkScript-authored types. Use `Unknown` plus
   `Schema.decodeUnknown(MyType)` at boundaries; contain `any` from external packages in one
   adapter.
-- `interface`, `enum`, `namespace`, `data`, and `declare` are not FunkScript declarations. Use
-  `type`, `error`, `service`, and ES modules. `.d.ts` files may use them.
+- `interface`, `enum`, `namespace`, `data`, `type`, and `declare` are not FunkScript declarations. Use
+  `schema`, `error`, `service`, and ES modules. `.d.ts` files may use them.
 - `null` and `undefined` are not FunkScript expression literals. Use `Option`
   (`Option.none()`, `Option.fromNullable`, `Option.getOrUndefined`) or `Effect.void`.
-- `type` is the single construct for data schemas, tagged unions, and type aliases; there
+- `schema` is the single construct for data schemas, tagged unions, and type aliases; there
   is no interface-vs-type or data-vs-type choice.
 
 ### 5.10 Control flow
@@ -1177,31 +1177,31 @@ That means FunkScript programmers use the same modules as Effect programmers:
 Effect is the only effect model, not merely the default library. New FunkScript code uses the
 Effect equivalent instead of the JavaScript global or ad-hoc API:
 
-| Instead of                | Use                                                      |
-| ------------------------- | -------------------------------------------------------- |
-| `console.log`             | `Console`                                                |
-| `fetch`                   | `HttpClient`                                             |
-| `process.env`             | `Config`                                                 |
-| `setTimeout`              | `Effect.sleep` / `Schedule`                              |
-| `Math.random`             | `Effect.Random`                                          |
-| `Date` / `Date.now`       | `Clock` / `DateTime`                                     |
-| `Number`                  | `Int` / `Float` / `Decimal`                              |
-| `<`, `<=`, `>`, `>=`      | `Number.greaterThan`, `DateTime.greaterThan`, etc.       |
-| `JSON.parse`              | `raw \|> Schema.decodeUnknown(Type)`                     |
-| `Promise` / `async`       | `Effect`                                                 |
-| `try` / `catch` / `throw` | `Effect.try`, `Effect.catch*`, `error`                   |
-| `let` / mutation          | `mut` (local copy-on-write) or `Effect.Ref` (concurrent) |
-| `for` / `while`           | Effect `Array`/`Record` pipelines or `Effect.forEach`    |
-| `class` / `new`           | records, `type` (Schema + tagged unions), `service`      |
-| JS `Map` / `Set`          | `HashMap` / `HashSet`                                    |
-| `null` / `undefined`      | `Option`                                                 |
-| `any`                     | `Unknown` + `Schema`                                     |
+| Instead of                | Use                                                       |
+| ------------------------- | --------------------------------------------------------- |
+| `console.log`             | `Console`                                                 |
+| `fetch`                   | `HttpClient`                                              |
+| `process.env`             | `Config`                                                  |
+| `setTimeout`              | `Effect.sleep` / `Schedule`                               |
+| `Math.random`             | `Effect.Random`                                           |
+| `Date` / `Date.now`       | `Clock` / `DateTime`                                      |
+| `Number`                  | `Int` / `Float` / `Decimal`                               |
+| `<`, `<=`, `>`, `>=`      | numeric comparison operators (proven numbers) or `Order`  |
+| `JSON.parse`              | `raw \|> Schema.decodeUnknown(Type)`                      |
+| `Promise` / `async`       | `Effect`                                                  |
+| `try` / `catch` / `throw` | `Effect.try`, `Effect.catch` / `Effect.catchTag`, `error` |
+| `let` / mutation          | `mut` (local copy-on-write) or `Effect.Ref` (concurrent)  |
+| `for` / `while`           | Effect `Array`/`Record` pipelines or `Effect.forEach`     |
+| `class` / `new`           | records, `schema` (Schema + tagged unions), `service`     |
+| JS `Map` / `Set`          | `HashMap` / `HashSet`                                     |
+| `null` / `undefined`      | `Option`                                                  |
+| `any`                     | `Unknown` + `Schema`                                      |
 
 These APIs are available because npm is available, but they are interop, not the
 supported programming model. The parser or `funkscript check` rejects the surface forms; the
 remaining globals are lint-level warnings.
 
-FunkScript's job is to make `Effect.gen`, `Context.Tag`, `Data.TaggedEnum`, `Schema`, and
+FunkScript's job is to make `Effect.gen`, `Context.Service`, `Data.TaggedEnum`, `Schema`, and
 ts-pattern pleasant to write. It does not wrap them, re-export them, or add a competing
 API. If a utility is missing, the answer is a function in user code or an upstream
 contribution to Effect — not a new FunkScript module.
@@ -1209,10 +1209,10 @@ contribution to Effect — not a new FunkScript module.
 This is also why the language can stay small. The ecosystem is the library; the compiler
 is only the notation.
 
-### 5.12 Recommended stack (Effect v3)
+### 5.12 Recommended stack (Effect v4)
 
-FunkScript currently depends on **Effect v3**. The integrations below describe the
-proposed ecosystem stack; optional packages are not all installed by this repository:
+FunkScript targets **Effect v4** (`^4.1.2` in `package.json`). The integrations below describe the
+ecosystem stack; optional packages are not all installed by this repository:
 
 | Need                                               | Package / module                                                                               | Replaces                                       |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -1464,17 +1464,11 @@ There are no boolean symbol aliases to normalize: `&&`, `||`, and `!` are parse
 errors. The formatter shares the compiler's parser and is published as
 `@funscript/formatter`. There is exactly one style and no configuration.
 
-### 7.6 Editor support — Planned
+### 7.6 Editor support — Implemented
 
-- **Phase 1:** TextMate grammar for syntax highlighting.
-- **Phase 2:** `funkscript lsp` compiles on save, runs the TypeScript language service on the
-  generated `.ts`, and maps diagnostics, hover, completion, and rename positions back to
-  `.fun`.
-- **Phase 3:** FunkScript-aware completions for `match` arms, service members, and pipeline
-  stages.
-
-The TypeScript language service does the heavy lifting. FunkScript only maps positions and
-provides syntax-level completions. The editor shows the same errors as `funkscript check`.
+- **Syntax highlighting:** TextMate grammar for `.fun` and `.funx` (`editors/vscode/`).
+- **Language server (`funkscript lsp`):** runs compiler and TypeScript language service diagnostics, hover, completions, signature help, inlay hints, go-to-definition, references, rename, formatting, and code actions mapped back to `.fun`/`.funx`.
+- **VS Code extension:** published as `de-angelov.funkscript-vscode`, bundling the LSP client, snippets, theme, and format-on-save defaults.
 
 ### 7.7 Playground — Planned
 
@@ -1482,14 +1476,12 @@ A browser playground that bundles the compiler (which is TypeScript) and shows `
 on the left, emitted `.ts` on the right, and errors inline. This is also the fastest way
 to get feedback from people who will never install a CLI.
 
-### 7.8 Testing strategy — Planned
+### 7.8 Testing strategy — Implemented
 
-- **Golden tests:** every `.fun` fixture has a reviewed `.ts` snapshot.
-- **Type tests:** emitted examples are checked with `tsc --noEmit`.
-- **Runtime tests:** compiled examples run under Vitest (`@effect/vitest` where useful).
-- **Diagnostic tests:** parser/type errors assert message, span, and suggestion, including
-  banned-surface errors (`let`, `class`, `null`, `undefined`, `any`, `&&`, semicolons) and
-  the targeted fix suggestion for each.
+- **Golden tests:** conformance fixtures under `tests/fixtures/conformance/` assert emitted `.ts` and expected errors.
+- **Type tests:** emitted examples and tests are checked with `tsc --noEmit` (`funkscript check`).
+- **Runtime tests:** `funkscript test` runs `.test.fun`/`.test.funx` and TS tests under Vitest (default) or Bun (`--engine bun`), with `@effect/vitest` support.
+- **Diagnostic tests:** parser/type/policy tests assert message, span, diagnostic code, and repair suggestions.
 - **Planned — Fuzzing:** later, for the lexer and parser.
 
 The examples in this repository are the first golden fixtures.
@@ -1581,16 +1573,16 @@ const result = compile(source, { filename: "main.fun" });
 - Indentation-aware lexer.
 - AST with spans.
 - Parser for bindings, `mut`, functions, calls, operators, pipelines, records, arrays,
-  `match` (value and boolean), `type` (Schema, tagged union, alias), interpolation,
+  `match` (value and boolean), `schema` (Schema, tagged union, alias), interpolation,
   imports/exports.
 - Banned-surface diagnostics with targeted fix suggestions (`let` → binding, `class` →
-  `type`/`service`, `null`/`undefined` → `Option`, `&&` → `and`, and so on).
-- Parser tests and a `funscript parse` debug command.
+  `schema`/`service`, `null`/`undefined` → `Option`, `&&` → `and`, and so on).
+- Parser tests.
 
-### M2 — Core emitter + Vite plugin
+### M2 — Core emitter + bundler plugins
 
 - Emit readable TypeScript for the M1 surface.
-- Unified `type` (Schema + `Data.TaggedEnum`) and `match` lowering to ts-pattern.
+- Unified `schema` (Schema + `Data.TaggedEnum`) and `match` lowering to ts-pattern.
 - Golden tests for `hello.fun` and `shapes.fun`.
 - `funkscript emit`.
 - `@funkscript/vite` prototype and `funscript dev` for the core examples.
@@ -1686,7 +1678,7 @@ nested data, and it is what the project explicitly targets. Recommendation: use
 ts-pattern for `match`; consider an opt-in `Match` backend later if it produces better
 output for tag-only unions.
 
-### 11.4 Tagged-union `type` backend
+### 11.4 Tagged-union `schema` backend
 
 `Data.TaggedEnum` gives equality, hashing, and `_tag` integration, but its constructors
 take payload objects and its generics are awkward. Plain readonly tagged objects are
@@ -1713,9 +1705,9 @@ test suite before the emitter grows.
 
 ### 11.7 Effect API churn
 
-The implementation uses Effect 3.x; optional platform packages evolve independently. The compiler
-should isolate all lowering decisions behind a small "target" module so a future Effect 5
-or a changed `Context.Tag` shape can be adapted in one place.
+The implementation uses Effect v4 (`^4.1.2`); optional platform packages evolve independently. The compiler
+should isolate all lowering decisions behind a small target layer so future Effect updates
+can be adapted cleanly.
 
 ### 11.8 Name collision
 

@@ -1,9 +1,10 @@
 # FunkScript tooling review: what to improve next
 
-**Status:** Review snapshot, not an implementation contract. The recommendations below describe
-gaps and candidate work; they do not define current language or CLI behavior.
+**Status:** Historical review snapshot (`0.2.3`), updated with `0.2.7` status notes. The recommendations
+below do not define current language or CLI behavior; see [`docs/reference/cli.md`](reference/cli.md)
+and [`docs/tooling.md`](tooling.md) for the current contract.
 
-**Reviewed:** `/root/funscript` at commit `348d686` (package `0.2.3`), 2026-11-22.
+**Reviewed:** `/root/funscript` at commit `348d686` (package `0.2.3`), 2026-11-22 (status updated for `0.2.7`).
 
 **Scope:** Project workflow, CLI, formatter, diagnostics, LSP, documentation generation,
 incremental builds, and developer onboarding. Language semantics and runtime behavior are out of
@@ -25,7 +26,7 @@ Project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`, 
 of most young languages. Incremental watch builds, benchmarks, conformance tests, and a package
 smoke test are in place.
 
-The weak layer is **project tooling** in that 0.2.3 snapshot. Elixir and Gleam are project-oriented toolchains: they scaffold, format, test, document, and build a project as a unit. Later releases added `init` (`new`), `test`, `doctor`, `doc`, and bundled `build` (`--engine auto|bun|esbuild`), while `dev`, `preview`, and `add` remain intentionally unavailable.
+The weak layer was **project tooling** in that 0.2.3 snapshot. Elixir and Gleam are project-oriented toolchains: they scaffold, format, test, document, and build a project as a unit. Subsequent releases up to `0.2.7` shipped graph-aware `build` (`dist/` default, `--engine auto|bun|esbuild`) and `run`, unified version/help/flags (`CLI_COMMANDS`), project-wide `fmt`, `check --json`/`--sarif`/`--warnings-as-errors`, `explain`, `query`, `init` (`new`), `test`, `doctor`, `doc`, and LSP signature help, inlay hints, and `|>>` refactoring; `clean`, `dev`, `preview`, and `add` remain unimplemented.
 
 The most urgent fixes are not new language features. They are:
 
@@ -46,8 +47,7 @@ The most urgent fixes are not new language features. They are:
   [`syntax.md`](syntax.md) documents many `FS_*` codes.
 - **Source maps and spans:** every AST node carries a span, and emitted TypeScript is mapped back
   to `.fun`/`.funx` for diagnostics and stack traces.
-- **LSP:** diagnostics, hover, completion, definition, references, prepare-rename, rename,
-  document/workspace symbols, formatting, and two pipeline-style code actions.
+- **LSP:** diagnostics, hover, completion, signature help (`src/lsp/signature-help.ts`), inlay hints (`src/lsp/inlay-hints.ts`), definition, references, prepare-rename, rename, document/workspace symbols, formatting, and code actions (including pipeline-style conversion and `Convert to deferred pipeline (|>>)`).
 - **Formatter:** canonical printer plus a Prettier plugin; format-on-save defaults in the VS Code
   extension.
 - **Project policies:** `funscript.config.fun` supports `noTs`, `noGlobalThis`,
@@ -66,7 +66,7 @@ finishing the toolchain, not repairing the compiler.
 
 ## P0 — correctness and trust
 
-### 1. `build` and `run` do not understand the module graph
+### 1. `build` and `run` do not understand the module graph _(Shipped by `0.2.7`)_
 
 **Evidence.** `check` follows local imports through `collectCliFiles`
 (`src/cli/typecheck.ts`), but `build` and `run` do not.
@@ -93,7 +93,7 @@ that happen to include every local file.
   maps, so relative imports resolve.
 - Pass program arguments after `--`: `funkscript run src/main.fun -- arg1 arg2`.
 
-### 2. `--outDir` flattens paths and silently overwrites
+### 2. `--outDir` flattens paths and silently overwrites _(Shipped by `0.2.7`)_
 
 **Evidence.** `src/cli/index.ts` computes `path.basename(filePath, path.extname(filePath))`, so
 two files with the same basename collide.
@@ -115,10 +115,10 @@ non-watch mode should behave the same way.
 - Detect duplicate destinations before writing and fail with the list of conflicting inputs.
 - Align watch mode and one-shot builds on the same layout function.
 
-### 3. Inconsistent output defaults
+### 3. Inconsistent output defaults _(Shipped by `0.2.7`: `build` defaults to `dist/`)_
 
-**Evidence.** Non-watch `build` writes `.ts` next to `.fun`; watch mode defaults to `dist/`
-(`src/cli/index.ts`). The design docs say output is `dist/`.
+**Evidence (0.2.3 snapshot).** Non-watch `build` wrote `.ts` next to `.fun`; watch mode defaulted to `dist/`
+(`src/cli/index.ts`). In `0.2.7`, one-shot `build` defaults to `dist/` (`src/cli/build.ts`).
 
 **Why it matters.** Generated TypeScript in the source tree pollutes the repository, can be picked
 up by `--no-ts` audits, and differs between `build` and `build --watch`.
@@ -126,24 +126,24 @@ up by `--no-ts` audits, and differs between `build` and `build --watch`.
 **Recommendation.** Default one-shot `build` to `dist/`; keep `emit` as the file-level
 stdout/next-to-source command. If backward compatibility matters, add `--outDir .` explicitly.
 
-### 4. Version, help, and flags are not a single contract
+### 4. Version, help, and flags are not a single contract _(Shipped by `0.2.7`)_
 
-**Evidence.**
+**Evidence (0.2.3 snapshot).**
 
 ```sh
 funscript --version
-# funscript 0.1.0        # package.json is 0.2.3
+# funscript 0.1.0        # package.json was 0.2.3 (0.2.7 now reads FUNSCRIPT_VERSION from src/version.ts)
 
 funscript help fmt
-# prints global help, not fmt help
+# printed global help, not fmt help (now dispatches command help from CLI_COMMANDS)
 
 funkscript check file.fun --json
-# --json is silently ignored
+# --json was silently ignored (now validated and supported)
 ```
 
-The hardcoded `0.1.0` appears in `src/cli/index.ts`, `src/cli/repl.ts`, and `src/lsp/server.ts`.
-Flag parsing is ad hoc: unknown flags are sometimes ignored (`check`) and sometimes treated as file
-paths (`build`).
+In `0.2.3`, hardcoded `0.1.0` appeared in `src/cli/index.ts`, `src/cli/repl.ts`, and `src/lsp/server.ts`.
+Flag parsing was ad hoc. `0.2.7` centralizes `CLI_COMMANDS` and `validateCliArgs` in `src/cli/commands.ts`
+and reads `FUNSCRIPT_VERSION` from `src/version.ts`.
 
 **Why it matters.** A toolchain should have one source of truth for its version, help text, and
 flags. Elixir/Mix and Gleam expose a typed command surface; FunkScript should too.
@@ -272,30 +272,27 @@ to Vite/npm/pnpm/Bun), while `init` (`new`), `test`, `doctor`, `doc`, and `build
 
 ## P2 — ecosystem polish
 
-### 12. LSP quick fixes and richer language features
+### 12. LSP quick fixes and richer language features _(Partially shipped by `0.2.7`)_
 
-Today code actions are only "Format document" and pipeline-style conversion
-(`src/lsp/server.ts`). Add:
+In `0.2.3`, code actions were only "Format document" and pipeline-style conversion
+(`src/lsp/server.ts`). By `0.2.7`, `textDocument/signatureHelp` (`src/lsp/signature-help.ts`),
+`textDocument/inlayHint` (`src/lsp/inlay-hints.ts`), and the `Convert to deferred pipeline (|>>)`
+code action (`src/lsp/thunk-pipeline.ts`) have shipped. Remaining candidates:
 
 - Diagnostic-driven quick fixes: wrap in `mut`, add `<-`, bound concurrency, add missing import,
   remove unused import, organize imports.
-- `textDocument/signatureHelp` for functions and pipeline stages.
-- Inlay hints for inferred types.
 - Folding ranges, selection ranges, document highlights, and semantic tokens.
 - Incremental text sync instead of full-document sync.
 - Config reload when `funscript.config.fun` changes.
 - `workspace/executeCommand` for editor commands such as check-file and format-file.
 
-### 13. User-facing documentation generation
+### 13. User-facing documentation generation _(`funkscript doc` shipped by `0.2.7`)_
 
-`docs:generate` builds internal reference pages only. There is no `funscript docs` for library
-authors.
+`funkscript doc` (`src/cli/doc.ts`, `src/tooling/doc.ts`) is now implemented and renders HTML,
+Markdown, or JSON API documentation from `///` doc comments and FunkScript exports. (`funkscript explain`
+documents language constructs and keywords.) Remaining candidates:
 
-**Recommendation.**
-
-- `funscript docs` renders Markdown/HTML from `///` comments, exports, and examples.
-- `funscript docs --check` fails on undocumented public exports.
-- Generate `docs/reference/diagnostics.md` from the diagnostic registry.
+- `funkscript doc --check` to fail on undocumented public exports.
 - Link diagnostic codes in CLI output to their explanations.
 - Run doctests in CI.
 
@@ -363,36 +360,26 @@ users use `funkscript check`. These are two paths that can disagree.
 
 ## Suggested roadmap
 
-### First slice (P0)
+### First slice (P0) — status update (`0.2.7`)
 
-1. Version, help, and flag contract.
-2. Graph-aware `build` with relative output paths, collision detection, and `dist/` default.
-3. Graph-aware `run` with a loader or bundler and `--` argument passthrough.
-4. Project-wide `fmt` with `--check`, `--stdin`, and `--diff`; replace the hardcoded `fmt:check`.
-5. `check --json`, `--sarif`, `--warnings-as-errors`, and `--explain`.
-6. `doctor` and `clean`.
+1. Version, help, and flag contract — implemented (`src/cli/commands.ts`, `src/version.ts`).
+2. Graph-aware `build` with relative output paths, collision detection, and `dist/` default — implemented (`src/cli/build.ts`).
+3. Graph-aware `run` with bundling and `--` argument passthrough — implemented (`src/cli/run.ts`).
+4. Project-wide `fmt` with `--check`, `--stdin`, and `--diff` — implemented (`src/cli/fmt.ts`); `fmt:check` scans `src`, `examples`, and `tests/fixtures/formatter`.
+5. `check --json`, `--sarif`, `--warnings-as-errors`, and `funkscript explain` — implemented (`src/cli/check.ts`, `src/cli/explain.ts`).
+6. `doctor` — implemented (`src/cli/doctor.ts`); `clean` remains unimplemented.
 
-**Acceptance criteria.**
-
-- `funkscript build src` emits `dist/**` preserving directory structure; no silent collisions;
-  imports resolve.
-- `funkscript run src/main.fun -- arg` works across local modules.
-- `funkscript fmt --check .` works in CI.
-- `funkscript check --json` emits valid JSON; `--warnings-as-errors` fails on warnings.
-- `funscript --version` matches `package.json`; `funscript help fmt` shows `fmt` help.
-- `funkscript doctor` catches a missing Vite plugin or config mismatch.
-
-### Next milestone (P1) — status update
+### Next milestone (P1) — status update (`0.2.7`)
 
 7. `funkscript init` (`new` alias) — implemented.
 8. `funkscript test` with `.fun` discovery — implemented.
 9. `dev`, `preview`, and `add` — intentionally not provided in CLI (`build` uses Bun/esbuild); only ecosystem docs/config alignment remains.
 10. Config unification and LSP/REPL/`tsc` parity — implemented (`project-config.ts`).
 
-### Later (P2)
+### Later (P2) — status update (`0.2.7`)
 
-11. LSP quick fixes and richer language features.
-12. `funscript docs` and diagnostics documentation.
+11. LSP quick fixes and richer language features — `signatureHelp`, `inlayHint`, and `|>>` code action implemented; diagnostic quick fixes, folding/semantic tokens, incremental sync remain open.
+12. `funkscript doc` — implemented (`src/cli/doc.ts`, `src/tooling/doc.ts`); doctests and `--check` remain open.
 13. Persistent incremental cache and faster watch.
 14. Typechecking unification and internal CLI/AST tooling.
 
@@ -404,10 +391,7 @@ users use `funkscript check`. These are two paths that can disagree.
   lists three files explicitly and flattens them into `dist/`, which cannot represent its
   `src/cli` + `src/orchestrator` imports. This is a concrete case for graph-aware builds and
   preserved output paths.
-- `country-rank2` uses the Vite plugin and `funkscript tsc` in a React Router app. It has a custom
-  `scripts/check-idiomatic-funscript.mjs` because it needs a fast, lexer-only idiomatic audit
-  separate from full typechecking. This is a case for a standalone `funscript lint` with rule
-  selection and `--json`.
+- `country-rank2` uses the Vite plugin and `funkscript tsc` in a React Router app; `funkscript check --idiomatic` and `scripts/check-idiomatic.mjs` now provide the built-in fast idiomatic audit (`src/tooling/idiomatic.ts`).
 - Both consumers work around missing project commands with npm scripts and custom files. A
   first-class project CLI would remove that duplication.
 

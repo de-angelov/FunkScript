@@ -50,7 +50,7 @@ settings continue to use their original names for backwards compatibility.
 - Format FunkScript source and use the formatter through Prettier.
 - Run programs locally through the CLI.
 - Use schemas, tagged unions, pattern matching, pipelines, effects, JSX, services, and the LSP.
-- Integrate through the Vite plugin and the VS Code extension.
+- Integrate through the Vite, Bun (`./bun`, `./bun/preload`), and esbuild (`./esbuild`) plugins and the VS Code extension.
 
 Local modules can be imported by their source paths, for example
 `import { User } from "./user.fun"`, `import { Page } from "./page.funx"`,
@@ -171,7 +171,7 @@ src/compiler/     Static checking and compilation
 src/emitter/      TypeScript and TSX generation
 src/formatter/    Formatter and Prettier plugin
 src/lsp/          Language Server Protocol support
-src/plugins/      Vite integration
+src/plugins/      Vite, Bun, and esbuild plugins, server-boundary, and type-view
 editors/vscode/   VS Code extension
 examples/         Runnable examples, showcases, and applications
 docs/             Language, tooling, and generated references

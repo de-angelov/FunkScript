@@ -63,9 +63,11 @@ const checked = checkedEffect(
 const operation = checked(2); // Effect<number, CallbackBoundaryError>
 ```
 
-Schemas with callbacks and a generated decoder require a separate design: changing the
-existing contract to a wrapped runtime value affects identity, error types, and existing
-React callers. See [the design exercise](design-interop-ergonomics.md).
+Simple synchronous and Effect-returning contracts now ship an explicit
+[`NameDecodeChecked` decoder](#generated-checked-decoder-for-simple-contracts). Changing the
+default contract representation itself or supporting generic, Promise, or mixed contracts
+still requires a separate design affecting identity, error types, and existing React callers;
+see [the design exercise](design-interop-ergonomics.md).
 
 For an untrusted object containing both ordinary data and required callbacks,
 `decodeCheckedRecord` combines a data decoder with explicit callback adapters:
@@ -144,3 +146,8 @@ Effect Data values and their nested records retain their identity.
 Decoding does not freeze mutable JavaScript objects; subsequent external mutation can
 invalidate a previously checked value. There is no `NameFromUnknown` decoder or
 `SchemaInput<Name>` for contracts.
+
+For adjacent runtime boundaries: `jsInterop` (`funkscript/js`) preserves raw `unknown`
+without `Option` wrapping when the foreign TypeScript return type is `any` or `unknown`,
+and `fromZod(zodSchema)(input)` (`funkscript/zod`) invokes synchronous decoding and
+requires a synchronous Zod schema (use `Schema.decodeUnknown` for async Zod schemas).

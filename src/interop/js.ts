@@ -13,7 +13,12 @@ export class JsInteropError extends Error {
   }
 }
 
-/** Runtime adapter used by generated JavaScript interop expressions. */
+/**
+ * Runtime adapter used by generated JavaScript interop expressions.
+ * Wraps nullish results in `Option` when `nullable` is `true`, preserves the value when
+ * `false`, and preserves raw `unknown` (without `Option` wrapping) when `"unknown"` is
+ * emitted for `any` or `unknown` return types.
+ */
 export function jsInterop<P extends PromiseLike<unknown>>(
   thunk: () => P,
   nullable: true,

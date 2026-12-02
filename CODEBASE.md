@@ -4,7 +4,7 @@ This document is a practical map of the `funscript` repository so you can naviga
 compiler, tooling, and tests by hand. It complements (does not replace) `docs/syntax.md`
 (language contract) and `docs/README.md` (documentation map).
 
-Repository root: `/home/dangelov/funscript` (current working branch `feat/record-interop`).
+Repository root: `/home/dangelov/projects/funscript` (main branch `main`).
 
 ---
 
@@ -61,9 +61,9 @@ funscript/
     emitter/              TS/TSX codegen + pipeline catalog + imports
     formatter/            pretty printer + prettier plugin
     lsp/                  language server, hover, completion, definition
-    plugins/              Vite plugin, type-view
+    plugins/              Vite, Bun, and esbuild plugins, server-boundary, type-view
     cli/                  CLI commands, help catalogue, repl, tsc wrapper
-    tooling/              migrate, idiomatic audit
+    tooling/              doc generation, idiomatic audit, pipeline style conversion
   tests/                  vitest suites + fixtures
   examples/               runnable .fun/.funx examples
   docs/                   language + tooling + generated reference
@@ -78,6 +78,7 @@ Generated references live under `docs/reference/` and are produced from code:
 - `docs/reference/language.md` from `src/lsp/docs.ts` (`DOC_CATALOG`)
 - `docs/reference/api.md` from `package.json` exports
 - `docs/reference/examples.md` from `examples/`
+- `docs/reference/tested-examples.md` from `tests/fixtures/language-contracts/`
 
 Run `npm run docs:generate` after changing those sources; CI runs `npm run docs:check`.
 
@@ -268,21 +269,26 @@ to source positions.
 - `tsc.ts`: `runTsc` wrapper with type-view diagnostics mapping.
 - `repl.ts`: interactive REPL.
 
-Commands: build, emit, check, tsc, run, repl, lsp, fmt, version, help.
+Commands: `build`, `emit`, `check`, `tsc`, `run`, `test`, `init` (`new`), `repl`, `lsp`, `fmt`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `version`, `help` (`clean`, `dev`, `preview`, and `add` are not implemented in `src/cli/`).
 
 ---
 
 ## 13. Plugins (`src/plugins/`)
 
 - `vite.ts`: Vite transform plugin for `.fun`/`.funx`.
-- `type-view.ts`: maps generated TS diagnostics back to FunkScript for `funkscript tsc`.
+- `bun.ts`: Bun loader plugin for `.fun`/`.funx`.
+- `bun-preload.ts`: Bun preload script registering `funscriptBunPlugin` (and `bun:test` globals when available).
+- `esbuild.ts`: esbuild plugin for `.fun`/`.funx`.
+- `server-boundary.ts`: shared server/client module boundary enforcement for bundler plugins.
+- `type-view.ts`: generates `.funscript/types` and maps generated TS diagnostics back to FunkScript for `funkscript tsc`.
 
 ---
 
 ## 14. Tooling (`src/tooling/`)
 
-- `migrate.ts`: legacy syntax migration helpers (tested in `tests/migrate.test.ts`).
-- `idiomatic.ts`: `auditIdiomaticFunScript` used by `funkscript check --idiomatic`.
+- `doc.ts`: API documentation generator backing `funkscript doc`.
+- `idiomatic.ts`: `auditIdiomaticFunScript` used by `funkscript check --idiomatic` and `scripts/check-idiomatic.mjs`.
+- `pipeline-style.ts`: pipeline stage conversion backing `funkscript pipeline-style`.
 
 ---
 
@@ -380,26 +386,26 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 
 ## 18. Key files quick reference
 
-| Task                 | File                                      |
-| -------------------- | ----------------------------------------- |
-| AST definitions      | `src/ast/types.ts`                        |
-| Tokens/keywords      | `src/lexer/tokens.ts`                     |
-| Lexer                | `src/lexer/lexer.ts`                      |
-| Parser               | `src/parser/parser.ts`                    |
-| Compile orchestrator | `src/compiler.ts`                         |
-| Type checker         | `src/compiler/check.ts`                   |
-| TS context           | `src/compiler/typescript-context.ts`      |
-| Emitter              | `src/emitter/emitter.ts`                  |
-| Pipeline catalog     | `src/compiler/pipelines/catalog.ts`       |
-| Imports helper       | `src/emitter/imports.ts`                  |
-| Formatter            | `src/formatter/index.ts`                  |
-| Prettier plugin      | `src/formatter/prettier.ts`               |
-| LSP server           | `src/lsp/server.ts`                       |
-| LSP docs             | `src/lsp/docs.ts`                         |
-| CLI                  | `src/cli/index.ts`, `src/cli/commands.ts` |
-| Vite plugin          | `src/plugins/vite.ts`                     |
-| Public exports       | `src/index.ts`                            |
-| Errors               | `src/errors.ts`                           |
+| Task                 | File                                                                      |
+| -------------------- | ------------------------------------------------------------------------- |
+| AST definitions      | `src/ast/types.ts`                                                        |
+| Tokens/keywords      | `src/lexer/tokens.ts`                                                     |
+| Lexer                | `src/lexer/lexer.ts`                                                      |
+| Parser               | `src/parser/parser.ts`                                                    |
+| Compile orchestrator | `src/compiler.ts`                                                         |
+| Type checker         | `src/compiler/check.ts`                                                   |
+| TS context           | `src/compiler/typescript-context.ts`                                      |
+| Emitter              | `src/emitter/emitter.ts`                                                  |
+| Pipeline catalog     | `src/compiler/pipelines/catalog.ts`                                       |
+| Imports helper       | `src/emitter/imports.ts`                                                  |
+| Formatter            | `src/formatter/index.ts`                                                  |
+| Prettier plugin      | `src/formatter/prettier.ts`                                               |
+| LSP server           | `src/lsp/server.ts`                                                       |
+| LSP docs             | `src/lsp/docs.ts`                                                         |
+| CLI                  | `src/cli/index.ts`, `src/cli/commands.ts`                                 |
+| Bundler plugins      | `src/plugins/{vite,bun,bun-preload,esbuild,server-boundary,type-view}.ts` |
+| Public exports       | `src/index.ts`                                                            |
+| Errors               | `src/errors.ts`                                                           |
 
 ---
 

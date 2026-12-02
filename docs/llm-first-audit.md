@@ -30,8 +30,9 @@ risk.
 Before: “These files demonstrate FunkScript features. The syntax reference uses `=>`.”
 
 After: the examples index names the legacy spelling, tells authors to follow the syntax
-reference, and gives check/format commands. Migrating the showcase programs is tracked
-as a follow-up so a broad syntax rewrite can be verified independently.
+reference, and gives check/format commands. Migrating the showcase programs was tracked
+as `TASK-073` and has since been completed (`examples/hello.fun`, `shapes.fun`,
+`todo-http.fun`, and `greeter-service.fun` all use canonical `=>` arrows).
 
 ### P1: Syntax reference and examples need a versioned consistency pass
 
@@ -61,9 +62,10 @@ recommended by this audit.
 
 ## Follow-up work
 
-- **TASK-073 — Migrate canonical showcase examples**: update the four featured
-  examples and index entries to current `=>` syntax; run their targeted example tests
-  and formatter checks.
+- **TASK-073 — Migrate canonical showcase examples (Resolved):** `examples/hello.fun`,
+  `examples/shapes.fun`, `examples/todo-http.fun`, and `examples/greeter-service.fun` now
+  use canonical `=>` arrows and are verified by `npm run fmt:check`, `npm run docs:check`,
+  and `npm run test:examples`.
 - **TASK-074 — Label implemented versus proposed language behavior**: audit `syntax.md`,
   `proposal.md`, and `pit-of-success.md` for stale or ambiguous status claims, add
   explicit status labels and cross-links, and record any behavior gaps as separate

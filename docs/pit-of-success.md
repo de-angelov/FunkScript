@@ -11,7 +11,7 @@ contract. For current language guidance, see the [syntax guide](syntax.md) and t
 something is also the safe way. You can still make mistakes, but the common ones are
 caught early, locally, and with an explanation.
 
-FunkScript is not a proof system and not a sandbox. It is a notation for Effect + ts-pattern
+FunkScript is not a proof system and not a sandbox. It is a notation for Effect v4 + ts-pattern
 with a deliberate bias: **the guarded path is the short path**.
 
 ## 0. The narrow gate
@@ -22,32 +22,32 @@ easily supported way to write a program**.
 The language exposes one notation per job. The alternatives are rejected by the parser or
 flagged by `funkscript check`, not left as style advice.
 
-| Job                                    | The only FunkScript way                                                                         | Not supported                                                    |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Effects                                | `effect` + `<-`                                                                                 | `async`/`await`, Promise chains                                  |
-| Errors                                 | `error` + `Effect.catch*`                                                                       | `throw`, `try`/`catch`, `finally`                                |
-| Dependencies                           | `service` + `Layer`                                                                             | globals, singletons                                              |
-| Configuration                          | `Config.*` / `Schema.Config`                                                                    | `process.env`, `import.meta.env`                                 |
-| Time & randomness                      | `Clock`, `DateTime`, `Random`                                                                   | `Date.now()`, `new Date()`, `Math.random()`, `performance.now()` |
-| Running effects                        | `export main` in an entry module (`runMain`)                                                    | `Effect.runPromise` / `runSync` / `runFork` in library code      |
-| Validated values                       | schema constructors `UUID("1")` / `Schema.decodeUnknown`                                        | `x as T` casts                                                   |
-| Default data & bindings                | immutable `=` and `readonly` fields                                                             | `let`, `var`, unannotated reassignment                           |
-| Copy-on-write & local `mut`            | `{ ...x, a.b: 1 }` or explicit `mut` + `=` (Mutative)                                           | implicit mutation, `:=`, `with`, `++`, `--`, top-level `mut`     |
-| Shared/concurrent state                | `Effect.Ref` / `SynchronizedRef` / `Queue`                                                      | closure-captured `mut`, module globals                           |
-| Concurrency                            | Effect fibers (`Effect.all`/`forEach` with `concurrency`, `forkScoped`, `Queue`, `Effect.race`) | `Promise`, `setTimeout`, detached fibers                         |
-| Pure iteration                         | Effect `Array`/`Record` pipelines                                                               | `for`, `while`, `forEach`, comprehensions                        |
-| Effectful iteration                    | `Effect.forEach`                                                                                | `for await`, `Promise.all`                                       |
-| Data schemas, tagged unions, & aliases | `schema` (`Schema`, `\| Variant(...)`, or TS `type`)                                            | classes, `new`, `type`, `data`, `interface`, `enum`              |
-| Typed errors                           | `error`                                                                                         | error classes written by hand                                    |
-| Primitive numbers                      | `Number`, refined with `Int` / `Float` / `Decimal` when needed                                  | unchecked external numeric input                                 |
-| Nullable values                        | `Option`                                                                                        | `null`, `undefined`, `any`                                       |
-| Equality & comparisons                 | value `#=` / `#!`, reference `@=` / `@!`; primitive comparisons or Effect companion functions   | coercing equality                                                |
-| Booleans                               | `and` / `or` / `not`                                                                            | `&&`, `                                                          |     | `, `!` |
-| Runtime reflection                     | `Schema.is(MyType)` / `match`                                                                   | `typeof`, `instanceof`, `eval`                                   |
-| Functions                              | `=>` lambda; `=> value` closes block bodies                                                     | `function`, `return`, method shorthand                           |
-| Branching & conditionals               | `match` (structural or subjectless boolean), `when` for conditional execution and early returns | `if`, `then`, `else`, ternary, `switch`                          |
-| Modules                                | ESM named exports, `export` prefix, `export { ... } from`                                       | CommonJS, default exports, local `export { ... }`                |
-| Build / test                           | Vite / Vitest via `funscript`                                                                   | a second bundler or test runner by default                       |
+| Job                                    | The only FunkScript way                                                                          | Not supported                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Effects                                | `effect` + `<-`                                                                                  | `async`/`await`, Promise chains                                  |
+| Errors                                 | `error` + `Effect.catch` / `Effect.catchTag`                                                     | `throw`, `try`/`catch`, `finally`                                |
+| Dependencies                           | `service` + `Layer`                                                                              | globals, singletons                                              |
+| Configuration                          | `Config.*` / `Schema.Config`                                                                     | `process.env`, `import.meta.env`                                 |
+| Time & randomness                      | `Clock`, `DateTime`, `Random`                                                                    | `Date.now()`, `new Date()`, `Math.random()`, `performance.now()` |
+| Running effects                        | `export main` in an entry module (`runMain`)                                                     | `Effect.runPromise` / `runSync` / `runFork` in library code      |
+| Validated values                       | schema constructors `UUID("1")` / `Schema.decodeUnknown`                                         | `x as T` casts                                                   |
+| Default data & bindings                | immutable `=` and `readonly` fields                                                              | `let`, `var`, unannotated reassignment                           |
+| Copy-on-write & local `mut`            | `{ ...x, a.b: 1 }` or explicit `mut` + `=` (Mutative)                                            | implicit mutation, `:=`, `with`, `++`, `--`, top-level `mut`     |
+| Shared/concurrent state                | `Effect.Ref` / `SynchronizedRef` / `Queue`                                                       | closure-captured `mut`, module globals                           |
+| Concurrency                            | Effect fibers (`Effect.all`/`forEach` with `concurrency`, `forkScoped`, `Queue`, `Effect.race`)  | `Promise`, `setTimeout`, detached fibers                         |
+| Pure iteration                         | Effect `Array`/`Record` pipelines                                                                | `for`, `while`, `forEach`, comprehensions                        |
+| Effectful iteration                    | `Effect.forEach`                                                                                 | `for await`, `Promise.all`                                       |
+| Data schemas, tagged unions, & aliases | `schema` (`Schema`, `\| Variant(...)`, or TS `type`)                                             | classes, `new`, `type`, `data`, `interface`, `enum`              |
+| Typed errors                           | `error`                                                                                          | error classes written by hand                                    |
+| Primitive numbers                      | `Number`, refined with `Int` / `Float` / `Decimal` when needed                                   | unchecked external numeric input                                 |
+| Nullable values                        | `Option`                                                                                         | `null`, `undefined`, `any`                                       |
+| Equality & comparisons                 | value `#=` / `#!`, reference `@=` / `@!`; primitive comparisons or Effect companion functions    | coercing equality                                                |
+| Booleans                               | `and` / `or` / `not`                                                                             | `&&`, `                                                          |     | `, `!` |
+| Runtime reflection                     | `Schema.is(MyType)` / `match`                                                                    | `typeof`, `instanceof`, `eval`                                   |
+| Functions                              | `=>` lambda; `=> value` closes block bodies                                                      | `function`, `return`, method shorthand                           |
+| Branching & conditionals               | `match` (structural or subjectless boolean), `when` for conditional execution and early returns  | `if`, `then`, `else`, ternary, `switch`                          |
+| Modules                                | ESM named exports, `export` prefix, `export { ... } from`                                        | CommonJS, default exports, local `export { ... }`                |
+| Build / test                           | `funkscript build` (TS, Bun, esbuild) / `funkscript test` (Vitest, Bun) / Vite & bundler plugins | a proprietary runtime or lockfile                                |
 
 If a feature is not in the left column, it is not part of the supported programming model.
 Raw TypeScript (backticks) is the only escape, and it is visible in every code review. The
@@ -117,19 +117,19 @@ Effect.gen(function* () {
 effect {
   user <- findUser(id)
   _ <- Console.log("loaded")
-  user
+  => user
 }
 ```
 
 **The mechanism:** inside an `effect` block, `<-` is the only way to execute an effect.
-A bare expression is only allowed as the final expression. A non-final bare expression
+A bare expression is only allowed when explicitly returned with `=>`. A non-final bare expression
 is a **syntax error**, not a silent no-op:
 
 ```funscript
 effect {
   user <- findUser(id)
   Console.log("loaded")      # error: non-final bare expression
-  user
+  => user
 }
 ```
 
@@ -167,7 +167,7 @@ export service UserRepo
 export findUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
-    user
+    => user
   }
 ```
 
@@ -176,7 +176,7 @@ The requirement is in the type: `Effect<User, NotFound, UserRepo>`. Direct servi
 `UserRepo` tracked in the `R` channel without requiring an intermediate service binding. If you
 forget to provide `UserRepoLive`, the program does not typecheck.
 
-**The mechanism:** `service` lowers to `Context.Tag`. The requirement stays in
+**The mechanism:** `service` lowers to `Context.Service`. The requirement stays in
 Effect's `R` channel. Layers are values; there is no global registry to fall back on.
 
 **The feedback:**
@@ -206,23 +206,24 @@ export error NotFound(id: String)
 export findUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
-    user
+    => user
   }
   |> Effect.catchTag("NotFound", (e) => Effect.succeed(anonymous(e.id)))
 ```
 
 **The mechanism:** there is no `throw`, `try`, or `catch` syntax. Recoverable failures
-are values in Effect's `E` channel, declared with `error` and handled with the normal
-combinators. Calling operations with different error types automatically aggregates their
-union in `E` (e.g. `NotFound | PaymentDeclined`), enforced exhaustively via `match`.
-`Schema.TaggedErrorClass` keeps `_tag`, stack traces, `catchTag`, and runtime
-`Schema` serialization working.
+are values in Effect's `E` channel, declared with `error` and handled with Effect v4's
+normal combinators (`Effect.catchTag`, `Effect.catch`, `Effect.catchIf`, etc.; obsolete
+Effect v3 aliases like `catchAll` are rejected). Calling operations with different error
+types automatically aggregates their union in `E` (e.g. `NotFound | PaymentDeclined`),
+and `match` checks error handling exhaustively. `Schema.TaggedError` keeps `_tag`, stack
+traces, `catchTag`, and runtime `Schema` serialization working.
 
-Errors are constructed positionally: `NotFound(id)`, `Boom()`. This is deliberately
-different from nullary tagged-union `schema` constructors, which are values (`Red`). The
-compiler enforces the distinction, so a variant value cannot be called and an error
-constructor cannot be used as a bare value. In patterns all nullary constructors are bare
-names (`Boom`, `Red`, `None`).
+Errors with fields are constructed with a field record: `NotFound({ id })` (or `Boom({})`
+for nullary errors). This is deliberately different from nullary tagged-union `schema`
+constructors, which are values (`Red`). The compiler enforces the distinction, so a variant
+value cannot be called and an error constructor cannot be used as a bare value. In patterns
+all nullary constructors are bare names (`Boom`, `Red`, `None`).
 
 **The feedback:** forgetting to handle an error is a type error when the caller's
 signature says `Effect<A, NotFound>`. `catchTag` requires a real tag.
@@ -253,12 +254,12 @@ older = { ...user, age: user.age + 1, address.city: "Paris" }
 bump = (c: Counter) =>
   mut draft = c
   draft.count = draft.count + 1
-  draft
+  => draft
 
 effect {
   shared <- Ref.make(0)
   _ <- Ref.update(shared, (n) => n + 1)
-  Ref.get(shared)
+  => Ref.get(shared)
 }
 ```
 
@@ -311,7 +312,7 @@ export lookup: Lookup = (id) =>
   effect {
     repo <- UserRepo
     raw <- repo.findRaw(id)
-    raw |> Schema.decodeUnknown(User)
+    => raw |> Schema.decodeUnknown(User)
   }
 ```
 
@@ -324,7 +325,7 @@ TypeScript `type` aliases. Explicit `any` in FunkScript-authored types is a comp
 
 **The feedback:** normal TypeScript errors at compile time and structured `Schema` parse
 errors at runtime boundaries, mapped back to `.fun` spans. `strict` is the default in
-`funscript new`.
+`funkscript init` (`new`).
 
 **The escape hatch:** raw TypeScript is explicit and greppable (`as T` casts are not in the
 surface; see §1.12). `any`
@@ -377,26 +378,26 @@ and your packages; nothing else.
 **The failure:** every project invents its own formatter, test setup, bundler config, and
 directory layout. Onboarding cost is paid forever.
 
-**The FunkScript path:** one command and one default for each concern:
+**The FunkScript path:** one command and one default for each concern (with `dev`, `preview`,
+and `add` delegated directly to Vite, npm/pnpm, or Bun):
 
 ```text
-funscript new       scaffold a Vite + Vitest + TypeScript project
-funscript dev       Vite dev server + typecheck
-funkscript build     check + Vite production build
-funkscript test      Vitest, discovers *.test.fun
-funkscript check     parse + resolve + tsc + project checks
-funkscript fmt       canonical formatter, no config
-funkscript run       compile and execute a script
-funscript add       delegate to npm/pnpm/bun
+funkscript init      scaffold a project (alias: new)
+funkscript build     check + emit dist/ (or --target bun / --engine auto|bun|esbuild)
+funkscript test      Vitest or Bun (--engine vitest|bun), discovers *.test.fun
+funkscript check     parse + resolve + tsc + project policy checks (funscript.config.fun)
+funkscript fmt       canonical formatter (optional indentSize / lineWidth in funscript.config.fun)
+funkscript run       compile and execute a script (--engine auto|bun|esbuild)
 ```
 
-**The mechanism:** Vite is the default build engine, Vitest the default test runner,
-`tsc` the type checker, and `funkscript fmt` the only formatter. The generated
-`vite.config.ts` and `tsconfig.json` are small, readable, and editable when a project
+**The mechanism:** Vite (`funkscript/vite`), Bun (`funkscript/bun`, `funkscript/bun/preload`),
+and esbuild (`funkscript/esbuild`) integrate `.fun`/`.funx` modules into your project bundler;
+Vitest (`funkscript test`) or Bun runs tests; `tsc` is the type checker; and `funkscript fmt`
+is the formatter. The generated config files are small, readable, and editable when a project
 genuinely needs to deviate.
 
 **The feedback:** `funkscript build` fails if `funkscript check` fails. CI runs
-`funkscript fmt --check`, `funkscript check`, `funkscript test --run`, and `funkscript build` — the same
+`funkscript fmt --check`, `funkscript check`, `funkscript test`, and `funkscript build` — the same
 commands developers run locally.
 
 **The escape hatch:** the config files are real Vite/TypeScript config files. There is no
@@ -421,8 +422,7 @@ import { Clock, DateTime, Effect, Random } from "effect"
 export isExpired = (token: Token) =>
   effect {
     now <- DateTime.now
-    DateTime.greaterThan(now, token.expiresAt)
-
+    => DateTime.greaterThan(now, token.expiresAt)
   }
 export rollDice =
   Random.nextIntBetween(1, 7)
@@ -492,10 +492,13 @@ do not write the run call at all.
 
 **The mechanism:** `Effect.runPromise`, `runSync`, `runFork`, `runCallback`,
 `runPromiseExit`, `runSyncExit`, `Runtime.run*`, and `ManagedRuntime` are only allowed in
-modules listed as `entry` in `funscript.json` (default: `src/main.fun`). Framework adapters
+entry modules: `main.fun` / `main.funx`, modules that declare or export `main`, or
+modules listed in `"entry"` in `funscript.json`. Framework adapters
 that genuinely need to cross into Promise-land (an HTTP framework handler, a CLI library
 callback) are added to `entry` explicitly, so every runtime boundary is listed in one place.
-Tests use `it.effect` and never call `run*`.
+Project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
+`maxDestructureDepth`, `effectOnly`) are configured separately in `funscript.config.fun`.
+Tests use `it.effect` or `funkscript test` and never call `run*`.
 
 **The feedback:**
 
@@ -523,7 +526,7 @@ to override in a test without mutating global state, and easy to log by accident
 ```funscript
 import { Config, Console, Effect, LogLevel, Schema } from "effect"
 
-export schema Port = Int | Schema.between(1, 65535)
+export schema Port = Int |> Schema.between(1, 65535)
 
 export AppConfig =
   Config.all({
@@ -536,7 +539,7 @@ export start =
   effect {
     config <- AppConfig
     _ <- Console.log("listening on {config.port}")
-    startServer(config)
+    => startServer(config)
   }
 ```
 
@@ -608,7 +611,7 @@ src/seed.fun:3:22  error  TypeScript 'as' type assertions are not supported
   try: UUID("1")
 ```
 
-**The escape hatch:** raw TypeScript (`ts { x as T }`) — visible in review and `funkscript escape-audit`, which is the
+**The escape hatch:** raw TypeScript (`ts { x as T }`) — visible in review and `funkscript query --escapes`, which is the
 point.
 
 **Enforced by:** parser (no `as T` casts) + `Schema.make` / `Schema.decodeUnknown`.
@@ -635,7 +638,7 @@ export pipeline =
     jobs <- Queue.bounded<Job>(100)
     _ <- Effect.forkScoped(producer(jobs))
     _ <- Effect.forkScoped(worker(jobs))
-    Effect.Never
+    => Effect.Never
   }
   |> Effect.scoped
 ```
@@ -768,7 +771,7 @@ or Decimal for exact math; invalid external input fails schema decoding.
 | Unvalidated brand/cast             | `"1" as UUID`, `input as User`              | schema constructors `UUID("1")` + `Schema.decodeUnknown`                               | parser + compile-time literal check     |
 | Leaked goroutine / fire-and-forget | detached promises, goroutines without `ctx` | `Effect.forEach`/`all` with `concurrency`, `forkScoped`; `forkDetach` flagged          | Effect supervision + `funkscript check` |
 | Bad formatting                     | Prettier/ESLint/config drift                | one canonical formatter                                                                | `funkscript fmt --check`                |
-| Vite/Vitest setup drift            | per-project config                          | `funscript new` + `funscript dev/test/build`                                           | CLI                                     |
+| Vite/Vitest/Bun setup drift        | per-project config                          | `funkscript init` + `funkscript build/test` + `funscript.config.fun`                   | CLI                                     |
 | Unreadable generated code          | macros/IR                                   | readable TypeScript + `funkscript emit`                                                | golden tests                            |
 | Runtime lock-in                    | custom runtime                              | no runtime                                                                             | design                                  |
 
@@ -791,7 +794,7 @@ A language is not just its grammar. The toolchain decides what is easy.
      reassignment of immutable bindings or non-`mut` fields;
    - schema/type rules: compile-time-only `type` aliases cannot be used in runtime value
      position;
-   - duplicate `service` tags across the project;
+   - duplicate `service` tags across the project _(planned — not yet enforced by `funkscript check`)_;
    - `_tag` field collisions;
    - constructor names that collide across tagged-union `schema` and `error`;
    - variant names that collide with their union `type`;
@@ -801,38 +804,38 @@ A language is not just its grammar. The toolchain decides what is easy.
      `crypto.randomUUID` (use `Clock` / `DateTime` / `Random`);
    - environment globals: `process.env`, `import.meta.env`, `Deno.env`, `Bun.env` (use
      `Config`);
-   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside modules listed in `entry`;
+   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside entry modules (`main.fun`/`main.funx`, `export main`, or `entry` in `funscript.json`);
    - `Effect.forkDetach` outside `entry` modules (error) and `concurrency: "unbounded"`
      (warning);
-   - unreachable match arms;
+   - unreachable match arms _(planned — not yet enforced by `funkscript check`)_;
    - known mutating JS methods such as `Array.push`/`splice`/`sort` on non-`mut` bindings
      and callback `forEach` loops (warning; error in strict mode);
-   - unused imports? (warning only)
+   - unused imports _(not currently emitted by `funkscript check`)_
 4. emit TypeScript;
 5. `tsc --noEmit` with the project's config;
 6. map diagnostics back to `.fun`;
 7. post-typecheck diagnostics (typed holes `???` showing contextual expected type and local
-   scope — warning in `funscript dev`/`funkscript check`, error in `funkscript build`; nested `Effect`
+   scope — warning by default, error in `funkscript check` unless `allowHoles` is set; nested `Effect`
    returns; `any` leaks in public APIs).
 
 `funkscript build` and `funkscript test` run `funkscript check` first. If the check fails, the build
 fails. That is the Go-like contract: the compiler is the first reviewer.
 
-### 3.2 `funscript dev` is the fast loop
+### 3.2 `vite` / `bun` / `esbuild` fast loop
 
-- Starts Vite with the FunkScript plugin.
-- Compiles `.fun` on demand; HMR for web apps.
-- Runs a typecheck watcher in parallel.
-- Shows syntax/type errors in the terminal and, for Vite apps, in the browser overlay.
+_(Note: `funscript dev` is not implemented as a CLI wrapper; run `vite` or `bun` directly with the FunkScript plugin.)_
+
+- Starts Vite (`funkscript/vite`), Bun (`funkscript/bun`, `funkscript/bun/preload`), or esbuild (`funkscript/esbuild`) with the FunkScript plugin.
+- Compiles `.fun`/`.funx` on demand with source maps and policy enforcement from `funscript.config.fun`.
+- `funkscript build --watch` runs an incremental typecheck and emit loop.
 - Formats on save through the LSP.
 
-The goal is that the five-second loop catches the same mistakes as CI.
+The goal is that the local loop catches the same mistakes as CI.
 
 ### 3.3 `funkscript test` is the safety net
 
-- Discovers `*.test.fun`.
-- Runs Vitest with the same Vite plugin used by the app.
-- Supports `@effect/vitest` for Effect tests.
+- Discovers `*.test.fun` / `*.test.funx` (and TS test files).
+- Supports `--engine vitest` (default) and `--engine bun`, plus `@effect/vitest` for Effect tests.
 - Typechecks test files by default (`--no-check` to skip).
 - Uses the same module resolution and environment as the build.
 
@@ -849,22 +852,23 @@ test("area of a circle", () =>
 
 ### 3.4 `funkscript fmt` removes the argument
 
-- No config.
-- One style.
+- Minimal configuration (`indentSize` and `lineWidth` in `funscript.config.fun`).
+- One canonical style.
 - `--check` in CI.
 - Editor format-on-save through the LSP.
 
 This is the `gofmt` principle: style is not a discussion, it is a command.
 
-### 3.5 `funscript new` starts in the pit
+### 3.5 `funkscript init` (`new`) starts in the pit
 
-The default scaffold:
+Scaffolds a project (with templates including default, `bun-server`, `vite-react`, and `vite-solid`):
 
 ```text
 my-app/
   package.json
   tsconfig.json          # strict, ES2022, bundler resolution
-  vite.config.ts         # @funkscript/vite plugin
+  vite.config.ts         # funkscript/vite plugin (for Vite templates)
+  funscript.config.fun   # project policies and formatting
   src/
     main.fun
   tests/
@@ -873,19 +877,16 @@ my-app/
 
 It includes:
 
-- Vite + `@funkscript/vite`;
-- Vitest;
+- Vite (`funkscript/vite`), Bun (`funkscript/bun`), or esbuild integration;
+- Vitest or Bun testing (`funkscript test`);
 - TypeScript strict mode;
-- a formatting-on-save editor config;
 - a passing test;
-- a `main` that runs with `funscript dev` / `funkscript run`;
-- no FunkScript runtime dependency.
+- a `main` that runs with `funkscript run`;
+- no custom language VM (only small boundary helpers such as `funkscript/js`, `funkscript/callback`, `funkscript/record` when imported or generated).
 
-### 3.6 `funscript add` does not invent a registry
+### 3.6 Package management stays in npm / pnpm / Bun
 
-`funscript add effect` delegates to the project's package manager (npm, pnpm, or Bun) and
-updates `package.json`/the lockfile normally. There is no FunkScript package registry and no
-new lockfile format. The ecosystem is npm; FunkScript is a tool on top.
+_(Note: `funscript add` is not implemented as a CLI wrapper.)_ Use `npm`, `pnpm`, or `bun` directly to update `package.json` and lockfiles. There is no FunkScript package registry and no new lockfile format. The ecosystem is npm; FunkScript is a tool on top.
 
 ### 3.7 The editor is part of the toolchain
 
@@ -903,16 +904,16 @@ The editor should show the same errors as `funkscript check`, not a parallel uni
 
 A pit of success is not a prison. These are the deliberate exits:
 
-| Exit                                | What it allows                                                         | How to audit             |
-| ----------------------------------- | ---------------------------------------------------------------------- | ------------------------ |
-| `_` match arm                       | opt out of exhaustiveness                                              | search for wildcard arms |
-| raw TypeScript (backticks)          | anything TypeScript can do, including `new`, classes, `any`, `Promise` | search for backticks     |
-| `entry` modules in `funscript.json` | `Effect.run*` / `ManagedRuntime` at a runtime boundary                 | review the `entry` list  |
-| `Effect.die`                        | defects outside the typed error channel                                | search for `die`         |
-| `Effect.tryPromise`                 | Promise interop at a boundary                                          | search for `tryPromise`  |
-| `vite.config.ts`                    | custom build behavior                                                  | normal code review       |
-| `tsconfig.json`                     | custom typechecking                                                    | normal code review       |
-| `--no-check`                        | skip the type gate in an emergency                                     | CI should forbid it      |
+| Exit                                     | What it allows                                                           | How to audit                            |
+| ---------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------- |
+| `_` match arm                            | opt out of exhaustiveness                                                | search for wildcard arms                |
+| raw TypeScript (backticks)               | anything TypeScript can do, including `new`, classes, `any`, `Promise`   | search for backticks                    |
+| `entry` modules & `funscript.config.fun` | `Effect.run*` / `ManagedRuntime` at a runtime boundary; project policies | review `entry` / `funscript.config.fun` |
+| `Effect.die`                             | defects outside the typed error channel                                  | search for `die`                        |
+| `Effect.tryPromise`                      | Promise interop at a boundary                                            | search for `tryPromise`                 |
+| `vite.config.ts`                         | custom build behavior                                                    | normal code review                      |
+| `tsconfig.json`                          | custom typechecking                                                      | normal code review                      |
+| `--no-check`                             | skip the type gate in an emergency                                       | CI should forbid it                     |
 
 The rule is not “never escape.” The rule is **escape visibly**. Every exit is syntax or
 config a reviewer can search for.
@@ -968,15 +969,15 @@ FunkScript borrows that posture:
 | Go                       | FunkScript                              |
 | ------------------------ | --------------------------------------- |
 | `gofmt`                  | `funkscript fmt`                        |
-| `go build`               | `funkscript build` (Vite)               |
-| `go test`                | `funkscript test` (Vitest)              |
+| `go build`               | `funkscript build` (TS / Bun / esbuild) |
+| `go test`                | `funkscript test` (Vitest / Bun)        |
 | `go vet`                 | `funkscript check`                      |
 | `go run`                 | `funkscript run`                        |
-| `go mod init` / `go get` | `funscript new` / `funscript add` (npm) |
+| `go mod init` / `go get` | `funkscript init` / npm, pnpm, or Bun   |
 | `gopls`                  | `funkscript lsp`                        |
 | one standard library     | **Effect TS**                           |
-| one build tool           | **Vite**                                |
-| one test runner          | **Vitest**                              |
+| build / bundle           | **Vite / Bun / esbuild**                |
+| test runner              | **Vitest / Bun**                        |
 
 The difference is the ecosystem. Go owns its runtime and standard library. FunkScript owns
 neither. It owns the notation and the integrated developer experience, and delegates the

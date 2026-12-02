@@ -1,7 +1,9 @@
 # FunkScript Dogfooding Report: Applications, Edge Cases & Ergonomics
 
 > Historical report: the findings describe the compiler at the time of the
-> exercise. See the current syntax reference for return and comparison rules.
+> exercise. Edge cases 1, 2 (`<`, `>`, `<=`, `>=`), 3, 5, 6, 7, and 8 have since been
+> resolved in the compiler; only Edge Case 4 remains open. See the current syntax
+> reference for return and comparison rules.
 
 ## 1. Executive Summary
 
@@ -55,7 +57,9 @@ In addition to building and executing these applications, extensive stress testi
 
 ## 3. Discovered Edge Cases & Minimal Reproductions
 
-### Edge Case 1: Pipeline Placeholder `_` in Non-Call Expressions Emits Undeclared `__placeholder`
+### Edge Case 1: Pipeline Placeholder `_` in Non-Call Expressions Emits Undeclared `__placeholder` (Resolved)
+
+**Status:** Resolved (`src/emitter/emitter.ts` wraps arbitrary pipeline stages containing `Placeholder` nodes in `(__p) => ...`).
 
 - **Symptom**: Using `_` in arithmetic, binary, or unary pipeline stages emits bare `__placeholder` instead of wrapping into a lambda `(__p) => ...`.
 - **Minimal Repro**:
@@ -72,7 +76,9 @@ In addition to building and executing these applications, extensive stress testi
 
 ---
 
-### Edge Case 2: Relational Comparison Operators (`<`, `>`, `<=`, `>=`) Missing in Expression Grammar
+### Edge Case 2: Relational Comparison Operators (`<`, `>`, `<=`, `>=`) Missing in Expression Grammar (Resolved)
+
+**Status:** Resolved (`src/parser/operator-expressions.ts` parses `<`, `<=`, `>`, `>=` in `parseComparison`, validated for numbers by `src/compiler/numeric-comparisons.ts`).
 
 - **Symptom**: Expressions like `x < 10`, `x > 0`, or `count <= max` fail to parse with `ParseError: Unexpected token '>'`.
 - **Minimal Repro**:
@@ -86,7 +92,9 @@ In addition to building and executing these applications, extensive stress testi
 
 ---
 
-### Edge Case 3: `when` Statements Unhandled Inside `EffectBlockExpression`
+### Edge Case 3: `when` Statements Unhandled Inside `EffectBlockExpression` (Resolved)
+
+**Status:** Resolved (`src/parser/statements.ts` parses `WhenStatement` inside `effect` blocks).
 
 - **Symptom**: Writing a `when` statement (early return or block) inside an `effect` block fails parsing with `Unexpected token 'when'`.
 - **Minimal Repro**:
@@ -101,7 +109,7 @@ In addition to building and executing these applications, extensive stress testi
 
 ---
 
-### Edge Case 4: Deep Structural Equality (`#=`) on Schema Records vs Tagged Enums
+### Edge Case 4: Deep Structural Equality (`#=`) on Schema Records vs Tagged Enums (Open)
 
 - **Symptom**: Comparing two schema record instances with identical contents returns `false` at runtime.
 - **Minimal Repro**:
@@ -149,7 +157,9 @@ Historical details:
 
 ---
 
-### Edge Case 6: Duplicate Header Imports in `funkscript check` (TS2300)
+### Edge Case 6: Duplicate Header Imports in `funkscript check` (TS2300) (Resolved)
+
+**Status:** Resolved (`src/emitter/emitter.ts` filters auto-injected `effectImports` against `userEffectBindings`).
 
 - **Symptom**: When a user imports symbols from `"effect"` (e.g. `import { Effect, Console } from "effect"`), and the compiler auto-injects imports (e.g. `import { Context, Data, Effect, Schema, pipe } from "effect";`), TypeScript reports `error TS2300: Duplicate identifier 'Effect'`.
 - **Minimal Repro**:
@@ -163,7 +173,9 @@ Historical details:
 
 ---
 
-### Edge Case 7: `Array<T>` Inside Record Schema Emits Bare `Array` Crashing Schema.Struct
+### Edge Case 7: `Array<T>` Inside Record Schema Emits Bare `Array` Crashing Schema.Struct (Resolved)
+
+**Status:** Resolved (`src/emitter/schemas.ts` emits `Schema.Array(...)` for `Array<T>` fields).
 
 - **Symptom**: Defining a field with `Array<Task>` inside `schema Foo = { tasks: Array<Task> }` causes `Schema.Struct` to crash at runtime: `TypeError: Cannot read properties of undefined (reading '_tag')`.
 - **Minimal Repro**:
@@ -190,7 +202,9 @@ Historical details:
 
 ---
 
-### Edge Case 8: Mutative Property and Index Assignments Rejected in `mut (draft) =>`
+### Edge Case 8: Mutative Property and Index Assignments Rejected in `mut (draft) =>` (Resolved)
+
+**Status:** Resolved (`src/parser/statements.ts` parses `DotPathExpression` and `IndexExpression` assignment targets in `mut` scopes).
 
 - **Symptom**: Inside `mut (draft) =>` recipes, direct property mutations (`draft.status = "done"`) and indexed assignments (`draft[0] = item`) fail with `ParseError: Unexpected token '='`.
 - **Minimal Repro**:
@@ -240,7 +254,7 @@ Historical details:
 
 The following tasks have been filed in `BACKLOG.md`:
 
-- **TASK-031**: Fix Relational Comparison Operators (`<`, `>`, `<=`, `>=`) in Expression Precedence
-- **TASK-032**: Support `when` Statements in `EffectBlockExpression`
-- **TASK-033**: Auto-generate TaggedError Callable Constructors & Fix `Array<T>` Schema Field Emission
-- **TASK-034**: Support Member & Index Assignments in `mut (draft)` Scopes & Merge Header Imports
+- **TASK-031** (Resolved): Fix Relational Comparison Operators (`<`, `>`, `<=`, `>=`) in Expression Precedence
+- **TASK-032** (Resolved): Support `when` Statements in `EffectBlockExpression`
+- **TASK-033** (Resolved): Auto-generate TaggedError Callable Constructors & Fix `Array<T>` Schema Field Emission
+- **TASK-034** (Resolved): Support Member & Index Assignments in `mut (draft)` Scopes & Merge Header Imports
