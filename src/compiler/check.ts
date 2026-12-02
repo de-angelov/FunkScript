@@ -1,5 +1,7 @@
 import { checkControlFlowRules } from "./rules/control-flow.js";
+import { checkUnreachableMatchArms } from "./rules/match-arms.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
+import { checkDuplicateServiceTags } from "./rules/service-tags.js";
 import { findScopedResourceEscape } from "./rules/resource-escape.js";
 import {
   createResourceProviderResolver,
@@ -20,7 +22,11 @@ import {
   collectPatternVars,
   type AstInspectNode,
 } from "./ast-inspection.js";
-import { isEffectOnlyFile, isPathPolicyEnabled } from "./project-config.js";
+import {
+  isEffectOnlyFile,
+  isPathPolicyEnabled,
+  loadProjectConfig,
+} from "./project-config.js";
 import ts from "typescript";
 import * as path from "node:path";
 import * as fs from "node:fs/promises";
@@ -201,6 +207,7 @@ export const typeCheckVirtualFiles = (
   Effect.tryPromise({
     try: async () => {
       const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
+      const projectConfig = loadProjectConfig(cwd);
       const compilerOptions = getCompilerOptions(cwd, options?.compilerOptions);
 
       const virtualTsFiles = new Map<string, string>();
@@ -992,6 +999,84 @@ export const typeCheckVirtualFiles = (
           return ranges;
         };
 
+        const pushAstDiag = (
+          filePath: string,
+          fileSource: string,
+          span:
+            | {
+                start: { line: number; column: number };
+                end: { line: number; column: number };
+              }
+            | undefined,
+          code: string,
+          customMsg: string,
+          category: DiagnosticCategory = "error",
+          explanation?: string,
+          suggestedAction?: string,
+          related?: DiagnosticLocation,
+        ) => {
+          if (!span || !span.start || !span.end) return;
+          const frame = safeCodeFrame(
+            fileSource,
+            {
+              start: { line: span.start.line, column: span.start.column },
+              end: { line: span.end.line, column: span.end.column },
+            },
+            {
+              message: customMsg,
+              highlightCode: options?.highlightCode ?? false,
+            },
+          );
+          const header = `${filePath}:${span.start.line}:${span.start.column} - ${category} ${code}: ${customMsg}`;
+          tsDiagnostics.push({
+            file: filePath,
+            line: span.start.line,
+            column: span.start.column,
+            endLine: span.end.line,
+            endColumn: span.end.column,
+            message: customMsg,
+            diagnosticCode: `FS_${code}`,
+            explanation,
+            suggestedAction,
+            related,
+            category,
+            code,
+            frame,
+            formatted: frame ? `${header}\n${frame}` : header,
+          });
+        };
+
+        const metasByFunPath = new Map(
+          Array.from(virtualSourceMap.values()).map((m) => [m.funPath, m]),
+        );
+        checkDuplicateServiceTags(
+          Array.from(virtualSourceMap.values()),
+          (
+            file,
+            span,
+            code,
+            message,
+            category,
+            explanation,
+            suggestedAction,
+            related,
+          ) => {
+            const targetMeta = metasByFunPath.get(file);
+            if (!targetMeta) return;
+            pushAstDiag(
+              file,
+              targetMeta.funSource,
+              span,
+              code,
+              message,
+              category,
+              explanation,
+              suggestedAction,
+              related,
+            );
+          },
+        );
+
         const checker = program.getTypeChecker();
         for (const [normFile, meta] of virtualSourceMap) {
           const sf = program.getSourceFile(normFile);
@@ -1122,37 +1207,25 @@ export const typeCheckVirtualFiles = (
             if (reportedSpans.has(key)) return;
             reportedSpans.add(key);
 
-            const frame = safeCodeFrame(
+            pushAstDiag(
+              meta.funPath,
               meta.funSource,
-              {
-                start: { line: span.start.line, column: span.start.column },
-                end: { line: span.end.line, column: span.end.column },
-              },
-              {
-                message: customMsg,
-                highlightCode: options?.highlightCode ?? false,
-              },
-            );
-            const header = `${meta.funPath}:${span.start.line}:${span.start.column} - ${category} ${code}: ${customMsg}`;
-            tsDiagnostics.push({
-              file: meta.funPath,
-              line: span.start.line,
-              column: span.start.column,
-              endLine: span.end.line,
-              endColumn: span.end.column,
-              message: customMsg,
-              diagnosticCode: `FS_${code}`,
+              span,
+              code,
+              customMsg,
+              category,
               explanation,
               suggestedAction,
-              category,
-              code,
-              frame,
-              formatted: frame ? `${header}\n${frame}` : header,
-            });
+            );
           };
 
           if (meta.ast) {
-            const isEntry = isEntryModule(meta.funPath, meta.ast, cwd);
+            const isEntry = isEntryModule(
+              meta.funPath,
+              meta.ast,
+              cwd,
+              projectConfig,
+            );
             const controlFlowPolicy = {
               allowHoles:
                 !!options?.allowHoles ||
@@ -1290,6 +1363,7 @@ export const typeCheckVirtualFiles = (
                 controlFlowPolicy,
                 addAstDiag,
               );
+              checkUnreachableMatchArms(node, addAstDiag);
 
               if (node.kind === "CallExpression") {
                 const callee = astChild(node, "callee");

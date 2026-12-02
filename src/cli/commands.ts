@@ -66,6 +66,7 @@ const commandOptions: Record<string, ReadonlySet<string>> = {
   explain: new Set(["--list", "--json"]),
   query: new Set(["--symbol", "--escapes", "--json"]),
   doc: new Set(["--outDir", "--format", "--open", "--json"]),
+  clean: new Set(["--outDir", "--dry-run", "--json"]),
   lsp: new Set(["--stdio"]),
   init: new Set(["--template", "--force"]),
 };
@@ -77,6 +78,7 @@ const valueOptions: Record<string, ReadonlySet<string>> = {
   test: new Set(["--engine", "--reporter"]),
   init: new Set(["--template"]),
   doc: new Set(["--outDir", "--format"]),
+  clean: new Set(["--outDir"]),
   query: new Set(["--symbol"]),
 };
 
@@ -250,6 +252,17 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     usage: "pipeline-style <bare|qualified> <file or directory...>",
     description: "Convert pipeline stages while preserving compiler output.",
     examples: ["funkscript pipeline-style bare src/"],
+  },
+  {
+    name: "clean",
+    usage: "clean [--outDir <dir>] [--dry-run] [--json]",
+    description:
+      "Remove generated build output and type-view directories (dist/ and .funscript/).",
+    examples: [
+      "funkscript clean",
+      "funkscript clean --outDir build --dry-run",
+      "funkscript clean --json",
+    ],
   },
   {
     name: "version",

@@ -6,6 +6,7 @@ import { Parser } from "../parser/parser.js";
 
 export interface FunScriptProjectConfig {
   format?: { indentSize?: number; lineWidth?: number };
+  entry?: string[];
   noTs?: boolean | string[];
   noGlobalThis?: boolean | string[];
   barePipelines?: boolean | string[];
@@ -18,6 +19,7 @@ export interface FunScriptProjectConfig {
 }
 
 const CONFIG_FIELDS = [
+  "entry",
   "noTs",
   "noGlobalThis",
   "barePipelines",
@@ -139,7 +141,8 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
             throw new Error(`${name} paths must be within the project root`);
           directories.push(value);
         }
-        if (name === "effectOnly") config.effectOnly = directories;
+        if (name === "entry") config.entry = directories;
+        else if (name === "effectOnly") config.effectOnly = directories;
         else
           config[
             name as
@@ -151,9 +154,13 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
               | "allowEarlyReturns"
           ] = directories;
       } else {
-        if (name === "effectOnly" || entry.value.kind !== "BooleanLiteral")
+        if (
+          name === "entry" ||
+          name === "effectOnly" ||
+          entry.value.kind !== "BooleanLiteral"
+        )
           throw new Error(
-            `${name} must be ${name === "effectOnly" ? "an array of paths" : name === "modularEffectImports" ? "a boolean" : "a boolean or an array of paths"}`,
+            `${name} must be ${name === "entry" || name === "effectOnly" ? "an array of paths" : name === "modularEffectImports" ? "a boolean" : "a boolean or an array of paths"}`,
           );
         config[
           name as
