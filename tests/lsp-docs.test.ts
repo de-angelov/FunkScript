@@ -309,7 +309,19 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
         expect(md).toContain(
           "### Example\n```funscript\n" + item.snippet + "\n```",
         );
+
+        for (const ref of item.seeAlso ?? []) {
+          expect(
+            ["number", "string", "boolean", "never"].includes(ref),
+            `Broken lowercase seeAlso key '${ref}' on '${key}'`,
+          ).toBe(false);
+        }
       }
+
+      expect(DOC_CATALOG.greaterThan.summary).toContain("greater-than ");
+      expect(DOC_CATALOG.greaterThan.summary).not.toContain(
+        "greater-than-or-equal",
+      );
     });
   });
 });

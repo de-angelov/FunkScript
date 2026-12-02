@@ -11,12 +11,14 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { generateReferenceDocs } from "../scripts/generate-reference-docs.mjs";
 import { KEYWORDS } from "../src/lexer/tokens.js";
 import { PIPELINE_COMPANION_CATALOG } from "../src/compiler/pipelines/catalog.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
+import { compileString } from "../src/index.js";
 import { CLI_COMMANDS } from "../src/cli/commands.js";
 import { DOC_CATALOG, PARSED_DOC_EXAMPLES } from "../src/lsp/docs.js";
 import { typeCheck } from "./helpers/index.js";
@@ -146,11 +148,18 @@ describe("generated reference documentation", () => {
     }
   });
 
+  it("covers every DOC_CATALOG entry in PARSED_DOC_EXAMPLES", () => {
+    expect([...PARSED_DOC_EXAMPLES].sort()).toEqual(
+      Object.keys(DOC_CATALOG).sort(),
+    );
+  });
+
   it.each(PARSED_DOC_EXAMPLES)(
     "parses the documented %s example with the current language",
     (name) => {
       const source = DOC_CATALOG[name].snippet;
-      const filename = `documentation-${name}.fun`;
+      const ext = source.includes("<div") ? ".funx" : ".fun";
+      const filename = `documentation-${name}${ext}`;
       expect(() =>
         new Parser(
           new Lexer(source, filename).tokenize(),
@@ -158,6 +167,24 @@ describe("generated reference documentation", () => {
           source,
         ).parse(),
       ).not.toThrow();
+    },
+  );
+
+  it.each(Object.keys(DOC_CATALOG))(
+    "compiles the documented %s example cleanly",
+    async (name) => {
+      const source = DOC_CATALOG[name].snippet;
+      const ext = source.includes("<div") ? ".funx" : ".fun";
+      const filename = `documentation-${name}${ext}`;
+      const result = await Effect.runPromise(
+        compileString(
+          source,
+          filename,
+          name === "???" ? { allowHoles: true } : undefined,
+        ),
+      );
+      expect((result as { errors?: unknown[] }).errors ?? []).toEqual([]);
+      expect(result.typescript.trim().length).toBeGreaterThan(0);
     },
   );
 

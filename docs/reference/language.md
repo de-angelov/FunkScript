@@ -15,20 +15,30 @@ Typed hole placeholder for incomplete code.
 
 A hole placeholder that satisfies any type at compile time but raises a diagnostic or throws an uncatchable defect at runtime if reached. Ideal for rapid prototyping.
 
+### Syntax-checked example
+
+```funscript
+todoImplementation = (input: String): Result<String, String> => ??? "implement parser"
+```
 
 
-See also: `never`.
+See also: `Never`.
 
 ## `<`
 
 Numeric less-than comparison.
 
 ```funscript
-number < number
+Number < Number
 ```
 
 Native ordering operators are available only when both operands are proven numbers. Compare strings and domain values with an explicit Effect Order.
 
+### Syntax-checked example
+
+```funscript
+isBefore = (start: Number, end: Number) => start < end
+```
 
 
 See also: `Order.isLessThan`, `String.Order`.
@@ -60,11 +70,16 @@ See also: `effect`, `Effect`.
 Numeric less-than-or-equal comparison.
 
 ```funscript
-number <= number
+Number <= Number
 ```
 
 Native ordering operators are available only when both operands are proven numbers. Compare strings and domain values with an explicit Effect Order.
 
+### Syntax-checked example
+
+```funscript
+isWithinLimit = (count: Number, limit: Number) => count <= limit
+```
 
 
 See also: `Order.isLessThanOrEqualTo`, `String.Order`.
@@ -93,11 +108,16 @@ See also: `effect`.
 Numeric greater-than comparison.
 
 ```funscript
-number > number
+Number > Number
 ```
 
 Native ordering operators are available only when both operands are proven numbers. Compare strings and domain values with an explicit Effect Order.
 
+### Syntax-checked example
+
+```funscript
+isPositive = (balance: Number) => balance > 0
+```
 
 
 See also: `Order.isGreaterThan`, `String.Order`.
@@ -107,11 +127,16 @@ See also: `Order.isGreaterThan`, `String.Order`.
 Numeric greater-than-or-equal comparison.
 
 ```funscript
-number >= number
+Number >= Number
 ```
 
 Native ordering operators are available only when both operands are proven numbers. Compare strings and domain values with an explicit Effect Order.
 
+### Syntax-checked example
+
+```funscript
+isEligible = (age: Number) => age >= 18
+```
 
 
 See also: `Order.isGreaterThanOrEqualTo`, `String.Order`.
@@ -128,6 +153,23 @@ Passes the value of the left expression as the first argument (or into placehold
 
 Untrusted dictionaries and payloads can be safely decoded directly using `payload |> decode(TargetSchema)`.
 
+### Syntax-checked example
+
+```funscript
+formatted = (items: Array<Number>) =>
+  items
+  |> Array.filter((x) => x > 0)
+  |> Array.map((x) => x * 2)
+
+transformed =
+  Effect.succeed(1)
+  |> map((value) => value + 1)
+  |> timeout("1 second")
+
+voted =
+  rawPayload
+  |> decode(VotePayload)
+```
 
 
 See also: `pipe`, `Effect.map`, `Effect.timeout`.
@@ -142,6 +184,15 @@ expression |>> thunkFunction
 
 Wraps the expression and earlier pipeline stages in a zero-argument function. The receiving function decides when and how often to evaluate it.
 
+### Syntax-checked example
+
+```funscript
+readConfig = (path: String) =>
+  readFile(path) |>> try |> orDie
+
+buildPage = () =>
+  makePage() |>> sync
+```
 
 
 See also: `|>`, `Effect.sync`.
@@ -175,6 +226,11 @@ type Array<T>
 
 Standard sequence collection. In FunkScript, Arrays are deeply immutable unless operated on inside an explicit `mut` draft. Compatible with Effect's `Array` module combinators (`Array.map`, `Array.filter`).
 
+### Syntax-checked example
+
+```funscript
+numbers: Array<Number> = [1, 2, 3, 4, 5]
+```
 
 
 See also: `Chunk`, `Record`, `mut`.
@@ -199,6 +255,17 @@ Features:
 - Tuples: native multi-value return `[A, B]` desugared into zero-cost records.
 - 128-bit SIMD intrinsics (`v128`, `f64x2`, `f32x4`, `i32x4`) enabled out of the box.
 
+### Syntax-checked example
+
+```funscript
+as {
+  export function square(value: f64): f64 {
+    return value * value;
+  }
+}
+
+export squareNumber = (value: Number) => square(value)
+```
 
 
 See also: `effect`, `js`, `ts`.
@@ -215,6 +282,11 @@ between(value, min, max)
 
 Resolves unqualified between comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.between` or `DateTime.between`.
 
+### Syntax-checked example
+
+```funscript
+inRange = (score: Number) => score |> between(1, 100)
+```
 
 
 See also: `lessThan`, `greaterThan`.
@@ -229,6 +301,11 @@ type Boolean = true | false
 
 Represents logical truth values (`true` or `false`).
 
+### Syntax-checked example
+
+```funscript
+ready: Boolean = true
+```
 
 
 See also: `true`, `false`, `and`, `or`, `not`.
@@ -243,24 +320,37 @@ schema TypeName = BaseType |> Brand("BrandName")
 
 Attaches a nominal brand to a schema for type-safe distinct identifiers without runtime overhead. Emits `Schema.brand("BrandName")` and TypeScript type `Brand.Brand<"BrandName">`.
 
+### Syntax-checked example
+
+```funscript
+schema UserId = String |> Brand("UserId")
+schema PositiveInt = Int |> Brand("Positive")
+```
 
 
 See also: `schema`, `Int`, `String`.
 
 ## `catch`
 
-Recover selected tagged Effect failures standalone or in a pipeline.
+Recover selected tagged Effect failures in a pipeline.
 
 ```funscript
-catch effectValue
-  | ErrorTag(cause) => recoveryEffect
-# or in pipeline:
 effectValue |> catch
+  | ErrorTag(cause) => recoveryEffect
   | TagA(_) | TagB(_) => fallbackEffect
 ```
 
 Handles typed failures by tag (including `|` or-patterns of tags). The optional binding (or `_`) is the whole error; unmatched failures propagate. Each arm returns an Effect. Defects and interruptions are not caught.
 
+### Syntax-checked example
+
+```funscript
+recoverUser = (id: String) =>
+  loadUser(id)
+  |> catch
+    | NotFound(cause) => Effect.succeed(anonymous(cause.id))
+    | Timeout(_) | Offline(_) => Effect.succeed(guest)
+```
 
 
 See also: `effect`, `error`, `match`.
@@ -275,6 +365,11 @@ type Chunk<A>
 
 A fast, persistent sequential data structure with O(1) prepend, append, and slice operations, optimized for streaming and batch processing.
 
+### Syntax-checked example
+
+```funscript
+items = Chunk.make(1, 2, 3)
+```
 
 
 See also: `Array`.
@@ -287,8 +382,13 @@ Type-safe environment container for service tags and instances.
 type Context<Services>
 ```
 
-Represents the dependency environment `R` in `Effect<A, E, R>`.
+Represents the dependency environment `R` in `Effect<A, E, R>`, populated with `Context.Service` keys via `Context.empty()` and `Context.make`.
 
+### Syntax-checked example
+
+```funscript
+context = Context.empty()
+```
 
 
 See also: `service`, `Layer`.
@@ -303,6 +403,14 @@ type DateTime
 
 Effect's modern date-time module replacing JavaScript's mutable `Date`.
 
+### Syntax-checked example
+
+```funscript
+currentTime = effect {
+  now <- DateTime.now
+  => now
+}
+```
 
 
 See also: `Duration`.
@@ -319,6 +427,11 @@ Specifies the default export of a module or route file.
 
 Only one default export is permitted per file. Useful for framework integrations (e.g. Next.js, Remix, Vite) and route components.
 
+### Syntax-checked example
+
+```funscript
+export default () => <div />
+```
 
 
 See also: `export`, `import`.
@@ -333,6 +446,11 @@ type Duration
 
 Effect's type representing a time duration, constructed with `Duration.millis`, `Duration.seconds`, `Duration.minutes`, etc. Used for timeouts, delays, and scheduling.
 
+### Syntax-checked example
+
+```funscript
+waitFiveSec = Effect.sleep(Duration.seconds(5))
+```
 
 
 See also: `Schedule`, `DateTime`.
@@ -369,7 +487,7 @@ See also: `Effect`, `service`, `fail`, `<-`.
 Core Effect type representing a lazy, concurrent computation.
 
 ```funscript
-type Effect<Success, Error = never, Requirements = never>
+type Effect<Success, Error = Never, Requirements = Never>
 ```
 
 The foundational abstraction in FunkScript.
@@ -381,6 +499,11 @@ An `Effect<A, E, R>` represents a blueprint for a workflow that:
 
 Effects are lazy, composable, cancellable, and fibers-based.
 
+### Syntax-checked example
+
+```funscript
+export schema UserFlow = Effect<User, NotFound, UserRepo>
+```
 
 
 See also: `service`, `effect`, `Layer`, `Context`.
@@ -390,11 +513,22 @@ See also: `service`, `effect`, `Layer`, `Context`.
 Executes multiple Effects concurrently or sequentially and combines results.
 
 ```funscript
-Effect.all(effects: Array<Effect<...>>, options: { concurrency: Option<Number> }): Effect<Array<...>>
+Effect.all<A, E, R>(effects: Array<Effect<A, E, R>>, options?: { concurrency?: Number | "unbounded" }): Effect<Array<A>, E, R>
 ```
 
 Gathers multiple effects into a single Effect that collects all success values in an array or struct.
 
+### Syntax-checked example
+
+```funscript
+loadAll = effect {
+  combined <- Effect.all([
+    UserRepo.find("1"),
+    OrderRepo.find("100"),
+  ], { concurrency: "unbounded" })
+  => combined
+}
+```
 
 
 See also: `Effect.forEach`.
@@ -409,6 +543,13 @@ Effect.andThen<A, B>(self: Effect<A, E, R>, next: Effect<B, E2, R2> | ((a: A) =>
 
 Versatile combinator that chains an Effect or a pure function after another Effect succeeds.
 
+### Syntax-checked example
+
+```funscript
+action =
+  Effect.succeed(10)
+  |> Effect.andThen((n) => n * 2)
+```
 
 
 See also: `Effect.map`, `Effect.flatMap`.
@@ -423,6 +564,13 @@ Effect.catch<A, E, R, B, E2, R2>(self: Effect<A, E, R>, handler: (err: E) => Eff
 
 Catches all typed errors in `E` and invokes a recovery function that returns an alternative Effect.
 
+### Syntax-checked example
+
+```funscript
+safeQuery =
+  riskyQuery
+  |> Effect.catch((err) => Effect.succeed(defaultFallback))
+```
 
 
 See also: `Effect.catchTag`, `fail`.
@@ -432,11 +580,20 @@ See also: `Effect.catchTag`, `fail`.
 Recovers from a specific tagged error matching _tag.
 
 ```funscript
-Effect.catchTag(tag: string, handler: (err: Tagged) => Effect<...>): Effect<...>
+Effect.catchTag<A, E, R, Tag, B, E2, R2>(self: Effect<A, E, R>, tag: Tag, handler: (err: Tagged) => Effect<B, E2, R2>): Effect<...>
+# or in pipeline:
+self |> Effect.catchTag(tag, handler)
 ```
 
-Selectively catches errors matching a specific discriminant tag (from `error` schemas). Leaves all other errors intact in the `E` channel.
+Selectively catches errors matching a specific discriminant tag (from `error` schemas), leaving all other errors intact in the `E` channel. Can be called directly with `self` or data-last in a `|>` pipeline.
 
+### Syntax-checked example
+
+```funscript
+workflow = (id: String) =>
+  UserRepo.find(id)
+  |> Effect.catchTag("NotFound", (_err) => Effect.succeed(guestUser))
+```
 
 
 See also: `error`, `Effect.catch`.
@@ -451,6 +608,12 @@ Effect.die(defect: Unknown): Effect<Never>
 
 Terminates the current fiber with an uncatchable defect (system bug or assertion failure).
 
+### Syntax-checked example
+
+```funscript
+fatalDefect = (reason: String) =>
+  Effect.die(reason)
+```
 
 
 See also: `Effect.orDie`, `fail`.
@@ -465,6 +628,13 @@ Effect.flatMap<A, B, E2, R2>(self: Effect<A, E, R>, f: (a: A) => Effect<B, E2, R
 
 Sequentially composes two Effectful actions where the second depends on the result of the first.
 
+### Syntax-checked example
+
+```funscript
+step =
+  UserRepo.find(id)
+  |> Effect.flatMap((user) => EmailService.sendWelcome(user))
+```
 
 
 See also: `Effect.map`, `Effect.andThen`.
@@ -474,11 +644,21 @@ See also: `Effect.map`, `Effect.andThen`.
 Iterates over an iterable, applying an effectful function to each element.
 
 ```funscript
-Effect.forEach(elements: Iterable<A>, f: (a: A) => Effect<B, E, R>, options: { concurrency: Option<Number> }): Effect<Array<B>, E, R>
+Effect.forEach<A, B, E, R>(elements: Array<A>, f: (a: A) => Effect<B, E, R>, options?: { concurrency?: Number | "unbounded" }): Effect<Array<B>, E, R>
 ```
 
 Replaces imperative loops for effectful iteration. Can run sequentially or concurrently using the `concurrency` option.
 
+### Syntax-checked example
+
+```funscript
+loadUsers = (userIds: Array<String>) => effect {
+  results <- Effect.forEach(userIds, (id) => UserRepo.find(id), {
+    concurrency: 5,
+  })
+  => results
+}
+```
 
 
 See also: `Effect.all`.
@@ -488,11 +668,19 @@ See also: `Effect.all`.
 Spawns an Effect onto a new concurrent background fiber.
 
 ```funscript
-Effect.forkChild<A, E, R>(self: Effect<A, E, R>): Effect<Fiber<A, E>, never, R>
+Effect.forkChild<A, E, R>(self: Effect<A, E, R>): Effect<Fiber<A, E>, Never, R>
 ```
 
 Starts background execution of an Effect in an isolated green fiber.
 
+### Syntax-checked example
+
+```funscript
+startBackground = (backgroundTask: Effect<Void>) => effect {
+  fiber <- Effect.forkChild(backgroundTask)
+  => fiber
+}
+```
 
 
 See also: `Effect.forkScoped`.
@@ -502,11 +690,19 @@ See also: `Effect.forkScoped`.
 Forks a fiber bound to the current Scope's lifetime.
 
 ```funscript
-Effect.forkScoped<A, E>(self: Effect<A, E, R>): Effect<Fiber<A, E>, never, R | Scope>
+Effect.forkScoped<A, E, R>(self: Effect<A, E, R>): Effect<Fiber<A, E>, Never, R | Scope>
 ```
 
 Spawns a fiber that is automatically interrupted and cleaned up when the enclosing Scope closes.
 
+### Syntax-checked example
+
+```funscript
+startScoped = (longLivedService: Effect<Void>) => effect {
+  scopedFiber <- Effect.forkScoped(longLivedService)
+  => scopedFiber
+}
+```
 
 
 See also: `Effect.forkChild`, `Effect.scoped`.
@@ -521,6 +717,13 @@ Effect.map<A, B>(self: Effect<A, E, R>, f: (a: A) => B): Effect<B, E, R>
 
 Applies the mapping function `f` to the successful result of `self` without altering errors or dependencies.
 
+### Syntax-checked example
+
+```funscript
+lengthEffect =
+  Effect.succeed("hello")
+  |> Effect.map((s) => s.length)
+```
 
 
 See also: `Effect.flatMap`, `Effect.andThen`.
@@ -530,11 +733,16 @@ See also: `Effect.flatMap`, `Effect.andThen`.
 Demotes all typed errors in E into fatal defects.
 
 ```funscript
-Effect.orDie<A, E, R>(self: Effect<A, E, R>): Effect<A, never, R>
+Effect.orDie<A, E, R>(self: Effect<A, E, R>): Effect<A, Never, R>
 ```
 
 Converts recoverable errors in the `E` channel into defects, asserting that the operation cannot fail.
 
+### Syntax-checked example
+
+```funscript
+safeVal = riskyOp |> Effect.orDie
+```
 
 
 See also: `Effect.die`.
@@ -544,11 +752,18 @@ See also: `Effect.die`.
 Repeats a successful Effect according to a Schedule policy.
 
 ```funscript
-Effect.repeat(policy: Schedule): Effect<...>
+Effect.repeat<A, E, R, Out>(self: Effect<A, E, R>, policy: Schedule<Out, A>): Effect<Out, E, R>
+# or in pipeline:
+self |> Effect.repeat(policy)
 ```
 
-Repeatedly executes an Effect as long as the Schedule allows.
+Repeatedly executes an Effect as long as the Schedule allows. Can be called directly with `self` or data-last in a `|>` pipeline.
 
+### Syntax-checked example
+
+```funscript
+pollStatus = checkHealth |> Effect.repeat(Schedule.spaced(Duration.seconds(10)))
+```
 
 
 See also: `Schedule`, `Effect.retry`.
@@ -558,11 +773,20 @@ See also: `Schedule`, `Effect.retry`.
 Retries a failing Effect according to a Schedule policy.
 
 ```funscript
-Effect.retry(policy: Schedule): Effect<...>
+Effect.retry<A, E, R>(self: Effect<A, E, R>, policy: Schedule): Effect<A, E, R>
+# or in pipeline:
+self |> Effect.retry(policy)
 ```
 
-Automatically re-executes an Effect upon failure until the schedule policy dictates termination.
+Automatically re-executes an Effect upon failure until the schedule policy dictates termination. Can be called directly with `self` or data-last in a `|>` pipeline.
 
+### Syntax-checked example
+
+```funscript
+fetchWithRetry =
+  apiCall
+  |> Effect.retry(Schedule.exponential(Duration.millis(100)))
+```
 
 
 See also: `Schedule`, `Effect.repeat`.
@@ -572,11 +796,17 @@ See also: `Schedule`, `Effect.repeat`.
 Runs an Effect at the application boundary, returning a Promise.
 
 ```funscript
-Effect.runPromise<A, E>(effect: Effect<A, E, never>): Promise<A>
+Effect.runPromise<A, E>(effect: Effect<A, E, Never>): Promise<A>
 ```
 
 Evaluates the Effect workflow to completion and resolves the resulting Promise with the success value. Only permitted in application entrypoints (`main`).
 
+### Syntax-checked example
+
+```funscript
+runMain = (mainProgram: Effect<Void>) =>
+  Effect.runPromise(mainProgram)
+```
 
 
 See also: `Effect.runSync`.
@@ -586,11 +816,16 @@ See also: `Effect.runSync`.
 Synchronously executes an Effect that cannot fail and has no requirements.
 
 ```funscript
-Effect.runSync<A>(effect: Effect<A, never, never>): A
+Effect.runSync<A>(effect: Effect<A, Never, Never>): A
 ```
 
 Executes an Effect synchronously. Throws if the Effect contains asynchronous fibers or unresolved failures. Only permitted in application entrypoints (`main`).
 
+### Syntax-checked example
+
+```funscript
+result = Effect.runSync(pureCalculation)
+```
 
 
 See also: `Effect.runPromise`.
@@ -605,6 +840,12 @@ Effect.scoped<A, E, R>(self: Effect<A, E, R | Scope>): Effect<A, E, R>
 
 Creates an execution boundary for resources requiring deterministic cleanup (like files or sockets).
 
+### Syntax-checked example
+
+```funscript
+runScoped = (useTemporaryResource: Effect<Void, Never, Scope>) =>
+  Effect.scoped(useTemporaryResource)
+```
 
 
 See also: `Effect.forkScoped`, `Layer.scoped`.
@@ -619,6 +860,11 @@ Effect.succeed<A>(value: A): Effect<A>
 
 Wraps a pure value in an Effect that succeeds synchronously without errors or dependencies.
 
+### Syntax-checked example
+
+```funscript
+pureValue = Effect.succeed(42)
+```
 
 
 See also: `Effect.fail`, `Effect.sync`.
@@ -633,6 +879,11 @@ Effect.sync<A>(evaluate: () => A): Effect<A>
 
 Defers execution of a synchronous function until the Effect is run, capturing any uncaught throws as defects.
 
+### Syntax-checked example
+
+```funscript
+computeValue = Effect.sync(() => 42)
+```
 
 
 See also: `Effect.succeed`, `Effect.tryPromise`.
@@ -642,11 +893,18 @@ See also: `Effect.succeed`, `Effect.tryPromise`.
 Enforces a maximum execution time on an Effect.
 
 ```funscript
-Effect.timeout(duration: Duration): Effect<Option<A>>
+Effect.timeout<A, E, R>(self: Effect<A, E, R>, duration: Duration.Input): Effect<A, E | TimeoutError, R>
+# or in pipeline:
+self |> Effect.timeout(duration)
 ```
 
-Aborts the Effect if it does not finish within the specified duration.
+Aborts the Effect and fails with `TimeoutError` if it does not finish within the specified duration. Can be called directly with `self` or data-last in a `|>` pipeline. (Use `Effect.timeoutOption` for `Option<A>`.)
 
+### Syntax-checked example
+
+```funscript
+safeFetch = slowRequest |> Effect.timeout(Duration.seconds(3))
+```
 
 
 See also: `Duration`.
@@ -656,11 +914,19 @@ See also: `Duration`.
 Bridges an asynchronous Promise-based API into a typed Effect.
 
 ```funscript
-Effect.tryPromise<A, E>(options: { try: () => Promise<A>, catch: (err: unknown) => E }): Effect<A, E>
+Effect.tryPromise<A>(evaluate: () => Promise<A>): Effect<A, UnknownError>
+# or with error mapping:
+Effect.tryPromise<A, E>({ "try": () => Promise<A>, "catch": (err: Unknown) => E }): Effect<A, E>
 ```
 
-Safely converts external Promise calls into FunkScript Effects. Catches Promise rejections and maps them into typed domain errors in the `E` channel.
+Safely converts external Promise calls into FunkScript Effects. Single-thunk calls map rejections to `UnknownError`; passing `{ "try", "catch" }` maps rejections into typed domain errors in the `E` channel.
 
+### Syntax-checked example
+
+```funscript
+fetchData = (url: String) =>
+  Effect.tryPromise(() => loadRemote(url))
+```
 
 
 See also: `Effect`, `effect`.
@@ -677,6 +943,15 @@ Defines a domain error with a discriminator `_tag` matching the error name.
 
 Because errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.
 
+### Syntax-checked example
+
+```funscript
+export error NotFound(id: String)
+export error Unauthorized(reason: String)
+
+lookup = (id: String) =>
+  Effect.fail(NotFound({ id }))
+```
 
 
 See also: `fail`, `schema`, `Effect.catchTag`.
@@ -721,6 +996,14 @@ FunkScript eliminates unchecked exceptions, `throw`, and `try/catch`. All recove
 
 `fail` (or `Effect.fail`) produces an Effect that terminates execution along the error channel. Callers must handle the typed error exhaustively using `match`, `Effect.catchTag`, or `Effect.catch`.
 
+### Syntax-checked example
+
+```funscript
+findAccount = (id: String) =>
+  match db.lookup(id)
+    | Some(acc) => Effect.succeed(acc)
+    | None => Effect.fail(AccountNotFound({ id }))
+```
 
 
 See also: `effect`, `error`, `Effect.succeed`, `Effect.catchTag`.
@@ -730,14 +1013,19 @@ See also: `effect`, `error`, `Effect.succeed`, `Effect.catchTag`.
 Boolean literal representing falsehood.
 
 ```funscript
-false: boolean
+false: Boolean
 ```
 
 The primitive boolean value representing false.
 
+### Syntax-checked example
+
+```funscript
+isDone: Boolean = false
+```
 
 
-See also: `true`, `boolean`.
+See also: `true`, `Boolean`.
 
 ## `from`
 
@@ -749,13 +1037,18 @@ import { X } from "module"
 
 Specifies the source file path or npm package name for `import` and `export { ... } from` statements.
 
+### Syntax-checked example
+
+```funscript
+import { Effect } from "effect"
+```
 
 
 See also: `import`, `export`.
 
 ## `greaterThan`
 
-Typed greater-than-or-equal comparison resolved from static operand type.
+Typed greater-than comparison resolved from static operand type.
 
 ```funscript
 value |> greaterThan(target)
@@ -765,6 +1058,11 @@ greaterThan(value, target)
 
 Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isGreaterThan` or `DateTime.isGreaterThan`.
 
+### Syntax-checked example
+
+```funscript
+isAbove = (score: Number, minScore: Number) => score |> greaterThan(minScore)
+```
 
 
 See also: `lessThan`, `lessThanOrEqualTo`, `greaterThanOrEqualTo`, `between`.
@@ -781,6 +1079,11 @@ greaterThanOrEqualTo(value, target)
 
 Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isGreaterThanOrEqualTo` or `DateTime.isGreaterThanOrEqualTo`.
 
+### Syntax-checked example
+
+```funscript
+isPassed = (score: Number, passingScore: Number) => score |> greaterThanOrEqualTo(passingScore)
+```
 
 
 See also: `lessThan`, `lessThanOrEqualTo`, `greaterThan`, `between`.
@@ -795,6 +1098,11 @@ type HashMap<K, V>
 
 Efficient immutable hash map with structural hashing and equality.
 
+### Syntax-checked example
+
+```funscript
+map = HashMap.make(["key", 42])
+```
 
 
 See also: `Record`, `HashSet`.
@@ -809,6 +1117,11 @@ type HashSet<A>
 
 Efficient immutable collection of unique elements with structural hashing and equality.
 
+### Syntax-checked example
+
+```funscript
+set = HashSet.make(1, 2, 3)
+```
 
 
 See also: `HashMap`.
@@ -823,6 +1136,11 @@ import { Name } from "module"
 
 Static ESM imports support named, default, namespace, side-effect-only, and type-only forms. Module specifiers must be non-interpolated strings.
 
+### Syntax-checked example
+
+```funscript
+import { Effect, Console, pipe } from "effect"
+```
 
 
 See also: `export`, `from`.
@@ -832,14 +1150,19 @@ See also: `export`, `from`.
 Refinement schema constraining numbers to 32-bit integers.
 
 ```funscript
-schema Int = number |> Schema.int()
+schema Int = Number |> Schema.int()
 ```
 
 A refined numeric schema that validates numbers to be whole integers without fractional parts.
 
+### Syntax-checked example
+
+```funscript
+schema Age = Int |> Schema.between(0, 120)
+```
 
 
-See also: `number`, `schema`.
+See also: `Number`, `schema`.
 
 ## `js`
 
@@ -876,6 +1199,15 @@ type JSNullish<A> = A | null | undefined
 
 Use at JavaScript boundaries where null and undefined must remain distinct. Matching uses Success(value), Failure(Null), and Failure(Undefined); generated JavaScript retains its raw representation. It is not an Effect Result and does not validate input.
 
+### Syntax-checked example
+
+```funscript
+show = (value: JSNullish<String>) =>
+  match value
+    | Success(text) => text
+    | Failure(Null) => "null"
+    | Failure(Undefined) => "undefined"
+```
 
 
 See also: `Option`, `Result`.
@@ -885,11 +1217,18 @@ See also: `Option`, `Result`.
 Recipes for constructing, composing, and providing services.
 
 ```funscript
-type Layer<Out, Error = never, In = never>
+type Layer<Out, Error = Never, In = Never>
 ```
 
 A `Layer<Out, E, In>` specifies how to construct services `Out` given dependencies `In`. Layers enable modular dependency injection, memoization, parallel construction, and resource management.
 
+### Syntax-checked example
+
+```funscript
+export AppLive =
+  UserRepoLive
+  |> Layer.provide(DatabaseLive)
+```
 
 
 See also: `service`, `Layer.succeed`, `Layer.effect`.
@@ -899,11 +1238,20 @@ See also: `service`, `Layer.succeed`, `Layer.effect`.
 Builds a Layer that constructs a service via an Effect.
 
 ```funscript
-Layer.effect<T, E, R>(tag: Service<T>, build: Effect<T, E, R>): Layer<T, E, R>
+Layer.effect<I, S, E, R>(tag: Context.Service<I, S>, build: Effect<S, E, R>): Layer<I, E, Exclude<R, Scope>>
 ```
 
-Allows effectful setup (e.g. connecting to a database, reading config) when instantiating a service.
+Allows effectful setup (e.g. connecting to a database, reading config) and scoped resource management when instantiating a service.
 
+### Syntax-checked example
+
+```funscript
+export DbLive =
+  Layer.effect(Database, effect {
+    conn <- createConnection()
+    => { query: (sql) => conn.execute(sql) }
+  })
+```
 
 
 See also: `Layer`, `Layer.succeed`, `service`.
@@ -913,25 +1261,39 @@ See also: `Layer`, `Layer.succeed`, `service`.
 Builds a Layer with managed lifecycle and resource cleanup.
 
 ```funscript
-Layer.scoped<T, E, R>(tag: Service<T>, build: Effect<T, E, R | Scope>): Layer<T, E, R>
+Layer.effect<I, S, E, R>(tag: Context.Service<I, S>, build: Effect<S, E, R | Scope>): Layer<I, E, R>
 ```
 
-Binds the constructed service to a Scope. The service will be automatically torn down when the layer is released.
+Binds the constructed service to a `Scope` so it is automatically torn down when the layer is released. In Effect v4, `Layer.effect` manages `Scope` directly.
+
+### Syntax-checked example
+
+```funscript
+export PoolLive =
+  Layer.scoped(ConnectionPool, acquirePool)
+```
 
 
-
-See also: `Layer`, `Effect.scoped`.
+See also: `Layer`, `Layer.effect`, `Effect.scoped`.
 
 ## `Layer.succeed`
 
 Builds a Layer that provides a service with a static implementation.
 
 ```funscript
-Layer.succeed<T>(tag: Service<T>, implementation: T): Layer<T>
+Layer.succeed<I, S>(tag: Context.Service<I, S>, implementation: S): Layer<I>
 ```
 
 Supplies a pre-constructed service implementation directly without asynchronous setup.
 
+### Syntax-checked example
+
+```funscript
+export GreeterLive =
+  Layer.succeed(Greeter, {
+    greet: (name) => Effect.succeed("Hello " + name),
+  })
+```
 
 
 See also: `Layer`, `Layer.effect`, `service`.
@@ -948,6 +1310,12 @@ lessThan(value, target)
 
 Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isLessThan` or `DateTime.isLessThan`.
 
+### Syntax-checked example
+
+```funscript
+isPast = (score: Number, deadline: Number) => score |> lessThan(deadline)
+isDirect = (score: Number, deadline: Number) => lessThan(score, deadline)
+```
 
 
 See also: `lessThanOrEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `between`.
@@ -964,6 +1332,11 @@ lessThanOrEqualTo(value, target)
 
 Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isLessThanOrEqualTo` or `DateTime.isLessThanOrEqualTo`.
 
+### Syntax-checked example
+
+```funscript
+isOk = (score: Number, maxScore: Number) => score |> lessThanOrEqualTo(maxScore)
+```
 
 
 See also: `lessThan`, `greaterThan`, `greaterThanOrEqualTo`, `between`.
@@ -987,6 +1360,19 @@ Features:
 - Subjectless boolean branching (`match | condition => expr | _ => default`).
 - Pattern guards via `when` and or-patterns via `| A | B =>`.
 
+### Syntax-checked example
+
+```funscript
+schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number, height: Number)
+
+describe = (shape: Shape) =>
+  match shape
+    | Circle(r) when r <= 0 => "Degenerate circle"
+    | Circle(r) => "Circle with radius " + r
+    | Rect(w, h) => "Rectangle of " + w + "x" + h
+```
 
 
 See also: `variant`, `when`, `schema`.
@@ -1008,6 +1394,13 @@ Rules:
 - Pipeline drafts (`|> mut (draft) => ...`) create isolated draft scopes.
 - Top-level `mut` and closure-captured mutable mutation across fibers are prohibited.
 
+### Syntax-checked example
+
+```funscript
+addItems = (list: Array<String>, item: String) =>
+  list |> mut (draft) =>
+    draft.push(item)
+```
 
 
 See also: `record`, `|>`.
@@ -1022,6 +1415,11 @@ type Never
 
 Uninhabited type used for functions that never return, effects that cannot fail (`Effect<A, Never>`), or unreachable branches in exhaustive pattern matching.
 
+### Syntax-checked example
+
+```funscript
+unreachable = (x: Never): Never => x
+```
 
 
 See also: `Unknown`, `Void`.
@@ -1031,11 +1429,16 @@ See also: `Unknown`, `Void`.
 Represents the absence of a value in an Option.
 
 ```funscript
-Option.none(): Option<never>
+Option.none(): Option<Never>
 ```
 
 Represents an empty `Option` container, replacing `null` and `undefined`.
 
+### Syntax-checked example
+
+```funscript
+emptyVal = Option.none()
+```
 
 
 See also: `Option`, `Some`.
@@ -1045,14 +1448,19 @@ See also: `Option`, `Some`.
 Refinement schema validating strings with length greater than zero.
 
 ```funscript
-schema NonEmptyString = string |> Schema.nonEmptyString()
+schema NonEmptyString = String |> Schema.nonEmptyString()
 ```
 
 Guarantees at compile and run time that a string contains at least one character.
 
+### Syntax-checked example
+
+```funscript
+schema Username = NonEmptyString
+```
 
 
-See also: `string`, `schema`.
+See also: `String`, `schema`.
 
 ## `not`
 
@@ -1083,6 +1491,12 @@ type Number
 
 Represents all numbers in FunkScript, including floating-point values and integers. Can be refined to integers via `Int` schema.
 
+### Syntax-checked example
+
+```funscript
+count: Number = 42
+ratio: Number = 3.14159
+```
 
 
 See also: `Int`, `String`, `Boolean`.
@@ -1097,6 +1511,14 @@ type Option<A> = Some<A> | None
 
 Domain absence can be represented with Effect `Option<A>`, containing `Some(value)` or `None`. At JavaScript boundaries, `JSOptional<A>` and `JSNullish<A>` represent raw nullish values; convert explicitly when an Option is needed.
 
+### Syntax-checked example
+
+```funscript
+findUser = (id: String): Option<User> =>
+  match id
+    | "1" => Option.some({ id: "1", name: "Ada" })
+    | _ => Option.none()
+```
 
 
 See also: `Some`, `None`, `Result`.
@@ -1111,6 +1533,14 @@ expr1 or expr2
 
 Evaluates to `true` if either `Boolean` operand is `true`. Short-circuits if the left operand is `true`. FunkScript requires `Boolean` operands for `or` and uses the English word `or` instead of `||`.
 
+### Syntax-checked example
+
+```funscript
+schema User = { isAdmin: Boolean, isOwner: Boolean }
+
+canProceed = (user: User) =>
+  user.isAdmin or user.isOwner
+```
 
 
 See also: `and`, `not`.
@@ -1129,6 +1559,15 @@ par (concurrency?) {
 
 Delimits a structured concurrency block that runs all bound tasks in parallel. Defaults to `concurrency: 'inherit'`, allowing it to automatically participate in outer concurrency pools. Compiles to `Effect.all(..., { concurrency })`.
 
+### Syntax-checked example
+
+```funscript
+export fetchBoth = (id: String) => par {
+  user <- fetchUser(id)
+  orders <- fetchOrders(id)
+  => { user, orders }
+}
+```
 
 
 See also: `effect`, `Effect.all`.
@@ -1143,6 +1582,15 @@ pipe(value, f1, f2, ...): Result
 
 Utility function for data-first function composition. In FunkScript, the `|>` pipeline operator is preferred syntax and compiles down to `pipe` calls.
 
+### Syntax-checked example
+
+```funscript
+res = pipe(
+  5,
+  (n) => n * 2,
+  (n) => n + 1
+)
+```
 
 
 See also: `|>`.
@@ -1161,6 +1609,18 @@ FunkScript records are deeply immutable by default.
 
 Record updates support shallow spread (`{ ...user, age: 37 }`) and deep nested dot-path updates (`{ ...order, shipping.carrier: "DHL" }`). Deep updates compile to Mutative's structural-sharing `create(...)` to guarantee both performance and purity without manual nested spreads.
 
+### Syntax-checked example
+
+```funscript
+export schema User = {
+  id: String
+  name: String
+  address: { city: String, zip: String }
+}
+
+updateCity = (user: User, newCity: String) =>
+  { ...user, address.city: newCity }
+```
 
 
 See also: `schema`, `mut`, `variant`.
@@ -1170,11 +1630,16 @@ See also: `schema`, `mut`, `variant`.
 Dictionary map of keys to values.
 
 ```funscript
-type Record<K extends string | number | symbol, V>
+type Record<K, V>
 ```
 
 Key-value dictionary mapping string keys to values of type `V`.
 
+### Syntax-checked example
+
+```funscript
+scores: Record<String, Number> = { alice: 100, bob: 95 }
+```
 
 
 See also: `HashMap`, `record`, `Array`.
@@ -1189,6 +1654,16 @@ type Ref<A>
 
 Effect's primitive for shared, concurrent state across fibers. All read and write operations (`Ref.get`, `Ref.set`, `Ref.update`) return Effects, ensuring atomic and lock-free thread safety.
 
+### Syntax-checked example
+
+```funscript
+incrementCounter = effect {
+  counterRef <- Ref.make(0)
+  _ <- Ref.update(counterRef, (n) => n + 1)
+  current <- Ref.get(counterRef)
+  => current
+}
+```
 
 
 See also: `effect`, `Effect`.
@@ -1203,6 +1678,14 @@ type Result<A, E> = Success<A, E> | Failure<A, E>
 
 Use `Result.succeed(value)` and `Result.fail(error)` when success and failure must remain available as data.
 
+### Syntax-checked example
+
+```funscript
+divide = (a: Number, b: Number): Result<Number, String> =>
+  match
+    | b #= 0 => Result.fail("Division by zero")
+    | _ => Result.succeed(a / b)
+```
 
 
 See also: `Option`, `Effect`.
@@ -1212,11 +1695,16 @@ See also: `Option`, `Effect`.
 Recurrence policy defining repetition and retry behavior.
 
 ```funscript
-type Schedule<Env, In, Out>
+type Schedule<Out, In = Unknown, Error = Never, Env = Never>
 ```
 
 Configures delays, intervals, exponential backoffs, and iteration bounds for `retry` and `repeat`.
 
+### Syntax-checked example
+
+```funscript
+policy = Schedule.exponential(Duration.millis(100)) |> Schedule.upTo({ times: 5 })
+```
 
 
 See also: `Effect.retry`, `Effect.repeat`, `Duration`.
@@ -1235,6 +1723,17 @@ Declares data models backed by Effect Schema and `Data.TaggedEnum`.
 
 Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
 
+### Syntax-checked example
+
+```funscript
+export schema Order = {
+  id: String
+  note: Option<String>
+}
+
+parseOrder = (raw: Unknown) =>
+  raw |> decode(Order)
+```
 
 
 See also: `record`, `variant`, `error`, `SchemaInput`.
@@ -1249,6 +1748,12 @@ SchemaInput<SchemaName>
 
 Describes values before schema decoding. Defaulted schema fields can be omitted in this type; defaults and validation only run when the schema is explicitly decoded.
 
+### Syntax-checked example
+
+```funscript
+schema Props = { name: String = "guest" }
+export show = (props: SchemaInput<Props>) => props
+```
 
 
 See also: `schema`, `Option`.
@@ -1264,8 +1769,21 @@ service ServiceName
 
 Defines a service contract that compiles to an Effect `Context.Service` tag.
 
-Calls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Implementations are supplied at runtime via `Layer.succeed`, `Layer.effect`, or `Layer.scoped`.
+Calls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Implementations are supplied at runtime via `Layer.succeed` or `Layer.effect`.
 
+### Syntax-checked example
+
+```funscript
+export service UserRepo
+  find: (id: String) => Effect<User, NotFound>
+  save: (user: User) => Effect<Void>
+
+export UserRepoLive =
+  Layer.succeed(UserRepo, {
+    find: (id) => Effect.succeed({ id, name: "Ada" }),
+    save: (user) => Effect.void,
+  })
+```
 
 
 See also: `Layer`, `Context`, `effect`, `Effect`, `js`.
@@ -1280,6 +1798,11 @@ Option.some<A>(value: A): Option<A>
 
 Represents the presence of a value in an `Option` container.
 
+### Syntax-checked example
+
+```funscript
+hasName = Option.some("Ada")
+```
 
 
 See also: `Option`, `None`.
@@ -1294,6 +1817,11 @@ type String
 
 Represents immutable textual data. FunkScript strings support string interpolation via curly brace syntax `"{status}: {message}"` and multiline string literals.
 
+### Syntax-checked example
+
+```funscript
+greeting: String = "Hello, FunkScript!"
+```
 
 
 See also: `NonEmptyString`, `Number`, `Boolean`.
@@ -1303,14 +1831,19 @@ See also: `NonEmptyString`, `Number`, `Boolean`.
 Boolean literal representing truth.
 
 ```funscript
-true: boolean
+true: Boolean
 ```
 
 The primitive boolean value representing true.
 
+### Syntax-checked example
+
+```funscript
+isEnabled: Boolean = true
+```
 
 
-See also: `false`, `boolean`.
+See also: `false`, `Boolean`.
 
 ## `ts`
 
@@ -1323,6 +1856,13 @@ schema Position = ts { import('vscode-languageserver').Position }
 
 Embeds verbatim TypeScript in a balanced `ts { ... }` block without expanding FunkScript's core grammar. Useful for generics, utility types, and third-party library types.
 
+### Syntax-checked example
+
+```funscript
+schema Options = {
+  metadata: ts { Record<string, unknown> }
+}
+```
 
 
 See also: `js`, `schema`.
@@ -1337,6 +1877,14 @@ type Unknown
 
 Top type representing values whose type is not statically known (e.g. from external API payloads). Must be narrowed via `raw |> decode(TargetSchema)` or `match` before access.
 
+### Syntax-checked example
+
+```funscript
+export schema User = { id: String, name: String }
+
+parsePayload = (raw: Unknown) =>
+  raw |> decode(User)
+```
 
 
 See also: `Never`, `schema`.
@@ -1346,14 +1894,19 @@ See also: `Never`, `schema`.
 Refinement schema validating RFC 4122 compliant UUID strings.
 
 ```funscript
-schema UUID = string |> Schema.UUID
+schema UUID = String |> Schema.UUID
 ```
 
 Validates and types canonical UUID strings (such as `123e4567-e89b-12d3-a456-426614174000`).
 
+### Syntax-checked example
+
+```funscript
+userId: UUID = UUID("550e8400-e29b-41d4-a716-446655440000")
+```
 
 
-See also: `string`, `schema`.
+See also: `String`, `schema`.
 
 ## `variant`
 
@@ -1369,6 +1922,18 @@ Declares a variant case of a discriminated union algebraic data type.
 
 Under the hood, variants compile to Effect `Data.TaggedEnum` and `Schema.Union`. Each variant can be instantiated directly as a constructor function (e.g. `Circle(10)`) or constant (`None`) and pattern-matched exhaustively with `match`.
 
+### Syntax-checked example
+
+```funscript
+export schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number, height: Number)
+
+area = (s: Shape) =>
+  match s
+    | Circle(r) => Math.PI * r * r
+    | Rect(w, h) => w * h
+```
 
 
 See also: `schema`, `match`, `error`.
@@ -1383,6 +1948,14 @@ type Void
 
 Used as the canonical void type and discard return value in FunkScript (e.g. '=> Void' or 'Effect<Void>'). Compiles cleanly to TypeScript void.
 
+### Syntax-checked example
+
+```funscript
+logInfo = (msg: String): Effect<Void> => effect {
+  _ <- Console.log(msg)
+  => Void
+}
+```
 
 
 See also: `Unknown`, `Never`, `effect`.
@@ -1397,6 +1970,15 @@ Pattern match guard condition within a match arm.
 
 Adds a boolean predicate to a `match` arm. The arm matches only if both the structural pattern matches and the `when` condition evaluates to `true`.
 
+### Syntax-checked example
+
+```funscript
+categorizeAge = (age: Number) =>
+  match age
+    | a when a < 13 => "child"
+    | a when a < 20 => "teen"
+    | _ => "adult"
+```
 
 
 See also: `match`.
