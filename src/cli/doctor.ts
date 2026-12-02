@@ -29,7 +29,13 @@ type DoctorCheck = {
 async function packageVersionFromEntry(
   entry: string,
 ): Promise<string | undefined> {
-  let directory = path.dirname(entry);
+  let realEntry: string;
+  try {
+    realEntry = await fs.realpath(entry);
+  } catch {
+    return undefined;
+  }
+  let directory = path.dirname(realEntry);
   for (;;) {
     try {
       const pkg = JSON.parse(
