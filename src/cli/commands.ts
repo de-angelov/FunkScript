@@ -64,6 +64,7 @@ const commandOptions: Record<string, ReadonlySet<string>> = {
   fmt: new Set(["--check", "--diff", "--stdin", "--stdin-filepath"]),
   doctor: new Set(["--json"]),
   explain: new Set(["--list", "--json"]),
+  query: new Set(["--symbol", "--escapes", "--json"]),
   doc: new Set(["--outDir", "--format", "--open", "--json"]),
   lsp: new Set(["--stdio"]),
   init: new Set(["--template", "--force"]),
@@ -76,6 +77,7 @@ const valueOptions: Record<string, ReadonlySet<string>> = {
   test: new Set(["--engine", "--reporter"]),
   init: new Set(["--template"]),
   doc: new Set(["--outDir", "--format"]),
+  query: new Set(["--symbol"]),
 };
 
 export function validateCliArgs(
@@ -230,6 +232,17 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
       "funkscript doc src/ --outDir docs/html",
       "funkscript doc --format markdown --outDir docs",
       "funkscript doc --open",
+    ],
+  },
+  {
+    name: "query",
+    usage:
+      "query [files or directories...] [--symbol <name>] [--escapes] [--json]",
+    description:
+      "Inspect resolved types, Effect<A, E, R> channels, typed holes, or AST escape hatches.",
+    examples: [
+      "funkscript query examples/greeter-service.fun --json",
+      "funkscript query examples/shapes.fun --escapes",
     ],
   },
   {

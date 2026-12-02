@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { typeCheckFiles, type TypeCheckDiagnostic } from "../compiler/check.js";
+import { attachRepairHints } from "../compiler/diagnostics-json.js";
 import { FunScriptError, toErrorMessage } from "../errors.js";
 import {
   loadFormatConfigForFile,
@@ -235,12 +236,24 @@ export const checkCommand = (
       );
     if (jsonOutput) {
       if (!success) process.exitCode = 1;
+      const sourcesByFile = new Map<string, string>();
+      for (const diagnostic of diagnostics) {
+        if (!diagnostic.file || sourcesByFile.has(diagnostic.file)) continue;
+        const content = yield* Effect.tryPromise({
+          try: () => fs.readFile(diagnostic.file, "utf-8"),
+          catch: () => "",
+        });
+        if (content) sourcesByFile.set(diagnostic.file, content);
+      }
+      const enrichedDiagnostics = diagnostics.map((diagnostic) =>
+        attachRepairHints(diagnostic, sourcesByFile.get(diagnostic.file)),
+      );
       yield* Console.log(
         JSON.stringify({
           success,
           errorCount: result.errorCount + idiomaticDiagnostics.length,
           warningCount: result.warningCount,
-          diagnostics,
+          diagnostics: enrichedDiagnostics,
         }),
       );
     } else if (sarifOutput) {

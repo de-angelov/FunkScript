@@ -10,6 +10,8 @@ import type {
   BlockStatement,
   Expression,
   FunctionBody,
+  JSXAttribute,
+  JSXTagName,
   NodeBase,
   Pattern,
   Program,
@@ -756,35 +758,10 @@ export class DefinitionFinder {
       }
 
       case "JSXElement": {
-        if (expr.openingElement.name.kind === "MemberExpression") {
-          this.visitExpression(expr.openingElement.name, scope);
-        } else if (this.isCursorIn(expr.openingElement.name)) {
-          const sym = scope.lookup(expr.openingElement.name.name);
-          if (sym) {
-            this.found = {
-              originNode: expr.openingElement.name,
-              declarationNode: sym.declarationNode,
-              targetIdentifierNode: sym.identifierNode,
-            };
-            return;
-          }
-        }
-        for (const attr of expr.openingElement.attributes) {
-          if (attr.kind === "JSXSpreadAttribute") {
-            this.visitExpression(attr.argument, scope);
-            continue;
-          }
-          if (attr.value) {
-            if (attr.value.kind === "JSXExpressionContainer") {
-              this.visitExpression(attr.value.expression, scope);
-            } else if (
-              attr.value.kind === "Identifier" ||
-              attr.value.kind === "UpperIdentifier"
-            ) {
-              this.visitExpression(attr.value, scope);
-            }
-          }
-        }
+        this.visitJsxTagName(expr.openingElement.name, scope);
+        if (this.found) return;
+        this.visitJsxAttributes(expr.openingElement.attributes, scope);
+        if (this.found) return;
         for (const child of expr.children) {
           if (
             child.kind === "JSXElement" ||
@@ -794,40 +771,18 @@ export class DefinitionFinder {
           } else if (child.kind === "JSXExpressionContainer") {
             this.visitExpression(child.expression, scope);
           }
+          if (this.found) return;
+        }
+        if (expr.closingElement) {
+          this.visitJsxTagName(expr.closingElement.name, scope);
         }
         break;
       }
 
       case "JSXSelfClosingElement": {
-        if (expr.name.kind === "MemberExpression") {
-          this.visitExpression(expr.name, scope);
-        } else if (this.isCursorIn(expr.name)) {
-          const sym = scope.lookup(expr.name.name);
-          if (sym) {
-            this.found = {
-              originNode: expr.name,
-              declarationNode: sym.declarationNode,
-              targetIdentifierNode: sym.identifierNode,
-            };
-            return;
-          }
-        }
-        for (const attr of expr.attributes) {
-          if (attr.kind === "JSXSpreadAttribute") {
-            this.visitExpression(attr.argument, scope);
-            continue;
-          }
-          if (attr.value) {
-            if (attr.value.kind === "JSXExpressionContainer") {
-              this.visitExpression(attr.value.expression, scope);
-            } else if (
-              attr.value.kind === "Identifier" ||
-              attr.value.kind === "UpperIdentifier"
-            ) {
-              this.visitExpression(attr.value, scope);
-            }
-          }
-        }
+        this.visitJsxTagName(expr.name, scope);
+        if (this.found) return;
+        this.visitJsxAttributes(expr.attributes, scope);
         break;
       }
 
@@ -861,6 +816,43 @@ export class DefinitionFinder {
 
       default:
         break;
+    }
+  }
+
+  private visitJsxTagName(tagName: JSXTagName, scope: Scope): void {
+    if (this.found) return;
+    if (tagName.kind === "MemberExpression") {
+      this.visitExpression(tagName, scope);
+      return;
+    }
+    if (this.isCursorIn(tagName)) {
+      const sym = scope.lookup(tagName.name);
+      if (sym) {
+        this.found = {
+          originNode: tagName,
+          declarationNode: sym.declarationNode,
+          targetIdentifierNode: sym.identifierNode,
+        };
+      }
+    }
+  }
+
+  private visitJsxAttributes(attributes: JSXAttribute[], scope: Scope): void {
+    for (const attr of attributes) {
+      if (this.found) return;
+      if (attr.kind === "JSXSpreadAttribute") {
+        this.visitExpression(attr.argument, scope);
+        continue;
+      }
+      if (!attr.value) continue;
+      if (attr.value.kind === "JSXExpressionContainer") {
+        this.visitExpression(attr.value.expression, scope);
+      } else if (
+        attr.value.kind === "Identifier" ||
+        attr.value.kind === "UpperIdentifier"
+      ) {
+        this.visitExpression(attr.value, scope);
+      }
     }
   }
 

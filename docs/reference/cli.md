@@ -236,6 +236,22 @@ funkscript doc --format markdown --outDir docs
 funkscript doc --open
 ```
 
+### `funkscript query`
+
+```text
+funkscript query [files or directories...] [--symbol <name>] [--escapes] [--json]
+```
+
+Inspect resolved types, Effect<A, E, R> channels, typed holes, or AST escape hatches.
+
+```sh
+funkscript query examples/greeter-service.fun --json
+```
+
+```sh
+funkscript query examples/shapes.fun --escapes
+```
+
 ### `funkscript pipeline-style`
 
 ```text

@@ -98,25 +98,44 @@ export function updateStatusBar(status: ServerStatus, tooltip?: string): void {
   statusBarItem.show();
 }
 
+function cliInvocation(
+  serverPath: string,
+  cliArgs: string[],
+): { command: string; args: string[]; env?: NodeJS.ProcessEnv } {
+  if (/\.(?:m|c)?js$/i.test(serverPath)) {
+    return {
+      command: process.execPath,
+      args: [serverPath, ...cliArgs],
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    };
+  }
+  return { command: serverPath, args: cliArgs };
+}
+
 export function buildServerOptions(serverPath = "funkscript"): ServerOptions {
-  return {
-    command: serverPath,
-    args: ["lsp", "--stdio"],
-  };
+  const { command, args, env } = cliInvocation(serverPath, ["lsp", "--stdio"]);
+  return env ? { command, args, options: { env } } : { command, args };
 }
 
 function showServerDetails(
   serverPath: string,
   activeClient: LanguageClient,
 ): void {
-  cp.execFile(serverPath, ["version"], { timeout: 5000 }, (error, stdout) => {
-    if (client !== activeClient || activeClient.state !== State.Running) return;
-    const version =
-      !error && stdout.trim() ? stdout.trim() : "version unavailable";
-    const details = `FunkScript Language Server: ${version}\nCommand: ${serverPath}`;
-    updateStatusBar(ServerStatus.Ready, `${details}\nClick to restart`);
-    outputChannel?.appendLine(details);
-  });
+  const { command, args, env } = cliInvocation(serverPath, ["version"]);
+  cp.execFile(
+    command,
+    args,
+    { timeout: 5000, ...(env ? { env } : {}) },
+    (error, stdout) => {
+      if (client !== activeClient || activeClient.state !== State.Running)
+        return;
+      const version =
+        !error && stdout.trim() ? stdout.trim() : "version unavailable";
+      const details = `FunkScript Language Server: ${version}\nCommand: ${serverPath}`;
+      updateStatusBar(ServerStatus.Ready, `${details}\nClick to restart`);
+      outputChannel?.appendLine(details);
+    },
+  );
 }
 
 export function buildClientOptions(
@@ -142,9 +161,14 @@ export async function checkCliAvailability(
   serverPath: string,
   cwd?: string,
 ): Promise<boolean> {
+  const { command, args, env } = cliInvocation(serverPath, ["version"]);
   return new Promise<boolean>((resolve) => {
     try {
-      const proc = cp.spawn(serverPath, ["version"], { stdio: "ignore", cwd });
+      const proc = cp.spawn(command, args, {
+        stdio: "ignore",
+        cwd,
+        ...(env ? { env } : {}),
+      });
       proc.on("error", () => resolve(false));
       proc.on("exit", (code) => resolve(code === 0));
     } catch {
@@ -339,10 +363,11 @@ export async function checkCurrentFile(): Promise<void> {
   }
 
   const filePath = editor.document.fileName;
+  const checkCmd = cliInvocation(serverPath, ["check", filePath]);
   cp.execFile(
-    serverPath,
-    ["check", filePath],
-    { cwd },
+    checkCmd.command,
+    checkCmd.args,
+    { cwd, ...(checkCmd.env ? { env: checkCmd.env } : {}) },
     (error, stdout, stderr) => {
       if (error) {
         const output = `${stdout || ""}\n${stderr || ""}`.trim();
@@ -423,10 +448,11 @@ export async function openGeneratedTypeScript(): Promise<void> {
   }
 
   const filePath = editor.document.fileName;
+  const emitCmd = cliInvocation(serverPath, ["emit", filePath]);
   cp.execFile(
-    serverPath,
-    ["emit", filePath],
-    { cwd },
+    emitCmd.command,
+    emitCmd.args,
+    { cwd, ...(emitCmd.env ? { env: emitCmd.env } : {}) },
     async (error, stdout, stderr) => {
       if (error) {
         const output = `${stdout || ""}\n${stderr || ""}`.trim();

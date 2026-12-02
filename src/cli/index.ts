@@ -17,6 +17,7 @@ import { doctorCommand } from "./doctor.js";
 import { emitCommand } from "./emit.js";
 import { explainCommand } from "./explain.js";
 import { fmtCommand } from "./fmt.js";
+import { queryCommand } from "./query.js";
 import { initProject } from "./init.js";
 import { toErrorMessage } from "../errors.js";
 import { findFunFiles } from "./io.js";
@@ -204,6 +205,8 @@ const program = Effect.gen(function* () {
       return yield* doctorCommand(commandArgs);
     case "explain":
       return yield* explainCommand(commandArgs);
+    case "query":
+      return yield* queryCommand(commandArgs);
     case "doc":
       return yield* docCommand(commandArgs);
     case "version":
