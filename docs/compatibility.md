@@ -18,7 +18,7 @@ FunkScript is currently version `0.1.x`. During pre-1.0 development:
 
 - The language syntax, typechecker, compiler, and standard library bindings evolve rapidly.
 - Backwards compatibility guarantees apply to verified and documented language features within minor releases, but breaking changes may be introduced across minor versions (e.g. `0.1.0` to `0.2.0`) to correct design defects, improve type safety, or synchronize with the Effect ecosystem.
-- No historical shims, compiler flags, or multi-release transitional wrappers are maintained for obsolete constructs.
+- No historical shims, legacy-syntax edition flags, or multi-release transitional wrappers are maintained for obsolete constructs. Active CLI and `funscript.config.fun` flags (`--no-ts`, `--no-global-this`, `--bare-pipelines`, `--no-deep-destructure`, and `effectOnly`) enforce stricter project dialect restrictions rather than backwards-compatibility modes.
 
 ### The Strict Zero-Alias Invariant
 
@@ -94,7 +94,7 @@ When language syntax, grammar, or AST semantics evolve:
 
 #### Explicit Return Invariant
 
-All multi-statement function blocks and `effect` blocks require an explicit `=> value` return. Trailing bare expressions without `=>` are rejected by the parser:
+Multi-statement function blocks and `effect` blocks require an explicit `=> value` return, with one targeted parser exemption in multi-statement function bodies: trailing bare expressions without `=>` are rejected by the parser **unless** the final expression in a multi-statement function block is a `MatchExpression` (`match ...`) or an `EffectBlockExpression` (`effect { ... }` / `effect.unscoped { ... }`). `effect` blocks always require an explicit `=> returnValue` with no trailing-expression exemption:
 
 ```funscript
 # Outdated syntax (rejected: ParseError - Function block must end with an explicit '=> returnValue'):
@@ -106,9 +106,17 @@ sum = (a: Number, b: Number) => {
 sum = (a: Number, b: Number) => {
   => a + b
 }
+
+# Permitted multi-statement function exemptions (trailing MatchExpression / EffectBlockExpression):
+classify = (x: Number) => {
+  label = "value"
+  match x
+    | 0 => "{label}: zero"
+    | _ => "{label}: nonzero"
+}
 ```
 
-_Note:_ Single-expression lambda bodies (`(a, b) => a + b`) remain valid expression bodies and do not require `=>`.
+_Note:_ Single-expression lambda bodies (`(a, b) => a + b`) and single-statement function blocks also do not require `=>`.
 
 #### Numeric-Only Relational Operators
 
@@ -145,6 +153,11 @@ FunkScript pipelines (`value |> stage(...)`) allow bare stage names to resolve t
 
 1. **Type Inference Pass:** In `inferPipelineCompanions`, the compiler analyzes the pipeline input expression within the TypeScript compilation context.
 2. **Proven Receivers:** If the receiver expression has a proven type corresponding to an Effect or `effect/http` companion module (`Array`, `Option`, `Result`, `Effect`, `Stream`, `Chunk`, `Layer`, `Schedule`, `Schema`, `Record`, `String`, `DateTime`, `Config`, `Cause`, `Exit`, `Redacted`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HashMap`, `HashSet`, `HttpClient`, `HttpClientRequest`, `HttpClientResponse`, `HttpServerResponse`, `Headers`, `Cookies`, `UrlParams`), bare operations in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts) are automatically dispatched to that companion module.
+3. **Domain-Scoped `Number`, `Duration`, `Struct`, and `es-toolkit` Resolution:** Non-catalog helpers follow the same strict proven-receiver rule and never fall back unconditionally when the receiver is unproven (`any`, `unknown`, or a mixed union):
+   - **`Number` (`lessThan`, `lessThanOrEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `between`, `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThan`, `isGreaterThanOrEqualTo`, `increment`, `decrement`):** Comparison stages require a proven `Number` or `DateTime` receiver (so `between` and `is*` comparisons never silently default to `Number` or `DateTime` when unproven or given `Number | DateTime`); `increment` and `decrement` require a proven `Number` receiver.
+   - **`Duration` (`seconds`, `millis`, `minutes`, `hours`, `days`):** Resolve to `Duration.<unit>` only on a proven `Number` receiver (`2 |> seconds`); unproven or non-numeric receivers require explicit `Duration.<unit>` qualification or a typed receiver.
+   - **`Struct` (`pick`, `omit`):** Resolve to `Struct.pick([...])` and `Struct.omit([...])` only on a proven record or `Struct` receiver (record literals, typed object/record parameters, `Record<K, V>`, or struct/schema values). Unproven (`any`/`unknown`) or non-record receivers are rejected and must use a typed receiver or explicit `Struct.pick(...)` / `Struct.omit(...)`.
+   - **`es-toolkit` stages:** Bare `es-toolkit` stages resolve only for matching proven receiver types — string helpers (`slug`, `camelCase`, `snakeCase`, `kebabCase`, `pascalCase`, `constantCase`, `capitalize`, `lowerCase`, `upperCase`, `deburr`, `words`) require `String`; math data-last helpers (`clamp`, `round`, `inRange`) require `Number` (while `DateTime.clamp` resolves on `DateTime`, so unproven `clamp` reports ambiguity between `Math.clamp(...)` and `DateTime.clamp(...)`); collection math helpers (`sum`, `mean`, `median`) require `Array`; and timing helpers (`debounce`, `throttle`) require a proven function receiver (while `Stream.debounce` / `Stream.throttle` resolve on `Stream`, so unproven `debounce`/`throttle` report ambiguity with `Stream`). Explicit `String.<op>`, `Math.<op>`, `DateTime.<op>`, `Stream.<op>`, or explicit `import { ... } from "es-toolkit"` remain available as escape hatches.
 
 For example, when the receiver is a proven array:
 
@@ -160,7 +173,7 @@ export const incremented = Array.map([1, 2, 3], (x) => (x + 1));
 
 FunkScript strictly rejects priority fallback, default companion weighting, and heuristic guessing:
 
-- The compiler **never** defaults to `Array` or `Effect` simply because they are common companions.
+- The compiler **never** defaults to `Array`, `Effect`, `Number`, `Duration`, `Struct`, or `es-toolkit` simply because they are common companions.
 - Every companion module in the catalog participates on equal footing.
 - If the receiver type is unproven, untyped (e.g. `any`, `unknown`), or a mixed union where companions diverge, the bare stage name is treated as ambiguous.
 
@@ -229,7 +242,7 @@ The Language Server Protocol (LSP) implementation supports developers when encou
 | **Pipeline Resolution**  | Type-Directed          | Resolved via receiver type inference using TypeScript compilation context. | Write idiomatic pipelines with typed inputs or local bindings.          |
 | **Pipeline Ambiguity**   | Zero Priority Fallback | `PipelineResolutionError` listing all candidate companions; no guessing.   | Explicitly qualify bare stages (e.g. `Array.map`) or annotate receiver. |
 | **Relational Operators** | Number-Only            | Statically reject non-numeric comparisons with actionable error.           | Use explicit Effect `Order` instances for string and domain types.      |
-| **Explicit Returns**     | Explicit Invariant     | Parser rejects trailing bare expressions in function and effect blocks.    | Terminate multi-statement blocks with `=> returnValue`.                 |
+| **Explicit Returns**     | Explicit Invariant     | Parser rejects trailing bare expressions in `effect` blocks and multi-statement function blocks (except trailing `MatchExpression` / `EffectBlockExpression` in functions). | Terminate blocks with `=> returnValue` (or a trailing `match`/`effect` in functions). |
 
 ---
 
