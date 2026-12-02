@@ -19,9 +19,12 @@ beforeAll(async () => {
   valid = path.join(directory, "valid.fun");
   await fs.writeFile(
     invalid,
-    'greet = (name: String) => name\nresult = greet(42)\nmain = () => console.log("EXECUTED")\n',
+    'greet = (name: String) => name\nresult = greet(42)\nexport main = () => console.log("EXECUTED")\n',
   );
-  await fs.writeFile(valid, 'main = () => console.log("VALID EXECUTION")\n');
+  await fs.writeFile(
+    valid,
+    'export main = () => console.log("VALID EXECUTION")\n',
+  );
 });
 afterAll(async () => {
   await fs.rm(directory, { recursive: true, force: true });

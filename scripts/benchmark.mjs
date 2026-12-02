@@ -25,8 +25,10 @@ import {
   compileString,
   typeCheckFiles,
   TypeScriptCompilationContext,
-  FunScriptLspServer,
+  lsp,
 } from "../dist/index.js";
+
+const { FunScriptLspServer } = lsp;
 
 const root = resolve(import.meta.dirname, "..");
 

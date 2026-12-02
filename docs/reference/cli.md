@@ -264,6 +264,26 @@ Convert pipeline stages while preserving compiler output.
 funkscript pipeline-style bare src/
 ```
 
+### `funkscript clean`
+
+```text
+funkscript clean [--outDir <dir>] [--dry-run] [--json]
+```
+
+Remove generated build output and type-view directories (dist/ and .funscript/).
+
+```sh
+funkscript clean
+```
+
+```sh
+funkscript clean --outDir build --dry-run
+```
+
+```sh
+funkscript clean --json
+```
+
 ### `funkscript version`
 
 ```text

@@ -1,4 +1,4 @@
-import type { MatchArm, MatchExpression, Pattern } from "../../ast/types.js";
+import type { MatchExpression, Pattern } from "../../ast/types.js";
 import { astBool, type AstInspectNode } from "../ast-inspection.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
@@ -110,7 +110,7 @@ export function checkUnreachableMatchArms(
   let catchAllArmLabel: string | null = null;
   const seenUnguardedKeys = new Set<string>();
 
-  for (const arm of matchExpr.arms as MatchArm[]) {
+  for (const arm of matchExpr.arms) {
     if (catchAllArmLabel !== null) {
       addAstDiag(
         arm.span,

@@ -30,7 +30,7 @@
     "./js": "./dist/interop/js.js"
   },
   "scripts": {
-    "build": "tsc && npm --prefix editors/vscode run build",
+    "build": "tsc && node -e \"import('node:fs').then((fs) => fs.chmodSync('dist/cli/index.js', 0o755))\" && npm --prefix editors/vscode run build",
     "check": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "typecheck": "tsc --noEmit",
     "benchmark": "node scripts/benchmark.mjs",

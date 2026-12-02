@@ -17,11 +17,9 @@ import { resolve, join } from "node:path";
 import os from "node:os";
 import { performance } from "node:perf_hooks";
 import { Effect } from "effect";
-import {
-  compileString,
-  typeCheckFiles,
-  FunScriptLspServer,
-} from "../dist/index.js";
+import { compileString, typeCheckFiles, lsp } from "../dist/index.js";
+
+const { FunScriptLspServer } = lsp;
 
 // CLI parameter parsing
 const args = process.argv.slice(2);

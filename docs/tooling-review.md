@@ -26,7 +26,7 @@ Project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`, 
 of most young languages. Incremental watch builds, benchmarks, conformance tests, and a package
 smoke test are in place.
 
-The weak layer was **project tooling** in that 0.2.3 snapshot. Elixir and Gleam are project-oriented toolchains: they scaffold, format, test, document, and build a project as a unit. Subsequent releases up to `0.2.7` shipped graph-aware `build` (`dist/` default, `--engine auto|bun|esbuild`) and `run`, unified version/help/flags (`CLI_COMMANDS`), project-wide `fmt`, `check --json`/`--sarif`/`--warnings-as-errors`, `explain`, `query`, `init` (`new`), `test`, `doctor`, `doc`, and LSP signature help, inlay hints, and `|>>` refactoring; `clean`, `dev`, `preview`, and `add` remain unimplemented.
+The weak layer was **project tooling** in that 0.2.3 snapshot. Elixir and Gleam are project-oriented toolchains: they scaffold, format, test, document, and build a project as a unit. Subsequent releases up to `0.2.7` shipped graph-aware `build` (`dist/` default, `--engine auto|bun|esbuild`) and `run`, unified version/help/flags (`CLI_COMMANDS`), project-wide `fmt`, `check --json`/`--sarif`/`--warnings-as-errors`, `explain`, `query`, `init` (`new`), `test`, `doctor`, `doc`, `clean`, and LSP signature help, inlay hints, and `|>>` refactoring; `dev`, `preview`, and `add` remain unimplemented.
 
 The most urgent fixes are not new language features. They are:
 
@@ -250,7 +250,7 @@ There is no `funkscript test`, no `*.test.fun` discovery, and no doctests. Elixi
   implementation supports `indentSize` and `lineWidth`. Either remove the config or document the
   deviation as intentional.
 
-### 10. No `doctor` or `clean`
+### 10. `doctor` and `clean` (`implemented`)
 
 **Recommendation.**
 
@@ -367,7 +367,7 @@ users use `funkscript check`. These are two paths that can disagree.
 3. Graph-aware `run` with bundling and `--` argument passthrough — implemented (`src/cli/run.ts`).
 4. Project-wide `fmt` with `--check`, `--stdin`, and `--diff` — implemented (`src/cli/fmt.ts`); `fmt:check` scans `src`, `examples`, and `tests/fixtures/formatter`.
 5. `check --json`, `--sarif`, `--warnings-as-errors`, and `funkscript explain` — implemented (`src/cli/check.ts`, `src/cli/explain.ts`).
-6. `doctor` — implemented (`src/cli/doctor.ts`); `clean` remains unimplemented.
+6. `doctor` and `clean` — implemented (`src/cli/doctor.ts`, `src/cli/clean.ts`).
 
 ### Next milestone (P1) — status update (`0.2.7`)
 

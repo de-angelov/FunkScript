@@ -491,13 +491,14 @@ runtime's `runMain` (`NodeRuntime.runMain` / `BunRuntime.runMain`), which wires 
 do not write the run call at all.
 
 **The mechanism:** `Effect.runPromise`, `runSync`, `runFork`, `runCallback`,
-`runPromiseExit`, `runSyncExit`, `Runtime.run*`, and `ManagedRuntime` are only allowed in
-entry modules: `main.fun` / `main.funx`, modules that declare or export `main`, or
-modules listed in `"entry"` in `funscript.json`. Framework adapters
+`runPromiseExit`, `runSyncExit`, `Runtime.run*`, and `ManagedRuntime` (`ManagedRuntime.make` / `ManagedRuntime.*`) are only allowed in
+entry modules: root `main.fun` / `main.funx` or modules exporting `main` (when no explicit `entry` list is configured), or
+modules listed in `"entry"` in `funscript.config.fun` (with `funscript.json` fallback). Framework adapters
 that genuinely need to cross into Promise-land (an HTTP framework handler, a CLI library
-callback) are added to `entry` explicitly, so every runtime boundary is listed in one place.
-Project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
-`maxDestructureDepth`, `effectOnly`) are configured separately in `funscript.config.fun`.
+callback) are added to `entry` explicitly, so every runtime boundary is listed in one place
+(setting an explicit `entry` list disables implicit root `main.fun` / `export main` exemptions).
+Other project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
+`maxDestructureDepth`, `effectOnly`) are also configured in `funscript.config.fun`.
 Tests use `it.effect` or `funkscript test` and never call `run*`.
 
 **The feedback:**
@@ -506,12 +507,12 @@ Tests use `it.effect` or `funkscript test` and never call `run*`.
 src/users.fun:18:5  error  `Effect.runPromise` outside an entry module
   running here drops typed errors, interruption, and the caller's layers
   try: return the Effect and let the caller compose it
-  (or add this file to "entry" in funscript.json if it is a runtime boundary)
+  (or add this file to "entry" in funscript.config.fun / funscript.json if it is a runtime boundary)
 ```
 
 **The escape hatch:** the `entry` list. It is config, it is reviewed, and it is short.
 
-**Enforced by:** `funkscript check` + `funscript.json`.
+**Enforced by:** `funkscript check` + `funscript.config.fun` (or `funscript.json`).
 
 ---
 
@@ -794,7 +795,7 @@ A language is not just its grammar. The toolchain decides what is easy.
      reassignment of immutable bindings or non-`mut` fields;
    - schema/type rules: compile-time-only `type` aliases cannot be used in runtime value
      position;
-   - duplicate `service` tags across the project _(planned — not yet enforced by `funkscript check`)_;
+   - duplicate `service` tags within or across compiled project modules (`FS_DUPLICATE_SERVICE_TAG`);
    - `_tag` field collisions;
    - constructor names that collide across tagged-union `schema` and `error`;
    - variant names that collide with their union `type`;
@@ -804,10 +805,10 @@ A language is not just its grammar. The toolchain decides what is easy.
      `crypto.randomUUID` (use `Clock` / `DateTime` / `Random`);
    - environment globals: `process.env`, `import.meta.env`, `Deno.env`, `Bun.env` (use
      `Config`);
-   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside entry modules (`main.fun`/`main.funx`, `export main`, or `entry` in `funscript.json`);
+   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside entry modules (root `main.fun`/`main.funx` or `export main` by default, or `entry` in `funscript.config.fun` / `funscript.json`);
    - `Effect.forkDetach` outside `entry` modules (error) and `concurrency: "unbounded"`
      (warning);
-   - unreachable match arms _(planned — not yet enforced by `funkscript check`)_;
+   - unreachable match arms (`FS_UNREACHABLE_MATCH_ARM` warning);
    - known mutating JS methods such as `Array.push`/`splice`/`sort` on non-`mut` bindings
      and callback `forEach` loops (warning; error in strict mode);
    - unused imports _(not currently emitted by `funkscript check`)_

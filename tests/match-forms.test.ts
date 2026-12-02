@@ -310,7 +310,7 @@ export label = (code: Number) =>
   describe("4. Match Form 2: Subjectless Matching (Ordered Boolean Conditions)", () => {
     it("compiles subjectless matches to ternary condition chains", async () => {
       const code = `
-export grade = (score) =>
+export grade = (score: Number) =>
   match
     | score |> isGreaterThan(90) => "A"
     | score |> isGreaterThan(80) => "B"
@@ -330,7 +330,8 @@ export grade = (score) =>
       const { Number: EffectNumber } = await import("effect");
       const cleanCode = res.typescript
         .replace(/export /g, "")
-        .replace(/import .*;/g, "");
+        .replace(/import .*;/g, "")
+        .replace(/\(score: number\)/g, "(score)");
       const fn = new Function("pipe", "Number", `${cleanCode}; return grade;`)(
         pipe,
         EffectNumber,

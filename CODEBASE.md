@@ -269,7 +269,7 @@ to source positions.
 - `tsc.ts`: `runTsc` wrapper with type-view diagnostics mapping.
 - `repl.ts`: interactive REPL.
 
-Commands: `build`, `emit`, `check`, `tsc`, `run`, `test`, `init` (`new`), `repl`, `lsp`, `fmt`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `version`, `help` (`clean`, `dev`, `preview`, and `add` are not implemented in `src/cli/`).
+Commands: `build`, `emit`, `check`, `tsc`, `run`, `test`, `init` (`new`), `repl`, `lsp`, `fmt`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `clean`, `version`, `help` (`dev`, `preview`, and `add` are not implemented in `src/cli/`).
 
 ---
 

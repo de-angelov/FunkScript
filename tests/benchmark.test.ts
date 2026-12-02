@@ -8,16 +8,24 @@ import {
   compileString,
   typeCheckFiles,
   TypeScriptCompilationContext,
-  FunScriptLspServer,
+  lsp,
 } from "../src/index.js";
+
+const { FunScriptLspServer } = lsp;
 import { runWithTimeout } from "../scripts/benchmark.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const benchmarkScript = resolve(root, "scripts/benchmark.mjs");
 const smallFixturePath = resolve(root, "tests/fixtures/benchmarks/small.fun");
-const pipelineFixturePath = resolve(root, "tests/fixtures/benchmarks/pipeline.fun");
+const pipelineFixturePath = resolve(
+  root,
+  "tests/fixtures/benchmarks/pipeline.fun",
+);
 const funxFixturePath = resolve(root, "tests/fixtures/benchmarks/widget.funx");
-const lspFixturePath = resolve(root, "tests/fixtures/benchmarks/lsp-diagnostics.fun");
+const lspFixturePath = resolve(
+  root,
+  "tests/fixtures/benchmarks/lsp-diagnostics.fun",
+);
 const projectDir = resolve(root, "tests/fixtures/benchmarks/project");
 
 describe("compiler and LSP performance benchmarks", () => {
@@ -47,7 +55,7 @@ describe("compiler and LSP performance benchmarks", () => {
       expect(warmDuration).toBeGreaterThan(0);
 
       console.info(
-        `[Benchmark] Single-file small.fun - cold: ${coldDuration.toFixed(2)}ms, warm: ${warmDuration.toFixed(2)}ms`
+        `[Benchmark] Single-file small.fun - cold: ${coldDuration.toFixed(2)}ms, warm: ${warmDuration.toFixed(2)}ms`,
       );
     });
   });
@@ -75,11 +83,13 @@ describe("compiler and LSP performance benchmarks", () => {
       // Shared context reuse compilation
       const sharedContext = new TypeScriptCompilationContext("pipeline.fun");
       // Prime context
-      Effect.runSync(compileString(source, "pipeline.fun", { context: sharedContext }));
+      Effect.runSync(
+        compileString(source, "pipeline.fun", { context: sharedContext }),
+      );
 
       const reuseStart = performance.now();
       const reuseResult = Effect.runSync(
-        compileString(source, "pipeline.fun", { context: sharedContext })
+        compileString(source, "pipeline.fun", { context: sharedContext }),
       );
       const reuseDuration = performance.now() - reuseStart;
 
@@ -89,7 +99,7 @@ describe("compiler and LSP performance benchmarks", () => {
       expect(reuseDuration).toBeLessThan(coldDuration);
 
       console.info(
-        `[Benchmark] Pipeline - cold: ${coldDuration.toFixed(2)}ms, warm: ${warmDuration.toFixed(2)}ms, context reuse: ${reuseDuration.toFixed(2)}ms`
+        `[Benchmark] Pipeline - cold: ${coldDuration.toFixed(2)}ms, warm: ${warmDuration.toFixed(2)}ms, context reuse: ${reuseDuration.toFixed(2)}ms`,
       );
     });
   });
@@ -100,7 +110,7 @@ describe("compiler and LSP performance benchmarks", () => {
 
       const start = performance.now();
       const result = Effect.runSync(
-        compileString(source, "widget.funx", { sourcemap: true })
+        compileString(source, "widget.funx", { sourcemap: true }),
       );
       const duration = performance.now() - start;
 
@@ -109,7 +119,9 @@ describe("compiler and LSP performance benchmarks", () => {
       expect(result.sourcemap).toBeDefined();
       expect(duration).toBeGreaterThan(0);
 
-      console.info(`[Benchmark] .funx widget.funx - duration: ${duration.toFixed(2)}ms`);
+      console.info(
+        `[Benchmark] .funx widget.funx - duration: ${duration.toFixed(2)}ms`,
+      );
     });
   });
 
@@ -132,7 +144,7 @@ describe("compiler and LSP performance benchmarks", () => {
       expect(duration).toBeGreaterThan(0);
 
       console.info(
-        `[Benchmark] Multi-file project {math.fun, app.fun} - duration: ${duration.toFixed(2)}ms`
+        `[Benchmark] Multi-file project {math.fun, app.fun} - duration: ${duration.toFixed(2)}ms`,
       );
     });
   });
@@ -181,7 +193,6 @@ describe("compiler and LSP performance benchmarks", () => {
       });
       const hoverDuration = performance.now() - hoverStart;
 
-
       // Measure completion latency
       const completionStart = performance.now();
       const completionResult = server.onCompletionHandler({
@@ -193,7 +204,7 @@ describe("compiler and LSP performance benchmarks", () => {
       expect(Array.isArray(completionResult)).toBe(true);
 
       console.info(
-        `[Benchmark] LSP responsiveness - diagnostics: ${diagDuration.toFixed(2)}ms, hover: ${hoverDuration.toFixed(2)}ms, completion: ${completionDuration.toFixed(2)}ms`
+        `[Benchmark] LSP responsiveness - diagnostics: ${diagDuration.toFixed(2)}ms, hover: ${hoverDuration.toFixed(2)}ms, completion: ${completionDuration.toFixed(2)}ms`,
       );
     });
   });
@@ -203,16 +214,28 @@ describe("compiler and LSP performance benchmarks", () => {
       const stdout = execFileSync(
         process.execPath,
         [benchmarkScript, "--warmup", "0", "--iterations", "1", "--json"],
-        { encoding: "utf8", cwd: root }
+        { encoding: "utf8", cwd: root },
       );
 
       const report = JSON.parse(stdout);
       expect(report.environment).toBeDefined();
       expect(report.environment.nodeVersion).toBe(process.version);
-      expect(report.results.find((r: any) => r.id === "single-file-process-cold")?.warmups).toBe(0);
-      expect(report.results.find((r: any) => r.id === "single-file-cold")?.description).toContain("fresh context");
-      expect(report.results.find((r: any) => r.id === "lsp-diagnostic")?.description).toContain("syntax diagnostics");
-      expect(report.results.find((r: any) => r.id === "lsp-type-diagnostic-multifile")?.description).toContain("matching-version");
+      expect(
+        report.results.find((r: any) => r.id === "single-file-process-cold")
+          ?.warmups,
+      ).toBe(0);
+      expect(
+        report.results.find((r: any) => r.id === "single-file-cold")
+          ?.description,
+      ).toContain("fresh context");
+      expect(
+        report.results.find((r: any) => r.id === "lsp-diagnostic")?.description,
+      ).toContain("syntax diagnostics");
+      expect(
+        report.results.find(
+          (r: any) => r.id === "lsp-type-diagnostic-multifile",
+        )?.description,
+      ).toContain("matching-version");
 
       const expectedWorkloadIds = [
         "single-file-cold",
@@ -239,7 +262,12 @@ describe("compiler and LSP performance benchmarks", () => {
   });
 
   it("rejects a benchmark operation that does not complete before its timeout", async () => {
-    await expect(runWithTimeout(new Promise(() => {}), "deliberately stalled benchmark", 5))
-      .rejects.toThrow("deliberately stalled benchmark timed out");
+    await expect(
+      runWithTimeout(
+        new Promise(() => {}),
+        "deliberately stalled benchmark",
+        5,
+      ),
+    ).rejects.toThrow("deliberately stalled benchmark timed out");
   });
 });
