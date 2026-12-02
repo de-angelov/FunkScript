@@ -255,6 +255,41 @@ parent
       );
     });
 
+    it("handles escape sequences immediately after string interpolation", () => {
+      const code = `msg = "{x}\\n\\"foo\\"\\\\\\{bar}"`;
+      const tokens = new Lexer(code).tokenize();
+
+      expect(tokens.map((t) => t.type)).toEqual([
+        TokenType.IDENTIFIER,
+        TokenType.EQ,
+        TokenType.INTERPOLATION_START,
+        TokenType.IDENTIFIER,
+        TokenType.INTERPOLATION_END,
+        TokenType.STRING_PART,
+        TokenType.EOF,
+      ]);
+      expect(tokens[5].value).toBe('\n"foo"\\{bar}');
+    });
+
+    it("distinguishes escaped braces from interpolated braces after interpolation", () => {
+      const code = `msg = "{x}\\\\{y}"`;
+      const tokens = new Lexer(code).tokenize();
+
+      expect(tokens.map((t) => t.type)).toEqual([
+        TokenType.IDENTIFIER,
+        TokenType.EQ,
+        TokenType.INTERPOLATION_START,
+        TokenType.IDENTIFIER,
+        TokenType.INTERPOLATION_END,
+        TokenType.STRING_PART,
+        TokenType.INTERPOLATION_START,
+        TokenType.IDENTIFIER,
+        TokenType.INTERPOLATION_END,
+        TokenType.EOF,
+      ]);
+      expect(tokens[5].value).toBe("\\");
+    });
+
     it("throws on unclosed string at newline", () => {
       const code = `x = "unterminated\ny = 2`;
       expect(() => new Lexer(code).tokenize()).toThrow(LexerError);

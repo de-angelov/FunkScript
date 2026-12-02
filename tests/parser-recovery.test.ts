@@ -96,6 +96,47 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const fnDecl = ast.body[0] as BindingDeclaration;
       expect(fnDecl.id.name).toBe("compute");
     });
+
+    it("reports missing explicit return diagnostic only once during recovery", () => {
+      const source = [
+        "bad = (x: Int) =>",
+        "  a = 1",
+        "  a + x",
+        "good = 42",
+      ].join("\n");
+
+      const parser = createParser(source);
+      const ast = parser.parse(false);
+
+      expect(parser.diagnostics).toHaveLength(1);
+      expect(parser.diagnostics[0].message).toContain(
+        "Function block must end with an explicit '=> returnValue'",
+      );
+      expect(parser.diagnostics[0].span.start.line).toBe(3);
+      expect(ast.body).toHaveLength(2);
+      expect((ast.body[0] as BindingDeclaration).id.name).toBe("bad");
+      expect((ast.body[1] as BindingDeclaration).id.name).toBe("good");
+    });
+
+    it("reports missing explicit return on trailing binding only once during recovery", () => {
+      const source = [
+        "bad = (x: Int) =>",
+        "  a = 1",
+        "  b = 2",
+        "good = 42",
+      ].join("\n");
+
+      const parser = createParser(source);
+      const ast = parser.parse(false);
+
+      expect(parser.diagnostics).toHaveLength(1);
+      expect(parser.diagnostics[0].message).toContain(
+        "Function block must end with an explicit '=> returnValue'",
+      );
+      expect(parser.diagnostics[0].span.start.line).toBe(3);
+      expect(ast.body).toHaveLength(2);
+      expect((ast.body[1] as BindingDeclaration).id.name).toBe("good");
+    });
   });
 
   describe("throwOnError Behavior", () => {

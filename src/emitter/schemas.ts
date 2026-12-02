@@ -151,6 +151,15 @@ function emitRefinementStage(
   return emitRefinementExpression(ctx, stage);
 }
 
+/** Emits an opaque Schema.Codec cast for unresolved external TypeScript types. */
+function emitUnknownSchemaCast(
+  ctx: SchemaEmitterContext,
+  typeNode: TypeNode,
+): string {
+  ctx.addEffectImport("Schema");
+  return `(Schema.Unknown as unknown as Schema.Codec<${ctx.emitTypeNode(typeNode)}>)`;
+}
+
 /** Emits a record field schema, including an inline `|>` refinement when present. */
 function emitRecordFieldSchema(
   ctx: SchemaEmitterContext,
@@ -379,7 +388,7 @@ export function emitSchemaDeclaration(
       ) {
         schemaExpr =
           ctx.options.importedSchemas?.get(decl.id.name) ??
-          `(Schema.Unknown as unknown as Schema.Codec<${ctx.emitTypeNode(targetType)}>)`;
+          emitUnknownSchemaCast(ctx, targetType);
       } else {
         schemaExpr =
           ctx.options.importedSchemas?.get(decl.id.name) ??
@@ -391,7 +400,7 @@ export function emitSchemaDeclaration(
       ctx.addEffectImport("Schema");
       const schemaExpr =
         ctx.options.importedSchemas?.get(decl.id.name) ??
-        `(Schema.Unknown as unknown as Schema.Codec<${ctx.emitTypeNode(decl.body.typeNode)}>)`;
+        emitUnknownSchemaCast(ctx, decl.body.typeNode);
       return `${exp}const ${name} = ${schemaExpr};\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
     }
   }
@@ -806,8 +815,7 @@ export function emitSchemaTypeField(
     typeNode.kind === "TypeQueryNode" ||
     typeNode.kind === "IndexedAccessTypeNode"
   ) {
-    ctx.addEffectImport("Schema");
-    return `(Schema.Unknown as unknown as Schema.Codec<${ctx.emitTypeNode(typeNode)}>)`;
+    return emitUnknownSchemaCast(ctx, typeNode);
   }
   if (typeNode.kind === "ParenthesizedTypeNode") {
     return emitSchemaTypeField(ctx, typeNode.typeNode);
@@ -915,7 +923,7 @@ export function emitSchemaTypeField(
         `Cannot derive a runtime schema for generic '${tName}' here. Provide a concrete runtime schema explicitly.`,
         typeNode.span,
       );
-    return `(Schema.Unknown as unknown as Schema.Codec<${ctx.emitTypeNode(typeNode)}>)`;
+    return emitUnknownSchemaCast(ctx, typeNode);
   }
   return ctx.emitTypeNode(typeNode);
 }

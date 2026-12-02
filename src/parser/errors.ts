@@ -2,6 +2,8 @@ import type { Span } from "../ast/types.js";
 import { FunScriptError } from "../errors.js";
 
 export class ParseError extends FunScriptError {
+  public diagnostics?: ParseError[];
+
   constructor(message: string, span: Span) {
     super(message, span);
     this.name = "ParseError";

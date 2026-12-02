@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
 import * as SchemaIssue from "effect/SchemaIssue";
 import { z } from "zod";
+import { wrapCallableEffectSchema } from "./callable-schema.js";
 
 /**
  * Callable Effect schema wrapping a Zod validator.
@@ -54,6 +55,35 @@ function convertZodErrorToIssue(
   );
 }
 
+function forwardEffectIssuesToZod(
+  issue: SchemaIssue.Issue,
+  ctx: z.RefinementCtx,
+): void {
+  const formatted = SchemaIssue.makeFormatterStandardSchemaV1()(issue);
+  for (const item of formatted.issues) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: item.path as (string | number)[],
+      message: item.message,
+    });
+  }
+}
+
+function isZodAsyncError(err: unknown): boolean {
+  return err instanceof Error && /async/i.test(err.message);
+}
+
+function isEffectAsyncDecodeError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if (/async/i.test(err.message)) return true;
+  const cause = (err as { cause?: { reasons?: Array<{ defect?: { _tag?: string } }> } }).cause;
+  return (
+    cause?.reasons?.some(
+      (reason) => reason.defect?._tag === "AsyncFiberError",
+    ) ?? false
+  );
+}
+
 /**
  * Wraps an external Zod schema into an Effect Schema for use in
  * FunkScript pipelines, schema decoding, and pattern matching.
@@ -78,12 +108,20 @@ export function fromZod<T extends z.ZodTypeAny>(
         return Effect.fail(
           convertZodErrorToIssue(ast, parsed.error, input, options),
         );
-      } catch {
+      } catch (err: unknown) {
+        if (!isZodAsyncError(err)) {
+          throw err;
+        }
         return Effect.tryPromise({
           try: () => zodSchema.safeParseAsync(input),
-          catch: (err) =>
+          catch: (asyncErr) =>
             new SchemaIssue.InvalidValue(
-              { message: err instanceof Error ? err.message : String(err) },
+              {
+                message:
+                  asyncErr instanceof Error
+                    ? asyncErr.message
+                    : String(asyncErr),
+              },
               input,
               options,
             ),
@@ -101,17 +139,9 @@ export function fromZod<T extends z.ZodTypeAny>(
     },
   );
 
-  const schema = Object.assign(function (input: unknown): z.output<T> {
-    return Schema.decodeUnknownSync(rawSchema)(input);
-  }, rawSchema) as unknown as ZodEffectSchema<z.output<T>, z.input<T>>;
-
-  const rawRecord = rawSchema as unknown as Record<symbol, unknown>;
-  const schemaRecord = schema as unknown as Record<symbol, unknown>;
-  for (const sym of Object.getOwnPropertySymbols(rawSchema)) {
-    schemaRecord[sym] = rawRecord[sym];
-  }
-  const proto: unknown = Object.getPrototypeOf(rawSchema);
-  Object.setPrototypeOf(schema, proto as object | null);
+  const schema = wrapCallableEffectSchema<z.output<T>, z.input<T>>(
+    rawSchema,
+  ) as ZodEffectSchema<z.output<T>, z.input<T>>;
 
   if (zodSchema["~standard"]) {
     (schema as { "~standard"?: z.ZodTypeAny["~standard"] })["~standard"] =
@@ -143,43 +173,29 @@ export function toZod<A, I = unknown>(
       if (Result.isSuccess(res)) {
         return res.success;
       }
-      const formatted = SchemaIssue.makeFormatterStandardSchemaV1()(
-        res.failure.issue,
-      );
-      for (const issue of formatted.issues) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: issue.path as (string | number)[],
-          message: issue.message,
-        });
-      }
+      forwardEffectIssuesToZod(res.failure.issue, ctx);
       return z.NEVER;
-    } catch {
+    } catch (err: unknown) {
+      if (!isEffectAsyncDecodeError(err)) {
+        throw err;
+      }
       return Schema.decodeUnknownPromise(schema as Schema.Codec<A, I>)(val, {
         errors: "all",
       }).then(
         (decoded) => decoded,
-        (err: unknown) => {
+        (asyncErr: unknown) => {
           if (
-            typeof err === "object" &&
-            err !== null &&
-            "issue" in err &&
-            err.issue
+            typeof asyncErr === "object" &&
+            asyncErr !== null &&
+            "issue" in asyncErr &&
+            asyncErr.issue
           ) {
-            const formatted = SchemaIssue.makeFormatterStandardSchemaV1()(
-              err.issue as SchemaIssue.Issue,
-            );
-            for (const issue of formatted.issues) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: issue.path as (string | number)[],
-                message: issue.message,
-              });
-            }
+            forwardEffectIssuesToZod(asyncErr.issue as SchemaIssue.Issue, ctx);
           } else {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: err instanceof Error ? err.message : String(err),
+              message:
+                asyncErr instanceof Error ? asyncErr.message : String(asyncErr),
             });
           }
           return z.NEVER;

@@ -28,6 +28,19 @@ interface BlockOptions {
   requireExplicitReturn?: boolean;
 }
 
+function parseIndentedRhs(ctx: StatementParserContext): Expression {
+  let hasIndent = false;
+  if (ctx.match(TokenType.NEWLINE)) {
+    hasIndent = ctx.match(TokenType.INDENT);
+  }
+  const expr = ctx.parseExpression();
+  if (hasIndent) {
+    ctx.skipNewlines();
+    ctx.match(TokenType.DEDENT);
+  }
+  return expr;
+}
+
 function parseBlock(
   ctx: StatementParserContext,
   options: BlockOptions,
@@ -38,6 +51,7 @@ function parseBlock(
     const start = ctx.previous().span.start;
     const statements: Statement[] = [];
     let finalExpression: Expression | undefined;
+    let missingReturnReported = false;
 
     ctx.skipNewlines();
     const hasIndent = isBraced ? ctx.match(TokenType.INDENT) : false;
@@ -67,15 +81,7 @@ function parseBlock(
 
         if (ctx.match(TokenType.ARROW)) {
           const retStart = ctx.previous().span.start;
-          let hasIndent = false;
-          if (ctx.match(TokenType.NEWLINE)) {
-            hasIndent = ctx.match(TokenType.INDENT);
-          }
-          const retExpr = ctx.parseExpression();
-          if (hasIndent) {
-            ctx.skipNewlines();
-            ctx.match(TokenType.DEDENT);
-          }
+          const retExpr = parseIndentedRhs(ctx);
           ctx.consumeNewlineOrEof();
           statements.push({
             kind: "ReturnStatement",
@@ -89,15 +95,7 @@ function parseBlock(
         if (ctx.isAssignmentStart()) {
           const target = ctx.parseAssignmentTarget();
           ctx.consume(TokenType.EQ, "Expected '=' in assignment");
-          let hasIndent = false;
-          if (ctx.match(TokenType.NEWLINE)) {
-            hasIndent = ctx.match(TokenType.INDENT);
-          }
-          const val = ctx.parseExpression();
-          if (hasIndent) {
-            ctx.skipNewlines();
-            ctx.match(TokenType.DEDENT);
-          }
+          const val = parseIndentedRhs(ctx);
           ctx.consumeNewlineOrEof();
           statements.push({
             kind: "AssignmentStatement",
@@ -122,15 +120,7 @@ function parseBlock(
             const start = ctx.peek().span.start;
             ctx.advance(); // consume '_'
             ctx.advance(); // consume '='
-            let hasIndent = false;
-            if (ctx.match(TokenType.NEWLINE)) {
-              hasIndent = ctx.match(TokenType.INDENT);
-            }
-            const discardExpr = ctx.parseExpression();
-            if (hasIndent) {
-              ctx.skipNewlines();
-              ctx.match(TokenType.DEDENT);
-            }
+            const discardExpr = parseIndentedRhs(ctx);
             ctx.consumeNewlineOrEof("Expected newline");
             statements.push({
               kind: "BindingDeclaration",
@@ -149,6 +139,7 @@ function parseBlock(
               ctx.skipNewlines();
               if (ctx.check(TokenType.DEDENT)) {
                 if (requireExplicitReturn) {
+                  missingReturnReported = true;
                   throw new ParseError(FUNCTION_RETURN_DIAGNOSTIC, bind.span);
                 }
                 statements.push(bind);
@@ -181,6 +172,7 @@ function parseBlock(
             expr.kind !== "MatchExpression" &&
             expr.kind !== "EffectBlockExpression"
           ) {
+            missingReturnReported = true;
             throw new ParseError(FUNCTION_RETURN_DIAGNOSTIC, expr.span);
           }
           finalExpression = expr;
@@ -204,6 +196,7 @@ function parseBlock(
 
     if (
       requireExplicitReturn &&
+      !missingReturnReported &&
       !finalExpression &&
       statements.at(-1)?.kind !== "ReturnStatement"
     ) {
@@ -316,15 +309,7 @@ export function parseWhenStatement(ctx: StatementParserContext): WhenStatement {
         ctx.previous().span,
       );
     }
-    let hasIndent = false;
-    if (ctx.match(TokenType.NEWLINE)) {
-      hasIndent = ctx.match(TokenType.INDENT);
-    }
-    const earlyExpr = ctx.parseExpression();
-    if (hasIndent) {
-      ctx.skipNewlines();
-      ctx.match(TokenType.DEDENT);
-    }
+    const earlyExpr = parseIndentedRhs(ctx);
     ctx.consumeNewlineOrEof();
     return {
       kind: "WhenStatement",
@@ -398,15 +383,7 @@ export function parseEffectBlock(
       if (atEnd()) break;
 
       if (ctx.match(TokenType.ARROW)) {
-        let hasIndent = false;
-        if (ctx.match(TokenType.NEWLINE)) {
-          hasIndent = ctx.match(TokenType.INDENT);
-        }
-        finalExpression = ctx.parseExpression();
-        if (hasIndent) {
-          ctx.skipNewlines();
-          ctx.match(TokenType.DEDENT);
-        }
+        finalExpression = parseIndentedRhs(ctx);
         ctx.skipNewlines();
         while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
           /* skip */
@@ -426,15 +403,7 @@ export function parseEffectBlock(
       ) {
         ctx.advance(); // consume '_'
         ctx.advance(); // consume '<-'
-        let hasIndent = false;
-        if (ctx.match(TokenType.NEWLINE)) {
-          hasIndent = ctx.match(TokenType.INDENT);
-        }
-        const eff = ctx.parseExpression();
-        if (hasIndent) {
-          ctx.skipNewlines();
-          ctx.match(TokenType.DEDENT);
-        }
+        const eff = parseIndentedRhs(ctx);
         ctx.consumeNewlineOrEof("Expected newline after discard bind");
         body.push({
           kind: "EffectDiscardStatement",
@@ -451,15 +420,7 @@ export function parseEffectBlock(
             ? ctx.parseBindingPattern()
             : ctx.parseIdentifier();
         ctx.consume(TokenType.LARROW, "Expected '<-' in effect bind");
-        let hasIndent = false;
-        if (ctx.match(TokenType.NEWLINE)) {
-          hasIndent = ctx.match(TokenType.INDENT);
-        }
-        const eff = ctx.parseExpression();
-        if (hasIndent) {
-          ctx.skipNewlines();
-          ctx.match(TokenType.DEDENT);
-        }
+        const eff = parseIndentedRhs(ctx);
         ctx.consumeNewlineOrEof("Expected newline after effect bind");
         body.push({
           kind: "EffectBindStatement",
@@ -470,15 +431,7 @@ export function parseEffectBlock(
       } else if (ctx.isAssignmentStart()) {
         const target = ctx.parseAssignmentTarget();
         ctx.consume(TokenType.EQ, "Expected '=' in assignment");
-        let hasIndent = false;
-        if (ctx.match(TokenType.NEWLINE)) {
-          hasIndent = ctx.match(TokenType.INDENT);
-        }
-        const val = ctx.parseExpression();
-        if (hasIndent) {
-          ctx.skipNewlines();
-          ctx.match(TokenType.DEDENT);
-        }
+        const val = parseIndentedRhs(ctx);
         ctx.consumeNewlineOrEof();
         body.push({
           kind: "AssignmentStatement",
@@ -501,15 +454,7 @@ export function parseEffectBlock(
           const start = ctx.peek().span.start;
           ctx.advance(); // consume '_'
           ctx.advance(); // consume '='
-          let hasIndent = false;
-          if (ctx.match(TokenType.NEWLINE)) {
-            hasIndent = ctx.match(TokenType.INDENT);
-          }
-          const discardExpr = ctx.parseExpression();
-          if (hasIndent) {
-            ctx.skipNewlines();
-            ctx.match(TokenType.DEDENT);
-          }
+          const discardExpr = parseIndentedRhs(ctx);
           ctx.consumeNewlineOrEof("Expected newline");
           body.push({
             kind: "BindingDeclaration",

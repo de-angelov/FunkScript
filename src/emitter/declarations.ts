@@ -334,53 +334,71 @@ export function emitUnpackedRecordPattern(options: {
   return lines;
 }
 
+function lookupRecordType(
+  ctx: DeclarationEmitterContext,
+  name: string,
+): RecordTypeNode | undefined {
+  const res = ctx.getRecordTypeNode?.(name) ?? ctx.recordContracts.get(name);
+  return res?.kind === "RecordTypeNode" ? res : undefined;
+}
+
+function resolveRecordFieldsForType(
+  ctx: DeclarationEmitterContext,
+  typeNode: TypeNode | undefined,
+): {
+  recordType: RecordTypeNode | undefined;
+  fields: Map<string, RecordFieldInfo> | undefined;
+} {
+  let resolved: TypeNode | undefined = typeNode;
+  if (resolved?.kind === "TypeReferenceNode") {
+    resolved = lookupRecordType(ctx, resolved.name.name);
+  }
+  const recordType = resolved?.kind === "RecordTypeNode" ? resolved : undefined;
+  const fields = recordType
+    ? extractRecordFields(recordType, (name) => lookupRecordType(ctx, name))
+    : undefined;
+  return { recordType, fields };
+}
+
+function emitParamSchemaDecode(
+  ctx: DeclarationEmitterContext,
+  typeAnn: TypeNode,
+  argExpr: string,
+): string {
+  if (
+    typeAnn.kind === "TypeReferenceNode" &&
+    ctx.recordContracts.has(typeAnn.name.name)
+  ) {
+    return `${typeAnn.name.name}DecodeChecked(${argExpr})`;
+  }
+  return `Schema.decodeUnknownSync(${ctx.emitSchemaTypeField(typeAnn)})(${argExpr})`;
+}
+
 function getRecordFieldInfoForBinding(
   ctx: DeclarationEmitterContext,
   decl: BindingDeclaration,
 ): Map<string, RecordFieldInfo> | undefined {
-  const lookup = (name: string): RecordTypeNode | undefined => {
-    const res = ctx.getRecordTypeNode?.(name) ?? ctx.recordContracts.get(name);
-    return res?.kind === "RecordTypeNode" ? res : undefined;
-  };
-
   if (decl.typeAnnotation) {
-    if (decl.typeAnnotation.kind === "RecordTypeNode") {
-      return extractRecordFields(decl.typeAnnotation, lookup);
-    }
-    if (decl.typeAnnotation.kind === "TypeReferenceNode") {
-      const contract = lookup(decl.typeAnnotation.name.name);
-      if (contract) {
-        return extractRecordFields(contract, lookup);
-      }
-    }
+    const resolved = resolveRecordFieldsForType(ctx, decl.typeAnnotation);
+    if (resolved.fields) return resolved.fields;
   }
   if (decl.init.kind === "Identifier") {
     const fields = ctx.recordFields(decl.init.name);
     if (fields) return fields;
-    const typeNode = ctx.getTypeNodeForExpression?.(decl.init);
-    if (typeNode?.kind === "RecordTypeNode") {
-      return extractRecordFields(typeNode, lookup);
-    }
-    if (typeNode?.kind === "TypeReferenceNode") {
-      const contract = lookup(typeNode.name.name);
-      if (contract) {
-        return extractRecordFields(contract, lookup);
-      }
-    }
+    const resolved = resolveRecordFieldsForType(
+      ctx,
+      ctx.getTypeNodeForExpression?.(decl.init),
+    );
+    if (resolved.fields) return resolved.fields;
   }
   if (decl.init.kind === "MemberExpression") {
     const field = ctx.recordField?.(decl.init);
     if (field?.fields) return field.fields;
-    const typeNode = ctx.getTypeNodeForExpression?.(decl.init);
-    if (typeNode?.kind === "RecordTypeNode") {
-      return extractRecordFields(typeNode, lookup);
-    }
-    if (typeNode?.kind === "TypeReferenceNode") {
-      const contract = lookup(typeNode.name.name);
-      if (contract) {
-        return extractRecordFields(contract, lookup);
-      }
-    }
+    const resolved = resolveRecordFieldsForType(
+      ctx,
+      ctx.getTypeNodeForExpression?.(decl.init),
+    );
+    if (resolved.fields) return resolved.fields;
   }
   if (decl.init.kind === "RecordExpression") {
     return extractRecordFieldsForBinding(ctx, decl);
@@ -393,18 +411,9 @@ function extractRecordFieldsForBinding(
   decl: BindingDeclaration,
 ): Map<string, RecordFieldInfo> | undefined {
   if (decl.isMut) return undefined;
-  const lookup = (name: string): RecordTypeNode | undefined => {
-    const res = ctx.getRecordTypeNode?.(name) ?? ctx.recordContracts.get(name);
-    return res?.kind === "RecordTypeNode" ? res : undefined;
-  };
-  if (decl.typeAnnotation?.kind === "RecordTypeNode") {
-    return extractRecordFields(decl.typeAnnotation, lookup);
-  }
-  if (decl.typeAnnotation?.kind === "TypeReferenceNode") {
-    const contract = lookup(decl.typeAnnotation.name.name);
-    if (contract) {
-      return extractRecordFields(contract, lookup);
-    }
+  if (decl.typeAnnotation) {
+    const resolved = resolveRecordFieldsForType(ctx, decl.typeAnnotation);
+    if (resolved.fields) return resolved.fields;
   }
   if (decl.init.kind === "Identifier") {
     return ctx.recordFields(decl.init.name);
@@ -563,17 +572,8 @@ export function emitBindingDeclaration(
           if (p.name.kind === "Identifier") {
             if (!p.typeAnnotation) return [];
             const paramName = p.name.name;
-            const typeAnn = p.typeAnnotation;
-            if (
-              typeAnn.kind === "TypeReferenceNode" &&
-              ctx.recordContracts.has(typeAnn.name.name)
-            ) {
-              return [
-                `  ${paramName} = ${typeAnn.name.name}DecodeChecked(${paramName});`,
-              ];
-            }
             return [
-              `  ${paramName} = Schema.decodeUnknownSync(${ctx.emitSchemaTypeField(typeAnn)})(${paramName});`,
+              `  ${paramName} = ${emitParamSchemaDecode(ctx, p.typeAnnotation, paramName)};`,
             ];
           }
           if (p.name.kind === "RecordPattern") {
@@ -585,25 +585,11 @@ export function emitBindingDeclaration(
             }
             const typeAnn = p.typeAnnotation;
             const decodedVar = `$funscriptDecoded${index}`;
-            const lookup = (name: string): RecordTypeNode | undefined => {
-              const res =
-                ctx.getRecordTypeNode?.(name) ?? ctx.recordContracts.get(name);
-              return res?.kind === "RecordTypeNode" ? res : undefined;
-            };
-            let recType: TypeNode | undefined = typeAnn;
-            if (recType?.kind === "TypeReferenceNode") {
-              recType = lookup(recType.name.name);
-            }
-            const isContract =
-              typeAnn.kind === "TypeReferenceNode" &&
-              ctx.recordContracts.has(typeAnn.name.name);
-            const decodeStmt = isContract
-              ? `  const ${decodedVar} = ${typeAnn.name.name}DecodeChecked(${rawParam});`
-              : `  const ${decodedVar} = Schema.decodeUnknownSync(${ctx.emitSchemaTypeField(typeAnn)})(${rawParam});`;
-            const recFields =
-              recType?.kind === "RecordTypeNode"
-                ? extractRecordFields(recType, lookup)
-                : undefined;
+            const decodeStmt = `  const ${decodedVar} = ${emitParamSchemaDecode(ctx, typeAnn, rawParam)};`;
+            const { fields: recFields } = resolveRecordFieldsForType(
+              ctx,
+              typeAnn,
+            );
             if (patternHasOptionalField(p.name, recFields)) {
               return [decodeStmt];
             }
@@ -617,19 +603,10 @@ export function emitBindingDeclaration(
         .join("\n");
       const optionalBindings = fn.params.flatMap((p, index) => {
         if (p.name.kind === "RecordPattern") {
-          const lookup = (name: string): RecordTypeNode | undefined => {
-            const res =
-              ctx.getRecordTypeNode?.(name) ?? ctx.recordContracts.get(name);
-            return res?.kind === "RecordTypeNode" ? res : undefined;
-          };
-          let recType: TypeNode | undefined = p.typeAnnotation;
-          if (recType?.kind === "TypeReferenceNode") {
-            recType = lookup(recType.name.name);
-          }
-          const recFields =
-            recType?.kind === "RecordTypeNode"
-              ? extractRecordFields(recType, lookup)
-              : undefined;
+          const { fields: recFields } = resolveRecordFieldsForType(
+            ctx,
+            p.typeAnnotation,
+          );
           if (patternHasOptionalField(p.name, recFields)) {
             ctx.addEffectImport("Option");
             const sourceRef = p.typeAnnotation
@@ -726,19 +703,8 @@ export function emitBindingDeclaration(
             }
           }
         } else if (p.name.kind === "RecordPattern") {
-          const lookup = (name: string): RecordTypeNode | undefined => {
-            const res =
-              ctx.getRecordTypeNode?.(name) ?? ctx.recordContracts.get(name);
-            return res?.kind === "RecordTypeNode" ? res : undefined;
-          };
-          let recType: TypeNode | undefined = p.typeAnnotation;
-          if (recType?.kind === "TypeReferenceNode") {
-            recType = lookup(recType.name.name);
-          }
-          const recFields =
-            recType?.kind === "RecordTypeNode"
-              ? extractRecordFields(recType, lookup)
-              : undefined;
+          const { recordType: recType, fields: recFields } =
+            resolveRecordFieldsForType(ctx, p.typeAnnotation);
           if (patternHasOptionalField(p.name, recFields)) {
             const collectParamsFromPattern = (
               pat: RecordPattern,
@@ -760,10 +726,10 @@ export function emitBindingDeclaration(
                         ?.typeAnnotation
                     : undefined;
                 if (f.pattern?.kind === "RecordPattern") {
-                  let subType: TypeNode | undefined = matchingFieldType;
-                  if (subType?.kind === "TypeReferenceNode") {
-                    subType = lookup(subType.name.name);
-                  }
+                  const subType = resolveRecordFieldsForType(
+                    ctx,
+                    matchingFieldType,
+                  ).recordType;
                   collectParamsFromPattern(
                     f.pattern,
                     info?.fields,
