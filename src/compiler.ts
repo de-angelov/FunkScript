@@ -560,12 +560,15 @@ export const compileString = (
             const blocks = ast.body.filter(
               (decl) => decl.kind === "AsDeclaration",
             );
-            return blocks.length === 0
+            return blocks.length === 0 || options?.noTs || options?.effectOnly
               ? Effect.succeed(ast)
               : Effect.tryPromise({
                   try: async () => {
                     for (const decl of blocks)
-                      await prepareAssemblyScript(decl);
+                      await prepareAssemblyScript(
+                        decl,
+                        options?.sourcePath ?? filename,
+                      );
                     return ast;
                   },
                   catch: (error: unknown) =>
