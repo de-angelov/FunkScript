@@ -4,7 +4,10 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { typeCheckFiles, type TypeCheckDiagnostic } from "../compiler/check.js";
-import { attachRepairHints } from "../compiler/diagnostics-json.js";
+import {
+  attachRepairHints,
+  diagnosticFields,
+} from "../compiler/diagnostics-json.js";
 import { FunScriptError, toErrorMessage } from "../errors.js";
 import {
   loadFormatConfigForFile,
@@ -211,18 +214,7 @@ export const checkCommand = (
     const diagnostics = (
       result.diagnostics as (TypeCheckDiagnostic & { code?: string | number })[]
     )
-      .map((diagnostic) => ({
-        file: diagnostic.file,
-        line: diagnostic.line,
-        column: diagnostic.column,
-        endLine: diagnostic.endLine,
-        endColumn: diagnostic.endColumn,
-        severity: diagnostic.category,
-        code: diagnostic.diagnosticCode ?? diagnostic.code,
-        message: diagnostic.message,
-        explanation: diagnostic.explanation,
-        help: diagnostic.suggestedAction,
-      }))
+      .map(diagnosticFields)
       .concat(
         idiomaticDiagnostics.map((diagnostic) => ({
           ...diagnostic,

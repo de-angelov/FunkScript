@@ -4,7 +4,6 @@ import * as Exit from "effect/Exit";
 import { fileURLToPath } from "node:url";
 import { parentPort } from "node:worker_threads";
 import {
-  DiagnosticSeverity,
   type Diagnostic,
   type PublishDiagnosticsParams,
   type TextDocumentItem,
@@ -13,6 +12,7 @@ import type { TypeCheckCache, TypeCheckResult } from "../compiler/check.js";
 import { isExpectedUriError } from "../errors.js";
 import { loadProjectConfigForFile } from "../compiler/project-config.js";
 import { validateFunScript } from "./validation.js";
+import { toLspDiagnostic } from "./diagnostic-presentation.js";
 
 type Request = { revision: number; documents: TextDocumentItem[] };
 const caches = new Map<string, TypeCheckCache>();
@@ -131,27 +131,7 @@ parentPort?.on("message", (request: Request) => {
         if (direct.length || !filename) return [];
         const mapped: Diagnostic[] = (
           checkedDiagnostics.get(filename) ?? []
-        ).map((item) => ({
-          range: {
-            start: {
-              line: Math.max(0, item.line - 1),
-              character: Math.max(0, item.column - 1),
-            },
-            end: {
-              line: Math.max(0, (item.endLine ?? item.line) - 1),
-              character: Math.max(0, (item.endColumn ?? item.column + 1) - 1),
-            },
-          },
-          severity:
-            item.category === "error"
-              ? DiagnosticSeverity.Error
-              : item.category === "warning"
-                ? DiagnosticSeverity.Warning
-                : DiagnosticSeverity.Information,
-          source: "funscript",
-          code: item.code,
-          message: item.message,
-        }));
+        ).map((item) => toLspDiagnostic(item, doc.text));
         return [{ uri: doc.uri, version: doc.version, diagnostics: mapped }];
       },
     );

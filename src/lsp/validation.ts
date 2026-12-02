@@ -13,8 +13,13 @@ import { validateNumericComparisons } from "../compiler/numeric-comparisons.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
+import { attachRepairHints } from "../compiler/diagnostics-json.js";
 
-export function toDiagnostic(error: unknown): Diagnostic {
+export function toDiagnostic(
+  error: unknown,
+  source?: string,
+  file?: string,
+): Diagnostic {
   const err = error as { span?: Span; message?: string };
   const span: Span | undefined = err.span;
   let startLine = 0;
@@ -56,6 +61,28 @@ export function toDiagnostic(error: unknown): Diagnostic {
     typeof error === "object" && error !== null && "code" in error
       ? (error as { code?: unknown }).code
       : undefined;
+  const code =
+    (errorCode as number | string | undefined) ??
+    ((error as { constructor?: { name?: string } })?.constructor?.name ===
+    "LexerError"
+      ? "FS_LEXER"
+      : "FS_SYNTAX");
+  const repair =
+    source === undefined
+      ? undefined
+      : attachRepairHints(
+          {
+            file: file ?? "",
+            line: startLine + 1,
+            column: startChar + 1,
+            endLine: endLine + 1,
+            endColumn: endChar + 1,
+            code,
+            message: rawMessage,
+            severity: "error",
+          },
+          source,
+        );
 
   return {
     range: {
@@ -64,12 +91,7 @@ export function toDiagnostic(error: unknown): Diagnostic {
     },
     severity: DiagnosticSeverity.Error,
     source: "funscript",
-    code:
-      (errorCode as number | string | undefined) ??
-      ((error as { constructor?: { name?: string } })?.constructor?.name ===
-      "LexerError"
-        ? "FS_LEXER"
-        : "FS_SYNTAX"),
+    code,
     message: rawMessage,
     ...(error instanceof ImportedSchemaError && error.related
       ? {
@@ -95,6 +117,7 @@ export function toDiagnostic(error: unknown): Diagnostic {
       : {}),
     data: {
       primaryMessage: rawMessage,
+      diagnosticCode: code === "FS_LEXER" ? "FS_SYNTAX" : code,
       explanation:
         error instanceof ImportedSchemaError
           ? error.explanation
@@ -102,7 +125,10 @@ export function toDiagnostic(error: unknown): Diagnostic {
       suggestedAction:
         error instanceof ImportedSchemaError
           ? error.suggestedAction
-          : "Fix the highlighted syntax and validate the file again.",
+          : "Fix the syntax at the highlighted location and run `funkscript check` again.",
+      ...(repair
+        ? { funCode: repair.funCode, repairHints: repair.repairHints }
+        : {}),
     },
   };
 }
@@ -119,10 +145,23 @@ export function validateSyntax(
     const ast = parser.parse({ throwOnError: false });
     // Recovery can produce cascading errors inside a single malformed block.
     const firstDiagnostic = parser.getDiagnostics()[0];
-    if (firstDiagnostic) diagnostics.push(toDiagnostic(firstDiagnostic));
+    if (firstDiagnostic)
+      diagnostics.push(
+        toDiagnostic(
+          firstDiagnostic,
+          source,
+          uri.startsWith("file:") ? fileURLToPath(uri) : uri,
+        ),
+      );
     return { diagnostics, ast };
   } catch (error: unknown) {
-    diagnostics.push(toDiagnostic(error));
+    diagnostics.push(
+      toDiagnostic(
+        error,
+        source,
+        uri.startsWith("file:") ? fileURLToPath(uri) : uri,
+      ),
+    );
     return { diagnostics };
   }
 }
@@ -133,15 +172,15 @@ export function validateFunScript(
 ): Diagnostic[] {
   const { diagnostics, ast } = validateSyntax(source, uri);
   if (!diagnostics.length && ast) {
+    const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
     try {
-      const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
       const context = new TypeScriptCompilationContext(filename);
       if (!ast.body.some((decl) => decl.kind === "AsDeclaration"))
         validateNumericComparisons(ast, source, context);
       validateBooleanOperators(ast, source, context);
       resolveImportedSchemas(ast, context);
     } catch (error: unknown) {
-      diagnostics.push(toDiagnostic(error));
+      diagnostics.push(toDiagnostic(error, source, filename));
     }
   }
   return diagnostics;
