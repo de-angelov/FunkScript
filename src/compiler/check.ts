@@ -1,6 +1,8 @@
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
 import { syntaxGuidance } from "./syntax-guidance.js";
+import { effectTypesInDiagnostic } from "./effect-diagnostic.js";
+import { extractNonExhaustiveArms } from "./diagnostics-json.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
 import { checkDuplicateServiceTags } from "./rules/service-tags.js";
 import { findScopedResourceEscape } from "./rules/resource-escape.js";
@@ -785,6 +787,25 @@ export const typeCheckVirtualFiles = (
               "The value does not contain a field required by its declared type.";
             suggestedAction = `Add the '${field}' field with a value of the expected type.`;
           }
+          const missingFields =
+            diag.code === 2739
+              ? message.match(
+                  / is missing the following properties from type .+: (.+)$/,
+                )?.[1]
+              : undefined;
+          if (
+            missingFields &&
+            /^[A-Za-z_$][\w$]*(?:, [A-Za-z_$][\w$]*)*$/.test(missingFields)
+          ) {
+            const fields = missingFields
+              .split(", ")
+              .map((field) => `'${field}'`)
+              .join(", ");
+            message = `This value is missing required fields: ${fields}.`;
+            explanation =
+              "The value does not contain fields required by its declared type.";
+            suggestedAction = `Add the missing fields ${fields} with values of the expected types.`;
+          }
 
           if (
             diag.code === 2339 &&
@@ -807,24 +828,22 @@ export const typeCheckVirtualFiles = (
           }
 
           // Map Effect error-channel mismatches to a clearer FunkScript diagnostic.
-          const effectMatches = message.match(/Effect<([^>]*)>/g);
-          if (effectMatches && effectMatches.length >= 2) {
-            const parsed = effectMatches.map((m) => {
-              const inner = m.slice("Effect<".length, -1);
-              return inner.split(",").map((part) => part.trim());
-            });
-            const [actual, expected] = parsed;
-            const neverTargetMismatch =
-              /Effect</.test(message) &&
-              /is not assignable to type 'never'\./.test(message);
+          const effectMatches = effectTypesInDiagnostic(message);
+          if (
+            (diag.code === 2322 || diag.code === 2345) &&
+            /^(?:Type|Argument of type) 'Effect(?:\.Effect)?\s*</.test(
+              message,
+            ) &&
+            /is not assignable to (?:parameter of )?type 'Effect(?:\.Effect)?\s*</.test(
+              message,
+            ) &&
+            effectMatches.length >= 2
+          ) {
+            const [actual, expected] = effectMatches;
             if (
-              (actual &&
-                expected &&
-                actual.length === 3 &&
-                expected.length === 3 &&
-                actual[2] === expected[2] &&
-                actual[1] !== expected[1]) ||
-              neverTargetMismatch
+              actual[2] === expected[2] &&
+              actual[1] !== expected[1] &&
+              (actual[0] === "never" || actual[0] === expected[0])
             ) {
               const errorNames = new Set(
                 (meta.ast?.body ?? []).flatMap((entry) => {
@@ -835,6 +854,45 @@ export const typeCheckVirtualFiles = (
                   return decl.kind === "ErrorDeclaration" ? [decl.id.name] : [];
                 }),
               );
+              for (const entry of meta.ast?.body ?? []) {
+                if (
+                  entry.kind !== "ImportDeclaration" ||
+                  entry.source.parts.some(
+                    (part) => part.kind !== "StringRawPart",
+                  )
+                )
+                  continue;
+                const specifier = entry.source.parts
+                  .map((part) =>
+                    part.kind === "StringRawPart" ? part.value : "",
+                  )
+                  .join("");
+                const target = resolveFunModule(
+                  path.resolve(cwd, meta.funPath),
+                  specifier,
+                  (file) => virtualSources.has(file) || syncFs.existsSync(file),
+                  { directories: true },
+                );
+                if (!target) continue;
+                const imported = virtualSourceMap.get(
+                  target + (target.endsWith(".funx") ? ".tsx" : ".ts"),
+                )?.ast;
+                if (!imported) continue;
+                for (const declaration of imported.body) {
+                  if (
+                    declaration.kind === "ExportDeclaration" &&
+                    declaration.declaration.kind === "ErrorDeclaration"
+                  ) {
+                    const name = declaration.declaration.id.name;
+                    if (
+                      entry.specifiers.some(
+                        (spec) => spec.imported.name === name,
+                      )
+                    )
+                      errorNames.add(name);
+                  }
+                }
+              }
               const displayErrorType = (type: string) =>
                 type.replace(
                   /\b([A-Za-z_][\w]*)\$Class\b/g,
@@ -853,14 +911,33 @@ export const typeCheckVirtualFiles = (
           if (diag.code === 2349 && message.includes("NonExhaustiveError")) {
             code = "NON_EXHAUSTIVE_MATCH";
             const tagMatch = message.match(/_tag:\s*["']([^"']+)["']/);
-            const missingInfo = tagMatch
-              ? ` Missing variant: '${tagMatch[1]}'.`
-              : "";
+            const booleanMatch = message.match(
+              /NonExhaustiveError<(true|false)>/,
+            );
+            const missingArms = extractNonExhaustiveArms(message);
+            const knownArms =
+              missingArms.length > 1 &&
+              missingArms.every((arm) => arm !== "| _ => ???")
+                ? missingArms
+                    .map((arm) => arm.replace(/\?\?\?$/, "..."))
+                    .join(", ")
+                : undefined;
+            const missingInfo = knownArms
+              ? ` Missing cases: ${knownArms}`
+              : tagMatch
+                ? ` Missing variant: '${tagMatch[1]}'.`
+                : booleanMatch
+                  ? ` Missing case: '${booleanMatch[1]}'.`
+                  : "";
             explanation =
               "The pattern match expression does not handle all possible variants of the scrutinee type.";
-            suggestedAction = tagMatch
-              ? `Add arm '| ${tagMatch[1]} => ...' or use wildcard '| _ => ...' to handle remaining cases.`
-              : "Add arms for the missing variants or use a wildcard '| _ => ...'.";
+            suggestedAction = knownArms
+              ? `Add arms ${knownArms}, or use wildcard '| _ => ...' to handle remaining cases.`
+              : tagMatch
+                ? `Add arm '| ${tagMatch[1]} => ...' or use wildcard '| _ => ...' to handle remaining cases.`
+                : booleanMatch
+                  ? `Add arm '| ${booleanMatch[1]} => ...' or use wildcard '| _ => ...' to handle remaining cases.`
+                  : "Add arms for the missing variants or use a wildcard '| _ => ...'.";
             message = `Pattern match is not exhaustive.${missingInfo} In FunkScript, all variants must be handled or guarded with a fallback '| _ =>'.`;
           }
 

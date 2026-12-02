@@ -41,5 +41,71 @@
     "column": 56,
     "message": "Effect error channel mismatch: expected never, got Boom.",
     "help": "Handle the failing error"
+  },
+  {
+    "name": "A JavaScript logical OR",
+    "source": "boolean-or.fun",
+    "fixed": "boolean-or.fixed.fun",
+    "code": "FS_SYNTAX",
+    "line": 1,
+    "column": 23,
+    "message": "logical OR is 'or'",
+    "help": "Replace '||' with 'or'",
+    "hintKind": "replace-banned-syntax",
+    "replacement": "or"
+  },
+  {
+    "name": "A JavaScript logical NOT",
+    "source": "boolean-not.fun",
+    "fixed": "boolean-not.fixed.fun",
+    "code": "FS_SYNTAX",
+    "line": 1,
+    "column": 18,
+    "message": "logical NOT is 'not'",
+    "help": "Replace '!' with 'not'",
+    "hintKind": "replace-banned-syntax",
+    "replacement": "not "
+  },
+  {
+    "name": "A boolean match missing false",
+    "source": "missing-boolean-arm.fun",
+    "fixed": "missing-boolean-arm.fixed.fun",
+    "code": "FS_NON_EXHAUSTIVE_MATCH",
+    "line": 2,
+    "column": 3,
+    "message": "Missing case: 'false'",
+    "help": "Add arm '| false => ...'",
+    "hintKind": "add-match-arms"
+  },
+  {
+    "name": "A record missing multiple required fields",
+    "source": "missing-record-fields.fun",
+    "fixed": "missing-record-fields.fixed.fun",
+    "code": "TS2739",
+    "line": 2,
+    "column": 8,
+    "message": "missing required fields: 'email', 'role'",
+    "help": "Add the missing fields 'email', 'role'"
+  },
+  {
+    "name": "An Effect error with nested success types",
+    "source": "nested-effect-error.fun",
+    "fixed": "nested-effect-error.fixed.fun",
+    "code": "FS_UNHANDLED_ERROR",
+    "line": 4,
+    "column": 72,
+    "message": "expected never, got Boom",
+    "help": "Handle the failing error"
+  },
+  {
+    "name": "A match missing multiple variants",
+    "source": "missing-several-arms.fun",
+    "fixed": "missing-several-arms.fixed.fun",
+    "code": "FS_NON_EXHAUSTIVE_MATCH",
+    "line": 6,
+    "column": 3,
+    "message": "Missing cases: | Express => ..., | Overnight => ...",
+    "help": "Add arms | Express => ..., | Overnight => ...",
+    "hintKind": "add-match-arms"
   }
 ]
