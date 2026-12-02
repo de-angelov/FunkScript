@@ -1358,7 +1358,7 @@ function symbolHoverFromResult(
       return {
         contents: {
           kind: MarkupKind.Markdown,
-          value: `\`\`\`fun\nschema ${signature}\n\`\`\``,
+          value: `\`\`\`funscript\nschema ${signature}\n\`\`\``,
         },
         range: spanToRange(token.span),
       };
@@ -1509,7 +1509,7 @@ function symbolHoverFromResult(
         return {
           contents: {
             kind: MarkupKind.Markdown,
-            value: `\`\`\`fun\nschema ${signature}\n\`\`\``,
+            value: `\`\`\`funscript\nschema ${signature}\n\`\`\``,
           },
           range: spanToRange(token.span),
         };
@@ -1557,18 +1557,11 @@ function symbolHoverFromResult(
           `@${tag.name}${tag.text ? ` ${ts.displayPartsToString(tag.text)}` : ""}`,
       )
       .join("\n");
-    const effectMatch = type.match(
-      /Effect(?:\.Effect)?<[^,]*,\s*([^,>]+),\s*[^>]*>/,
-    );
-    const errorChannel = effectMatch ? effectMatch[1].trim() : null;
-    const errorLine = errorChannel
-      ? `\n\n**Effect error channel:** \`${errorChannel}\``
-      : "";
     const details = [docs, tags].filter(Boolean).join("\n\n");
     return {
       contents: {
         kind: MarkupKind.Markdown,
-        value: `\`\`\`ts\n${token.value}: ${type}\n\`\`\`${details ? `\n\n${details}` : ""}${errorLine}`,
+        value: `\`\`\`ts\n${token.value}: ${type}\n\`\`\`${details ? `\n\n${details}` : ""}`,
       },
       range: spanToRange(token.span),
     };
@@ -1921,22 +1914,27 @@ function findHoverInLineText(
   const bannedOps = Object.keys(BANNED_SYMBOLS);
   const operators = [
     "???",
+    "|>>",
     "|>",
     "<-",
     "=>",
+    "#=",
+    "#!",
+    "@=",
+    "@!",
     "<=",
     ">=",
     "<",
     ">",
     ...bannedOps,
-  ];
+  ].sort((a, b) => b.length - a.length);
   for (const op of operators) {
     let searchIdx = 0;
     while (searchIdx < currentLine.length) {
       const idx = currentLine.indexOf(op, searchIdx);
       if (idx === -1) break;
       const opEnd = idx + op.length;
-      if (charIndex >= idx && charIndex <= opEnd) {
+      if (charIndex >= idx && charIndex < opEnd) {
         if (BANNED_SYMBOLS[op]) {
           return {
             contents: {

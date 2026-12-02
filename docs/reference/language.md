@@ -19,6 +19,62 @@ A hole placeholder that satisfies any type at compile time but raises a diagnost
 
 See also: `never`.
 
+## `@!`
+
+Compare reference inequality.
+
+```funscript
+left @! right
+```
+
+Checks whether two reference-like values are different references. Use `#!` to compare values.
+
+
+
+See also: `@=`, `#=`, `#!`.
+
+## `@=`
+
+Compare reference identity.
+
+```funscript
+left @= right
+```
+
+Checks whether two reference-like values are the same reference. Use `#=` to compare values.
+
+
+
+See also: `@!`, `#=`, `#!`.
+
+## `#!`
+
+Compare values for inequality.
+
+```funscript
+left #! right
+```
+
+Negates value equality: primitives use strict equality and structured values use Effect `Equal.equals`.
+
+
+
+See also: `#=`, `@=`, `@!`.
+
+## `#=`
+
+Compare values for equality.
+
+```funscript
+left #= right
+```
+
+Compares primitives with strict equality and structured values with Effect `Equal.equals`.
+
+
+
+See also: `#!`, `@=`, `@!`.
+
 ## `<`
 
 Numeric less-than comparison.
