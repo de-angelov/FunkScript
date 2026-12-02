@@ -227,8 +227,7 @@ function checkEntryGatedRules(options: {
         astChild(parent, "property") === node)
     ) &&
     !(
-      parent?.kind === "CallExpression" &&
-      astChild(parent, "callee") === node
+      parent?.kind === "CallExpression" && astChild(parent, "callee") === node
     ) &&
     !(
       (parent?.kind === "BindingDeclaration" &&
@@ -237,16 +236,13 @@ function checkEntryGatedRules(options: {
       parent?.kind === "VariablePattern"
     ) &&
     !(
-      parent?.kind === "ImportSpecifier" ||
-      parent?.kind === "ImportDeclaration"
+      parent?.kind === "ImportSpecifier" || parent?.kind === "ImportDeclaration"
     ) &&
     !(
       parent?.kind === "TypeReferenceNode" ||
       parent?.kind === "QualifiedTypeReferenceNode"
     ) &&
-    !(
-      parent?.kind === "FieldEntry" && astChild(parent, "key") === node
-    ) &&
+    !(parent?.kind === "FieldEntry" && astChild(parent, "key") === node) &&
     !(parent?.kind === "Parameter" && astChild(parent, "name") === node)
   ) {
     addAstDiag(
@@ -408,7 +404,8 @@ function checkScopedEffectFinalizerEscape(options: {
         if (
           !!obj &&
           (imports.effect.has(obj) || imports.scope.has(obj)) &&
-          (prop === "addFinalizer" || (allowAcquire && prop === "acquireRelease"))
+          (prop === "addFinalizer" ||
+            (allowAcquire && prop === "acquireRelease"))
         ) {
           return {
             name: `${obj}.${prop}`,
@@ -467,8 +464,7 @@ function checkScopedEffectFinalizerEscape(options: {
   if (!detectedCall && finalExpr) {
     const bindings = new Map<string, AstInspectNode>();
     for (const item of rootAst.body) {
-      const decl =
-        item.kind === "ExportDeclaration" ? item.declaration : item;
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (decl.kind === "BindingDeclaration" && decl.id.kind === "Identifier") {
         bindings.set(decl.id.name, decl.init);
       }
@@ -648,10 +644,7 @@ export function checkEffectPitOfSuccessRules(options: {
     }
   }
 
-  if (
-    node.kind === "EffectBlockExpression" &&
-    !astBool(node, "unscoped")
-  ) {
+  if (node.kind === "EffectBlockExpression" && !astBool(node, "unscoped")) {
     checkScopedEffectFinalizerEscape({
       node,
       rootAst,

@@ -647,7 +647,9 @@ export class Lexer {
     this.advance(); // consume closing '`'
 
     this.tokens.push({
-      type: isContinuation ? TokenType.TEMPLATE_PART : TokenType.TEMPLATE_STRING,
+      type: isContinuation
+        ? TokenType.TEMPLATE_PART
+        : TokenType.TEMPLATE_STRING,
       value: buffer,
       span: { start: startPos, end: this.currentPosition() },
     });
@@ -762,7 +764,6 @@ export class Lexer {
       span: { start: startPos, end: this.currentPosition() },
     });
   }
-
 
   private readNumber(): void {
     const startPos = this.currentPosition();

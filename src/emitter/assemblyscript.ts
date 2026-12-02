@@ -93,7 +93,8 @@ const SCALAR_INVALID_EXPR: Record<string, (valExpr: string) => string> = {
   i32: (v) =>
     `!Number.isInteger(${v}) || ${v} < -2147483648 || ${v} > 2147483647`,
   u32: (v) => `!Number.isInteger(${v}) || ${v} < 0 || ${v} > 4294967295`,
-  f32: (v) => `!Number.isFinite(${v}) || Math.abs(${v}) > 3.4028234663852886e38`,
+  f32: (v) =>
+    `!Number.isFinite(${v}) || Math.abs(${v}) > 3.4028234663852886e38`,
   f64: (v) => `!Number.isFinite(${v})`,
 };
 
@@ -382,11 +383,14 @@ export async function prepareAssemblyScript(
           elemDesc.kind === "bool" ||
           elemDesc.kind === "string" ||
           elemDesc.kind === "struct" ||
-          (elemDesc.kind === "tuple" && elemDesc.elemTypes.every(isValidFieldType))
+          (elemDesc.kind === "tuple" &&
+            elemDesc.elemTypes.every(isValidFieldType))
         );
       }
       case "tuple":
-        return desc.elemTypes.length > 0 && desc.elemTypes.every(isValidFieldType);
+        return (
+          desc.elemTypes.length > 0 && desc.elemTypes.every(isValidFieldType)
+        );
       default:
         return false;
     }
@@ -863,7 +867,9 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
       `  ] as const;`,
       `}`,
       `function ${prefix}Alloc_${clsName}(exports: Record<string, unknown>, tup: readonly [${elemTypes.map(toTsType).join(", ")}]): number {`,
-      ...elemTypes.map((t, fi) => emitAllocValue(`__f${fi}`, `tup[${fi}]`, t, fi)),
+      ...elemTypes.map((t, fi) =>
+        emitAllocValue(`__f${fi}`, `tup[${fi}]`, t, fi),
+      ),
       `  return (exports.__fs_make_${clsName} as (...args: any[]) => number)(${elemTypes.map((_, fi) => `__f${fi}`).join(", ")});`,
       `}`,
     );
@@ -977,8 +983,7 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         return `${head} ${checks}`;
       }
       default: {
-        const invalidFn =
-          SCALAR_INVALID_EXPR[type] ?? SCALAR_INVALID_EXPR.f64;
+        const invalidFn = SCALAR_INVALID_EXPR[type] ?? SCALAR_INVALID_EXPR.f64;
         return `if (${invalidFn(valExpr)}) ${failInput(type)}`;
       }
     }
@@ -1002,7 +1007,9 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
 
     const hasBuffers =
       kernelUsesHeapOrSimd ||
-      fn.params.some((p) => isMarshalledDesc(describeAsType(p.type, classes))) ||
+      fn.params.some((p) =>
+        isMarshalledDesc(describeAsType(p.type, classes)),
+      ) ||
       isMarshalledDesc(resultDesc);
     const wasmResultType =
       fn.result === "void"

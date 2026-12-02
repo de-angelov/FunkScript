@@ -20,10 +20,7 @@ export interface FileAstInfo {
   hasUserProcessBinding: boolean;
 }
 
-function collectBindingPatternNames(
-  target: unknown,
-  names: Set<string>,
-): void {
+function collectBindingPatternNames(target: unknown, names: Set<string>): void {
   if (!target || typeof target !== "object") return;
   const node = target as Record<string, unknown>;
   if (
@@ -69,7 +66,8 @@ function isUserProcessBindingNode(node: AstInspectNode): boolean {
   }
   if (
     (node.kind === "VariablePattern" || node.kind === "Parameter") &&
-    (astName(astChild(node, "name")) === "process" || astName(nId) === "process")
+    (astName(astChild(node, "name")) === "process" ||
+      astName(nId) === "process")
   ) {
     return true;
   }

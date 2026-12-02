@@ -73,8 +73,7 @@ const HIDDEN_INPUT_MEMBERS: Record<string, HiddenInputSpec> = {
       `\`crypto.randomUUID${suffix}\` is a hidden input. Randomness is an Effect service; use 'Random' or 'UUID' schemas to make code testable.`,
     explanation:
       "Randomness is an Effect service; reading crypto directly creates non-reproducible states in tests.",
-    suggestedAction:
-      "Use Effect's Random service or validated UUID schemas.",
+    suggestedAction: "Use Effect's Random service or validated UUID schemas.",
   },
   "crypto.getRandomValues": {
     message: (suffix) =>
@@ -367,7 +366,14 @@ export function checkNativeAndHiddenApiRules(options: {
       parent?.kind === "QualifiedTypeReferenceNode";
 
     const nodeName = astName(node);
-    if (!isProp && !isCallee && !isBinding && !isImport && !isType && nodeName) {
+    if (
+      !isProp &&
+      !isCallee &&
+      !isBinding &&
+      !isImport &&
+      !isType &&
+      nodeName
+    ) {
       if (nodeName === "fetch") {
         addAstDiag(
           node.span,

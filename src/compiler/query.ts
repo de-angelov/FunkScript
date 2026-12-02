@@ -16,10 +16,7 @@ import type {
 } from "../ast/types.js";
 import { compileString, CompilerError } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
-import {
-  createVirtualFunProgram,
-  loadTsCompilerOptions,
-} from "./ts-host.js";
+import { createVirtualFunProgram, loadTsCompilerOptions } from "./ts-host.js";
 
 export interface EffectChannelInfo {
   success: string;

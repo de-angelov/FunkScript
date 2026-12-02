@@ -12,10 +12,7 @@ import {
   createServerBoundary,
   type ServerBoundaryOptions,
 } from "./server-boundary.js";
-import {
-  assertServerBoundary,
-  resolvePluginCompileOptions,
-} from "./shared.js";
+import { assertServerBoundary, resolvePluginCompileOptions } from "./shared.js";
 
 export type { ServerBoundaryOptions } from "./server-boundary.js";
 

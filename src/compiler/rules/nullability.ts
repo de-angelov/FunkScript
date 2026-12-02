@@ -124,10 +124,7 @@ export function checkTypeScriptNullabilityAndAny(options: {
   const isEffectType = (type: ts.Type): boolean => {
     if (!type) return false;
     if (type.isUnion()) return type.types.some((t) => isEffectType(t));
-    if (
-      type.symbol?.name === "Effect" ||
-      type.aliasSymbol?.name === "Effect"
-    ) {
+    if (type.symbol?.name === "Effect" || type.aliasSymbol?.name === "Effect") {
       return true;
     }
     if (type.getProperties().some((p) => p.name.includes("effect/Effect"))) {
@@ -220,10 +217,7 @@ export function checkTypeScriptNullabilityAndAny(options: {
     ) {
       return;
     }
-    if (
-      ts.isClassDeclaration(node) &&
-      node.name?.text === "JsInteropError"
-    ) {
+    if (ts.isClassDeclaration(node) && node.name?.text === "JsInteropError") {
       return;
     }
 
@@ -335,13 +329,13 @@ export function checkTypeScriptNullabilityAndAny(options: {
         Boolean(enc && isFunctionLikeNode(enc) && enc.type) ||
         Boolean(
           enc &&
-            ts.isFunctionExpression(enc) &&
-            enc.asteriskToken &&
-            enc.parent &&
-            ts.isCallExpression(enc.parent) &&
-            enc.parent.parent &&
-            isFunctionLikeNode(enc.parent.parent) &&
-            enc.parent.parent.type,
+          ts.isFunctionExpression(enc) &&
+          enc.asteriskToken &&
+          enc.parent &&
+          ts.isCallExpression(enc.parent) &&
+          enc.parent.parent &&
+          isFunctionLikeNode(enc.parent.parent) &&
+          enc.parent.parent.type,
         );
       if (enc && !hasExplicitReturnType && !isNodeInTsEscape(node)) {
         reportUnhandledNullishReturn(node.expression);
