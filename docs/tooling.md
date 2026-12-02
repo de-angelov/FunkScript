@@ -36,6 +36,9 @@ TypeScript code for compatibility; LSP positions use zero-based lines and column
 
 Run `funkscript doctor` to check the Node version, package module mode, compiler dependencies,
 FunkScript config, source files, duplicate `.fun`/`.funx` stems, and generated type-view manifest.
+It also compares the running compiler with the project installation and reports an explicit
+workspace VS Code server setting. The VS Code status bar identifies the server actually running;
+`doctor` cannot inspect the editor process or user-level VS Code settings.
 `--json` returns the same checks in machine-readable form; required failures exit nonzero.
 
 ### Bun executable builds
