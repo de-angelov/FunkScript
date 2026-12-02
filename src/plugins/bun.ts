@@ -18,7 +18,7 @@ import {
   appendMainRunner,
   assertServerBoundary,
   createLazyTypeView,
-  resolveCompanionFunFile,
+  resolveCompanionFunFileSync,
   resolvePluginCompileOptions,
   shouldProcessFile,
 } from "./shared.js";
@@ -184,9 +184,8 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
           const target = path.isAbsolute(args.path)
             ? args.path
             : path.resolve(dir, args.path);
-          return resolveCompanionFunFile(target).then((companion) =>
-            companion ? { path: companion } : undefined,
-          );
+          const companion = resolveCompanionFunFileSync(target);
+          return companion ? { path: companion } : undefined;
         });
       }
 
@@ -286,7 +285,8 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
           await typeView.update(args.path);
         }
         const isEntry = options.entryFile
-          ? path.resolve(cwd, args.path) === path.resolve(cwd, options.entryFile)
+          ? path.resolve(cwd, args.path) ===
+            path.resolve(cwd, options.entryFile)
           : typeof process !== "undefined" &&
             Boolean(process.argv?.[1]) &&
             path.resolve(cwd, args.path) === path.resolve(cwd, process.argv[1]);
@@ -296,7 +296,8 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
           (options.runMain !== false &&
             typeof process !== "undefined" &&
             process.argv?.[1] &&
-            path.resolve(cwd, args.path) === path.resolve(cwd, process.argv[1]));
+            path.resolve(cwd, args.path) ===
+              path.resolve(cwd, process.argv[1]));
         if (shouldRunMain && isEntry) {
           contents = appendMainRunner(contents);
         }

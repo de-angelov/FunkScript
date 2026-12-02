@@ -1,3 +1,4 @@
+import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
 import {
   isEffectOnlyFile,
@@ -155,7 +156,10 @@ export function formatServerBoundaryError(
 export function assertServerBoundary(
   pluginName: string,
   pluginHelper: string,
-  violatesServerBoundary: (source: string, importer: string | undefined) => boolean,
+  violatesServerBoundary: (
+    source: string,
+    importer: string | undefined,
+  ) => boolean,
   source: string,
   importer: string | undefined,
 ): void {
@@ -163,6 +167,25 @@ export function assertServerBoundary(
     throw new Error(
       formatServerBoundaryError(pluginName, pluginHelper, source, importer),
     );
+  }
+}
+
+function getCompanionCandidates(target: string): string[] | undefined {
+  const stem = target.replace(/\.(?:[cm]?[jt]sx?)$/, "");
+  if (stem === target) {
+    return undefined;
+  }
+  return [".fun", ".funx"].map((extension) => stem + extension);
+}
+
+function fileExistsSync(filePath: string): boolean {
+  try {
+    return fsSync.statSync(filePath).isFile();
+  } catch (error) {
+    if (isFileNotFoundError(error)) {
+      return false;
+    }
+    throw error;
   }
 }
 
@@ -178,19 +201,26 @@ async function fileExistsAsync(filePath: string): Promise<boolean> {
   }
 }
 
+/** Synchronously resolve a JS/TS import target to a companion .fun or .funx source when no real JS/TS file exists. */
+export function resolveCompanionFunFileSync(
+  target: string,
+): string | undefined {
+  const candidates = getCompanionCandidates(target);
+  if (!candidates || fileExistsSync(target)) {
+    return undefined;
+  }
+  return candidates.find((candidate) => fileExistsSync(candidate));
+}
+
 /** Resolve a JS/TS import target to a companion .fun or .funx source when no real JS/TS file exists. */
 export async function resolveCompanionFunFile(
   target: string,
 ): Promise<string | undefined> {
-  if (await fileExistsAsync(target)) {
+  const candidates = getCompanionCandidates(target);
+  if (!candidates || (await fileExistsAsync(target))) {
     return undefined;
   }
-  const stem = target.replace(/\.(?:[cm]?[jt]sx?)$/, "");
-  if (stem === target) {
-    return undefined;
-  }
-  for (const extension of [".fun", ".funx"]) {
-    const candidate = stem + extension;
+  for (const candidate of candidates) {
     if (await fileExistsAsync(candidate)) {
       return candidate;
     }
