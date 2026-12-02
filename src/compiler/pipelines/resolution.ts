@@ -192,10 +192,7 @@ export class PipelineResolver {
       if (stage.args.length === 0) {
         return stage.callee;
       }
-      if (
-        ES_TOOLKIT_DATA_LAST_CALLS.has(name) &&
-        !this.hasPlaceholder(stage)
-      ) {
+      if (ES_TOOLKIT_DATA_LAST_CALLS.has(name) && !this.hasPlaceholder(stage)) {
         return {
           ...stage,
           args: [{ kind: "Placeholder", span: stage.span }, ...stage.args],
@@ -585,7 +582,10 @@ export class PipelineResolver {
           if (
             companion === "Struct" &&
             STRUCT_COMPANION_METHODS.has(prop.name) &&
-            !(stage.args.length === 1 && stage.args[0].kind === "ArrayExpression")
+            !(
+              stage.args.length === 1 &&
+              stage.args[0].kind === "ArrayExpression"
+            )
           ) {
             return {
               ...stage,

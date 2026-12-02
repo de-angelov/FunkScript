@@ -235,13 +235,13 @@ The Language Server Protocol (LSP) implementation supports developers when encou
 
 ## 5. Policy Summary Matrix
 
-| Domain                   | Policy                 | Compiler / Tooling Behavior                                                | Developer Action                                                        |
-| ------------------------ | ---------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **Effect Aliases**       | Strict Zero-Alias      | Immediate removal; synchronized with upstream Effect v4 public exports.    | Use canonical Effect v4 operation names.                                |
-| **Breaking Syntax**      | Static Rejection       | Parse/compile error citing canonical syntax; zero codemod rewrite risk.    | Update syntax manually using compiler diagnostic guidance.              |
-| **Pipeline Resolution**  | Type-Directed          | Resolved via receiver type inference using TypeScript compilation context. | Write idiomatic pipelines with typed inputs or local bindings.          |
-| **Pipeline Ambiguity**   | Zero Priority Fallback | `PipelineResolutionError` listing all candidate companions; no guessing.   | Explicitly qualify bare stages (e.g. `Array.map`) or annotate receiver. |
-| **Relational Operators** | Number-Only            | Statically reject non-numeric comparisons with actionable error.           | Use explicit Effect `Order` instances for string and domain types.      |
+| Domain                   | Policy                 | Compiler / Tooling Behavior                                                                                                                                                 | Developer Action                                                                      |
+| ------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Effect Aliases**       | Strict Zero-Alias      | Immediate removal; synchronized with upstream Effect v4 public exports.                                                                                                     | Use canonical Effect v4 operation names.                                              |
+| **Breaking Syntax**      | Static Rejection       | Parse/compile error citing canonical syntax; zero codemod rewrite risk.                                                                                                     | Update syntax manually using compiler diagnostic guidance.                            |
+| **Pipeline Resolution**  | Type-Directed          | Resolved via receiver type inference using TypeScript compilation context.                                                                                                  | Write idiomatic pipelines with typed inputs or local bindings.                        |
+| **Pipeline Ambiguity**   | Zero Priority Fallback | `PipelineResolutionError` listing all candidate companions; no guessing.                                                                                                    | Explicitly qualify bare stages (e.g. `Array.map`) or annotate receiver.               |
+| **Relational Operators** | Number-Only            | Statically reject non-numeric comparisons with actionable error.                                                                                                            | Use explicit Effect `Order` instances for string and domain types.                    |
 | **Explicit Returns**     | Explicit Invariant     | Parser rejects trailing bare expressions in `effect` blocks and multi-statement function blocks (except trailing `MatchExpression` / `EffectBlockExpression` in functions). | Terminate blocks with `=> returnValue` (or a trailing `match`/`effect` in functions). |
 
 ---

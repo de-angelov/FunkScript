@@ -8,7 +8,10 @@ import { compileString } from "../src/compiler.js";
 const root = resolve(import.meta.dirname, "..");
 const script = resolve(root, "scripts/benchmark-compile.mjs");
 const smallFixturePath = resolve(root, "tests/fixtures/benchmarks/small.fun");
-const pipelineFixturePath = resolve(root, "tests/fixtures/benchmarks/pipeline.fun");
+const pipelineFixturePath = resolve(
+  root,
+  "tests/fixtures/benchmarks/pipeline.fun",
+);
 
 describe("compilation benchmarks", () => {
   it("compiles the small-file benchmark fixture cleanly", () => {
@@ -30,7 +33,7 @@ describe("compilation benchmarks", () => {
     const stdout = execFileSync(
       process.execPath,
       [script, "--warmups", "0", "--iterations", "1", "--json"],
-      { encoding: "utf8", cwd: root }
+      { encoding: "utf8", cwd: root },
     );
 
     const report = JSON.parse(stdout);
@@ -42,11 +45,15 @@ describe("compilation benchmarks", () => {
     const smallResult = report.results.find((r: any) => r.id === "small-file");
     expect(smallResult).toBeDefined();
     expect(smallResult.stats.median).toBeGreaterThan(0);
-    expect(smallResult.contextConstruction).toContain("TypeScriptCompilationContext");
+    expect(smallResult.contextConstruction).toContain(
+      "TypeScriptCompilationContext",
+    );
 
     const pipelineResult = report.results.find((r: any) => r.id === "pipeline");
     expect(pipelineResult).toBeDefined();
     expect(pipelineResult.stats.median).toBeGreaterThan(0);
-    expect(pipelineResult.contextConstruction).toContain("TypeScriptCompilationContext");
+    expect(pipelineResult.contextConstruction).toContain(
+      "TypeScriptCompilationContext",
+    );
   });
 });

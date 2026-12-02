@@ -14,7 +14,9 @@ describe("REST server example", () => {
 
   beforeAll(async () => {
     const source = await fs.readFile(examplePath, "utf8");
-    const compiled = await Effect.runPromise(compileString(source, examplePath));
+    const compiled = await Effect.runPromise(
+      compileString(source, examplePath),
+    );
     expect(compiled.typescript).toContain("createServer");
     const check = await Effect.runPromise(typeCheckFiles([examplePath]));
     expect(check.success, JSON.stringify(check.diagnostics)).toBe(true);
@@ -25,20 +27,26 @@ describe("REST server example", () => {
       probe.once("error", reject);
       probe.listen(0, "127.0.0.1", () => {
         const address = probe.address();
-        if (!address || typeof address === "string") return reject(new Error("No ephemeral port"));
+        if (!address || typeof address === "string")
+          return reject(new Error("No ephemeral port"));
         const selected = address.port;
-        probe.close((error) => error ? reject(error) : resolve(selected));
+        probe.close((error) => (error ? reject(error) : resolve(selected)));
       });
     });
-    child = spawn(process.execPath, [path.resolve("dist/cli/index.js"), "run", examplePath], {
-      stdio: "ignore",
-      detached: true,
-      env: { ...process.env, PORT: String(port) },
-    });
+    child = spawn(
+      process.execPath,
+      [path.resolve("dist/cli/index.js"), "run", examplePath],
+      {
+        stdio: "ignore",
+        detached: true,
+        env: { ...process.env, PORT: String(port) },
+      },
+    );
 
     const deadline = Date.now() + 25_000;
     while (Date.now() < deadline) {
-      if (child.exitCode !== null) throw new Error(`REST server exited with code ${child.exitCode}`);
+      if (child.exitCode !== null)
+        throw new Error(`REST server exited with code ${child.exitCode}`);
       try {
         await fetch(`http://127.0.0.1:${port}/items`);
         return;
@@ -56,7 +64,9 @@ describe("REST server example", () => {
     await new Promise<void>((resolve, reject) => {
       const probe = createServer();
       probe.once("error", reject);
-      probe.listen(port, "127.0.0.1", () => probe.close((error) => error ? reject(error) : resolve()));
+      probe.listen(port, "127.0.0.1", () =>
+        probe.close((error) => (error ? reject(error) : resolve())),
+      );
     });
   });
 

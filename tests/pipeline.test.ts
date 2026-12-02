@@ -285,25 +285,35 @@ export firstUser = (maybeUser: Option<{ name: String, role: String }>) =>
       it("rejects pick and omit on unproven (any / unknown) and non-record receivers", async () => {
         await expect(
           compileOnly(`export f = (x) => x |> pick("a")`),
-        ).rejects.toThrow("pick requires a proven record or Struct receiver type");
+        ).rejects.toThrow(
+          "pick requires a proven record or Struct receiver type",
+        );
 
         await expect(
           compileOnly(`export f = (x: Unknown) => x |> omit("a")`),
-        ).rejects.toThrow("omit requires a proven record or Struct receiver type");
+        ).rejects.toThrow(
+          "omit requires a proven record or Struct receiver type",
+        );
 
         await expect(
           compileOnly(`export f = (n: Number) => n |> pick("a")`),
-        ).rejects.toThrow("pick requires a proven record or Struct receiver type");
+        ).rejects.toThrow(
+          "pick requires a proven record or Struct receiver type",
+        );
 
         await expect(
           compileOnly(`export f = (arr: Array<Number>) => arr |> omit("a")`),
-        ).rejects.toThrow("omit requires a proven record or Struct receiver type");
+        ).rejects.toThrow(
+          "omit requires a proven record or Struct receiver type",
+        );
 
         await expect(
           compileOnly(
             `import { Option } from "effect"\nexport f = (opt: Option<Number>) => opt |> pick("a")`,
           ),
-        ).rejects.toThrow("pick requires a proven record or Struct receiver type");
+        ).rejects.toThrow(
+          "pick requires a proven record or Struct receiver type",
+        );
       });
 
       it("allows explicit Struct.pick and Struct.omit qualification on unproven receivers", async () => {
@@ -483,9 +493,9 @@ export debouncedStream = (stream: Stream.Stream<Number>) =>
           compileOnly(`export f = (s: String) => s |> inRange(0, 10)`),
         ).rejects.toThrow("inRange requires a proven Number receiver type");
 
-        await expect(
-          compileOnly(`export f = (x) => x |> sum`),
-        ).rejects.toThrow("sum requires a proven Array receiver type");
+        await expect(compileOnly(`export f = (x) => x |> sum`)).rejects.toThrow(
+          "sum requires a proven Array receiver type",
+        );
 
         await expect(
           compileOnly(`export f = (x) => x |> debounce(100)`),

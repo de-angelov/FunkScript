@@ -95,7 +95,11 @@ export function checkDuplicateServiceTags(
       }
 
       if (!existingTag) {
-        seenTags.set(tag, { file: mod.funPath, name: serviceName, span: tagSpan });
+        seenTags.set(tag, {
+          file: mod.funPath,
+          name: serviceName,
+          span: tagSpan,
+        });
       }
       if (!seenModuleNames.has(serviceName)) {
         seenModuleNames.set(serviceName, nameSpan);
