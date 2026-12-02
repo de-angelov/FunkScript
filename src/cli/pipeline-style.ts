@@ -5,12 +5,17 @@ import * as path from "node:path";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { toErrorMessage } from "../errors.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { findFunFiles, readFile, writeFile } from "./io.js";
 
 export const pipelineStyleCommand = (args: string[]) =>
   Effect.gen(function* () {
-    const style = args[0];
-    const targets = args.slice(1);
+    const { positionals } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS["pipeline-style"],
+    );
+    const style = positionals[0];
+    const targets = positionals.slice(1);
     if ((style !== "bare" && style !== "qualified") || !targets.length) {
       process.exitCode = 1;
       return yield* Console.error(

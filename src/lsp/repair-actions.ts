@@ -11,6 +11,7 @@ import {
   attachRepairHints,
   type SuggestedEdit,
 } from "../compiler/diagnostics-json.js";
+import { lineLengthAt, toTextDocument } from "./text-document.js";
 
 function sameEdits(value: unknown, edits: SuggestedEdit[]): boolean {
   if (!Array.isArray(value) || value.length !== edits.length) return false;
@@ -41,7 +42,7 @@ export function findDiagnosticRepairActions(
   } catch {
     return [];
   }
-  const lines = doc.text.split(/\r?\n/);
+  const textDoc = toTextDocument(doc);
   const actions: CodeAction[] = [];
   for (const diagnostic of diagnostics) {
     const data: unknown = diagnostic.data;
@@ -98,6 +99,8 @@ export function findDiagnosticRepairActions(
         const endLine = edit.endLine - 1;
         const startChar = edit.startColumn - 1;
         const endChar = edit.endColumn - 1;
+        const startLineLen = lineLengthAt(textDoc, startLine);
+        const endLineLen = lineLengthAt(textDoc, endLine);
         if (
           resolve(edit.file) !== resolve(file) ||
           !Number.isInteger(startLine) ||
@@ -106,11 +109,12 @@ export function findDiagnosticRepairActions(
           !Number.isInteger(endChar) ||
           startLine < 0 ||
           endLine < startLine ||
-          endLine >= lines.length ||
+          startLineLen === undefined ||
+          endLineLen === undefined ||
           startChar < 0 ||
           endChar < 0 ||
-          startChar > lines[startLine].length ||
-          endChar > lines[endLine].length ||
+          startChar > startLineLen ||
+          endChar > endLineLen ||
           (startLine === endLine && endChar < startChar)
         ) {
           valid = false;
@@ -118,7 +122,10 @@ export function findDiagnosticRepairActions(
         }
         const original =
           startLine === endLine
-            ? lines[startLine].slice(startChar, endChar)
+            ? textDoc.getText({
+                start: { line: startLine, character: startChar },
+                end: { line: endLine, character: endChar },
+              })
             : "";
         if (
           !(original === "&&" && edit.replacement === "and") &&

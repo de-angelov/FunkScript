@@ -7,10 +7,16 @@ import {
   type FunScriptProjectConfig,
   isPathPolicyEnabled,
 } from "../compiler/project-config.js";
+import {
+  COMMAND_PARSE_OPTIONS,
+  parseCommandArgs,
+  splitPassthroughArgs,
+} from "./args.js";
 import { buildRunBundle, isBunAvailable } from "./build-bun.js";
 import { checkNoTsPaths } from "./io.js";
 import { checkCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
+import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
 
 let projectPolicy: FunScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
@@ -26,53 +32,43 @@ export const runCommand = (
 ) =>
   Effect.gen(function* () {
     projectPolicy = initialProjectPolicy;
-    const separator = args.indexOf("--");
-    const commandArgs = separator < 0 ? args : args.slice(0, separator);
-    const programArgs = separator < 0 ? [] : args.slice(separator + 1);
-    const isFast = commandArgs.includes("--fast");
-    const engineIndex = commandArgs.indexOf("--engine");
-    const engine =
-      engineIndex !== -1 ? commandArgs[engineIndex + 1] : undefined;
-    if (engineIndex !== -1 && engine !== "esbuild" && engine !== "bun") {
+    const { args: commandArgs, passthrough: programArgs } =
+      splitPassthroughArgs(args);
+    const { values, positionals } = parseCommandArgs(
+      commandArgs,
+      COMMAND_PARSE_OPTIONS.run,
+    );
+    const isFast = Boolean(values.fast);
+    const noCheck = Boolean(values["no-check"]);
+    const engine = values.engine;
+    if (engine !== undefined && engine !== "esbuild" && engine !== "bun") {
       process.exitCode = 1;
       return yield* Console.error(
-        `Unsupported run engine '${engine ?? ""}'; supported engines: esbuild, bun.`,
+        `Unsupported run engine '${engine}'; supported engines: esbuild, bun.`,
       );
     }
-    const filePath = commandArgs.find(
-      (arg, i) =>
-        arg !== "--no-check" &&
-        arg !== "--no-ts" &&
-        arg !== "--no-global-this" &&
-        arg !== "--bare-pipelines" &&
-        arg !== "--no-deep-destructure" &&
-        arg !== "--fast" &&
-        arg !== "--engine" &&
-        (engineIndex === -1 || i !== engineIndex + 1),
-    );
+    const filePath = positionals[0];
     if (!filePath) {
       process.exitCode = 1;
       return yield* Console.error(
         "Usage: funkscript run <file.fun|file.funx> [--no-check] [--no-ts]",
       );
     }
+    const policyFlags = policyFlagsFromValues(values);
 
     if (
-      (commandArgs.includes("--no-ts") ||
-        projectPolicy.noTs === true ||
-        projectPolicy.effectOnly?.length ||
-        Array.isArray(projectPolicy.noTs)) &&
+      hasNoTsPolicy(projectPolicy, policyFlags) &&
       !(yield* checkNoTsPathsProxy(
         [filePath],
-        !(commandArgs.includes("--no-ts") || projectPolicy.noTs === true),
+        !(policyFlags.noTs || projectPolicy.noTs === true),
       ))
     )
       return;
     if (
-      !commandArgs.includes("--no-check") &&
+      !noCheck &&
       !(yield* checkCliFiles(
         [filePath],
-        commandCheckOptions(projectPolicy, commandArgs),
+        commandCheckOptions(projectPolicy, policyFlags),
       ))
     )
       return;
@@ -91,11 +87,11 @@ export const runCommand = (
           const { funscriptBunPlugin } = await import("../plugins/bun.js");
           plugin(
             funscriptBunPlugin({
-              noTs: commandArgs.includes("--no-ts"),
-              noGlobalThis: commandArgs.includes("--no-global-this"),
-              barePipelines: commandArgs.includes("--bare-pipelines"),
+              noTs: policyFlags.noTs,
+              noGlobalThis: policyFlags.noGlobalThis,
+              barePipelines: policyFlags.barePipelines,
               noDeepDestructure:
-                commandArgs.includes("--no-deep-destructure") ||
+                policyFlags.noDeepDestructure ||
                 projectPolicy.noDeepDestructure === true,
               maxDestructureDepth: projectPolicy.maxDestructureDepth,
               allowEarlyReturns: isPathPolicyEnabled(
@@ -144,10 +140,10 @@ import { funscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
 import * as Effect from "effect/Effect";
 
 plugin(funscriptBunPlugin({
-  noTs: ${Boolean(commandArgs.includes("--no-ts"))},
-  noGlobalThis: ${Boolean(commandArgs.includes("--no-global-this"))},
-  barePipelines: ${Boolean(commandArgs.includes("--bare-pipelines"))},
-  noDeepDestructure: ${Boolean(commandArgs.includes("--no-deep-destructure") || projectPolicy.noDeepDestructure === true)},
+  noTs: ${policyFlags.noTs},
+  noGlobalThis: ${policyFlags.noGlobalThis},
+  barePipelines: ${policyFlags.barePipelines},
+  noDeepDestructure: ${Boolean(policyFlags.noDeepDestructure || projectPolicy.noDeepDestructure === true)},
   maxDestructureDepth: ${typeof projectPolicy.maxDestructureDepth === "number" ? projectPolicy.maxDestructureDepth : "undefined"},
   allowEarlyReturns: ${Boolean(isPathPolicyEnabled(projectPolicy.allowEarlyReturns, process.cwd(), filePath))},
 }));
@@ -184,11 +180,11 @@ if (mod && mod.main) {
     yield* Effect.tryPromise({
       try: () =>
         buildRunBundle(filePath, targetFile, {
-          noTs: commandArgs.includes("--no-ts"),
-          noGlobalThis: commandArgs.includes("--no-global-this"),
-          barePipelines: commandArgs.includes("--bare-pipelines"),
+          noTs: policyFlags.noTs,
+          noGlobalThis: policyFlags.noGlobalThis,
+          barePipelines: policyFlags.barePipelines,
           noDeepDestructure:
-            commandArgs.includes("--no-deep-destructure") ||
+            policyFlags.noDeepDestructure ||
             projectPolicy.noDeepDestructure === true,
           maxDestructureDepth: projectPolicy.maxDestructureDepth,
           allowEarlyReturns: isPathPolicyEnabled(

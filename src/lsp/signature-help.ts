@@ -14,6 +14,7 @@ import { resolveFunModule } from "../compiler/modules/resolution.js";
 import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
+import { createTextDocument, strictOffsetAt } from "./text-document.js";
 
 const marker = "__funkscript_signature_help_argument__";
 const opening = new Set([
@@ -28,17 +29,7 @@ const closing = new Map([
 ]);
 
 function cursorOffset(source: string, position: Position): number | undefined {
-  if (position.line < 0 || position.character < 0) return undefined;
-  const lines = source.split("\n");
-  if (
-    position.line >= lines.length ||
-    position.character > lines[position.line].length
-  )
-    return undefined;
-  return (
-    lines.slice(0, position.line).reduce((n, line) => n + line.length + 1, 0) +
-    position.character
-  );
+  return strictOffsetAt(createTextDocument(source), position) ?? undefined;
 }
 
 function activeArgument(

@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { DEFAULT_TYPE_VIEW_DIR } from "../compiler/type-view-paths.js";
+import { COMMAND_PARSE_OPTIONS, tryParseCommandArgs } from "./args.js";
 
 export interface CleanProjectOptions {
   cwd?: string;
@@ -83,31 +84,24 @@ export async function cleanProject(
 
 export const cleanCommand = (args: string[]) =>
   Effect.gen(function* () {
-    let outDir = "dist";
-    let dryRun = false;
-    let json = false;
-
-    for (let i = 0; i < args.length; i++) {
-      const arg = args[i];
-      if (arg === "--outDir") {
-        const value = args[i + 1];
-        if (!value || value.startsWith("-")) {
-          process.exitCode = 1;
-          return yield* Console.error("Option '--outDir' requires a value.");
-        }
-        outDir = value;
-        i++;
-      } else if (arg === "--dry-run") {
-        dryRun = true;
-      } else if (arg === "--json") {
-        json = true;
-      } else {
-        process.exitCode = 1;
-        return yield* Console.error(
-          `Unexpected argument '${arg}' for 'clean'. Run 'funkscript clean --help' for usage.`,
-        );
-      }
+    const parsed = tryParseCommandArgs(
+      "clean",
+      args,
+      COMMAND_PARSE_OPTIONS.clean,
+    );
+    if (!parsed.ok) {
+      process.exitCode = 1;
+      return yield* Console.error(parsed.error);
     }
+    if (parsed.positionals.length > 0) {
+      process.exitCode = 1;
+      return yield* Console.error(
+        `Unexpected argument '${parsed.positionals[0]}' for 'clean'. Run 'funkscript clean --help' for usage.`,
+      );
+    }
+    const outDir = parsed.values.outDir ?? "dist";
+    const dryRun = Boolean(parsed.values["dry-run"]);
+    const json = Boolean(parsed.values.json);
 
     const result = yield* Effect.tryPromise({
       try: () => cleanProject({ outDir, dryRun }),

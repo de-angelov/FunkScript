@@ -18,6 +18,7 @@ import {
   isModuleNotFoundError,
   toErrorMessage,
 } from "../errors.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { findFunFiles } from "./io.js";
 
 type DoctorCheck = {
@@ -153,6 +154,7 @@ export async function inspectCompilerVersions(
 
 export const doctorCommand = (args: string[]) =>
   Effect.gen(function* () {
+    const { values } = parseCommandArgs(args, COMMAND_PARSE_OPTIONS.doctor);
     const checks: DoctorCheck[] = [];
     const add = (
       name: string,
@@ -309,7 +311,7 @@ export const doctorCommand = (args: string[]) =>
 
     const healthy = checks.every((check) => check.status !== "fail");
     if (!healthy) process.exitCode = 1;
-    if (args.includes("--json")) {
+    if (values.json) {
       yield* Console.log(JSON.stringify({ healthy, checks }));
     } else {
       for (const check of checks)

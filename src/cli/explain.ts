@@ -6,6 +6,7 @@ import {
   getDocItem,
   type DocItem,
 } from "../lsp/docs.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 
 function levenshteinDistance(a: string, b: string): number {
   const m = a.length;
@@ -28,9 +29,12 @@ function levenshteinDistance(a: string, b: string): number {
 
 export const explainCommand = (args: string[]) =>
   Effect.gen(function* () {
-    const isJson = args.includes("--json");
-    const isList = args.includes("--list");
-    const positional = args.filter((arg) => !arg.startsWith("-"));
+    const { values, positionals: positional } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS.explain,
+    );
+    const isJson = Boolean(values.json);
+    const isList = Boolean(values.list);
 
     if (isList || positional.length === 0) {
       if (isJson) {

@@ -1,3 +1,9 @@
+import {
+  resolveCommandParseOptions,
+  splitPassthroughArgs,
+  tryParseCommandArgs,
+} from "./args.js";
+
 export type CliCommand = {
   name: string;
   aliases?: readonly string[];
@@ -6,103 +12,18 @@ export type CliCommand = {
   examples: readonly string[];
 };
 
-const commandOptions: Record<string, ReadonlySet<string>> = {
-  build: new Set([
-    "--target",
-    "--out",
-    "--outDir",
-    "--sourcemap",
-    "--no-check",
-    "--no-ts",
-    "--no-global-this",
-    "--bare-pipelines",
-    "--no-deep-destructure",
-    "--bin",
-    "--watch",
-    "--engine",
-    "--fast",
-  ]),
-  emit: new Set([
-    "--out",
-    "--sourcemap",
-    "--no-ts",
-    "--no-global-this",
-    "--bare-pipelines",
-    "--no-deep-destructure",
-    "--bin",
-  ]),
-  check: new Set([
-    "--idiomatic",
-    "--json",
-    "--sarif",
-    "--warnings-as-errors",
-    "--fix",
-    "--no-ts",
-    "--no-global-this",
-    "--bare-pipelines",
-    "--no-deep-destructure",
-  ]),
-  run: new Set([
-    "--no-check",
-    "--no-ts",
-    "--no-global-this",
-    "--bare-pipelines",
-    "--no-deep-destructure",
-    "--engine",
-    "--fast",
-  ]),
-  test: new Set([
-    "--watch",
-    "--run",
-    "--engine",
-    "--coverage",
-    "--ui",
-    "--reporter",
-    "--no-check",
-    "--fast",
-  ]),
-  fmt: new Set(["--check", "--diff", "--stdin", "--stdin-filepath"]),
-  doctor: new Set(["--json"]),
-  explain: new Set(["--list", "--json"]),
-  query: new Set(["--symbol", "--escapes", "--json"]),
-  doc: new Set(["--outDir", "--format", "--open", "--json"]),
-  clean: new Set(["--outDir", "--dry-run", "--json"]),
-  lsp: new Set(["--stdio"]),
-  init: new Set(["--template", "--force"]),
-};
-
-const valueOptions: Record<string, ReadonlySet<string>> = {
-  build: new Set(["--target", "--out", "--outDir", "--engine"]),
-  emit: new Set(["--out"]),
-  fmt: new Set(["--stdin-filepath"]),
-  test: new Set(["--engine", "--reporter"]),
-  init: new Set(["--template"]),
-  doc: new Set(["--outDir", "--format"]),
-  clean: new Set(["--outDir"]),
-  query: new Set(["--symbol"]),
-};
-
 export function validateCliArgs(
   command: string,
   args: string[],
 ): string | undefined {
   if (command === "tsc") return undefined;
-  const allowed = commandOptions[command] ?? new Set<string>();
-  const values = valueOptions[command] ?? new Set<string>();
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index];
-    if (command === "run" && arg === "--") return undefined;
-    if (!arg.startsWith("-") || arg === "-") continue;
-    if (!allowed.has(arg))
-      return `Unknown option '${arg}' for '${command}'. Run 'funkscript ${command} --help' for usage.`;
-    if (
-      values.has(arg) &&
-      (!args[index + 1] || args[index + 1].startsWith("-"))
-    )
-      return `Option '${arg}' requires a value.`;
-    if (values.has(arg)) index++;
-  }
-  return undefined;
+  const targetArgs = command === "run" ? splitPassthroughArgs(args).args : args;
+  const parsed = tryParseCommandArgs(
+    command,
+    targetArgs,
+    resolveCommandParseOptions(command),
+  );
+  return parsed.ok ? undefined : parsed.error;
 }
 
 /** Canonical public CLI contract: both help output and reference docs use this data. */

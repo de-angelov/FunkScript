@@ -1,6 +1,6 @@
 import type { CheckOptions } from "../compiler/check.js";
 import type { FunScriptProjectConfig } from "../compiler/project-config.js";
-import { cliPolicyFlags } from "./policy.js";
+import { cliPolicyFlags, type CliPolicyFlags } from "./policy.js";
 
 type PolicyFlags = Pick<
   CheckOptions,
@@ -41,10 +41,10 @@ export function checkOptionsFromPolicy(
   };
 }
 
-/** Resolve command flags from the argument list supplied by the caller. */
+/** Resolve command flags from the argument list or pre-parsed flags supplied by the caller. */
 export function commandCheckOptions(
   policy: FunScriptProjectConfig,
-  args: readonly string[],
+  input: readonly string[] | CliPolicyFlags,
 ) {
-  return checkOptionsFromPolicy(policy, cliPolicyFlags(args));
+  return checkOptionsFromPolicy(policy, cliPolicyFlags(input));
 }

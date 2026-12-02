@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
@@ -25,23 +26,71 @@ export interface CliFilePolicyOptions {
   policyRoot: string;
 }
 
-/** Extract CLI boolean policy flags from an argument array. */
-export function cliPolicyFlags(args: readonly string[]): CliPolicyFlags {
+export const CLI_POLICY_OPTIONS = {
+  "no-ts": { type: "boolean" },
+  "no-global-this": { type: "boolean" },
+  "bare-pipelines": { type: "boolean" },
+  "no-deep-destructure": { type: "boolean" },
+} as const;
+
+export type CliPolicyOptionValues = Partial<
+  Record<keyof typeof CLI_POLICY_OPTIONS, boolean>
+>;
+
+/** Convert parsed policy option values into normalized boolean flags. */
+export function policyFlagsFromValues(
+  values: CliPolicyOptionValues,
+): CliPolicyFlags {
   return {
-    noTs: args.includes("--no-ts"),
-    noGlobalThis: args.includes("--no-global-this"),
-    barePipelines: args.includes("--bare-pipelines"),
-    noDeepDestructure: args.includes("--no-deep-destructure"),
+    noTs: Boolean(values["no-ts"]),
+    noGlobalThis: Boolean(values["no-global-this"]),
+    barePipelines: Boolean(values["bare-pipelines"]),
+    noDeepDestructure: Boolean(values["no-deep-destructure"]),
   };
+}
+
+/** Extract CLI boolean policy flags from an argument array or pre-parsed flags. */
+export function cliPolicyFlags(
+  input: readonly string[] | CliPolicyFlags,
+): CliPolicyFlags {
+  if ("noTs" in input) {
+    return input;
+  }
+  const { values } = parseArgs({
+    args: [...input],
+    options: CLI_POLICY_OPTIONS,
+    strict: false,
+    allowPositionals: true,
+  });
+  return policyFlagsFromValues(values as CliPolicyOptionValues);
+}
+
+/** Append missing boolean policy flags from project config ahead of any `--` separator. */
+export function applyProjectPolicyFlags(
+  args: readonly string[],
+  policy: FunScriptProjectConfig,
+): string[] {
+  const separator = args.indexOf("--");
+  const head = separator < 0 ? [...args] : args.slice(0, separator);
+  const tail = separator < 0 ? [] : args.slice(separator);
+  const flags = cliPolicyFlags(head);
+  if (policy.noTs === true && !flags.noTs) head.push("--no-ts");
+  if (policy.noGlobalThis === true && !flags.noGlobalThis)
+    head.push("--no-global-this");
+  if (policy.barePipelines === true && !flags.barePipelines)
+    head.push("--bare-pipelines");
+  if (policy.noDeepDestructure === true && !flags.noDeepDestructure)
+    head.push("--no-deep-destructure");
+  return [...head, ...tail];
 }
 
 /** Whether noTs or effectOnly policies require scanning targets for raw escapes. */
 export function hasNoTsPolicy(
   policy: FunScriptProjectConfig,
-  args: readonly string[],
+  input: readonly string[] | CliPolicyFlags,
 ): boolean {
   return (
-    args.includes("--no-ts") ||
+    cliPolicyFlags(input).noTs ||
     policy.noTs === true ||
     Boolean(policy.effectOnly?.length) ||
     Array.isArray(policy.noTs)
@@ -51,11 +100,11 @@ export function hasNoTsPolicy(
 /** Resolve per-file compileString policy options from project config and CLI flags. */
 export function resolveCliPolicyOptions(
   policy: FunScriptProjectConfig,
-  args: readonly string[],
+  input: readonly string[] | CliPolicyFlags,
   cwd: string,
   filePath: string,
 ): CliFilePolicyOptions {
-  const flags = cliPolicyFlags(args);
+  const flags = cliPolicyFlags(input);
   return {
     noTs: flags.noTs || isPathPolicyEnabled(policy.noTs, cwd, filePath),
     noGlobalThis:

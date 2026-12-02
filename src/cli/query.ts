@@ -8,6 +8,7 @@ import {
 } from "../compiler/escape-audit.js";
 import { formatQueryReport, queryFiles } from "../compiler/query.js";
 import { toErrorMessage } from "../errors.js";
+import { COMMAND_PARSE_OPTIONS, tryParseCommandArgs } from "./args.js";
 import { findFunFiles } from "./io.js";
 
 const USAGE =
@@ -21,38 +22,21 @@ interface ParsedQueryArgs {
 }
 
 function parseQueryArgs(args: string[]): ParsedQueryArgs | string {
-  const files: string[] = [];
-  let symbol: string | undefined;
-  let escapes = false;
-  let json = false;
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--json") {
-      json = true;
-    } else if (arg === "--escapes") {
-      escapes = true;
-    } else if (arg === "--symbol") {
-      const value = args[i + 1];
-      if (!value || value.startsWith("-")) {
-        return "Option '--symbol' requires a value.";
-      }
-      symbol = value;
-      i++;
-    } else if (arg.startsWith("--symbol=")) {
-      const value = arg.slice("--symbol=".length);
-      if (!value) {
-        return "Option '--symbol' requires a value.";
-      }
-      symbol = value;
-    } else if (arg.startsWith("-")) {
-      return `Unknown option '${arg}' for 'query'. ${USAGE}`;
-    } else {
-      files.push(arg);
-    }
+  const parsed = tryParseCommandArgs(
+    "query",
+    args,
+    COMMAND_PARSE_OPTIONS.query,
+    USAGE,
+  );
+  if (!parsed.ok) {
+    return parsed.error;
   }
-
-  return { files, symbol, escapes, json };
+  return {
+    files: parsed.positionals,
+    symbol: parsed.values.symbol,
+    escapes: Boolean(parsed.values.escapes),
+    json: Boolean(parsed.values.json),
+  };
 }
 
 function filterEscapeReportBySymbol(

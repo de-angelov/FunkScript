@@ -1,6 +1,7 @@
 import { diffChars } from "diff";
 import type { Range, TextEdit } from "vscode-languageserver/node";
 import { extractComments } from "../formatter/comments.js";
+import { createTextDocument, strictOffsetAt } from "./text-document.js";
 import { validateSyntax } from "./validation.js";
 
 /** Limit full-document formatter changes to the selection, rejecting semantic changes. */
@@ -10,24 +11,10 @@ export function formatSelection(
   uri: string,
   range: Range,
 ): TextEdit[] | null {
-  const lines = source.split("\n");
-  const offset = (position: Range["start"]): number | null => {
-    if (
-      !Number.isInteger(position.line) ||
-      !Number.isInteger(position.character) ||
-      position.line < 0 ||
-      position.line >= lines.length ||
-      position.character < 0 ||
-      position.character > lines[position.line].length
-    )
-      return null;
-    let result = position.character;
-    for (let i = 0; i < position.line; i++) result += lines[i].length + 1;
-    return result;
-  };
   if (!range?.start || !range?.end) return null;
-  const start = offset(range.start);
-  const end = offset(range.end);
+  const doc = createTextDocument(source, uri);
+  const start = strictOffsetAt(doc, range.start);
+  const end = strictOffsetAt(doc, range.end);
   if (start === null || end === null || start > end) return null;
   if (start === end) return [];
 

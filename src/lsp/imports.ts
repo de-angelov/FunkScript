@@ -15,6 +15,11 @@ import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
 import { extractComments } from "../formatter/comments.js";
+import {
+  createTextDocument,
+  lineLengthAt,
+  lineTextAt,
+} from "./text-document.js";
 
 function hasImportComments(source: string, decl: ImportDeclaration): boolean {
   const lineEnd = source.indexOf("\n", decl.span.end.offset);
@@ -252,7 +257,7 @@ function autoImportActions(
   } else {
     // Insert new import line at top
     let insertLine = 0;
-    const lines = source.split("\n");
+    const doc = createTextDocument(source, uri);
 
     // If other imports exist, insert after the last import
     let lastImportLine = -1;
@@ -281,7 +286,8 @@ function autoImportActions(
                 end: { line: insertLine, character: 0 },
               },
               newText:
-                lastImportLine === -1 && lines[0]?.startsWith("//")
+                lastImportLine === -1 &&
+                (lineTextAt(doc, 0) ?? "").startsWith("//")
                   ? "\n" + newText
                   : newText,
             },
@@ -338,7 +344,7 @@ function removeUnusedImportActions(
     }
   }
 
-  const lines = source.split("\n");
+  const doc = createTextDocument(source, uri);
   const actions: CodeAction[] = [];
   const organizeEdits: TextEdit[] = [];
 
@@ -366,13 +372,15 @@ function removeUnusedImportActions(
 
     if (usedSpecs.length === 0) {
       // Entire import declaration is unused: delete the whole line
-      const lineEndChar = lines[declEndLine]?.length || 0;
+      const hasNextLine = declEndLine + 1 < doc.lineCount;
       const deleteRange = {
         start: { line: declStartLine, character: 0 },
-        end: {
-          line: declEndLine + 1 < lines.length ? declEndLine + 1 : declEndLine,
-          character: declEndLine + 1 < lines.length ? 0 : lineEndChar,
-        },
+        end: hasNextLine
+          ? { line: declEndLine + 1, character: 0 }
+          : {
+              line: declEndLine,
+              character: lineLengthAt(doc, declEndLine) ?? 0,
+            },
       };
 
       organizeEdits.push({ range: deleteRange, newText: "" });

@@ -5,32 +5,27 @@ import * as path from "node:path";
 import { compileString } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
 import type { FunScriptProjectConfig } from "../compiler/project-config.js";
+import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { checkNoTsPaths, readFile, writeFile } from "./io.js";
-import { hasNoTsPolicy, resolveCliPolicyOptions } from "./policy.js";
+import {
+  hasNoTsPolicy,
+  policyFlagsFromValues,
+  resolveCliPolicyOptions,
+} from "./policy.js";
 
 export const emitCommand = (
   args: string[],
   projectPolicy: FunScriptProjectConfig = {},
 ) =>
   Effect.gen(function* () {
-    const isSourcemap = args.includes("--sourcemap");
-    const isBin = args.includes("--bin");
-    const outIndex = args.indexOf("--out");
-    const outPath = outIndex !== -1 ? args[outIndex + 1] : undefined;
-    const fileArgs = args.filter((a, idx) => {
-      if (
-        a === "--sourcemap" ||
-        a === "--no-ts" ||
-        a === "--no-global-this" ||
-        a === "--bare-pipelines" ||
-        a === "--no-deep-destructure" ||
-        a === "--bin"
-      )
-        return false;
-      if (a === "--out" || (outIndex !== -1 && idx === outIndex + 1))
-        return false;
-      return true;
-    });
+    const { values, positionals: fileArgs } = parseCommandArgs(
+      args,
+      COMMAND_PARSE_OPTIONS.emit,
+    );
+    const isSourcemap = Boolean(values.sourcemap);
+    const isBin = Boolean(values.bin);
+    const outPath = values.out;
+    const policyFlags = policyFlagsFromValues(values);
 
     const filePath = fileArgs[0];
     if (!filePath) {
@@ -47,10 +42,10 @@ export const emitCommand = (
     }
 
     if (
-      hasNoTsPolicy(projectPolicy, args) &&
+      hasNoTsPolicy(projectPolicy, policyFlags) &&
       !(yield* checkNoTsPaths(
         [filePath],
-        !(args.includes("--no-ts") || projectPolicy.noTs === true),
+        !(policyFlags.noTs || projectPolicy.noTs === true),
         undefined,
         false,
         projectPolicy,
@@ -60,7 +55,12 @@ export const emitCommand = (
     const source = yield* readFile(filePath);
     const result = yield* compileString(source, filePath, {
       sourcemap: isSourcemap,
-      ...resolveCliPolicyOptions(projectPolicy, args, process.cwd(), filePath),
+      ...resolveCliPolicyOptions(
+        projectPolicy,
+        policyFlags,
+        process.cwd(),
+        filePath,
+      ),
       outputFile: outPath ? path.basename(outPath) : undefined,
     });
 

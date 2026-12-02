@@ -8,6 +8,7 @@ import { walkAst } from "../ast/walk.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { isExpectedSyntaxError } from "../errors.js";
+import { createTextDocument } from "./text-document.js";
 
 const THUNK_CONSTRUCTORS = new Set([
   "sync",
@@ -36,12 +37,9 @@ export function findThunkPipelineCodeActions(
     if (!isExpectedSyntaxError(error)) throw error;
     return [];
   }
-  const lines = source.split("\n");
-  const offset = (position: Range["start"]) =>
-    lines.slice(0, position.line).reduce((n, line) => n + line.length + 1, 0) +
-    position.character;
-  const start = offset(range.start);
-  const end = offset(range.end);
+  const doc = createTextDocument(source, uri);
+  const start = doc.offsetAt(range.start);
+  const end = doc.offsetAt(range.end);
   const candidates: CallExpression[] = [];
   walkAst(program, (node) => {
     if (node.kind !== "CallExpression") return;
