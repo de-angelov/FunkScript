@@ -15,10 +15,16 @@ export const STRING_COMPANION_METHODS = new Set([
   "lines",
 ]);
 
-type CompanionModule =
-  PipelineCompanionModule | "Number" | "Duration" | "Struct" | "DateTime";
+export type CompanionModule =
+  | PipelineCompanionModule
+  | "Number"
+  | "Duration"
+  | "Struct"
+  | "DateTime"
+  | "Boolean"
+  | "Function";
 
-const NUMBER_COMPANION_METHODS = new Set([
+export const NUMBER_COMPANION_METHODS = new Set([
   "isGreaterThan",
   "isGreaterThanOrEqualTo",
   "isLessThan",
@@ -51,6 +57,8 @@ export const DURATION_COMPANION_METHODS = new Set([
   "hours",
   "days",
 ]);
+
+export const STRUCT_COMPANION_METHODS = new Set(["pick", "omit"]);
 
 export const ES_TOOLKIT_STRING_METHODS = new Set([
   "slug",
@@ -118,7 +126,9 @@ export class PipelineResolutionError extends Error {
 
 interface PipelineResolutionContext {
   bindings: ReadonlyMap<string, BindingDeclaration>;
-  pipelineCompanions?: ReadonlyMap<number, PipelineCompanionModule>;
+  pipelineCompanions?: ReadonlyMap<number, PipelineCompanionModule> & {
+    readonly stageInputCompanions?: ReadonlyMap<number, string>;
+  };
   allowAmbiguousPipeline?: boolean;
   isUserBinding(name: string): boolean;
   effectImports: Set<string>;
@@ -126,9 +136,74 @@ interface PipelineResolutionContext {
   requireDecodeUnknown(): void;
 }
 
+function isEsToolkitCompanionMatch(
+  name: string,
+  stageCompanion?: CompanionModule,
+): boolean {
+  if (ES_TOOLKIT_STRING_METHODS.has(name)) {
+    return stageCompanion === "String";
+  }
+  if (ES_TOOLKIT_MATH_DATA_LAST.has(name)) {
+    return stageCompanion === "Number";
+  }
+  if (ES_TOOLKIT_MATH_COLLECTION.has(name)) {
+    return stageCompanion === "Array";
+  }
+  if (ES_TOOLKIT_TIMING_DATA_LAST.has(name)) {
+    return stageCompanion === "Function";
+  }
+  return false;
+}
+
+function isKnownCompanionModule(name: string): name is CompanionModule {
+  return (
+    name in PIPELINE_COMPANION_CATALOG ||
+    name === "Number" ||
+    name === "Duration" ||
+    name === "Struct" ||
+    name === "DateTime" ||
+    name === "Boolean"
+  );
+}
+
 /** Resolves pipeline stages and records the imports required by their lowering. */
 export class PipelineResolver {
   constructor(private readonly context: PipelineResolutionContext) {}
+
+  private getStageCompanion(
+    stage: Expression,
+    preferredCompanion?: CompanionModule,
+  ): CompanionModule | undefined {
+    const stageCompanion =
+      this.context.pipelineCompanions?.stageInputCompanions?.get(
+        stage.span.start.offset,
+      );
+    if (stageCompanion !== undefined) {
+      return stageCompanion === "Unknown"
+        ? undefined
+        : (stageCompanion as CompanionModule);
+    }
+    return preferredCompanion;
+  }
+
+  private applyEsToolkitStage(stage: Expression, name: string): Expression {
+    this.context.esToolkitImports.add(name);
+    if (stage.kind === "CallExpression") {
+      if (stage.args.length === 0) {
+        return stage.callee;
+      }
+      if (
+        ES_TOOLKIT_DATA_LAST_CALLS.has(name) &&
+        !this.hasPlaceholder(stage)
+      ) {
+        return {
+          ...stage,
+          args: [{ kind: "Placeholder", span: stage.span }, ...stage.args],
+        };
+      }
+    }
+    return stage;
+  }
 
   public inferPipelineCompanion(
     source: Expression,
@@ -138,8 +213,12 @@ export class PipelineResolver {
     );
     if (inferred) return inferred;
     if (source.kind === "ArrayExpression") return "Array";
-    if (source.kind === "StringLiteral") return "String";
+    if (source.kind === "StringLiteral" || source.kind === "TemplateLiteral")
+      return "String";
+    if (source.kind === "NumberLiteral") return "Number";
+    if (source.kind === "BooleanLiteral") return "Boolean";
     if (source.kind === "RecordExpression") return "Record";
+    if (source.kind === "FunctionExpression") return "Function";
     if (
       source.kind === "EffectBlockExpression" ||
       source.kind === "JsExpression"
@@ -150,10 +229,12 @@ export class PipelineResolver {
       if (binding?.typeAnnotation) {
         if (binding.typeAnnotation.kind === "EffectTypeNode") return "Effect";
         if (binding.typeAnnotation.kind === "ArrayTypeNode") return "Array";
+        if (binding.typeAnnotation.kind === "RecordTypeNode") return "Record";
+        if (binding.typeAnnotation.kind === "FunctionTypeNode")
+          return "Function";
         if (binding.typeAnnotation.kind === "TypeReferenceNode") {
           const module = binding.typeAnnotation.name.name;
-          if (module in PIPELINE_COMPANION_CATALOG)
-            return module as CompanionModule;
+          if (isKnownCompanionModule(module)) return module;
         }
       }
       // Local bindings preserve enough AST to prove ordinary initializers even
@@ -167,8 +248,7 @@ export class PipelineResolver {
       member.object.kind === "UpperIdentifier"
     ) {
       const module = member.object.name;
-      if (module in PIPELINE_COMPANION_CATALOG)
-        return module as CompanionModule;
+      if (isKnownCompanionModule(module)) return module;
     }
     return undefined;
   }
@@ -402,6 +482,8 @@ export class PipelineResolver {
       }
     }
 
+    const stageCompanion = this.getStageCompanion(stage, preferredCompanion);
+
     // 1. Bare CallExpression: reduce(acc, f), map(f), lessThanOrEqualTo(0), orDie()
     if (stage.kind === "CallExpression" && stage.callee.kind === "Identifier") {
       const name = stage.callee.name;
@@ -414,28 +496,10 @@ export class PipelineResolver {
         return stage;
       }
       if (!this.context.isUserBinding(name)) {
-        if (
-          (!preferredCompanion ||
-            (preferredCompanion === "String" &&
-              ES_TOOLKIT_STRING_METHODS.has(name))) &&
-          ES_TOOLKIT_METHODS.has(name)
-        ) {
-          this.context.esToolkitImports.add(name);
-          if (stage.args.length === 0) {
-            return stage.callee;
-          }
-          if (
-            ES_TOOLKIT_DATA_LAST_CALLS.has(name) &&
-            !this.hasPlaceholder(stage)
-          ) {
-            return {
-              ...stage,
-              args: [{ kind: "Placeholder", span: stage.span }, ...stage.args],
-            };
-          }
-          return stage;
+        if (isEsToolkitCompanionMatch(name, stageCompanion)) {
+          return this.applyEsToolkitStage(stage, name);
         }
-        const companion = this.getCompanionModule(name, preferredCompanion);
+        const companion = this.getCompanionModule(name, stageCompanion);
         if (companion) {
           this.context.effectImports.add(companion);
           if (companion === "Schema" && name === "decode") {
@@ -444,7 +508,7 @@ export class PipelineResolver {
           return {
             ...stage,
             args:
-              companion === "Struct" && (name === "pick" || name === "omit")
+              companion === "Struct" && STRUCT_COMPANION_METHODS.has(name)
                 ? [
                     {
                       kind: "ArrayExpression",
@@ -469,21 +533,13 @@ export class PipelineResolver {
           };
         }
       }
-      if (!this.context.bindings.has(name) && ES_TOOLKIT_METHODS.has(name)) {
-        this.context.esToolkitImports.add(name);
-        if (stage.args.length === 0) {
-          return stage.callee;
-        }
-        if (
-          ES_TOOLKIT_DATA_LAST_CALLS.has(name) &&
-          !this.hasPlaceholder(stage)
-        ) {
-          return {
-            ...stage,
-            args: [{ kind: "Placeholder", span: stage.span }, ...stage.args],
-          };
-        }
-        return stage;
+      // Explicitly imported es-toolkit bindings still receive data-last placeholder lowering.
+      if (
+        this.context.isUserBinding(name) &&
+        !this.context.bindings.has(name) &&
+        ES_TOOLKIT_METHODS.has(name)
+      ) {
+        return this.applyEsToolkitStage(stage, name);
       }
     }
 
@@ -528,7 +584,8 @@ export class PipelineResolver {
           }
           if (
             companion === "Struct" &&
-            (prop.name === "pick" || prop.name === "omit")
+            STRUCT_COMPANION_METHODS.has(prop.name) &&
+            !(stage.args.length === 1 && stage.args[0].kind === "ArrayExpression")
           ) {
             return {
               ...stage,
@@ -555,16 +612,10 @@ export class PipelineResolver {
     if (stage.kind === "Identifier") {
       const name = stage.name;
       if (!this.context.isUserBinding(name)) {
-        if (
-          (!preferredCompanion ||
-            (preferredCompanion === "String" &&
-              ES_TOOLKIT_STRING_METHODS.has(name))) &&
-          ES_TOOLKIT_METHODS.has(name)
-        ) {
-          this.context.esToolkitImports.add(name);
-          return stage;
+        if (isEsToolkitCompanionMatch(name, stageCompanion)) {
+          return this.applyEsToolkitStage(stage, name);
         }
-        const companion = this.getCompanionModule(name, preferredCompanion);
+        const companion = this.getCompanionModule(name, stageCompanion);
         if (companion) {
           this.context.effectImports.add(companion);
           return {
@@ -582,9 +633,12 @@ export class PipelineResolver {
           };
         }
       }
-      if (!this.context.bindings.has(name) && ES_TOOLKIT_METHODS.has(name)) {
-        this.context.esToolkitImports.add(name);
-        return stage;
+      if (
+        this.context.isUserBinding(name) &&
+        !this.context.bindings.has(name) &&
+        ES_TOOLKIT_METHODS.has(name)
+      ) {
+        return this.applyEsToolkitStage(stage, name);
       }
     }
 
@@ -617,14 +671,26 @@ export class PipelineResolver {
     name: string,
     preferredCompanion?: CompanionModule,
   ): CompanionModule | undefined {
-    if (name === "pick" || name === "omit") return "Struct";
+    if (STRUCT_COMPANION_METHODS.has(name)) {
+      return preferredCompanion === "Struct" || preferredCompanion === "Record"
+        ? "Struct"
+        : undefined;
+    }
+    if (DURATION_COMPANION_METHODS.has(name)) {
+      return preferredCompanion === "Number" ? "Duration" : undefined;
+    }
     if (
       preferredCompanion &&
       this.isCompanionOperation(preferredCompanion, name)
-    )
+    ) {
       return preferredCompanion;
-    if (!preferredCompanion && NUMBER_COMPANION_METHODS.has(name))
-      return "Number";
+    }
+    if (NUMBER_COMPANION_METHODS.has(name) || name in COMPARISON_METHOD_MAP) {
+      return undefined;
+    }
+    if (ES_TOOLKIT_METHODS.has(name)) {
+      return undefined;
+    }
     const candidates = pipelineCompanionCandidates(name).filter(
       (module) =>
         module !== "Schema" ||
@@ -634,14 +700,13 @@ export class PipelineResolver {
     if (
       preferredCompanion &&
       (candidates as readonly string[]).includes(preferredCompanion)
-    )
+    ) {
       return preferredCompanion;
+    }
     if (candidates.length === 1) return candidates[0];
     // The caller turns an ambiguous core companion into a source diagnostic.
     // Keeping the sentinel local avoids silently reintroducing priority order.
     if (candidates.length > 1) return undefined;
-    if (NUMBER_COMPANION_METHODS.has(name)) return "Number";
-    if (DURATION_COMPANION_METHODS.has(name)) return "Duration";
     return undefined;
   }
 
@@ -651,8 +716,11 @@ export class PipelineResolver {
   ): boolean {
     if (module === "Number") return NUMBER_COMPANION_METHODS.has(operation);
     if (module === "Duration") return DURATION_COMPANION_METHODS.has(operation);
-    if (module === "Struct")
-      return operation === "pick" || operation === "omit";
+    if (module === "Struct") return STRUCT_COMPANION_METHODS.has(operation);
+    if (module === "Boolean" || module === "Function") return false;
+    if (module === "DateTime" && operation in COMPARISON_METHOD_MAP) {
+      return true;
+    }
     return PIPELINE_COMPANION_CATALOG[module]?.includes(operation) ?? false;
   }
 
@@ -660,8 +728,9 @@ export class PipelineResolver {
     stage: Expression,
     preferredCompanion?: CompanionModule,
   ): void {
+    if (this.context.allowAmbiguousPipeline) return;
     const name = bareStageName(stage);
-    if (!name || preferredCompanion) return;
+    if (!name) return;
     if (
       name === "js" ||
       name === "runPromise" ||
@@ -677,8 +746,84 @@ export class PipelineResolver {
     )
       return;
     if (this.context.isUserBinding(name)) return;
+
+    const stageCompanion = this.getStageCompanion(stage, preferredCompanion);
+
+    if (STRUCT_COMPANION_METHODS.has(name)) {
+      if (stageCompanion !== "Struct" && stageCompanion !== "Record") {
+        throw new PipelineResolutionError(
+          `${name} requires a proven record or Struct receiver type; write Struct.${name}(...) explicitly or type the receiver.`,
+          stage.span,
+        );
+      }
+      return;
+    }
+
+    if (DURATION_COMPANION_METHODS.has(name)) {
+      if (stageCompanion !== "Number") {
+        throw new PipelineResolutionError(
+          `${name} requires a proven Number receiver type; write Duration.${name}(...) explicitly or type the receiver.`,
+          stage.span,
+        );
+      }
+      return;
+    }
+
+    if (NUMBER_COMPANION_METHODS.has(name) || name in COMPARISON_METHOD_MAP) {
+      if (
+        stageCompanion === "Number" ||
+        (stageCompanion === "DateTime" && name in COMPARISON_METHOD_MAP)
+      ) {
+        return;
+      }
+      if (name in COMPARISON_METHOD_MAP) {
+        const numMethod = companionOperationName(name, "Number");
+        const dtMethod = companionOperationName(name, "DateTime");
+        throw new PipelineResolutionError(
+          `${name} is ambiguous for this pipeline; write Number.${numMethod}(...) or DateTime.${dtMethod}(...)`,
+          stage.span,
+        );
+      }
+      throw new PipelineResolutionError(
+        `${name} requires a proven Number receiver type; write Number.${name}(...) explicitly or type the receiver.`,
+        stage.span,
+      );
+    }
+
+    if (ES_TOOLKIT_METHODS.has(name)) {
+      if (isEsToolkitCompanionMatch(name, stageCompanion)) return;
+      if (name === "clamp" && stageCompanion === "DateTime") return;
+      if (
+        (name === "debounce" || name === "throttle") &&
+        stageCompanion === "Stream"
+      )
+        return;
+      if (name === "clamp") {
+        throw new PipelineResolutionError(
+          `${name} is ambiguous for this pipeline; write Math.clamp(...) or DateTime.clamp(...)`,
+          stage.span,
+        );
+      }
+      if (name === "debounce" || name === "throttle") {
+        throw new PipelineResolutionError(
+          `${name} is ambiguous for this pipeline; write Stream.${name}(...) or type the receiver as a function`,
+          stage.span,
+        );
+      }
+      const expected = ES_TOOLKIT_STRING_METHODS.has(name)
+        ? "String"
+        : ES_TOOLKIT_MATH_COLLECTION.has(name)
+          ? "Array"
+          : "Number";
+      throw new PipelineResolutionError(
+        `${name} requires a proven ${expected} receiver type; type the receiver or qualify explicitly.`,
+        stage.span,
+      );
+    }
+
+    if (stageCompanion) return;
     const candidates = pipelineCompanionCandidates(name);
-    if (candidates.length > 1 && !this.context.allowAmbiguousPipeline) {
+    if (candidates.length > 1) {
       throw new PipelineResolutionError(
         `${name} is ambiguous for this pipeline; write ${candidates.map((module) => `${module}.${name}(...)`).join(" or ")}`,
         stage.span,

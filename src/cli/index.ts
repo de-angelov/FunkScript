@@ -11,6 +11,7 @@ import { startLspServer } from "../lsp/index.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
 import { buildCommand } from "./build.js";
 import { checkCommand } from "./check.js";
+import { cleanCommand } from "./clean.js";
 import { renderCliHelp, validateCliArgs } from "./commands.js";
 import { docCommand } from "./doc.js";
 import { doctorCommand } from "./doctor.js";
@@ -209,6 +210,8 @@ const program = Effect.gen(function* () {
       return yield* queryCommand(commandArgs);
     case "doc":
       return yield* docCommand(commandArgs);
+    case "clean":
+      return yield* cleanCommand(commandArgs);
     case "version":
     case "-v":
     case "--version":

@@ -4,6 +4,9 @@ For a raw JavaScript value where `null` and `undefined` must be handled
 separately, use `JSNullish<T>` and its `Success`, `Failure(Null)`, and
 `Failure(Undefined)` match patterns; see [Matching JavaScript nullish values](syntax.md#matching-javascript-nullish-values).
 `JSNullish<T>` emits `T | null | undefined`, not a tagged Effect `Result`.
+Similarly, `js` (`jsInterop` in `funkscript/js`) wraps known nullish return types in
+`Option<T>`, but preserves raw `unknown` when the foreign TypeScript return type is `any`
+or `unknown`.
 
 Use `?` when omission matters, a default when the callee should always receive
 one concrete value, and `Option<T>` when absence is itself a value in the domain.
@@ -42,7 +45,10 @@ is intentional, or use a presence-preserving record boundary.
 
 Optional arguments and defaults recognize `undefined`, not `null`. They do not
 validate values from JavaScript. Use an Effect Schema decoder at untrusted
-boundaries. Default expressions run when the function is called, which can be
+boundaries (for `funkscript/zod`, direct `schema(input)` calls require synchronous Zod
+schemas; use `Schema.decodeUnknown` for async Zod schemas, and see
+[Checked foreign callbacks](callback-boundaries.md#generated-checked-decoder-for-simple-contracts)
+for shipped `NameDecodeChecked` support on simple sync/Effect callback contracts). Default expressions run when the function is called, which can be
 before a returned Effect is executed. Optional schema fields become Options
 when decoded; `SchemaInput<...>` alone does not perform that decoding.
 

@@ -8,7 +8,9 @@ import { z } from "zod";
 /**
  * Callable Effect schema wrapping a Zod validator.
  * Can be decoded with Schema.decodeUnknown, Schema.decodeUnknownSync, etc.,
- * or called directly as a constructor `schema(input)`.
+ * or called directly as a constructor `schema(input)`. Direct `schema(input)` calls
+ * run synchronously and require synchronous Zod schemas; use `Schema.decodeUnknown`
+ * (or `Schema.decodeUnknownEffect` / `Schema.decodeUnknownPromise`) for async Zod schemas.
  */
 export interface ZodEffectSchema<Output, Input = unknown> extends Schema.Codec<
   Output,
@@ -55,6 +57,9 @@ function convertZodErrorToIssue(
 /**
  * Wraps an external Zod schema into an Effect Schema for use in
  * FunkScript pipelines, schema decoding, and pattern matching.
+ *
+ * Calling the returned `schema(input)` constructor directly requires a synchronous Zod
+ * schema; use `Schema.decodeUnknown` for asynchronous Zod schemas.
  *
  * @param zodSchema Any Zod schema (z.ZodTypeAny)
  * @returns An Effect Schema with type inference, callable constructor, and error preservation

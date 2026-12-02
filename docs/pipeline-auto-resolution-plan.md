@@ -20,11 +20,15 @@ If more than one supported companion module exposes a pipeline operation with th
 
 There is no priority fallback for ambiguous names. This prevents a future API addition from silently changing program meaning.
 
+> **Status: Shipped.** All five tickets below are implemented in `0.2.7`
+> (`src/compiler/pipelines/catalog.ts`, `src/compiler/pipelines/companions.ts`,
+> `src/compiler/pipelines/resolution.ts`, LSP completions/hover, and pipeline tests).
+
 ## Current state
 
-- `Effect.*`, `effect { ... }`, and `js` pipeline sources establish an Effect context.
-- Within that context, the emitter auto-resolves the currently catalogued Effect operations, including collisions such as `map`, `flatMap`, `zip`, and `flatten`.
-- Existing non-Effect resolution still has legacy priority behavior. Replacing it with the rule above is the next compatibility change.
+- `Effect.*`, `effect { ... }`, `js`, and TypeScript-inferred pipeline receivers establish companion contexts across supported Effect modules.
+- Priority fallback has been replaced: ambiguous bare stages produce a `PipelineResolutionError` requiring explicit `Module.operation(...)` qualification.
+- Supported modules are catalogued in `src/compiler/pipelines/catalog.ts` and verified against the installed Effect package in tests.
 
 ## Decision map
 
@@ -32,7 +36,7 @@ There is no priority fallback for ambiguous names. This prevents a future API ad
 
 Blocked by: none
 
-Status: open
+Status: closed (shipped in `src/compiler/pipelines/catalog.ts`)
 
 Type: Research
 
@@ -50,7 +54,7 @@ The catalog must be generated or verified in tests against the installed Effect 
 
 Blocked by: #1
 
-Status: open
+Status: closed (shipped in `src/compiler/pipelines/catalog.ts`)
 
 Type: Prototype
 
@@ -73,7 +77,7 @@ An `ambiguous` result is a compiler diagnostic with explicit alternatives, for e
 
 Blocked by: #2
 
-Status: open
+Status: closed (shipped in `src/compiler/pipelines/catalog.ts`)
 
 Type: Prototype
 
@@ -89,7 +93,7 @@ Use the existing TypeScript checker integration to inspect the type of each pipe
 
 Blocked by: #1, #2, #3
 
-Status: open
+Status: closed (shipped in `src/compiler/pipelines/catalog.ts`)
 
 Type: Research
 
@@ -108,7 +112,7 @@ What order controls scope and regression risk?
 
 Blocked by: #2, #3, #4
 
-Status: open
+Status: closed (shipped in `src/compiler/pipelines/catalog.ts`)
 
 Type: Prototype
 

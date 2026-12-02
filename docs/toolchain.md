@@ -2,8 +2,8 @@
 
 After cloning the repository, run `sh scripts/toolchain.sh status` on macOS/Linux or
 `./scripts/toolchain.ps1 status` in PowerShell on Windows. The helper supports Node.js
-20+ and npm 10+. It links this checkout's `funscript` executable globally for the current
-npm prefix; the project has no published CLI release channel yet. It does not install
+20+ and npm 10+. For checkout development, it links this checkout's `funscript` executable globally for the current
+npm prefix (a published CLI package is also available on npm as `funkscript`). It does not install
 Node.js or npm. Install Node.js 20+ and npm 10+ from [nodejs.org](https://nodejs.org/) first.
 Some example-only development dependencies require Node.js 22.19+; use that version
 for a strict-engine development install and for the HTTP example.
@@ -20,9 +20,7 @@ should use the manual route: install Node.js 22.19+ for development, run `npm in
 then `npm link`. To repair a link, run `npm unlink -g funkscript` and `npm link` from
 the checkout. To roll back, run `npm unlink -g funkscript`.
 
-VS Code is detected when its `code` command is available. The extension is not
-published as a VSIX or marketplace package yet, so extension installation is manual
-and is not part of the helper. Corepack and other recommended tools are optional and
+VS Code is detected when its `code` command is available. The published VS Code extension (`de-angelov.funkscript-vscode`) is installed separately through VS Code or from a packaged VSIX and is not managed by this helper. Corepack and other recommended tools are optional and
 are not modified.
 
 Inspect the complete helper before running it: `sed -n '1,240p' scripts/toolchain.sh`
@@ -53,7 +51,7 @@ The benchmark runner supports the following options:
 To capture and persist a baseline for regression tracking or environment comparison:
 
 ```bash
-node scripts/benchmark-compile.mjs --json > docs/reference/benchmark-baseline.json
+node scripts/benchmark-compile.mjs --json > benchmark-baseline.json
 ```
 
 Or for human-readable output:

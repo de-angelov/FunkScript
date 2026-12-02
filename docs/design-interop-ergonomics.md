@@ -1,6 +1,7 @@
 # Interop ergonomics: Country Rank 2 design exercise
 
 **Status: proposal, not implemented language syntax or a compatibility promise.**
+(Update: `NameDecodeChecked(input)` has since shipped for simple synchronous and Effect-returning callback contracts; see [callback-boundaries.md](callback-boundaries.md#generated-checked-decoder-for-simple-contracts).)
 Examples below describe a possible target. The current compiler contract remains
 [syntax.md](syntax.md); current optional-argument behavior is in
 [optional-arguments.md](optional-arguments.md). The examples are based on
@@ -86,7 +87,8 @@ value <- Schema.decodeUnknownEffect(VoteTotals)(raw)
 
 This sketch requires verification against the installed Effect API and the actual Redis
 wire format: a Redis string may need JSON parsing before schema decoding. Nullable
-results from `js` may be wrapped in `Option`, which must be handled before decoding.
+results from `js` (`jsInterop`) are wrapped in `Option`, which must be handled before decoding; when a foreign TypeScript signature returns `any` or `unknown`, `jsInterop` preserves raw `unknown` without wrapping it in `Option` so it can be decoded explicitly.
+When using `funkscript/zod`, `fromZod(zodSchema)(input)` requires a synchronous Zod schema (use `Schema.decodeUnknown` for async Zod schemas).
 No implicit trust in a TypeScript declaration, no automatic JSON parsing, and no silent
 conversion of schema failures into connection failures are assumed.
 
@@ -212,4 +214,6 @@ syntax is still a design sketch. In particular, mapping every error into a new `
 as this fixture does wraps existing domain errors too; a production helper should let the
 caller decide whether to preserve or transform them. Runtime `VoteHandler` generation,
 identity, synchronous callback error semantics and migration of existing contracts remain
-unimplemented.
+unimplemented for general contracts, although `NameDecodeChecked` has shipped for simple
+synchronous and Effect-returning callback contracts (see
+[callback-boundaries.md](callback-boundaries.md#generated-checked-decoder-for-simple-contracts)).

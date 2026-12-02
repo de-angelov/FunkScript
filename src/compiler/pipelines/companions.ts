@@ -21,8 +21,11 @@ import {
   PipelineResolutionError,
 } from "../../emitter/emitter.js";
 import {
+  type CompanionModule,
   DURATION_COMPANION_METHODS,
+  NUMBER_COMPANION_METHODS,
   STRING_COMPANION_METHODS,
+  STRUCT_COMPANION_METHODS,
 } from "./resolution.js";
 import {
   COMPANION_IMPORT_SOURCE,
@@ -199,18 +202,26 @@ export function inferPipelineCompanions(
     }
   }
 
-  const marked = new Emitter(ast, undefined, {
-    allowAmbiguousPipeline: true,
-    markPipelineSources: true,
-    markCallCallees: true,
-    importedRecordFunctions,
-    importedRecordContracts,
-    importedGenericDataSchemas,
-    importedIdentitySchemas,
-    importedDataSchemas,
-    importedNullishSchemas,
-    importedTaggedUnionVariants,
-  }).emit();
+  const buildMarkedSource = (
+    prevCompanions?: PipelineCompanionMap,
+    prevStageResolutions?: ReadonlyMap<number, StageResolution>,
+  ): string =>
+    new Emitter(ast, undefined, {
+      allowAmbiguousPipeline: true,
+      markPipelineSources: true,
+      markCallCallees: true,
+      pipelineCompanions: prevCompanions,
+      stageResolutions: prevStageResolutions,
+      importedRecordFunctions,
+      importedRecordContracts,
+      importedGenericDataSchemas,
+      importedIdentitySchemas,
+      importedDataSchemas,
+      importedNullishSchemas,
+      importedTaggedUnionVariants,
+    }).emit();
+
+  const initialMarked = buildMarkedSource();
 
   const emptyResult = new Map<number, PipelineCompanionModule>() as Map<
     number,
@@ -231,9 +242,9 @@ export function inferPipelineCompanions(
   emptyResult.constructorCalls = new Set();
 
   if (
-    !marked.includes("__funscriptPipelineSource(") &&
-    !marked.includes("__funscriptDirectCall(") &&
-    !marked.includes("__funscriptCallCallee(")
+    !initialMarked.includes("__funscriptPipelineSource(") &&
+    !initialMarked.includes("__funscriptDirectCall(") &&
+    !initialMarked.includes("__funscriptCallCallee(")
   ) {
     return emptyResult;
   }
@@ -242,159 +253,61 @@ export function inferPipelineCompanions(
   // every possible companion namespace in scope. Rewrite Effect's barrel
   // imports in the checker-only source to module subpaths; loading `effect`
   // pulls its entire export graph into the TypeScript program.
-  const checkerMarked = marked.replace(
-    /import\s*\{([\s\S]*?)\}\s*from\s*(["'])effect\2\s*;?/g,
-    (_match, bindings: string) => {
-      const namespaces: string[] = [];
-      const remaining: string[] = [];
-      for (const binding of bindings
-        .split(",")
-        .map((item: string) => item.trim())
-        .filter(Boolean)) {
-        const parsed =
-          /^(type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(
-            binding,
-          );
-        if (!parsed || !/^[A-Z]/.test(parsed[2])) {
-          remaining.push(binding);
-          continue;
+  const toCheckerSource = (marked: string): string => {
+    const checkerMarked = marked.replace(
+      /import\s*\{([\s\S]*?)\}\s*from\s*(["'])effect\2\s*;?/g,
+      (_match, bindings: string) => {
+        const namespaces: string[] = [];
+        const remaining: string[] = [];
+        for (const binding of bindings
+          .split(",")
+          .map((item: string) => item.trim())
+          .filter(Boolean)) {
+          const parsed =
+            /^(type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(
+              binding,
+            );
+          if (!parsed || !/^[A-Z]/.test(parsed[2])) {
+            remaining.push(binding);
+            continue;
+          }
+          const [, typeOnly, imported, local = imported] = parsed;
+          const subpath = COMPANION_IMPORT_SOURCE[imported];
+          if (subpath) {
+            const spec =
+              local === imported ? imported : `${imported} as ${local}`;
+            namespaces.push(
+              `import ${typeOnly ?? ""}{ ${spec} } from ${JSON.stringify(subpath)};`,
+            );
+          } else {
+            namespaces.push(
+              `import ${typeOnly ?? ""}* as ${local} from "effect/${imported}";`,
+            );
+          }
         }
-        const [, typeOnly, imported, local = imported] = parsed;
-        const subpath = COMPANION_IMPORT_SOURCE[imported];
-        if (subpath) {
-          const spec =
-            local === imported ? imported : `${imported} as ${local}`;
-          namespaces.push(
-            `import ${typeOnly ?? ""}{ ${spec} } from ${JSON.stringify(subpath)};`,
-          );
-        } else {
-          namespaces.push(
-            `import ${typeOnly ?? ""}* as ${local} from "effect/${imported}";`,
-          );
-        }
-      }
-      if (remaining.length)
-        namespaces.push(`import { ${remaining.join(", ")} } from "effect";`);
-      return namespaces.join("\n");
-    },
-  );
-  const source = `declare const decode: any;\nconst __funscriptPipelineSource = <T,>(_id: number, value: T): T => value;\nconst __funscriptPipelineStageInput = <T,>(_id: number, value: T): T => value;\nconst __funscriptDirectCall = <T,>(_id: number, value: T): T => value;\nconst __funscriptCallCallee = <T,>(_id: number, value: T): T => value;\n${checkerMarked}`;
-  const checked = context.check(source);
-  if (!checked) return emptyResult;
-  const { sourceFile, checker } = checked;
-
-  const companions = new Map<number, PipelineCompanionModule>();
-  const stageResolutions = new Map<number, StageResolution>();
-  const stageInputCompanions = new Map<number, string>();
-  const bareStageResolutions = new Map<number, StageResolution>();
-  const directCallResolutions = new Map<number, StageResolution>();
-  const constructorCalls = new Set<number>();
-
-  const isSchemaType = (type: ts.Type): boolean => {
-    if (type.getProperty("ast") && type.getProperty("Type")) return true;
-    const printed = checker.typeToString(type);
-    return /^Schema(?:<|$)/.test(printed) || /^Struct(?:<|$)/.test(printed);
+        if (remaining.length)
+          namespaces.push(`import { ${remaining.join(", ")} } from "effect";`);
+        return namespaces.join("\n");
+      },
+    );
+    return `declare const decode: any;\nconst __funscriptPipelineSource = <T,>(_id: number, value: T): T => value;\nconst __funscriptPipelineStageInput = <T,>(_id: number, value: T): T => value;\nconst __funscriptDirectCall = <T,>(_id: number, value: T): T => value;\nconst __funscriptCallCallee = <T,>(_id: number, value: T): T => value;\n${checkerMarked}`;
   };
 
-  const isDateTimeType = (type: ts.Type): boolean => {
-    if (
-      type.flags &
-      (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)
-    )
-      return false;
-    const name = type.aliasSymbol?.getName() ?? type.symbol?.getName();
-    if (
-      name === "DateTime" ||
-      name === "Utc" ||
-      name === "Zoned" ||
-      name === "TimeZone"
-    )
-      return true;
-    const printed = checker.typeToString(type);
-    if (/^DateTime(?:<|$)/.test(printed) || /^Utc(?:<|$)/.test(printed))
-      return true;
-    const decl = type.symbol?.declarations?.[0];
-    const fileName = decl?.getSourceFile()?.fileName ?? "";
-    return /DateTime(?:\.d)?\.ts$/.test(fileName);
-  };
+  let companions = new Map<number, PipelineCompanionModule>();
+  let stageResolutions = new Map<number, StageResolution>();
+  let stageInputCompanions = new Map<number, string>();
+  let bareStageResolutions = new Map<number, StageResolution>();
+  let directCallResolutions = new Map<number, StageResolution>();
+  let constructorCalls = new Set<number>();
 
-  const companionForType = (type: ts.Type): string | undefined => {
-    if (type.aliasSymbol?.getName() === "Option") return "Option";
-    if (type.aliasSymbol?.getName() === "Result") return "Result";
-    if (type.isUnion()) {
-      const tag = checker.getPropertyOfType(type, "_tag");
-      if (tag) {
-        const tagType = checker.getTypeOfSymbolAtLocation(tag, sourceFile);
-        const tagNames = new Set(
-          (tagType.isUnion() ? tagType.types : [tagType]).flatMap((member) =>
-            member.flags & ts.TypeFlags.StringLiteral
-              ? [String((member as ts.StringLiteralType).value)]
-              : [],
-          ),
-        );
-        if (tagNames.has("None") && tagNames.has("Some") && tagNames.size === 2)
-          return "Option";
-        if (
-          tagNames.has("Success") &&
-          tagNames.has("Failure") &&
-          tagNames.size === 2
-        )
-          return "Result";
-      }
-      const members = type.types.map(companionForType);
-      const first = members[0];
-      return first && members.every((member) => member === first)
-        ? first
-        : undefined;
-    }
-    const printed = checker.typeToString(type);
-    if (/^Option(?:<|$)/.test(printed)) return "Option";
-    if (/^Result(?:<|$)/.test(printed)) return "Result";
-    if (/^Chunk(?:<|$)/.test(printed)) return "Chunk";
-    if (/^Effect(?:<|$)/.test(printed)) return "Effect";
-    if (/^Schedule(?:<|$)/.test(printed)) return "Schedule";
-    if (/^Layer(?:<|$)/.test(printed)) return "Layer";
-    if (/^Stream(?:<|$)/.test(printed)) return "Stream";
-    if (/^Schema(?:<|$)/.test(printed) || isSchemaType(type)) return "Schema";
-    if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))
-      return undefined;
-    if (checker.isArrayType(type) || checker.isTupleType(type)) return "Array";
-    if (type.flags & ts.TypeFlags.NumberLike) return "Number";
-    if (type.flags & ts.TypeFlags.StringLike) return "String";
-    if (type.flags & ts.TypeFlags.BooleanLike) return "Boolean";
-    if (isDateTimeType(type)) return "DateTime";
-
-    const symbol = type.aliasSymbol ?? type.getSymbol();
-    const symName = symbol?.getName();
-    if (symName && symName in PIPELINE_COMPANION_CATALOG) {
-      return symName;
-    }
-    const declFile = symbol?.declarations?.[0]?.getSourceFile().fileName;
-    if (declFile) {
-      const effectMatch =
-        /[/\\]effect[/\\]dist[/\\](?:http[/\\])?([A-Za-z0-9_]+)\.d\.ts$/.exec(
-          declFile,
-        );
-      if (effectMatch && effectMatch[1] in PIPELINE_COMPANION_CATALOG) {
-        return effectMatch[1];
-      }
-    }
-    if (symName && !symName.startsWith("__")) {
-      return symName;
-    }
-    return undefined;
-  };
-
+  let prevCompanions: PipelineCompanionMap | undefined;
+  let prevStageResolutions: ReadonlyMap<number, StageResolution> | undefined;
+  let prevProgressScore = -1;
+  let checkedResult: { sourceFile: ts.SourceFile; checker: ts.TypeChecker } | undefined;
   const pipelineSourceNodes = new Map<number, ts.CallExpression>();
   const pipelineStageInputNodes = new Map<number, ts.CallExpression>();
   const directCallNodes = new Map<number, ts.CallExpression>();
   const callCalleeNodes = new Map<number, ts.CallExpression>();
-
-  // Some curried Effect APIs have TypeScript signatures whose first stage can
-  // infer `never` when the predicate callback is typed before the receiver is
-  // applied (for example, `Array.filter(predicate)(array)`). Preserve the
-  // companion we already know from the pipeline initializer for later uses of
-  // that local binding instead of losing it to the checker’s intermediate type.
   const pipelineBindingNames = new Map<
     number,
     { name: string; scopeId: number; isAssignment: boolean }
@@ -404,7 +317,7 @@ export function inferPipelineCompanions(
   const pipelineScopeIds = new Map<number, number>();
   const bindingCompanions = new Map<
     number,
-    Map<string, PipelineCompanionModule>
+    Map<string, CompanionModule>
   >();
   const pipelineScopeBindings = new Map<number, Set<string>>();
   let nextScopeId = 1;
@@ -556,7 +469,7 @@ export function inferPipelineCompanions(
   const lookupBindingCompanion = (
     startScopeId: number,
     name: string,
-  ): PipelineCompanionModule | undefined => {
+  ): CompanionModule | undefined => {
     let sid: number | undefined = startScopeId;
     while (sid !== undefined) {
       const map = bindingCompanions.get(sid);
@@ -567,41 +480,231 @@ export function inferPipelineCompanions(
     return undefined;
   };
 
-  const visitNodes = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      if (
-        node.expression.text === "__funscriptPipelineSource" &&
-        node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
-      ) {
-        pipelineSourceNodes.set(Number(node.arguments[0].text), node);
-      } else if (
-        node.expression.text === "__funscriptPipelineStageInput" &&
-        node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
-      ) {
-        pipelineStageInputNodes.set(Number(node.arguments[0].text), node);
-      } else if (
-        node.expression.text === "__funscriptDirectCall" &&
-        node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
-      ) {
-        directCallNodes.set(Number(node.arguments[0].text), node);
-      } else if (
-        node.expression.text === "__funscriptCallCallee" &&
-        node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
-      ) {
-        callCalleeNodes.set(Number(node.arguments[0].text), node);
-      }
-    }
-    ts.forEachChild(node, visitNodes);
-  };
-  visitNodes(sourceFile);
-
-  // 1. Process pipelines stage-by-stage
   const pipelines = collectPipelines(ast);
-  for (const pipeline of pipelines) {
+  let isDateTimeType!: (type: ts.Type) => boolean;
+  let companionForType!: (type: ts.Type) => string | undefined;
+
+  for (let pass = 0; pass < 4; pass++) {
+    const marked =
+      pass === 0
+        ? initialMarked
+        : buildMarkedSource(prevCompanions, prevStageResolutions);
+    const checked = context.check(toCheckerSource(marked));
+    if (!checked) return emptyResult;
+    checkedResult = checked;
+    const { sourceFile, checker } = checked;
+
+    companions = new Map<number, PipelineCompanionModule>();
+    stageResolutions = new Map<number, StageResolution>();
+    stageInputCompanions = new Map<number, string>();
+    bareStageResolutions = new Map<number, StageResolution>();
+    directCallResolutions = new Map<number, StageResolution>();
+    constructorCalls = new Set<number>();
+    bindingCompanions.clear();
+    pipelineSourceNodes.clear();
+    pipelineStageInputNodes.clear();
+    directCallNodes.clear();
+    callCalleeNodes.clear();
+
+    const isSchemaType = (type: ts.Type): boolean => {
+      if (type.getProperty("ast") && type.getProperty("Type")) return true;
+      const printed = checker.typeToString(type);
+      return /^Schema(?:<|$)/.test(printed) || /^Struct(?:<|$)/.test(printed);
+    };
+
+    isDateTimeType = (type: ts.Type): boolean => {
+      if (
+        type.flags &
+        (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)
+      )
+        return false;
+      const name = type.aliasSymbol?.getName() ?? type.symbol?.getName();
+      if (
+        name === "DateTime" ||
+        name === "Utc" ||
+        name === "Zoned" ||
+        name === "TimeZone"
+      )
+        return true;
+      const printed = checker.typeToString(type);
+      if (/^DateTime(?:<|$)/.test(printed) || /^Utc(?:<|$)/.test(printed))
+        return true;
+      const decl = type.symbol?.declarations?.[0];
+      const fileName = decl?.getSourceFile()?.fileName ?? "";
+      return /DateTime(?:\.d)?\.ts$/.test(fileName);
+    };
+
+    companionForType = (type: ts.Type): string | undefined => {
+      if (type.aliasSymbol?.getName() === "Option") return "Option";
+      if (type.aliasSymbol?.getName() === "Result") return "Result";
+      if (type.isUnion()) {
+        const tag = checker.getPropertyOfType(type, "_tag");
+        if (tag) {
+          const tagType = checker.getTypeOfSymbolAtLocation(tag, sourceFile);
+          const tagNames = new Set(
+            (tagType.isUnion() ? tagType.types : [tagType]).flatMap((member) =>
+              member.flags & ts.TypeFlags.StringLiteral
+                ? [String((member as ts.StringLiteralType).value)]
+                : [],
+            ),
+          );
+          if (
+            tagNames.has("None") &&
+            tagNames.has("Some") &&
+            tagNames.size === 2
+          )
+            return "Option";
+          if (
+            tagNames.has("Success") &&
+            tagNames.has("Failure") &&
+            tagNames.size === 2
+          )
+            return "Result";
+        }
+        const members = type.types.map(companionForType);
+        const first = members[0];
+        return first && members.every((member) => member === first)
+          ? first
+          : undefined;
+      }
+      const printed = checker.typeToString(type);
+      if (/^Option(?:<|$)/.test(printed)) return "Option";
+      if (/^Result(?:<|$)/.test(printed)) return "Result";
+      if (/^Chunk(?:<|$)/.test(printed)) return "Chunk";
+      if (/^Effect(?:<|$)/.test(printed)) return "Effect";
+      if (/^Schedule(?:<|$)/.test(printed)) return "Schedule";
+      if (/^Layer(?:<|$)/.test(printed)) return "Layer";
+      if (/^Stream(?:<|$)/.test(printed)) return "Stream";
+      if (/^Schema(?:<|$)/.test(printed) || isSchemaType(type)) return "Schema";
+      if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))
+        return undefined;
+      if (checker.isArrayType(type) || checker.isTupleType(type)) return "Array";
+      if (type.flags & ts.TypeFlags.NumberLike) return "Number";
+      if (type.flags & ts.TypeFlags.StringLike) return "String";
+      if (type.flags & ts.TypeFlags.BooleanLike) return "Boolean";
+      if (isDateTimeType(type)) return "DateTime";
+
+      const symbol = type.aliasSymbol ?? type.getSymbol();
+      const symName = symbol?.getName();
+      if (symName && symName in PIPELINE_COMPANION_CATALOG) {
+        return symName;
+      }
+      const declFile = symbol?.declarations?.[0]?.getSourceFile().fileName;
+      if (declFile) {
+        const effectMatch =
+          /[/\\]effect[/\\]dist[/\\](?:http[/\\])?([A-Za-z0-9_]+)\.d\.ts$/.exec(
+            declFile,
+          );
+        if (effectMatch && effectMatch[1] in PIPELINE_COMPANION_CATALOG) {
+          return effectMatch[1];
+        }
+      }
+      if (symName && !symName.startsWith("__")) {
+        return symName;
+      }
+      return undefined;
+    };
+
+    const isFunctionType = (type: ts.Type): boolean => {
+      if (
+        type.flags &
+        (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)
+      ) {
+        return false;
+      }
+      if (type.isUnion()) {
+        return (
+          type.types.length > 0 &&
+          type.types.every((member) => isFunctionType(member))
+        );
+      }
+      return type.getCallSignatures().length > 0;
+    };
+
+    const isRecordOrStructType = (type: ts.Type): boolean => {
+      if (
+        type.flags &
+        (ts.TypeFlags.Any |
+          ts.TypeFlags.Unknown |
+          ts.TypeFlags.Never |
+          ts.TypeFlags.Void |
+          ts.TypeFlags.Undefined |
+          ts.TypeFlags.Null |
+          ts.TypeFlags.BooleanLike |
+          ts.TypeFlags.NumberLike |
+          ts.TypeFlags.StringLike |
+          ts.TypeFlags.BigIntLike |
+          ts.TypeFlags.ESSymbolLike)
+      ) {
+        return false;
+      }
+      const companion = companionForType(type);
+      if (companion) {
+        if (companion === "Record" || companion === "Struct") return true;
+        if (
+          companion in PIPELINE_COMPANION_CATALOG ||
+          companion === "Number" ||
+          companion === "Duration" ||
+          companion === "DateTime" ||
+          companion === "Boolean" ||
+          companion === "String"
+        ) {
+          return false;
+        }
+      }
+      if (type.isUnion()) {
+        return (
+          type.types.length > 0 &&
+          type.types.every((member) => isRecordOrStructType(member))
+        );
+      }
+      if (type.isIntersection()) {
+        return (
+          type.types.length > 0 &&
+          type.types.every((member) => isRecordOrStructType(member))
+        );
+      }
+      if (checker.isArrayType(type) || checker.isTupleType(type)) return false;
+      if (type.getCallSignatures().length > 0) return false;
+      return Boolean(type.flags & ts.TypeFlags.Object);
+    };
+
+    const visitNodes = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        if (
+          node.expression.text === "__funscriptPipelineSource" &&
+          node.arguments.length === 2 &&
+          ts.isNumericLiteral(node.arguments[0])
+        ) {
+          pipelineSourceNodes.set(Number(node.arguments[0].text), node);
+        } else if (
+          node.expression.text === "__funscriptPipelineStageInput" &&
+          node.arguments.length === 2 &&
+          ts.isNumericLiteral(node.arguments[0])
+        ) {
+          pipelineStageInputNodes.set(Number(node.arguments[0].text), node);
+        } else if (
+          node.expression.text === "__funscriptDirectCall" &&
+          node.arguments.length === 2 &&
+          ts.isNumericLiteral(node.arguments[0])
+        ) {
+          directCallNodes.set(Number(node.arguments[0].text), node);
+        } else if (
+          node.expression.text === "__funscriptCallCallee" &&
+          node.arguments.length === 2 &&
+          ts.isNumericLiteral(node.arguments[0])
+        ) {
+          callCalleeNodes.set(Number(node.arguments[0].text), node);
+        }
+      }
+      ts.forEachChild(node, visitNodes);
+    };
+    visitNodes(sourceFile);
+
+    let pendingDiagnostic: PipelineResolutionError | undefined;
+
+    // 1. Process pipelines stage-by-stage
+    for (const pipeline of pipelines) {
     const stages = unrollPipeline(pipeline);
     const deferredStages = new Set<number>();
     let pipeNode: Expression = pipeline;
@@ -670,6 +773,7 @@ export function inferPipelineCompanions(
 
     // Resolve subsequent stages
     for (let i = 1; i < stages.length; i++) {
+      try {
       const stage = stages[i];
       const stageInputNode = pipelineStageInputNodes.get(
         stage.span.start.offset,
@@ -764,6 +868,38 @@ export function inferPipelineCompanions(
       }
 
       if (isExplicit && explicitModule) {
+        if (
+          explicitModule === "Math" &&
+          fnName &&
+          (ES_TOOLKIT_MATH_DATA_LAST.has(fnName) ||
+            ES_TOOLKIT_MATH_COLLECTION.has(fnName))
+        ) {
+          if (fnName === "inRange") {
+            currentCompanion = "Boolean";
+            currentType = checker.getBooleanType();
+          } else {
+            currentCompanion = "Number";
+            currentType = checker.getNumberType();
+          }
+          continue;
+        }
+        if (
+          explicitModule === "String" &&
+          fnName &&
+          ES_TOOLKIT_STRING_METHODS.has(fnName)
+        ) {
+          currentCompanion = "String";
+          currentType = checker.getStringType();
+          continue;
+        }
+        if (
+          explicitModule === "Struct" &&
+          fnName &&
+          STRUCT_COMPANION_METHODS.has(fnName)
+        ) {
+          currentCompanion = "Struct";
+          continue;
+        }
         stageResolutions.set(stage.span.start.offset, {
           module: explicitModule,
           method: fnName,
@@ -859,20 +995,58 @@ export function inferPipelineCompanions(
           currentType = checker.getBooleanType();
           continue;
         }
-        if (
-          currentType &&
-          !(currentType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))
-        ) {
-          const typeStr = checker.typeToString(currentType);
-          if (tolerateUnresolvedStages) {
-            currentCompanion = undefined;
-            continue;
-          }
+        const isUnprovenOrOrderedUnion =
+          !currentType ||
+          Boolean(
+            currentType.flags &
+              (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never),
+          ) ||
+          (currentType.isUnion() &&
+            currentType.types.some(
+              (member) =>
+                Boolean(member.flags & ts.TypeFlags.NumberLike) ||
+                isDateTimeType(member),
+            ));
+        if (tolerateUnresolvedStages) {
+          currentCompanion = undefined;
+          continue;
+        }
+        if (isUnprovenOrOrderedUnion) {
           throw new PipelineResolutionError(
-            `< or comparison '${fnName}' is only available for supported ordered types (Number, DateTime); this operand has type ${typeStr}. Use Order.isLessThan(...) or an explicit domain Order. See docs/syntax.md#42-equality-and-comparisons.`,
+            `${fnName} is ambiguous for this pipeline; write Number.${method}(...) or DateTime.${method}(...)`,
             stage.span,
           );
         }
+        const typeStr = checker.typeToString(currentType);
+        throw new PipelineResolutionError(
+          `< or comparison '${fnName}' is only available for supported ordered types (Number, DateTime); this operand has type ${typeStr}. Use Order.isLessThan(...) or an explicit domain Order. See docs/syntax.md#42-equality-and-comparisons.`,
+          stage.span,
+        );
+      }
+
+      // 1b. Non-comparison Number companion operations (increment, decrement)
+      if (NUMBER_COMPANION_METHODS.has(fnName)) {
+        if (
+          currentCompanion === "Number" ||
+          Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+        ) {
+          stageResolutions.set(stage.span.start.offset, {
+            module: "Number",
+            method: fnName,
+          });
+          currentCompanion = "Number";
+          currentType = checker.getNumberType();
+          continue;
+        }
+        if (tolerateUnresolvedStages) {
+          currentCompanion = undefined;
+          continue;
+        }
+        const typeStr = checker.typeToString(currentType);
+        throw new PipelineResolutionError(
+          `${fnName} requires a proven Number receiver type (received ${typeStr}); write Number.${fnName}(...) explicitly or type the receiver.`,
+          stage.span,
+        );
       }
 
       // 2. String companion operations
@@ -895,16 +1069,48 @@ export function inferPipelineCompanions(
       }
 
       // 3. Duration operations
-      if (
-        currentCompanion === "Number" &&
-        DURATION_COMPANION_METHODS.has(fnName)
-      ) {
-        stageResolutions.set(stage.span.start.offset, {
-          module: "Duration",
-          method: fnName,
-        });
-        currentCompanion = "Duration";
-        continue;
+      if (DURATION_COMPANION_METHODS.has(fnName)) {
+        if (
+          currentCompanion === "Number" ||
+          Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+        ) {
+          stageResolutions.set(stage.span.start.offset, {
+            module: "Duration",
+            method: fnName,
+          });
+          currentCompanion = "Duration";
+          continue;
+        }
+        if (tolerateUnresolvedStages) {
+          currentCompanion = undefined;
+          continue;
+        }
+        const typeStr = checker.typeToString(currentType);
+        throw new PipelineResolutionError(
+          `${fnName} requires a proven Number receiver type (received ${typeStr}); write Duration.${fnName}(...) explicitly or type the receiver.`,
+          stage.span,
+        );
+      }
+
+      // 3b. Struct filtering operations (pick, omit)
+      if (STRUCT_COMPANION_METHODS.has(fnName)) {
+        if (
+          currentCompanion === "Struct" ||
+          isRecordOrStructType(currentType)
+        ) {
+          stageInputCompanions.set(stage.span.start.offset, "Struct");
+          currentCompanion = "Struct";
+          continue;
+        }
+        if (tolerateUnresolvedStages) {
+          currentCompanion = undefined;
+          continue;
+        }
+        const typeStr = checker.typeToString(currentType);
+        throw new PipelineResolutionError(
+          `${fnName} requires a proven record or Struct receiver type (received ${typeStr}); write Struct.${fnName}(...) explicitly or type the receiver.`,
+          stage.span,
+        );
       }
 
       // 4. Catalog module operations (Array, Option, Effect, etc.)
@@ -1050,23 +1256,93 @@ export function inferPipelineCompanions(
         !isShadowed(stage.span.start.offset, fnName)
       ) {
         if (ES_TOOLKIT_STRING_METHODS.has(fnName)) {
-          currentCompanion = "String";
-          currentType = checker.getStringType();
-        } else if (ES_TOOLKIT_MATH_DATA_LAST.has(fnName)) {
-          if (fnName === "inRange") {
-            currentCompanion = "Boolean";
-            currentType = checker.getBooleanType();
-          } else {
+          if (
+            currentCompanion === "String" ||
+            Boolean(currentType.flags & ts.TypeFlags.StringLike)
+          ) {
+            stageInputCompanions.set(stage.span.start.offset, "String");
+            currentCompanion = "String";
+            currentType = checker.getStringType();
+            continue;
+          }
+          if (tolerateUnresolvedStages) {
+            currentCompanion = undefined;
+            continue;
+          }
+          const typeStr = checker.typeToString(currentType);
+          throw new PipelineResolutionError(
+            `${fnName} requires a proven String receiver type (received ${typeStr}); write String.${fnName}(...) explicitly or type the receiver.`,
+            stage.span,
+          );
+        }
+        if (ES_TOOLKIT_MATH_DATA_LAST.has(fnName)) {
+          if (
+            currentCompanion === "Number" ||
+            Boolean(currentType.flags & ts.TypeFlags.NumberLike)
+          ) {
+            stageInputCompanions.set(stage.span.start.offset, "Number");
+            if (fnName === "inRange") {
+              currentCompanion = "Boolean";
+              currentType = checker.getBooleanType();
+            } else {
+              currentCompanion = "Number";
+              currentType = checker.getNumberType();
+            }
+            continue;
+          }
+          if (tolerateUnresolvedStages) {
+            currentCompanion = undefined;
+            continue;
+          }
+          if (fnName === "clamp") {
+            throw new PipelineResolutionError(
+              `clamp is ambiguous for this pipeline; write Math.clamp(...) or DateTime.clamp(...)`,
+              stage.span,
+            );
+          }
+          const typeStr = checker.typeToString(currentType);
+          throw new PipelineResolutionError(
+            `${fnName} requires a proven Number receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
+            stage.span,
+          );
+        }
+        if (ES_TOOLKIT_MATH_COLLECTION.has(fnName)) {
+          if (
+            currentCompanion === "Array" ||
+            checker.isArrayType(currentType) ||
+            checker.isTupleType(currentType)
+          ) {
+            stageInputCompanions.set(stage.span.start.offset, "Array");
             currentCompanion = "Number";
             currentType = checker.getNumberType();
+            continue;
           }
-        } else if (ES_TOOLKIT_MATH_COLLECTION.has(fnName)) {
-          currentCompanion = "Number";
-          currentType = checker.getNumberType();
-        } else if (ES_TOOLKIT_TIMING_DATA_LAST.has(fnName)) {
-          currentCompanion = undefined;
+          if (tolerateUnresolvedStages) {
+            currentCompanion = undefined;
+            continue;
+          }
+          const typeStr = checker.typeToString(currentType);
+          throw new PipelineResolutionError(
+            `${fnName} requires a proven Array receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
+            stage.span,
+          );
         }
-        continue;
+        if (ES_TOOLKIT_TIMING_DATA_LAST.has(fnName)) {
+          if (isFunctionType(currentType)) {
+            stageInputCompanions.set(stage.span.start.offset, "Function");
+            currentCompanion = undefined;
+            currentType = checker.getAnyType();
+            continue;
+          }
+          if (tolerateUnresolvedStages) {
+            currentCompanion = undefined;
+            continue;
+          }
+          throw new PipelineResolutionError(
+            `${fnName} is ambiguous for this pipeline; write Stream.${fnName}(...) or type the receiver as a function`,
+            stage.span,
+          );
+        }
       }
 
       // 5. Custom Abstractions (e.g. HttpClient, HttpResponse)
@@ -1156,13 +1432,26 @@ export function inferPipelineCompanions(
           continue;
         }
       }
+      } catch (err) {
+        if (
+          err instanceof PipelineResolutionError &&
+          !tolerateUnresolvedStages
+        ) {
+          pendingDiagnostic ??= err;
+          break;
+        }
+        throw err;
+      }
     }
 
     const bindingInfo = pipelineBindingNames.get(pipeline.span.start.offset);
     if (
       bindingInfo &&
       currentCompanion &&
-      currentCompanion in PIPELINE_COMPANION_CATALOG
+      (currentCompanion in PIPELINE_COMPANION_CATALOG ||
+        currentCompanion === "Number" ||
+        currentCompanion === "Duration" ||
+        currentCompanion === "Struct")
     ) {
       let targetScopeId = bindingInfo.scopeId;
       if (bindingInfo.isAssignment) {
@@ -1182,10 +1471,34 @@ export function inferPipelineCompanions(
       }
       scopeMap.set(
         bindingInfo.name,
-        currentCompanion as PipelineCompanionModule,
+        currentCompanion as CompanionModule,
       );
     }
   }
+
+    if (!pendingDiagnostic) break;
+    let progressScore = stageResolutions.size;
+    for (const value of stageInputCompanions.values()) {
+      if (value !== "Unknown") progressScore++;
+    }
+    if (progressScore <= prevProgressScore || pass === 3) {
+      throw pendingDiagnostic;
+    }
+    prevProgressScore = progressScore;
+    prevStageResolutions = new Map(stageResolutions);
+    const snapshot: PipelineCompanionMap = Object.assign(companions, {
+      pipelineCompanions: companions,
+      stageResolutions,
+      stageInputCompanions,
+      bareStageResolutions,
+      directCallResolutions,
+      constructorCalls,
+    });
+    prevCompanions = snapshot;
+  }
+
+  if (!checkedResult) return emptyResult;
+  const { sourceFile, checker } = checkedResult;
 
   // 2. Process direct calls
   const directCalls = collectDirectCalls(ast);

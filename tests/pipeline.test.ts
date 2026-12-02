@@ -235,4 +235,279 @@ export result = 15 |> clamp(0, 10)
       expect(result).toBe(10);
     });
   });
+
+  describe("strict zero-alias companion resolution for proven vs unproven receivers", () => {
+    const compileOnly = (code: string) =>
+      Effect.runPromise(compileString(code, "strict-pipeline.fun"));
+
+    describe("Struct (pick / omit)", () => {
+      it("resolves pick and omit for proven record literals, typed records, Record<K, V>, and unwrapped Option records", async () => {
+        const literalCode = `
+export result = { a: 1, b: 2, c: 3 } |> pick("a", "b") |> omit("b")
+`;
+        const compiled = await compileOnly(literalCode);
+        expect(compiled.typescript).toContain('Struct.pick(["a", "b"])');
+        expect(compiled.typescript).toContain('Struct.omit(["b"])');
+        const checked = await Effect.runPromise(
+          typeCheckSource(literalCode, "struct-literal.fun"),
+        );
+        expect(checked.success, checked.formattedOutput).toBe(true);
+
+        const paramCode = `
+export selectFields = (user: { name: String, age: Number, role: String }) =>
+  user |> pick("name", "age") |> omit("age")
+
+export selectMap = (scores: Record<String, Number>) =>
+  scores |> pick("alice")
+`;
+        const compiledParams = await compileOnly(paramCode);
+        expect(compiledParams.typescript).toContain(
+          'Struct.pick(["name", "age"])',
+        );
+        expect(compiledParams.typescript).toContain('Struct.omit(["age"])');
+        expect(compiledParams.typescript).toContain('Struct.pick(["alice"])');
+        const checkedParams = await Effect.runPromise(
+          typeCheckSource(paramCode, "struct-param.fun"),
+        );
+        expect(checkedParams.success, checkedParams.formattedOutput).toBe(true);
+
+        const unwrappedCode = `
+import { Option } from "effect"
+
+export firstUser = (maybeUser: Option<{ name: String, role: String }>) =>
+  maybeUser |> getOrThrow |> pick("name")
+`;
+        const compiledUnwrapped = await compileOnly(unwrappedCode);
+        expect(compiledUnwrapped.typescript).toContain("Option.getOrThrow");
+        expect(compiledUnwrapped.typescript).toContain('Struct.pick(["name"])');
+      });
+
+      it("rejects pick and omit on unproven (any / unknown) and non-record receivers", async () => {
+        await expect(
+          compileOnly(`export f = (x) => x |> pick("a")`),
+        ).rejects.toThrow("pick requires a proven record or Struct receiver type");
+
+        await expect(
+          compileOnly(`export f = (x: Unknown) => x |> omit("a")`),
+        ).rejects.toThrow("omit requires a proven record or Struct receiver type");
+
+        await expect(
+          compileOnly(`export f = (n: Number) => n |> pick("a")`),
+        ).rejects.toThrow("pick requires a proven record or Struct receiver type");
+
+        await expect(
+          compileOnly(`export f = (arr: Array<Number>) => arr |> omit("a")`),
+        ).rejects.toThrow("omit requires a proven record or Struct receiver type");
+
+        await expect(
+          compileOnly(
+            `import { Option } from "effect"\nexport f = (opt: Option<Number>) => opt |> pick("a")`,
+          ),
+        ).rejects.toThrow("pick requires a proven record or Struct receiver type");
+      });
+
+      it("allows explicit Struct.pick and Struct.omit qualification on unproven receivers", async () => {
+        const compiled = await compileOnly(`
+export f = (x) => x |> Struct.pick(["a"])
+export g = (x) => x |> Struct.omit("b")
+`);
+        expect(compiled.typescript).toContain('Struct.pick(["a"])');
+        expect(compiled.typescript).toContain('Struct.omit(["b"])');
+      });
+    });
+
+    describe("between and Number companion stages", () => {
+      it("resolves between for proven Number and DateTime receivers", async () => {
+        const code = `
+import { DateTime } from "effect"
+
+export numBetween = (score: Number, lo: Number, hi: Number) =>
+  score |> between({ minimum: lo, maximum: hi })
+
+export dtBetween = (t: DateTime.Utc, lo: DateTime.Utc, hi: DateTime.Utc) =>
+  t |> between({ minimum: lo, maximum: hi })
+
+export stepNum = (n: Number) =>
+  n |> increment |> decrement
+`;
+        const compiled = await compileOnly(code);
+        expect(compiled.typescript).toContain(
+          "Number.between({ minimum: lo, maximum: hi })",
+        );
+        expect(compiled.typescript).toContain(
+          "DateTime.between({ minimum: lo, maximum: hi })",
+        );
+        expect(compiled.typescript).toContain("Number.increment");
+        expect(compiled.typescript).toContain("Number.decrement");
+
+        const checked = await Effect.runPromise(
+          typeCheckSource(code, "between-proven.fun"),
+        );
+        expect(checked.success, checked.formattedOutput).toBe(true);
+      });
+
+      it("rejects between, lessThan, increment, and decrement on unproven or ambiguous receivers", async () => {
+        await expect(
+          compileOnly(`export f = (x) => x |> between(1, 10)`),
+        ).rejects.toThrow(
+          "between is ambiguous for this pipeline; write Number.between(...) or DateTime.between(...)",
+        );
+
+        await expect(
+          compileOnly(`export f = (x: Unknown) => x |> between(1, 10)`),
+        ).rejects.toThrow(
+          "between is ambiguous for this pipeline; write Number.between(...) or DateTime.between(...)",
+        );
+
+        await expect(
+          compileOnly(
+            `import { DateTime } from "effect"\nexport f = (x: Number | DateTime.Utc, a: Number, b: Number) => x |> between(a, b)`,
+          ),
+        ).rejects.toThrow(
+          "between is ambiguous for this pipeline; write Number.between(...) or DateTime.between(...)",
+        );
+
+        await expect(
+          compileOnly(`export f = (x) => x |> lessThan(5)`),
+        ).rejects.toThrow(
+          "lessThan is ambiguous for this pipeline; write Number.isLessThan(...) or DateTime.isLessThan(...)",
+        );
+
+        await expect(
+          compileOnly(`export f = (s: String) => s |> between("a", "z")`),
+        ).rejects.toThrow(
+          "only available for supported ordered types (Number, DateTime)",
+        );
+
+        await expect(
+          compileOnly(`export f = (x) => x |> increment`),
+        ).rejects.toThrow("increment requires a proven Number receiver type");
+
+        await expect(
+          compileOnly(`export f = (x: Unknown) => x |> decrement`),
+        ).rejects.toThrow("decrement requires a proven Number receiver type");
+      });
+    });
+
+    describe("Duration companion stages", () => {
+      it("resolves Duration helpers only for proven Number receivers", async () => {
+        const code = `
+export d1 = 2 |> seconds
+export d2 = (n: Number) => n |> millis
+export d3 = (xs: Array<Number>) => xs |> length |> minutes
+`;
+        const compiled = await compileOnly(code);
+        expect(compiled.typescript).toContain("Duration.seconds");
+        expect(compiled.typescript).toContain("Duration.millis");
+        expect(compiled.typescript).toContain("Duration.minutes");
+
+        const checked = await Effect.runPromise(
+          typeCheckSource(code, "duration-proven.fun"),
+        );
+        expect(checked.success, checked.formattedOutput).toBe(true);
+      });
+
+      it("rejects Duration helpers on unproven or non-Number receivers unless explicitly qualified", async () => {
+        await expect(
+          compileOnly(`export f = (x) => x |> seconds`),
+        ).rejects.toThrow("seconds requires a proven Number receiver type");
+
+        await expect(
+          compileOnly(`export f = (x: Unknown) => x |> millis`),
+        ).rejects.toThrow("millis requires a proven Number receiver type");
+
+        await expect(
+          compileOnly(`export f = (s: String) => s |> hours`),
+        ).rejects.toThrow("hours requires a proven Number receiver type");
+
+        const explicit = await compileOnly(
+          `export f = (x: Number) => x |> Duration.seconds`,
+        );
+        expect(explicit.typescript).toContain("Duration.seconds");
+      });
+    });
+
+    describe("es-toolkit stages", () => {
+      it("resolves es-toolkit, DateTime.clamp, and Stream.debounce for proven receiver types", async () => {
+        const code = `
+import { DateTime, Stream } from "effect"
+
+export s = (text: String) => text |> camelCase
+export n = (val: Number) => val |> clamp(0, 10) |> round(1)
+export total = (nums: Array<Number>) => nums |> sum
+export debouncedFn = (action: (x: Number) => Number) => action |> debounce(100)
+export clampedDt = (dt: DateTime.Utc, min: DateTime.Utc, max: DateTime.Utc) =>
+  dt |> clamp({ minimum: min, maximum: max })
+export debouncedStream = (stream: Stream.Stream<Number>) =>
+  stream |> debounce("100 millis")
+`;
+        const compiled = await compileOnly(code);
+        expect(compiled.typescript).toContain("camelCase");
+        expect(compiled.typescript).toContain("clamp(__p, 0, 10)");
+        expect(compiled.typescript).toContain("round(__p, 1)");
+        expect(compiled.typescript).toContain("sum");
+        expect(compiled.typescript).toContain("debounce(__p, 100)");
+        expect(compiled.typescript).toContain("DateTime.clamp");
+        expect(compiled.typescript).toContain("Stream.debounce");
+
+        const checked = await Effect.runPromise(
+          typeCheckSource(code, "es-toolkit-proven.fun"),
+        );
+        expect(checked.success, checked.formattedOutput).toBe(true);
+      });
+
+      it("rejects bare es-toolkit stages on unproven or mismatched receivers", async () => {
+        await expect(
+          compileOnly(`export f = (x) => x |> camelCase`),
+        ).rejects.toThrow("camelCase requires a proven String receiver type");
+
+        await expect(
+          compileOnly(`export f = (x: Unknown) => x |> slug`),
+        ).rejects.toThrow("slug requires a proven String receiver type");
+
+        await expect(
+          compileOnly(`export f = (n: Number) => n |> slug`),
+        ).rejects.toThrow("slug requires a proven String receiver type");
+
+        await expect(
+          compileOnly(`export f = (x) => x |> clamp(0, 10)`),
+        ).rejects.toThrow(
+          "clamp is ambiguous for this pipeline; write Math.clamp(...) or DateTime.clamp(...)",
+        );
+
+        await expect(
+          compileOnly(`export f = (x: Unknown) => x |> round(2)`),
+        ).rejects.toThrow("round requires a proven Number receiver type");
+
+        await expect(
+          compileOnly(`export f = (s: String) => s |> inRange(0, 10)`),
+        ).rejects.toThrow("inRange requires a proven Number receiver type");
+
+        await expect(
+          compileOnly(`export f = (x) => x |> sum`),
+        ).rejects.toThrow("sum requires a proven Array receiver type");
+
+        await expect(
+          compileOnly(`export f = (x) => x |> debounce(100)`),
+        ).rejects.toThrow(
+          "debounce is ambiguous for this pipeline; write Stream.debounce(...) or type the receiver as a function",
+        );
+
+        await expect(
+          compileOnly(`export f = (n: Number) => n |> throttle(50)`),
+        ).rejects.toThrow(
+          "throttle is ambiguous for this pipeline; write Stream.throttle(...) or type the receiver as a function",
+        );
+      });
+
+      it("allows explicit Math.clamp and String.slug qualification on unproven receivers", async () => {
+        const compiled = await compileOnly(`
+export f = (x) => x |> Math.clamp(0, 10)
+export g = (x) => x |> String.slug
+`);
+        expect(compiled.typescript).toContain("(__p) => clamp(__p, 0, 10)");
+        expect(compiled.typescript).toContain("kebabCase as slug");
+      });
+    });
+  });
 });
