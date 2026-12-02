@@ -583,7 +583,7 @@ export schema User = {
   age: Int |> Schema.between(0, 150)
 }
 
-# Known values: construct. Literal arguments are validated at compile time.
+# Known values: construct (validates refinements and applies brands via .make).
 ada = User({ id: UserId("0b9e…"), name: NonEmptyString("Ada"), age: 36 })
 
 # Untrusted values: decode, with a typed ParseError in the E channel.
@@ -593,31 +593,25 @@ load = (raw: Unknown) => raw |> Schema.decodeUnknown(User)
 **The mechanism:**
 
 - `Name(value)` lowers to `Name.make(value)` (`Schema.UUID.make("…")`, `User.make({ … })`),
-  which validates and brands.
-- When the argument is a literal (or a record/array of literals), the compiler runs the
-  schema at compile time, so `Age(200)` or `UUID("nope")` is a **compile error**, not a
-  runtime one.
-- A non-literal argument that fails validation throws a defect; for untrusted input
-  `funkscript check` suggests `Schema.decodeUnknown`, which keeps the failure typed.
-- There is no `as` keyword in FunkScript (Option C). `x as T`, `as const`,
-  `as unknown as T`, and `as any` are parser errors. Exact tuples and narrowed values use
+  which validates refinements and applies brands at runtime (throwing on invalid input).
+- For untrusted input (`Unknown`, request bodies, files), `Schema.decodeUnknown(Name)` keeps
+  validation failures as typed `ParseError` values in the Effect error channel.
+- There is no `as T` casting in FunkScript (Option C). `x as T`, `as const`,
+  `as unknown as T`, and `as any` are rejected. Exact tuples and narrowed values use
   schema constructors (`Pair([1, "ok"])`, `Role("admin")`).
 
 **The feedback:**
 
 ```text
-src/seed.fun:3:22  error  `as` cannot assert a schema type
-  `"1" as UUID` skips validation
-  try: UUID("1")  (validated at compile time for literals)
-
-src/seed.fun:7:15  error  invalid literal for schema `Age`
-  Expected a number between 0 and 150, actual 200
+src/seed.fun:3:22  error  TypeScript 'as' type assertions are not supported
+  use a schema constructor or Schema.decodeUnknown
+  try: UUID("1")
 ```
 
-**The escape hatch:** raw TypeScript (`` `x as T` ``) — visible in review, which is the
+**The escape hatch:** raw TypeScript (`ts { x as T }`) — visible in review and `funkscript escape-audit`, which is the
 point.
 
-**Enforced by:** parser (no `as T`) + compile-time literal validation + `Schema.make`.
+**Enforced by:** parser (no `as T` casts) + `Schema.make` / `Schema.decodeUnknown`.
 
 ---
 
@@ -802,9 +796,7 @@ A language is not just its grammar. The toolchain decides what is easy.
    - constructor names that collide across tagged-union `schema` and `error`;
    - variant names that collide with their union `type`;
    - nullary variant values called as functions, or `error` constructors used as bare values;
-   - explicit `any` in FunkScript-authored types, and `as` in all forms (`as const`, `as T`);
-   - schema constructor calls with literal arguments are validated against the schema at
-     compile time (`Age(200)` is an error);
+   - explicit `any` in FunkScript-authored types, and `as` casts (`as const`, `as T`);
    - hidden inputs: `Date.now`, `Date()`, `Math.random`, `performance.now`,
      `crypto.randomUUID` (use `Clock` / `DateTime` / `Random`);
    - environment globals: `process.env`, `import.meta.env`, `Deno.env`, `Bun.env` (use

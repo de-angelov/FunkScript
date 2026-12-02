@@ -843,6 +843,16 @@ function buildBannedSyntaxHints(
         replacement: "#!",
         description: "Replace '!=' with '#!' (value inequality)",
       });
+    } else if (coreMsg === BANNED_SYMBOLS[";"] && rest.startsWith(";")) {
+      edits.push({
+        file: diagnostic.file,
+        startLine: diagnostic.line,
+        startColumn: diagnostic.column,
+        endLine: diagnostic.line,
+        endColumn: diagnostic.column + 1,
+        replacement: "",
+        description: "Remove semicolon (FunkScript uses newlines)",
+      });
     } else if (
       coreMsg.startsWith("Tabs are not allowed") &&
       rest.startsWith("\t")

@@ -44,7 +44,7 @@ The design rule is simple:
 | Record schema                | `schema User = { id: UUID, name: NonEmptyString, role: String = "member", bio: Option<String> }` |
 | Imported TS schema           | `schema User = from ts<UserProfile>` (derives Effect Schema from TypeScript type)                |
 | Refined schema               | `schema Age = Int \|> Schema.between(0, 150)`                                                    |
-| Schema constructor           | `UUID("1")`, `Age(36)`, `User({ id, name })` (literals validated at compile time)                |
+| Schema constructor           | `UUID("1")`, `Age(36)`, `User({ id, name })` (`Name.make` runtime validation + branding)         |
 | Compile-time type alias      | `schema Lookup = (id: String) => Effect<User, NotFound>`                                         |
 | Error                        | `error NotFound(id: String)`                                                                     |
 | Service                      | `service Greeter` newline `greet: (name: String) => Effect<String>`                              |
@@ -138,8 +138,7 @@ generated output, but not in idiomatic FunkScript:
   inside a raw TypeScript type is still allowed. Convert nullable JavaScript values to `Option`
   at an interop boundary rather than using nullish operators in FunkScript.
 - **Other function forms:** `function`, unparenthesized `x =>`, point-free `>>`.
-- **CommonJS and export variants:** `require`, `module.exports`, `export default`,
-  local `export { ... }` without `from`.
+- **CommonJS and export variants:** `require`, `module.exports`, local `export { ... }` without `from`.
 - **Formatting noise:** semicolons.
 
 Use `js` for JavaScript/Promise interop and `ts { ... }` for TypeScript escapes. `js`
@@ -155,7 +154,8 @@ can handle with `Effect.catchTag("JsInteropError", ...)` or map into an applicat
 Generated code imports a shared adapter from `funkscript/js`; the FunkScript package must
 therefore be available at runtime for modules that use `js`. The exported `JsInteropError`
 class has the same identity across those modules when they use the same package instance.
-Raw TypeScript backtick blocks remain an explicit escape hatch. See §1.8. The complete rejected/replacement table is in
+Raw TypeScript (`ts { ... }`), JavaScript (`js { ... }`), and AssemblyScript (`as { ... }`) blocks
+remain explicit escape hatches. The rejected/replacement table is in
 [rejected-syntax.md](rejected-syntax.md).
 
 ### 0.2 Effect-first replacements
@@ -263,26 +263,22 @@ and catch default effect error export false from import js match mut not or par 
 placeholder in `|> f(a, _)`), not a keyword in the usual sense. `???` is the typed-hole
 operator.
 
-The following words are reserved only to produce a targeted error when someone brings
-JavaScript or TypeScript habits into FunkScript:
+The following words are reserved specifically by the lexer (`BANNED_KEYWORDS`) to produce
+targeted diagnostics when JavaScript or TypeScript habits are brought into FunkScript:
 
 ```text
-arguments   as          async       await       break
-class       continue    data        declare
-delete      do          else        enum        eval
-finally     for         function    if          in
-instanceof  interface   let         module      namespace
-new         null        private     protected   prototype
-public      require     return      static      super
-switch      then        this        throw       try
-type        typeof      undefined   var         void
-while       with        yield
+async       await       class       const       data
+else        extern      finally     fn          for
+function    if          interface   let         null
+return      switch      throw       try         type
+undefined   var         while
 ```
 
-Reserved words are still allowed as record field names and after `.` when the parser
-expects a property name (and `Void` / `undefined` are allowed inside TypeScript type
-annotations); they are rejected when used as declarations, operators, literals, or
-statements.
+Notes:
+
+- `try` is banned everywhere except immediately after `|>>` (`x |>> try`) for pipeline error handling.
+- Reserved words (and `type` / `data`) remain valid as record property keys and after `.` in member access (`record.type`), and `undefined` / `Void` are valid inside raw TypeScript type annotations.
+- TypeScript `x as Type` / `as const` / `as any` casts are not supported; however, `as` is a contextual keyword for AssemblyScript kernel blocks (`as { ... }`) and import aliases (`import { a as b } from "..."`). Other unsupported JS/TS forms (`new`, `this`, `super`, `enum`, `delete`, etc.) are simply not part of FunkScript's grammar.
 
 `=>` is the single arrow for functions, function types, match arms, and explicit returns. `<-` is effect binding. `=` declares an
 immutable binding by default, or updates an explicitly `mut` binding / `mut (draft) =>`
@@ -356,32 +352,26 @@ The lexer decides between division and a regex literal from the previous signifi
 token, the same way JavaScript lexers do. At the start of a statement, `/` begins a regex;
 after an expression, `/` is division. Parenthesize when in doubt.
 
-### 1.8 Raw TypeScript
+### 1.8 Template strings and raw escapes
 
-A backtick block is emitted verbatim:
+Backtick literals are JavaScript/TypeScript template strings (and tagged templates), supporting `${expression}` interpolation and multi-line strings:
 
 ```funscript
-legacy = `require("some-legacy-package")`
+greeting = `Hello, ${name}`
+query = sql`SELECT * FROM users WHERE id = ${userId}`
 ```
 
-```ts
-const legacy = require("some-legacy-package");
+Raw escape hatches use `ts { ... }` (raw TypeScript declarations, expressions, or types), `js { ... }` (foreign JS/Promise calls lifted to `Effect`), and `as { ... }` (AssemblyScript Wasm kernels):
+
+```funscript
+legacy = ts { require("some-legacy-package") }
 ```
 
-Rules:
-
-- A raw block is emitted in the position where it appears. At statement position it may
-  contain statements; in expression position it must contain an expression.
-- It may span lines.
-- To include a literal backtick, escape it as `` \` ``; the compiler removes the escape
-  before emitting.
-- Raw blocks are the explicit escape hatch. They are expected to be rare and should be
-  greppable in CI; a simple search for a backtick in `.fun` files is a useful audit.
+Raw escape blocks (`ts`, `js`, `as`) are explicit, greppable boundaries in code review and `funkscript escape-audit`.
 
 ### 1.9 Semicolons
 
-FunkScript source has no semicolons. Newlines separate statements, and a semicolon is a parse
-error with a suggestion to remove it. Semicolons inside raw TypeScript blocks are fine.
+FunkScript source has no semicolons. Newlines separate statements, and a semicolon in FunkScript code produces a targeted lexer error advising you to remove `;`. Semicolons inside `ts { ... }`, `js { ... }`, `as { ... }`, and string/template literals are allowed.
 
 ### 1.10 Newlines and continuation
 
@@ -392,11 +382,11 @@ Newlines end statements except:
   as an element separator (a comma is also allowed and is inserted by the formatter);
 - after a trailing binary operator (`+`, `|>`, `=`, `<-`, `=>`, `,`, `.`);
 - before a leading `|>`;
-- before a leading `.` or `?.` in a member chain;
-- before a leading `|` in a `match` block or `data` declaration.
+- before a leading `.` in a member chain;
+- before a leading `|` in a `match` block or `schema` declaration.
 
 When a newline is followed by a dedent, the lexer emits `DEDENT` tokens for all closed
-blocks first, and then applies leading-operator continuation (`|>`, `.`, `?.`) at
+blocks first, and then applies leading-operator continuation (`|>`, `.`) at
 the target indentation level.
 
 A newline after an operator is continuation, never an element separator. A newline
@@ -546,7 +536,7 @@ const answer = () => 42;
 - Parameters may use record or array destructuring (`({ id, name }: User) => ...`) and
   optional TypeScript type annotations.
 - Optional generic type parameters precede the parameter list (`<A, B>(a: A, b: B) => ...`),
-  and an explicit return type follows `=>`, before a braced body: `(x: Number) => Number { => x }`.
+  and an optional explicit return type precedes `=>`: `(x: Number): Number => x`.
   A type parameter may be constrained with `extends` (`<Client extends RedisClient>(...) => ...`);
   this is a TypeScript generic constraint, not class inheritance. Generic parameters may also
   follow a binding name (`connect<Client extends RedisClient> = ...`); the formatter normalizes
@@ -669,9 +659,9 @@ recovering package contracts.
 
 ### 3.1.1 Explicit returns and conditional execution
 
-An inline expression returns from a lambda. In a braced or indented function block,
+An inline expression returns from a lambda. In an indented function block,
 `=> expression` is required for the final return and can also be used for an early
-return. A return type can precede a braced body:
+return (braced function bodies are not supported). A return type precedes `=>`:
 
 ```funscript
 absolute = (value: Number): Number =>
@@ -685,7 +675,7 @@ absolute = (value: Number): Number =>
 and then continues; `| Pattern when condition => value` guards a match arm.
 Early returns require an enclosing function.
 
-In both `.fun` and `.funx` source files, a function block whose sole body expression is a single expression, bare JSX element, self-closing element, or fragment may return that expression implicitly without a leading `=>`:
+In both `.fun` and `.funx` source files, a function block whose sole body expression is a single expression may return that expression implicitly without a leading `=>`. In `.funx` files, this also applies to a bare JSX element, self-closing element, or fragment:
 
 ```funscript
 export Message = () =>
@@ -723,16 +713,16 @@ predictable and makes JavaScript interop obvious.
 
 FunkScript has no `new`, no class declarations, no `this`, no `super`, and no prototypes.
 
-- Plain immutable data is a record literal or `type` struct.
-- Tagged unions are `type` declarations with `| Variant(...)` arms.
+- Plain immutable data is a record literal or `schema` struct.
+- Tagged unions are `schema` declarations with `| Variant(...)` arms.
 - Typed errors are `error`.
 - Dependencies are `service` + `Layer`.
 
 If a JavaScript library requires construction with `new`, wrap it in a named function at
-the boundary, or use the raw TypeScript escape hatch. Effect's platform modules already
+the boundary, or use the raw TypeScript escape hatch (`ts { ... }`). Effect's platform modules already
 wrap the common cases (`DateTime`, `Url`, `HttpClient`, etc.); prefer those.
 
-Generated TypeScript may contain `class` and `new` for `service`, `error`, and `type`
+Generated TypeScript may contain `class` and `new` for `service`, `error`, and `schema`
 lowering. That is output, not source syntax; the FunkScript surface still has no classes or
 `new`.
 
@@ -1620,15 +1610,9 @@ const ada = User.make({ id, name, age: 36 });
 Rules:
 
 - `Name(value)` lowers to `Name.make(value)`, which validates refinements and applies
-  brands.
-- **Literal arguments are validated at compile time.** When the argument is a literal, or a
-  record/array built only from literals and other constructor calls, the compiler runs the
-  schema during `funkscript check`; `Age(200)` or `UUID("nope")` is a compile error with
-  the `Schema` parse message.
-- A non-literal argument that fails validation throws a defect at runtime. For untrusted
-  input (`unknown`, request bodies, files), use `Schema.decodeUnknown(Name)`, which keeps
-  the failure as a typed `ParseError`; `funkscript check` suggests it when a constructor is
-  applied to an `unknown`-derived value.
+  brands at runtime (throwing a defect if validation fails).
+- For untrusted input (`Unknown`, request bodies, files), use `Schema.decodeUnknown(Name)`,
+  which keeps validation failure as a typed `ParseError` in the Effect error channel.
 - Compile-time-only `schema` aliases and contracts have no constructor. Generic data
   declarations produce schema factories rather than constructors for raw values.
 - Tagged-union variants (`Circle(...)`) and `error` declarations (`NotFound(...)`) already
@@ -3119,7 +3103,7 @@ statement      = importDecl
                | "when" "(" expression ")" ( "=>" expression | block | bracedBlock )
                | expression ;
 
-exportDecl     = "export" ( schemaDecl | errorDecl | serviceDecl | binding | reExport ) ;
+exportDecl     = "export" ( "default" expression | schemaDecl | errorDecl | serviceDecl | binding | reExport ) ;
 reExport       = "{" identList "}" "from" string ;
 
 binding        = pattern [ ":" type ] "=" expression ;
@@ -3128,20 +3112,20 @@ assignStmt     = assignable "=" expression ;
 assignable     = identifier { "." identifier | "[" expression "]" } ;
 
 expression     = pipeline ;
-pipeline       = logicalOr { "|>" ( pipeMatch | mutStage | logicalOr ) } ;
+pipeline       = logicalOr { ( "|>" | "|>>" ) ( pipeMatch | mutStage | "catch" | "try" | logicalOr ) } ;
 pipeMatch      = "match" INDENT { matchArm } DEDENT ;
 mutStage       = "mut" "(" identifier ")" "=>" ( expression | block ) ;
 logicalOr      = logicalAnd { "or" logicalAnd } ;
-logicalAnd     = nullish { "and" nullish } ;
+logicalAnd     = equality { "and" equality } ;
 equality       = comparison { ( "#=" | "#!" | "@=" | "@!" ) comparison } ;
 comparison     = additive { ( "<" | "<=" | ">" | ">=" ) additive } ;
 additive       = multiplicative { ( "+" | "-" ) multiplicative } ;
 multiplicative = exponent { ( "*" | "/" | "%" ) exponent } ;
 exponent       = unary [ "**" exponent ] ;
 unary          = ( "not" | "-" ) unary | postfix ;
-postfix        = primary { call | member | optMember | index } ;
+postfix        = primary { call | member | index } ;
 call           = "(" [ callArg { "," callArg } ] ")" ;
-callArg        = "_" | expression ;
+callArg        = "_" | "..." expression | expression ;
 
 primary        = literal
                | identifier
@@ -3150,9 +3134,12 @@ primary        = literal
                | array
                | matchExpr
                | effectExpr
+               | parExpr
                | holeExpr
                | function
-               | rawTs
+               | tsEscape
+               | jsEscape
+               | templateLiteral
                | string ;
 
 record         = "{" [ recordEntry { ( "," | NEWLINE ) recordEntry } ] "}" ;
@@ -3164,10 +3151,10 @@ dotPath        = identifier { "." identifier } ;
 
 holeExpr       = "???" [ string ] ;
 
-function       = [ "<" typeParams ">" ] params "=>" ( expression | block | type block ) ;
+function       = [ "<" typeParams ">" ] params [ ":" type ] "=>" ( expression | block ) ;
 params         = "(" [ param { "," param } ] ")" ;
 bracedBlock    = "{" { statement } "}" ;
-param          = ( identifier | recordPattern | arrayPattern ) [ ":" type ] ;
+param          = [ "..." ] ( identifier | recordPattern | arrayPattern ) [ ":" type ] [ "=" expression ] ;
 
 matchExpr      = "match" expression INDENT { matchArm } DEDENT
                | "match" INDENT { condArm } DEDENT
@@ -3176,7 +3163,10 @@ matchArm       = "|" orPattern [ "when" expression ] "=>" ( expression | block )
 condArm        = "|" ( "_" | expression ) "=>" ( expression | block ) ;
 orPattern      = pattern { "|" pattern } ;
 
-effectExpr     = "effect" [ "(" "unscoped" ")" ] "{" { effectStatement } "}" ;
+effectExpr     = "effect" [ "(" "unscoped" ")" ] "{" { effectStatement } "=>" expression "}" ;
+parExpr        = "par" "{" { effectStatement } [ "=>" expression ] "}" ;
+tsEscape       = "ts" "{" (* raw TypeScript *) "}" ;
+jsEscape       = "js" "{" (* raw JS/Promise expression *) "}" ;
 effectStatement = binding
                 | mutBinding
                 | assignStmt
@@ -3231,11 +3221,12 @@ block          = INDENT { statement } DEDENT ;
    discard marker. In expressions, `_` is allowed only as a direct call argument of a
    pipeline stage (`value |> f(a, _)`); nested or standalone `_` in expressions is
    rejected.
-6. **No `as` keyword (Option C).** There is no `as` keyword in FunkScript. `as const`,
-   `as Type`, and `as any` are rejected. Literal narrowing, fixed tuples, and branded
-   types use schema constructors (`Pair([1, "ok"])`, `UUID("1")`) or `Schema.decodeUnknown`.
-7. **Raw TS fences.** Backtick blocks are lexed as opaque text with escape handling; they
-   cannot contain an unescaped backtick.
+6. **No TypeScript `as` casting (Option C).** TypeScript `as const`, `as Type`, and `as any`
+   casts are not supported. Literal narrowing, fixed tuples, and branded types use schema
+   constructors (`Pair([1, "ok"])`, `UUID("1")`) or `Schema.decodeUnknown`. (`as` is only
+   used for AssemblyScript `as { ... }` kernel blocks and `import { a as b }` aliases.)
+7. **Raw TS/JS fences.** `ts { ... }`, `js { ... }`, and `as { ... }` blocks are scanned as
+   brace-balanced raw source fences.
 8. **Schema declarations and refinement pipelines.** A `schema` right-hand side ends at a
    newline that is not inside balanced `()`, `[]`, `{}`, or `<>` and is not continued by a
    leading `|>` or `|`, or at a dedent.
@@ -3246,12 +3237,12 @@ block          = INDENT { statement } DEDENT ;
 11. **Nullary constructors.** `Red()` is rejected for a tagged-union `schema` variant; write
     `Red`. `Boom()` is a _construction_ of a nullary error (`new Boom()`); the declaration
     may be written `error Boom` or `error Boom()`.
-12. **Banned words.** `let`, `var`, `class`, `null`, `undefined`, `any`, `return`, `data`,
-    `type`, `with`, and the other reserved words produce a targeted error with the
-    Effect-first replacement, not a generic unexpected-token message.
+12. **Banned words and symbols.** `let`, `var`, `const`, `class`, `null`, `undefined`,
+    `return`, `data`, `type`, `fn`, `extern`, `;`, `++`, `--`, `:=`, `&&`, `||`, `!`,
+    `==`, `!=`, `===`, `!==`, and `??` produce targeted lexer diagnostics with the
+    Effect-first replacement.
 13. **Dedent before leading pipeline.** On a newline with decreased indentation, the lexer
-    emits all pending `DEDENT` tokens before suppressing `NEWLINE` for a leading `|>`,
-    `.`, or `?.`.
+    emits all pending `DEDENT` tokens before suppressing `NEWLINE` for a leading `|>` or `.`.
 
 ---
 
@@ -3262,7 +3253,7 @@ These are the choices that came out of checking the surface for ambiguity:
 | Decision                                                                      | Why                                                                                                                                                                                                                                                      |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unified `schema` = Effect `Schema` + Tagged Unions (`\| Variant`) + TS `type` | Naming the keyword `schema` (instead of `type` or `data`) makes it explicit that declarations compile to runtime Effect `Schema` validators + `Data.TaggedEnum` + static TypeScript types.                                                               |
-| `\|> Schema.*` refinements + `?` / `= default` in `schema`                    | Constraints and branding are schema refinements; optional fields decode to Effect `Option`, and defaults are applied during decoding.                                                                                                                    |
+| `\|> Schema.*` refinements + `Option<T>` / `= default` in `schema`                    | Constraints and branding are schema refinements; optional fields use `Option<T>`, and defaults are applied during decoding (`?` field syntax is rejected). |
 | `{ ...x, a.b: 1 }` and `mut` for immutable updates (no `with`)                | Shallow spreads emit `{ ...x, k: v }`, while nested dot-paths (`a.b: 1`) and `mut draft = x` / `\|> mut (d) => ...` lower to Mutative's `create(...)` with fast structural sharing on plain `Schema`/`ts-pattern` objects.                               |
 | Local `mut` + `=` with copy-on-write                                          | `mut` marks local mutable bindings and `\|> mut (d) =>` drafts explicitly up front; reassignment uses normal `=` (no extra `:=` operator) and path updates on a `mut` binding lower to `create(...)`.                                                    |
 | `\|> f(a, _)` pipeline argument placeholder                                   | Lets uncurried multi-argument functions participate in pipelines without throwaway lambdas, while banning nested `_` (`_.x`, `f(g(_))`) to prevent scope ambiguity.                                                                                      |
@@ -3275,13 +3266,13 @@ These are the choices that came out of checking the surface for ambiguity:
 | Typed holes (`???`)                                                           | Lowers to `never`-typed throw and inspects `checker.getContextualType` + scope symbols; warns in `dev`/`check`, fails in `build`.                                                                                                                        |
 | Constructor-header cache for `match`                                          | Resolves tagged-union `schema` and `error` positional field names across `.fun` files so generated TypeScript keeps readable named destructuring without `_0`, `_1` tuple pollution.                                                                     |
 | `=>` in both terms and types                                                  | One arrow in the entire language (`(a: A) => B` for both lambdas and function types, compiling to `=>` in TypeScript); the same arrow is used throughout.                                                                                                |
-| No `as` keyword (Option C)                                                    | `as` is eliminated entirely from keywords; `UUID("1")` / `Pair([1, "ok"])` use schema constructors, so brands cannot be forged and narrowing is non-magical.                                                                                             |
+| No TypeScript `as` casts (Option C)                                           | TypeScript `as T` / `as any` / `as const` assertions are not supported (`as` is only for `as { ... }` AssemblyScript kernels and import aliases); `UUID("1")` / `Pair([1, "ok"])` use schema constructors, so brands cannot be forged and narrowing is non-magical. |
 | `Clock` / `DateTime` / `Random` instead of `Date.now` / `Math.random`         | Time and randomness are services, so tests control them with `TestClock` and seeded `Random`.                                                                                                                                                            |
 | `Config` instead of `process.env`                                             | Configuration is typed, `Schema`-validated, `Redacted` for secrets, and overridable via `ConfigProvider` in tests.                                                                                                                                       |
 | `run*` only in `entry` modules                                                | Library code describes effects; `export main` is run once with `runMain`, and every Promise boundary is listed in `funscript.json`.                                                                                                                      |
 | No `go` / `chan` / `select` syntax                                            | Effect fibers, `Queue`, and `Effect.race` already are goroutines, channels, and select — structured, interruptible, and typed. `forkScoped` is the default fork; `forkDetach` and unbounded concurrency are flagged.                                     |
 | `and`/`or`/`not` only                                                         | One boolean spelling; symbols are rejected, not normalized.                                                                                                                                                                                              |
-| Only `match` (no `if`, `then`, `else`, `switch`, or `? :`)                    | One branching construct for both structural patterns (`match x`) and boolean conditions (`match` without a scrutinee), reducing active keywords to 15.                                                                                                   |
+| Only `match` (no `if`, `then`, `else`, `switch`, or `? :`)                    | One branching construct for both structural patterns (`match x`) and boolean conditions (`match` without a scrutinee), keeping the active keyword set to 20. |
 | No bitwise operators                                                          | `\|` already has a language meaning; bitwise is rare and explicit via raw TS.                                                                                                                                                                            |
 | Capitalization is semantic                                                    | Pattern bindings vs. constructors need no guessing.                                                                                                                                                                                                      |
 | `_tag` reserved                                                               | The Effect/ts-pattern discriminant cannot be accidentally shadowed.                                                                                                                                                                                      |

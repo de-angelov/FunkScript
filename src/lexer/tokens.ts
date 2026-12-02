@@ -163,6 +163,10 @@ export const BANNED_SYMBOLS: Record<string, string> = {
   "===": "FunkScript reference identity uses '@='.",
   "!==": "FunkScript reference inequality uses '@!'.",
   "??": "FunkScript has no nullish coalescing; model absence with Option instead.",
+  ";": "FunkScript uses newlines instead of semicolons; remove ';'.",
+  "++": "FunkScript has no '++'; use 'mut' with 'x = x + 1' or immutable pipelines.",
+  "--": "FunkScript has no '--'; use 'mut' with 'x = x - 1' or immutable pipelines.",
+  ":=": "FunkScript binds with '=' ('name = value' or 'mut name = value'), not ':='.",
 };
 
 // JSX token constants for direct imports

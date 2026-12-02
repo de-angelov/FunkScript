@@ -213,10 +213,11 @@ See [examples/assemblyscript-numeric.fun](examples/assemblyscript-numeric.fun) a
 
 ## Scope and non-goals
 
-FunkScript is not a replacement runtime, package manager, framework, or test runner. Use the
-TypeScript ecosystem directly for those concerns: Effect for runtime services, Vite for web
-development, Vitest for tests, and npm/pnpm/Bun for packages. The planned `new`, `dev`,
-`preview`, `test`, `add`, and `doctor` CLI wrappers are not currently implemented.
+FunkScript is not a replacement runtime, package manager, or bundler framework. Use the
+TypeScript ecosystem directly for those concerns: Effect for runtime services, Vite or
+Bun/esbuild for web development, and npm/pnpm/Bun for packages. The CLI does not
+currently provide `dev`, `preview`, or `add` (`init`/`new`, `test`, and `doctor` are
+implemented).
 
 ## License
 

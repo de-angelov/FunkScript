@@ -238,7 +238,7 @@ That constraint drives almost every decision in this document.
 - **No null or undefined literals.** Use `Option` (`Option.none()`, `Option.fromNullable`,
   `Option.getOrUndefined`) or `Effect.void`.
 - **No cross-language targets.** TypeScript only. This is a feature, not a limitation.
-- **No own package manager.** npm/pnpm/Bun manage packages; `funscript add` delegates.
+- **No own package manager.** npm/pnpm/Bun manage packages (note: `funkscript add` is not currently implemented).
 - **No backwards-compatibility promises before 0.1.** The syntax is allowed to change.
 
 ---
@@ -1085,8 +1085,7 @@ Rules:
   report the expected type and local bindings in scope, warns in `funscript dev` / `funkscript check`,
   and is a hard error in `funkscript build`.
 - Every data-shape `schema` and built-in Schema scalar is a validating constructor:
-  `UUID("1")`, `Age(36)`, `User({ ... })` lower to `Name.make(...)`, and literal arguments
-  are validated at compile time (`Age(200)` is a compile error).
+  `UUID("1")`, `Age(36)`, `User({ ... })` lower to `Name.make(...)`.
 - There is no `as` keyword in FunkScript (Option C). `x as T`, `as const`,
   `as unknown as T`, and `as any` are parser errors; use a schema constructor or
   `Schema.decodeUnknown(T)` instead.

@@ -218,6 +218,14 @@ export class Lexer {
       if (this.matchAhead("??")) {
         throw new LexerError(BANNED_SYMBOLS["??"], this.currentSpan(2));
       }
+      if (
+        this.matchAhead("++") ||
+        this.matchAhead("--") ||
+        this.matchAhead(":=")
+      ) {
+        const op = this.source.slice(this.offset, this.offset + 2);
+        throw new LexerError(BANNED_SYMBOLS[op], this.currentSpan(2));
+      }
 
       // Strings
       if (char === '"') {
@@ -366,6 +374,8 @@ export class Lexer {
           break;
         case "!":
           throw new LexerError(BANNED_SYMBOLS["!"], this.currentSpan(1));
+        case ";":
+          throw new LexerError(BANNED_SYMBOLS[";"], this.currentSpan(1));
         default:
           throw new LexerError(
             `Unexpected character '${char}'`,

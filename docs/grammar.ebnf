@@ -1,4 +1,4 @@
-(* FunkScript 0.1 Formal Grammar (EBNF) *)
+(* FunkScript Formal Grammar (EBNF) *)
 
 (* ========================================================================= *)
 (* 1. Lexical Grammar                                                        *)
@@ -20,9 +20,9 @@ digit                = "0" ... "9" ;
 identifier           = lowercase_letter, { lowercase_letter | uppercase_letter | digit | "_" } ;
 upper_identifier     = uppercase_letter, { lowercase_letter | uppercase_letter | digit | "_" } ;
 
-keyword              = "and" | "effect" | "error" | "export" | "false"
-                     | "from" | "import" | "match" | "mut" | "not"
-                     | "or" | "schema" | "service" | "true" | "when" ;
+keyword              = "and" | "catch" | "default" | "effect" | "error" | "export"
+                     | "false" | "from" | "import" | "js" | "match" | "mut" | "not"
+                     | "or" | "par" | "schema" | "service" | "true" | "ts" | "when" ;
 
 boolean_literal      = "true" | "false" ;
 int_literal          = digit, { digit } ;
@@ -42,7 +42,8 @@ typed_hole           = "???", [ string_literal ] ;
 
 program              = { top_level_item | NEWLINE }, EOF ;
 
-top_level_item       = [ "export" ], declaration ;
+top_level_item       = "export", "default", expression, NEWLINE
+                     | [ "export" ], declaration ;
 
 declaration          = import_declaration
                      | schema_declaration
@@ -186,16 +187,16 @@ dot_path             = identifier, ".", identifier, { ".", identifier } ;
 array_expr           = "[", [ argument_list ], "]" ;
 
 (* Function Expression *)
-function_expr        = [ type_params ], "(", [ param_list ], ")", "=>", ( function_body | type_annotation, braced_body ) ;
-braced_body          = "{", { statement, [ NEWLINE ] }, "}" ;
+function_expr        = [ type_params ], "(", [ param_list ], ")", [ ":", type_annotation ], "=>", function_body ;
 param_list           = param, { ",", param }, [ "," ] ;
-param                = identifier, [ ":", type_annotation ] ;
+param                = [ "..." ], identifier, [ ":", type_annotation ], [ "=", expression ] ;
 function_body        = expression
                      | NEWLINE, INDENT, block_body, DEDENT ;
 
-block_body           = { statement, NEWLINE }, expression ;
+block_body           = { statement, NEWLINE }, explicit_return ;
 (* Explicit returns and conditional execution are valid within function bodies. *)
 explicit_return      = "=>", expression ;
+braced_body          = "{", { statement, [ NEWLINE ] }, "}" ;
 when_statement       = "when", "(", expression, ")", ( explicit_return | function_body | braced_body ) ;
 statement            = binding_declaration
                      | explicit_return
@@ -263,4 +264,4 @@ effect_statement     = effect_bind
 effect_bind          = identifier, "<-", expression ;
 effect_discard       = "_", "<-", expression ;
 
-effect_control_flow  = match_expr ;
+effect_control_flow  = match_expr | when_statement ;

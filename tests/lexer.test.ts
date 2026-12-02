@@ -537,5 +537,14 @@ block
         new Lexer(`obj = { fn: () => { data X = 1 } }`).tokenize(),
       ).toThrow(LexerError);
     });
+
+    it("rejects semicolons in FunkScript code while allowing them inside ts blocks and strings", () => {
+      expect(() => new Lexer(`x = 1;`).tokenize()).toThrow(
+        /FunkScript uses newlines instead of semicolons/,
+      );
+      expect(() =>
+        new Lexer(`ts { const x = 1; }\ns = "a;b"\nt = \`a;b\``).tokenize(),
+      ).not.toThrow();
+    });
   });
 });

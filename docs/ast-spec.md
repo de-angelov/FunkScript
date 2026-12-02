@@ -381,10 +381,9 @@ export interface OrPattern extends NodeBase {
 
 ## 6. Effect Blocks
 
-The canonical source spelling is brace-delimited `effect { ... }`. The existing
-indentation-based form is compatible and produces the same AST. Both forms preserve
-the rule that bindings and discards sequence effects while the final expression is
-returned.
+The canonical source spelling is brace-delimited `effect { ... }`. Indentation-based `effect`
+blocks are not supported (`effect` requires braces). Both bindings and discards sequence
+effects while `=> expression` returns the final value.
 
 ```typescript
 export interface EffectBlockExpression extends NodeBase {

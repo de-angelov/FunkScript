@@ -21,16 +21,11 @@ or building stale code.
 FunkScript's **language tooling is already strong**. The compiler has spans, source maps, stable
 diagnostic codes, explanations, and suggested fixes. The LSP covers diagnostics, hover,
 completion, definition, references, rename, and formatting. The formatter has a Prettier plugin.
-Project policies (`noTs`, `noGlobalThis`, `noOptional`, `barePipelines`, `effectOnly`) are ahead
+Project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`, `effectOnly`) are ahead
 of most young languages. Incremental watch builds, benchmarks, conformance tests, and a package
 smoke test are in place.
 
-The weak layer is **project tooling**. Today `funscript` is a file-oriented compiler CLI. Elixir
-and Gleam are project-oriented toolchains: they scaffold, format, test, document, and build a
-project as a unit. FunkScript already documents the right target in
-[`pit-of-success.md`](pit-of-success.md) §3 and [`proposal.md`](proposal.md) §7: `new`, `dev`,
-`build`, `preview`, `test`, `check`, `fmt`, `run`, `add`, and `doctor`. Finishing that design is
-the highest-leverage work.
+The weak layer is **project tooling** in that 0.2.3 snapshot. Elixir and Gleam are project-oriented toolchains: they scaffold, format, test, document, and build a project as a unit. Later releases added `init` (`new`), `test`, `doctor`, `doc`, and bundled `build` (`--engine auto|bun|esbuild`), while `dev`, `preview`, and `add` remain intentionally unavailable.
 
 The most urgent fixes are not new language features. They are:
 
@@ -55,8 +50,8 @@ The most urgent fixes are not new language features. They are:
   document/workspace symbols, formatting, and two pipeline-style code actions.
 - **Formatter:** canonical printer plus a Prettier plugin; format-on-save defaults in the VS Code
   extension.
-- **Project policies:** `funscript.config.fun` supports `noTs`, `noGlobalThis`, `noOptional`,
-  `barePipelines`, `effectOnly`, and formatter width/indent settings.
+- **Project policies:** `funscript.config.fun` supports `noTs`, `noGlobalThis`,
+  `barePipelines`, `noDeepDestructure`, `effectOnly`, and formatter width/indent settings.
 - **Incremental builds:** `funkscript build --watch` uses an `IncrementalBuildSession`, package
   fingerprints, and dependency keys.
 - **Verification:** conformance/golden fixtures, example-app builds, language-contract tests,
@@ -266,21 +261,12 @@ There is no `funkscript test`, no `*.test.fun` discovery, and no doctests. Elixi
 - `funscript clean` removes `.funscript`, `.funscript-cache`, and configured build output. Never
   delete source.
 
-### 11. `build`, `dev`, `preview`, and `add` are misaligned with the design docs
+### 11. `dev`, `preview`, and `add` are not implemented (`build` uses Bun/esbuild)
 
-The proposal says `funkscript build` is a Vite production build, and `dev`/`preview` are Vite
-delegates. Today `build` is really "emit TypeScript."
-
-**Recommendation.**
-
-- `emit` — file-level TypeScript output (current behavior).
-- `build` — `check` plus Vite production build; `--target node` for Node/library mode.
-- `dev` — Vite dev server plus a typecheck watcher.
-- `preview` — Vite preview.
-- `add` — delegate to npm/pnpm/Bun; no new registry or lockfile.
-
-This is the Go/Gleam-style "one command per concern" design already described in
-[`pit-of-success.md`](pit-of-success.md) §3.2–3.6.
+The early proposal planned `dev`, `preview`, and `add` CLI wrappers. In the current CLI,
+`dev`, `preview`, and `add` are intentionally not provided (`funkscript --help` directs users
+to Vite/npm/pnpm/Bun), while `init` (`new`), `test`, `doctor`, `doc`, and `build` (with
+`--engine auto|bun|esbuild`) are implemented.
 
 ---
 
@@ -396,12 +382,12 @@ users use `funkscript check`. These are two paths that can disagree.
 - `funscript --version` matches `package.json`; `funscript help fmt` shows `fmt` help.
 - `funkscript doctor` catches a missing Vite plugin or config mismatch.
 
-### Next milestone (P1)
+### Next milestone (P1) — status update
 
-7. `funscript new` and `init`.
-8. `funkscript test` with `.fun` discovery and doctests.
-9. `dev`, `preview`, `build`, and `add` aligned with the Vite-first design.
-10. Config unification and LSP/REPL/`tsc` parity.
+7. `funkscript init` (`new` alias) — implemented.
+8. `funkscript test` with `.fun` discovery — implemented.
+9. `dev`, `preview`, and `add` — intentionally not provided in CLI (`build` uses Bun/esbuild); only ecosystem docs/config alignment remains.
+10. Config unification and LSP/REPL/`tsc` parity — implemented (`project-config.ts`).
 
 ### Later (P2)
 
