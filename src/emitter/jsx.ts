@@ -80,7 +80,7 @@ export function emitJsxExpressionContainer(
 }
 
 export function emitJsxText(text: JSXText): string {
-  return text.value;
+  return text.value.replace(/[>}]/g, (ch) => (ch === ">" ? '{">"}' : '{"}"}'));
 }
 
 export function emitJsxChild(ctx: JsxEmitterContext, child: JSXChild): string {

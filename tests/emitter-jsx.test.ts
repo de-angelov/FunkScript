@@ -437,5 +437,17 @@ export list = <ul>
       expect(tsx).toContain("pipe(");
       expect(tsx).toContain("Array.map((i) => <li>{i}</li>)");
     });
+
+    it("escapes literal '>' and '}' characters in JSX text so emitted TSX typechecks", async () => {
+      const code = `export view = <div>1 > 0 and }</div>`;
+      const tsx = await compileFunx(code);
+      expect(tsx).toContain('{">"}');
+      expect(tsx).toContain('{"}"}');
+
+      const check = await Effect.runPromise(
+        typeCheckVirtualFiles({ "view.funx": code }),
+      );
+      expect(check.success).toBe(true);
+    });
   });
 });
