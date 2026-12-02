@@ -4,6 +4,8 @@ import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import ts from "typescript";
+import { FUNSCRIPT_VERSION } from "../version.js";
 import { loadProjectConfig } from "../compiler/project-config.js";
 import {
   DEFAULT_TYPE_VIEW_DIR,
@@ -11,19 +13,128 @@ import {
   typeViewManifestSources,
 } from "../compiler/type-view-paths.js";
 import { isFunSourceFile } from "../compiler/modules/source-files.js";
-import { isModuleNotFoundError, toErrorMessage } from "../errors.js";
+import {
+  isFileNotFoundError,
+  isModuleNotFoundError,
+  toErrorMessage,
+} from "../errors.js";
 import { findFunFiles } from "./io.js";
+
+type DoctorCheck = {
+  name: string;
+  status: "pass" | "warning" | "fail";
+  message: string;
+};
+
+async function packageVersionFromEntry(
+  entry: string,
+): Promise<string | undefined> {
+  let directory = path.dirname(entry);
+  for (;;) {
+    try {
+      const pkg = JSON.parse(
+        await fs.readFile(path.join(directory, "package.json"), "utf8"),
+      ) as { name?: unknown; version?: unknown };
+      if (pkg.name === "funkscript" && typeof pkg.version === "string")
+        return pkg.version;
+    } catch {
+      // Continue through parents when there is no readable package manifest.
+    }
+    const parent = path.dirname(directory);
+    if (parent === directory) return undefined;
+    directory = parent;
+  }
+}
+
+/** Inspect installed/configured versions without starting an arbitrary executable. */
+export async function inspectCompilerVersions(
+  root: string,
+  runningVersion: string,
+): Promise<DoctorCheck[]> {
+  const checks: DoctorCheck[] = [
+    {
+      name: "Running compiler",
+      status: "pass",
+      message: `FunkScript ${runningVersion}`,
+    },
+  ];
+  let installedVersion: string | undefined;
+  let entry: string | undefined;
+  try {
+    entry = createRequire(path.join(root, "package.json")).resolve(
+      "funkscript",
+    );
+    installedVersion = await packageVersionFromEntry(entry);
+  } catch (error) {
+    if (!isModuleNotFoundError(error)) throw error;
+  }
+  checks.push(
+    installedVersion
+      ? {
+          name: "Project compiler",
+          status: installedVersion === runningVersion ? "pass" : "warning",
+          message: `Project resolves FunkScript ${installedVersion} at ${entry}; running compiler is ${runningVersion}`,
+        }
+      : {
+          name: "Project compiler",
+          status: "warning",
+          message:
+            "No project FunkScript installation found; commands may use a global compiler.",
+        },
+  );
+
+  const settingsPath = path.join(root, ".vscode", "settings.json");
+  let settingsText: string | undefined;
+  try {
+    settingsText = await fs.readFile(settingsPath, "utf8");
+  } catch (error) {
+    if (!isFileNotFoundError(error)) throw error;
+  }
+  if (settingsText !== undefined) {
+    const parsed = ts.parseConfigFileTextToJson(settingsPath, settingsText);
+    if (parsed.error) {
+      checks.push({
+        name: "VS Code server setting",
+        status: "warning",
+        message:
+          "Cannot parse .vscode/settings.json; check the FunkScript server setting in VS Code.",
+      });
+    } else {
+      const settings: unknown = parsed.config;
+      const configured =
+        typeof settings === "object" && settings !== null
+          ? (settings as Record<string, unknown>)["funscript.serverPath"]
+          : undefined;
+      if (typeof configured === "string" && configured.trim()) {
+        const missingPath =
+          path.isAbsolute(configured) && !existsSync(configured);
+        const configuredVersion =
+          path.isAbsolute(configured) && !missingPath
+            ? await packageVersionFromEntry(configured)
+            : undefined;
+        checks.push({
+          name: "VS Code server setting",
+          status:
+            !configuredVersion ||
+            (installedVersion && configuredVersion !== installedVersion)
+              ? "warning"
+              : "pass",
+          message: `Workspace config specifies ${configured}${configuredVersion ? ` (FunkScript ${configuredVersion})` : missingPath ? " (file not found)" : " (version not determined)"}; check the VS Code status bar for the running server.`,
+        });
+      }
+    }
+  }
+  return checks;
+}
 
 export const doctorCommand = (args: string[]) =>
   Effect.gen(function* () {
-    type Check = {
-      name: string;
-      status: "pass" | "warning" | "fail";
-      message: string;
-    };
-    const checks: Check[] = [];
-    const add = (name: string, status: Check["status"], message: string) =>
-      checks.push({ name, status, message });
+    const checks: DoctorCheck[] = [];
+    const add = (
+      name: string,
+      status: DoctorCheck["status"],
+      message: string,
+    ) => checks.push({ name, status, message });
 
     const major = Number(process.versions.node.split(".")[0]);
     add(
@@ -74,6 +185,12 @@ export const doctorCommand = (args: string[]) =>
         }
       }
     }
+
+    checks.push(
+      ...(yield* Effect.promise(() =>
+        inspectCompilerVersions(process.cwd(), FUNSCRIPT_VERSION),
+      )),
+    );
 
     try {
       loadProjectConfig(process.cwd());

@@ -74,6 +74,22 @@ export interface JsonCheckReport {
   diagnostics: JsonCheckDiagnostic[];
 }
 
+/** Shared public fields used by CLI JSON and editor diagnostics. */
+export function diagnosticFields(diagnostic: TypeCheckDiagnostic) {
+  return {
+    file: diagnostic.file,
+    line: diagnostic.line,
+    column: diagnostic.column,
+    endLine: diagnostic.endLine,
+    endColumn: diagnostic.endColumn,
+    severity: diagnostic.category,
+    code: diagnostic.diagnosticCode ?? diagnostic.code,
+    message: stripLocationSuffix(diagnostic.message),
+    explanation: diagnostic.explanation,
+    help: diagnostic.suggestedAction,
+  };
+}
+
 const ANSI_ESCAPE_RE = new RegExp(
   `${String.fromCharCode(0x1b)}\\[[0-9;]*m`,
   "g",
@@ -1025,6 +1041,7 @@ export function classifyDiagnostic(
 
   if (
     diagnostic.code === "SYNTAX" ||
+    diagnostic.code === "FS_SYNTAX" ||
     diagnostic.diagnosticCode === "FS_SYNTAX"
   ) {
     return {

@@ -1,0 +1,45 @@
+[
+  {
+    "name": "A JavaScript boolean operator in FunkScript",
+    "source": "boolean-operator.fun",
+    "fixed": "boolean-operator.fixed.fun",
+    "code": "FS_SYNTAX",
+    "line": 1,
+    "column": 23,
+    "message": "logical AND is 'and'",
+    "help": "Replace '&&' with 'and'",
+    "hintKind": "replace-banned-syntax",
+    "replacement": "and"
+  },
+  {
+    "name": "A match missing a union variant",
+    "source": "missing-match-arm.fun",
+    "fixed": "missing-match-arm.fixed.fun",
+    "code": "FS_NON_EXHAUSTIVE_MATCH",
+    "line": 7,
+    "column": 3,
+    "message": "Missing variant: 'Overnight'",
+    "help": "Add arm '| Overnight => ...'",
+    "hintKind": "add-match-arms"
+  },
+  {
+    "name": "A record missing a required field",
+    "source": "missing-record-field.fun",
+    "fixed": "missing-record-field.fixed.fun",
+    "code": "TS2741",
+    "line": 2,
+    "column": 8,
+    "message": "missing the required field 'email'",
+    "help": "Add the 'email' field"
+  },
+  {
+    "name": "An unhandled Effect error channel",
+    "source": "unhandled-effect-error.fun",
+    "fixed": "unhandled-effect-error.fixed.fun",
+    "code": "FS_UNHANDLED_ERROR",
+    "line": 5,
+    "column": 56,
+    "message": "Effect error channel mismatch: expected never, got Boom.",
+    "help": "Handle the failing error"
+  }
+]

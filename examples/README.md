@@ -38,11 +38,8 @@ examples/
 │   ├── rest-api-server.fun       # Native Node HTTP server, schema-checked bodies (port 3000)
 │   └── todo-dashboard.funx       # Full reactive dashboard app with composed components and state drafts
 │
-├── solid-demo/                   # Multi-file Solid.js integration showcase
-│   ├── app.ts                    # Solid app runner importing compiled FunkScript domain logic
-│   ├── domain.fun                # FunkScript business domain models and services
-│   ├── domain.ts                 # Type bindings for domain logic
-│   └── solid-in-funscript.fun    # FunkScript implementation using Solid reactive primitives
+├── solid-demo/                   # Solid.js reactive browser app
+│   └── app.funx                  # Solid components, signals, and an immutable todo model
 │
 └── fixtures/                     # Compiler & formatter test fixtures (separate from runnable examples)
     ├── 01-basic-bindings.fun
@@ -71,7 +68,7 @@ examples/
 | `rest-api-server.fun`       | Effect HTTP routes with schema-checked request bodies and structured errors                                                                                     |
 | `shapes.fun`                | Canonical showcase: Tagged-union `schema` definitions (`Circle`, `Rect`, `Point`), guard conditions, exhaustive `match` expressions                             |
 | `sqlite-repository.fun`     | Persistent repository API using Node built-in SQLite, schema decoding, and create/update/delete operations (requires Node.js 22+)                               |
-| `solid-demo/`               | Multi-file Solid.js framework integration showing how compiled FunkScript modules interoperate seamlessly with modern TypeScript ecosystems                      |
+| `solid-demo/`               | Solid.js components and reactive todo interactions written in FunkScript JSX                                                                                 |
 | `todo-dashboard.funx`       | Interactive multi-component JSX dashboard featuring stat cards, filter buttons, item rows, and Mutative state draft updates                                     |
 | `todo-http.fun`             | Canonical showcase: Service simulation with `effect` blocks, runtime schema parsing, retry policies with backoff, layer provision                               |
 | `todo-service.fun`          | Repository service pattern using Effect services, layers, and TypeScript helper escape hatches                                                                  |

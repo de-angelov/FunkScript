@@ -1,0 +1,46 @@
+import {
+  DiagnosticSeverity,
+  type Diagnostic,
+} from "vscode-languageserver/node";
+import type { TypeCheckDiagnostic } from "../compiler/check.js";
+import {
+  attachRepairHints,
+  diagnosticFields,
+} from "../compiler/diagnostics-json.js";
+
+/** Project the same diagnostic data used by check --json into LSP coordinates. */
+export function toLspDiagnostic(
+  item: TypeCheckDiagnostic,
+  source: string,
+): Diagnostic {
+  const details = attachRepairHints(diagnosticFields(item), source);
+  return {
+    range: {
+      start: {
+        line: Math.max(0, item.line - 1),
+        character: Math.max(0, item.column - 1),
+      },
+      end: {
+        line: Math.max(0, (item.endLine ?? item.line) - 1),
+        character: Math.max(0, (item.endColumn ?? item.column + 1) - 1),
+      },
+    },
+    severity:
+      item.category === "error"
+        ? DiagnosticSeverity.Error
+        : item.category === "warning"
+          ? DiagnosticSeverity.Warning
+          : DiagnosticSeverity.Information,
+    source: "funscript",
+    code: item.code,
+    message: details.message,
+    data: {
+      primaryMessage: details.message,
+      diagnosticCode: details.code,
+      explanation: details.explanation,
+      suggestedAction: details.help,
+      funCode: details.funCode,
+      repairHints: details.repairHints,
+    },
+  };
+}

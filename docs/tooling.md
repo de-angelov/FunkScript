@@ -30,9 +30,15 @@ config. Use `--check` with stdin to check without writing formatted text to stdo
 For CI, `funkscript check src --json` emits a JSON object containing `success`, error and warning
 counts, and diagnostics with source locations, severity, code, message, explanation and help text.
 Use `--sarif` for SARIF 2.1.0 output. Add `--warnings-as-errors` to make warnings fail the command.
+Language-server diagnostics expose the same canonical code, explanation, suggested action, and
+repair hints in their `data` field. Their standard LSP `code` remains the original compiler or
+TypeScript code for compatibility; LSP positions use zero-based lines and columns.
 
 Run `funkscript doctor` to check the Node version, package module mode, compiler dependencies,
 FunkScript config, source files, duplicate `.fun`/`.funx` stems, and generated type-view manifest.
+It also compares the running compiler with the project installation and reports an explicit
+workspace VS Code server setting. The VS Code status bar identifies the server actually running;
+`doctor` cannot inspect the editor process or user-level VS Code settings.
 `--json` returns the same checks in machine-readable form; required failures exit nonzero.
 
 ### Bun executable builds

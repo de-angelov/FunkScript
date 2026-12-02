@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import * as cp from "node:child_process";
 import * as path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   LanguageClient,
   type LanguageClientOptions,
@@ -17,6 +17,72 @@ let traceOutputChannel: vscode.LogOutputChannel | undefined;
 let fileWatcher: vscode.FileSystemWatcher | undefined;
 let restartQueue: Promise<void> = Promise.resolve();
 let shuttingDown = false;
+let activeServerPath: string | undefined;
+let dependencyTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Find the nearest installed compiler without searching outside the workspace. */
+export function findWorkspaceServer(
+  filePath: string,
+  workspaceRoot: string,
+): string | undefined {
+  const root = path.resolve(workspaceRoot);
+  let directory = path.resolve(filePath);
+  if (!directory.startsWith(root + path.sep) && directory !== root)
+    return undefined;
+  for (;;) {
+    const packageDir = path.join(directory, "node_modules", "funkscript");
+    try {
+      const pkg = JSON.parse(
+        readFileSync(path.join(packageDir, "package.json"), "utf8"),
+      ) as { bin?: string | Record<string, string> };
+      const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.funkscript;
+      if (bin) {
+        const executable = path.resolve(packageDir, bin);
+        if (existsSync(executable)) return executable;
+      }
+    } catch {
+      // Missing or incomplete installs fall back to the next ancestor.
+    }
+    if (directory === root) return undefined;
+    const parent = path.dirname(directory);
+    if (parent === directory) return undefined;
+    directory = parent;
+  }
+}
+
+export function resolveServerPath(doc?: vscode.TextDocument): string {
+  const config = vscode.workspace.getConfiguration("funscript", doc?.uri);
+  const configured = config.get<string>("serverPath") || "funkscript";
+  const inspected = config.inspect?.<string>("serverPath");
+  const explicit = inspected
+    ? (inspected.workspaceFolderValue ??
+      inspected.workspaceValue ??
+      inspected.globalValue)
+    : configured !== "funkscript"
+      ? configured
+      : undefined;
+  if (explicit) return explicit;
+  const folder = doc
+    ? vscode.workspace.getWorkspaceFolder(doc.uri)
+    : vscode.workspace.workspaceFolders?.[0];
+  const root = folder?.uri?.fsPath;
+  if (!root) return "funkscript";
+  const directory = doc && !doc.isUntitled ? path.dirname(doc.fileName) : root;
+  return findWorkspaceServer(directory, root) ?? "funkscript";
+}
+
+function selectedDocument(): vscode.TextDocument | undefined {
+  const doc = vscode.window.activeTextEditor?.document;
+  return doc && isFunScriptDocument(doc) ? doc : undefined;
+}
+
+function scheduleDependencyRestart(): void {
+  if (dependencyTimer) clearTimeout(dependencyTimer);
+  dependencyTimer = setTimeout(() => {
+    dependencyTimer = undefined;
+    if (!shuttingDown) void restartServer();
+  }, 500);
+}
 
 function releaseWatcher(): void {
   fileWatcher?.dispose();
@@ -238,7 +304,7 @@ export function restartServer(): Promise<void> {
 
 async function performRestart(): Promise<void> {
   const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funkscript";
+  const serverPath = resolveServerPath(selectedDocument());
 
   updateStatusBar(
     ServerStatus.Starting,
@@ -277,6 +343,7 @@ async function performRestart(): Promise<void> {
   releaseWatcher();
 
   const serverOptions = buildServerOptions(serverPath);
+  activeServerPath = serverPath;
   const clientOptions = trackedClientOptions();
 
   client = new LanguageClient(
@@ -344,11 +411,7 @@ export async function checkCurrentFile(): Promise<void> {
 
   if (editor.document.isDirty && !(await editor.document.save())) return;
 
-  const config = vscode.workspace.getConfiguration(
-    "funscript",
-    editor.document.uri,
-  );
-  const serverPath = config.get<string>("serverPath") || "funkscript";
+  const serverPath = resolveServerPath(editor.document);
 
   const cwd = documentWorkingDirectory(editor.document);
   const available = await checkCliAvailability(serverPath, cwd);
@@ -394,8 +457,7 @@ export async function formatCurrentFile(): Promise<void> {
     return;
   }
 
-  const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funkscript";
+  const serverPath = resolveServerPath(editor.document);
 
   const available = await checkCliAvailability(serverPath);
   if (!available) {
@@ -429,11 +491,7 @@ export async function openGeneratedTypeScript(): Promise<void> {
 
   if (editor.document.isDirty && !(await editor.document.save())) return;
 
-  const config = vscode.workspace.getConfiguration(
-    "funscript",
-    editor.document.uri,
-  );
-  const serverPath = config.get<string>("serverPath") || "funkscript";
+  const serverPath = resolveServerPath(editor.document);
 
   const cwd = documentWorkingDirectory(editor.document);
   const available = await checkCliAvailability(serverPath, cwd);
@@ -504,6 +562,32 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
   );
 
+  const dependencyWatcher = vscode.workspace.createFileSystemWatcher(
+    "**/{package.json,package-lock.json,pnpm-lock.yaml,yarn.lock,bun.lock,bun.lockb}",
+  );
+  const dependencyChanged = (uri: vscode.Uri) => {
+    const doc = selectedDocument();
+    const folder = doc
+      ? vscode.workspace.getWorkspaceFolder(doc.uri)
+      : vscode.workspace.workspaceFolders?.[0];
+    if (
+      !folder ||
+      vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath === folder.uri.fsPath
+    )
+      scheduleDependencyRestart();
+  };
+  context.subscriptions.push(
+    dependencyWatcher,
+    dependencyWatcher.onDidCreate(dependencyChanged),
+    dependencyWatcher.onDidChange(dependencyChanged),
+    dependencyWatcher.onDidDelete(dependencyChanged),
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (!editor || !isFunScriptDocument(editor.document)) return;
+      if (resolveServerPath(editor.document) !== activeServerPath)
+        void restartServer();
+    }),
+  );
+
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument((doc) => {
       if (client?.state === State.Running) syncInteropDocument(client, doc);
@@ -547,11 +631,12 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   const config = vscode.workspace.getConfiguration("funscript");
-  const serverPath = config.get<string>("serverPath") || "funkscript";
+  const serverPath = resolveServerPath(selectedDocument());
 
   updateStatusBar(ServerStatus.Starting);
 
   const serverOptions = buildServerOptions(serverPath);
+  activeServerPath = serverPath;
   const clientOptions = trackedClientOptions();
 
   client = new LanguageClient(
@@ -605,6 +690,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export async function deactivate(): Promise<void> {
   shuttingDown = true;
+  if (dependencyTimer) clearTimeout(dependencyTimer);
+  dependencyTimer = undefined;
+  activeServerPath = undefined;
   await restartQueue;
   const current = client;
   client = undefined;

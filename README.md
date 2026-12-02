@@ -14,10 +14,10 @@ matching, and immutable updates less ceremonial.
 <!-- GENERATED: project-facts -->
 ## Generated project facts
 
-- Package: `funkscript` `0.2.7`
+- Package: `funkscript` `0.2.8`
 - Runtime: Effect `^4.1.2`
 - Source extensions: `.fun`, `.funx`
-- Runnable checked examples: 28
+- Runnable checked examples: 27
 
 The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The language catalogue used by editor hover help is generated in the [language reference](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
@@ -138,8 +138,7 @@ For the current, verified contract and runnable source examples, read the
 | [`examples/rest-api-server.fun`](examples/rest-api-server.fun) | `FunkScript` |
 | [`examples/service-shape.fun`](examples/service-shape.fun) | `FunkScript` |
 | [`examples/shapes.fun`](examples/shapes.fun) | `FunkScript` |
-| [`examples/solid-demo/domain.fun`](examples/solid-demo/domain.fun) | `FunkScript` |
-| [`examples/solid-demo/solid-in-funscript.fun`](examples/solid-demo/solid-in-funscript.fun) | `FunkScript` |
+| [`examples/solid-demo/app.funx`](examples/solid-demo/app.funx) | `FunkScript JSX` |
 | [`examples/sql-tagged-templates.fun`](examples/sql-tagged-templates.fun) | `FunkScript` |
 | [`examples/sqlite-repository.fun`](examples/sqlite-repository.fun) | `FunkScript` |
 | [`examples/todo-dashboard.funx`](examples/todo-dashboard.funx) | `FunkScript JSX` |

@@ -2,7 +2,7 @@
   "name": "funkscript-vscode",
   "displayName": "FunkScript",
   "description": "FunkScript language support with syntax highlighting, language server, diagnostics, formatting, and snippets",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "de-angelov",
   "license": "MIT",
   "repository": {
@@ -155,7 +155,7 @@
         "funscript.serverPath": {
           "type": "string",
           "default": "funkscript",
-          "description": "Path to the funkscript executable for the LSP server and commands"
+          "description": "Override the FunkScript executable for the language server and commands. By default, use the workspace installation, then PATH."
         },
         "funscript.trace.server": {
           "type": "string",

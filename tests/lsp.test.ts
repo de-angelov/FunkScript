@@ -28,6 +28,29 @@ import {
 import { format } from "../src/formatter/index.js";
 
 describe("FunkScript LSP Server", () => {
+  it("shows the correct hover for every character of equality and pipeline operators, including in incomplete files", () => {
+    for (const [operator, summary] of [
+      ["#=", "Compare values for equality"],
+      ["#!", "Compare values for inequality"],
+      ["@=", "Compare reference identity"],
+      ["@!", "Compare reference inequality"],
+      ["|>>", "Pass a deferred expression"],
+    ]) {
+      for (const incomplete of [false, true]) {
+        const source = `left ${operator} right${incomplete ? '\n"unterminated' : ""}`;
+        for (let offset = 0; offset < operator.length; offset++) {
+          const hover = findHover(source, "file:///operators.fun", {
+            line: 0,
+            character: 5 + offset,
+          });
+          expect(
+            (hover?.contents as { value?: string })?.value,
+            `${operator} at ${offset}, incomplete=${incomplete}`,
+          ).toContain(summary);
+        }
+      }
+    }
+  });
   it("shows inferred function types and preceding documentation on declarations and uses", () => {
     const source =
       '/// Say hello to someone.\nexport greet = (name: String) => "Hello, {name}!"\nexport message = greet("Ada")';

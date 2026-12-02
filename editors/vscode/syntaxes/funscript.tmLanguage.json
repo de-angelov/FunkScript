@@ -13,6 +13,9 @@
       "include": "#ts-escape"
     },
     {
+      "include": "#generic-function-parameters"
+    },
+    {
       "include": "#generic-types"
     },
     {
@@ -23,6 +26,9 @@
     },
     {
       "include": "#booleans"
+    },
+    {
+      "include": "#functions"
     },
     {
       "include": "#types"
@@ -207,6 +213,29 @@
         }
       ]
     },
+    "generic-function-parameters": {
+      "patterns": [
+        {
+          "name": "meta.type.parameters.funscript",
+          "begin": "(?<==)[ \\t]*(<)(?=[A-Z][a-zA-Z0-9_]*(?:[ \\t]*,[ \\t]*[A-Z][a-zA-Z0-9_]*)*[ \\t]*>[ \\t]*\\()",
+          "end": ">",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.typeparameters.begin.funscript"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.typeparameters.end.funscript"
+            }
+          },
+          "patterns": [
+            { "include": "#types" },
+            { "name": "punctuation.separator.funscript", "match": "," }
+          ]
+        }
+      ]
+    },
     "generic-types": {
       "patterns": [
         {
@@ -232,6 +261,9 @@
             },
             {
               "include": "#types"
+            },
+            {
+              "include": "#pipeline"
             },
             {
               "include": "#operators"
@@ -265,6 +297,9 @@
             },
             {
               "include": "#types"
+            },
+            {
+              "include": "#pipeline"
             },
             {
               "include": "#operators"
@@ -642,6 +677,18 @@
               "include": "$self"
             }
           ]
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "entity.name.function.funscript",
+          "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*=\\s*\\([^\\n]*\\)\\s*=>)"
+        },
+        {
+          "name": "entity.name.function.call.funscript",
+          "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*\\()"
         }
       ]
     },

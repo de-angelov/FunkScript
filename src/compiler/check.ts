@@ -1,5 +1,6 @@
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
+import { syntaxGuidance } from "./syntax-guidance.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
 import { checkDuplicateServiceTags } from "./rules/service-tags.js";
 import { findScopedResourceEscape } from "./rules/resource-escape.js";
@@ -371,13 +372,16 @@ export const typeCheckVirtualFiles = (
               compErr.error instanceof ImportedSchemaError
                 ? compErr.error
                 : undefined;
+            const guidance = syntaxGuidance(compErr.message);
             let code = schemaError ? "IMPORTED_SCHEMA" : "SYNTAX";
             let diagnosticCode = schemaError?.code ?? "FS_SYNTAX";
             let explanation =
               schemaError?.explanation ??
+              guidance?.explanation ??
               "The FunkScript source could not be parsed.";
             let suggestedAction =
               schemaError?.suggestedAction ??
+              guidance?.suggestedAction ??
               "Fix the syntax at the highlighted location and run `funkscript check` again.";
 
             if (compErr.message.includes("Typed hole")) {
@@ -768,6 +772,20 @@ export const typeCheckVirtualFiles = (
               "Use '<- js <expr>' to lift foreign asynchronous calls into the effect block.";
           }
 
+          const missingField =
+            diag.code === 2741
+              ? message.match(
+                  /^Property '([^']+)' is missing in type .+ but required in type /,
+                )
+              : null;
+          if (missingField) {
+            const field = missingField[1];
+            message = `This value is missing the required field '${field}'.`;
+            explanation =
+              "The value does not contain a field required by its declared type.";
+            suggestedAction = `Add the '${field}' field with a value of the expected type.`;
+          }
+
           if (
             diag.code === 2339 &&
             /Option<|Option\.|\bOption\b/.test(message) &&
@@ -808,12 +826,27 @@ export const typeCheckVirtualFiles = (
                 actual[1] !== expected[1]) ||
               neverTargetMismatch
             ) {
+              const errorNames = new Set(
+                (meta.ast?.body ?? []).flatMap((entry) => {
+                  const decl =
+                    entry.kind === "ExportDeclaration"
+                      ? entry.declaration
+                      : entry;
+                  return decl.kind === "ErrorDeclaration" ? [decl.id.name] : [];
+                }),
+              );
+              const displayErrorType = (type: string) =>
+                type.replace(
+                  /\b([A-Za-z_][\w]*)\$Class\b/g,
+                  (generated, name: string) =>
+                    errorNames.has(name) ? name : generated,
+                );
               code = "UNHANDLED_ERROR";
               explanation =
                 "An Effect's typed error channel does not match the expected failure type.";
               suggestedAction =
                 "Handle the failing error with Effect.catchTag/Effect.catch, or update the declared error type.";
-              message = `Effect error channel mismatch: expected ${expected[1]}, got ${actual[1]}.`;
+              message = `Effect error channel mismatch: expected ${displayErrorType(expected[1])}, got ${displayErrorType(actual[1])}.`;
             }
           }
 
@@ -2412,6 +2445,17 @@ export const typeCheckVirtualFiles = (
           }
 
           const reportUnhandledNullishReturn = (expr: ts.Expression) => {
+            let value = expr;
+            while (ts.isParenthesizedExpression(value))
+              value = value.expression;
+            // JSX syntax constructs an element even when a framework's broad
+            // JSX.Element type also permits null or undefined children.
+            if (
+              ts.isJsxElement(value) ||
+              ts.isJsxSelfClosingElement(value) ||
+              ts.isJsxFragment(value)
+            )
+              return;
             const retType = checker.getTypeAtLocation(expr);
             if (hasNullishMember(retType)) {
               addCustomDiag(
