@@ -1,12 +1,6 @@
-import type { Program } from "../../ast/types.js";
-import {
-  astChild,
-  astChildren,
-  astName,
-  astString,
-  isAstNode,
-  type AstInspectNode,
-} from "../ast-inspection.js";
+import type { ASTNode, Program } from "../../ast/types.js";
+import { walkAst } from "../../ast/walk.js";
+import { collectPatternVars } from "../ast-inspection.js";
 
 export interface TsEscapeRange {
   start: number;
@@ -20,72 +14,33 @@ export interface FileAstInfo {
   hasUserProcessBinding: boolean;
 }
 
-function collectBindingPatternNames(target: unknown, names: Set<string>): void {
-  if (!target || typeof target !== "object") return;
-  const node = target as Record<string, unknown>;
-  if (
-    (node.kind === "Identifier" || node.kind === "UpperIdentifier") &&
-    typeof node.name === "string"
-  ) {
-    names.add(node.name);
-    return;
-  }
-  if (node.kind === "VariablePattern") {
-    collectBindingPatternNames(node.name, names);
-    return;
-  }
-  if (node.kind === "RestPattern") {
-    collectBindingPatternNames(node.argument, names);
-    return;
-  }
-  if (node.kind === "RecordPattern" && Array.isArray(node.fields)) {
-    for (const field of node.fields as Array<Record<string, unknown>>) {
-      if (field.pattern) {
-        collectBindingPatternNames(field.pattern, names);
-      } else {
-        collectBindingPatternNames(field.key, names);
-      }
-    }
-    return;
-  }
-  if (node.kind === "ArrayPattern" && Array.isArray(node.elements)) {
-    for (const elem of node.elements) {
-      collectBindingPatternNames(elem, names);
-    }
-  }
-}
-
-function isUserProcessBindingNode(node: AstInspectNode): boolean {
-  const nId = astChild(node, "id");
+function isUserProcessBindingNode(node: ASTNode): boolean {
   if (
     node.kind === "BindingDeclaration" &&
-    nId?.kind === "Identifier" &&
-    astName(nId) === "process"
+    node.id.kind === "Identifier" &&
+    node.id.name === "process"
   ) {
     return true;
   }
-  if (
-    (node.kind === "VariablePattern" || node.kind === "Parameter") &&
-    (astName(astChild(node, "name")) === "process" ||
-      astName(nId) === "process")
-  ) {
+  if (node.kind === "VariablePattern" && node.name.name === "process") {
     return true;
   }
   if (
-    node.kind === "ImportDeclaration" &&
-    astString(astChild(node, "source"), "value") !== "node:process"
+    node.kind === "Parameter" &&
+    node.name.kind === "Identifier" &&
+    node.name.name === "process"
   ) {
-    const specs = [
-      ...astChildren(node, "specifiers"),
-      astChild(node, "defaultImport"),
-      astChild(node, "namespaceImport"),
-    ].filter((s): s is AstInspectNode => s !== null);
+    return true;
+  }
+  if (node.kind === "ImportDeclaration") {
+    const source = node.source.parts
+      .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
+      .join("");
     if (
-      specs.some(
-        (s) =>
-          astName(astChild(s, "local")) === "process" ||
-          astName(s) === "process",
-      )
+      source !== "node:process" &&
+      (node.defaultBinding?.name === "process" ||
+        node.namespaceBinding?.name === "process" ||
+        node.specifiers.some((spec) => spec.local.name === "process"))
     ) {
       return true;
     }
@@ -104,50 +59,33 @@ export function collectFileAstInfo(
   let hasUserProcessBinding = false;
   let searchFrom = 0;
 
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== "object") return;
-    const record = node as Record<string, unknown>;
-    if (
-      record.kind === "TsEscapeDeclaration" ||
-      record.kind === "TsEscapeExpression"
-    ) {
-      if (typeof record.code === "string") {
-        const idx = tsCode.indexOf(record.code, searchFrom);
+  if (ast) {
+    walkAst(ast, (node) => {
+      if (
+        node.kind === "TsEscapeDeclaration" ||
+        node.kind === "TsEscapeExpression"
+      ) {
+        const idx = tsCode.indexOf(node.code, searchFrom);
         if (idx !== -1) {
-          tsEscapeRanges.push({ start: idx, end: idx + record.code.length });
-          searchFrom = idx + record.code.length;
+          tsEscapeRanges.push({ start: idx, end: idx + node.code.length });
+          searchFrom = idx + node.code.length;
         }
+        return false;
       }
-      return;
-    }
 
-    if (isAstNode(node)) {
       if (!hasUserProcessBinding && isUserProcessBindingNode(node)) {
         hasUserProcessBinding = true;
       }
-    }
 
-    if (record.kind === "BindingDeclaration" && !record.typeAnnotation) {
-      collectBindingPatternNames(record.id, unannotatedBindings);
-    } else if (record.kind === "MemberExpression") {
-      const prop = record.property as { name?: string } | undefined;
-      if (typeof prop?.name === "string") {
-        memberAccesses.add(prop.name);
+      if (node.kind === "BindingDeclaration" && !node.typeAnnotation) {
+        for (const name of collectPatternVars(node.id)) {
+          unannotatedBindings.add(name);
+        }
+      } else if (node.kind === "MemberExpression") {
+        memberAccesses.add(node.property.name);
       }
-    }
-
-    for (const key of Object.keys(record)) {
-      if (key === "span" || key === "kind") continue;
-      const child = record[key];
-      if (Array.isArray(child)) {
-        for (const item of child) walk(item);
-      } else if (child && typeof child === "object") {
-        walk(child);
-      }
-    }
-  };
-
-  walk(ast);
+    });
+  }
 
   return {
     unannotatedBindings,

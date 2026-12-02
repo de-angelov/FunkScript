@@ -1,50 +1,52 @@
 import ts from "typescript";
-import {
-  asRecord,
-  astChild,
-  astChildren,
-  astName,
-  collectPatternVars,
-  isAstNode,
-  type AstInspectNode,
-} from "../ast-inspection.js";
+import type {
+  ASTNode,
+  EffectBindStatement,
+  EffectBlockExpression,
+  Expression,
+  MemberExpression,
+} from "../../ast/types.js";
+import { isAstNode } from "../../ast/walk.js";
+import { collectPatternVars } from "../ast-inspection.js";
 
 /** Find resources flowing into a block's result, including through aliases and closures. */
 export function findResourceEscape(
-  effectBlock: AstInspectNode,
-  finalExpr: AstInspectNode,
-  followsAcquire: (expr: AstInspectNode, seen: Set<string>) => boolean,
-  isIndependentProperty: (expr: AstInspectNode) => boolean,
-): AstInspectNode | undefined {
+  effectBlock: EffectBlockExpression,
+  finalExpr: Expression,
+  followsAcquire: (expr: Expression, seen: Set<string>) => boolean,
+  isIndependentProperty: (expr: MemberExpression) => boolean,
+): Expression | undefined {
   const resolveReturned = (
     name: string | undefined,
     seen: Set<string>,
-  ): AstInspectNode | undefined => {
+  ): EffectBindStatement | undefined => {
     if (!name || seen.has(name)) return undefined;
-    const stmts = astChildren(effectBlock, "body");
+    const stmts = effectBlock.body;
     const bind = stmts.find(
-      (stmt) =>
+      (stmt): stmt is EffectBindStatement =>
         stmt.kind === "EffectBindStatement" &&
-        astName(astChild(stmt, "id")) === name,
+        "name" in stmt.id &&
+        stmt.id.name === name,
     );
     if (bind) return bind;
     const alias = stmts.find(
       (stmt) =>
         stmt.kind === "BindingDeclaration" &&
-        astName(astChild(stmt, "id")) === name,
+        "name" in stmt.id &&
+        stmt.id.name === name,
     );
-    const init = astChild(alias, "init");
+    const init = alias?.kind === "BindingDeclaration" ? alias.init : undefined;
     return init?.kind === "Identifier"
-      ? resolveReturned(astName(init), new Set([...seen, name]))
+      ? resolveReturned(init.name, new Set([...seen, name]))
       : undefined;
   };
   const findEscapedResource = (
-    expr: AstInspectNode | null,
+    expr: ASTNode | null | undefined,
     hidden: Set<string>,
     seen: Set<string>,
     inClosure: boolean,
-    matched: ReadonlyMap<string, AstInspectNode> = new Map(),
-  ): AstInspectNode | undefined => {
+    matched: ReadonlyMap<string, Expression> = new Map(),
+  ): Expression | undefined => {
     if (!expr) return undefined;
     if (
       expr.kind === "StringLiteral" ||
@@ -54,20 +56,21 @@ export function findResourceEscape(
     )
       return undefined;
     if (expr.kind === "Identifier") {
-      const name = astName(expr);
+      const name = expr.name;
       if (!name || seen.has(name)) return undefined;
       if (matched.has(name)) return matched.get(name);
       if (hidden.has(name)) return undefined;
       const bind = resolveReturned(name, new Set());
-      const source = astChild(bind, "effect");
+      const source = bind?.effect;
       if (source && followsAcquire(source, new Set())) return source;
-      const local = astChildren(effectBlock, "body").find(
+      const local = effectBlock.body.find(
         (stmt) =>
           stmt.kind === "BindingDeclaration" &&
-          astName(astChild(stmt, "id")) === name,
+          "name" in stmt.id &&
+          stmt.id.name === name,
       );
       return findEscapedResource(
-        astChild(local, "init"),
+        local?.kind === "BindingDeclaration" ? local.init : undefined,
         hidden,
         new Set([...seen, name]),
         inClosure,
@@ -75,34 +78,30 @@ export function findResourceEscape(
       );
     }
     if (expr.kind === "MemberExpression" || expr.kind === "IndexExpression") {
-      return inClosure || !isIndependentProperty(expr)
-        ? findEscapedResource(
-            astChild(expr, "object"),
-            hidden,
-            seen,
-            true,
-            matched,
-          )
+      return inClosure ||
+        (expr.kind === "MemberExpression" && !isIndependentProperty(expr)) ||
+        expr.kind === "IndexExpression"
+        ? findEscapedResource(expr.object, hidden, seen, true, matched)
         : undefined;
     }
     if (expr.kind === "MatchExpression") {
       const subject = findEscapedResource(
-        astChild(expr, "scrutinee"),
+        expr.scrutinee,
         hidden,
         seen,
         false,
         matched,
       );
-      for (const arm of astChildren(expr, "arms")) {
+      for (const arm of expr.arms) {
         const nestedHidden = new Set(hidden);
         const nestedMatched = new Map(matched);
-        for (const name of collectPatternVars(astChild(arm, "pattern"))) {
+        for (const name of collectPatternVars(arm.pattern)) {
           nestedHidden.add(name);
           if (subject) nestedMatched.set(name, subject);
           else nestedMatched.delete(name);
         }
         const found = findEscapedResource(
-          astChild(arm, "body"),
+          arm.body,
           nestedHidden,
           seen,
           inClosure,
@@ -115,17 +114,17 @@ export function findResourceEscape(
     if (expr.kind === "FunctionExpression") {
       const nestedHidden = new Set(hidden);
       const nestedMatched = new Map(matched);
-      for (const param of astChildren(expr, "params")) {
-        for (const name of collectPatternVars(astChild(param, "name"))) {
+      for (const param of expr.params) {
+        for (const name of collectPatternVars(param.name)) {
           nestedHidden.add(name);
           nestedMatched.delete(name);
         }
       }
-      const body = astChild(expr, "body");
-      if (body?.kind === "BlockStatement") {
-        for (const stmt of astChildren(body, "statements")) {
+      const body = expr.body;
+      if (body.kind === "BlockStatement") {
+        for (const stmt of body.statements) {
           if (stmt.kind === "BindingDeclaration") {
-            for (const name of collectPatternVars(astChild(stmt, "id"))) {
+            for (const name of collectPatternVars(stmt.id)) {
               nestedHidden.add(name);
               nestedMatched.delete(name);
             }
@@ -135,22 +134,10 @@ export function findResourceEscape(
       return findEscapedResource(body, nestedHidden, seen, true, nestedMatched);
     }
     if (expr.kind === "FieldEntry" || expr.kind === "DotPathEntry")
-      return findEscapedResource(
-        astChild(expr, "value"),
-        hidden,
-        seen,
-        inClosure,
-        matched,
-      );
+      return findEscapedResource(expr.value, hidden, seen, inClosure, matched);
     if (expr.kind === "ShorthandEntry")
-      return findEscapedResource(
-        astChild(expr, "key"),
-        hidden,
-        seen,
-        inClosure,
-        matched,
-      );
-    for (const [key, value] of Object.entries(asRecord(expr))) {
+      return findEscapedResource(expr.key, hidden, seen, inClosure, matched);
+    for (const [key, value] of Object.entries(expr)) {
       if (key === "span" || key === "typeAnnotation") continue;
       const children = Array.isArray(value) ? value : [value];
       for (const child of children) {
@@ -172,16 +159,15 @@ export function findResourceEscape(
 
 /** Check a scoped result using TypeScript types to recognize independent values. */
 export function findScopedResourceEscape(
-  effectBlock: AstInspectNode,
-  finalExpr: AstInspectNode,
+  effectBlock: EffectBlockExpression,
+  finalExpr: Expression,
   sourceFile: ts.SourceFile,
   checker: ts.TypeChecker,
-  followsAcquire: (expr: AstInspectNode, seen: Set<string>) => boolean,
-): AstInspectNode | undefined {
-  const isIndependentProperty = (expr: AstInspectNode): boolean => {
-    if (expr.kind !== "MemberExpression") return false;
-    const object = astName(astChild(expr, "object"));
-    const property = astName(astChild(expr, "property"));
+  followsAcquire: (expr: Expression, seen: Set<string>) => boolean,
+): Expression | undefined {
+  const isIndependentProperty = (expr: MemberExpression): boolean => {
+    const object = "name" in expr.object ? expr.object.name : undefined;
+    const property = expr.property.name;
     if (!object || !property) return false;
     const isPrimitive = (type: ts.Type): boolean =>
       type.isUnion()

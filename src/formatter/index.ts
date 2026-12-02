@@ -1,4 +1,5 @@
 import {
+  type ASTNode,
   type ArrayExpression,
   type BinaryExpression,
   type BindingDeclaration,
@@ -52,7 +53,6 @@ import {
   CommentAttachments,
   extractComments,
   type Comment,
-  type AstInspectNode,
 } from "./comments.js";
 export { extractComments, type Comment } from "./comments.js";
 
@@ -81,7 +81,7 @@ export class Formatter {
   private indentSize: number;
   private lineWidth: number;
   private inlinePipelineDepth = 0;
-  private leadingComments = new Map<AstInspectNode, Comment[]>();
+  private leadingComments = new Map<ASTNode, Comment[]>();
   private trailingComments = new Map<number, Comment>();
   private eofComments: Comment[] = [];
 
@@ -112,10 +112,7 @@ export class Formatter {
       .replace(/\{/g, "\\{");
   }
 
-  private formatLeadingComments(
-    node: AstInspectNode,
-    indentStr: string,
-  ): string {
+  private formatLeadingComments(node: ASTNode, indentStr: string): string {
     const comments = this.leadingComments.get(node);
     if (!comments || comments.length === 0) return "";
 
@@ -129,7 +126,8 @@ export class Formatter {
     }
 
     const lastComment = comments[comments.length - 1];
-    const blankAfter = node.span && node.span.start.line - lastComment.line > 1;
+    const nodeSpan = "span" in node ? node.span : undefined;
+    const blankAfter = nodeSpan && nodeSpan.start.line - lastComment.line > 1;
 
     return lines.join("\n") + "\n" + (blankAfter ? "\n" : "");
   }
@@ -684,7 +682,7 @@ export class Formatter {
     }
   }
 
-  private formatCommentedList<T extends AstInspectNode>(
+  private formatCommentedList<T extends ASTNode>(
     items: readonly T[],
     itemIndent: string,
     formatItem: (item: T, index: number) => string,
@@ -692,17 +690,19 @@ export class Formatter {
     const lines: string[] = [];
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
+      const itemSpan = "span" in item ? item.span : undefined;
       const leading = this.formatLeadingComments(item, itemIndent);
-      const trailing = item.span
-        ? this.getTrailingComment(item.span.end.line)
+      const trailing = itemSpan
+        ? this.getTrailingComment(itemSpan.end.line)
         : "";
       lines.push(`${leading}${itemIndent}${formatItem(item, i)}${trailing}`);
       if (i < items.length - 1) {
         const next = items[i + 1];
+        const nextSpan = "span" in next ? next.span : undefined;
         if (
-          next.span &&
-          item.span &&
-          next.span.start.line - item.span.end.line > 1
+          nextSpan &&
+          itemSpan &&
+          nextSpan.start.line - itemSpan.end.line > 1
         ) {
           lines.push("");
         }
@@ -729,15 +729,15 @@ export class Formatter {
       stmt.statements[0].kind === "ReturnStatement" &&
       !stmt.finalExpression;
 
-    const items: AstInspectNode[] = stmt.finalExpression
+    const items: ASTNode[] = stmt.finalExpression
       ? [...stmt.statements, stmt.finalExpression]
       : stmt.statements;
     lines.push(
-      ...this.formatCommentedList(items, lineIndent, (item, i) => {
+      ...this.formatCommentedList(items, lineIndent, (_item, i) => {
         if (i >= stmt.statements.length) {
-          return this.formatExpression(item as Expression, indent);
+          return this.formatExpression(stmt.finalExpression!, indent);
         }
-        const s = item as Statement;
+        const s = stmt.statements[i];
         return isSingleReturn && s.kind === "ReturnStatement"
           ? this.formatExpression(s.argument, indent)
           : this.formatStatement(s, indent);
@@ -750,11 +750,11 @@ export class Formatter {
   private formatEffectBlock(expr: EffectBlockExpression, indent = 0): string {
     const innerIndent = indent + this.indentSize;
     const stmtIndent = this.spaces(innerIndent);
-    const items: AstInspectNode[] = [...expr.body, expr.finalExpression];
-    const lines = this.formatCommentedList(items, stmtIndent, (item, i) =>
+    const items: ASTNode[] = [...expr.body, expr.finalExpression];
+    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) =>
       i < expr.body.length
-        ? this.formatEffectStatement(item as EffectStatement, innerIndent)
-        : `=> ${this.formatExpression(item as Expression, innerIndent)}`,
+        ? this.formatEffectStatement(expr.body[i], innerIndent)
+        : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
     );
 
     const prefix = expr.unscoped ? "effect (unscoped)" : "effect";
@@ -764,13 +764,13 @@ export class Formatter {
   private formatParBlock(expr: ParBlockExpression, indent = 0): string {
     const innerIndent = indent + this.indentSize;
     const stmtIndent = this.spaces(innerIndent);
-    const items: AstInspectNode[] = expr.hasExplicitReturn
+    const items: ASTNode[] = expr.hasExplicitReturn
       ? [...expr.body, expr.finalExpression]
       : expr.body;
-    const lines = this.formatCommentedList(items, stmtIndent, (item, i) =>
+    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) =>
       i < expr.body.length
-        ? this.formatEffectStatement(item as EffectStatement, innerIndent)
-        : `=> ${this.formatExpression(item as Expression, innerIndent)}`,
+        ? this.formatEffectStatement(expr.body[i], innerIndent)
+        : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
     );
 
     const opt = expr.concurrency

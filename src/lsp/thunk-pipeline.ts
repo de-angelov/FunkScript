@@ -43,18 +43,17 @@ export function findThunkPipelineCodeActions(
   const candidates: CallExpression[] = [];
   walkAst(program, (node) => {
     if (node.kind !== "CallExpression") return;
-    const call = node as unknown as CallExpression;
-    if (call.span.start.offset > end || call.span.end.offset < start) return;
-    const simpleFunction = call.callee.kind === "Identifier";
+    if (node.span.start.offset > end || node.span.end.offset < start) return;
+    const simpleFunction = node.callee.kind === "Identifier";
     const effectConstructor =
-      call.callee.kind === "MemberExpression" &&
-      call.callee.object.kind === "UpperIdentifier" &&
-      call.callee.object.name === "Effect" &&
-      THUNK_CONSTRUCTORS.has(call.callee.property.name);
+      node.callee.kind === "MemberExpression" &&
+      node.callee.object.kind === "UpperIdentifier" &&
+      node.callee.object.name === "Effect" &&
+      THUNK_CONSTRUCTORS.has(node.callee.property.name);
     if (!simpleFunction && !effectConstructor) return;
-    if (call.args.length !== 1 || call.args[0].kind !== "FunctionExpression")
+    if (node.args.length !== 1 || node.args[0].kind !== "FunctionExpression")
       return;
-    const fn = call.args[0];
+    const fn = node.args[0];
     if (
       fn.params.length ||
       fn.typeParams?.length ||
@@ -63,15 +62,15 @@ export function findThunkPipelineCodeActions(
     )
       return;
     const beforeBody = source.slice(
-      call.callee.span.end.offset,
+      node.callee.span.end.offset,
       fn.body.span.start.offset,
     );
     const afterBody = source.slice(
       fn.body.span.end.offset,
-      call.span.end.offset,
+      node.span.end.offset,
     );
     if (/\/\/|\/\*/.test(beforeBody + afterBody)) return;
-    candidates.push(call);
+    candidates.push(node);
   });
   candidates.sort(
     (a, b) =>

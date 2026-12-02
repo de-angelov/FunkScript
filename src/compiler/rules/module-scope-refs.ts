@@ -1,4 +1,4 @@
-import type { Program } from "../../ast/types.js";
+import type { Expression, Program } from "../../ast/types.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 /** Reject shared mutable references allocated at module scope. */
@@ -9,14 +9,16 @@ export function checkModuleScopeRefs(
   for (const decl of ast.body || []) {
     const binding = decl.kind === "ExportDeclaration" ? decl.declaration : decl;
     if (binding && binding.kind === "BindingDeclaration" && binding.init) {
-      const isRefMake = (expr: unknown): boolean => {
-        if (!expr || typeof expr !== "object") return false;
-        const e = expr as Record<string, unknown>;
-        if (e.kind === "CallExpression") {
-          const c = e.callee as Record<string, unknown> | undefined;
-          if (c?.kind === "MemberExpression") {
-            const obj = (c.object as { name?: string } | undefined)?.name;
-            const prop = (c.property as { name?: string } | undefined)?.name;
+      const isRefMake = (expr: Expression): boolean => {
+        if (expr.kind === "CallExpression") {
+          const callee = expr.callee;
+          if (callee.kind === "MemberExpression") {
+            const obj =
+              callee.object.kind === "Identifier" ||
+              callee.object.kind === "UpperIdentifier"
+                ? callee.object.name
+                : undefined;
+            const prop = callee.property.name;
             if (
               (obj === "Ref" ||
                 obj === "SynchronizedRef" ||
@@ -28,27 +30,23 @@ export function checkModuleScopeRefs(
             if (
               obj === "Effect" &&
               (prop === "runSync" || prop === "runPromise") &&
-              Array.isArray(e.args) &&
-              e.args[0]
+              expr.args[0]
             ) {
-              return isRefMake(e.args[0]);
+              return isRefMake(expr.args[0]);
             }
           } else if (
-            c?.kind === "Identifier" &&
-            (c as { name?: string }).name === "unsafeMake"
+            callee.kind === "Identifier" &&
+            callee.name === "unsafeMake"
           ) {
             return true;
           }
-        } else if (e.kind === "PipelineExpression") {
-          return isRefMake(e.right);
+        } else if (expr.kind === "PipelineExpression") {
+          return isRefMake(expr.right);
         }
         return false;
       };
       if (isRefMake(binding.init)) {
-        const name =
-          "name" in binding.id
-            ? ((binding.id as { name?: string }).name ?? "binding")
-            : "binding";
+        const name = "name" in binding.id ? binding.id.name : "binding";
         addAstDiag(
           binding.span || decl.span,
           "TOP_LEVEL_REF",

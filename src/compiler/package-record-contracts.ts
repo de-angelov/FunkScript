@@ -27,9 +27,8 @@ export function resolvePackageRecordContracts(
   const usedTypeRefs = new Map<string, TypeReferenceNode>();
   walkAst(ast, (node) => {
     if (node.kind === "TypeReferenceNode") {
-      const ref = node as unknown as TypeReferenceNode;
-      if (!usedTypeRefs.has(ref.name.name) || ref.typeArgs?.length) {
-        usedTypeRefs.set(ref.name.name, ref);
+      if (!usedTypeRefs.has(node.name.name) || node.typeArgs?.length) {
+        usedTypeRefs.set(node.name.name, node);
       }
     }
   });

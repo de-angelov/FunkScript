@@ -1,11 +1,5 @@
-import type { Span } from "../../ast/types.js";
-import {
-  astChild,
-  astChildren,
-  astName,
-  getMemberNames,
-  type AstInspectNode,
-} from "../ast-inspection.js";
+import type { ASTNode, CallExpression, Span } from "../../ast/types.js";
+import { getMemberNames } from "../ast-inspection.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 const INPLACE_MUTATING_METHODS = new Set([
@@ -104,26 +98,29 @@ function reportGetOrThrow(
 }
 
 function checkPipelineGetOrThrowTarget(
-  target: AstInspectNode | null,
+  target: ASTNode | null | undefined,
   fallbackSpan: Span | undefined,
   addAstDiag: RuleDiagnostic,
 ): boolean {
   const member = getMemberNames(target);
-  const name = astName(target);
+  const name =
+    target && "name" in target && typeof target.name === "string"
+      ? target.name
+      : undefined;
   if (
     (member &&
       (member.object === "Option" || member.object === "Either") &&
       (member.property === "getOrThrow" ||
         member.property === "getOrThrowWith")) ||
     (target?.kind === "Identifier" &&
-      (name === "getOrThrow" || name === "getOrThrowWith"))
+      (target.name === "getOrThrow" || target.name === "getOrThrowWith"))
   ) {
     const targetName = member
       ? `${member.object}.${member.property}`
       : (name ?? "getOrThrow");
     const optionOrEither = member?.object ?? "Option";
     reportGetOrThrow(
-      target?.span || fallbackSpan,
+      (target && "span" in target ? target.span : undefined) || fallbackSpan,
       targetName,
       optionOrEither,
       true,
@@ -135,15 +132,18 @@ function checkPipelineGetOrThrowTarget(
 }
 
 function checkCallExpressionRules(
-  node: AstInspectNode,
+  node: CallExpression,
   currentInMut: boolean,
   isEntry: boolean,
   addAstDiag: RuleDiagnostic,
 ): void {
-  const callee = astChild(node, "callee");
+  const callee = node.callee;
   const calleeMember = getMemberNames(callee);
-  const calleeName = astName(callee);
-  const nodeArgs = astChildren(node, "args");
+  const calleeName =
+    callee.kind === "Identifier" || callee.kind === "UpperIdentifier"
+      ? callee.name
+      : undefined;
+  const nodeArgs = node.args;
 
   if (
     !currentInMut &&
@@ -327,8 +327,8 @@ function checkCallExpressionRules(
 
 /** Check native JS API, mutation, throw, reflection, and hidden-input rules on one AST node. */
 export function checkNativeAndHiddenApiRules(options: {
-  node: AstInspectNode;
-  parent: AstInspectNode | null | undefined;
+  node: ASTNode;
+  parent: ASTNode | null | undefined;
   currentInMut: boolean;
   isEntry: boolean;
   hasUserProcessBinding: boolean;
@@ -349,14 +349,11 @@ export function checkNativeAndHiddenApiRules(options: {
 
   if (node.kind === "Identifier" || node.kind === "UpperIdentifier") {
     const isProp =
-      parent?.kind === "MemberExpression" &&
-      astChild(parent, "property") === node;
+      parent?.kind === "MemberExpression" && parent.property === node;
     const isCallee =
-      parent?.kind === "CallExpression" && astChild(parent, "callee") === node;
+      parent?.kind === "CallExpression" && parent.callee === node;
     const isBinding =
-      (parent?.kind === "BindingDeclaration" &&
-        astChild(parent, "id") === node) ||
-      parent?.kind === "FunctionDeclaration" ||
+      (parent?.kind === "BindingDeclaration" && parent.id === node) ||
       parent?.kind === "VariablePattern";
     const isImport =
       parent?.kind === "ImportSpecifier" ||
@@ -365,7 +362,7 @@ export function checkNativeAndHiddenApiRules(options: {
       parent?.kind === "TypeReferenceNode" ||
       parent?.kind === "QualifiedTypeReferenceNode";
 
-    const nodeName = astName(node);
+    const nodeName = node.name;
     if (
       !isProp &&
       !isCallee &&
@@ -404,22 +401,18 @@ export function checkNativeAndHiddenApiRules(options: {
       }
     }
   } else if (node.kind === "PipelineExpression") {
-    const r = astChild(node, "right");
+    const r = node.right;
     if (!checkPipelineGetOrThrowTarget(r, node.span, addAstDiag)) {
-      if (r?.kind === "CallExpression") {
-        checkPipelineGetOrThrowTarget(
-          astChild(r, "callee"),
-          r.span,
-          addAstDiag,
-        );
+      if (r.kind === "CallExpression") {
+        checkPipelineGetOrThrowTarget(r.callee, r.span, addAstDiag);
       }
     }
   } else if (node.kind === "MemberExpression") {
-    const nodeObj = astChild(node, "object");
-    const nodeProp = astChild(node, "property");
+    const nodeObj = node.object;
+    const nodeProp = node.property;
     if (
-      nodeObj?.kind === "IndexExpression" &&
-      astChild(nodeObj, "index")?.kind !== "StringLiteral"
+      nodeObj.kind === "IndexExpression" &&
+      nodeObj.index.kind !== "StringLiteral"
     ) {
       addAstDiag(
         node.span,
@@ -430,8 +423,11 @@ export function checkNativeAndHiddenApiRules(options: {
         "Unwrap with match, Option.map, or Option.getOrElse before accessing properties.",
       );
     }
-    const o = astName(nodeObj);
-    const p = astName(nodeProp);
+    const o =
+      nodeObj.kind === "Identifier" || nodeObj.kind === "UpperIdentifier"
+        ? nodeObj.name
+        : undefined;
+    const p = nodeProp.name;
     if (parent?.kind !== "CallExpression" && o && p) {
       const key = `${o}.${p}`;
       if (
@@ -448,7 +444,7 @@ export function checkNativeAndHiddenApiRules(options: {
       }
     }
     if (
-      nodeObj?.kind === "Identifier" &&
+      nodeObj.kind === "Identifier" &&
       (o === "process" || o === "Bun" || o === "Deno") &&
       p === "exit" &&
       !(o === "process" && hasUserProcessBinding)

@@ -111,13 +111,18 @@ class NormalizingMessageReader extends StreamMessageReader {
     callback: Parameters<StreamMessageReader["listen"]>[0],
   ) {
     return super.listen((msg) => {
-      const record = msg as unknown as {
-        method?: unknown;
-        params?: { capabilities?: Record<string, unknown> };
-      };
-      if (record && record.method === "initialize") {
-        if (!record.params) record.params = {};
-        if (!record.params.capabilities) record.params.capabilities = {};
+      if ("method" in msg && msg.method === "initialize") {
+        const params =
+          "params" in msg &&
+          msg.params &&
+          typeof msg.params === "object" &&
+          !Array.isArray(msg.params)
+            ? (msg.params as { capabilities?: Record<string, unknown> })
+            : {};
+        if (!params.capabilities) params.capabilities = {};
+        if ("params" in msg) {
+          msg.params = params;
+        }
       }
       callback(msg);
     });

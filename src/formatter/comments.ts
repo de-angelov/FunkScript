@@ -156,13 +156,11 @@ export function extractComments(source: string): Comment[] {
   return comments;
 }
 
-import type { Program, Span } from "../ast/types.js";
+import type { ASTNode, Expression, Program } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type AstInspectNode = { kind: string; span?: Span; [key: string]: any };
 
 export class CommentAttachments {
-  readonly leadingComments = new Map<AstInspectNode, Comment[]>();
+  readonly leadingComments = new Map<ASTNode, Comment[]>();
   readonly trailingComments = new Map<number, Comment>();
   readonly eofComments: Comment[] = [];
   private readonly comments: Comment[];
@@ -177,35 +175,25 @@ export class CommentAttachments {
     const standaloneComments: Comment[] = [];
     const rawCodeRanges: Array<{ start: number; end: number }> = [];
     walkAst(this.ast, (node) => {
-      const kind = node.kind;
       if (
-        (kind === "TsEscapeDeclaration" ||
-          kind === "TsEscapeExpression" ||
-          kind === "TsEscapeTypeNode" ||
-          kind === "AsDeclaration") &&
-        node.span &&
-        typeof node.span === "object"
+        node.kind === "TsEscapeDeclaration" ||
+        node.kind === "TsEscapeExpression" ||
+        node.kind === "TsEscapeTypeNode" ||
+        node.kind === "AsDeclaration"
       ) {
-        const span = node.span as {
-          start?: { line?: number };
-          end?: { line?: number };
-        };
-        if (
-          typeof span.start?.line === "number" &&
-          typeof span.end?.line === "number"
-        ) {
-          rawCodeRanges.push({ start: span.start.line, end: span.end.line });
-        }
+        rawCodeRanges.push({
+          start: node.span.start.line,
+          end: node.span.end.line,
+        });
         return false;
       }
-      if (kind === "ImportDeclaration" && node.span) {
-        const span = node.span as Span;
+      if (node.kind === "ImportDeclaration") {
         // Import formatting handles comments within the declaration itself.
         // The end line is excluded so a trailing declaration comment is handled normally.
-        if (span.end.line > span.start.line) {
+        if (node.span.end.line > node.span.start.line) {
           rawCodeRanges.push({
-            start: span.start.line,
-            end: span.end.line - 1,
+            start: node.span.start.line,
+            end: node.span.end.line - 1,
           });
         }
       }
@@ -243,9 +231,9 @@ export class CommentAttachments {
   }
 
   private findCommentTarget(
-    node: AstInspectNode,
+    node: ASTNode,
     commentLine: number,
-  ): AstInspectNode | null {
+  ): ASTNode | null {
     const children = this.getNodeChildren(node);
     if (!children || children.length === 0) {
       return null;
@@ -253,7 +241,7 @@ export class CommentAttachments {
 
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
-      if (!child || !child.span) continue;
+      if (!child || !("span" in child) || !child.span) continue;
 
       if (commentLine <= child.span.start.line) {
         return child;
@@ -268,91 +256,61 @@ export class CommentAttachments {
     return null;
   }
 
-  private getNodeChildren(node: AstInspectNode): AstInspectNode[] | null {
-    if (!node) return null;
-    const n = node as {
-      body?: unknown;
-      declaration?: AstInspectNode;
-      expression?: AstInspectNode;
-      init?: AstInspectNode;
-      targetType?: AstInspectNode;
-      fields?: AstInspectNode[];
-      variants?: AstInspectNode[];
-      typeArguments?: AstInspectNode[];
-      members?: AstInspectNode[];
-      statements?: AstInspectNode[];
-      finalExpression?: AstInspectNode;
-      arms?: AstInspectNode[];
-      entries?: AstInspectNode[];
-      left?: AstInspectNode;
-      right?: AstInspectNode;
-      consequent?: AstInspectNode;
-    };
+  private getNodeChildren(node: ASTNode): readonly ASTNode[] | null {
     switch (node.kind) {
       case "Program":
-        return n.body as AstInspectNode[];
+        return node.body;
       case "ExportDeclaration":
-        return [n.declaration!];
+        return [node.declaration];
       case "ExportDefaultDeclaration":
-        return [n.expression!];
+        return [node.expression];
       case "BindingDeclaration":
-        return [n.init!];
+        return [node.init];
       case "SchemaDeclaration":
-        return this.getNodeChildren(n.body as AstInspectNode);
+        return this.getNodeChildren(node.body);
       case "TsDerivedSchema":
-        return [n.targetType!];
+        return [node.targetType];
       case "RecordSchema":
-        return n.fields!;
+        return node.fields;
       case "TaggedUnionSchema":
-        return n.variants!;
+        return node.variants;
       case "ImportedTsSchema":
-        return n.typeArguments!;
+        return node.typeArguments ?? [];
       case "ServiceDeclaration":
-        return n.members!;
+        return node.members;
       case "BlockStatement":
         return [
-          ...(n.statements ?? []),
-          ...(n.finalExpression ? [n.finalExpression] : []),
+          ...node.statements,
+          ...(node.finalExpression ? [node.finalExpression] : []),
         ];
       case "WhenStatement":
-        return n.consequent ? [n.consequent] : [];
+        return node.consequent ? [node.consequent] : [];
       case "EffectBlockExpression":
         return [
-          ...((n.body as AstInspectNode[] | undefined) ?? []),
-          ...(n.finalExpression ? [n.finalExpression] : []),
+          ...node.body,
+          ...(node.finalExpression ? [node.finalExpression] : []),
         ];
       case "MatchExpression":
-        return n.arms!;
+        return node.arms;
       case "MatchArm":
-        return [n.body as AstInspectNode];
+        return [node.body];
       case "FunctionExpression": {
-        const body = n.body as
-          | {
-              kind?: string;
-              statements?: AstInspectNode[];
-              finalExpression?: AstInspectNode;
-            }
-          | undefined;
-        if (body?.kind === "BlockStatement") {
+        if (node.body.kind === "BlockStatement") {
           return [
-            ...(body.statements ?? []),
-            ...(body.finalExpression ? [body.finalExpression] : []),
+            ...node.body.statements,
+            ...(node.body.finalExpression ? [node.body.finalExpression] : []),
           ];
         }
-        return [n.body as AstInspectNode];
+        return [node.body];
       }
       case "RecordExpression":
-        return n.entries!;
+        return node.entries;
       case "PipelineExpression": {
-        const steps: AstInspectNode[] = [];
-        let curr: AstInspectNode = node;
+        const steps: ASTNode[] = [];
+        let curr: Expression = node;
         while (curr.kind === "PipelineExpression") {
-          const pipeNode = curr as {
-            left?: AstInspectNode;
-            right?: AstInspectNode;
-          };
-          steps.unshift(pipeNode.right!);
-          curr = pipeNode.left!;
+          steps.unshift(curr.right);
+          curr = curr.left;
         }
         steps.unshift(curr);
         return steps;

@@ -12,7 +12,8 @@ import { checkTypeScriptNullabilityAndAny } from "./rules/nullability.js";
 import { isEntryModule } from "./entry-rules.js";
 export { isEntryModule } from "./entry-rules.js";
 import { checkCapturedMutInEffect } from "./effect-mutation-rule.js";
-import { asRecord, isAstNode, type AstInspectNode } from "./ast-inspection.js";
+import type { ASTNode } from "../ast/types.js";
+import { isAstNode } from "../ast/walk.js";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
@@ -979,13 +980,12 @@ export const typeCheckVirtualFiles = (
 
             checkModuleScopeRefs(rootAst, addAstDiag);
 
-            const walkAst = (
-              node: AstInspectNode | null | undefined,
-              parent?: AstInspectNode | null,
+            const visitNode = (
+              node: ASTNode,
+              parent?: ASTNode | null,
               inMutBlock = false,
               inMatchArm = false,
             ) => {
-              if (!node || typeof node !== "object") return;
               if (
                 node.kind === "TsEscapeDeclaration" ||
                 node.kind === "TsEscapeExpression" ||
@@ -997,10 +997,7 @@ export const typeCheckVirtualFiles = (
               const currentInMut =
                 inMutBlock || node.kind === "MutBlockExpression";
               const currentInMatchArm =
-                node.kind === "FunctionExpression" ||
-                node.kind === "ArrowFunction"
-                  ? false
-                  : inMatchArm;
+                node.kind === "FunctionExpression" ? false : inMatchArm;
 
               checkControlFlowRules(
                 node,
@@ -1032,10 +1029,8 @@ export const typeCheckVirtualFiles = (
                 addAstDiag,
               });
 
-              const nodeRecord = asRecord(node);
-              for (const k of Object.keys(nodeRecord)) {
+              for (const [k, child] of Object.entries(node)) {
                 if (k === "span") continue;
-                const child = nodeRecord[k];
                 const nextInMatchArm =
                   node.kind === "MatchArm" && k === "body"
                     ? true
@@ -1043,15 +1038,15 @@ export const typeCheckVirtualFiles = (
                 if (Array.isArray(child)) {
                   for (const c of child) {
                     if (isAstNode(c)) {
-                      walkAst(c, node, currentInMut, nextInMatchArm);
+                      visitNode(c, node, currentInMut, nextInMatchArm);
                     }
                   }
                 } else if (isAstNode(child)) {
-                  walkAst(child, node, currentInMut, nextInMatchArm);
+                  visitNode(child, node, currentInMut, nextInMatchArm);
                 }
               }
             };
-            walkAst(rootAst);
+            visitNode(rootAst);
             checkCapturedMutInEffect(rootAst, addAstDiag);
           }
 

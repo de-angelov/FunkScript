@@ -15,6 +15,7 @@ import type {
   TypedHole,
 } from "../ast/types.js";
 import { compileString, CompilerError } from "../compiler.js";
+import { walkAst } from "../ast/walk.js";
 import { toErrorMessage } from "../errors.js";
 import { createVirtualFunProgram, loadTsCompilerOptions } from "./ts-host.js";
 
@@ -503,31 +504,12 @@ function resolveBindingSymbols(
 
 function collectAstTypedHoles(ast: Program): TypedHole[] {
   const holes: TypedHole[] = [];
-  const visited = new Set<unknown>();
-
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== "object") return;
-    if (visited.has(node)) return;
-    visited.add(node);
-
-    if (Array.isArray(node)) {
-      for (const item of node) walk(item);
-      return;
+  walkAst(ast, (node) => {
+    if (node.kind === "TypedHole") {
+      holes.push(node);
+      return false;
     }
-
-    const record = node as Record<string, unknown>;
-    if (record.kind === "TypedHole") {
-      holes.push(record as unknown as TypedHole);
-      return;
-    }
-
-    for (const [key, value] of Object.entries(record)) {
-      if (key === "span") continue;
-      walk(value);
-    }
-  };
-
-  walk(ast);
+  });
   return holes;
 }
 

@@ -1,18 +1,14 @@
 import * as path from "node:path";
 import type ts from "typescript";
-import type { Program, Span } from "../../ast/types.js";
-import {
-  asRecord,
-  astBool,
-  astChild,
-  astChildren,
-  astName,
-  astString,
-  collectPatternVars,
-  getMemberNames,
-  isAstNode,
-  type AstInspectNode,
-} from "../ast-inspection.js";
+import type {
+  ASTNode,
+  EffectBlockExpression,
+  Expression,
+  Program,
+  Span,
+} from "../../ast/types.js";
+import { isAstNode } from "../../ast/walk.js";
+import { collectPatternVars, getMemberNames } from "../ast-inspection.js";
 import { getEffectRunnerName } from "../entry-rules.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 import { findScopedResourceEscape } from "./resource-escape.js";
@@ -38,11 +34,11 @@ function processPropertySuggestion(prop: string): string {
   }
 }
 
-function isForkDetachTarget(target: AstInspectNode | null): boolean {
+function isForkDetachTarget(target: ASTNode | null | undefined): boolean {
   const member = getMemberNames(target);
   return (
     (member?.object === "Effect" && member.property === "forkDetach") ||
-    (target?.kind === "Identifier" && astName(target) === "forkDetach")
+    (target?.kind === "Identifier" && target.name === "forkDetach")
   );
 }
 
@@ -60,22 +56,24 @@ function reportDetachedFiber(
   );
 }
 
-function isEffectFailTarget(target: AstInspectNode | null): boolean {
+function isEffectFailTarget(target: ASTNode | null | undefined): boolean {
   const member = getMemberNames(target);
   return (
     (member?.object === "Effect" && member.property === "fail") ||
-    (target?.kind === "Identifier" && astName(target) === "fail")
+    (target?.kind === "Identifier" && target.name === "fail")
   );
 }
 
-function isPureDataConstructor(expr: unknown): boolean {
-  if (!expr || typeof expr !== "object") return false;
-  const e = expr as Record<string, unknown>;
-  if (e.kind !== "CallExpression") return false;
-  const c = e.callee as Record<string, unknown> | undefined;
-  if (c?.kind === "MemberExpression") {
-    const obj = (c.object as { name?: string } | undefined)?.name;
-    const prop = (c.property as { name?: string } | undefined)?.name;
+function isPureDataConstructor(expr: Expression): boolean {
+  if (expr.kind !== "CallExpression") return false;
+  const callee = expr.callee;
+  if (callee.kind === "MemberExpression") {
+    const obj =
+      callee.object.kind === "Identifier" ||
+      callee.object.kind === "UpperIdentifier"
+        ? callee.object.name
+        : undefined;
+    const prop = callee.property.name;
     if (obj === "Option" && (prop === "some" || prop === "none")) return true;
     if (obj === "Chunk" && (prop === "empty" || prop === "make")) return true;
     if (obj === "HashMap" && (prop === "empty" || prop === "make")) return true;
@@ -85,64 +83,60 @@ function isPureDataConstructor(expr: unknown): boolean {
 }
 
 function getRefOp(
-  expr: unknown,
+  expr: Expression,
 ): { type: "get" | "set"; refName: string } | null {
-  if (!expr || typeof expr !== "object") return null;
-  const e = expr as Record<string, unknown>;
-  if (e.kind !== "CallExpression") return null;
-  const c = e.callee as Record<string, unknown> | undefined;
-  if (!c || c.kind !== "MemberExpression") return null;
-  const obj = c.object as Record<string, unknown> | undefined;
-  const prop = (c.property as { name?: string } | undefined)?.name;
+  if (expr.kind !== "CallExpression") return null;
+  const callee = expr.callee;
+  if (callee.kind !== "MemberExpression") return null;
+  const obj = callee.object;
+  const prop = callee.property.name;
   if (
-    (obj as { name?: string } | undefined)?.name === "Ref" &&
+    (obj.kind === "Identifier" || obj.kind === "UpperIdentifier") &&
+    obj.name === "Ref" &&
     (prop === "get" || prop === "set")
   ) {
-    const args = e.args as unknown[] | undefined;
-    const firstArg = args?.[0] as Record<string, unknown> | undefined;
+    const firstArg = expr.args[0];
     if (
       firstArg &&
       (firstArg.kind === "Identifier" || firstArg.kind === "UpperIdentifier")
     ) {
-      return { type: prop, refName: firstArg.name as string };
+      return { type: prop, refName: firstArg.name };
     }
   } else if (
     (prop === "get" || prop === "set") &&
-    (obj?.kind === "Identifier" || obj?.kind === "UpperIdentifier")
+    (obj.kind === "Identifier" || obj.kind === "UpperIdentifier")
   ) {
-    return { type: prop, refName: obj.name as string };
+    return { type: prop, refName: obj.name };
   }
   return null;
 }
 
-function isIndependentLiteral(expr: AstInspectNode | null): boolean {
+function isIndependentLiteral(expr: ASTNode | null | undefined): boolean {
   if (!expr) return false;
   if (
-    [
-      "NumberLiteral",
-      "StringLiteral",
-      "BooleanLiteral",
-      "TemplateLiteral",
-    ].includes(expr.kind)
+    expr.kind === "NumberLiteral" ||
+    expr.kind === "StringLiteral" ||
+    expr.kind === "BooleanLiteral" ||
+    expr.kind === "TemplateLiteral"
   ) {
     return true;
   }
   if (expr.kind === "ArrayExpression") {
-    return astChildren(expr, "elements").every(isIndependentLiteral);
+    return expr.elements.every(isIndependentLiteral);
   }
   if (expr.kind === "RecordExpression") {
-    return astChildren(expr, "entries").every(
+    return expr.entries.every(
       (entry) =>
         (entry.kind === "FieldEntry" || entry.kind === "DotPathEntry") &&
-        isIndependentLiteral(astChild(entry, "value")),
+        isIndependentLiteral(entry.value),
     );
   }
   return false;
 }
 
 function checkEntryGatedRules(options: {
-  node: AstInspectNode;
-  parent: AstInspectNode | null | undefined;
+  node: ASTNode;
+  parent: ASTNode | null | undefined;
   hasUserProcessBinding: boolean;
   addAstDiag: RuleDiagnostic;
 }): void {
@@ -153,18 +147,16 @@ function checkEntryGatedRules(options: {
   let runnerSpan: Span | null = null;
 
   if (node.kind === "CallExpression") {
-    const callee = astChild(node, "callee");
-    runnerName = getEffectRunnerName(callee);
-    runnerSpan = callee?.span || node.span || null;
+    runnerName = getEffectRunnerName(node.callee);
+    runnerSpan = node.callee.span || node.span;
   } else if (node.kind === "PipelineExpression") {
-    const r = astChild(node, "right");
-    if (r?.kind === "CallExpression") {
-      const rCallee = astChild(r, "callee");
-      runnerName = getEffectRunnerName(rCallee);
-      runnerSpan = rCallee?.span || r.span || null;
+    const r = node.right;
+    if (r.kind === "CallExpression") {
+      runnerName = getEffectRunnerName(r.callee);
+      runnerSpan = r.callee.span || r.span;
     } else {
       runnerName = getEffectRunnerName(r);
-      runnerSpan = r?.span || node.span || null;
+      runnerSpan = r.span || node.span;
     }
   }
 
@@ -181,12 +173,14 @@ function checkEntryGatedRules(options: {
 
   // Reading globals for configuration and ambient process state
   if (node.kind === "MemberExpression") {
-    const obj = astChild(node, "object");
-    const prop = astChild(node, "property");
-    const objName = astName(obj);
-    const propName = astName(prop);
+    const obj = node.object;
+    const objName =
+      obj.kind === "Identifier" || obj.kind === "UpperIdentifier"
+        ? obj.name
+        : undefined;
+    const propName = node.property.name;
     if (
-      obj?.kind === "Identifier" &&
+      obj.kind === "Identifier" &&
       (objName === "process" || objName === "Deno" || objName === "Bun") &&
       propName === "env" &&
       !(objName === "process" && hasUserProcessBinding)
@@ -201,7 +195,7 @@ function checkEntryGatedRules(options: {
         "Use Effect 'Config' (e.g. `Config.string('VAR')`) or pass configuration explicitly as arguments.",
       );
     } else if (
-      obj?.kind === "Identifier" &&
+      obj.kind === "Identifier" &&
       objName === "process" &&
       !hasUserProcessBinding &&
       propName &&
@@ -219,20 +213,15 @@ function checkEntryGatedRules(options: {
     }
   } else if (
     node.kind === "Identifier" &&
-    astName(node) === "process" &&
+    node.name === "process" &&
     !hasUserProcessBinding &&
     !(
       parent?.kind === "MemberExpression" &&
-      (astChild(parent, "object") === node ||
-        astChild(parent, "property") === node)
+      (parent.object === node || parent.property === node)
     ) &&
+    !(parent?.kind === "CallExpression" && parent.callee === node) &&
     !(
-      parent?.kind === "CallExpression" && astChild(parent, "callee") === node
-    ) &&
-    !(
-      (parent?.kind === "BindingDeclaration" &&
-        astChild(parent, "id") === node) ||
-      parent?.kind === "FunctionDeclaration" ||
+      (parent?.kind === "BindingDeclaration" && parent.id === node) ||
       parent?.kind === "VariablePattern"
     ) &&
     !(
@@ -242,8 +231,8 @@ function checkEntryGatedRules(options: {
       parent?.kind === "TypeReferenceNode" ||
       parent?.kind === "QualifiedTypeReferenceNode"
     ) &&
-    !(parent?.kind === "FieldEntry" && astChild(parent, "key") === node) &&
-    !(parent?.kind === "Parameter" && astChild(parent, "name") === node)
+    !(parent?.kind === "FieldEntry" && parent.key === node) &&
+    !(parent?.kind === "Parameter" && parent.name === node)
   ) {
     addAstDiag(
       node.span,
@@ -257,28 +246,24 @@ function checkEntryGatedRules(options: {
 
   // Detached fibers
   if (node.kind === "CallExpression") {
-    const c = astChild(node, "callee");
-    if (isForkDetachTarget(c)) {
-      reportDetachedFiber(c?.span || node.span, addAstDiag);
+    if (isForkDetachTarget(node.callee)) {
+      reportDetachedFiber(node.callee.span || node.span, addAstDiag);
     }
   } else if (node.kind === "PipelineExpression") {
-    const r = astChild(node, "right");
+    const r = node.right;
     if (isForkDetachTarget(r)) {
-      reportDetachedFiber(r?.span || node.span, addAstDiag);
-    } else if (r?.kind === "CallExpression") {
-      const c = astChild(r, "callee");
-      if (isForkDetachTarget(c)) {
-        reportDetachedFiber(c?.span || r.span, addAstDiag);
+      reportDetachedFiber(r.span || node.span, addAstDiag);
+    } else if (r.kind === "CallExpression") {
+      if (isForkDetachTarget(r.callee)) {
+        reportDetachedFiber(r.callee.span || r.span, addAstDiag);
       }
     }
   }
 
   // Untyped literal error in Effect.fail
   if (node.kind === "CallExpression") {
-    const callee = astChild(node, "callee");
-    const args = astChildren(node, "args");
-    if (isEffectFailTarget(callee) && args.length > 0) {
-      const arg = args[0];
+    if (isEffectFailTarget(node.callee) && node.args.length > 0) {
+      const arg = node.args[0];
       if (arg.kind === "StringLiteral" || arg.kind === "NumberLiteral") {
         addAstDiag(
           arg.span || node.span,
@@ -291,14 +276,12 @@ function checkEntryGatedRules(options: {
       }
     }
   } else if (node.kind === "PipelineExpression") {
-    const r = astChild(node, "right");
-    const left = astChild(node, "left");
     if (
-      isEffectFailTarget(r) &&
-      (left?.kind === "StringLiteral" || left?.kind === "NumberLiteral")
+      isEffectFailTarget(node.right) &&
+      (node.left.kind === "StringLiteral" || node.left.kind === "NumberLiteral")
     ) {
       addAstDiag(
-        left.span || node.span,
+        node.left.span || node.span,
         "UNTYPED_ERROR",
         "`Effect.fail` with untyped literal. In FunkScript, library domain errors should be tagged (using Schema.TaggedError or Data.TaggedError) to enable type-safe error discrimination with 'catchTag'.",
         "warning",
@@ -310,7 +293,7 @@ function checkEntryGatedRules(options: {
 }
 
 function checkScopedEffectFinalizerEscape(options: {
-  node: AstInspectNode;
+  node: EffectBlockExpression;
   rootAst: Program;
   funPath: string;
   cwd: string;
@@ -331,33 +314,32 @@ function checkScopedEffectFinalizerEscape(options: {
     programs,
     addAstDiag,
   } = options;
-  const finalExpr = astChild(node, "finalExpression");
+  const finalExpr = node.finalExpression;
   const isUnit =
-    (finalExpr?.kind === "Identifier" ||
-      finalExpr?.kind === "UpperIdentifier") &&
-    astName(finalExpr) === "Void";
+    (finalExpr.kind === "Identifier" || finalExpr.kind === "UpperIdentifier") &&
+    finalExpr.name === "Void";
   if (isUnit || isIndependentLiteral(finalExpr)) return;
 
   // Function parameters shadow module bindings, including
   // inside nested functions. Never follow a shadowed name.
   const shadowed = new Set<string>();
-  const collectEnclosingParams = (candidate: AstInspectNode): void => {
+  const collectEnclosingParams = (candidate: ASTNode): void => {
+    const candidateSpan = "span" in candidate ? candidate.span : undefined;
     if (
-      !candidate.span ||
-      !node.span ||
-      candidate.span.start.offset > node.span.start.offset ||
-      candidate.span.end.offset < node.span.end.offset
+      !candidateSpan ||
+      candidateSpan.start.offset > node.span.start.offset ||
+      candidateSpan.end.offset < node.span.end.offset
     ) {
       return;
     }
     if (candidate.kind === "FunctionExpression") {
-      for (const param of astChildren(candidate, "params")) {
-        for (const name of collectPatternVars(astChild(param, "name"))) {
+      for (const param of candidate.params) {
+        for (const name of collectPatternVars(param.name)) {
           shadowed.add(name);
         }
       }
     }
-    for (const [key, value] of Object.entries(asRecord(candidate))) {
+    for (const [key, value] of Object.entries(candidate)) {
       if (key === "span") continue;
       if (Array.isArray(value)) {
         for (const item of value) {
@@ -370,12 +352,12 @@ function checkScopedEffectFinalizerEscape(options: {
   };
   collectEnclosingParams(rootAst);
 
-  for (const statement of astChildren(node, "body")) {
+  for (const statement of node.body) {
     if (
       statement.kind === "BindingDeclaration" ||
       statement.kind === "EffectBindStatement"
     ) {
-      for (const name of collectPatternVars(astChild(statement, "id"))) {
+      for (const name of collectPatternVars(statement.id)) {
         shadowed.add(name);
       }
     }
@@ -394,40 +376,44 @@ function checkScopedEffectFinalizerEscape(options: {
     allowAcquire: boolean,
   ): { name: string; span: Span } | null => {
     if (!n || typeof n !== "object") return null;
-    const objNode = n as Record<string, unknown>;
-    if (n !== node && objNode.kind === "EffectBlockExpression") return null;
-    if (objNode.kind === "CallExpression") {
-      const callee = objNode.callee as Record<string, unknown> | undefined;
-      if (callee?.kind === "MemberExpression") {
-        const obj = (callee.object as { name?: string } | undefined)?.name;
-        const prop = (callee.property as { name?: string } | undefined)?.name;
-        if (
-          !!obj &&
-          (imports.effect.has(obj) || imports.scope.has(obj)) &&
-          (prop === "addFinalizer" ||
-            (allowAcquire && prop === "acquireRelease"))
-        ) {
-          return {
-            name: `${obj}.${prop}`,
-            span: objNode.span as Span,
-          };
-        }
-      } else if (callee?.kind === "Identifier") {
-        const calleeName = (callee as { name?: string }).name;
-        if (
-          (!!calleeName && imports.finalizer.has(calleeName)) ||
-          (allowAcquire && !!calleeName && imports.acquire.has(calleeName))
-        ) {
-          return {
-            name: calleeName,
-            span: objNode.span as Span,
-          };
+    if (isAstNode(n)) {
+      if (n !== node && n.kind === "EffectBlockExpression") return null;
+      if (n.kind === "CallExpression") {
+        const callee = n.callee;
+        if (callee.kind === "MemberExpression") {
+          const obj =
+            callee.object.kind === "Identifier" ||
+            callee.object.kind === "UpperIdentifier"
+              ? callee.object.name
+              : undefined;
+          const prop = callee.property.name;
+          if (
+            !!obj &&
+            (imports.effect.has(obj) || imports.scope.has(obj)) &&
+            (prop === "addFinalizer" ||
+              (allowAcquire && prop === "acquireRelease"))
+          ) {
+            return {
+              name: `${obj}.${prop}`,
+              span: n.span,
+            };
+          }
+        } else if (callee.kind === "Identifier") {
+          const calleeName = callee.name;
+          if (
+            imports.finalizer.has(calleeName) ||
+            (allowAcquire && imports.acquire.has(calleeName))
+          ) {
+            return {
+              name: calleeName,
+              span: n.span,
+            };
+          }
         }
       }
     }
-    for (const k of Object.keys(objNode)) {
+    for (const [k, val] of Object.entries(n)) {
       if (k === "span") continue;
-      const val = objNode[k];
       if (Array.isArray(val)) {
         for (const item of val) {
           const res = findFinalizer(item, allowAcquire);
@@ -442,18 +428,19 @@ function checkScopedEffectFinalizerEscape(options: {
   };
 
   let detectedCall: { name: string; span: Span } | null = null;
-  for (const stmt of astChildren(node, "body")) {
+  for (const stmt of node.body) {
     const returnsBinding =
-      finalExpr?.kind === "Identifier" &&
+      finalExpr.kind === "Identifier" &&
       stmt.kind === "EffectBindStatement" &&
-      astName(astChild(stmt, "id")) === astName(finalExpr);
+      "name" in stmt.id &&
+      stmt.id.name === finalExpr.name;
     const res = findFinalizer(stmt, returnsBinding);
     if (res) {
       detectedCall = res;
       break;
     }
   }
-  if (!detectedCall && finalExpr) {
+  if (!detectedCall) {
     detectedCall = findFinalizer(finalExpr, false);
   }
 
@@ -461,8 +448,8 @@ function checkScopedEffectFinalizerEscape(options: {
   // captured closures. An eagerly read property can be an
   // independent value, but a closure reading it captures the
   // resource itself for later use.
-  if (!detectedCall && finalExpr) {
-    const bindings = new Map<string, AstInspectNode>();
+  if (!detectedCall) {
+    const bindings = new Map<string, Expression>();
     for (const item of rootAst.body) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (decl.kind === "BindingDeclaration" && decl.id.kind === "Identifier") {
@@ -470,11 +457,9 @@ function checkScopedEffectFinalizerEscape(options: {
       }
     }
     for (const name of shadowed) bindings.delete(name);
-    for (const stmt of astChildren(node, "body")) {
-      if (stmt.kind === "BindingDeclaration") {
-        const name = astName(astChild(stmt, "id"));
-        const init = astChild(stmt, "init");
-        if (name && init) bindings.set(name, init);
+    for (const stmt of node.body) {
+      if (stmt.kind === "BindingDeclaration" && "name" in stmt.id) {
+        bindings.set(stmt.id.name, stmt.init);
       }
     }
     const followsAcquire = createResourceProviderResolver({
@@ -496,7 +481,7 @@ function checkScopedEffectFinalizerEscape(options: {
     if (source) {
       detectedCall = {
         name: "a scope-bound provider",
-        span: source.span ?? node.span!,
+        span: source.span ?? node.span,
       };
     }
   }
@@ -518,8 +503,8 @@ function checkScopedEffectFinalizerEscape(options: {
 
 /** Check Effect pit-of-success rules on one AST node. */
 export function checkEffectPitOfSuccessRules(options: {
-  node: AstInspectNode;
-  parent: AstInspectNode | null | undefined;
+  node: ASTNode;
+  parent: ASTNode | null | undefined;
   isEntry: boolean;
   hasUserProcessBinding: boolean;
   rootAst: Program;
@@ -556,13 +541,16 @@ export function checkEffectPitOfSuccessRules(options: {
   }
 
   if (node.kind === "RecordExpression") {
-    for (const entry of astChildren(node, "entries")) {
+    for (const entry of node.entries) {
       if (entry.kind === "FieldEntry") {
-        const key = astName(astChild(entry, "key"));
-        const entryVal = astChild(entry, "value");
+        const key = entry.key.name;
         const val =
-          astString(entryVal, "raw") ||
-          astString(astChildren(entryVal, "parts")[0], "value");
+          entry.value.kind === "StringLiteral"
+            ? entry.value.raw ||
+              (entry.value.parts[0]?.kind === "StringRawPart"
+                ? entry.value.parts[0].value
+                : undefined)
+            : undefined;
         if (
           key === "concurrency" &&
           (val === '"unbounded"' || val === "unbounded")
@@ -581,30 +569,31 @@ export function checkEffectPitOfSuccessRules(options: {
   }
 
   // Eager evaluation in Effect.succeed
-  let succeedCallee: AstInspectNode | null = null;
-  let succeedValue: AstInspectNode | null = null;
+  let succeedCallee: Expression | null = null;
+  let succeedValue: Expression | null = null;
+  let succeedFallbackSpan: Span | undefined;
   if (node.kind === "CallExpression") {
-    succeedCallee = astChild(node, "callee");
-    succeedValue = astChildren(node, "args")[0] ?? null;
+    succeedCallee = node.callee;
+    succeedValue = node.args[0] ?? null;
+    succeedFallbackSpan = node.span;
   } else if (node.kind === "PipelineExpression") {
-    succeedCallee = astChild(node, "right");
-    succeedValue = astChild(node, "left");
+    succeedCallee = node.right;
+    succeedValue = node.left;
+    succeedFallbackSpan = node.span;
   }
   const succeedMember = getMemberNames(succeedCallee);
   const isSucceed =
     (succeedMember?.object === "Effect" &&
       succeedMember.property === "succeed") ||
-    (succeedCallee?.kind === "Identifier" &&
-      astName(succeedCallee) === "succeed");
+    (succeedCallee?.kind === "Identifier" && succeedCallee.name === "succeed");
   if (
     isSucceed &&
     succeedValue &&
-    ((succeedValue.kind === "CallExpression" &&
-      !isPureDataConstructor(succeedValue)) ||
-      succeedValue.kind === "NewExpression")
+    succeedValue.kind === "CallExpression" &&
+    !isPureDataConstructor(succeedValue)
   ) {
     addAstDiag(
-      succeedValue.span || node.span,
+      succeedValue.span || succeedFallbackSpan,
       "EAGER_SUCCEED",
       "`Effect.succeed` evaluates its argument eagerly at construction time. If the expression contains function calls or side effects, use `Effect.sync(() => ...)` for deferred evaluation.",
       "warning",
@@ -618,11 +607,11 @@ export function checkEffectPitOfSuccessRules(options: {
     node.kind === "ParBlockExpression"
   ) {
     const readRefs = new Set<string>();
-    for (const stmt of astChildren(node, "body")) {
+    for (const stmt of node.body) {
       const effExpr =
         stmt.kind === "EffectBindStatement" ||
         stmt.kind === "EffectDiscardStatement"
-          ? astChild(stmt, "effect")
+          ? stmt.effect
           : null;
       if (effExpr) {
         const op = getRefOp(effExpr);
@@ -644,7 +633,7 @@ export function checkEffectPitOfSuccessRules(options: {
     }
   }
 
-  if (node.kind === "EffectBlockExpression" && !astBool(node, "unscoped")) {
+  if (node.kind === "EffectBlockExpression" && !node.unscoped) {
     checkScopedEffectFinalizerEscape({
       node,
       rootAst,
