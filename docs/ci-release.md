@@ -41,6 +41,12 @@ VSIX. It then confirms `main` did not change, commits the verified version chang
 and publishes the selected artifacts using OIDC. The
 verified artifacts remain available from the workflow run for 30 days.
 
+After each successful publication, a separate job creates an annotated tag on
+the release commit: `v<version>` for npm and `vscode-v<version>` for the
+extension. If a tag job fails, rerun the failed job from the original workflow
+run; it accepts an existing tag only when it points to the same commit. Check
+repository tag protection rules if GitHub Actions cannot push tags.
+
 Publishing to two registries is not atomic. If one succeeds and the other fails,
 run the workflow again with `increment: resume` and `publish_target` set to
 the failed publisher. By default, resume selects the latest `Release npm ...
