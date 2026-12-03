@@ -764,6 +764,7 @@ export class FunScriptLspServer extends EventEmitter {
       entry.uri,
       params?.range,
       this.parsedDocuments,
+      this.getDocuments(),
     );
   }
 
