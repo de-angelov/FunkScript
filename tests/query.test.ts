@@ -305,6 +305,35 @@ export makeItem = (id: String): Effect<Item> => Effect.succeed({ id: id, qty: 1 
     expect(makeItem.effect!.requirements).toEqual([]);
   });
 
+  it("fails fast when queryVirtualFiles omits a local import", async () => {
+    const projectDir = await fs.mkdtemp(
+      path.join(process.cwd(), ".tmp-query-missing-import-"),
+    );
+    try {
+      await fs.writeFile(
+        path.join(projectDir, "greeter.fun"),
+        "export service Greeter\n  greet: (name: String) => String\n",
+        "utf-8",
+      );
+
+      await expect(
+        Effect.runPromise(
+          queryVirtualFiles(
+            {
+              "consumer.fun":
+                'import { Greeter } from "./greeter.js"\nexport useGreeter = () => Greeter.greet("Ada")\n',
+            },
+            { cwd: projectDir },
+          ),
+        ),
+      ).rejects.toThrow(
+        /resolves to 'greeter.fun'.*missing from virtualInputFiles/,
+      );
+    } finally {
+      await fs.rm(projectDir, { recursive: true, force: true });
+    }
+  });
+
   it("loads transitive local imports when querying a single file", async () => {
     const projectDir = await fs.mkdtemp(
       path.join(process.cwd(), ".tmp-query-imports-"),
