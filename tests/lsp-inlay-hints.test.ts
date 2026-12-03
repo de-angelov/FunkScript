@@ -4,7 +4,9 @@ import {
   FunScriptLspServer,
   InlayHintKind,
 } from "../src/lsp/index.js";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 
 describe("LSP Inlay Hints", () => {
   const fixtureUri = `file://${path.resolve(process.cwd(), "tests/fixtures/test.fun")}`;
@@ -49,6 +51,43 @@ export program = effect {
     const msgHint = hints.find((h) => h.label === ": string");
     expect(msgHint).toBeDefined();
     expect(msgHint?.kind).toBe(InlayHintKind.Type);
+  });
+
+  it("resolves binding and return types from imported services", () => {
+    const dir = mkdtempSync(path.join(process.cwd(), ".tmp-inlay-imports-"));
+    try {
+      writeFileSync(
+        path.join(dir, "greeter.fun"),
+        `
+import { Effect } from "effect"
+
+export service Greeter
+  greet: (name: String) => Effect<String>
+`.trim(),
+      );
+      const consumerPath = path.join(dir, "consumer.fun");
+      const source = `
+import { Effect } from "effect"
+import { Greeter } from "./greeter.js"
+
+export useGreeter = () =>
+  effect {
+    message <- Greeter.greet("Ada")
+    => message
+  }
+`.trim();
+      writeFileSync(consumerPath, source);
+
+      const hints = findInlayHints(source, pathToFileURL(consumerPath).href);
+      expect(hints.some((hint) => hint.label === ": string")).toBe(true);
+      expect(
+        hints.some((hint) =>
+          String(hint.label).includes("Effect.Effect<string, never, Greeter>"),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("infers the return type of a named Effect function", () => {

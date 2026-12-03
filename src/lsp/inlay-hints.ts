@@ -16,6 +16,10 @@ import { compileString } from "../compiler.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import {
+  collectImportSources,
+  sourcesFromDocuments,
+} from "./import-sources.js";
+import {
   getParsedDocument,
   type ParsedDocumentCache,
 } from "./parsed-documents.js";
@@ -80,6 +84,7 @@ export function findInlayHints(
   uri: string,
   range?: Range,
   cache?: ParsedDocumentCache,
+  documents: ReadonlyArray<{ uri: string; text: string }> = [],
 ): InlayHint[] {
   if (!source || source.trim().length === 0) return [];
 
@@ -87,14 +92,24 @@ export function findInlayHints(
   if (!program) return [];
 
   const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+  const { virtualSources, auxiliary } = collectImportSources(
+    filename,
+    source,
+    sourcesFromDocuments(documents),
+  );
   const context = new TypeScriptCompilationContext(filename);
   let checked:
     { checker: ts.TypeChecker; sourceFile: ts.SourceFile } | undefined =
     undefined;
   try {
     const result = Effect.runSync(
-      compileString(source, filename, { context, sourcemap: false }),
+      compileString(source, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
+    context.setAuxiliarySources(auxiliary);
     checked = context.check(result.typescript);
   } catch (error) {
     if (!isExpectedSyntaxError(error)) throw error;
