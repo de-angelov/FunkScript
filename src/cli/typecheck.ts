@@ -1,57 +1,18 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as fs from "node:fs/promises";
-import * as path from "node:path";
 import { typeCheckFiles } from "../compiler/check.js";
-import { FunScriptError } from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
-import {
-  resolveFunModule,
-  sourceFileExists,
-} from "../compiler/modules/resolution.js";
+import { collectFunSourceGraph } from "../compiler/modules/source-graph.js";
 
 /** Include local FunkScript modules in the checker's virtual TypeScript program. */
 export const collectCliFiles = (
   entryFiles: string[],
   options?: { cwd?: string },
 ) =>
-  Effect.gen(function* () {
-    const files = new Set(
-      entryFiles.map((file) =>
-        path.resolve(options?.cwd ?? process.cwd(), file),
-      ),
-    );
-    for (const file of files) {
-      const source = yield* Effect.tryPromise(() => fs.readFile(file, "utf8"));
-      let declarations;
-      try {
-        declarations = new Parser(
-          new Lexer(source, file).tokenize(),
-          file,
-          source,
-        ).parse().body;
-      } catch (error) {
-        if (!(error instanceof FunScriptError)) throw error;
-        continue;
-      } // The type checker reports the source's syntax diagnostics.
-      for (const declaration of declarations) {
-        if (
-          declaration.kind !== "ImportDeclaration" &&
-          declaration.kind !== "ExportFromDeclaration"
-        )
-          continue;
-        const specifier = declaration.source.parts
-          .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
-          .join("");
-        const target = resolveFunModule(file, specifier, sourceFileExists, {
-          directories: true,
-        });
-        if (target) files.add(target);
-      }
-    }
-    return [...files];
-  });
+  Effect.sync(() =>
+    collectFunSourceGraph(entryFiles, { cwd: options?.cwd }).map(
+      (entry) => entry.file,
+    ),
+  );
 
 export const checkCliFiles = (
   entryFiles: string[],

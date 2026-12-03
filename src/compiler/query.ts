@@ -17,6 +17,7 @@ import type {
 import { compileString, CompilerError } from "../compiler.js";
 import { walkAst } from "../ast/walk.js";
 import { toErrorMessage } from "../errors.js";
+import { collectFunSourceGraph } from "./modules/source-graph.js";
 import { createVirtualFunProgram, loadTsCompilerOptions } from "./ts-host.js";
 
 export interface EffectChannelInfo {
@@ -914,7 +915,7 @@ export const queryFiles = (
 ): Effect.Effect<QueryReport, Error> =>
   Effect.gen(function* () {
     const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
-    const virtualFiles: Record<string, string> = {};
+    const sources = new Map<string, string>();
 
     for (const filePath of files) {
       const fullPath = path.isAbsolute(filePath)
@@ -927,10 +928,36 @@ export const queryFiles = (
             `Failed to read file '${filePath}': ${toErrorMessage(err)}`,
           ),
       });
-      virtualFiles[filePath] = content;
+      sources.set(fullPath, content);
     }
 
-    return yield* queryVirtualFiles(virtualFiles, options);
+    const virtualFiles: Record<string, string> = {};
+    const inputIsAbsolute = files.some((filePath) => path.isAbsolute(filePath));
+    for (const entry of collectFunSourceGraph(files, { cwd, sources })) {
+      const displayPath = inputIsAbsolute
+        ? entry.file
+        : path.relative(cwd, entry.file) || path.basename(entry.file);
+      virtualFiles[displayPath] = entry.source;
+    }
+
+    const report = yield* queryVirtualFiles(virtualFiles, options);
+    const requested = new Set(
+      files.map((filePath) =>
+        path.isAbsolute(filePath)
+          ? path.normalize(filePath)
+          : path.resolve(cwd, filePath),
+      ),
+    );
+    return {
+      ...report,
+      files: report.files.filter((file) =>
+        requested.has(
+          path.isAbsolute(file.file)
+            ? path.normalize(file.file)
+            : path.resolve(cwd, file.file),
+        ),
+      ),
+    };
   });
 
 /**
