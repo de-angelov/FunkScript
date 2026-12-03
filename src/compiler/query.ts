@@ -17,6 +17,7 @@ import type {
 import { compileString, CompilerError } from "../compiler.js";
 import { walkAst } from "../ast/walk.js";
 import { toErrorMessage } from "../errors.js";
+import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
 import { collectFunSourceGraph } from "./modules/source-graph.js";
 import { createVirtualFunProgram, loadTsCompilerOptions } from "./ts-host.js";
 
@@ -127,6 +128,64 @@ function collectImports(ast: Program): string[] {
     }
   }
   return imports;
+}
+
+function collectModuleSpecifiers(ast: Program): string[] {
+  const specifiers: string[] = [];
+  for (const item of ast.body) {
+    if (
+      item.kind === "ImportDeclaration" ||
+      item.kind === "ExportFromDeclaration"
+    ) {
+      specifiers.push(extractStringLiteralValue(item.source));
+    }
+  }
+  return specifiers;
+}
+
+function assertLocalImportsResolvable(options: {
+  filePath: string;
+  fullFunPath: string;
+  virtualTsPath: string;
+  ast: Program;
+  virtualSources: ReadonlyMap<string, string>;
+  compilerOptions: ts.CompilerOptions;
+  cwd: string;
+}): void {
+  for (const specifier of collectModuleSpecifiers(options.ast)) {
+    if (!specifier.startsWith(".")) continue;
+
+    const target = resolveFunModule(
+      options.fullFunPath,
+      specifier,
+      (candidate) =>
+        options.virtualSources.has(path.normalize(candidate)) ||
+        sourceFileExists(candidate),
+      { directories: true },
+    );
+    if (target) {
+      if (!options.virtualSources.has(path.normalize(target))) {
+        const displayTarget =
+          path.relative(options.cwd, target) || path.basename(target);
+        throw new Error(
+          `Failed to query '${options.filePath}': local import '${specifier}' resolves to '${displayTarget}', which is missing from virtualInputFiles. Include it or use queryFiles() to load the module graph from disk.`,
+        );
+      }
+      continue;
+    }
+
+    const resolved = ts.resolveModuleName(
+      specifier,
+      options.virtualTsPath,
+      options.compilerOptions,
+      ts.sys,
+    ).resolvedModule;
+    if (!resolved) {
+      throw new Error(
+        `Failed to query '${options.filePath}': local import '${specifier}' could not be resolved from virtualInputFiles or disk. Include the imported source or use queryFiles() to load the module graph from disk.`,
+      );
+    }
+  }
 }
 
 function collectTopLevelDeclarations(ast: Program): TopLevelDeclEntry[] {
@@ -819,7 +878,12 @@ function inspectCompiledFile(
 }
 
 /**
- * Queries semantic type, Effect channel, and typed-hole information for virtual FunkScript files.
+ * Queries semantic type, Effect channel, and typed-hole information for virtual
+ * FunkScript files.
+ *
+ * `virtualInputFiles` must contain the complete local module graph. Unlike
+ * `queryFiles`, this low-level API does not read imported FunkScript sources
+ * from disk; it fails fast when a local import is omitted.
  */
 export const queryVirtualFiles = (
   virtualInputFiles: Record<string, string>,
@@ -868,6 +932,16 @@ export const queryVirtualFiles = (
             `Failed to compile '${filePath}': ${compErr.message}`,
           );
         }
+
+        assertLocalImportsResolvable({
+          filePath,
+          fullFunPath,
+          virtualTsPath,
+          ast: compiled.ast,
+          virtualSources,
+          compilerOptions,
+          cwd,
+        });
 
         virtualTsFiles.set(virtualTsPath, compiled.typescript);
         compiledFiles.push({
