@@ -40,6 +40,10 @@ between alternatives before they can be applied safely.
 
 Run `funkscript doctor` to check the Node version, package module mode, compiler dependencies,
 FunkScript config, source files, duplicate `.fun`/`.funx` stems, and generated type-view manifest.
+During the TypeScript 7 migration, it reports the running compiler's legacy checker and native
+tooling versions separately from the TypeScript version resolved by the project. A version
+difference is a warning because project `tsc` and FunkScript tooling may report different results;
+the project does not need to install the compiler's internal `typescript71` alias itself.
 It also compares the running compiler with the project installation and reports an explicit
 workspace VS Code server setting. Different installations are reported even when their version
 strings match, since their contents may differ. The VS Code status bar identifies the server actually running;
