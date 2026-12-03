@@ -753,7 +753,13 @@ export class FunScriptLspServer extends EventEmitter {
       }
       if (imported) return imported;
     }
-    return findHoverAsync(doc.text, uri, params.position, this.parsedDocuments);
+    return findHoverAsync(
+      doc.text,
+      uri,
+      params.position,
+      this.parsedDocuments,
+      this.getDocuments(),
+    );
   }
 
   public onInlayHintHandler(params: InlayHintParams): InlayHint[] {
