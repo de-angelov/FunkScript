@@ -3,7 +3,11 @@ import { dirname, resolve } from "node:path";
 import { collectFunSourceGraph } from "../compiler/modules/source-graph.js";
 import { funSourceToTypeScriptFile } from "../compiler/modules/source-files.js";
 import { Emitter } from "../emitter/emitter.js";
-import { FunScriptError, isExpectedUriError } from "../errors.js";
+import {
+  FunScriptError,
+  isExpectedUriError,
+  isFileNotFoundError,
+} from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 
@@ -53,7 +57,10 @@ export function collectImportSources(
       cwd: dirname(absolute),
       sources,
     });
-  } catch {
+  } catch (error) {
+    if (!(error instanceof FunScriptError) && !isFileNotFoundError(error)) {
+      throw error;
+    }
     graph = [{ file: absolute, source }];
   }
 

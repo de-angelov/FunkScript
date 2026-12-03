@@ -9,9 +9,10 @@ export const collectCliFiles = (
   options?: { cwd?: string },
 ) =>
   Effect.sync(() =>
-    collectFunSourceGraph(entryFiles, { cwd: options?.cwd }).map(
-      (entry) => entry.file,
-    ),
+    collectFunSourceGraph(entryFiles, {
+      cwd: options?.cwd,
+      strict: true,
+    }).map((entry) => entry.file),
   );
 
 export const checkCliFiles = (

@@ -24,6 +24,7 @@ import * as path from "node:path";
 import * as syncFs from "node:fs";
 import * as fs from "node:fs/promises";
 import { resolveFunModule } from "./modules/resolution.js";
+import { collectFunSourceGraph } from "./modules/source-graph.js";
 import * as Effect from "effect/Effect";
 import { TraceMap } from "@jridgewell/trace-mapping";
 import { mapDiagnosticLocation, formatDiagnostics } from "./diagnostics.js";
@@ -93,7 +94,7 @@ export interface TypeCheckCache {
       compiled: {
         typescript: string;
         map?: SourceMap;
-        ast?: Program;
+        ast: Program;
         pipelineStageInputCompanions?: ReadonlyMap<number, string>;
       };
     }
@@ -135,6 +136,13 @@ export interface CheckOptions {
   cwd?: string;
   highlightCode?: boolean;
   cache?: TypeCheckCache;
+  /**
+   * Reject missing explicit `.fun`/`.funx` imports and ambiguous local
+   * FunkScript candidates while expanding the module graph. CLI/disk checks
+   * enable this; editor diagnostics leave it off so incomplete edits still
+   * publish diagnostics.
+   */
+  strictImports?: boolean;
 }
 
 interface ResolvedFilePolicy {
@@ -257,6 +265,13 @@ function mapCategory(category: ts.DiagnosticCategory): DiagnosticCategory {
   }
 }
 
+/**
+ * Type-check virtual FunkScript files and their transitive local imports.
+ *
+ * Supplied virtual sources take precedence over disk contents, so editor
+ * buffers can be checked without saving. Local imports that are not supplied
+ * are loaded from disk, matching `funkscript check`.
+ */
 export const typeCheckVirtualFiles = (
   virtualInputFiles: Record<string, string>,
   options?: CheckOptions,
@@ -283,8 +298,32 @@ export const typeCheckVirtualFiles = (
       >();
 
       const earlyDiagnostics: TypeCheckDiagnostic[] = [];
+      const providedSources = new Map<string, string>();
+      const requestedDisplay = new Map<string, string>();
+      for (const [file, content] of Object.entries(virtualInputFiles)) {
+        const fullPath = path.resolve(cwd, file);
+        providedSources.set(fullPath, content);
+        requestedDisplay.set(fullPath, file);
+      }
+      const allVirtualFiles: Record<string, string> = {};
+      const graph = collectFunSourceGraph(Object.keys(virtualInputFiles), {
+        cwd,
+        sources: providedSources,
+        strict: options?.strictImports === true,
+      });
+      const inputIsAbsolute = Object.keys(virtualInputFiles).some((file) =>
+        path.isAbsolute(file),
+      );
+      for (const entry of graph) {
+        const displayPath =
+          requestedDisplay.get(path.normalize(entry.file)) ??
+          (inputIsAbsolute
+            ? entry.file
+            : path.relative(cwd, entry.file) || path.basename(entry.file));
+        allVirtualFiles[displayPath] = entry.source;
+      }
       const virtualSources = new Map(
-        Object.entries(virtualInputFiles).map(([file, content]) => [
+        Object.entries(allVirtualFiles).map(([file, content]) => [
           path.resolve(cwd, file),
           content,
         ]),
@@ -295,7 +334,7 @@ export const typeCheckVirtualFiles = (
         ? incrementalDependencyKeys(virtualSources, cwd)
         : undefined;
 
-      for (const [filePath, source] of Object.entries(virtualInputFiles)) {
+      for (const [filePath, source] of Object.entries(allVirtualFiles)) {
         const fullFunPath = path.isAbsolute(filePath)
           ? path.normalize(filePath)
           : path.normalize(path.join(cwd, filePath));
@@ -1089,6 +1128,10 @@ export const typeCheckSource = (
 ): Effect.Effect<TypeCheckResult, Error> =>
   typeCheckVirtualFiles({ [filename]: source }, options);
 
+/**
+ * Read FunkScript files from disk and type-check them together with their
+ * transitive local imports.
+ */
 export const typeCheckFiles = (
   filePaths: string[],
   options?: CheckOptions,
@@ -1111,5 +1154,8 @@ export const typeCheckFiles = (
       virtualFiles[filePath] = content;
     }
 
-    return yield* typeCheckVirtualFiles(virtualFiles, options);
+    return yield* typeCheckVirtualFiles(virtualFiles, {
+      ...options,
+      strictImports: true,
+    });
   });

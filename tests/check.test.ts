@@ -388,6 +388,118 @@ export res = multiply(6, "invalid")
       expect(err!.column).toBe(26);
     });
 
+    it("loads a local import from disk when only the consumer is virtual", async () => {
+      const projectDir = await fs.mkdtemp(path.join(tmpDir, "disk-import-"));
+      try {
+        await fs.writeFile(
+          path.join(projectDir, "greeter.fun"),
+          'export greet = (name: String): String => "Hi " + name\n',
+          "utf-8",
+        );
+
+        const result = await Effect.runPromise(
+          typeCheckVirtualFiles(
+            {
+              "consumer.fun":
+                'import { greet } from "./greeter.js"\nexport message: String = greet("Ada")\n',
+            },
+            { cwd: projectDir },
+          ),
+        );
+        expect(result.success, result.formattedOutput).toBe(true);
+        expect(result.diagnostics).toHaveLength(0);
+      } finally {
+        await fs.rm(projectDir, { recursive: true, force: true });
+      }
+    });
+
+    it("loads transitive local imports when checking a single file", async () => {
+      const projectDir = await fs.mkdtemp(path.join(tmpDir, "imports-"));
+      try {
+        await fs.writeFile(
+          path.join(projectDir, "greeter.fun"),
+          'export greet = (name: String): String => "Hi " + name\n',
+          "utf-8",
+        );
+        await fs.writeFile(
+          path.join(projectDir, "consumer.fun"),
+          'import { greet } from "./greeter.js"\nexport message: String = greet("Ada")\n',
+          "utf-8",
+        );
+
+        const result = await Effect.runPromise(
+          typeCheckFiles(["consumer.fun"], { cwd: projectDir }),
+        );
+        expect(result.success, result.formattedOutput).toBe(true);
+        expect(result.diagnostics).toHaveLength(0);
+      } finally {
+        await fs.rm(projectDir, { recursive: true, force: true });
+      }
+    });
+
+    it("fails fast on an unresolved explicit FunkScript import", async () => {
+      const projectDir = await fs.mkdtemp(path.join(tmpDir, "missing-file-"));
+      try {
+        await fs.writeFile(
+          path.join(projectDir, "consumer.fun"),
+          'import { value } from "./missing.fun"\nexport result = value\n',
+          "utf-8",
+        );
+
+        await expect(
+          Effect.runPromise(
+            typeCheckFiles(["consumer.fun"], { cwd: projectDir }),
+          ),
+        ).rejects.toThrow(/could not be resolved to a FunkScript source/);
+      } finally {
+        await fs.rm(projectDir, { recursive: true, force: true });
+      }
+    });
+
+    it("reports unresolved explicit imports instead of throwing in virtual checks", async () => {
+      const result = await Effect.runPromise(
+        typeCheckVirtualFiles({
+          "consumer.fun":
+            'import { value } from "./missing.fun"\nexport result = value\n',
+        }),
+      );
+      expect(result.success).toBe(false);
+      expect(
+        result.diagnostics.some((diagnostic) =>
+          diagnostic.message.includes("Cannot find module"),
+        ),
+      ).toBe(true);
+    });
+
+    it("fails fast on ambiguous local FunkScript candidates", async () => {
+      const projectDir = await fs.mkdtemp(path.join(tmpDir, "ambiguous-"));
+      try {
+        await fs.writeFile(
+          path.join(projectDir, "provider.fun"),
+          "export value = 1\n",
+          "utf-8",
+        );
+        await fs.writeFile(
+          path.join(projectDir, "provider.funx"),
+          "export value = 2\n",
+          "utf-8",
+        );
+        await fs.writeFile(
+          path.join(projectDir, "consumer.fun"),
+          'import { value } from "./provider.js"\nexport result = value\n',
+          "utf-8",
+        );
+
+        await expect(
+          Effect.runPromise(
+            typeCheckFiles(["consumer.fun"], { cwd: projectDir }),
+          ),
+        ).rejects.toThrow(/Ambiguous local import/);
+      } finally {
+        await fs.rm(projectDir, { recursive: true, force: true });
+      }
+    });
+
     it("passes cleanly when multiple virtual modules have correct types", async () => {
       const files = {
         "src/types.fun": `
