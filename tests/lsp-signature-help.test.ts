@@ -103,6 +103,32 @@ describe("signature help", () => {
     }
   });
 
+  it("resolves signatures through transitive FunkScript re-exports", () => {
+    const directory = mkdtempSync(join(tmpdir(), "funk-signature-"));
+    try {
+      writeFileSync(
+        join(directory, "greeter.fun"),
+        "export greet = (name: String, count: Number) => name\n",
+      );
+      writeFileSync(
+        join(directory, "barrel.fun"),
+        'export { greet } from "./greeter.fun"\n',
+      );
+      const { source, position } = atCursor(
+        'import { greet } from "./barrel.fun"\nvalue = greet(<cursor>)',
+      );
+      const help = findSignatureHelp(
+        source,
+        pathToFileURL(join(directory, "main.fun")).href,
+        position,
+      );
+      expect(help?.signatures[0].label).toContain("name: string");
+      expect(help?.signatures[0].label).toContain("count: number");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it("keeps help visible when the cursor is inside a string argument", () => {
     const { source, position } = atCursor(
       'greet = (name: String) => name\nvalue = greet("hel<cursor>lo")',

@@ -1,7 +1,5 @@
 import * as Effect from "effect/Effect";
 import { fileURLToPath } from "node:url";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import ts from "typescript";
 import {
   MarkupKind,
@@ -10,10 +8,13 @@ import {
 } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
-import { resolveFunModule } from "../compiler/modules/resolution.js";
 import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
+import {
+  collectImportSources,
+  sourcesFromDocuments,
+} from "./import-sources.js";
 import {
   getParsedDocument,
   type ParsedDocumentCache,
@@ -123,42 +124,20 @@ export function findSignatureHelp(
       (active.closed ? "" : ")") +
       source.slice(active.end);
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const { virtualSources, auxiliary } = collectImportSources(
+      filename,
+      repaired,
+      sourcesFromDocuments(documents),
+    );
     const context = new TypeScriptCompilationContext(filename);
     const result = Effect.runSync(
-      compileString(repaired, filename, { context, sourcemap: false }),
+      compileString(repaired, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
-    const openFiles = new Map<string, string>();
-    for (const document of documents) {
-      if (document.uri.startsWith("file:")) {
-        openFiles.set(resolve(fileURLToPath(document.uri)), document.text);
-      }
-    }
-    const auxiliary = new Map<string, string>();
-    for (const declaration of result.ast.body) {
-      if (declaration.kind !== "ImportDeclaration") continue;
-      const specifier = declaration.source.parts
-        .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
-        .join("");
-      const target = resolveFunModule(
-        filename,
-        specifier,
-        (file) => openFiles.has(file) || existsSync(file),
-      );
-      if (!target) continue;
-      const virtualFile = target.replace(
-        /\.funx?$/,
-        target.endsWith(".funx") ? ".tsx" : ".ts",
-      );
-      // A real TypeScript sibling must never masquerade as an explicit FunkScript import.
-      if (existsSync(virtualFile)) return null;
-      const importedSource =
-        openFiles.get(target) ?? readFileSync(target, "utf8");
-      const imported = Effect.runSync(
-        compileString(importedSource, target, { sourcemap: false }),
-      );
-      auxiliary.set(virtualFile, imported.typescript);
-    }
-    if (auxiliary.size) context.setAuxiliarySources(auxiliary);
+    context.setAuxiliarySources(auxiliary);
     const checked = context.check(result.typescript);
     if (!checked) return null;
     let call: ts.CallExpression | undefined;

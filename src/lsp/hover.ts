@@ -33,11 +33,6 @@ import type {
   VariantDeclaration,
 } from "../ast/types.js";
 import { compileString, type CompileResult } from "../compiler.js";
-import {
-  collectFunSourceGraph,
-  type FunSourceGraphEntry,
-} from "../compiler/modules/source-graph.js";
-import { funSourceToTypeScriptFile } from "../compiler/modules/source-files.js";
 import { pipelineCompanionCandidates } from "../compiler/pipelines/catalog.js";
 import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
 import { resolveImportedSchemas } from "../compiler/schemas/imported-schemas.js";
@@ -48,14 +43,12 @@ import {
   isExpectedUriError,
   isFileNotFoundError,
 } from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
 import {
   BANNED_KEYWORDS,
   BANNED_SYMBOLS,
   TokenType,
   type Token,
 } from "../lexer/tokens.js";
-import { Parser } from "../parser/parser.js";
 import { detectJsxContext } from "./completion.js";
 import {
   DefinitionFinder,
@@ -64,6 +57,10 @@ import {
   spanToRange,
 } from "./definition.js";
 import { getHoverDocumentation } from "./docs.js";
+import {
+  collectImportSources,
+  sourcesFromDocuments,
+} from "./import-sources.js";
 import { getParsedDocument, ParsedDocumentCache } from "./parsed-documents.js";
 import {
   createTextDocument,
@@ -1343,56 +1340,9 @@ function findJsxTagHover(
   }
 
   if (!skipSymbol && posCol < token.span.end.column) {
-    return symbolHover(source, uri, token);
+    return symbolHover(source, uri, token, undefined, documents);
   }
   return null;
-}
-
-function collectHoverSources(
-  filename: string,
-  source: string,
-): {
-  virtualSources: ReadonlyMap<string, string>;
-  auxiliary: ReadonlyMap<string, string>;
-} {
-  const absolute = resolve(filename);
-  let graph: FunSourceGraphEntry[];
-  try {
-    graph = collectFunSourceGraph([absolute], {
-      cwd: dirname(absolute),
-      sources: new Map([[absolute, source]]),
-    });
-  } catch {
-    graph = [{ file: absolute, source }];
-  }
-
-  const virtualSources = new Map(
-    graph.map((entry) => [entry.file, entry.source]),
-  );
-  const auxiliary = new Map<string, string>();
-  for (const entry of graph) {
-    if (entry.file === absolute) continue;
-    const virtualFile = funSourceToTypeScriptFile(entry.file);
-    if (!virtualFile) continue;
-    try {
-      const ast = new Parser(
-        new Lexer(entry.source, entry.file).tokenize(),
-        entry.file,
-        entry.source,
-      ).parse();
-      auxiliary.set(
-        virtualFile,
-        new Emitter(ast, undefined, {
-          allowAmbiguousPipeline: true,
-          isJsx: entry.file.endsWith(".funx"),
-        }).emit(),
-      );
-    } catch (error) {
-      if (!(error instanceof FunScriptError)) throw error;
-    }
-  }
-
-  return { virtualSources, auxiliary };
 }
 
 function symbolHover(
@@ -1400,6 +1350,7 @@ function symbolHover(
   uri: string,
   token: Token,
   companion?: string,
+  documents?: HoverDocument[],
 ): Hover | null {
   if (
     token.type !== TokenType.IDENTIFIER &&
@@ -1408,7 +1359,11 @@ function symbolHover(
     return null;
   try {
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-    const { virtualSources, auxiliary } = collectHoverSources(filename, source);
+    const { virtualSources, auxiliary } = collectImportSources(
+      filename,
+      source,
+      sourcesFromDocuments(documents),
+    );
     const context = new TypeScriptCompilationContext(filename);
     const result = Effect.runSync(
       compileString(source, filename, {
@@ -1875,7 +1830,7 @@ function findHoverInTokens(
     }
 
     if (!skipSymbol && posCol < token.span.end.column) {
-      const tsHover = symbolHover(source, uri, token);
+      const tsHover = symbolHover(source, uri, token, undefined, documents);
       if (tsHover) return tsHover;
     }
 
@@ -1918,7 +1873,7 @@ function findHoverInTokens(
             const resolved = `${resolution.module}.${resolution.method}`;
             const typedHover = skipSymbol
               ? null
-              : symbolHover(source, uri, token, resolution.module);
+              : symbolHover(source, uri, token, resolution.module, documents);
             const typedDetails = typedHover?.contents;
             return {
               contents: {
@@ -1947,7 +1902,7 @@ function findHoverInTokens(
   // identifiers/member accesses named `map`, `filter`, `fail`, `record`, `error`,
   // etc. show their inferred TS type instead of static Effect docs.
   if (!skipSymbol && posCol < token.span.end.column) {
-    const tsHover = symbolHover(source, uri, token);
+    const tsHover = symbolHover(source, uri, token, undefined, documents);
     if (tsHover) return tsHover;
   }
 
@@ -2290,16 +2245,17 @@ export async function findHoverAsync(
   uri: string,
   position: Position,
   cache?: ParsedDocumentCache,
+  documents?: HoverDocument[],
 ): Promise<Hover | null> {
   const resolvedCache = cache ?? new ParsedDocumentCache();
   if (!/\bas[ \t]*\{/.test(source))
-    return findHover(source, uri, position, false, undefined, resolvedCache);
+    return findHover(source, uri, position, false, documents, resolvedCache);
   const immediate = findHover(
     source,
     uri,
     position,
     true,
-    undefined,
+    documents,
     resolvedCache,
   );
   if (immediate) return immediate;
@@ -2318,7 +2274,11 @@ export async function findHoverAsync(
     )
       return null;
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-    const { virtualSources, auxiliary } = collectHoverSources(filename, source);
+    const { virtualSources, auxiliary } = collectImportSources(
+      filename,
+      source,
+      sourcesFromDocuments(documents),
+    );
     const context = new TypeScriptCompilationContext(filename);
     const result = await Effect.runPromise(
       compileString(source, filename, {
