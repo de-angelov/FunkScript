@@ -33,6 +33,11 @@ import type {
   VariantDeclaration,
 } from "../ast/types.js";
 import { compileString, type CompileResult } from "../compiler.js";
+import {
+  collectFunSourceGraph,
+  type FunSourceGraphEntry,
+} from "../compiler/modules/source-graph.js";
+import { funSourceToTypeScriptFile } from "../compiler/modules/source-files.js";
 import { pipelineCompanionCandidates } from "../compiler/pipelines/catalog.js";
 import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
 import { resolveImportedSchemas } from "../compiler/schemas/imported-schemas.js";
@@ -43,12 +48,14 @@ import {
   isExpectedUriError,
   isFileNotFoundError,
 } from "../errors.js";
+import { Lexer } from "../lexer/lexer.js";
 import {
   BANNED_KEYWORDS,
   BANNED_SYMBOLS,
   TokenType,
   type Token,
 } from "../lexer/tokens.js";
+import { Parser } from "../parser/parser.js";
 import { detectJsxContext } from "./completion.js";
 import {
   DefinitionFinder,
@@ -1341,6 +1348,53 @@ function findJsxTagHover(
   return null;
 }
 
+function collectHoverSources(
+  filename: string,
+  source: string,
+): {
+  virtualSources: ReadonlyMap<string, string>;
+  auxiliary: ReadonlyMap<string, string>;
+} {
+  const absolute = resolve(filename);
+  let graph: FunSourceGraphEntry[];
+  try {
+    graph = collectFunSourceGraph([absolute], {
+      cwd: dirname(absolute),
+      sources: new Map([[absolute, source]]),
+    });
+  } catch {
+    graph = [{ file: absolute, source }];
+  }
+
+  const virtualSources = new Map(
+    graph.map((entry) => [entry.file, entry.source]),
+  );
+  const auxiliary = new Map<string, string>();
+  for (const entry of graph) {
+    if (entry.file === absolute) continue;
+    const virtualFile = funSourceToTypeScriptFile(entry.file);
+    if (!virtualFile) continue;
+    try {
+      const ast = new Parser(
+        new Lexer(entry.source, entry.file).tokenize(),
+        entry.file,
+        entry.source,
+      ).parse();
+      auxiliary.set(
+        virtualFile,
+        new Emitter(ast, undefined, {
+          allowAmbiguousPipeline: true,
+          isJsx: entry.file.endsWith(".funx"),
+        }).emit(),
+      );
+    } catch (error) {
+      if (!(error instanceof FunScriptError)) throw error;
+    }
+  }
+
+  return { virtualSources, auxiliary };
+}
+
 function symbolHover(
   source: string,
   uri: string,
@@ -1354,10 +1408,16 @@ function symbolHover(
     return null;
   try {
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const { virtualSources, auxiliary } = collectHoverSources(filename, source);
     const context = new TypeScriptCompilationContext(filename);
     const result = Effect.runSync(
-      compileString(source, filename, { context, sourcemap: false }),
+      compileString(source, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
+    context.setAuxiliarySources(auxiliary);
     return symbolHoverFromResult(source, token, context, result, companion);
   } catch (error) {
     if (!isExpectedHoverError(error)) throw error;
@@ -2258,10 +2318,16 @@ export async function findHoverAsync(
     )
       return null;
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const { virtualSources, auxiliary } = collectHoverSources(filename, source);
     const context = new TypeScriptCompilationContext(filename);
     const result = await Effect.runPromise(
-      compileString(source, filename, { context, sourcemap: false }),
+      compileString(source, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
+    context.setAuxiliarySources(auxiliary);
     return symbolHoverFromResult(source, token, context, result);
   } catch (error) {
     if (!isExpectedHoverError(error)) throw error;
