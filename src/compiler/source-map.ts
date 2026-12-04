@@ -1,5 +1,6 @@
 import MagicString, { Bundle, type SourceMap } from "magic-string";
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import { API } from "typescript71/sync";
 import type { Program } from "../ast/types.js";
 import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
 import { funSourceToTypeScriptFile } from "./modules/source-files.js";
@@ -27,14 +28,56 @@ export function generateSourceMap(
   if (ast.body.length === 0) {
     if (source.length > 0) s.overwrite(0, source.length, typescript);
   } else {
-    const output = ts.createSourceFile(
-      "output.tsx",
-      typescript,
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.TSX,
-    );
-    const imports = output.statements.filter(ts.isImportDeclaration);
+    let imports:
+      | Array<{
+          module: string;
+          start: number;
+          end: number;
+          names: Array<{
+            local: string;
+            imported: string;
+            isTypeOnly: boolean;
+          }>;
+        }>
+      | undefined;
+    const readImports = () => {
+      if (imports) return imports;
+      const api = new API();
+      try {
+        const retained = api.createSourceFile("output.tsx", typescript);
+        try {
+          const output = retained.sourceFile;
+          imports = output.statements
+            .filter(ts.isImportDeclaration)
+            .flatMap((item) => {
+              const bindings = item.importClause?.namedBindings;
+              if (
+                !ts.isStringLiteral(item.moduleSpecifier) ||
+                !bindings ||
+                !ts.isNamedImports(bindings)
+              )
+                return [];
+              return [
+                {
+                  module: item.moduleSpecifier.text,
+                  start: item.getStart(output),
+                  end: item.end,
+                  names: bindings.elements.map((element) => ({
+                    local: element.name.text,
+                    imported: element.propertyName?.text ?? element.name.text,
+                    isTypeOnly: element.isTypeOnly,
+                  })),
+                },
+              ];
+            });
+          return imports;
+        } finally {
+          retained.dispose();
+        }
+      } finally {
+        api.close();
+      }
+    };
     const parts = ast.body.map((decl) => {
       const single = new Emitter(
         { kind: "Program", body: [decl], span: decl.span },
@@ -60,31 +103,24 @@ export function generateSourceMap(
         !decl.specifiers.length
       )
         return code;
-      const merged = imports.find((item) => {
+      const merged = readImports().find((item) => {
         if (
-          !ts.isStringLiteral(item.moduleSpecifier) ||
-          (decl.source.raw !== JSON.stringify(item.moduleSpecifier.text) &&
-            decl.source.raw !== `'${item.moduleSpecifier.text}'`)
+          decl.source.raw !== JSON.stringify(item.module) &&
+          decl.source.raw !== `'${item.module}'`
         )
           return false;
-        const bindings = item.importClause?.namedBindings;
-        return (
-          bindings &&
-          ts.isNamedImports(bindings) &&
-          decl.specifiers.every((spec) =>
-            bindings.elements.some(
-              (element) =>
-                element.name.text === spec.local.name &&
-                (element.propertyName?.text ?? element.name.text) ===
-                  spec.imported.name &&
-                element.isTypeOnly === spec.isTypeOnly,
-            ),
-          )
+        return decl.specifiers.every((spec) =>
+          item.names.some(
+            (element) =>
+              element.local === spec.local.name &&
+              element.imported === spec.imported.name &&
+              element.isTypeOnly === spec.isTypeOnly,
+          ),
         );
       });
       if (!merged) return code;
       movedImports.push({
-        start: merged.getStart(output),
+        start: merged.start,
         end: merged.end,
         declStart: decl.span.start.offset,
         declEnd: decl.span.end.offset,

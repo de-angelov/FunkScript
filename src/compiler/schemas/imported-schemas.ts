@@ -1,6 +1,18 @@
 import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import {
+  TypeFlags,
+  SymbolFlags,
+  ElementFlags,
+  IndexKind,
+  type Type,
+  type Checker,
+  type TypeReference,
+  type TupleTypeReference,
+  type Symbol as TypeScriptSymbol,
+} from "typescript71/sync";
+import { withTypeScript7Probe } from "../typescript7-probe.js";
 import {
   type Program,
   type SchemaDeclaration,
@@ -44,7 +56,9 @@ export class ImportedSchemaError extends FunScriptError {
     try {
       const source = declaration.getSourceFile();
       if (!isAbsolute(source.fileName) || !existsSync(source.fileName)) return;
-      const name = (declaration as ts.NamedDeclaration).name ?? declaration;
+      const name =
+        (declaration as ts.Declaration & { name?: ts.Node }).name ??
+        declaration;
       const start = source.getLineAndCharacterOfPosition(name.getStart(source));
       const end = source.getLineAndCharacterOfPosition(name.getEnd());
       this.related = {
@@ -102,28 +116,27 @@ const UNSUPPORTED_BUILTINS = new Set([
   "URIError",
 ]);
 
-type Recursion = { root: ts.Type; referenced: boolean };
+type Recursion = { root: Type; referenced: boolean };
 
-function isOptionMember(type: ts.Type, checker: ts.TypeChecker): boolean {
+function isOptionMember(type: Type, checker: Checker): boolean {
   return Boolean(checker.getPropertyOfType(type, "~effect/Option"));
 }
 
-function isOptionType(type: ts.Type, checker: ts.TypeChecker): boolean {
-  return type.isUnion()
-    ? type.types.length > 0 &&
-        type.types.every((member) => isOptionMember(member, checker))
+function isOptionType(type: Type, checker: Checker): boolean {
+  return type.isUnionType()
+    ? type.getTypes().length > 0 &&
+        type.getTypes().every((member) => isOptionMember(member, checker))
     : isOptionMember(type, checker);
 }
 
 function extractOptionInnerType(
-  type: ts.Type | undefined,
-  members: readonly ts.Type[],
-  checker: ts.TypeChecker,
+  type: Type | undefined,
+  members: readonly Type[],
+  checker: Checker,
   contextNode: ts.Node,
-): ts.Type | undefined {
-  if (type?.aliasTypeArguments?.[0]) {
-    return type.aliasTypeArguments[0];
-  }
+): Type | undefined {
+  const aliasType = type?.getAliasTypeArguments()[0];
+  if (aliasType) return aliasType;
   for (const member of members) {
     const valueProp = checker.getPropertyOfType(member, "value");
     if (valueProp) {
@@ -131,45 +144,47 @@ function extractOptionInnerType(
     }
   }
   if (type) {
-    const typeArgs = checker.getTypeArguments(type as ts.TypeReference);
+    const typeArgs = checker.getTypeArguments(type as TypeReference);
     if (typeArgs.length > 0) return typeArgs[0];
   }
   return undefined;
 }
 
 function convertUnionMembers(
-  types: readonly ts.Type[],
-  checker: ts.TypeChecker,
+  types: readonly Type[],
+  checker: Checker,
   contextNode: ts.Node,
   span: Span,
   path: string[],
-  visited: Set<ts.Type>,
+  visited: Set<Type>,
   recursion: Recursion,
 ): string {
-  const hasNull = types.some((t) => Boolean(t.flags & ts.TypeFlags.Null));
+  const hasNull = types.some((t) => Boolean(t.flags & TypeFlags.Null));
   const hasUndefined = types.some((t) =>
-    Boolean(t.flags & ts.TypeFlags.Undefined),
+    Boolean(t.flags & TypeFlags.Undefined),
   );
   const nonNullish = types.filter(
-    (t) => !(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
+    (t) => !(t.flags & (TypeFlags.Null | TypeFlags.Undefined)),
   );
 
   // Merge boolean literals into boolean
   const hasTrue = nonNullish.some(
     (t) =>
-      Boolean(t.flags & ts.TypeFlags.BooleanLiteral) &&
-      (t as ts.Type & { intrinsicName?: string }).intrinsicName === "true",
+      Boolean(t.flags & TypeFlags.BooleanLiteral) &&
+      t.isBooleanLiteralType() &&
+      t.value === true,
   );
   const hasFalse = nonNullish.some(
     (t) =>
-      Boolean(t.flags & ts.TypeFlags.BooleanLiteral) &&
-      (t as ts.Type & { intrinsicName?: string }).intrinsicName === "false",
+      Boolean(t.flags & TypeFlags.BooleanLiteral) &&
+      t.isBooleanLiteralType() &&
+      t.value === false,
   );
   let filteredNonNullish = nonNullish;
   if (hasTrue && hasFalse) {
     filteredNonNullish = [
       checker.getBooleanType(),
-      ...nonNullish.filter((t) => !(t.flags & ts.TypeFlags.BooleanLiteral)),
+      ...nonNullish.filter((t) => !(t.flags & TypeFlags.BooleanLiteral)),
     ];
   }
 
@@ -240,18 +255,19 @@ function convertUnionMembers(
 }
 
 function convertType(
-  type: ts.Type,
-  checker: ts.TypeChecker,
+  type: Type,
+  checker: Checker,
   contextNode: ts.Node,
   span: Span,
   path: string[] = [],
-  visited: Set<ts.Type> = new Set(),
+  visited: Set<Type> = new Set(),
   recursion: Recursion,
+  orderedUnion?: readonly Type[],
 ): string {
   if (visited.has(type)) {
     if (
       type === recursion.root &&
-      Boolean(type.flags & ts.TypeFlags.Object) &&
+      Boolean(type.flags & TypeFlags.Object) &&
       !checker.isArrayType(type) &&
       !checker.isTupleType(type)
     ) {
@@ -268,7 +284,7 @@ function convertType(
   }
 
   // 1. Rejected types
-  if (type.flags & ts.TypeFlags.Any) {
+  if (type.flags & TypeFlags.Any) {
     const target = path.length > 1 ? ` in '${formatPath(path)}'` : "";
     throw new ImportedSchemaError(
       `Type 'any'${target} is not supported for schema derivation. FunkScript does not allow silent widening to Schema.Unknown.`,
@@ -277,7 +293,7 @@ function convertType(
     );
   }
 
-  if (type.flags & ts.TypeFlags.Unknown) {
+  if (type.flags & TypeFlags.Unknown) {
     const target = path.length > 1 ? ` in '${formatPath(path)}'` : "";
     throw new ImportedSchemaError(
       `Type 'unknown'${target} is not supported for schema derivation.`,
@@ -298,11 +314,9 @@ function convertType(
     );
   }
 
-  if (
-    Boolean(type.symbol?.flags & ts.SymbolFlags.Class) ||
-    Boolean((type as ts.Type & { isClass?: () => boolean }).isClass?.())
-  ) {
-    const name = type.symbol?.name || checker.typeToString(type);
+  const symbol = type.getSymbol();
+  if (symbol && (symbol.flags & SymbolFlags.Class) !== 0) {
+    const name = symbol.name || checker.typeToString(type);
     const target = path.length > 1 ? ` in '${formatPath(path)}'` : "";
     throw new ImportedSchemaError(
       `Class '${name}'${target} is not supported for schema derivation.`,
@@ -311,16 +325,16 @@ function convertType(
     );
   }
 
-  if (type.symbol && UNSUPPORTED_BUILTINS.has(type.symbol.name)) {
+  if (type.getSymbol() && UNSUPPORTED_BUILTINS.has(type.getSymbol()!.name)) {
     const target = path.length > 1 ? ` in '${formatPath(path)}'` : "";
     throw new ImportedSchemaError(
-      `Type '${type.symbol.name}'${target} is not supported for schema derivation.`,
+      `Type '${type.getSymbol()!.name}'${target} is not supported for schema derivation.`,
       span,
       "Provide an explicit runtime schema that defines how this value is validated or decoded.",
     );
   }
 
-  if (type.flags & ts.TypeFlags.Never) {
+  if (type.flags & TypeFlags.Never) {
     const target = path.length > 1 ? ` in '${formatPath(path)}'` : "";
     throw new ImportedSchemaError(
       `Type 'never'${target} is not supported for schema derivation.`,
@@ -329,30 +343,28 @@ function convertType(
   }
 
   // 2. Primitives and literals
-  if (type.flags & ts.TypeFlags.String) return "Schema.String";
-  if (type.flags & ts.TypeFlags.Number) return "Schema.Number";
-  if (type.flags & ts.TypeFlags.Boolean) return "Schema.Boolean";
-  if (type.flags & ts.TypeFlags.BooleanLiteral) {
+  if (type.flags & TypeFlags.String) return "Schema.String";
+  if (type.flags & TypeFlags.Number) return "Schema.Number";
+  if (type.flags & TypeFlags.Boolean) return "Schema.Boolean";
+  if (type.flags & TypeFlags.BooleanLiteral) {
     return `Schema.Literal(${
-      (type as ts.Type & { intrinsicName?: string }).intrinsicName === "true"
-        ? "true"
-        : "false"
+      type.isBooleanLiteralType() && type.value === true ? "true" : "false"
     })`;
   }
-  if (type.flags & ts.TypeFlags.Null) return "Schema.Null";
-  if (type.flags & ts.TypeFlags.Undefined) return "Schema.Undefined";
-  if (type.isStringLiteral())
+  if (type.flags & TypeFlags.Null) return "Schema.Null";
+  if (type.flags & TypeFlags.Undefined) return "Schema.Undefined";
+  if (type.isStringLiteralType())
     return `Schema.Literal(${JSON.stringify(type.value)})`;
-  if (type.isNumberLiteral()) return `Schema.Literal(${type.value})`;
+  if (type.isNumberLiteralType()) return `Schema.Literal(${type.value})`;
 
   // 3. Tuples (must precede arrays: TypeScript models tuples as array references).
   if (checker.isTupleType(type)) {
-    const reference = type as ts.TypeReference;
-    const target = reference.target as ts.TupleType;
+    const reference = type as TupleTypeReference;
+    const target = reference.getTarget();
     const args = checker.getTypeArguments(reference);
     const flags = target.elementFlags;
     const restIndex = flags.findIndex((flag) =>
-      Boolean(flag & (ts.ElementFlags.Rest | ts.ElementFlags.Variadic)),
+      Boolean(flag & (ElementFlags.Rest | ElementFlags.Variadic)),
     );
     if (restIndex >= 0) {
       throw new ImportedSchemaError(
@@ -363,12 +375,12 @@ function convertType(
     const nextVisited = new Set(visited).add(type);
     const elements = args.map((element, index) => {
       const elementPath = [...path, `[${index}]`];
-      if (flags[index] & ts.ElementFlags.Optional) {
-        const inner = element.isUnion()
+      if (flags[index] & ElementFlags.Optional) {
+        const inner = element.isUnionType()
           ? convertUnionMembers(
-              element.types.filter(
-                (member) => !(member.flags & ts.TypeFlags.Undefined),
-              ),
+              element
+                .getTypes()
+                .filter((member) => !(member.flags & TypeFlags.Undefined)),
               checker,
               contextNode,
               span,
@@ -401,13 +413,13 @@ function convertType(
   }
 
   // 4. Arrays
-  if (checker.isArrayType(type) || type.symbol?.name === "ReadonlyArray") {
-    let elemType: ts.Type | undefined;
+  if (checker.isArrayType(type) || type.getSymbol()?.name === "ReadonlyArray") {
+    let elemType: Type | undefined;
     if (checker.isArrayType(type)) {
-      elemType = checker.getTypeArguments(type as ts.TypeReference)[0];
+      elemType = checker.getTypeArguments(type as TypeReference)[0];
     } else {
-      elemType = (checker.getTypeArguments(type as ts.TypeReference) ||
-        (type as ts.Type & { typeArguments?: readonly ts.Type[] })
+      elemType = (checker.getTypeArguments(type as TypeReference) ||
+        (type as Type & { typeArguments?: readonly Type[] })
           .typeArguments)?.[0];
     }
     if (!elemType) {
@@ -433,7 +445,7 @@ function convertType(
   if (isOptionType(type, checker)) {
     const innerOpt = extractOptionInnerType(
       type,
-      type.isUnion() ? type.types : [type],
+      type.isUnionType() ? type.getTypes() : [type],
       checker,
       contextNode,
     );
@@ -456,10 +468,10 @@ function convertType(
   }
 
   // 5. Unions
-  if (type.isUnion()) {
+  if (type.isUnionType()) {
     const nextVisited = new Set(visited).add(type);
     return convertUnionMembers(
-      type.types,
+      orderedUnion ?? type.getTypes(),
       checker,
       contextNode,
       span,
@@ -470,11 +482,11 @@ function convertType(
   }
 
   // 6. Records with string index signatures
-  const stringIndex = checker.getIndexInfoOfType(type, ts.IndexKind.String);
+  const stringIndex = checker.getIndexInfoOfType(type, IndexKind.String);
   if (stringIndex && type.getProperties().length === 0) {
     const nextVisited = new Set(visited).add(type);
     const valSchema = convertType(
-      stringIndex.type,
+      stringIndex.valueType,
       checker,
       contextNode,
       span,
@@ -486,7 +498,7 @@ function convertType(
   }
 
   // 7. Structs / Object Types
-  if (type.flags & ts.TypeFlags.Object) {
+  if (type.flags & TypeFlags.Object) {
     const nextVisited = new Set(visited).add(type);
     const props = type.getProperties();
     if (props.length === 0) {
@@ -496,8 +508,11 @@ function convertType(
     for (const p of props) {
       try {
         const pName = p.name;
-        const isOptional = Boolean(p.flags & ts.SymbolFlags.Optional);
+        const isOptional = Boolean(p.flags & SymbolFlags.Optional);
         const propType = checker.getTypeOfSymbolAtLocation(p, contextNode);
+        const orderedUnion = propType.isUnionType()
+          ? orderUnionByDeclaration(propType.getTypes(), p, checker)
+          : undefined;
         if (propType.getCallSignatures().length > 0) {
           throw new ImportedSchemaError(
             `Method '${formatPath([...path, pName])}' is not supported for schema derivation.`,
@@ -511,9 +526,9 @@ function convertType(
           : JSON.stringify(pName);
         if (isOptional) {
           let innerSchema: string;
-          if (propType.isUnion()) {
-            const nonUndef = propType.types.filter(
-              (t) => !(t.flags & ts.TypeFlags.Undefined),
+          if (propType.isUnionType()) {
+            const nonUndef = orderedUnion!.filter(
+              (t) => !(t.flags & TypeFlags.Undefined),
             );
             innerSchema = convertUnionMembers(
               nonUndef,
@@ -545,12 +560,15 @@ function convertType(
             propPath,
             nextVisited,
             recursion,
+            orderedUnion,
           );
           fields.push(`  ${key}: ${fieldSchema}`);
         }
       } catch (error) {
         if (error instanceof ImportedSchemaError)
-          error.attachDeclaration(p.valueDeclaration ?? p.declarations?.[0]);
+          error.attachDeclaration(
+            (p.valueDeclaration ?? p.declarations[0])?.resolve(),
+          );
         throw error;
       }
     }
@@ -560,6 +578,30 @@ function convertType(
   throw new ImportedSchemaError(
     `Unsupported type '${checker.typeToString(type)}' at '${formatPath(path) || "root"}' for schema derivation.`,
     span,
+  );
+}
+
+/** Preserve explicit property-union order when TS7 canonicalizes literal types. */
+function orderUnionByDeclaration(
+  members: readonly Type[],
+  property: TypeScriptSymbol,
+  checker: Checker,
+): readonly Type[] {
+  const declaration = (
+    property.valueDeclaration ?? property.declarations[0]
+  )?.resolve();
+  const node = (declaration as ts.Declaration & { type?: ts.TypeNode })?.type;
+  if (!node || !ts.isUnionTypeNode(node)) return members;
+  const positions = new Map(
+    node.types.map((part, index) => [
+      checker.getTypeFromTypeNode(part).id,
+      index,
+    ]),
+  );
+  return [...members].sort(
+    (a, b) =>
+      (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+      (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER),
   );
 }
 
@@ -677,85 +719,85 @@ export function resolveImportedSchemas(
   });
 
   const probeCode = lines.join("\n");
-  const checked = context.check(probeCode);
-  if (!checked) {
+  const result = withTypeScript7Probe(
+    context,
+    probeCode,
+    (sourceFile, checker, program) => {
+      const diags = program.getSemanticDiagnostics(sourceFile.fileName);
+
+      if (diags.length > 0) {
+        for (const d of diags) {
+          const message = d.text;
+          for (let i = 0; i < tsSchemas.length; i++) {
+            const probeName = `__FunScript_Probe_${i}`;
+            if (d.pos >= 0) {
+              const diagSlice = probeCode.slice(d.pos, d.end);
+              if (
+                diagSlice.includes(probeName) ||
+                diagSlice.includes(tsSchemas[i].rhsName)
+              ) {
+                throw new ImportedSchemaError(
+                  `Cannot resolve type '${tsSchemas[i].rhsName}': ${message}`,
+                  tsSchemas[i].decl.span,
+                  "Check the type name, its import path, and the source module's type exports.",
+                );
+              }
+            }
+          }
+          throw new ImportedSchemaError(
+            `Cannot resolve imported schema types: ${message}`,
+            tsSchemas[0].decl.span,
+            "Check the type name, its import path, and the source module's type exports.",
+          );
+        }
+      }
+
+      const probeNodes = new Map<string, ts.TypeAliasDeclaration>();
+      sourceFile.forEachChild((node) => {
+        if (
+          ts.isTypeAliasDeclaration(node) &&
+          node.name.text.startsWith("__FunScript_Probe_")
+        ) {
+          probeNodes.set(node.name.text, node);
+        }
+      });
+
+      const result = new Map<string, string>();
+
+      tsSchemas.forEach((entry, idx) => {
+        const probeNode = probeNodes.get(`__FunScript_Probe_${idx}`);
+        if (!probeNode) {
+          throw new ImportedSchemaError(
+            `Internal error: probe node not found for '${entry.rhsName}'.`,
+            entry.decl.span,
+          );
+        }
+        const type = checker.getTypeFromTypeNode(probeNode.type);
+        const recursion: Recursion = { root: type, referenced: false };
+        const schemaExpr = convertType(
+          type,
+          checker,
+          probeNode,
+          entry.decl.span,
+          [entry.rhsName],
+          new Set(),
+          recursion,
+        );
+        result.set(
+          entry.decl.id.name,
+          recursion.referenced
+            ? `(() => {\n  type __FunScript_DeepReadonly<T> = T extends readonly unknown[] ? { readonly [K in keyof T]: __FunScript_DeepReadonly<T[K]> } : T extends object ? { readonly [K in keyof T]: __FunScript_DeepReadonly<T[K]> | ({} extends Pick<T, K> ? undefined : never) } : T;\n  type __FunScript_RecursiveType = __FunScript_DeepReadonly<${entry.rhsName}>;\n  const __FunScript_RecursiveSchema: Schema.Codec<__FunScript_RecursiveType> = ${schemaExpr};\n  return __FunScript_RecursiveSchema;\n})()`
+            : schemaExpr,
+        );
+      });
+
+      return result;
+    },
+  );
+  if (!result)
     throw new ImportedSchemaError(
       "Failed to initialize TypeScript context for schema derivation.",
       tsSchemas[0].decl.span,
     );
-  }
-
-  const { sourceFile, checker, program } = checked;
-  const diags = program.getSemanticDiagnostics(sourceFile);
-
-  if (diags.length > 0) {
-    for (const d of diags) {
-      const message =
-        typeof d.messageText === "string"
-          ? d.messageText
-          : d.messageText.messageText;
-      for (let i = 0; i < tsSchemas.length; i++) {
-        const probeName = `__FunScript_Probe_${i}`;
-        if (d.start !== undefined) {
-          const diagSlice = probeCode.slice(d.start, d.start + (d.length || 0));
-          if (
-            diagSlice.includes(probeName) ||
-            diagSlice.includes(tsSchemas[i].rhsName)
-          ) {
-            throw new ImportedSchemaError(
-              `Cannot resolve type '${tsSchemas[i].rhsName}': ${message}`,
-              tsSchemas[i].decl.span,
-              "Check the type name, its import path, and the source module's type exports.",
-            );
-          }
-        }
-      }
-      throw new ImportedSchemaError(
-        `Cannot resolve imported schema types: ${message}`,
-        tsSchemas[0].decl.span,
-        "Check the type name, its import path, and the source module's type exports.",
-      );
-    }
-  }
-
-  const probeNodes = new Map<string, ts.TypeAliasDeclaration>();
-  ts.forEachChild(sourceFile, (node) => {
-    if (
-      ts.isTypeAliasDeclaration(node) &&
-      node.name.text.startsWith("__FunScript_Probe_")
-    ) {
-      probeNodes.set(node.name.text, node);
-    }
-  });
-
-  const result = new Map<string, string>();
-
-  tsSchemas.forEach((entry, idx) => {
-    const probeNode = probeNodes.get(`__FunScript_Probe_${idx}`);
-    if (!probeNode) {
-      throw new ImportedSchemaError(
-        `Internal error: probe node not found for '${entry.rhsName}'.`,
-        entry.decl.span,
-      );
-    }
-    const type = checker.getTypeFromTypeNode(probeNode.type);
-    const recursion: Recursion = { root: type, referenced: false };
-    const schemaExpr = convertType(
-      type,
-      checker,
-      probeNode,
-      entry.decl.span,
-      [entry.rhsName],
-      new Set(),
-      recursion,
-    );
-    result.set(
-      entry.decl.id.name,
-      recursion.referenced
-        ? `(() => {\n  type __FunScript_DeepReadonly<T> = T extends readonly unknown[] ? { readonly [K in keyof T]: __FunScript_DeepReadonly<T[K]> } : T extends object ? { readonly [K in keyof T]: __FunScript_DeepReadonly<T[K]> | ({} extends Pick<T, K> ? undefined : never) } : T;\n  type __FunScript_RecursiveType = __FunScript_DeepReadonly<${entry.rhsName}>;\n  const __FunScript_RecursiveSchema: Schema.Codec<__FunScript_RecursiveType> = ${schemaExpr};\n  return __FunScript_RecursiveSchema;\n})()`
-        : schemaExpr,
-    );
-  });
-
   return result;
 }

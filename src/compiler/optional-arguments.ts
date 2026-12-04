@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import { SymbolFlags, TypeFlags, type Type } from "typescript71/sync";
 import type { Program, Span } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
@@ -8,6 +9,7 @@ import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
+import { withTypeScript7Probe } from "./typescript7-probe.js";
 import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
 
 /** Determine optional argument conversions from types, never from runtime shape. */
@@ -124,211 +126,227 @@ export function resolveOptionalArguments(
     };
   context.setAuxiliarySources(auxiliary);
   try {
-    const checked = context.check(
+    const checked = withTypeScript7Probe(
+      context,
       marked +
         "\nfunction __funscriptCallArgument<T>(_offset: number, value: T): T { return value; }\n",
+      (sourceFile, checker) => {
+        const result = new Set<number>();
+        const nullArguments = new Set<number>();
+        const properties = new Set<number>();
+        const nullProperties = new Set<number>();
+
+        const hasTypeFlag = (t: Type | undefined, flag: TypeFlags): boolean =>
+          Boolean(
+            t?.isUnionType()
+              ? t.getTypes().some((m) => Boolean(m.flags & flag))
+              : t && t.flags & flag,
+          );
+
+        const isExplicitOptionSome = (value: ts.Expression): boolean =>
+          ts.isCallExpression(value) &&
+          ts.isPropertyAccessExpression(value.expression) &&
+          ts.isIdentifier(value.expression.expression) &&
+          value.expression.expression.text === "Option" &&
+          value.expression.name.text === "some";
+
+        const targetAcceptsOption = (target: Type | undefined): boolean =>
+          Boolean(
+            target &&
+            (target.isUnionType()
+              ? target
+                  .getTypes()
+                  .some((t) =>
+                    Boolean(checker.getPropertyOfType(t, "~effect/Option")),
+                  )
+              : Boolean(checker.getPropertyOfType(target, "~effect/Option"))),
+          );
+
+        const classifyOptionForwarding = (
+          target: Type | undefined,
+          value: ts.Expression,
+          offsetNode: ts.NumericLiteral,
+          declaredOptional: boolean,
+          ambiguousMessage: string,
+          allowUndefinedPayload: boolean,
+        ): "none" | "null" | "optional" => {
+          if (!target || targetAcceptsOption(target)) return "none";
+          const includesUndefined =
+            declaredOptional || hasTypeFlag(target, TypeFlags.Undefined);
+          const includesNull = hasTypeFlag(target, TypeFlags.Null);
+          if (!includesUndefined && !includesNull) return "none";
+          const type = checker.getTypeAtLocation(value);
+          if (!checker.getPropertyOfType(type, "~effect/Option")) return "none";
+          const offset = Number(offsetNode.text);
+          if (
+            checker.isTypeAssignableTo(type, target) &&
+            !isExplicitOptionSome(value)
+          ) {
+            throw new FunScriptError(ambiguousMessage, spans.get(offset));
+          }
+          if (!allowUndefinedPayload) {
+            const payload = type.getAliasTypeArguments()[0];
+            const mayContainUndefined = (t: Type): boolean =>
+              t.isUnionType()
+                ? t.getTypes().some(mayContainUndefined)
+                : Boolean(t.flags & TypeFlags.Undefined);
+            if (!payload || mayContainUndefined(payload)) {
+              throw new FunScriptError(
+                "Cannot automatically forward an Option that may contain undefined: normalize it explicitly or use a presence-preserving boundary",
+                spans.get(offset),
+              );
+            }
+          }
+          return includesNull && !includesUndefined ? "null" : "optional";
+        };
+
+        const visit = (node: ts.Node): void => {
+          if (
+            ts.isCallExpression(node) &&
+            ts.isIdentifier(node.expression) &&
+            node.expression.text === "__funscriptCallArgument" &&
+            ts.isNumericLiteral(node.arguments[0]) &&
+            (ts.isPropertyAssignment(node.parent) ||
+              ts.isJsxExpression(node.parent))
+          ) {
+            let target = checker.getContextualType(node);
+            let declaredOptional = false;
+            // The call-argument marker is generic, so an object literal inside it
+            // can otherwise acquire its own inferred type instead of the callee's.
+            if (
+              ts.isPropertyAssignment(node.parent) &&
+              ts.isObjectLiteralExpression(node.parent.parent)
+            ) {
+              const object = node.parent.parent;
+              const wrapper = object.parent;
+              if (
+                ts.isIdentifier(node.parent.name) ||
+                ts.isStringLiteral(node.parent.name)
+              ) {
+                const objectTarget =
+                  ts.isCallExpression(wrapper) &&
+                  ts.isIdentifier(wrapper.expression) &&
+                  wrapper.expression.text === "__funscriptCallArgument"
+                    ? checker.getContextualType(wrapper)
+                    : checker.getContextualType(object);
+                const property =
+                  objectTarget &&
+                  checker.getPropertyOfType(
+                    objectTarget,
+                    node.parent.name.text,
+                  );
+                if (property) {
+                  target = checker.getTypeOfSymbolAtLocation(
+                    property,
+                    node.parent,
+                  );
+                  declaredOptional = Boolean(
+                    property.flags & SymbolFlags.Optional,
+                  );
+                }
+              }
+            }
+            if (
+              ts.isJsxExpression(node.parent) &&
+              ts.isJsxAttribute(node.parent.parent)
+            ) {
+              const attribute = node.parent.parent;
+              const opening = attribute.parent.parent;
+              if (
+                (ts.isJsxOpeningElement(opening) ||
+                  ts.isJsxSelfClosingElement(opening)) &&
+                ts.isIdentifier(attribute.name)
+              ) {
+                const props = checker
+                  .getResolvedSignature(opening)
+                  ?.getParameters()[0];
+                const propsType =
+                  props && checker.getTypeOfSymbolAtLocation(props, opening);
+                const property =
+                  propsType &&
+                  checker.getPropertyOfType(propsType, attribute.name.text);
+                if (property) {
+                  target = checker.getTypeOfSymbolAtLocation(
+                    property,
+                    attribute,
+                  );
+                  declaredOptional = Boolean(
+                    property.flags & SymbolFlags.Optional,
+                  );
+                }
+              }
+            }
+            const offset = Number(node.arguments[0].text);
+            const kind = classifyOptionForwarding(
+              target,
+              node.arguments[1],
+              node.arguments[0],
+              declaredOptional,
+              "Ambiguous optional property: use Option.some(value) to pass the Option as a value, or an explicit boundary adapter to forward it",
+              true,
+            );
+            if (kind === "null") {
+              nullProperties.add(offset);
+            } else if (kind === "optional") {
+              properties.add(offset);
+            }
+          }
+          if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+            const signature = checker.getResolvedSignature(node);
+            node.arguments?.forEach((argument, index) => {
+              if (
+                !ts.isCallExpression(argument) ||
+                !ts.isIdentifier(argument.expression) ||
+                argument.expression.text !== "__funscriptCallArgument" ||
+                !ts.isNumericLiteral(argument.arguments[0])
+              )
+                return;
+              const parameter = signature?.getParameters()[index];
+              if (!parameter) return;
+              const isFunscriptOptional =
+                parameter.name.startsWith("$funscriptOptional");
+              const declaredOptional =
+                isFunscriptOptional ||
+                Boolean(parameter.flags & SymbolFlags.Optional) ||
+                Boolean(
+                  (
+                    parameter.valueDeclaration?.resolve() as
+                      ts.ParameterDeclaration | undefined
+                  )?.questionToken,
+                );
+              const target = checker.getTypeOfSymbolAtLocation(parameter, node);
+              const offset = Number(argument.arguments[0].text);
+              const kind = classifyOptionForwarding(
+                target,
+                argument.arguments[1],
+                argument.arguments[0],
+                declaredOptional,
+                "Ambiguous optional argument: use Option.getOrUndefined(value) to forward it, or Option.some(value) to pass it as a value",
+                false,
+              );
+              if (kind === "null") {
+                nullArguments.add(offset);
+              } else if (kind === "optional") {
+                result.add(offset);
+              }
+            });
+          }
+          node.forEachChild((child) => {
+            visit(child);
+          });
+        };
+        visit(sourceFile);
+        return { arguments: result, nullArguments, properties, nullProperties };
+      },
     );
-    if (!checked)
-      return {
+    return (
+      checked ?? {
         arguments: new Set(),
         nullArguments: new Set(),
         properties: new Set(),
         nullProperties: new Set(),
-      };
-    const { sourceFile, checker } = checked;
-    const result = new Set<number>();
-    const nullArguments = new Set<number>();
-    const properties = new Set<number>();
-    const nullProperties = new Set<number>();
-
-    const hasTypeFlag = (t: ts.Type | undefined, flag: ts.TypeFlags): boolean =>
-      Boolean(
-        t?.isUnion()
-          ? t.types.some((m) => Boolean(m.flags & flag))
-          : t && t.flags & flag,
-      );
-
-    const isExplicitOptionSome = (value: ts.Expression): boolean =>
-      ts.isCallExpression(value) &&
-      ts.isPropertyAccessExpression(value.expression) &&
-      ts.isIdentifier(value.expression.expression) &&
-      value.expression.expression.text === "Option" &&
-      value.expression.name.text === "some";
-
-    const targetAcceptsOption = (target: ts.Type | undefined): boolean =>
-      Boolean(
-        target &&
-        (target.isUnion()
-          ? target.types.some((t) =>
-              Boolean(checker.getPropertyOfType(t, "~effect/Option")),
-            )
-          : Boolean(checker.getPropertyOfType(target, "~effect/Option"))),
-      );
-
-    const classifyOptionForwarding = (
-      target: ts.Type | undefined,
-      value: ts.Expression,
-      offsetNode: ts.NumericLiteral,
-      declaredOptional: boolean,
-      ambiguousMessage: string,
-      allowUndefinedPayload: boolean,
-    ): "none" | "null" | "optional" => {
-      if (!target || targetAcceptsOption(target)) return "none";
-      const includesUndefined =
-        declaredOptional || hasTypeFlag(target, ts.TypeFlags.Undefined);
-      const includesNull = hasTypeFlag(target, ts.TypeFlags.Null);
-      if (!includesUndefined && !includesNull) return "none";
-      const type = checker.getTypeAtLocation(value);
-      if (!checker.getPropertyOfType(type, "~effect/Option")) return "none";
-      const offset = Number(offsetNode.text);
-      if (
-        checker.isTypeAssignableTo(type, target) &&
-        !isExplicitOptionSome(value)
-      ) {
-        throw new FunScriptError(ambiguousMessage, spans.get(offset));
       }
-      if (!allowUndefinedPayload) {
-        const payload = type.aliasTypeArguments?.[0];
-        const mayContainUndefined = (t: ts.Type): boolean =>
-          t.isUnion()
-            ? t.types.some(mayContainUndefined)
-            : Boolean(t.flags & ts.TypeFlags.Undefined);
-        if (!payload || mayContainUndefined(payload)) {
-          throw new FunScriptError(
-            "Cannot automatically forward an Option that may contain undefined: normalize it explicitly or use a presence-preserving boundary",
-            spans.get(offset),
-          );
-        }
-      }
-      return includesNull && !includesUndefined ? "null" : "optional";
-    };
-
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === "__funscriptCallArgument" &&
-        ts.isNumericLiteral(node.arguments[0]) &&
-        (ts.isPropertyAssignment(node.parent) ||
-          ts.isJsxExpression(node.parent))
-      ) {
-        let target = checker.getContextualType(node);
-        let declaredOptional = false;
-        // The call-argument marker is generic, so an object literal inside it
-        // can otherwise acquire its own inferred type instead of the callee's.
-        if (
-          ts.isPropertyAssignment(node.parent) &&
-          ts.isObjectLiteralExpression(node.parent.parent)
-        ) {
-          const object = node.parent.parent;
-          const wrapper = object.parent;
-          if (
-            ts.isIdentifier(node.parent.name) ||
-            ts.isStringLiteral(node.parent.name)
-          ) {
-            const objectTarget =
-              ts.isCallExpression(wrapper) &&
-              ts.isIdentifier(wrapper.expression) &&
-              wrapper.expression.text === "__funscriptCallArgument"
-                ? checker.getContextualType(wrapper)
-                : checker.getContextualType(object);
-            const property =
-              objectTarget &&
-              checker.getPropertyOfType(objectTarget, node.parent.name.text);
-            if (property) {
-              target = checker.getTypeOfSymbolAtLocation(property, node.parent);
-              declaredOptional = Boolean(
-                property.flags & ts.SymbolFlags.Optional,
-              );
-            }
-          }
-        }
-        if (
-          ts.isJsxExpression(node.parent) &&
-          ts.isJsxAttribute(node.parent.parent)
-        ) {
-          const attribute = node.parent.parent;
-          const opening = attribute.parent.parent;
-          if (
-            (ts.isJsxOpeningElement(opening) ||
-              ts.isJsxSelfClosingElement(opening)) &&
-            ts.isIdentifier(attribute.name)
-          ) {
-            const props = checker
-              .getResolvedSignature(opening)
-              ?.getParameters()[0];
-            const propsType =
-              props && checker.getTypeOfSymbolAtLocation(props, opening);
-            const property =
-              propsType &&
-              checker.getPropertyOfType(propsType, attribute.name.text);
-            if (property) {
-              target = checker.getTypeOfSymbolAtLocation(property, attribute);
-              declaredOptional = Boolean(
-                property.flags & ts.SymbolFlags.Optional,
-              );
-            }
-          }
-        }
-        const offset = Number(node.arguments[0].text);
-        const kind = classifyOptionForwarding(
-          target,
-          node.arguments[1],
-          node.arguments[0],
-          declaredOptional,
-          "Ambiguous optional property: use Option.some(value) to pass the Option as a value, or an explicit boundary adapter to forward it",
-          true,
-        );
-        if (kind === "null") {
-          nullProperties.add(offset);
-        } else if (kind === "optional") {
-          properties.add(offset);
-        }
-      }
-      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-        const signature = checker.getResolvedSignature(node);
-        node.arguments?.forEach((argument, index) => {
-          if (
-            !ts.isCallExpression(argument) ||
-            !ts.isIdentifier(argument.expression) ||
-            argument.expression.text !== "__funscriptCallArgument" ||
-            !ts.isNumericLiteral(argument.arguments[0])
-          )
-            return;
-          const parameter = signature?.getParameters()[index];
-          if (!parameter) return;
-          const isFunscriptOptional =
-            parameter.name.startsWith("$funscriptOptional");
-          const declaredOptional =
-            isFunscriptOptional ||
-            Boolean(parameter.flags & ts.SymbolFlags.Optional) ||
-            Boolean(
-              (
-                parameter.valueDeclaration as
-                  ts.ParameterDeclaration | undefined
-              )?.questionToken,
-            );
-          const target = checker.getTypeOfSymbolAtLocation(parameter, node);
-          const offset = Number(argument.arguments[0].text);
-          const kind = classifyOptionForwarding(
-            target,
-            argument.arguments[1],
-            argument.arguments[0],
-            declaredOptional,
-            "Ambiguous optional argument: use Option.getOrUndefined(value) to forward it, or Option.some(value) to pass it as a value",
-            false,
-          );
-          if (kind === "null") {
-            nullArguments.add(offset);
-          } else if (kind === "optional") {
-            result.add(offset);
-          }
-        });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sourceFile);
-    return { arguments: result, nullArguments, properties, nullProperties };
+    );
   } finally {
     context.setAuxiliarySources(new Map());
   }

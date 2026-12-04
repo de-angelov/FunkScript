@@ -2,54 +2,134 @@ import { describe, expect, it, vi } from "vitest";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 import { validateNumericComparisons } from "../src/compiler/numeric-comparisons.js";
-import type { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
+import { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
+import { TypeScript7Context } from "../src/compiler/typescript7-context.js";
+import * as path from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 
-function validate(source: string, check: ReturnType<typeof vi.fn>): void {
+function validate(source: string): void {
   const ast = new Parser(
     new Lexer(source, "test.fun").tokenize(),
     "test.fun",
     source,
   ).parse();
   validateNumericComparisons(ast, source, {
-    check,
+    getNormalizedFilename: () => path.resolve("numeric-fast-path-test.ts"),
+    getAuxiliarySources: () => new Map(),
   } as unknown as TypeScriptCompilationContext);
 }
 
 describe("numeric comparison fast path", () => {
+  it("checks unsaved imported types and enforces strict nullability", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "funkscript-ts7-numeric-"));
+    const previousCwd = process.cwd();
+    try {
+      process.chdir(root);
+      writeFileSync(
+        path.join(root, "tsconfig.json"),
+        '{"compilerOptions":{"strict":false,"strictNullChecks":false,"paths":{"@value":["./value.ts"]}}}',
+      );
+      const source =
+        'import { value } from "./value.fun"\nexport compare = () => value() < 5';
+      const main = path.join(root, "main.fun");
+      const ast = new Parser(
+        new Lexer(source, main).tokenize(),
+        main,
+        source,
+      ).parse();
+      const context = new TypeScriptCompilationContext(main);
+      const imported = path.join(root, "value.ts");
+      context.setAuxiliarySources(
+        new Map([[imported, "export const value = (): number => 42;"]]),
+      );
+      expect(() =>
+        validateNumericComparisons(ast, source, context),
+      ).not.toThrow();
+      context.setAuxiliarySources(
+        new Map([[imported, 'export const value = (): string => "bad";']]),
+      );
+      expect(() => validateNumericComparisons(ast, source, context)).toThrow(
+        /operand has type string/,
+      );
+      context.setAuxiliarySources(
+        new Map([
+          [
+            imported,
+            "export const value = (): number | undefined => undefined;",
+          ],
+        ]),
+      );
+      expect(() => validateNumericComparisons(ast, source, context)).toThrow(
+        /only available for numbers/,
+      );
+      const aliasedSource =
+        'import { value } from "@value"\nexport compare = () => value() < 5';
+      const aliasedAst = new Parser(
+        new Lexer(aliasedSource, main).tokenize(),
+        main,
+        aliasedSource,
+      ).parse();
+      context.setAuxiliarySources(
+        new Map([[imported, "export const value = (): number => 42;"]]),
+      );
+      expect(() =>
+        validateNumericComparisons(aliasedAst, aliasedSource, context),
+      ).toThrow(/only available for numbers/);
+    } finally {
+      process.chdir(previousCwd);
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   it("checks direct primitive parameters without constructing a TypeScript program", () => {
-    const check = vi.fn();
-    expect(() =>
-      validate("export compare = (a: Number, b: Number) => a < b", check),
-    ).not.toThrow();
-    expect(() =>
-      validate("export compare = (a: String, b: String) => a < b", check),
-    ).toThrow("< is only available for numbers; this operand has type string.");
-    expect(check).not.toHaveBeenCalled();
+    const update = vi.spyOn(TypeScript7Context.prototype, "update");
+    try {
+      expect(() =>
+        validate("export compare = (a: Number, b: Number) => a < b"),
+      ).not.toThrow();
+      expect(() =>
+        validate("export compare = (a: String, b: String) => a < b"),
+      ).toThrow(
+        "< is only available for numbers; this operand has type string.",
+      );
+      expect(update).not.toHaveBeenCalled();
+    } finally {
+      update.mockRestore();
+    }
   });
 
   it("points at the first nonnumeric operand", () => {
     const source = "export compare = (a: Number, b: String) => a < b";
-    const check = vi.fn();
+    const update = vi.spyOn(TypeScript7Context.prototype, "update");
     try {
-      validate(source, check);
-      throw new Error("Expected a comparison diagnostic");
-    } catch (error: any) {
-      expect(error.message).toContain("operand has type string");
-      expect(error.span.start.offset).toBe(source.lastIndexOf("b"));
+      try {
+        validate(source);
+        throw new Error("Expected a comparison diagnostic");
+      } catch (error: any) {
+        expect(error.message).toContain("operand has type string");
+        expect(error.span.start.offset).toBe(source.lastIndexOf("b"));
+      }
+      expect(update).not.toHaveBeenCalled();
+    } finally {
+      update.mockRestore();
     }
-    expect(check).not.toHaveBeenCalled();
   });
 
   it("falls back to TypeScript for expressions and non-primitive or optional parameters", () => {
-    for (const source of [
-      "export compare = (a: Number, b: Number) => a + 1 < b",
-      "export compare = <A>(a: A, b: A) => a < b",
-      "export compare = (a: Option<Number>, b: Option<Number>) => a < b",
-      "export compare = (a: String, b: Number) => a < (b + 1)",
-    ]) {
-      const check = vi.fn().mockReturnValue(undefined);
-      expect(() => validate(source, check)).not.toThrow();
-      expect(check).toHaveBeenCalledOnce();
+    const update = vi.spyOn(TypeScript7Context.prototype, "update");
+    try {
+      expect(() =>
+        validate("export compare = (a: Number, b: Number) => a + 1 < b"),
+      ).not.toThrow();
+      for (const source of [
+        "export compare = <A>(a: A, b: A) => a < b",
+        "export compare = (a: Option<Number>, b: Option<Number>) => a < b",
+        "export compare = (a: String, b: Number) => a < (b + 1)",
+      ])
+        expect(() => validate(source)).toThrow(/only available for numbers/);
+      expect(update).toHaveBeenCalledTimes(4);
+    } finally {
+      update.mockRestore();
     }
   });
 });

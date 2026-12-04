@@ -55,3 +55,22 @@ export function resolveFunModule(
   const matches = candidates.filter(exists);
   return matches.length === 1 ? matches[0] : undefined;
 }
+
+/** Resolve a FunkScript module to its distinct generated in-memory file. */
+export function resolveVirtualFunModule(
+  importer: string,
+  specifier: string,
+  hasVirtualFile: (filename: string) => boolean,
+): string | undefined {
+  const source = resolveFunModule(
+    importer,
+    specifier,
+    (file) =>
+      isFunSourceFile(file) &&
+      hasVirtualFile(file + (file.endsWith(".funx") ? ".tsx" : ".ts")),
+    { directories: true },
+  );
+  return source
+    ? source + (source.endsWith(".funx") ? ".tsx" : ".ts")
+    : undefined;
+}

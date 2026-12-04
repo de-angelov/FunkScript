@@ -477,6 +477,17 @@ export sortItems = (items: Array<Number>) => items.sort((a, b) => a - b)
     );
   });
 
+  it("recognizes inferred native arrays through the TypeScript 7 probe", () => {
+    const invalid = `
+ts { declare const externalValues: number[]; }
+export seed = [1, 2] |> Array.map((x) => x + 1)
+export result = externalValues.map((x) => x + 1)
+`;
+    expect(() => Effect.runSync(compileString(invalid))).toThrow(
+      "Native array method '.map()' is banned",
+    );
+  });
+
   it("allows companion calls like Array.map and pipeline companions cleanly", () => {
     const valid = `
 export doubleArray = (items: Array<Number>): Array<Number> =>

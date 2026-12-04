@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
-import { dirname, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+import { dirname, relative, resolve, sep as pathSeparator } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+import {
+  computeLineStarts,
+  createScanner,
+  LanguageVariant,
+  SyntaxKind,
+} from "typescript71/ast";
 import type {
   TextDocumentItem,
   TextEdit,
@@ -9,9 +16,31 @@ import type {
 } from "vscode-languageserver/node";
 import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
 import { type ParsedDocumentCache } from "./parsed-documents.js";
+import {
+  InteropPreflightSession,
+  type InteropRenamePreflightOptions,
+} from "./interop-preflight.js";
+import type {
+  TypeScript7RenameOptions,
+  TypeScript7RenameDocument,
+} from "./typescript7-rename.js";
 
 type Doc = Pick<TextDocumentItem, "uri" | "text">;
 type Exported = { name: string; line: number; character: number };
+
+function positionAtOffset(
+  lineStarts: readonly number[],
+  offset: number,
+): { line: number; character: number } {
+  let low = 0;
+  let high = lineStarts.length;
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (lineStarts[mid] <= offset) low = mid;
+    else high = mid;
+  }
+  return { line: low, character: offset - lineStarts[low] };
+}
 
 type ServiceState = {
   texts: Map<string, string>;
@@ -26,6 +55,8 @@ type ServiceState = {
 
 /** Reuse TypeScript's parsed files, while taking a fresh, content-versioned view per request. */
 export class InteropRenameSession {
+  private readonly preflight = new InteropPreflightSession();
+  private nativePlan?: TypeScript7RenameOptions;
   private state?: ServiceState;
   private projectVersion = 0;
   private snapshots = new Map<string, string | undefined>();
@@ -34,6 +65,20 @@ export class InteropRenameSession {
 
   private get current(): ServiceState {
     return this.state!;
+  }
+
+  takeNativePlan(): TypeScript7RenameOptions | undefined {
+    const plan = this.nativePlan;
+    this.nativePlan = undefined;
+    return plan;
+  }
+
+  setNativePlan(plan: TypeScript7RenameOptions | undefined): void {
+    this.nativePlan = plan;
+  }
+
+  isSafe(options: InteropRenamePreflightOptions): boolean {
+    return this.preflight.check(options);
   }
 
   update(state: ServiceState): ts.LanguageService {
@@ -93,11 +138,13 @@ export class InteropRenameSession {
   }
 
   dispose(): void {
+    this.preflight.dispose();
     this.service?.dispose();
     this.service = undefined;
     this.state = undefined;
     this.snapshots.clear();
     this.versions.clear();
+    this.nativePlan = undefined;
   }
 }
 
@@ -147,6 +194,7 @@ export function renameInterop(
   session: InteropRenameSession,
   cache: ParsedDocumentCache,
 ): WorkspaceEdit | null {
+  session.setNativePlan(undefined);
   if (!interop.length) return edit;
   const texts = new Map<string, string>();
   const stubs = new Map<string, string>();
@@ -298,98 +346,23 @@ export function renameInterop(
     resolveModule,
     currentDirectory: roots[0] ?? ts.sys.getCurrentDirectory(),
   });
-  // An unresolved import or re-export could hide an affected symbol.
-  for (const [file] of originalPaths) {
-    const text = texts.get(file)!;
-    const source = ts.createSourceFile(
-      file,
-      text,
-      ts.ScriptTarget.Latest,
-      true,
-      file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-    if (
-      (source as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] })
-        .parseDiagnostics.length &&
-      text.includes(oldName)
-    )
-      return null;
-    const namespaces = new Set<string>();
-    for (const statement of source.statements) {
-      if (
-        (!ts.isImportDeclaration(statement) &&
-          !ts.isExportDeclaration(statement)) ||
-        !statement.moduleSpecifier ||
-        !ts.isStringLiteral(statement.moduleSpecifier)
-      )
-        continue;
-      if (
-        ts.isImportDeclaration(statement) &&
-        statement.importClause?.namedBindings &&
-        ts.isNamespaceImport(statement.importClause.namedBindings)
-      ) {
-        namespaces.add(statement.importClause.namedBindings.name.text);
-      }
-      if (resolveModule(statement.moduleSpecifier.text, file)) continue;
-      const clause = ts.isImportDeclaration(statement)
-        ? statement.importClause
-        : statement.exportClause;
-      if (!clause) {
-        if (ts.isExportDeclaration(statement)) return null;
-        continue;
-      }
-      if (
-        ts.isNamespaceExport(clause) ||
-        (ts.isImportClause(clause) &&
-          clause.namedBindings &&
-          ts.isNamespaceImport(clause.namedBindings))
-      )
-        return null;
-      if (clause.getText(source).includes(oldName)) return null;
-    }
-    let unsafe = false;
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isElementAccessExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        namespaces.has(node.expression.text) &&
-        node.argumentExpression &&
-        !ts.isStringLiteral(node.argumentExpression)
-      )
-        unsafe = true;
-      if (
-        ts.isImportTypeNode(node) &&
-        ts.isLiteralTypeNode(node.argument) &&
-        ts.isStringLiteral(node.argument.literal) &&
-        !resolveModule(node.argument.literal.text, file) &&
-        text.includes(oldName)
-      )
-        unsafe = true;
-      if (
-        ts.isCallExpression(node) &&
-        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          (ts.isIdentifier(node.expression) &&
-            node.expression.text === "require"))
-      ) {
-        const arg = node.arguments[0];
-        if (arg && ts.isStringLiteral(arg)) {
-          const target = resolveModule(arg.text, file);
-          const resolved = target && resolve(target.resolvedFileName);
-          if (
-            (resolved && [...stubs.values()].includes(resolved)) ||
-            (text.includes(oldName) &&
-              (!resolved || originalPaths.has(resolved)))
-          )
-            unsafe = true;
-        } else unsafe = true;
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-    if (unsafe) return null;
-  }
+  // Fail closed on unsafe or unresolved TypeScript forms before applying edits.
+  const interopFiles = new Map(
+    [...originalPaths.keys()].map((file) => [file, texts.get(file)!]),
+  );
+  if (
+    !session.isSafe({
+      files: interopFiles,
+      oldName,
+      stubFiles: new Set(stubs.values()),
+      resolveModule: (name, containingFile) =>
+        resolveModule(name, containingFile)?.resolvedFileName,
+    })
+  )
+    return null;
   const additions: Record<string, TextEdit[]> = {};
   const used = new Set<string>();
+  const lineStartsByFile = new Map<string, readonly number[]>();
   for (const target of targets) {
     const locations = service.findRenameLocations(
       target.file,
@@ -407,16 +380,14 @@ export function renameInterop(
         return null;
       }
       const content = texts.get(file)!;
-      const source = ts.createSourceFile(
-        file,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-      );
-      const start = source.getLineAndCharacterOfPosition(
-        location.textSpan.start,
-      );
-      const end = source.getLineAndCharacterOfPosition(
+      let lineStarts = lineStartsByFile.get(file);
+      if (!lineStarts) {
+        lineStarts = computeLineStarts(content);
+        lineStartsByFile.set(file, lineStarts);
+      }
+      const start = positionAtOffset(lineStarts, location.textSpan.start);
+      const end = positionAtOffset(
+        lineStarts,
         location.textSpan.start + location.textSpan.length,
       );
       const key = `${uri}:${location.textSpan.start}:${location.textSpan.length}`;
@@ -432,23 +403,90 @@ export function renameInterop(
   if (oldName !== newName)
     for (const uri of Object.keys(additions)) {
       const file = resolve(fileURLToPath(uri));
-      const scanner = ts.createScanner(
-        ts.ScriptTarget.Latest,
+      const scanner = createScanner(
         true,
-        ts.LanguageVariant.Standard,
+        LanguageVariant.Standard,
         texts.get(file),
       );
       for (
         let token = scanner.scan();
-        token !== ts.SyntaxKind.EndOfFileToken;
+        token !== SyntaxKind.EndOfFile;
         token = scanner.scan()
       ) {
         if (
-          token === ts.SyntaxKind.Identifier &&
-          scanner.getTokenText() === newName
+          token === SyntaxKind.Identifier &&
+          scanner.getTokenValue() === newName
         )
           return null;
       }
     }
+  if (
+    process.env.FUNKSCRIPT_TS7_RENAME_PARITY === "1" &&
+    roots.length === 1 &&
+    Object.keys(additions).length > 0
+  ) {
+    const root = resolve(roots[0]);
+    const virtual = new Map(texts);
+    const targetAliases = new Map<string, string[]>();
+    for (const [source, stub] of stubs) {
+      const aliases = [stub];
+      const content = texts.get(stub)!;
+      const direct = source.replace(/\.funx?$/, ".d.ts");
+      if (!existsSync(direct) && !virtual.has(direct)) {
+        virtual.set(direct, content);
+        aliases.push(direct);
+      }
+      const child = relative(root, source);
+      if (child && child !== ".." && !child.startsWith(`..${pathSeparator}`)) {
+        const view = resolve(
+          root,
+          ".funscript/types",
+          child.replace(/\.funx?$/, source.endsWith(".funx") ? ".tsx" : ".ts"),
+        );
+        if (existsSync(view) && !virtual.has(view)) {
+          virtual.set(view, content);
+          aliases.push(view);
+        }
+      }
+      targetAliases.set(stub, aliases);
+    }
+    const nativeTargets = targets.flatMap((target) => {
+      const prefix = texts.get(target.file)!.slice(0, target.offset);
+      const lines = prefix.split("\n");
+      const position = {
+        line: lines.length - 1,
+        character: lines[lines.length - 1].length,
+      };
+      return (targetAliases.get(target.file) ?? [target.file]).map((file) => ({
+        uri: pathToFileURL(file).href,
+        position,
+      }));
+    });
+    const documents: TypeScript7RenameDocument[] = [...virtual].map(
+      ([file, text]) => ({
+        uri: pathToFileURL(file).href,
+        text,
+        languageId: /\.jsx$/.test(file)
+          ? "javascriptreact"
+          : /\.[cm]?js$/.test(file)
+            ? "javascript"
+            : /\.tsx$/.test(file)
+              ? "typescriptreact"
+              : "typescript",
+      }),
+    );
+    if (nativeTargets.length)
+      session.setNativePlan({
+        root,
+        documents,
+        target: nativeTargets[0],
+        additionalTargets: nativeTargets.slice(1),
+        requiredUris: Object.keys(additions),
+        expectedChanges: additions,
+        oldName,
+        newName,
+        timeoutMs: 2000,
+      });
+  }
   return { ...edit, changes: { ...edit.changes, ...additions } };
 }

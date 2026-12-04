@@ -1,0 +1,219 @@
+import * as path from "node:path";
+import { existsSync } from "node:fs";
+import { ScriptTarget } from "typescript71/ast";
+import { createFileSystemLayer } from "typescript71/fs";
+import {
+  API,
+  JsxEmit,
+  ModuleKind,
+  ModuleResolutionKind,
+  type Checker,
+  type ModuleResolver,
+  type Program,
+  type RawCompilerOptions,
+  type Snapshot,
+  type SyntheticProjectId,
+} from "typescript71/sync";
+import { isFunSourceFile } from "./modules/source-files.js";
+import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
+
+/** Experimental native TypeScript project. Files are generated in memory. */
+export class TypeScript7Context {
+  private readonly api: API;
+  private readonly ownsApi: boolean;
+  private readonly defaultResolver: ModuleResolver;
+  private readonly resolver: ModuleResolver;
+  private readonly cwd: string;
+  private readonly options: RawCompilerOptions;
+  private snapshot?: Snapshot;
+  private programId?: SyntheticProjectId;
+  private files = new Map<string, string>();
+  private closed = false;
+
+  constructor(
+    settings: {
+      cwd?: string;
+      compilerOptions?: RawCompilerOptions;
+      useProjectConfig?: boolean;
+      api?: API;
+    } = {},
+  ) {
+    this.cwd = path.resolve(settings.cwd ?? process.cwd());
+    let hostCwd = this.cwd;
+    while (!existsSync(hostCwd)) {
+      const parent = path.dirname(hostCwd);
+      if (parent === hostCwd) break;
+      hostCwd = parent;
+    }
+    this.ownsApi = !settings.api;
+    this.api = settings.api ?? new API({ cwd: hostCwd });
+    let directory = this.cwd;
+    let configPath: string | undefined;
+    for (;;) {
+      const candidate = path.join(directory, "tsconfig.json");
+      if (sourceFileExists(candidate)) {
+        configPath = candidate;
+        break;
+      }
+      const parent = path.dirname(directory);
+      if (parent === directory) break;
+      directory = parent;
+    }
+    try {
+      const config =
+        settings.useProjectConfig !== false && configPath
+          ? this.api.parseConfigFile(configPath)
+          : undefined;
+      this.options = {
+        strict: true,
+        target: ScriptTarget.ES2022,
+        module: ModuleKind.NodeNext,
+        moduleResolution: ModuleResolutionKind.NodeNext,
+        esModuleInterop: true,
+        skipLibCheck: true,
+        allowSyntheticDefaultImports: true,
+        jsx: JsxEmit.Preserve,
+        ...(config?.options ?? {}),
+        noEmit: true,
+        allowImportingTsExtensions: true,
+        ...settings.compilerOptions,
+      };
+    } catch (error) {
+      if (this.ownsApi) this.api.close();
+      throw error;
+    }
+    try {
+      this.defaultResolver = this.api.createModuleResolver(this.options);
+    } catch (error) {
+      if (this.ownsApi) this.api.close();
+      throw error;
+    }
+    try {
+      this.resolver = this.api.createModuleResolver(this.options, {
+        resolveModuleName: (name, directory, mode, options) => {
+          const regular = this.defaultResolver.resolveModuleName(
+            name,
+            directory,
+            mode,
+            options,
+          ).resolvedModule;
+          if (regular)
+            return {
+              resolvedFileName: regular.resolvedFileName,
+              packageId: regular.packageId,
+            };
+          const source = resolveFunModule(
+            path.join(directory, "__funkscript_importer__.ts"),
+            name,
+            (file) =>
+              isFunSourceFile(file)
+                ? this.files.has(
+                    file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
+                  )
+                : sourceFileExists(file),
+            { directories: true },
+          );
+          return source
+            ? {
+                resolvedFileName:
+                  source + (source.endsWith(".funx") ? ".tsx" : ".ts"),
+              }
+            : undefined;
+        },
+      });
+    } catch (error) {
+      try {
+        this.defaultResolver.dispose();
+      } finally {
+        if (this.ownsApi) this.api.close();
+      }
+      throw error;
+    }
+  }
+
+  /** Type checker for the active snapshot, invalidated by the next update. */
+  getChecker(): Checker {
+    if (this.closed || !this.snapshot || this.programId === undefined)
+      throw new Error("TypeScript 7 context has no active project");
+    const project = this.snapshot.getProject(this.programId);
+    if (!project) throw new Error("TypeScript 7 snapshot lost its project");
+    return project.checker;
+  }
+
+  /** Replace the virtual project; the previous program is invalidated on success. */
+  update(files: ReadonlyMap<string, string>): Program {
+    if (this.closed) throw new Error("TypeScript 7 context is closed");
+    const previousFiles = this.files;
+    this.files = new Map(
+      [...files].map(([file, text]) => [path.resolve(this.cwd, file), text]),
+    );
+    try {
+      if (this.snapshot && this.programId !== undefined) {
+        const previous = this.snapshot;
+        const removedPaths = [...previousFiles.keys()].filter(
+          (file) => !this.files.has(file),
+        );
+        const rootsChanged =
+          removedPaths.length > 0 ||
+          [...this.files.keys()].some((file) => !previousFiles.has(file));
+        const next = previous.update({
+          fileSystem: createFileSystemLayer([...this.files], { removedPaths }),
+          ...(rootsChanged
+            ? {
+                reconfigurePrograms: [
+                  {
+                    id: this.programId,
+                    rootFiles: [...this.files.keys()],
+                    compilerOptions: this.options,
+                    options: { moduleResolver: this.resolver },
+                  },
+                ],
+              }
+            : { ensurePrograms: true }),
+        });
+        const program = next.getProgram(this.programId);
+        if (!program) {
+          next.dispose();
+          throw new Error("TypeScript 7 snapshot lost its program");
+        }
+        this.snapshot = next;
+        previous.dispose();
+        return program;
+      }
+      const next = this.api.createSnapshot({
+        fileSystem: createFileSystemLayer([...this.files]),
+        createPrograms: [
+          {
+            rootFiles: [...this.files.keys()],
+            compilerOptions: this.options,
+            options: { moduleResolver: this.resolver },
+          },
+        ],
+      });
+      this.snapshot = next;
+      this.programId = next.operation.createdPrograms[0].id;
+      return next.operation.createdPrograms[0];
+    } catch (error) {
+      this.files = previousFiles;
+      throw error;
+    }
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      this.snapshot?.dispose();
+    } finally {
+      try {
+        this.resolver.dispose();
+      } finally {
+        try {
+          this.defaultResolver.dispose();
+        } finally {
+          if (this.ownsApi) this.api.close();
+        }
+      }
+    }
+  }
+}

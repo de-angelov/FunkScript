@@ -1,6 +1,8 @@
 import { emitTaggedMatch } from "./tagged-match.js";
 import { collectLocalBindings } from "./local-bindings.js";
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import { TypeFlags } from "typescript71/sync";
+import { withTypeScript7Probe } from "../compiler/typescript7-probe.js";
 import { indentContinuation } from "./indent.js";
 import {
   type BinaryExpression,
@@ -574,6 +576,10 @@ interface EmitContext {
 }
 
 export class Emitter {
+  private readonly nativeCategories = new Map<
+    string,
+    ReadonlySet<string> | undefined
+  >();
   private effectImports = new Set<string>();
   public parameterScopes: Array<Map<string, boolean>> = [];
   public variableTypeScopes: Array<Map<string, TypeNode | undefined>> = [];
@@ -1337,66 +1343,51 @@ export class Emitter {
 
     // TypeScript TypeChecker check (for unannotated identifiers, ts escape blocks, external imports)
     if (this.options.context) {
-      const checker = this.options.context.getTypeChecker();
-      const program = this.options.context.getProgram();
-      if (checker && program && expr.kind === "Identifier") {
-        const sourceFile = program.getSourceFile(
-          this.options.context.getNormalizedFilename(),
-        );
-        if (sourceFile) {
-          const tsType = this.findTsTypeForIdentifier(
-            sourceFile,
-            checker,
-            expr.name,
+      const context = this.options.context;
+      if (context.hasCurrentSourceFile() && expr.kind === "Identifier") {
+        if (!this.nativeCategories.has(expr.name)) {
+          const categories = withTypeScript7Probe(
+            context,
+            context.getCurrentSource(),
+            (sourceFile, checker) => {
+              let found: ts.Node | undefined;
+              const visit = (node: ts.Node): void => {
+                if (ts.isIdentifier(node) && node.text === expr.name)
+                  found = node;
+                if (!found) node.forEachChild(visit);
+              };
+              visit(sourceFile);
+              if (!found) return undefined;
+              const type = checker.getTypeAtLocation(found);
+              const name =
+                type.getSymbol()?.name ?? type.getAliasSymbol()?.name;
+              const result = new Set<string>();
+              if (
+                checker.isArrayType(type) ||
+                name === "Array" ||
+                name === "ReadonlyArray"
+              )
+                result.add("array");
+              if (type.flags & TypeFlags.StringLike) result.add("string");
+              if (
+                name === "Map" ||
+                name === "Set" ||
+                name === "WeakMap" ||
+                name === "WeakSet"
+              )
+                result.add("collection");
+              if (name === "Date") result.add("date");
+              return result;
+            },
           );
-          if (tsType) {
-            const symName = tsType.symbol?.name ?? tsType.aliasSymbol?.name;
-            if (category === "array") {
-              return (
-                checker.isArrayType(tsType) ||
-                symName === "Array" ||
-                symName === "ReadonlyArray"
-              );
-            }
-            if (category === "string") {
-              return Boolean(tsType.flags & ts.TypeFlags.StringLike);
-            }
-            if (category === "collection") {
-              return (
-                symName === "Map" ||
-                symName === "Set" ||
-                symName === "WeakMap" ||
-                symName === "WeakSet"
-              );
-            }
-            if (category === "date") {
-              return symName === "Date";
-            }
-            return false;
-          }
+          this.nativeCategories.set(expr.name, categories);
         }
+        const categories = this.nativeCategories.get(expr.name);
+        if (categories) return categories.has(category);
       }
     }
 
     return false;
-  }
-
-  private findTsTypeForIdentifier(
-    sourceFile: ts.SourceFile,
-    checker: ts.TypeChecker,
-    name: string,
-  ): ts.Type | undefined {
-    let foundType: ts.Type | undefined;
-    const visit = (node: ts.Node): void => {
-      if (ts.isIdentifier(node) && node.text === name) {
-        foundType = checker.getTypeAtLocation(node);
-      }
-      if (!foundType) {
-        ts.forEachChild(node, visit);
-      }
-    };
-    visit(sourceFile);
-    return foundType;
   }
 
   private isHtmlPropsType(type?: TypeNode): boolean {

@@ -147,6 +147,15 @@ export class FunScriptLspServer extends EventEmitter {
   >();
   private renameWorker?: Worker;
   private renameWorkerId = 0;
+
+  private advanceDocumentRevision(): void {
+    this.documentRevision++;
+    try {
+      this.renameWorker?.postMessage({ method: "cancel-parity" });
+    } catch {
+      // A stopped worker has no parity work left to cancel.
+    }
+  }
   private documentRevision = 0;
   private readonly pendingRenames = new Map<
     number,
@@ -251,7 +260,7 @@ export class FunScriptLspServer extends EventEmitter {
     this.stopRenameWorker();
     this.stopCodeActionWorker();
     this.stopDiagnosticWorker();
-    this.documentRevision++;
+    this.advanceDocumentRevision();
     this.interopDocuments.clear();
     this.interopRenameSession.dispose();
     this.parsedDocuments.clear();
@@ -313,7 +322,7 @@ export class FunScriptLspServer extends EventEmitter {
 
   public onDidOpenHandler(params: DidOpenTextDocumentParams): void {
     if (params?.textDocument) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
       this.updateDocument(params.textDocument);
     }
@@ -321,7 +330,7 @@ export class FunScriptLspServer extends EventEmitter {
 
   public onDidChangeHandler(params: DidChangeTextDocumentParams): void {
     if (params?.textDocument && Array.isArray(params.contentChanges)) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
       const doc = this.documents.get(params.textDocument.uri);
       const lastChange =
@@ -355,7 +364,7 @@ export class FunScriptLspServer extends EventEmitter {
 
   public onDidCloseHandler(params: DidCloseTextDocumentParams): void {
     if (params?.textDocument) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
       this.documents.delete(params.textDocument.uri);
       this.pipelineCompletionInputs.delete(params.textDocument.uri);
@@ -808,6 +817,11 @@ export class FunScriptLspServer extends EventEmitter {
     this.documents = new Map(docs.map((doc) => [doc.uri, doc]));
   }
 
+  /** Consume the optional TS7 shadow-check plan without changing the rename result. */
+  public takeNativeRenamePlan() {
+    return this.interopRenameSession.takeNativePlan();
+  }
+
   private onInteropDocument(params: InteropDocumentNotification): void {
     if (
       params?.kind === "upsert" &&
@@ -822,13 +836,13 @@ export class FunScriptLspServer extends EventEmitter {
         current.languageId === params.textDocument.languageId
       )
         return;
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.interopDocuments.set(params.textDocument.uri, params.textDocument);
     } else if (
       params?.kind === "close" &&
       this.interopDocuments.delete(params.uri)
     ) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
     }
   }
 

@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as Effect from "effect/Effect";
-import ts from "typescript";
 import {
   MarkupKind,
   type Hover,
@@ -38,6 +37,7 @@ import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
 import { resolveImportedSchemas } from "../compiler/schemas/imported-schemas.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Emitter } from "../emitter/emitter.js";
+import { renderImport } from "../emitter/imports.js";
 import {
   FunScriptError,
   isExpectedSyntaxError,
@@ -60,6 +60,11 @@ import {
   spanToRange,
 } from "./definition.js";
 import { getHoverDocumentation } from "./docs.js";
+import {
+  hoverSymbolTypeScript7,
+  importedSchemaTypeTypeScript7,
+  schemaDeclarationShapeTypeScript7,
+} from "./hover-ts7.js";
 
 export interface HoverDocument {
   uri: string;
@@ -1374,26 +1379,9 @@ function symbolHoverFromResult(
     });
     if (schema.length === 1) {
       const decl = schema[0];
-      const generated = ts.createSourceFile(
-        "hover.tsx",
+      const { hasValue, hasType } = schemaDeclarationShapeTypeScript7(
         result.typescript,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TSX,
-      );
-      const hasValue = generated.statements.some(
-        (statement) =>
-          ts.isVariableStatement(statement) &&
-          statement.declarationList.declarations.some(
-            (binding) =>
-              ts.isIdentifier(binding.name) &&
-              binding.name.text === decl.id.name,
-          ),
-      );
-      const hasType = generated.statements.some(
-        (statement) =>
-          ts.isTypeAliasDeclaration(statement) &&
-          statement.name.text === decl.id.name,
+        decl.id.name,
       );
       if (hasType) {
         const params = decl.typeParams?.map((param) => param.name.name) ?? [];
@@ -1409,75 +1397,18 @@ function symbolHoverFromResult(
         };
       }
     }
-    const checked = context.check(result.typescript);
-    if (!checked) return null;
-    const found = new Map<ts.Symbol, ts.Identifier>();
-    const candidates: Array<{
-      symbol: ts.Symbol;
-      node: ts.Identifier;
-      line: number;
-      character: number;
-    }> = [];
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isIdentifier(node) &&
-        node.text === token.value &&
-        (!companion ||
-          (ts.isPropertyAccessExpression(node.parent) &&
-            node.parent.name === node &&
-            ts.isIdentifier(node.parent.expression) &&
-            node.parent.expression.text === companion))
-      ) {
-        const symbol = checked.checker.getSymbolAtLocation(node);
-        if (symbol) {
-          found.set(symbol, node);
-          const pos = checked.sourceFile.getLineAndCharacterOfPosition(
-            node.getStart(checked.sourceFile),
-          );
-          candidates.push({
-            symbol,
-            node,
-            line: pos.line,
-            character: pos.character,
-          });
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(checked.sourceFile);
-    if (candidates.length === 0) return null;
-    let symbol: ts.Symbol;
-    let node: ts.Identifier;
-    if (found.size === 1) {
-      [symbol, node] = [...found.entries()][0];
-    } else {
-      const targetLine = token.span.start.line - 1;
-      const targetChar = token.span.start.column - 1;
-      candidates.sort((a, b) => {
-        const lineDiff =
-          Math.abs(a.line - targetLine) - Math.abs(b.line - targetLine);
-        if (lineDiff !== 0) return lineDiff;
-        return (
-          Math.abs(a.character - targetChar) -
-          Math.abs(b.character - targetChar)
-        );
-      });
-      symbol = candidates[0].symbol;
-      node = candidates[0].node;
-    }
-    const valueType = checked.checker.getTypeOfSymbolAtLocation(symbol, node);
-    const resolvedType =
-      valueType.flags & ts.TypeFlags.Any &&
-      symbol.flags & ts.SymbolFlags.TypeAlias
-        ? checked.checker.getDeclaredTypeOfSymbol(symbol)
-        : valueType;
-    if (
-      resolvedType.flags & ts.TypeFlags.Any ||
-      checked.checker.typeToString(resolvedType, node) === token.value ||
-      checked.checker
-        .typeToString(resolvedType, node)
-        .startsWith(`${token.value}<`)
-    ) {
+    const native = hoverSymbolTypeScript7(
+      context.getNormalizedFilename(),
+      result.typescript,
+      token.value,
+      {
+        line: token.span.start.line - 1,
+        character: token.span.start.column - 1,
+      },
+      companion,
+    );
+    if (!native) return null;
+    if (native.needsSchemaFallback) {
       const location = findDefinition(
         source,
         "file:///hover.fun",
@@ -1515,18 +1446,10 @@ function symbolHoverFromResult(
         };
       }
     }
-    const type = checked.checker.typeToString(
-      resolvedType,
-      node,
-      ts.TypeFormatFlags.NoTruncation,
-    );
-    const documented =
-      symbol.flags & ts.SymbolFlags.Alias
-        ? checked.checker.getAliasedSymbol(symbol)
-        : symbol;
-    let docs = ts.displayPartsToString(
-      documented.getDocumentationComment(checked.checker),
-    );
+    // A failed native module/type lookup is not a user-visible `any` type.
+    if (native.unresolved) return null;
+    const type = native.type;
+    let docs = native.docs;
     // FunkScript comments are not emitted into TypeScript; recover a doc block
     // only when this name has one unambiguous top-level declaration.
     const declarations = result.ast.body.flatMap((entry) => {
@@ -1550,13 +1473,7 @@ function symbolHoverFromResult(
           .join("\n")
           .trim();
     }
-    const tags = documented
-      .getJsDocTags(checked.checker)
-      .map(
-        (tag) =>
-          `@${tag.name}${tag.text ? ` ${ts.displayPartsToString(tag.text)}` : ""}`,
-      )
-      .join("\n");
+    const tags = native.tags;
     const details = [docs, tags].filter(Boolean).join("\n\n");
     return {
       contents: {
@@ -1600,40 +1517,35 @@ function importedSchemaHover(
     });
     if (!target) return null;
 
-    const context = new TypeScriptCompilationContext(uri);
+    const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const context = new TypeScriptCompilationContext(filename);
     const schemas = resolveImportedSchemas(program, context);
-    const checked = context.check(
-      new Emitter(program, undefined, { importedSchemas: schemas }).emit(),
-    );
-    if (!checked) return null;
+    const emitter = new Emitter(program, undefined, {
+      importedSchemas: schemas,
+    });
+    emitter.emit();
+    // Schema derivation normalizes extensionless relative TypeScript imports
+    // to their emitted .js form; use the same probe imports for hover.
+    const probe = program.body
+      .flatMap((item) => {
+        if (item.kind === "ImportDeclaration") {
+          let specifier = item.source.raw.slice(1, -1);
+          if (specifier.startsWith(".") && !/\.[a-zA-Z0-9]+$/.test(specifier))
+            specifier += ".js";
+          return [renderImport(item, JSON.stringify(specifier))];
+        }
+        return item.kind === "TsEscapeDeclaration" ? [item.code] : [];
+      })
+      .join("\n");
     const typeName =
-      target.body.kind === "ImportedTsSchema" &&
-      target.body.typeNode.kind === "TypeReferenceNode"
-        ? target.body.typeNode.name.name
+      target.body.kind === "ImportedTsSchema"
+        ? emitter.emitTypeNode(target.body.typeNode)
         : target.id.name;
-    const alias = checked.sourceFile.statements.find(
-      (node): node is ts.TypeAliasDeclaration =>
-        ts.isTypeAliasDeclaration(node) && node.name.text === typeName,
+    const structure = importedSchemaTypeTypeScript7(
+      context.getNormalizedFilename(),
+      probe,
+      typeName,
     );
-    const importedType = alias
-      ? checked.checker.getTypeFromTypeNode(alias.type)
-      : undefined;
-    const structure =
-      importedType && importedType.getProperties().length > 0
-        ? `{ ${importedType
-            .getProperties()
-            .map(
-              (property) =>
-                `${property.name}${property.flags & ts.SymbolFlags.Optional ? "?" : ""}: ${checked.checker.typeToString(checked.checker.getTypeOfSymbolAtLocation(property, alias!), alias, ts.TypeFormatFlags.NoTruncation)}`,
-            )
-            .join("; ")} }`
-        : importedType
-          ? checked.checker.typeToString(
-              importedType,
-              alias,
-              ts.TypeFormatFlags.NoTruncation,
-            )
-          : "unknown";
     const schema = schemas.get(target.id.name);
     return {
       contents: {
