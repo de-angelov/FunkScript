@@ -58,7 +58,14 @@ export function createTypeScript7Probe(
         (native ??= new TypeScript7Context({
           api: (api ??= new API()),
           useProjectConfig: false,
-          compilerOptions: { strict: true, strictNullChecks: true },
+          compilerOptions: {
+            strict: true,
+            strictNullChecks: true,
+            // Probes only need explicitly imported types and the injected
+            // intrinsics; scanning every global @types package per probe is
+            // pure overhead.
+            types: [],
+          },
         }));
       const program = context.update(files);
       const sourceFile = program.getSourceFile(filename);

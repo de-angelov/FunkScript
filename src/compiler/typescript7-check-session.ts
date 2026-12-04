@@ -101,6 +101,7 @@ export class TypeScript7CheckSession {
     return this.prepareProject("optionalArguments", files, {
       strict: true,
       strictNullChecks: true,
+      types: [],
     }).context;
   }
 
