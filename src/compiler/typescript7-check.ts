@@ -1,14 +1,11 @@
-import * as Effect from "effect/Effect";
 import * as path from "node:path";
-import { TraceMap } from "@jridgewell/trace-mapping";
 import {
+  API,
   DiagnosticCategory as TypeScriptDiagnosticCategory,
   type Diagnostic,
   type RawCompilerOptions,
 } from "typescript71/sync";
-import { compileString } from "../compiler.js";
-import type { Program } from "../ast/types.js";
-import { compileFailureDiagnostic } from "./compile-diagnostic.js";
+import { prepareCheckSources } from "./check-sources.js";
 import { createAstSafetyRule } from "./ast-safety-rules.js";
 import { isEntryModule } from "./entry-rules.js";
 import { checkCapturedMutInEffect } from "./effect-mutation-rule.js";
@@ -19,11 +16,7 @@ import { checkDuplicateServiceTags } from "./rules/service-tags.js";
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
 import { asRecord, isAstNode, type AstInspectNode } from "./ast-inspection.js";
-import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  loadProjectConfig,
-} from "./project-config.js";
+import { isPathPolicyEnabled, loadProjectConfig } from "./project-config.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 import type {
   CheckOptions,
@@ -49,6 +42,10 @@ import {
   TYPE_FEST_DECLARATION,
 } from "./typescript-intrinsics.js";
 import { TypeScript7Context } from "./typescript7-context.js";
+
+// Cached checks share one native process. Each check opens a fresh project
+// so disk declarations and module-resolution changes are visible.
+let incrementalCheckApi: API | undefined;
 
 /** Source-mapped diagnostic and its FunkScript presentation. */
 export interface TypeScript7Diagnostic {
@@ -141,6 +138,7 @@ export async function checkTypeScript7(
   inputs: Readonly<Record<string, string>>,
   options?: Pick<
     CheckOptions,
+    | "cache"
     | "cwd"
     | "noTs"
     | "noTsPaths"
@@ -161,78 +159,14 @@ export async function checkTypeScript7(
 ): Promise<TypeScript7Diagnostic[]> {
   const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
   const projectConfig = loadProjectConfig(cwd);
-  const files = new Map<string, string>();
-  const earlyDiagnostics: TypeScript7Diagnostic[] = [];
-  const virtualSources = new Map(
-    Object.entries(inputs).map(([file, source]) => [
-      path.resolve(cwd, file),
-      source,
-    ]),
-  );
-  const sources = new Map<
-    string,
-    {
-      file: string;
-      source: string;
-      typescript: string;
-      map: TraceMap;
-      ast: Program;
-    }
-  >();
-  for (const [file, source] of Object.entries(inputs)) {
-    const fullPath = path.resolve(cwd, file);
-    const noTs =
-      !!options?.noTs || isPathPolicyEnabled(options?.noTsPaths, cwd, fullPath);
-    const noGlobalThis =
-      !!options?.noGlobalThis ||
-      isPathPolicyEnabled(options?.noGlobalThisPaths, cwd, fullPath);
-    const barePipelines =
-      !!options?.barePipelines ||
-      isPathPolicyEnabled(options?.barePipelinesPaths, cwd, fullPath);
-    const noDeepDestructure =
-      !!options?.noDeepDestructure ||
-      isPathPolicyEnabled(options?.noDeepDestructurePaths, cwd, fullPath);
-    const allowHoles =
-      !!options?.allowHoles ||
-      isPathPolicyEnabled(options?.allowHolesPaths, cwd, fullPath);
-    const allowEarlyReturns =
-      !!options?.allowEarlyReturns ||
-      isPathPolicyEnabled(options?.allowEarlyReturnsPaths, cwd, fullPath);
-    const effectOnly = isEffectOnlyFile(
-      { effectOnly: options?.effectOnly },
-      cwd,
-      fullPath,
-    );
-    let compiled;
-    try {
-      compiled = await Effect.runPromise(
-        compileString(source, file, {
-          sourcemap: true,
-          preserveFunImports: true,
-          sourcePath: fullPath,
-          virtualSources,
-          noTs,
-          noGlobalThis,
-          barePipelines,
-          noDeepDestructure,
-          maxDestructureDepth: options?.maxDestructureDepth,
-          allowHoles,
-          allowEarlyReturns,
-          effectOnly,
-          effectOnlyDirectories: options?.effectOnly,
-          policyRoot: cwd,
-        }),
-      );
-    } catch (error) {
-      const diagnostic = compileFailureDiagnostic(
-        error,
-        file,
-        source,
-        options?.highlightCode,
-      );
+  const prepared = await prepareCheckSources(inputs, cwd, options);
+  const virtualSources = prepared.virtualSources;
+  const earlyDiagnostics = prepared.diagnostics.map(
+    (diagnostic): TypeScript7Diagnostic => {
+      const source = inputs[diagnostic.file] ?? "";
       const { funCode, repairHints } = classifyDiagnostic(diagnostic, source);
-      earlyDiagnostics.push({
-        file,
+      return {
+        file: diagnostic.file,
         line: diagnostic.line,
         column: diagnostic.column,
         code: diagnostic.code ?? "SYNTAX",
@@ -252,20 +186,13 @@ export async function checkTypeScript7(
           funCode,
           repairHints,
         },
-      });
-      continue;
-    }
-    if (!compiled.map) throw new Error(`Missing source map for ${file}`);
-    const virtualPath = fullPath + (file.endsWith(".funx") ? ".tsx" : ".ts");
-    files.set(virtualPath, compiled.typescript);
-    sources.set(virtualPath, {
-      file,
-      source,
-      typescript: compiled.typescript,
-      map: new TraceMap(compiled.map.toString()),
-      ast: compiled.ast,
-    });
-  }
+      };
+    },
+  );
+  const sources = prepared.sources;
+  const files = new Map(
+    [...sources].map(([file, source]) => [file, source.tsCode]),
+  );
   if (sources.size === 0) return earlyDiagnostics;
 
   files.set(
@@ -279,7 +206,7 @@ export async function checkTypeScript7(
   if (
     [...sources.keys()].some((file) => file.endsWith(".tsx")) &&
     ![...sources.values()].some((source) =>
-      /namespace\s+JSX[\s\S]*?IntrinsicElements/.test(source.typescript),
+      /namespace\s+JSX[\s\S]*?IntrinsicElements/.test(source.tsCode),
     )
   ) {
     files.set(
@@ -290,6 +217,7 @@ export async function checkTypeScript7(
   const context = new TypeScript7Context({
     cwd,
     compilerOptions: options?.compilerOptions,
+    api: options?.cache ? (incrementalCheckApi ??= new API()) : undefined,
   });
   try {
     const program = context.update(files);
@@ -343,11 +271,11 @@ export async function checkTypeScript7(
       });
     };
     const sourceByName = new Map(
-      [...sources.values()].map((item) => [item.file, item]),
+      [...sources.values()].map((item) => [item.funPath, item]),
     );
     checkDuplicateServiceTags(
       [...sources.values()].map((item) => ({
-        funPath: item.file,
+        funPath: item.funPath,
         ast: item.ast,
       })),
       (
@@ -364,7 +292,7 @@ export async function checkTypeScript7(
         if (source)
           reportAstDiagnostic(
             file,
-            source.source,
+            source.funSource,
             span,
             code,
             message,
@@ -375,8 +303,8 @@ export async function checkTypeScript7(
           );
       },
     );
-    const modules = [...sources.values()].map(({ file, ast }) => ({
-      file,
+    const modules = [...sources.values()].map(({ funPath, ast }) => ({
+      file: funPath,
       ast,
     }));
     for (const [virtualPath, source] of sources) {
@@ -394,8 +322,8 @@ export async function checkTypeScript7(
         if (reported.has(key)) return;
         reported.add(key);
         reportAstDiagnostic(
-          source.file,
-          source.source,
+          source.funPath,
+          source.funSource,
           span,
           code,
           message,
@@ -407,10 +335,10 @@ export async function checkTypeScript7(
       checkModuleScopeRefs(source.ast, report);
       const checkAstSafety = createAstSafetyRule(
         source.ast,
-        isEntryModule(source.file, source.ast, cwd, projectConfig),
+        isEntryModule(source.funPath, source.ast, cwd, projectConfig),
         report,
       );
-      const sourcePath = path.resolve(cwd, source.file);
+      const sourcePath = path.resolve(cwd, source.funPath);
       const controlFlowPolicy = {
         allowHoles:
           !!options?.allowHoles ||
@@ -449,7 +377,7 @@ export async function checkTypeScript7(
           checkTypeScript7ResourceScope(
             node,
             source.ast,
-            source.file,
+            source.funPath,
             cwd,
             modules,
             virtualSources,
@@ -487,15 +415,15 @@ export async function checkTypeScript7(
                 position: generatedFile.getLineAndCharacterOfPosition(start),
                 message,
               },
-              source.file,
-              source.source,
-              source.map,
-              source.typescript,
+              source.funPath,
+              source.funSource,
+              source.traceMap,
+              source.tsCode,
             );
             const diagnosticCode = `FS_${code}`;
             const { funCode, repairHints } = classifyDiagnostic(
               { ...location, code, diagnosticCode, message, category: "error" },
-              source.source,
+              source.funSource,
             );
             astDiagnostics.push({
               ...location,
@@ -535,10 +463,10 @@ export async function checkTypeScript7(
             position: diagnostic.startPosition,
             message,
           },
-          source.file,
-          source.source,
-          source.map,
-          source.typescript,
+          source.funPath,
+          source.funSource,
+          source.traceMap,
+          source.tsCode,
         );
         const getErrorNames = () => {
           const errorNames = new Set(
@@ -560,7 +488,7 @@ export async function checkTypeScript7(
               .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
               .join("");
             const imported = resolveFunModule(
-              path.resolve(cwd, source.file),
+              path.resolve(cwd, source.funPath),
               specifier,
               (file) =>
                 sources.has(file + (file.endsWith(".funx") ? ".tsx" : ".ts")),
@@ -597,10 +525,10 @@ export async function checkTypeScript7(
             ...rawDiagnostic,
             presentation: presentDiagnostic(
               rawDiagnostic,
-              source.source,
+              source.funSource,
               getErrorNames,
-              source.typescript.slice(diagnostic.pos, diagnostic.end),
-              source.typescript,
+              source.tsCode.slice(diagnostic.pos, diagnostic.end),
+              source.tsCode,
             ),
           },
         ];

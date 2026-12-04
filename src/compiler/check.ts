@@ -2,7 +2,6 @@ import { typeCheckVirtualFiles7 } from "./typescript7-result.js";
 import { createAstSafetyRule } from "./ast-safety-rules.js";
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
-import { compileFailureDiagnostic } from "./compile-diagnostic.js";
 import {
   enrichTypeScriptDiagnostic,
   recordContractDecoderDiagnostic,
@@ -27,21 +26,16 @@ import {
   collectPatternVars,
   type AstInspectNode,
 } from "./ast-inspection.js";
-import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  loadProjectConfig,
-} from "./project-config.js";
+import { isPathPolicyEnabled, loadProjectConfig } from "./project-config.js";
 import ts from "typescript";
 import * as path from "node:path";
 import * as fs from "node:fs/promises";
 import * as syncFs from "node:fs";
 import * as Effect from "effect/Effect";
-import { TraceMap } from "@jridgewell/trace-mapping";
 import { mapDiagnosticLocation, formatDiagnostics } from "./diagnostics.js";
 export { mapDiagnosticLocation, formatDiagnostics } from "./diagnostics.js";
-import { compileString, type SourceMap } from "../compiler.js";
-import { incrementalDependencyKeys } from "./incremental-dependencies.js";
+import type { SourceMap } from "../compiler.js";
+import { prepareCheckSources } from "./check-sources.js";
 import {
   resolveFunModule,
   resolveVirtualFunModule,
@@ -217,168 +211,39 @@ const typeCheckVirtualFilesLegacy = (
       const projectConfig = loadProjectConfig(cwd);
       const compilerOptions = getCompilerOptions(cwd, options?.compilerOptions);
 
-      const virtualTsFiles = new Map<string, string>();
-      const virtualSourceMap = new Map<
-        string,
-        {
-          funPath: string;
-          funSource: string;
-          traceMap: TraceMap;
-          tsCode: string;
-          ast?: Program;
-        }
-      >();
-
-      const earlyDiagnostics: TypeCheckDiagnostic[] = [];
-      const virtualSources = new Map(
-        Object.entries(virtualInputFiles).map(([file, content]) => [
-          path.resolve(cwd, file),
-          content,
-        ]),
-      );
-
       const cache = options?.cache;
-      const dependencyKeys = cache
-        ? incrementalDependencyKeys(virtualSources, cwd)
-        : undefined;
-
-      for (const [filePath, source] of Object.entries(virtualInputFiles)) {
-        const fullFunPath = path.isAbsolute(filePath)
-          ? path.normalize(filePath)
-          : path.normalize(path.join(cwd, filePath));
-        const ext = fullFunPath.endsWith(".funx") ? ".tsx" : ".ts";
-        const virtualTsPath = fullFunPath + ext;
-
-        let compiled;
-        const effectOnly = isEffectOnlyFile(
-          { effectOnly: options?.effectOnly },
-          cwd,
-          fullFunPath,
-        );
-        const noTs =
-          !!options?.noTs ||
-          isPathPolicyEnabled(options?.noTsPaths, cwd, fullFunPath);
-        const noGlobalThis =
-          !!options?.noGlobalThis ||
-          isPathPolicyEnabled(options?.noGlobalThisPaths, cwd, fullFunPath);
-        const barePipelines =
-          !!options?.barePipelines ||
-          isPathPolicyEnabled(options?.barePipelinesPaths, cwd, fullFunPath);
-        const noDeepDestructure =
-          !!options?.noDeepDestructure ||
-          isPathPolicyEnabled(
-            options?.noDeepDestructurePaths,
-            cwd,
-            fullFunPath,
-          );
-        const maxDestructureDepth = options?.maxDestructureDepth;
-        const allowHoles =
-          !!options?.allowHoles ||
-          isPathPolicyEnabled(options?.allowHolesPaths, cwd, fullFunPath);
-        const allowEarlyReturns =
-          !!options?.allowEarlyReturns ||
-          isPathPolicyEnabled(
-            options?.allowEarlyReturnsPaths,
-            cwd,
-            fullFunPath,
-          );
-        const graphKey = dependencyKeys?.get(fullFunPath);
-        const dependencyKey =
-          graphKey &&
-          JSON.stringify([
-            graphKey,
-            noTs,
-            noGlobalThis,
-            barePipelines,
-            effectOnly,
-            options?.effectOnly ?? [],
-            compilerOptions,
-            noDeepDestructure,
-            maxDestructureDepth,
-            allowHoles,
-            allowEarlyReturns,
-          ]);
-        const existing = cache?.compiledFiles.get(fullFunPath);
-        if (
-          cache &&
-          existing &&
-          existing.source === source &&
-          existing.dependencyKey !== dependencyKey
-        ) {
-          // TypeScript's old program can retain module-resolution and package
-          // metadata after a dependency changes. Recreate it before checking.
-          cache.oldProgram = undefined;
-          cache.sourceFiles.clear();
-        }
-        const cachedCompiled = !dependencyKey ? undefined : existing;
-        if (
-          cachedCompiled &&
-          cachedCompiled.source === source &&
-          cachedCompiled.dependencyKey === dependencyKey
-        ) {
-          compiled = cachedCompiled.compiled;
-        } else {
-          try {
-            compiled = await Effect.runPromise(
-              compileString(source, filePath, {
-                sourcemap: true,
-                preserveFunImports: true,
-                sourcePath: fullFunPath,
-                virtualSources,
-                noTs,
-                noGlobalThis,
-                barePipelines,
-                noDeepDestructure,
-                maxDestructureDepth,
-                allowHoles,
-                allowEarlyReturns,
-                effectOnly,
-                effectOnlyDirectories: options?.effectOnly,
-                policyRoot: cwd,
-              }),
-            );
-            if (cache && dependencyKey) {
-              cache.compiledFiles.set(fullFunPath, {
-                source,
-                dependencyKey,
-                compiled,
-              });
-            } else {
-              cache?.compiledFiles.delete(fullFunPath);
-            }
-          } catch (err: unknown) {
-            if (cache) {
-              cache.compiledFiles.delete(fullFunPath);
-              cache.sourceFiles.delete(virtualTsPath);
-            }
-            earlyDiagnostics.push(
-              compileFailureDiagnostic(
-                err,
-                filePath,
-                source,
-                options?.highlightCode,
-              ),
-            );
-            continue;
-          }
-        }
-
-        virtualTsFiles.set(virtualTsPath, compiled.typescript);
-        virtualSourceMap.set(virtualTsPath, {
-          funPath: filePath,
-          funSource: source,
-          traceMap: new TraceMap(compiled.map!.toString()),
-          tsCode: compiled.typescript,
-          ast: compiled.ast,
-        });
-      }
+      const previousFiles = new Map(cache?.compiledFiles);
+      const {
+        sources,
+        virtualSources,
+        diagnostics: earlyDiagnostics,
+      } = await prepareCheckSources(
+        virtualInputFiles,
+        cwd,
+        options,
+        compilerOptions,
+      );
+      const virtualTsFiles = new Map(
+        [...sources].map(([file, source]) => [file, source.tsCode]),
+      );
+      const virtualSourceMap = sources;
 
       if (cache) {
-        for (const key of cache.compiledFiles.keys()) {
-          if (!(key in virtualInputFiles) && !virtualSources.has(key)) {
-            cache.compiledFiles.delete(key);
-            const ext = key.endsWith(".funx") ? ".tsx" : ".ts";
-            cache.sourceFiles.delete(key + ext);
+        for (const [file, previous] of previousFiles) {
+          const current = cache.compiledFiles.get(file);
+          if (!current) {
+            cache.sourceFiles.delete(
+              file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
+            );
+          }
+          if (
+            previous.source === virtualSources.get(file) &&
+            previous.dependencyKey !== current?.dependencyKey
+          ) {
+            // An external dependency changed. Discard legacy module resolutions.
+            cache.oldProgram = undefined;
+            cache.sourceFiles.clear();
+            break;
           }
         }
       }
@@ -1350,7 +1215,7 @@ const typeCheckVirtualFilesLegacy = (
                     }
                     const followsAcquire = createResourceProviderResolver({
                       rootFile: path.resolve(cwd, meta.funPath),
-                      rootAst: meta.ast!,
+                      rootAst: meta.ast,
                       rootBindings: bindings,
                       rootImports: imports,
                       shadowed,
@@ -1792,11 +1657,11 @@ export const typeCheckVirtualFiles = (
   options?: CheckOptions,
 ): Effect.Effect<TypeCheckResult, Error> => {
   const { cache, compilerOptions, ...nativeOptions } = options ?? {};
-  // Incremental callers depend on the legacy cache and its compiler options.
-  if (cache || compilerOptions) {
+  // Legacy compiler options use TypeScript 5 option types and values.
+  if (compilerOptions) {
     return typeCheckVirtualFilesLegacy(files, options);
   }
-  return typeCheckVirtualFiles7(files, nativeOptions);
+  return typeCheckVirtualFiles7(files, { ...nativeOptions, cache });
 };
 
 export const typeCheckSource = (

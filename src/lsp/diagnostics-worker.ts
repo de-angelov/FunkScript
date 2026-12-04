@@ -16,7 +16,6 @@ import { toLspDiagnostic } from "./diagnostic-presentation.js";
 
 type Request = { revision: number; documents: TextDocumentItem[] };
 const caches = new Map<string, TypeCheckCache>();
-let previousFiles = new Set<string>();
 
 parentPort?.on("message", (request: Request) => {
   const program = Effect.gen(function* () {
@@ -56,19 +55,6 @@ parentPort?.on("message", (request: Request) => {
         if (!isExpectedUriError(error)) return yield* Effect.fail(error);
       }
     }
-    const currentFiles = new Set(
-      [...groups.values()].flatMap((group) => Object.keys(group.files)),
-    );
-    for (const filename of previousFiles)
-      if (!currentFiles.has(filename)) {
-        for (const cache of caches.values()) {
-          cache.compiledFiles.delete(filename);
-          cache.sourceFiles.delete(
-            filename + (filename.endsWith(".funx") ? ".tsx" : ".ts"),
-          );
-        }
-      }
-    previousFiles = currentFiles;
     for (const [root, cache] of caches) {
       if (!groups.has(root)) {
         cache.clear();
@@ -79,7 +65,7 @@ parentPort?.on("message", (request: Request) => {
       string,
       TypeCheckResult["diagnostics"]
     >();
-    if (currentFiles.size) {
+    if (groups.size) {
       const { createTypeCheckCache, typeCheckVirtualFiles } =
         yield* Effect.promise(() => import("../compiler/check.js"));
       for (const [root, group] of groups) {
