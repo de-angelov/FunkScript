@@ -19,7 +19,9 @@ it("preserves TypeScript 7 diagnostic chains and maps missing matches", async ()
   const fixed = "tests/fixtures/diagnostic-catalog/missing-match-arm.fixed.fun";
   const files = { [file]: await readFile(file, "utf8") };
   const native = await checkTypeScript7(files);
-  const existing = await Effect.runPromise(typeCheckVirtualFiles(files));
+  const existing = await Effect.runPromise(
+    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  );
   const prior = existing.diagnostics.find(
     (diagnostic) => diagnostic.code === "NON_EXHAUSTIVE_MATCH",
   );
@@ -43,7 +45,9 @@ it("matches the existing checker's location for a missing record field", async (
     "tests/fixtures/diagnostic-catalog/missing-record-field.fixed.fun";
   const files = { [file]: await readFile(file, "utf8") };
   const native = await checkTypeScript7(files);
-  const existing = await Effect.runPromise(typeCheckVirtualFiles(files));
+  const existing = await Effect.runPromise(
+    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  );
   const prior = existing.diagnostics.find(
     (diagnostic) => diagnostic.code === 2741,
   );
@@ -66,7 +70,9 @@ it("maps native TypeScript diagnostics from a real multi-file FunkScript project
       'import { value } from "./values.fun"\nexport result: String = value',
   };
   const native = await checkTypeScript7(files);
-  const existing = await Effect.runPromise(typeCheckVirtualFiles(files));
+  const existing = await Effect.runPromise(
+    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  );
   expect(native).toHaveLength(1);
   expect(existing.diagnostics).toHaveLength(1);
   expect(native[0]).toMatchObject({

@@ -3,11 +3,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
-import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import {
-  typeCheckFiles7,
-  typeCheckVirtualFiles7,
-} from "../src/compiler/typescript7-result.js";
+  typeCheckFiles,
+  typeCheckSource,
+  typeCheckVirtualFiles,
+} from "../src/compiler/check.js";
+import { typeCheckVirtualFiles7 } from "../src/compiler/typescript7-result.js";
 
 it("adapts native checker results into the shared result contract", async () => {
   const file = "src/__ts7_result__/main.fun";
@@ -17,7 +18,9 @@ export user: User = { name: "Ada" }
 compute = () => 42
 export task = Effect.succeed(compute())`;
   const files = { [file]: source };
-  const old = await Effect.runPromise(typeCheckVirtualFiles(files));
+  const old = await Effect.runPromise(
+    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  );
   const native = await Effect.runPromise(typeCheckVirtualFiles7(files));
   expect(native.success).toBe(false);
   expect(native.errorCount).toBe(old.errorCount);
@@ -56,7 +59,9 @@ it("reports a clean native project without diagnostics", async () => {
 
 it("keeps parser diagnostic presentation consistent", async () => {
   const files = { "bad.fun": "export x = true && false" };
-  const old = await Effect.runPromise(typeCheckVirtualFiles(files));
+  const old = await Effect.runPromise(
+    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  );
   const native = await Effect.runPromise(typeCheckVirtualFiles7(files));
   expect(native.diagnostics[0]).toMatchObject({
     code: old.diagnostics[0].code,
@@ -74,7 +79,7 @@ it("checks relative file paths from the requested project root", async () => {
       'export value: Number = "wrong"',
     );
     const result = await Effect.runPromise(
-      typeCheckFiles7(["source.fun"], { cwd }),
+      typeCheckFiles(["source.fun"], { cwd }),
     );
     expect(result.success).toBe(false);
     expect(result.diagnostics[0]).toMatchObject({
@@ -82,8 +87,36 @@ it("checks relative file paths from the requested project root", async () => {
       code: 2322,
     });
     await expect(
-      Effect.runPromise(typeCheckFiles7(["missing.fun"], { cwd })),
+      Effect.runPromise(typeCheckFiles(["missing.fun"], { cwd })),
     ).rejects.toThrow("Failed to read file 'missing.fun'");
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+it("preserves the default for side-effect imports and honors the project setting", async () => {
+  const cwd = await mkdtemp(
+    path.join(tmpdir(), "funkscript-ts7-side-effects-"),
+  );
+  const source = 'ts { import "./styles.css"; }\nexport value = 42';
+  try {
+    const unchecked = await Effect.runPromise(
+      typeCheckSource(source, "source.fun", { cwd }),
+    );
+    expect(unchecked.success).toBe(true);
+
+    await writeFile(
+      path.join(cwd, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: { noUncheckedSideEffectImports: true },
+      }),
+    );
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "source.fun", { cwd }),
+    );
+    expect(checked.diagnostics).toEqual([
+      expect.objectContaining({ code: 2882, file: "source.fun" }),
+    ]);
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

@@ -30,7 +30,9 @@ it.each([
     },
   ],
 ])("preserves %s diagnostics from FunkScript rules", async (code, files) => {
-  const previous = await Effect.runPromise(typeCheckVirtualFiles(files));
+  const previous = await Effect.runPromise(
+    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  );
   const next = await checkTypeScript7(files);
   const expected = previous.diagnostics.filter((item) => item.code === code);
   const actual = next.filter((item) => item.code === code);
@@ -60,7 +62,7 @@ export run = () =>
   { field } = foreign
   => field`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   const expected = previous.diagnostics.find(
@@ -89,7 +91,7 @@ it("preserves nullable return diagnostics and skips explicit annotations", async
 export bad = () => maybe()
 export annotated = (): JSOptional<String> => maybe()`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   const expected = previous.diagnostics.filter(
@@ -122,7 +124,7 @@ export okEscaped = ts { ({ a: maybe() }) }
 export okAnnotated: NullableBox = { a: maybe() }
 export okAnnotatedArr: Array<JSOptional<String>> = [maybe()]`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   for (const code of ["UNHANDLED_NULLISH", "REDUNDANT_OPTION_WRAP"]) {
@@ -169,7 +171,7 @@ export run = () =>
 ])("preserves accidental-any %s diagnostics", async (code, source) => {
   const file = `src/__ts7_rules__/any.fun`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   const expected = previous.diagnostics.filter(
@@ -200,7 +202,7 @@ it("reports nested matches and unreachable arms at the same source locations", a
     | _ => 0
   => res`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   for (const code of ["NESTED_MATCH", "UNREACHABLE_MATCH_ARM"]) {
@@ -226,7 +228,7 @@ it("applies path-scoped no-ts policy to the native checker", async () => {
   const files = { [restricted]: source, [other]: source };
   const options = { noTsPaths: ["src/__ts7_rules__/domain"] };
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles(files, options),
+    typeCheckVirtualFiles(files, { ...options, compilerOptions: {} }),
   );
   const next = await checkTypeScript7(files, options);
   const expected = previous.diagnostics.find(
@@ -281,7 +283,7 @@ it("checks imports under a virtual project cwd that does not exist on disk", asy
     "value.fun": "export value: Number = 42",
   };
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { cwd }),
+    typeCheckVirtualFiles(files, { cwd, compilerOptions: {} }),
   );
   const next = await checkTypeScript7(files, { cwd });
   expect(previous.success).toBe(true);
@@ -300,7 +302,7 @@ export increment = (counter: Ref) => effect {
   => current
 }`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   const selected = (code: number | string | undefined) =>
@@ -347,7 +349,7 @@ export run = effect {
   async (code, source) => {
     const file = "src/__ts7_rules__/safety.fun";
     const previous = await Effect.runPromise(
-      typeCheckVirtualFiles({ [file]: source }),
+      typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
     );
     const next = await checkTypeScript7({ [file]: source });
     const expected = previous.diagnostics.filter((item) => item.code === code);
@@ -390,7 +392,7 @@ export task = effect {
 ])("preserves type-aware %s diagnostics", async (code, source) => {
   const file = `src/__ts7_rules__/${code.toLowerCase()}.fun`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   const expected = previous.diagnostics.find(

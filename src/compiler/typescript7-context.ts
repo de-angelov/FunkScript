@@ -73,6 +73,9 @@ export class TypeScript7Context {
         skipLibCheck: true,
         allowSyntheticDefaultImports: true,
         jsx: JsxEmit.Preserve,
+        // Preserve TypeScript 5 defaults unless the project overrides them.
+        types: ["*"],
+        noUncheckedSideEffectImports: false,
         ...(config?.options ?? {}),
         noEmit: true,
         allowImportingTsExtensions: true,

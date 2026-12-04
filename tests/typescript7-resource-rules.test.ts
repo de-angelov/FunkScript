@@ -20,7 +20,7 @@ export work = effect {
   ${body}
 }`;
   const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }),
+    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
   );
   const next = await checkTypeScript7({ [file]: source });
   const expected = previous.diagnostics.filter(
@@ -53,7 +53,9 @@ export work = effect {
   => { handle: resource }
 }`,
   };
-  const previous = await Effect.runPromise(typeCheckVirtualFiles(files));
+  const previous = await Effect.runPromise(
+    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  );
   const next = await checkTypeScript7(files);
   const expected = previous.diagnostics.filter(
     (item) => item.code === "PREMATURE_FINALIZER_CLOSE",

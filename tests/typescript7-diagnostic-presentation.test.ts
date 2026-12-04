@@ -32,7 +32,9 @@ it.each([
 ])("preserves actionable %s errors", async (code, source) => {
   const file = "src/__ts7_contracts__/contract.fun";
   const inputs = { [file]: source };
-  const previous = await Effect.runPromise(typeCheckVirtualFiles(inputs));
+  const previous = await Effect.runPromise(
+    typeCheckVirtualFiles(inputs, { compilerOptions: {} }),
+  );
   const native = await checkTypeScript7(inputs);
   const old = previous.diagnostics.find((item) => item.code === code);
   const next = native.find((item) => item.presentation.code === code);
@@ -60,7 +62,7 @@ it.each(["boolean-operator", "boolean-or", "boolean-not"])(
     const file = `tests/fixtures/diagnostic-catalog/${fixture}.fun`;
     const source = await readFile(file, "utf8");
     const previous = await Effect.runPromise(
-      typeCheckVirtualFiles({ [file]: source }),
+      typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
     );
     const next = await checkTypeScript7({ [file]: source });
     expect(next).toHaveLength(1);
@@ -96,7 +98,9 @@ it.each([
   const file = `tests/fixtures/diagnostic-catalog/${fixture}.fun`;
   const source = await readFile(file, "utf8");
   const inputs = { [file]: source };
-  const previous = await Effect.runPromise(typeCheckVirtualFiles(inputs));
+  const previous = await Effect.runPromise(
+    typeCheckVirtualFiles(inputs, { compilerOptions: {} }),
+  );
   const next = await checkTypeScript7(inputs);
   const expected = previous.diagnostics.find(
     (item) => item.diagnosticCode === code,

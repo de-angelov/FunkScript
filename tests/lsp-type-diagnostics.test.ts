@@ -115,17 +115,19 @@ export bad = connect(() => "bad")`;
         'import { getNum } from "./modA.js"\nexport result = getNum()',
     };
 
-    // Cold check
-    const coldStart = performance.now();
     const options = { cache, compilerOptions: { rootDir: process.cwd() } };
     const firstResult = await Effect.runPromise(
       typeCheckVirtualFiles(files, options),
     );
-    const coldDuration = performance.now() - coldStart;
 
     expect(firstResult.success, firstResult.formattedOutput).toBe(true);
     expect(cache.oldProgram).toBeDefined();
-    expect(cache.sourceFiles.size).toBeGreaterThan(0);
+    const sourceA = path.resolve("modA.fun.ts");
+    const sourceB = path.resolve("modB.fun.ts");
+    const cachedA = cache.sourceFiles.get(sourceA)?.sourceFile;
+    const cachedB = cache.sourceFiles.get(sourceB)?.sourceFile;
+    expect(cachedA).toBeDefined();
+    expect(cachedB).toBeDefined();
 
     // Warm edit on modB only
     const updatedFiles = {
@@ -133,14 +135,16 @@ export bad = connect(() => "bad")`;
       "modB.fun":
         'import { getNum } from "./modA.js"\nexport result = getNum() + 1',
     };
-    const warmStart = performance.now();
     const secondResult = await Effect.runPromise(
       typeCheckVirtualFiles(updatedFiles, options),
     );
-    const warmDuration = performance.now() - warmStart;
 
     expect(secondResult.success, secondResult.formattedOutput).toBe(true);
-    expect(warmDuration).toBeLessThan(coldDuration);
+    expect(cache.oldProgram?.getSourceFile(sourceA)).toBe(cachedA);
+    expect(cache.oldProgram?.getSourceFile(sourceB)).not.toBe(cachedB);
+    expect(cache.oldProgram?.getSourceFile(sourceB)?.text).toContain(
+      "getNum() + 1",
+    );
   });
 
   it("verifies TypeScriptCompilationContext loads ts-reset and types JSON.parse as unknown", () => {

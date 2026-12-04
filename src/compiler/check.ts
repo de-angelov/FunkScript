@@ -1,3 +1,4 @@
+import { typeCheckVirtualFiles7 } from "./typescript7-result.js";
 import { createAstSafetyRule } from "./ast-safety-rules.js";
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
@@ -206,7 +207,7 @@ function mapCategory(category: ts.DiagnosticCategory): DiagnosticCategory {
   }
 }
 
-export const typeCheckVirtualFiles = (
+const typeCheckVirtualFilesLegacy = (
   virtualInputFiles: Record<string, string>,
   options?: CheckOptions,
 ): Effect.Effect<TypeCheckResult, Error> =>
@@ -1785,6 +1786,18 @@ export const typeCheckVirtualFiles = (
     catch: (error: unknown) =>
       new Error(`Type-checking failed: ${toErrorMessage(error)}`),
   });
+
+export const typeCheckVirtualFiles = (
+  files: Record<string, string>,
+  options?: CheckOptions,
+): Effect.Effect<TypeCheckResult, Error> => {
+  const { cache, compilerOptions, ...nativeOptions } = options ?? {};
+  // Incremental callers depend on the legacy cache and its compiler options.
+  if (cache || compilerOptions) {
+    return typeCheckVirtualFilesLegacy(files, options);
+  }
+  return typeCheckVirtualFiles7(files, nativeOptions);
+};
 
 export const typeCheckSource = (
   source: string,

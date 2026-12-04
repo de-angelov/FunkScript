@@ -50,7 +50,7 @@ import {
 } from "./typescript-intrinsics.js";
 import { TypeScript7Context } from "./typescript7-context.js";
 
-/** Experimental output for comparing the native checker with the current backend. */
+/** Source-mapped diagnostic and its FunkScript presentation. */
 export interface TypeScript7Diagnostic {
   file: string;
   line: number;
