@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { resolve } from "node:path";
 import { Option } from "effect";
 import {
   compile,
@@ -8,9 +9,51 @@ import {
 } from "./helpers/index.js";
 import { format } from "../src/formatter/index.js";
 import { Effect } from "effect";
-import { typeCheckVirtualFiles } from "../src/compiler/check.js";
+import {
+  createTypeCheckCache,
+  typeCheckVirtualFiles,
+} from "../src/compiler/check.js";
+import { TypeScript7CheckSession } from "../src/compiler/typescript7-check-session.js";
 
 describe("optional and defaulted parameters", () => {
+  it("refreshes optional forwarding in a reused probe after an unsaved signature change", async () => {
+    const cwd = process.cwd();
+    const cache = createTypeCheckCache();
+    const session = new TypeScript7CheckSession(cwd, false);
+    const probe = vi.spyOn(session, "prepareOptionalArguments");
+    const file = "optional-session.fun";
+    const options = {
+      cwd,
+      cache,
+      typeScriptSession: session,
+      compilerOptions: { rootDir: cwd, types: [] },
+    };
+    try {
+      for (const parameterType of [
+        "JSOptional<String>",
+        "Option<String>",
+        "JSOptional<String>",
+      ]) {
+        const source = `export read = (_value: ${parameterType}) => 1\nexport forward = (value: Option<String>) => read(value)`;
+        const checked = await Effect.runPromise(
+          typeCheckVirtualFiles({ [file]: source }, options),
+        );
+        expect(checked.success, checked.formattedOutput).toBe(true);
+        const output = cache.compiledFiles.get(resolve(cwd, file))?.compiled
+          .typescript;
+        expect(output?.includes("Option.getOrUndefined(value)")).toBe(
+          parameterType.startsWith("JSOptional"),
+        );
+      }
+      expect(probe).toHaveBeenCalledTimes(3);
+      const [first, second, third] = probe.mock.results;
+      expect(second?.value).toBe(first?.value);
+      expect(third?.value).toBe(first?.value);
+    } finally {
+      session.close();
+    }
+  }, 60000);
+
   it("returns record literals from callbacks and match arms", async () => {
     const source =
       "export copy = (items: Array<{ value: Number }>) => items |> Array.map((item) => { ...item, extra: 1 })\nexport choose = (flag: Boolean) => match flag\n  | true => { value: 1 }\n  | false => { value: 2 }";

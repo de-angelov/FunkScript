@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as ts from "typescript71/ast";
-import { SymbolFlags, TypeFlags, type Type } from "typescript71/sync";
+import {
+  SymbolFlags,
+  TypeFlags,
+  type Symbol as TypeScriptSymbol,
+  type Type,
+} from "typescript71/sync";
 import type { Program, Span } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
@@ -9,7 +14,10 @@ import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
-import { withTypeScript7Probe } from "./typescript7-probe.js";
+import {
+  withTypeScript7Probe,
+  type TypeScriptProbeContext,
+} from "./typescript7-probe.js";
 import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
 
 /** Determine optional argument conversions from types, never from runtime shape. */
@@ -19,6 +27,7 @@ export function resolveOptionalArguments(
   options: EmitterOptions,
   filename: string,
   virtualSources?: ReadonlyMap<string, string>,
+  getProbeContext?: TypeScriptProbeContext,
 ): {
   arguments: ReadonlySet<number>;
   nullArguments: ReadonlySet<number>;
@@ -39,6 +48,19 @@ export function resolveOptionalArguments(
     }
   });
   if (!spans.size)
+    return {
+      arguments: new Set(),
+      nullArguments: new Set(),
+      properties: new Set(),
+      nullProperties: new Set(),
+    };
+  const marked = new Emitter(ast, undefined, {
+    ...options,
+    preserveFunImports: false,
+    markCallArguments: true,
+    allowAmbiguousPipeline: true,
+  }).emit();
+  if (!marked.includes("__funscriptCallArgument("))
     return {
       arguments: new Set(),
       nullArguments: new Set(),
@@ -111,19 +133,6 @@ export function resolveOptionalArguments(
       if (!(error instanceof FunScriptError)) throw error;
     }
   }
-  const marked = new Emitter(ast, undefined, {
-    ...options,
-    preserveFunImports: false,
-    markCallArguments: true,
-    allowAmbiguousPipeline: true,
-  }).emit();
-  if (!marked.includes("__funscriptCallArgument("))
-    return {
-      arguments: new Set(),
-      nullArguments: new Set(),
-      properties: new Set(),
-      nullProperties: new Set(),
-    };
   context.setAuxiliarySources(auxiliary);
   try {
     const checked = withTypeScript7Probe(
@@ -292,7 +301,7 @@ export function resolveOptionalArguments(
             }
           }
           if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-            const signature = checker.getResolvedSignature(node);
+            let parameters: readonly TypeScriptSymbol[] | undefined;
             node.arguments?.forEach((argument, index) => {
               if (
                 !ts.isCallExpression(argument) ||
@@ -301,7 +310,9 @@ export function resolveOptionalArguments(
                 !ts.isNumericLiteral(argument.arguments[0])
               )
                 return;
-              const parameter = signature?.getParameters()[index];
+              parameters ??=
+                checker.getResolvedSignature(node)?.getParameters() ?? [];
+              const parameter = parameters[index];
               if (!parameter) return;
               const isFunscriptOptional =
                 parameter.name.startsWith("$funscriptOptional");
@@ -338,6 +349,7 @@ export function resolveOptionalArguments(
         visit(sourceFile);
         return { arguments: result, nullArguments, properties, nullProperties };
       },
+      getProbeContext,
     );
     return (
       checked ?? {

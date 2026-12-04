@@ -1,11 +1,12 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
-import type { RawCompilerOptions } from "typescript71/sync";
-import type { SourceMap } from "../compiler.js";
+import type { RawCompilerOptions, TimingInfo } from "typescript71/sync";
+import type { CompilerPassTiming, SourceMap } from "../compiler.js";
 import type { Program } from "../ast/types.js";
 import { toErrorMessage } from "../errors.js";
 import { typeCheckVirtualFiles7 } from "./typescript7-result.js";
+import type { TypeScript7CheckSession } from "./typescript7-check-session.js";
 
 export { formatDiagnostics } from "./diagnostics.js";
 export { isEntryModule } from "./entry-rules.js";
@@ -72,6 +73,21 @@ export function createTypeCheckCache(): TypeCheckCache {
   };
 }
 
+export interface CheckSourceTiming extends CompilerPassTiming {
+  dependencyMs: number;
+  compileMs: number;
+  compiledFiles: number;
+  reusedCompilations: number;
+}
+
+export interface TypeScriptCheckTiming extends CheckSourceTiming {
+  preparationMs: number;
+  checkMs: number;
+  snapshotMs: number;
+  reusedSnapshot: boolean;
+  native: TimingInfo;
+}
+
 export interface CheckOptions {
   /** Reject raw TypeScript escapes in all checked FunkScript files. */
   noTs?: boolean;
@@ -94,6 +110,9 @@ export interface CheckOptions {
   cwd?: string;
   highlightCode?: boolean;
   cache?: TypeCheckCache;
+  typeScriptSession?: TypeScript7CheckSession;
+  /** Receives native diagnostic checker timings for an editor session. */
+  onTypeScriptTiming?: (timing: TypeScriptCheckTiming) => void;
 }
 
 export const typeCheckVirtualFiles = typeCheckVirtualFiles7;

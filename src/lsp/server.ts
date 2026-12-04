@@ -8,6 +8,7 @@ import type { Readable, Writable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { FunScriptError, toErrorMessage } from "../errors.js";
+import type { DiagnosticTiming } from "./diagnostics-worker.js";
 
 function isExpectedUriError(error: unknown): boolean {
   return error instanceof URIError || error instanceof TypeError;
@@ -172,7 +173,7 @@ export class FunScriptLspServer extends EventEmitter {
   };
   private readonly syntaxErrors = new Set<string>();
 
-  constructor() {
+  constructor(private readonly options: { profileDiagnostics?: boolean } = {}) {
     super();
   }
 
@@ -1272,6 +1273,7 @@ export class FunScriptLspServer extends EventEmitter {
           this.resolveWorkerUrl("diagnostics-worker.js"),
           {
             execArgv: [],
+            workerData: this.options.profileDiagnostics === true,
           },
         );
         worker.unref();
@@ -1282,6 +1284,7 @@ export class FunScriptLspServer extends EventEmitter {
             revision: number;
             complete?: boolean;
             diagnostics?: PublishDiagnosticsParams[];
+            timing?: DiagnosticTiming;
             pipelineInputs?: Array<{
               uri: string;
               version: number;
@@ -1310,6 +1313,12 @@ export class FunScriptLspServer extends EventEmitter {
                   version: result.version,
                   inputs: result.inputs,
                 });
+              if (response.timing)
+                this.emit(
+                  "diagnosticTiming",
+                  response.timing,
+                  response.diagnostics,
+                );
             }
             if (response.complete === false) return;
             this.diagnosticBusy = false;

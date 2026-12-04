@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
@@ -9,6 +9,100 @@ import {
   createTypeCheckCache,
   typeCheckVirtualFiles,
 } from "../src/compiler/check.js";
+import { TypeScript7CheckSession } from "../src/compiler/typescript7-check-session.js";
+
+it("updates the editor snapshot and rebuilds when a declaration changes, appears, or disappears", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "funkscript-ts7-editor-"));
+  const session = new TypeScript7CheckSession(cwd, true);
+  const cache = createTypeCheckCache();
+  const declaration = path.join(cwd, "dep.d.ts");
+  let reused: boolean | undefined;
+  const check = (value: number) =>
+    Effect.runPromise(
+      typeCheckSource(
+        `import { accept } from "./dep.js"\nexport result = accept(${value})`,
+        "source.fun",
+        {
+          cwd,
+          cache,
+          typeScriptSession: session,
+          onTypeScriptTiming: (timing) => {
+            reused = timing.reusedSnapshot;
+          },
+        },
+      ),
+    );
+  try {
+    expect((await check(1)).diagnostics.map(({ code }) => code)).toContain(
+      2307,
+    );
+    expect(reused).toBe(false);
+    await writeFile(
+      declaration,
+      "export function accept(value: number): number;",
+    );
+    expect((await check(1)).success).toBe(true);
+    expect(reused).toBe(false);
+    expect((await check(2)).success).toBe(true);
+    expect(reused).toBe(true);
+
+    const { atime, mtime } = await stat(declaration);
+    await writeFile(
+      declaration,
+      "export function accept(value: string): string;",
+    );
+    await utimes(declaration, atime, mtime);
+    expect((await check(2)).diagnostics.map(({ code }) => code)).toContain(
+      2345,
+    );
+    expect(reused).toBe(false);
+    await rm(declaration);
+    expect((await check(2)).diagnostics.map(({ code }) => code)).toContain(
+      2307,
+    );
+    expect(reused).toBe(false);
+  } finally {
+    session.close();
+    await rm(cwd, { recursive: true, force: true });
+  }
+}, 60000);
+
+it("reloads extended TypeScript configuration before updating an editor snapshot", async () => {
+  const cwd = await mkdtemp(
+    path.join(tmpdir(), "funkscript-ts7-editor-config-"),
+  );
+  const session = new TypeScript7CheckSession(cwd, false);
+  const cache = createTypeCheckCache();
+  const source = 'ts { import "./styles.css"; }\nexport value = 42';
+  const config = path.join(cwd, "base.json");
+  const check = () =>
+    Effect.runPromise(
+      typeCheckSource(source, "source.fun", {
+        cwd,
+        cache,
+        typeScriptSession: session,
+      }),
+    );
+  try {
+    await writeFile(
+      path.join(cwd, "tsconfig.json"),
+      '{"extends": "./base.json"}',
+    );
+    await writeFile(
+      config,
+      '{"compilerOptions": {"noUncheckedSideEffectImports": false}}',
+    );
+    expect((await check()).success).toBe(true);
+    await writeFile(
+      config,
+      '{"compilerOptions": {"noUncheckedSideEffectImports": true}}',
+    );
+    expect((await check()).diagnostics.map(({ code }) => code)).toContain(2882);
+  } finally {
+    session.close();
+    await rm(cwd, { recursive: true, force: true });
+  }
+}, 60000);
 
 it("adapts native checker results into the shared result contract", async () => {
   const file = "src/__ts7_result__/main.fun";

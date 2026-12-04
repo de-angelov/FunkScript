@@ -3,7 +3,11 @@ import * as Effect from "effect/Effect";
 import * as path from "node:path";
 import { compileString } from "../compiler.js";
 import type { Program } from "../ast/types.js";
-import type { CheckOptions, TypeCheckDiagnostic } from "./check.js";
+import type {
+  CheckOptions,
+  CheckSourceTiming,
+  TypeCheckDiagnostic,
+} from "./check.js";
 import { compileFailureDiagnostic } from "./compile-diagnostic.js";
 import { incrementalDependencyKeys } from "./incremental-dependencies.js";
 import { isEffectOnlyFile, isPathPolicyEnabled } from "./project-config.js";
@@ -16,11 +20,12 @@ interface CheckSource {
   ast: Program;
 }
 
-/** Lower the complete FunkScript snapshot for either TypeScript backend. */
+/** Lower the FunkScript snapshot before native TypeScript checking. */
 export async function prepareCheckSources(
   inputs: Readonly<Record<string, string>>,
   cwd: string,
   options?: CheckOptions,
+  timing?: CheckSourceTiming,
 ) {
   const virtualSources = new Map(
     Object.entries(inputs).map(([file, source]) => [
@@ -31,10 +36,13 @@ export async function prepareCheckSources(
   const cache = options?.cache?.compiledFiles;
   const previous = cache ? new Map(cache) : undefined;
   const next: NonNullable<typeof cache> = new Map();
+  const dependencyStart = timing ? performance.now() : 0;
   const dependencies = cache && incrementalDependencyKeys(virtualSources, cwd);
+  if (timing) timing.dependencyMs = performance.now() - dependencyStart;
+  const session = options?.typeScriptSession;
   const sources = new Map<string, CheckSource>();
   const diagnostics: TypeCheckDiagnostic[] = [];
-  for (const [file, source] of Object.entries(inputs)) {
+  const plans = Object.entries(inputs).map(([file, source]) => {
     const sourcePath = path.resolve(cwd, file);
     const policy = {
       noTs:
@@ -75,19 +83,47 @@ export async function prepareCheckSources(
       existing.compiled.ast
         ? existing
         : undefined;
+    return { file, source, sourcePath, policy, dependencyKey, hit };
+  });
+  // Keep the probe warm for one compilation miss without repeatedly replacing
+  // its marked root during a multi-file rebuild.
+  const optionalArgumentContext =
+    session && plans.filter((plan) => !plan.hit).length === 1
+      ? session.prepareOptionalArguments.bind(session)
+      : undefined;
+  for (const {
+    file,
+    source,
+    sourcePath,
+    policy,
+    dependencyKey,
+    hit,
+  } of plans) {
+    if (timing) {
+      if (hit) timing.reusedCompilations++;
+      else timing.compiledFiles++;
+    }
     try {
-      const compiled =
-        hit?.compiled ??
-        (await Effect.runPromise(
-          compileString(source, file, {
-            ...policy,
-            sourcemap: true,
-            preserveFunImports: true,
-            sourcePath,
-            virtualSources,
-            policyRoot: cwd,
-          }),
-        ));
+      let compiled = hit?.compiled;
+      if (!compiled) {
+        const compileStart = timing ? performance.now() : 0;
+        try {
+          compiled = await Effect.runPromise(
+            compileString(source, file, {
+              ...policy,
+              sourcemap: true,
+              preserveFunImports: true,
+              sourcePath,
+              virtualSources,
+              policyRoot: cwd,
+              passTiming: timing,
+              optionalArgumentContext,
+            }),
+          );
+        } finally {
+          if (timing) timing.compileMs += performance.now() - compileStart;
+        }
+      }
       if (!compiled.map || !compiled.ast)
         throw new Error(`Missing compiler output for ${file}`);
       if (dependencyKey)

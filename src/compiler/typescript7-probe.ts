@@ -18,8 +18,15 @@ export interface TypeScriptProbeSources {
   getAuxiliarySources(): ReadonlyMap<string, string>;
 }
 
+export type TypeScriptProbeContext = (
+  files: ReadonlyMap<string, string>,
+) => TypeScript7Context;
+
 /** Keep a native project alive while one compiler pass refines its input. */
-export function createTypeScript7Probe(sources: TypeScriptProbeSources) {
+export function createTypeScript7Probe(
+  sources: TypeScriptProbeSources,
+  getContext?: TypeScriptProbeContext,
+) {
   const filename = path.resolve(sources.getNormalizedFilename());
   const files = new Map([
     ...sources.getAuxiliarySources(),
@@ -46,15 +53,17 @@ export function createTypeScript7Probe(sources: TypeScriptProbeSources) {
       } else {
         files.delete(jsxFile);
       }
-      native ??= new TypeScript7Context({
-        api: (api ??= new API()),
-        useProjectConfig: false,
-        compilerOptions: { strict: true, strictNullChecks: true },
-      });
-      const program = native.update(files);
+      const context =
+        getContext?.(files) ??
+        (native ??= new TypeScript7Context({
+          api: (api ??= new API()),
+          useProjectConfig: false,
+          compilerOptions: { strict: true, strictNullChecks: true },
+        }));
+      const program = context.update(files);
       const sourceFile = program.getSourceFile(filename);
       return sourceFile
-        ? { sourceFile, checker: native.getChecker(), program }
+        ? { sourceFile, checker: context.getChecker(), program }
         : undefined;
     },
     close() {
@@ -68,8 +77,9 @@ export function withTypeScript7Probe<T>(
   sources: TypeScriptProbeSources,
   generated: string,
   inspect: (sourceFile: SourceFile, checker: Checker, program: Program) => T,
+  getContext?: TypeScriptProbeContext,
 ): T | undefined {
-  const probe = createTypeScript7Probe(sources);
+  const probe = createTypeScript7Probe(sources, getContext);
   try {
     const checked = probe.check(generated);
     return checked

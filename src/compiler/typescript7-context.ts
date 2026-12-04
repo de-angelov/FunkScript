@@ -36,6 +36,7 @@ export class TypeScript7Context {
       compilerOptions?: RawCompilerOptions;
       useProjectConfig?: boolean;
       api?: API;
+      fileExists?: (file: string) => boolean;
     } = {},
   ) {
     this.cwd = path.resolve(settings.cwd ?? process.cwd());
@@ -47,11 +48,12 @@ export class TypeScript7Context {
     }
     this.ownsApi = !settings.api;
     this.api = settings.api ?? new API({ cwd: hostCwd });
+    const fileExists = settings.fileExists ?? sourceFileExists;
     let directory = this.cwd;
     let configPath: string | undefined;
     for (;;) {
       const candidate = path.join(directory, "tsconfig.json");
-      if (sourceFileExists(candidate)) {
+      if (fileExists(candidate)) {
         configPath = candidate;
         break;
       }
@@ -136,7 +138,7 @@ export class TypeScript7Context {
                 ? this.files.has(
                     file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
                   )
-                : sourceFileExists(file),
+                : fileExists(file),
             { directories: true },
           );
           return source
@@ -179,9 +181,11 @@ export class TypeScript7Context {
         const removedPaths = [...previousFiles.keys()].filter(
           (file) => !this.files.has(file),
         );
+        const roots = [...this.files.keys()];
+        const previousRoots = [...previousFiles.keys()];
         const rootsChanged =
-          removedPaths.length > 0 ||
-          [...this.files.keys()].some((file) => !previousFiles.has(file));
+          roots.length !== previousRoots.length ||
+          roots.some((file, index) => file !== previousRoots[index]);
         const next = previous.update({
           fileSystem: createFileSystemLayer([...this.files], { removedPaths }),
           ...(rootsChanged
@@ -189,7 +193,7 @@ export class TypeScript7Context {
                 reconfigurePrograms: [
                   {
                     id: this.programId,
-                    rootFiles: [...this.files.keys()],
+                    rootFiles: roots,
                     compilerOptions: this.options,
                     options: { moduleResolver: this.resolver },
                   },

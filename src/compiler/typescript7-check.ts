@@ -42,8 +42,7 @@ import {
 } from "./typescript-intrinsics.js";
 import { TypeScript7Context } from "./typescript7-context.js";
 
-// Cached checks share one native process. Each check opens a fresh project
-// so disk declarations and module-resolution changes are visible.
+// Non-editor cached checks share a process and open fresh projects.
 let incrementalCheckApi: API | undefined;
 
 /** Source-mapped diagnostic and its FunkScript presentation. */
@@ -138,8 +137,27 @@ export async function checkTypeScript7(
   options?: CheckOptions,
 ): Promise<TypeScript7Diagnostic[]> {
   const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
+  const session = options?.typeScriptSession;
+  const reportTiming = session ? options?.onTypeScriptTiming : undefined;
+  const sourceTiming = reportTiming
+    ? {
+        dependencyMs: 0,
+        compileMs: 0,
+        compiledFiles: 0,
+        reusedCompilations: 0,
+        schemaFactsMs: 0,
+        pipelineInferenceMs: 0,
+        optionalArgumentsMs: 0,
+      }
+    : undefined;
+  const preparationStart = sourceTiming ? performance.now() : 0;
   const projectConfig = loadProjectConfig(cwd);
-  const prepared = await prepareCheckSources(inputs, cwd, options);
+  const prepared = await prepareCheckSources(
+    inputs,
+    cwd,
+    options,
+    sourceTiming,
+  );
   const virtualSources = prepared.virtualSources;
   const earlyDiagnostics = prepared.diagnostics.map(
     (diagnostic): TypeScript7Diagnostic => {
@@ -173,7 +191,10 @@ export async function checkTypeScript7(
   const files = new Map(
     [...sources].map(([file, source]) => [file, source.tsCode]),
   );
-  if (sources.size === 0) return earlyDiagnostics;
+  if (sources.size === 0) {
+    session?.close();
+    return earlyDiagnostics;
+  }
 
   files.set(
     path.join(cwd, "__funscript_ts_reset__.d.ts"),
@@ -194,13 +215,21 @@ export async function checkTypeScript7(
       JSX_INTRINSICS_DECLARATION,
     );
   }
-  const context = new TypeScript7Context({
-    cwd,
-    compilerOptions: options?.compilerOptions,
-    api: options?.cache ? (incrementalCheckApi ??= new API()) : undefined,
-  });
+  const checkStart = sourceTiming ? performance.now() : 0;
+  const project = session?.prepare(files, options?.compilerOptions);
+  const context =
+    project?.context ??
+    new TypeScript7Context({
+      cwd,
+      compilerOptions: options?.compilerOptions,
+      api: options?.cache ? (incrementalCheckApi ??= new API()) : undefined,
+    });
+  let snapshotMs = 0;
+  let completed = false;
   try {
+    const snapshotStart = reportTiming ? performance.now() : 0;
     const program = context.update(files);
+    if (reportTiming) snapshotMs = performance.now() - snapshotStart;
     const checker = context.getChecker();
     const astDiagnostics: TypeScript7Diagnostic[] = [];
     const reportAstDiagnostic = (
@@ -428,7 +457,7 @@ export async function checkTypeScript7(
     const emitDeclarations =
       options?.compilerOptions?.declaration ||
       options?.compilerOptions?.composite;
-    return [
+    const diagnostics = [
       ...earlyDiagnostics,
       ...[
         ...program.getSyntacticDiagnostics(generatedPaths),
@@ -521,7 +550,19 @@ export async function checkTypeScript7(
       }),
       ...astDiagnostics,
     ];
+    completed = true;
+    return diagnostics;
   } finally {
-    context.close();
+    if (!session) context.close();
+    else if (!completed) session.close();
+    if (completed && reportTiming && sourceTiming && project)
+      reportTiming({
+        ...sourceTiming,
+        preparationMs: checkStart - preparationStart,
+        checkMs: performance.now() - checkStart,
+        snapshotMs,
+        reusedSnapshot: project.reusedSnapshot,
+        native: project.api.getTimingInfo(),
+      });
   }
 }

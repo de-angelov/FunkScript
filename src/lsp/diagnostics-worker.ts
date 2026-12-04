@@ -2,22 +2,39 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import { fileURLToPath } from "node:url";
-import { parentPort } from "node:worker_threads";
+import { parentPort, workerData } from "node:worker_threads";
 import {
   type Diagnostic,
   type PublishDiagnosticsParams,
   type TextDocumentItem,
 } from "vscode-languageserver/node";
-import type { TypeCheckCache, TypeCheckResult } from "../compiler/check.js";
+import type {
+  TypeCheckCache,
+  TypeCheckResult,
+  TypeScriptCheckTiming,
+} from "../compiler/check.js";
 import { isExpectedUriError } from "../errors.js";
 import { loadProjectConfigForFile } from "../compiler/project-config.js";
 import { validateFunScript } from "./validation.js";
 import { toLspDiagnostic } from "./diagnostic-presentation.js";
+import { TypeScript7CheckSession } from "../compiler/typescript7-check-session.js";
 
 type Request = { revision: number; documents: TextDocumentItem[] };
-const caches = new Map<string, TypeCheckCache>();
+export type DiagnosticTiming = {
+  workerMs: number;
+  validationMs: number;
+  checks: TypeScriptCheckTiming[];
+};
+const projects = new Map<
+  string,
+  { cache: TypeCheckCache; session: TypeScript7CheckSession }
+>();
+const profile = workerData === true;
 
 parentPort?.on("message", (request: Request) => {
+  const start = profile ? performance.now() : 0;
+  const checks: DiagnosticTiming["checks"] = [];
+  let validationMs = 0;
   const program = Effect.gen(function* () {
     const groups = new Map<
       string,
@@ -29,7 +46,9 @@ parentPort?.on("message", (request: Request) => {
     const filenames = new Map<string, string>();
     const semantic = new Map<string, Diagnostic[]>();
     for (const doc of request.documents) {
+      const validationStart = profile ? performance.now() : 0;
       const direct = validateFunScript(doc.text, doc.uri, doc.version);
+      if (profile) validationMs += performance.now() - validationStart;
       semantic.set(doc.uri, direct);
       if (direct.length)
         parentPort?.postMessage({
@@ -55,10 +74,10 @@ parentPort?.on("message", (request: Request) => {
         if (!isExpectedUriError(error)) return yield* Effect.fail(error);
       }
     }
-    for (const [root, cache] of caches) {
+    for (const [root, { session }] of projects) {
       if (!groups.has(root)) {
-        cache.clear();
-        caches.delete(root);
+        projects.delete(root);
+        session.close();
       }
     }
     const checkedDiagnostics = new Map<
@@ -69,15 +88,22 @@ parentPort?.on("message", (request: Request) => {
       const { createTypeCheckCache, typeCheckVirtualFiles } =
         yield* Effect.promise(() => import("../compiler/check.js"));
       for (const [root, group] of groups) {
-        let cache = caches.get(root);
-        if (!cache) {
-          cache = createTypeCheckCache();
-          caches.set(root, cache);
+        let project = projects.get(root);
+        if (!project) {
+          project = {
+            cache: createTypeCheckCache(),
+            session: new TypeScript7CheckSession(root, profile),
+          };
+          projects.set(root, project);
         }
         const policy = group.config;
         const checked = yield* typeCheckVirtualFiles(group.files, {
           cwd: root,
-          cache,
+          cache: project.cache,
+          typeScriptSession: project.session,
+          onTypeScriptTiming: profile
+            ? (sample) => checks.push(sample)
+            : undefined,
           noTs: policy.noTs === true,
           noGlobalThis: policy.noGlobalThis === true,
           barePipelines: policy.barePipelines === true,
@@ -125,7 +151,9 @@ parentPort?.on("message", (request: Request) => {
       const filename = filenames.get(doc.uri);
       if (!filename) return [];
       const root = loadProjectConfigForFile(filename).root;
-      const compiled = caches.get(root)?.compiledFiles.get(filename)?.compiled;
+      const compiled = projects
+        .get(root)
+        ?.cache.compiledFiles.get(filename)?.compiled;
       const inputs = compiled?.pipelineStageInputCompanions;
       return inputs
         ? [
@@ -148,6 +176,9 @@ parentPort?.on("message", (request: Request) => {
           revision: request.revision,
           diagnostics,
           pipelineInputs,
+          timing: profile
+            ? { workerMs: performance.now() - start, validationMs, checks }
+            : undefined,
         });
       },
       onFailure: (cause) => {
