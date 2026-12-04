@@ -60,7 +60,7 @@ function comparisonError(
   );
 }
 
-/** Handle only direct comparisons of explicitly typed primitive parameters. */
+/** Handle direct comparisons of numeric literals and explicitly typed primitive parameters. */
 function checkDirectParameters(generated: string, source: string): boolean {
   fastParser ??= new API();
   const retained = fastParser.createSourceFile(
@@ -91,12 +91,11 @@ function checkDirectParameters(generated: string, source: string): boolean {
         if (
           !ts.isNumericLiteral(offset) ||
           !ts.isStringLiteral(operator) ||
-          !ts.isIdentifier(value) ||
           !ts.isBinaryExpression(binary) ||
           (binary.left !== node && binary.right !== node)
         ) {
           unresolved = true;
-        } else {
+        } else if (ts.isIdentifier(value)) {
           let body: ts.Node = binary;
           while (body.parent && ts.isParenthesizedExpression(body.parent))
             body = body.parent;
@@ -132,6 +131,8 @@ function checkDirectParameters(generated: string, source: string): boolean {
               );
             }
           }
+        } else if (!ts.isNumericLiteral(value)) {
+          unresolved = true;
         }
       }
       node.forEachChild(visit);

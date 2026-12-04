@@ -8,6 +8,7 @@ import {
   createTypeCheckCache,
 } from "../src/compiler/check.js";
 import { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
+import { withTypeScript7Probe } from "../src/compiler/typescript7-probe.js";
 
 describe("LSP TypeScript diagnostics", () => {
   it("maps generic constraint errors to FunkScript and clears them after an edit", async () => {
@@ -146,44 +147,45 @@ export bad = connect(() => "bad")`;
     );
   });
 
-  it("verifies TypeScriptCompilationContext loads ts-reset and types JSON.parse as unknown", () => {
+  it("loads ts-reset in compiler probes and types JSON.parse as unknown", () => {
     const context = new TypeScriptCompilationContext("test-reset.fun");
-    const result = context.check(
-      'export const parsed = JSON.parse("[]"); export const bad = parsed.foo;',
+    const source =
+      'export const parsed = JSON.parse("[]"); export const bad = parsed.foo;';
+    const type = withTypeScript7Probe(
+      context,
+      source,
+      (file, checker, program) => {
+        expect(
+          program.getSourceFile(path.resolve("__funscript_ts_reset__.d.ts")),
+        ).toBeDefined();
+        const parsed = checker.getTypeAtPosition(
+          file.fileName,
+          source.indexOf("parsed"),
+        );
+        return parsed && checker.typeToString(parsed);
+      },
     );
-    expect(result).toBeDefined();
-    const sourceFiles = result!.program
-      .getSourceFiles()
-      .map((sf) => sf.fileName);
-    expect(
-      sourceFiles.some((name) => name.includes("__funscript_ts_reset__.d.ts")),
-    ).toBe(true);
-    const stmt = result!.sourceFile.statements[0] as any;
-    const type = result!.checker.getTypeAtLocation(
-      stmt.declarationList.declarations[0].name,
-    );
-    expect(result!.checker.typeToString(type)).toBe("unknown");
+    expect(type).toBe("unknown");
   });
 
-  it("verifies TypeScriptCompilationContext loads JSX intrinsics when compiling/checking .funx files", () => {
+  it("loads JSX intrinsics in compiler probes for .funx files", () => {
     const context = new TypeScriptCompilationContext("test-widget.funx");
-    const result = context.check(
+    const diagnostics = withTypeScript7Probe(
+      context,
       'export const View = () => <div className="container"><span>Hello</span></div>;',
+      (file, _checker, program) => {
+        expect(
+          program.getSourceFile(
+            path.resolve("__funscript_jsx_intrinsics__.d.ts"),
+          ),
+        ).toBeDefined();
+        expect(
+          program.getSourceFile(path.resolve("__funscript_ts_reset__.d.ts")),
+        ).toBeDefined();
+        return program.getSemanticDiagnostics(file.fileName);
+      },
     );
-    expect(result).toBeDefined();
-    const sourceFiles = result!.program
-      .getSourceFiles()
-      .map((sf) => sf.fileName);
-    expect(
-      sourceFiles.some((name) =>
-        name.includes("__funscript_jsx_intrinsics__.d.ts"),
-      ),
-    ).toBe(true);
-    expect(
-      sourceFiles.some((name) => name.includes("__funscript_ts_reset__.d.ts")),
-    ).toBe(true);
-    const diags = result!.program.getSemanticDiagnostics(result!.sourceFile);
-    expect(diags).toHaveLength(0);
+    expect(diagnostics).toEqual([]);
   });
 
   it("verifies JSON.parse returns unknown rather than any in LSP diagnostics", async () => {

@@ -1,252 +1,47 @@
-import * as fs from "node:fs";
 import path from "node:path";
-import ts from "typescript";
-import { isFileNotFoundError } from "../errors.js";
 import { funSourceToTypeScriptFile } from "./modules/source-files.js";
 
-// Declaration files are immutable for the lifetime of a process in the common
-// case. Share parsed ASTs between compilation contexts, while checking file
-// metadata so edits to node_modules are still picked up.
-const declarationFiles = new Map<
-  string,
-  { stamp: string; sourceFile: ts.SourceFile }
->();
-
-import {
-  JSX_INTRINSICS_DECLARATION,
-  TS_RESET_DECLARATION,
-  TYPE_FEST_DECLARATION,
-} from "./typescript-intrinsics.js";
-export {
-  JSX_INTRINSICS_DECLARATION,
-  TS_RESET_DECLARATION,
-  TYPE_FEST_DECLARATION,
-} from "./typescript-intrinsics.js";
-
-/** Reuses the host, library files and previous program throughout one compilation. */
+/** Tracks the current generated source and auxiliary inputs for compiler probes. */
 export class TypeScriptCompilationContext {
-  private readonly options: ts.CompilerOptions = {
-    strict: true,
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    skipLibCheck: true,
-    jsx: ts.JsxEmit.Preserve,
-  };
-  private virtualFile: string;
-  private normalized: string;
-  private readonly resetFile: string;
-  private readonly normalizedReset: string;
-  private readonly typeFestFile: string;
-  private readonly normalizedTypeFest: string;
-  private readonly jsxFile: string;
-  private readonly normalizedJsx: string;
-  private isJsx = false;
-  private readonly host: ts.CompilerHost;
-  private source = "";
+  private filename = "";
+  private source: string | undefined;
   private auxiliarySources = new Map<string, string>();
-  private program?: ts.Program;
 
   constructor(filename: string) {
-    this.virtualFile = "";
-    this.normalized = "";
     this.setFilename(filename);
-    const cwd = process.cwd();
-    this.resetFile = path.resolve(cwd, "__funscript_ts_reset__.d.ts");
-    this.normalizedReset = ts.sys.resolvePath(this.resetFile);
-    this.typeFestFile = path.resolve(cwd, "__funscript_type_fest__.d.ts");
-    this.normalizedTypeFest = ts.sys.resolvePath(this.typeFestFile);
-    this.jsxFile = path.resolve(cwd, "__funscript_jsx_intrinsics__.d.ts");
-    this.normalizedJsx = ts.sys.resolvePath(this.jsxFile);
-
-    const resolveVirtualContent = (name: string): string | undefined => {
-      const norm = ts.sys.resolvePath(name);
-      if (norm === this.normalized || name === this.virtualFile)
-        return this.source;
-      if (this.auxiliarySources.has(norm))
-        return this.auxiliarySources.get(norm);
-      if (
-        norm === this.normalizedReset ||
-        name === this.resetFile ||
-        path.basename(name) === "__funscript_ts_reset__.d.ts"
-      )
-        return TS_RESET_DECLARATION;
-      if (
-        norm === this.normalizedTypeFest ||
-        name === this.typeFestFile ||
-        path.basename(name) === "__funscript_type_fest__.d.ts"
-      )
-        return TYPE_FEST_DECLARATION;
-      if (
-        norm === this.normalizedJsx ||
-        name === this.jsxFile ||
-        path.basename(name) === "__funscript_jsx_intrinsics__.d.ts"
-      )
-        return JSX_INTRINSICS_DECLARATION;
-      return undefined;
-    };
-
-    const getFileStamp = (name: string): string => {
-      // ctime also changes when a file is replaced or edited and its mtime
-      // is restored; mtime and size alone can reuse stale files.
-      try {
-        const stat = fs.statSync(name, { bigint: true });
-        return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
-      } catch (error) {
-        if (!isFileNotFoundError(error)) throw error;
-        return "missing";
-      }
-    };
-
-    const host = ts.createCompilerHost(this.options, true);
-    const getSourceFile = host.getSourceFile.bind(host);
-    const sourceFiles = new Map<
-      string,
-      { stamp: string; sourceFile: ts.SourceFile }
-    >();
-    const readFile = host.readFile.bind(host);
-    const fileExists = host.fileExists.bind(host);
-    host.getSourceFile = (
-      name,
-      version,
-      onError,
-      shouldCreateNewSourceFile,
-    ) => {
-      const norm = ts.sys.resolvePath(name);
-      if (norm === this.normalized || name === this.virtualFile)
-        return ts.createSourceFile(name, this.source, version, true);
-      const auxiliary = this.auxiliarySources.get(norm);
-      if (auxiliary !== undefined)
-        return ts.createSourceFile(name, auxiliary, version, true);
-      const content = resolveVirtualContent(name);
-      if (content !== undefined) {
-        const cached = sourceFiles.get(norm);
-        if (cached && !shouldCreateNewSourceFile) return cached.sourceFile;
-        const sf = ts.createSourceFile(name, content, version, true);
-        sourceFiles.set(norm, { stamp: "virtual", sourceFile: sf });
-        return sf;
-      }
-      if (/\.d\.(?:ts|mts|cts)$/.test(name)) {
-        const stamp = getFileStamp(name);
-        const cached = declarationFiles.get(norm);
-        if (cached?.stamp === stamp && !shouldCreateNewSourceFile)
-          return cached.sourceFile;
-        const sf = getSourceFile(
-          name,
-          version,
-          onError,
-          shouldCreateNewSourceFile,
-        );
-        if (sf) declarationFiles.set(norm, { stamp, sourceFile: sf });
-        return sf;
-      }
-      const stamp = getFileStamp(name);
-      const cached = sourceFiles.get(norm);
-      if (cached?.stamp === stamp && !shouldCreateNewSourceFile)
-        return cached.sourceFile;
-      const file = getSourceFile(
-        name,
-        version,
-        onError,
-        shouldCreateNewSourceFile,
-      );
-      if (file) sourceFiles.set(norm, { stamp, sourceFile: file });
-      return file;
-    };
-    host.readFile = (name) => {
-      const content = resolveVirtualContent(name);
-      return content !== undefined ? content : readFile(name);
-    };
-    host.fileExists = (name) =>
-      resolveVirtualContent(name) !== undefined || fileExists(name);
-    this.host = host;
   }
 
-  setFilename(filename: string, reuseProgram = false): void {
-    const nextFile =
+  setFilename(filename: string): void {
+    const generated =
       funSourceToTypeScriptFile(filename) ??
       (filename.endsWith(".ts") || filename.endsWith(".tsx")
         ? filename
         : `${filename}.ts`);
-    if (this.virtualFile && this.virtualFile !== nextFile && !reuseProgram)
-      this.program = undefined;
-    // Directory tooling can opt into using the old Program as an incremental
-    // base when only its virtual source root changes.
-    this.virtualFile = nextFile;
-    this.normalized = ts.sys.resolvePath(this.virtualFile);
-    this.isJsx =
-      this.virtualFile.endsWith(".tsx") || filename.endsWith(".funx");
+    const next = path.resolve(generated);
+    this.source = undefined;
+    this.filename = next;
   }
 
   setAuxiliarySources(sources: ReadonlyMap<string, string>): void {
     this.auxiliarySources = new Map(
-      [...sources].map(([file, source]) => [ts.sys.resolvePath(file), source]),
+      [...sources].map(([file, source]) => [path.resolve(file), source]),
     );
-    this.program = undefined;
+    this.source = undefined;
   }
 
   getAuxiliarySources(): ReadonlyMap<string, string> {
     return this.auxiliarySources;
   }
 
-  check(source: string):
-    | {
-        sourceFile: ts.SourceFile;
-        checker: ts.TypeChecker;
-        program: ts.Program;
-      }
-    | undefined {
+  setCurrentSource(source: string): void {
     this.source = source;
-    const rootNames: string[] = [
-      this.virtualFile,
-      this.resetFile,
-      this.typeFestFile,
-    ];
-    if (this.isJsx) {
-      const hasJsxIntrinsicTypes =
-        /namespace\s+JSX[\s\S]*?IntrinsicElements/.test(this.source);
-      if (!hasJsxIntrinsicTypes) {
-        rootNames.push(this.jsxFile);
-      }
-    }
-    this.program = ts.createProgram({
-      rootNames,
-      options: this.options,
-      host: this.host,
-      oldProgram: this.program,
-    });
-    const sourceFile =
-      this.program.getSourceFile(this.normalized) ??
-      this.program.getSourceFile(this.virtualFile);
-    return sourceFile
-      ? {
-          sourceFile,
-          checker: this.program.getTypeChecker(),
-          program: this.program,
-        }
-      : undefined;
   }
 
-  getProgram(): ts.Program | undefined {
-    return this.program;
-  }
-
-  getCurrentSource(): string {
+  getCurrentSource(): string | undefined {
     return this.source;
   }
 
-  hasCurrentSourceFile(): boolean {
-    return Boolean(
-      this.program?.getSourceFile(this.normalized) ??
-      this.program?.getSourceFile(this.virtualFile),
-    );
-  }
-
-  getTypeChecker(): ts.TypeChecker | undefined {
-    return this.program?.getTypeChecker();
-  }
-
   getNormalizedFilename(): string {
-    return this.normalized || this.virtualFile;
+    return this.filename;
   }
 }

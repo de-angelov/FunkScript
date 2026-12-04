@@ -5,7 +5,7 @@ import { validateNumericComparisons } from "../src/compiler/numeric-comparisons.
 import { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
 import { TypeScript7Context } from "../src/compiler/typescript7-context.js";
 import * as path from "node:path";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 function validate(source: string): void {
@@ -92,6 +92,20 @@ describe("numeric comparison fast path", () => {
       ).toThrow(
         "< is only available for numbers; this operand has type string.",
       );
+      expect(update).not.toHaveBeenCalled();
+    } finally {
+      update.mockRestore();
+    }
+  });
+
+  it("checks a numeric parameter against a literal in a pipeline callback without a full program", () => {
+    const source = readFileSync(
+      new URL("./fixtures/benchmarks/pipeline.fun", import.meta.url),
+      "utf8",
+    );
+    const update = vi.spyOn(TypeScript7Context.prototype, "update");
+    try {
+      expect(() => validate(source)).not.toThrow();
       expect(update).not.toHaveBeenCalled();
     } finally {
       update.mockRestore();

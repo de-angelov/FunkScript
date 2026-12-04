@@ -27,10 +27,8 @@ import { FunScriptError, toErrorMessage } from "./errors.js";
 import { Lexer, type LexerError } from "./lexer/lexer.js";
 import { Parser, type ParseError } from "./parser/parser.js";
 
-export {
-  TYPE_FEST_DECLARATION,
-  TypeScriptCompilationContext,
-} from "./compiler/typescript-context.js";
+export { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
+export { TYPE_FEST_DECLARATION } from "./compiler/typescript-intrinsics.js";
 
 export interface CompileOptions {
   sourcemap?: boolean;

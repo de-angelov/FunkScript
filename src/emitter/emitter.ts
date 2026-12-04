@@ -1344,11 +1344,12 @@ export class Emitter {
     // TypeScript TypeChecker check (for unannotated identifiers, ts escape blocks, external imports)
     if (this.options.context) {
       const context = this.options.context;
-      if (context.hasCurrentSourceFile() && expr.kind === "Identifier") {
+      const source = context.getCurrentSource();
+      if (source !== undefined && expr.kind === "Identifier") {
         if (!this.nativeCategories.has(expr.name)) {
           const categories = withTypeScript7Probe(
             context,
-            context.getCurrentSource(),
+            source,
             (sourceFile, checker) => {
               let found: ts.Node | undefined;
               const visit = (node: ts.Node): void => {

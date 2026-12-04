@@ -102,7 +102,6 @@ export function convertPipelineStyle(
   if (!hasCandidate) return { text: source, changed: 0, skipped: 0 };
   const context =
     compilationContext ?? new TypeScriptCompilationContext(filename);
-  context.setFilename(filename, true);
   const compiled = Effect.runSync(
     compileString(source, filename, {
       context,

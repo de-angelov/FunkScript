@@ -3,12 +3,12 @@ import { expect, it } from "vitest";
 import { withTypeScript7Probe } from "../src/compiler/typescript7-probe.js";
 import { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
 
-it("does not reuse type information after switching the current source file", () => {
+it("clears the generated source when starting a new file", () => {
   const context = new TypeScriptCompilationContext("first.fun");
-  expect(context.check("export const first = 1;")).toBeDefined();
-  expect(context.hasCurrentSourceFile()).toBe(true);
-  context.setFilename("second.fun", true);
-  expect(context.hasCurrentSourceFile()).toBe(false);
+  context.setCurrentSource("export const first = 1;");
+  expect(context.getCurrentSource()).toBe("export const first = 1;");
+  context.setFilename("second.fun");
+  expect(context.getCurrentSource()).toBeUndefined();
 });
 
 it("keeps shared native-process probes isolated, including after a failure", () => {

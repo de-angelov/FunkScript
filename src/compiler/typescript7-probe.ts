@@ -18,16 +18,12 @@ export interface TypeScriptProbeSources {
   getAuxiliarySources(): ReadonlyMap<string, string>;
 }
 
-/** Analyze generated code under the compiler's strict, project-independent settings. */
-export function withTypeScript7Probe<T>(
-  sources: TypeScriptProbeSources,
-  generated: string,
-  inspect: (sourceFile: SourceFile, checker: Checker, program: Program) => T,
-): T | undefined {
+/** Keep a native project alive while one compiler pass refines its input. */
+export function createTypeScript7Probe(sources: TypeScriptProbeSources) {
   const filename = path.resolve(sources.getNormalizedFilename());
   const files = new Map([
     ...sources.getAuxiliarySources(),
-    [filename, generated] as const,
+    [filename, ""],
     [
       path.resolve("__funscript_ts_reset__.d.ts"),
       TS_RESET_DECLARATION,
@@ -37,27 +33,49 @@ export function withTypeScript7Probe<T>(
       TYPE_FEST_DECLARATION,
     ] as const,
   ]);
-  if (
-    filename.endsWith(".tsx") &&
-    !/namespace\s+JSX[\s\S]*?IntrinsicElements/.test(generated)
-  ) {
-    files.set(
-      path.resolve("__funscript_jsx_intrinsics__.d.ts"),
-      JSX_INTRINSICS_DECLARATION,
-    );
-  }
-  const native = new TypeScript7Context({
-    api: (api ??= new API()),
-    useProjectConfig: false,
-    compilerOptions: { strict: true, strictNullChecks: true },
-  });
+  const jsxFile = path.resolve("__funscript_jsx_intrinsics__.d.ts");
+  let native: TypeScript7Context | undefined;
+  return {
+    check(generated: string) {
+      files.set(filename, generated);
+      if (
+        filename.endsWith(".tsx") &&
+        !/namespace\s+JSX[\s\S]*?IntrinsicElements/.test(generated)
+      ) {
+        files.set(jsxFile, JSX_INTRINSICS_DECLARATION);
+      } else {
+        files.delete(jsxFile);
+      }
+      native ??= new TypeScript7Context({
+        api: (api ??= new API()),
+        useProjectConfig: false,
+        compilerOptions: { strict: true, strictNullChecks: true },
+      });
+      const program = native.update(files);
+      const sourceFile = program.getSourceFile(filename);
+      return sourceFile
+        ? { sourceFile, checker: native.getChecker(), program }
+        : undefined;
+    },
+    close() {
+      native?.close();
+    },
+  };
+}
+
+/** Analyze generated code under the compiler's strict, project-independent settings. */
+export function withTypeScript7Probe<T>(
+  sources: TypeScriptProbeSources,
+  generated: string,
+  inspect: (sourceFile: SourceFile, checker: Checker, program: Program) => T,
+): T | undefined {
+  const probe = createTypeScript7Probe(sources);
   try {
-    const program = native.update(files);
-    const sourceFile = program.getSourceFile(filename);
-    return sourceFile
-      ? inspect(sourceFile, native.getChecker(), program)
+    const checked = probe.check(generated);
+    return checked
+      ? inspect(checked.sourceFile, checked.checker, checked.program)
       : undefined;
   } finally {
-    native.close();
+    probe.close();
   }
 }
