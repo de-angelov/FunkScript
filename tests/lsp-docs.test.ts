@@ -49,7 +49,7 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
       const doc = getHoverDocumentation("service")!;
       expect(doc).toContain("Context.Service");
       expect(doc).toContain("UserRepo");
-      expect(doc).toContain("Layer.succeed");
+      expect(doc).toContain("UserRepoLive = UserRepo {");
     });
 
     it("verifies 'record' documentation details", () => {
