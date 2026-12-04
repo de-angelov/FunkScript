@@ -39,6 +39,14 @@ export class TypeScript7Context {
       fileExists?: (file: string) => boolean;
     } = {},
   ) {
+    if (
+      (typeof Bun !== "undefined" ||
+        Boolean((process.versions as { bun?: string }).bun)) &&
+      !process.env.FUNSCRIPT_BUN_PRELOADED
+    )
+      throw new Error(
+        "TypeScript 7's native API requires the FunScript Bun preload. Run with `bun --preload funkscript/bun/preload ...` or use the FunScript CLI.",
+      );
     this.cwd = path.resolve(settings.cwd ?? process.cwd());
     let hostCwd = this.cwd;
     while (!existsSync(hostCwd)) {

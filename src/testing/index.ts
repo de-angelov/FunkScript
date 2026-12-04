@@ -1,3 +1,4 @@
+import "../bun-compat.js";
 let bunTest: Record<string, unknown> | undefined;
 if (typeof process !== "undefined" && Boolean(process.versions?.bun)) {
   try {

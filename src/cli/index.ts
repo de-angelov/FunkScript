@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 
+import "../bun-compat.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   loadProjectConfig,
   type FunScriptProjectConfig,
@@ -36,6 +40,23 @@ import { runCommand } from "./run.js";
 import { testCommand } from "./test.js";
 import { runTsc } from "./tsc.js";
 import { checkCliFiles } from "./typecheck.js";
+
+const bunRuntime =
+  typeof Bun !== "undefined" ||
+  Boolean((process.versions as { bun?: string }).bun);
+if (bunRuntime && !process.env.FUNSCRIPT_BUN_PRELOADED) {
+  const script = fileURLToPath(import.meta.url);
+  const preload = path.resolve(path.dirname(script), "../bun-preload.js");
+  const result = spawnSync(
+    process.execPath,
+    ["--preload", preload, script, ...process.argv.slice(2)],
+    {
+      stdio: "inherit",
+      env: { ...process.env, FUNSCRIPT_BUN_PRELOADED: "1" },
+    },
+  );
+  process.exit(result.status ?? 1);
+}
 
 let projectPolicy: FunScriptProjectConfig = {};
 

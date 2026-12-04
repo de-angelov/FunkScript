@@ -1,3 +1,4 @@
+import "../bun-compat.js";
 import * as Effect from "effect/Effect";
 import type { BuildOptions, Plugin, PluginBuild } from "esbuild";
 import * as fs from "node:fs/promises";
