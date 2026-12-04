@@ -62,9 +62,10 @@ export function createTypeScript7Probe(
             strict: true,
             strictNullChecks: true,
             // Probes only need explicitly imported types and the injected
-            // intrinsics; scanning every global @types package per probe is
-            // pure overhead.
+            // intrinsics; scanning every global @types package or the DOM lib
+            // per probe is pure overhead.
             types: [],
+            lib: ["ES2022"],
           },
         }));
       const program = context.update(files);

@@ -102,6 +102,7 @@ export class TypeScript7CheckSession {
       strict: true,
       strictNullChecks: true,
       types: [],
+      lib: ["ES2022"],
     }).context;
   }
 
