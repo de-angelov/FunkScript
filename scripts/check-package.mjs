@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 // Install the actual tarball in an isolated consumer and exercise its public surface.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,10 +20,14 @@ const run = (command, args, cwd = temp) =>
 try {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const packed = JSON.parse(
-    execFileSync(npm, ["pack", "--json", "--pack-destination", temp], {
-      cwd: root,
-      encoding: "utf8",
-    }),
+    execFileSync(
+      npm,
+      ["pack", "--ignore-scripts", "--json", "--pack-destination", temp],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    ),
   )[0];
   const paths = packed.files.map((file) => file.path);
   for (const prefix of ["tests/", "slopboss/", ".github/", "scripts/"]) {
@@ -38,6 +48,19 @@ try {
     join(temp, packed.filename),
     "vite@^5.4.21",
   ]);
+  const legacyCompiler = join(
+    temp,
+    "node_modules",
+    "typescript",
+    "package.json",
+  );
+  if (existsSync(legacyCompiler)) {
+    const { version } = JSON.parse(readFileSync(legacyCompiler, "utf8"));
+    if (version.startsWith("5."))
+      throw new Error(
+        `The consumer unexpectedly installed TypeScript ${version}`,
+      );
+  }
   const imports = Object.keys(manifest.exports).map((key) =>
     key === "." ? manifest.name : manifest.name + key.slice(1),
   );
@@ -72,7 +95,7 @@ export result = effect {
     "interop.ts",
   ]);
   run(process.execPath, [
-    join(temp, "node_modules", "typescript", "bin", "tsc"),
+    join(temp, "node_modules", "typescript71", "bin", "tsc"),
     "--module",
     "NodeNext",
     "--moduleResolution",

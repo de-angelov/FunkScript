@@ -150,11 +150,6 @@ export class FunScriptLspServer extends EventEmitter {
 
   private advanceDocumentRevision(): void {
     this.documentRevision++;
-    try {
-      this.renameWorker?.postMessage({ method: "cancel-parity" });
-    } catch {
-      // A stopped worker has no parity work left to cancel.
-    }
   }
   private documentRevision = 0;
   private readonly pendingRenames = new Map<
@@ -815,11 +810,6 @@ export class FunScriptLspServer extends EventEmitter {
   /** Synchronize an immutable editor snapshot inside the dedicated rename worker. */
   public setRenameWorkerDocuments(docs: TextDocumentItem[]): void {
     this.documents = new Map(docs.map((doc) => [doc.uri, doc]));
-  }
-
-  /** Consume the optional TS7 shadow-check plan without changing the rename result. */
-  public takeNativeRenamePlan() {
-    return this.interopRenameSession.takeNativePlan();
   }
 
   private onInteropDocument(params: InteropDocumentNotification): void {

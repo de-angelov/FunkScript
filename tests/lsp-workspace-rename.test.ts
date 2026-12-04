@@ -102,6 +102,11 @@ describe("workspace rename", () => {
       "app.ts",
       'import { value as local } from "./lib.js";\nconsole.log(local);\nconst message = "value";\n',
     );
+    write(
+      "direct.ts",
+      'import { value } from "./lib.fun";\nconst object = { value };\n',
+    );
+    write("types.ts", 'type Imported = import("./lib.fun").value;\n');
     const edits = server.onRenameHandler(request)?.changes;
     expect(edits?.[uri("app.ts")]).toEqual([
       {
@@ -111,6 +116,12 @@ describe("workspace rename", () => {
         },
         newText: "amount",
       },
+    ]);
+    expect(
+      edits?.[uri("direct.ts")]?.map(({ newText }) => newText).sort(),
+    ).toEqual(["amount", "value: amount"]);
+    expect(edits?.[uri("types.ts")]?.map(({ newText }) => newText)).toEqual([
+      "amount",
     ]);
     expect(server.onPrepareRenameHandler(request)).not.toBeNull();
     server.dispose();
@@ -226,12 +237,12 @@ describe("workspace rename", () => {
     server.dispose();
   });
 
-  it("renames TypeScript namespace property accesses", () => {
+  it("renames namespace properties while preserving destructured bindings", () => {
     const { server, uri, write } = project();
     write("lib.fun", "export value = 1\n");
     write(
       "app.ts",
-      'import * as lib from "./lib.js";\nconsole.log(lib.value, lib["value"]);\n',
+      'import * as lib from "./lib.js";\nconsole.log(lib.value, lib["value"]);\nlet { value } = lib;\n({ value } = lib);\nconsole.log(value);\n',
     );
     server.onDidOpenHandler({
       textDocument: {
@@ -246,7 +257,16 @@ describe("workspace rename", () => {
       position: { line: 0, character: 8 },
       newName: "amount",
     });
-    expect(result?.changes?.[uri("app.ts")]).toHaveLength(2);
+    const edits = result?.changes?.[uri("app.ts")];
+    expect(edits).toHaveLength(4);
+    expect(
+      edits?.map(({ range, newText }) => [range.start.line, newText]).sort(),
+    ).toEqual([
+      [1, "amount"],
+      [1, "amount"],
+      [2, "amount: value"],
+      [3, "amount: value"],
+    ]);
     server.dispose();
   });
 
@@ -503,6 +523,18 @@ describe("workspace rename", () => {
     expect(
       server.onRenameHandler(request)?.changes?.[uri("app.ts")],
     ).toBeDefined();
+    server.onDidOpenHandler({
+      textDocument: {
+        uri: uri("lib.ts"),
+        languageId: "typescript",
+        version: 1,
+        text: "export const value = 2;\n",
+      },
+    });
+    const withUnsavedShadow = server.onRenameHandler(request)?.changes;
+    expect(withUnsavedShadow?.[uri("lib.fun")]).toBeDefined();
+    expect(withUnsavedShadow?.[uri("app.ts")]).toBeUndefined();
+    server.onDidCloseHandler({ textDocument: { uri: uri("lib.ts") } });
     write("lib.ts", "export const value = 2;\n");
     expect(
       server.onRenameHandler(request)?.changes?.[uri("app.ts")],
