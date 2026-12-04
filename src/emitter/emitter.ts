@@ -1576,6 +1576,14 @@ export class Emitter {
         return this.emitUnaryExpression(expr);
       case "CallExpression":
         return this.emitCallExpression(expr);
+      case "ServiceLayerExpression": {
+        this.addEffectImport("Layer as $funscriptServiceLayer");
+        const method =
+          expr.implementation.kind === "RecordExpression"
+            ? "succeed"
+            : "effect";
+        return `$funscriptServiceLayer.${method}(${this.emitExpression(expr.service)}, ${this.emitExpression(expr.implementation)})`;
+      }
       case "MemberExpression": {
         const prop = expr.property.name;
         if (

@@ -684,6 +684,10 @@ class EscapeAuditVisitor {
           this.visitExpression(arg, declaration);
         }
         return;
+      case "ServiceLayerExpression":
+        this.visitExpression(expr.service, declaration);
+        this.visitExpression(expr.implementation, declaration);
+        return;
       case "MemberExpression":
         this.visitExpression(expr.object, declaration);
         return;

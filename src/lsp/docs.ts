@@ -32,8 +32,8 @@ export const DOC_MAP: Record<string, DocDef> = {
     "keyword",
     "service ServiceName\n  methodName: (param: Type) => Effect<Success, Error>",
     "Declares a dependency-injected service interface.",
-    "Defines a service contract that compiles to an Effect `Context.Service` tag.\n\nCalls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Implementations are supplied at runtime via `Layer.succeed` or `Layer.effect`.",
-    'export service UserRepo\n  find: (id: String) => Effect<User, NotFound>\n  save: (user: User) => Effect<Void>\n\nexport UserRepoLive =\n  Layer.succeed(UserRepo, {\n    find: (id) => Effect.succeed({ id, name: "Ada" }),\n    save: (user) => Effect.void,\n  })',
+    "Defines a service contract that compiles to an Effect `Context.Service` tag.\n\nCalls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Use `Service { ... }` for a ready implementation or `Service { effect { ... } }` for construction that needs to run an Effect in the layer's scope.",
+    'export service UserRepo\n  find: (id: String) => Effect<User, NotFound>\n  save: (user: User) => Effect<Void>\n\nexport UserRepoLive = UserRepo {\n  find: (id) => Effect.succeed({ id, name: "Ada" })\n  save: (user) => Effect.void\n}',
     ["Layer", "Context", "effect", "Effect", "js"],
   ],
   record: [

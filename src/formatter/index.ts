@@ -1103,6 +1103,23 @@ export class Formatter {
         return this.formatUnaryExpression(expr, indent);
       case "CallExpression":
         return this.formatCallExpression(expr, indent);
+      case "ServiceLayerExpression": {
+        const service = this.formatExpression(expr.service, indent);
+        if (expr.implementation.kind === "RecordExpression") {
+          return `${service} ${this.formatRecordExpression(expr.implementation, indent)}`;
+        }
+        const inner = indent + this.indentSize;
+        const lines = this.formatCommentedList(
+          [expr.implementation],
+          this.spaces(inner),
+          (implementation) =>
+            this.formatEffectBlock(
+              { ...implementation, unscoped: false },
+              inner,
+            ),
+        );
+        return `${service} {\n${lines.join("\n")}\n${this.spaces(indent)}}`;
+      }
       case "MemberExpression":
         return `${this.formatExpression(expr.object, indent)}.${expr.property.name}`;
       case "IndexExpression":

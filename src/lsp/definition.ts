@@ -497,6 +497,12 @@ export class DefinitionFinder {
         break;
       }
 
+      case "ServiceLayerExpression": {
+        this.visitExpression(expr.service, scope);
+        this.visitExpression(expr.implementation, scope);
+        break;
+      }
+
       case "MemberExpression": {
         this.visitExpression(expr.object, scope);
         if (this.isCursorIn(expr.property)) {

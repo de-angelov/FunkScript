@@ -38,6 +38,7 @@ import {
   type SchemaBody,
   type SchemaDeclaration,
   type ServiceDeclaration,
+  type ServiceLayerExpression,
   type Span,
   type StringLiteral,
   type StringPart,
@@ -584,6 +585,14 @@ export class Parser {
           span: { start: expr.span.start, end: prop.span.end },
         };
       } else if (
+        (expr.kind === "Identifier" ||
+          expr.kind === "UpperIdentifier" ||
+          expr.kind === "MemberExpression") &&
+        this.check(TokenType.LBRACE) &&
+        this.peek().span.start.line === expr.span.end.line
+      ) {
+        expr = this.parseServiceLayer(expr);
+      } else if (
         this.check(TokenType.LBRACKET) &&
         this.peek().span.start.line === expr.span.end.line
       ) {
@@ -912,6 +921,50 @@ export class Parser {
       `Unexpected token '${this.peek().value}' (${this.peek().type})`,
       this.peek().span,
     );
+  }
+
+  private parseServiceLayer(
+    service: ServiceLayerExpression["service"],
+  ): ServiceLayerExpression {
+    const brace = this.current;
+    this.advance();
+    this.skipNewlines();
+    const indented = this.match(TokenType.INDENT);
+    if (
+      this.check(TokenType.EFFECT) &&
+      (this.peekAhead(1).type === TokenType.LBRACE ||
+        this.peekAhead(1).type === TokenType.LPAREN)
+    ) {
+      this.advance();
+      const implementation = this.parseEffectBlock();
+      // Layer.effect owns the scope in which this implementation is built.
+      implementation.unscoped = true;
+      this.skipNewlines();
+      if (indented)
+        this.consume(
+          TokenType.DEDENT,
+          "Expected unindent after service layer effect",
+        );
+      this.skipNewlines();
+      const end = this.consume(
+        TokenType.RBRACE,
+        "Expected '}' after service layer effect",
+      ).span.end;
+      return {
+        kind: "ServiceLayerExpression",
+        service,
+        implementation,
+        span: { start: service.span.start, end },
+      };
+    }
+    this.current = brace;
+    const implementation = this.parseRecordLiteral();
+    return {
+      kind: "ServiceLayerExpression",
+      service,
+      implementation,
+      span: { start: service.span.start, end: implementation.span.end },
+    };
   }
 
   private parseRecordLiteral(): RecordExpression {

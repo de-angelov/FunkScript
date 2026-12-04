@@ -265,6 +265,11 @@ export class PipelineResolver {
           this.hasPlaceholder(expr.callee) ||
           expr.args.some((a) => this.hasPlaceholder(a))
         );
+      case "ServiceLayerExpression":
+        return (
+          expr.implementation.kind === "RecordExpression" &&
+          this.hasPlaceholder(expr.implementation)
+        );
       case "MemberExpression":
         return this.hasPlaceholder(expr.object);
       case "IndexExpression":

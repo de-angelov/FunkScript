@@ -208,6 +208,7 @@ export type Expression =
   | BinaryExpression
   | UnaryExpression
   | CallExpression
+  | ServiceLayerExpression
   | MemberExpression
   | IndexExpression
   | RecordExpression
@@ -280,6 +281,12 @@ export interface CallExpression extends NodeBase {
   kind: "CallExpression";
   callee: Expression;
   args: Expression[];
+}
+
+export interface ServiceLayerExpression extends NodeBase {
+  kind: "ServiceLayerExpression";
+  service: Identifier | UpperIdentifier | MemberExpression;
+  implementation: RecordExpression | EffectBlockExpression;
 }
 
 export interface MemberExpression extends NodeBase {

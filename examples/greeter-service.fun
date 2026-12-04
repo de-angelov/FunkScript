@@ -1,14 +1,13 @@
 // FunkScript — services, layers, and dependency injection.
 
-import { Console, Effect, Layer } from "effect"
+import { Console, Effect } from "effect"
 
 export service Greeter
   greet: (name: String) => Effect<String>
 
-export GreeterLive =
-  Layer.succeed(Greeter, {
-    greet: (name) => Effect.succeed("Hello, {name}!")
-  })
+export GreeterLive = Greeter {
+  greet: (name) => Effect.succeed("Hello, {name}!")
+}
 
 export main =
   effect {

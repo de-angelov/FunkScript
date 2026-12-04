@@ -48,7 +48,7 @@ The design rule is simple:
 | Compile-time type alias      | `schema Lookup = (id: String) => Effect<User, NotFound>`                                         |
 | Error                        | `error NotFound(id: String)`                                                                     |
 | Service                      | `service Greeter` newline `greet: (name: String) => Effect<String>`                              |
-| Layer (pure / effectful)     | `Layer.succeed(Greeter, { ... })` or `Layer.effect(Greeter, effect { ... })`                     |
+| Layer (pure / effectful)     | `Greeter { ... }` or `Greeter { effect { ... } }`                                               |
 | Effect block                 | `effect { user <- UserRepo.find(id); => user }` (braces required)                                |
 | Effect bind                  | `name <- effect`                                                                                 |
 | Discard effect               | `_ <- effect`                                                                                    |
@@ -2537,25 +2537,25 @@ Rules:
 ## 10. Services and layers
 
 ```funscript
-import { Console, Effect, Layer } from "effect"
+import { Config, Console, Effect } from "effect"
 
 export service Greeter
   greet: (name: String) => Effect<String>
 
 // Pure layer (no dependencies):
-export GreeterLive =
-  Layer.succeed(Greeter, {
-    greet: (name) => Effect.succeed("Hello, {name}!")
-  })
+export GreeterLive = Greeter {
+  greet: (name) => Effect.succeed("Hello, {name}!")
+}
 
 // Effectful layer (uses an `effect` block with `<-` to acquire dependencies):
-export ConfigurableGreeterLive =
-  Layer.effect(Greeter, effect {
-    prefix <- PrefixConfig
+export ConfigurableGreeterLive = Greeter {
+  effect {
+    prefix <- Config.String("GREETING_PREFIX")
     => {
       greet: (name) => Effect.succeed("{prefix}, {name}!")
     }
-  })
+  }
+}
 
 export main =
   effect {
@@ -2567,14 +2567,14 @@ export main =
 ```
 
 ```ts
-import { Console, Context, Effect, Layer } from "effect";
+import { Config, Console, Context, Effect, Layer } from "effect";
 
-export class Greeter extends Context.Tag("app/Greeter")<
+export class Greeter extends Context.Service<
   Greeter,
   {
     readonly greet: (name: string) => Effect.Effect<string>;
   }
->() {}
+>()("app/Greeter") {}
 
 export const GreeterLive = Layer.succeed(Greeter, {
   greet: (name) => Effect.succeed(`Hello, ${name}!`),
@@ -2583,7 +2583,7 @@ export const GreeterLive = Layer.succeed(Greeter, {
 export const ConfigurableGreeterLive = Layer.effect(
   Greeter,
   Effect.gen(function* () {
-    const prefix = yield* PrefixConfig;
+    const prefix = yield* Config.String("GREETING_PREFIX");
     return {
       greet: (name) => Effect.succeed(`${prefix}, ${name}!`),
     };
@@ -2599,17 +2599,19 @@ export const main = Effect.gen(function* () {
 
 Rules:
 
-- `service Name` uses the service name as the tag.
+- `service Name` uses `app/Name` as the tag.
 - `service Name "custom/tag"` sets an explicit tag.
 - Member function types use `=>` (which compiles to TypeScript `=>`).
 - Service names are UpperCamel.
 - Duplicate service tags across a project are a `funkscript check` error.
 - Services are the only dependency-injection mechanism. There are no globals,
   module-level singletons, or service locators.
-- Layers use Effect's standard `Layer` module directly — `Layer.succeed(Service, { ... })`
-  for pure layers, `Layer.effect(Service, effect ...)` for layers with `<-` dependencies,
-  and `Layer.scoped(Service, effect ...)` for layers that manage resource lifecycles —
-  requiring no extra keyword.
+- `Service { ... }` lowers to `Layer.succeed(Service, implementation)` and gives method parameters
+  their types from the service declaration.
+- `Service { effect { ... } }` lowers to `Layer.effect(Service, build)`. The effect's final `=>`
+  supplies the implementation record. Resources acquired in this block are released when the
+  layer's scope closes. The same forms work with imported service keys.
+- Both forms return ordinary Effect layers for `provide`, `Layer.merge`, and other layer combinators.
 - Direct service calls (`message <- Greeter.greet("Ada")`) automatically desugar to resolving the
   service tag from context (`(yield* Greeter).greet("Ada")`), tracking `Greeter` in the `R` channel.
 - `yield* Greeter` (written `greeter <- Greeter`) accesses the full service instance when an explicit
@@ -3259,7 +3261,7 @@ These are the choices that came out of checking the surface for ambiguity:
 | `\|> f(a, _)` pipeline argument placeholder                                   | Lets uncurried multi-argument functions participate in pipelines without throwaway lambdas, while banning nested `_` (`_.x`, `f(g(_))`) to prevent scope ambiguity.                                                                                      |
 | Type-directed pipeline resolution                                             | Bare functions in pipelines (`\|> filter(...) \|> sort`) auto-resolve against the left-hand type's companion module (`Array`, `Option`, `Effect`) via `tsc`, eliminating visual repetition while emitting standard `pipe(xs, Array.filter, Array.sort)`. |
 | `\|> match` and `\| A \| B =>` or-patterns                                    | Eliminates dummy scrutinee names at the end of pipelines and maps multi-pattern arms directly to `ts-pattern`'s `.with(p1, p2, handler)`.                                                                                                                |
-| No dedicated `layer` keyword                                                  | Because `effect` is already an expression, `Layer.succeed(Svc, { ... })`, `Layer.effect(Svc, effect ...)`, and `Layer.scoped(Svc, effect ...)` are already concise and keep lifecycle semantics (`effect` vs `scoped`) explicit.                         |
+| No dedicated `layer` keyword                                                  | `Svc { ... }` and `Svc { effect { ... } }` use ordinary Effect layers for service construction.                                                                                             |
 | No `>>` point-free composition operator                                       | Point-free `flow(f, g)` degrades TypeScript generic type inference; `(x) => x \|> f \|> g` is explicit and preserves contextual inference.                                                                                                               |
 | No `return` keyword                                                           | Function and effect blocks return with `=> value`; expression-bodied functions and match arms produce their expression.                                                                                                                                  |
 | No `undefined` expression literal                                             | Alongside `null`, `undefined` is banned in expressions; use `Option` (`Option.none()`, `Option.fromNullable`, `Option.getOrUndefined`) or `Effect.void`.                                                                                                 |

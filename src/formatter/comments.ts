@@ -305,6 +305,8 @@ export class CommentAttachments {
       }
       case "RecordExpression":
         return node.entries;
+      case "ServiceLayerExpression":
+        return [node.implementation];
       case "PipelineExpression": {
         const steps: ASTNode[] = [];
         let curr: Expression = node;

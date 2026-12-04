@@ -237,6 +237,12 @@ export function checkCapturedMutInEffect(
         break;
       }
 
+      case "ServiceLayerExpression": {
+        visit(node.service, scope);
+        visit(node.implementation, scope);
+        break;
+      }
+
       case "MemberExpression": {
         visit(node.object, scope);
         // Do not visit node.property - it is a member property name
