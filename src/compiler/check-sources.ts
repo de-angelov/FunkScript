@@ -85,10 +85,11 @@ export async function prepareCheckSources(
         : undefined;
     return { file, source, sourcePath, policy, dependencyKey, hit };
   });
-  // Keep the probe warm for one compilation miss without repeatedly replacing
-  // its marked root during a multi-file rebuild.
+  // Share the probe across compilation misses. Probes use a stable synthetic
+  // root, so files with the same imports reuse the native project while only
+  // the root contents change.
   const optionalArgumentContext =
-    session && plans.filter((plan) => !plan.hit).length === 1
+    session && plans.some((plan) => !plan.hit)
       ? session.prepareOptionalArguments.bind(session)
       : undefined;
   for (const {

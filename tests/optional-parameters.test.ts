@@ -54,6 +54,50 @@ describe("optional and defaulted parameters", () => {
     }
   }, 60000);
 
+  it("reuses one probe across consumers when a shared signature changes", async () => {
+    const cwd = process.cwd();
+    const cache = createTypeCheckCache();
+    const session = new TypeScript7CheckSession(cwd, false);
+    const probe = vi.spyOn(session, "prepareOptionalArguments");
+    const shared = "optional-shared-multi.fun";
+    const consumers = ["optional-consumer-a.fun", "optional-consumer-b.fun"];
+    const options = {
+      cwd,
+      cache,
+      typeScriptSession: session,
+      compilerOptions: { rootDir: cwd, types: [] },
+    };
+    try {
+      for (const parameterType of ["JSOptional<String>", "Option<String>"]) {
+        const files: Record<string, string> = {
+          [shared]: `export read = (_value: ${parameterType}) => 1`,
+        };
+        for (const consumer of consumers) {
+          files[consumer] =
+            'import { read } from "./optional-shared-multi.js"\n' +
+            "export forward = (value: Option<String>) => read(value)";
+        }
+        const checked = await Effect.runPromise(
+          typeCheckVirtualFiles(files, options),
+        );
+        expect(checked.success, checked.formattedOutput).toBe(true);
+        for (const consumer of consumers) {
+          const output = cache.compiledFiles.get(resolve(cwd, consumer))
+            ?.compiled.typescript;
+          expect(output?.includes("Option.getOrUndefined(value)")).toBe(
+            parameterType.startsWith("JSOptional"),
+          );
+        }
+      }
+      // Both consumers compile in each pass and share one native probe project.
+      expect(probe).toHaveBeenCalledTimes(4);
+      const contexts = probe.mock.results.map((result) => result.value);
+      expect(new Set(contexts).size).toBe(1);
+    } finally {
+      session.close();
+    }
+  }, 60000);
+
   it("returns record literals from callbacks and match arms", async () => {
     const source =
       "export copy = (items: Array<{ value: Number }>) => items |> Array.map((item) => { ...item, extra: 1 })\nexport choose = (flag: Boolean) => match flag\n  | true => { value: 1 }\n  | false => { value: 2 }";

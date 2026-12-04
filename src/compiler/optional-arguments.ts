@@ -109,9 +109,11 @@ export function resolveOptionalArguments(
       }
     }
   }
-  for (const [file, source] of known) {
+  for (const file of visited) {
     if (path.resolve(file) === path.resolve(filename) || !/\.funx?$/.test(file))
       continue;
+    const source = known.get(file);
+    if (!source) continue;
     try {
       const imported = new Parser(
         new Lexer(source, file).tokenize(),
@@ -131,9 +133,23 @@ export function resolveOptionalArguments(
     }
   }
   context.setAuxiliarySources(auxiliary);
+  // Use a stable synthetic root in the source directory. Files that import the
+  // same modules then share one probe project: only the root contents change,
+  // instead of rebuilding a native program for every file in a multi-file pass.
+  const generatedFilename = context.getNormalizedFilename();
+  const probeSources = {
+    getNormalizedFilename: () =>
+      path.join(
+        path.dirname(generatedFilename),
+        generatedFilename.endsWith(".tsx")
+          ? "__funscript_optional_probe__.tsx"
+          : "__funscript_optional_probe__.ts",
+      ),
+    getAuxiliarySources: () => context.getAuxiliarySources(),
+  };
   try {
     const checked = withTypeScript7Probe(
-      context,
+      probeSources,
       marked +
         "\nfunction __funscriptCallArgument<T>(_offset: number, value: T): T { return value; }\n",
       (sourceFile, checker) => {
