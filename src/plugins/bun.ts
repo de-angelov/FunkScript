@@ -1,3 +1,4 @@
+import "../bun-compat.js";
 import * as Effect from "effect/Effect";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";

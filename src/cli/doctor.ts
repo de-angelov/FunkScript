@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import ts from "typescript";
+import { fileURLToPath } from "node:url";
+import { API } from "typescript71/sync";
 import { FUNSCRIPT_VERSION } from "../version.js";
 import { loadProjectConfig } from "../compiler/project-config.js";
 import {
@@ -26,6 +27,89 @@ type DoctorCheck = {
   status: "pass" | "warning" | "fail";
   message: string;
 };
+
+type TypeScriptPackage = { version: string; manifest: string };
+
+async function resolveTypeScriptPackage(
+  require: NodeJS.Require,
+  name: string,
+): Promise<TypeScriptPackage | undefined> {
+  try {
+    const manifest = require.resolve(`${name}/package.json`);
+    const parsed: unknown = JSON.parse(await fs.readFile(manifest, "utf8"));
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      typeof (parsed as Record<string, unknown>).version !== "string"
+    )
+      return undefined;
+    return {
+      version: (parsed as { version: string }).version,
+      manifest: await fs.realpath(manifest),
+    };
+  } catch (error) {
+    // Resolution, invalid manifests, and unreadable installs should be visible
+    // in the report rather than making doctor itself crash.
+    if (
+      isModuleNotFoundError(error) ||
+      isFileNotFoundError(error) ||
+      error instanceof SyntaxError ||
+      (error instanceof Error &&
+        "code" in error &&
+        ["ERR_PACKAGE_PATH_NOT_EXPORTED", "EACCES", "EPERM"].includes(
+          String(error.code),
+        ))
+    )
+      return undefined;
+    throw error;
+  }
+}
+
+/** Report the toolchains resolved by the running compiler and the project. */
+export async function inspectTypeScriptToolchains(
+  projectRoot: string,
+  compilerEntry = fileURLToPath(import.meta.url),
+): Promise<DoctorCheck[]> {
+  const compilerRequire = createRequire(compilerEntry);
+  const projectRequire = createRequire(path.join(projectRoot, "package.json"));
+  const [legacy, native, project] = await Promise.all([
+    resolveTypeScriptPackage(compilerRequire, "typescript"),
+    resolveTypeScriptPackage(compilerRequire, "typescript71"),
+    resolveTypeScriptPackage(projectRequire, "typescript"),
+  ]);
+  const checks: DoctorCheck[] = [
+    legacy && native
+      ? {
+          name: "Compiler TypeScript toolchains",
+          status: "pass",
+          message: `Legacy checker: TypeScript ${legacy.version} (${legacy.manifest}); native tooling: TypeScript ${native.version} (${native.manifest}).`,
+        }
+      : {
+          name: "Compiler TypeScript toolchains",
+          status: "fail",
+          message: `Cannot resolve ${[!legacy && "legacy checker TypeScript", !native && "native TypeScript tooling"].filter(Boolean).join(" and ")} from the running FunkScript installation; reinstall its dependencies.`,
+        },
+  ];
+  const different =
+    project &&
+    ((legacy && project.version !== legacy.version) ||
+      (native && project.version !== native.version));
+  checks.push(
+    project
+      ? {
+          name: "Project TypeScript version",
+          status: different ? "warning" : "pass",
+          message: `Project resolves TypeScript ${project.version} (${project.manifest}).${different ? " Its version differs from one or more compiler toolchains; project tsc and FunkScript tooling may report different results." : ""}`,
+        }
+      : {
+          name: "Project TypeScript version",
+          status: "warning",
+          message:
+            "Cannot determine the TypeScript version resolved by this project.",
+        },
+  );
+  return checks;
+}
 
 async function packageDetailsFromEntry(
   entry: string,
@@ -110,7 +194,13 @@ export async function inspectCompilerVersions(
     if (!isFileNotFoundError(error)) throw error;
   }
   if (settingsText !== undefined) {
-    const parsed = ts.parseConfigFileTextToJson(settingsPath, settingsText);
+    const api = new API();
+    let parsed: ReturnType<API["readConfigFile"]>;
+    try {
+      parsed = api.readConfigFile(settingsPath);
+    } finally {
+      api.close();
+    }
     if (parsed.error) {
       checks.push({
         name: "VS Code server setting",
@@ -219,6 +309,12 @@ export const doctorCommand = (args: string[]) =>
           FUNSCRIPT_VERSION,
           process.argv[1],
         ),
+      )),
+    );
+
+    checks.push(
+      ...(yield* Effect.promise(() =>
+        inspectTypeScriptToolchains(process.cwd()),
       )),
     );
 

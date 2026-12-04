@@ -2,7 +2,8 @@ import * as Effect from "effect/Effect";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import { API } from "typescript71/sync";
 import { compileString } from "../compiler.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import {
@@ -27,7 +28,7 @@ export function rewriteRelativeImports(
 ): string {
   const edits: Array<{ start: number; end: number; text: string }> = [];
   const visit = (node: ts.Node) => {
-    let specifier: ts.Expression | ts.TypeNode | undefined;
+    let specifier: ts.Node | undefined;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
       specifier = node.moduleSpecifier;
     else if (
@@ -54,7 +55,7 @@ export function rewriteRelativeImports(
         text: JSON.stringify(relative),
       });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(parsed);
   for (const edit of edits.sort((a, b) => b.start - a.start))
@@ -205,35 +206,43 @@ export class TypeView {
       compileString(source, file, { sourcemap: true, context: this.context }),
     );
     const basename = path.basename(file).replace(/\.funx?$/, "");
-    const parsed = ts.createSourceFile(
-      compiled,
-      output.typescript,
-      ts.ScriptTarget.Latest,
-      true,
-      compiled.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-    const hasDefault = parsed.statements.some(
-      (statement) =>
-        (ts.isExportAssignment(statement) && !statement.isExportEquals) ||
-        (ts.canHaveModifiers(statement) &&
-          ts
-            .getModifiers(statement)
-            ?.some(
+    const api = new API();
+    let hasDefault: boolean;
+    let rewritten: string;
+    try {
+      const retained = api.createSourceFile(compiled, output.typescript);
+      try {
+        const parsed = retained.sourceFile;
+        hasDefault = parsed.statements.some(
+          (statement) =>
+            (ts.isExportAssignment(statement) && !statement.isExportEquals) ||
+            (
+              statement as ts.Statement & Partial<ts.ModifiersBase>
+            ).modifiers?.some(
               (modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword,
-            )) ||
-        (ts.isExportDeclaration(statement) &&
-          statement.exportClause &&
-          ts.isNamedExports(statement.exportClause) &&
-          statement.exportClause.elements.some(
-            (element) => element.name.text === "default",
-          )),
-    );
+            ) ||
+            (ts.isExportDeclaration(statement) &&
+              statement.exportClause &&
+              ts.isNamedExports(statement.exportClause) &&
+              statement.exportClause.elements.some(
+                (element) => element.name.text === "default",
+              )),
+        );
+        rewritten = rewriteRelativeImports(
+          output.typescript,
+          parsed,
+          file,
+          compiled,
+        );
+      } finally {
+        retained.dispose();
+      }
+    } finally {
+      api.close();
+    }
     const shimText = `export * from ${JSON.stringify(`./${basename}.js`)};\n${hasDefault ? `export { default } from ${JSON.stringify(`./${basename}.js`)};\n` : ""}`;
     await fs.mkdir(path.dirname(compiled), { recursive: true });
-    await fs.writeFile(
-      compiled,
-      rewriteRelativeImports(output.typescript, parsed, file, compiled),
-    );
+    await fs.writeFile(compiled, rewritten);
     await fs.writeFile(shim, shimText);
     this.known.add(file);
     this.hashes.set(relative, hash);

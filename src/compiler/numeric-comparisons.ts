@@ -1,7 +1,13 @@
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import { API, TypeFlags, type Type } from "typescript71/sync";
 import { type Program, type RecordTypeNode, type Span } from "../ast/types.js";
 import { Emitter } from "../emitter/emitter.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
+import { withTypeScript7Probe } from "./typescript7-probe.js";
+
+// Reuse the native parser across the fast-path probes in a process. The API
+// unrefs its child; each retained syntax tree is released after inspection.
+let fastParser: API | undefined;
 
 class NumericComparisonError extends Error {
   constructor(
@@ -54,85 +60,90 @@ function comparisonError(
   );
 }
 
-/** Handle only direct comparisons of explicitly typed primitive parameters. */
+/** Handle direct comparisons of numeric literals and explicitly typed primitive parameters. */
 function checkDirectParameters(generated: string, source: string): boolean {
-  const file = ts.createSourceFile(
+  fastParser ??= new API();
+  const retained = fastParser.createSourceFile(
     "numeric-fast-path.ts",
     generated,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
   );
-  if (
-    (file as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] })
-      .parseDiagnostics.length
-  )
-    return false;
-  let count = 0;
-  let unresolved = false;
-  let firstError: NumericComparisonError | undefined;
-  const visit = (node: ts.Node): void => {
+  const file = retained.sourceFile;
+  try {
     if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "__funscriptNumericOperand" &&
-      node.arguments.length === 3
-    ) {
-      count++;
-      const [offset, operator, value] = node.arguments;
-      const binary = node.parent;
+      file.flags &
+      (ts.NodeFlags.ThisNodeHasError |
+        ts.NodeFlags.ThisNodeOrAnySubNodesHasError)
+    )
+      return false;
+    let count = 0;
+    let unresolved = false;
+    let firstError: NumericComparisonError | undefined;
+    const visit = (node: ts.Node): void => {
       if (
-        !ts.isNumericLiteral(offset) ||
-        !ts.isStringLiteral(operator) ||
-        !ts.isIdentifier(value) ||
-        !ts.isBinaryExpression(binary) ||
-        (binary.left !== node && binary.right !== node)
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "__funscriptNumericOperand" &&
+        node.arguments.length === 3
       ) {
-        unresolved = true;
-      } else {
-        let body: ts.Node = binary;
-        while (body.parent && ts.isParenthesizedExpression(body.parent))
-          body = body.parent;
-        const arrow = body.parent;
-        if (!arrow || !ts.isArrowFunction(arrow) || arrow.body !== body) {
+        count++;
+        const [offset, operator, value] = node.arguments;
+        const binary = node.parent;
+        if (
+          !ts.isNumericLiteral(offset) ||
+          !ts.isStringLiteral(operator) ||
+          !ts.isBinaryExpression(binary) ||
+          (binary.left !== node && binary.right !== node)
+        ) {
           unresolved = true;
-        } else {
-          const matches = arrow.parameters.filter(
-            (parameter) =>
-              ts.isIdentifier(parameter.name) &&
-              parameter.name.text === value.text,
-          );
-          const parameter = matches[0];
-          if (
-            matches.length !== 1 ||
-            !parameter.type ||
-            parameter.questionToken ||
-            parameter.initializer ||
-            parameter.dotDotDotToken ||
-            (parameter.type.kind !== ts.SyntaxKind.NumberKeyword &&
-              parameter.type.kind !== ts.SyntaxKind.StringKeyword)
-          ) {
+        } else if (ts.isIdentifier(value)) {
+          let body: ts.Node = binary;
+          while (body.parent && ts.isParenthesizedExpression(body.parent))
+            body = body.parent;
+          const arrow = body.parent;
+          if (!arrow || !ts.isArrowFunction(arrow) || arrow.body !== body) {
             unresolved = true;
-          } else if (
-            parameter.type.kind === ts.SyntaxKind.StringKeyword &&
-            !firstError
-          ) {
-            firstError = comparisonError(
-              source,
-              Number(offset.text),
-              operator.text,
-              "string",
+          } else {
+            const matches = arrow.parameters.filter(
+              (parameter) =>
+                ts.isIdentifier(parameter.name) &&
+                parameter.name.text === value.text,
             );
+            const parameter = matches[0];
+            if (
+              matches.length !== 1 ||
+              !parameter.type ||
+              parameter.questionToken ||
+              parameter.initializer ||
+              parameter.dotDotDotToken ||
+              (parameter.type.kind !== ts.SyntaxKind.NumberKeyword &&
+                parameter.type.kind !== ts.SyntaxKind.StringKeyword)
+            ) {
+              unresolved = true;
+            } else if (
+              parameter.type.kind === ts.SyntaxKind.StringKeyword &&
+              !firstError
+            ) {
+              firstError = comparisonError(
+                source,
+                Number(offset.text),
+                operator.text,
+                "string",
+              );
+            }
           }
+        } else if (!ts.isNumericLiteral(value)) {
+          unresolved = true;
         }
       }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  if (!count || unresolved) return false;
-  if (firstError) throw firstError;
-  return true;
+      node.forEachChild(visit);
+    };
+    visit(file);
+    if (!count || unresolved) return false;
+    if (firstError) throw firstError;
+    return true;
+  } finally {
+    retained.dispose();
+  }
 }
 
 /**
@@ -170,50 +181,45 @@ export function validateNumericComparisons(
 
   const generated = `const __funscriptNumericOperand = <T,>(_offset: number, _operator: string, value: T): T => value;\n${marked}`;
   if (checkDirectParameters(generated, source)) return;
-  const checked = context.check(generated);
-  if (!checked) return;
-  const { sourceFile, checker } = checked;
-
-  const isDefinitelyNumber = (type: ts.Type): boolean => {
-    if (
-      type.flags &
-      (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)
-    )
-      return false;
-    if (type.isUnion()) return type.types.every(isDefinitelyNumber);
-    if (type.flags & ts.TypeFlags.TypeParameter) {
-      const constraint = checker.getBaseConstraintOfType(type);
-      return (
-        constraint !== undefined &&
-        constraint !== type &&
-        isDefinitelyNumber(constraint)
-      );
-    }
-    return Boolean(type.flags & ts.TypeFlags.NumberLike);
-  };
-
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "__funscriptNumericOperand" &&
-      node.arguments.length === 3 &&
-      ts.isNumericLiteral(node.arguments[0]) &&
-      ts.isStringLiteral(node.arguments[1])
-    ) {
-      const type = checker.getTypeAtLocation(node.arguments[2]);
-      if (!isDefinitelyNumber(type)) {
-        const operator = node.arguments[1].text;
-        const received = checker.typeToString(type);
-        throw comparisonError(
-          source,
-          Number(node.arguments[0].text),
-          operator,
-          received,
+  withTypeScript7Probe(context, generated, (sourceFile, checker) => {
+    const isDefinitelyNumber = (type: Type): boolean => {
+      if (type.flags & (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.Never))
+        return false;
+      if (type.isUnionType()) return type.getTypes().every(isDefinitelyNumber);
+      if (type.flags & TypeFlags.TypeParameter) {
+        const constraint = checker.getBaseConstraintOfType(type);
+        return (
+          constraint !== undefined &&
+          constraint.id !== type.id &&
+          isDefinitelyNumber(constraint)
         );
       }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
+      return Boolean(type.flags & TypeFlags.NumberLike);
+    };
+
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "__funscriptNumericOperand" &&
+        node.arguments.length === 3 &&
+        ts.isNumericLiteral(node.arguments[0]) &&
+        ts.isStringLiteral(node.arguments[1])
+      ) {
+        const type = checker.getTypeAtLocation(node.arguments[2]);
+        if (!isDefinitelyNumber(type)) {
+          const operator = node.arguments[1].text;
+          const received = checker.typeToString(type);
+          throw comparisonError(
+            source,
+            Number(node.arguments[0].text),
+            operator,
+            received,
+          );
+        }
+      }
+      node.forEachChild(visit);
+    };
+    visit(sourceFile);
+  });
 }

@@ -1,4 +1,7 @@
+import "../bun-compat.js";
 import { funscriptBunPlugin } from "./bun.js";
+
+process.env.FUNSCRIPT_BUN_PRELOADED = "1";
 
 type BunGlobal = {
   plugin: (plugin: unknown) => void;

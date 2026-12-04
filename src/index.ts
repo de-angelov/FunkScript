@@ -1,3 +1,4 @@
+import "./bun-compat.js";
 export * from "./ast/types.js";
 export * from "./compiler.js";
 export * from "./compiler/check.js";

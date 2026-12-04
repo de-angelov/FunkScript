@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { FunScriptLspServer } from "../dist/lsp/server.js";
+import type { DiagnosticTiming } from "../src/lsp/diagnostics-worker.js";
 
 describe("diagnostic worker", () => {
   it("publishes semantic diagnostics asynchronously and clears them after an edit", async () => {
@@ -61,10 +62,14 @@ describe("diagnostic worker", () => {
   }, 30000);
 
   it("never publishes obsolete results after an edit or close", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunScriptLspServer({ profileDiagnostics: true });
     const uri = pathToFileURL(resolve("worker-stale.fun")).href;
     const events: any[] = [];
+    const timings: DiagnosticTiming[] = [];
     server.on("diagnostics", (event) => events.push(event));
+    server.on("diagnosticTiming", (timing: DiagnosticTiming) =>
+      timings.push(timing),
+    );
     try {
       server.onDidOpenHandler({
         textDocument: {
@@ -106,11 +111,22 @@ describe("diagnostic worker", () => {
       );
       server.onDidCloseHandler({ textDocument: { uri } });
       const closedAt = events.length;
+      await vi.waitFor(() => expect(timings.at(-1)?.checks).toEqual([]), {
+        timeout: 20000,
+      });
+      expect(events.slice(closedAt)).toEqual([]);
+      server.onDidOpenHandler({
+        textDocument: {
+          uri,
+          languageId: "funscript",
+          version: 4,
+          text: "export value = 1",
+        },
+      });
       await vi.waitFor(
-        () => expect((server as any).diagnosticBusy).toBe(false),
+        () => expect(timings.at(-1)?.checks[0]?.reusedSnapshot).toBe(false),
         { timeout: 20000 },
       );
-      expect(events.slice(closedAt)).toEqual([]);
     } finally {
       server.dispose();
     }

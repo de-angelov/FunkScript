@@ -301,5 +301,14 @@ describe("incremental dependency invalidation", () => {
         message,
       })),
     );
+    const deleted = await Effect.runPromise(
+      typeCheckVirtualFiles({ "b.fun": files["b.fun"] }, options),
+    );
+    expect(deleted.diagnostics.some(({ code }) => code === 2307)).toBe(true);
+    expect(cache.compiledFiles.has(path.join(cwd, "a.fun"))).toBe(false);
+    const restored = await Effect.runPromise(
+      typeCheckVirtualFiles(files, options),
+    );
+    expect(restored.success, restored.formattedOutput).toBe(true);
   }, 60000);
 });

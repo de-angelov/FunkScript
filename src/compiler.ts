@@ -21,6 +21,7 @@ import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
 import { isPathPolicyEnabled } from "./compiler/project-config.js";
 import { generateSourceMap } from "./compiler/source-map.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
+import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./emitter/assemblyscript.js";
 import { Emitter, type EmitterOptions } from "./emitter/emitter.js";
 import { PIPELINE_COMPANION_CATALOG } from "./compiler/pipelines/catalog.js";
@@ -28,10 +29,14 @@ import { FunScriptError, toErrorMessage } from "./errors.js";
 import { Lexer, type LexerError } from "./lexer/lexer.js";
 import { Parser, type ParseError } from "./parser/parser.js";
 
-export {
-  TYPE_FEST_DECLARATION,
-  TypeScriptCompilationContext,
-} from "./compiler/typescript-context.js";
+export { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
+export { TYPE_FEST_DECLARATION } from "./compiler/typescript-intrinsics.js";
+
+export interface CompilerPassTiming {
+  schemaFactsMs: number;
+  pipelineInferenceMs: number;
+  optionalArgumentsMs: number;
+}
 
 export interface CompileOptions {
   sourcemap?: boolean;
@@ -69,6 +74,10 @@ export interface CompileOptions {
   modularEffectImports?: boolean;
   /** Preserve direct FunkScript specifiers for runtime loaders. @internal */
   preserveFunImports?: boolean;
+  /** Accumulate compiler pass timings for diagnostic benchmarks. @internal */
+  passTiming?: CompilerPassTiming;
+  /** Supply a retained native project for optional-argument analysis. @internal */
+  optionalArgumentContext?: TypeScriptProbeContext;
 }
 
 export interface CompileResult {
@@ -625,6 +634,8 @@ export const compileString = (
             options?.context ??
             new TypeScriptCompilationContext(options?.sourcePath ?? filename);
           context.setFilename(options?.sourcePath ?? filename);
+          const passTiming = options?.passTiming;
+          const schemaFactsStart = passTiming ? performance.now() : 0;
           const {
             importedRecordContracts,
             importedIdentitySchemas,
@@ -639,6 +650,8 @@ export const compileString = (
             context,
             options?.virtualSources,
           );
+          if (passTiming)
+            passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
           if (!options?.pipelineAnalysisOnly) {
             validateNumericComparisons(
               ast,
@@ -665,6 +678,7 @@ export const compileString = (
               importedTaggedUnionVariants,
             );
           }
+          const pipelineStart = passTiming ? performance.now() : 0;
           const {
             pipelineCompanions,
             stageResolutions,
@@ -684,6 +698,8 @@ export const compileString = (
             importedNullishSchemas,
             importedTaggedUnionVariants,
           );
+          if (passTiming)
+            passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
           if (options?.pipelineAnalysisOnly) {
             return {
               source,
@@ -714,13 +730,18 @@ export const compileString = (
             preserveFunImports: options?.preserveFunImports,
             context,
           };
+          const optionalArgumentsStart = passTiming ? performance.now() : 0;
           const optionalResolutions = resolveOptionalArguments(
             ast,
             context,
             emitterOptions,
             options?.sourcePath ?? filename,
             options?.virtualSources,
+            options?.optionalArgumentContext,
           );
+          if (passTiming)
+            passTiming.optionalArgumentsMs +=
+              performance.now() - optionalArgumentsStart;
           emitterOptions.forwardOptionalArguments =
             optionalResolutions.arguments;
           emitterOptions.forwardNullArguments =

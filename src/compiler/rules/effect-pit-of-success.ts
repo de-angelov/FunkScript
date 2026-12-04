@@ -11,7 +11,7 @@ import { isAstNode } from "../../ast/walk.js";
 import { collectPatternVars, getMemberNames } from "../ast-inspection.js";
 import { getEffectRunnerName } from "../entry-rules.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
-import { findScopedResourceEscape } from "./resource-escape.js";
+import { findScopedResourceEscape } from "./resource-escape-legacy.js";
 import {
   createResourceProviderResolver,
   effectImportNames,

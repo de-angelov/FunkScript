@@ -1,7 +1,15 @@
-import { createHash } from "node:crypto";
-import { dirname, relative, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, relative, resolve, sep as pathSeparator } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import { createFileSystemLayer } from "typescript71/fs";
+import {
+  API,
+  JsxEmit,
+  SymbolFlags,
+  type Checker,
+  type Symbol,
+} from "typescript71/sync";
 import type {
   TextDocumentItem,
   TextEdit,
@@ -9,96 +17,66 @@ import type {
 } from "vscode-languageserver/node";
 import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
 import { type ParsedDocumentCache } from "./parsed-documents.js";
+import { validateInteropRename } from "./interop-preflight.js";
 
 type Doc = Pick<TextDocumentItem, "uri" | "text">;
 type Exported = { name: string; line: number; character: number };
 
-type ServiceState = {
-  texts: Map<string, string>;
-  options: ts.CompilerOptions;
-  moduleHost: ts.ModuleResolutionHost;
-  resolveModule: (
-    name: string,
-    containingFile: string,
-  ) => ts.ResolvedModuleFull | undefined;
-  currentDirectory: string;
-};
-
-/** Reuse TypeScript's parsed files, while taking a fresh, content-versioned view per request. */
-export class InteropRenameSession {
-  private state?: ServiceState;
-  private projectVersion = 0;
-  private snapshots = new Map<string, string | undefined>();
-  private versions = new Map<string, string>();
-  private service?: ts.LanguageService;
-
-  private get current(): ServiceState {
-    return this.state!;
+function positionAtOffset(
+  lineStarts: readonly number[],
+  offset: number,
+): { line: number; character: number } {
+  let low = 0;
+  let high = lineStarts.length;
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (lineStarts[mid] <= offset) low = mid;
+    else high = mid;
   }
+  return { line: low, character: offset - lineStarts[low] };
+}
 
-  update(state: ServiceState): ts.LanguageService {
-    this.state = state;
-    this.projectVersion++;
-    this.snapshots.clear();
-    this.versions.clear();
-    if (!this.service) {
-      const read = (file: string): string | undefined => {
-        file = resolve(file);
-        if (!this.snapshots.has(file))
-          this.snapshots.set(
-            file,
-            this.current.texts.get(file) ?? ts.sys.readFile(file),
-          );
-        return this.snapshots.get(file);
-      };
-      const host: ts.LanguageServiceHost & {
-        hasInvalidatedResolutions: () => boolean;
-      } = {
-        getCompilationSettings: () => this.current.options,
-        getScriptFileNames: () => [...this.current.texts.keys()],
-        getScriptVersion: (file) => {
-          file = resolve(file);
-          if (!this.versions.has(file))
-            this.versions.set(
-              file,
-              createHash("sha256")
-                .update(read(file) ?? "")
-                .digest("hex"),
-            );
-          return this.versions.get(file)!;
-        },
-        getScriptSnapshot: (file) => {
-          const text = read(file);
-          return text === undefined
-            ? undefined
-            : ts.ScriptSnapshot.fromString(text);
-        },
-        getProjectVersion: () => String(this.projectVersion),
-        // A new file, removed file, changed tsconfig, or package update can alter resolution.
-        hasInvalidatedResolutions: () => true,
-        getCurrentDirectory: () => this.current.currentDirectory,
-        getDefaultLibFileName: (opts) => ts.getDefaultLibFilePath(opts),
-        fileExists: (file) => this.current.moduleHost.fileExists(file),
-        readFile: (file) => this.current.moduleHost.readFile?.(file),
-        directoryExists: (directory) =>
-          this.current.moduleHost.directoryExists?.(directory) ?? true,
-        getDirectories: (directory) =>
-          this.current.moduleHost.getDirectories?.(directory) ?? [],
-        resolveModuleNames: (names, containingFile) =>
-          names.map((name) => this.current.resolveModule(name, containingFile)),
-      };
-      this.service = ts.createLanguageService(host);
+/** Keep a native process available for fresh rename snapshots. */
+export class InteropRenameSession {
+  private api?: API;
+
+  run<T>(rename: (api: API) => T): T | null {
+    try {
+      return rename((this.api ??= new API()));
+    } catch {
+      this.dispose();
+      return null;
     }
-    return this.service;
   }
 
   dispose(): void {
-    this.service?.dispose();
-    this.service = undefined;
-    this.state = undefined;
-    this.snapshots.clear();
-    this.versions.clear();
+    const api = this.api;
+    this.api = undefined;
+    api?.close();
   }
+}
+
+/** An unaliased import can follow star exports, but named exports keep their public name. */
+function followsRenamedBinding(
+  symbol: Symbol | undefined,
+  checker: Checker,
+  renamed: ReadonlySet<number>,
+): boolean {
+  const seen = new Set<number>();
+  while (symbol && !seen.has(symbol.id)) {
+    if (renamed.has(symbol.id)) return true;
+    seen.add(symbol.id);
+    if (!(symbol.flags & SymbolFlags.Alias)) return false;
+    const declaration = symbol.declarations[0]?.resolve();
+    if (
+      !declaration ||
+      !ts.isImportSpecifier(declaration) ||
+      declaration.propertyName
+    )
+      return false;
+    symbol = checker.getImmediateAliasedSymbol(symbol);
+  }
+  return false;
 }
 
 /** Collect exported bindings; the FunkScript rename has already resolved aliases. */
@@ -150,7 +128,7 @@ export function renameInterop(
   if (!interop.length) return edit;
   const texts = new Map<string, string>();
   const stubs = new Map<string, string>();
-  const targets: Array<{ file: string; offset: number }> = [];
+  const targets: Array<{ file: string; name: string }> = [];
   const originalPaths = new Map<string, string>();
   for (const doc of fun) {
     if (!doc.uri.startsWith("file:")) continue;
@@ -172,7 +150,6 @@ export function renameInterop(
     for (const symbol of exported) {
       if (seen.has(symbol.name)) return null;
       seen.add(symbol.name);
-      const offset = content.length + "export declare const ".length;
       content += `export declare const ${symbol.name}: any;\nexport type ${symbol.name} = any;\n`;
       if (
         edit.changes?.[doc.uri]?.some(
@@ -181,7 +158,7 @@ export function renameInterop(
             change.range.start.character === symbol.character,
         )
       )
-        targets.push({ file: stub, offset });
+        targets.push({ file: stub, name: symbol.name });
     }
     texts.set(stub, content);
     stubs.set(file, stub);
@@ -197,258 +174,261 @@ export function renameInterop(
       return null;
     }
   }
-  const configPath =
-    roots.length === 1
-      ? ts.findConfigFile(roots[0], ts.sys.fileExists)
-      : undefined;
-  const config = configPath
-    ? ts.readConfigFile(configPath, ts.sys.readFile)
-    : undefined;
-  if (config?.error) return null;
-  const parsed =
-    configPath && config
-      ? ts.parseJsonConfigFileContent(
-          config.config,
-          ts.sys,
-          dirname(configPath),
-        )
-      : undefined;
-  if (parsed?.errors.length) return null;
-  const options: ts.CompilerOptions = {
-    ...parsed?.options,
-    allowJs: true,
-    noEmit: true,
-    allowArbitraryExtensions: true,
-  };
-  const moduleHost: ts.ModuleResolutionHost = {
-    fileExists: (file) => texts.has(resolve(file)) || ts.sys.fileExists(file),
-    readFile: (file) => texts.get(resolve(file)) ?? ts.sys.readFile(file),
-    directoryExists: ts.sys.directoryExists,
-    getDirectories: ts.sys.getDirectories,
-    realpath: ts.sys.realpath,
-    getCurrentDirectory: () => roots[0] ?? ts.sys.getCurrentDirectory(),
-  };
-  const moduleCache = ts.createModuleResolutionCache(
-    roots[0] ?? ts.sys.getCurrentDirectory(),
-    (file) => (ts.sys.useCaseSensitiveFileNames ? file : file.toLowerCase()),
-    options,
-  );
-  const resolvedModules = new Map<string, ts.ResolvedModuleFull | undefined>();
-  const resolveModuleUncached = (
-    name: string,
-    containingFile: string,
-  ): ts.ResolvedModuleFull | undefined => {
-    const normal = ts.resolveModuleName(
-      name,
-      containingFile,
-      options,
-      moduleHost,
-      moduleCache,
-    ).resolvedModule;
-    if (normal) {
-      const resolved = resolve(normal.resolvedFileName);
-      for (const root of roots) {
-        const view = resolve(root, ".funscript/types");
-        const child = relative(view, resolved);
-        if (child.startsWith("..") || !child) continue;
-        const source = resolve(
-          root,
-          child
-            .replace(/\.d\.(funx?)\.ts$/, ".$1")
-            .replace(/\.tsx$/, ".funx")
-            .replace(/\.ts$/, ".fun"),
-        );
-        const stub = stubs.get(source);
-        if (stub)
-          return { resolvedFileName: stub, extension: ts.Extension.Dts };
-      }
-      return normal;
-    }
-    if (!name.startsWith(".")) return undefined;
-    const base = resolve(dirname(containingFile), name);
-    const stem = base.replace(/\.(?:js|jsx)$/, "");
-    const candidates = [
-      base,
-      ...[".fun", ".funx", ".funs"].map((ext) => stem + ext),
-      ...["index.fun", "index.funx", "index.funs"].map((file) =>
-        resolve(base, file),
-      ),
-    ];
-    const matches = [...new Set(candidates)].filter((file) => stubs.has(file));
-    return matches.length === 1
-      ? {
-          resolvedFileName: stubs.get(matches[0])!,
-          extension: ts.Extension.Dts,
+  return session.run((api) => {
+    const root = roots[0] ?? process.cwd();
+    let configPath: string | undefined;
+    if (roots.length === 1) {
+      for (let directory = root; ; directory = dirname(directory)) {
+        const candidate = resolve(directory, "tsconfig.json");
+        if (existsSync(candidate)) {
+          configPath = candidate;
+          break;
         }
-      : undefined;
-  };
-  const resolveModule = (
-    name: string,
-    containingFile: string,
-  ): ts.ResolvedModuleFull | undefined => {
-    const key = `${containingFile}\0${name}`;
-    if (!resolvedModules.has(key))
-      resolvedModules.set(key, resolveModuleUncached(name, containingFile));
-    return resolvedModules.get(key);
-  };
-  const service = session.update({
-    texts,
-    options,
-    moduleHost,
-    resolveModule,
-    currentDirectory: roots[0] ?? ts.sys.getCurrentDirectory(),
-  });
-  // An unresolved import or re-export could hide an affected symbol.
-  for (const [file] of originalPaths) {
-    const text = texts.get(file)!;
-    const source = ts.createSourceFile(
-      file,
-      text,
-      ts.ScriptTarget.Latest,
-      true,
-      file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-    if (
-      (source as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] })
-        .parseDiagnostics.length &&
-      text.includes(oldName)
-    )
-      return null;
-    const namespaces = new Set<string>();
-    for (const statement of source.statements) {
-      if (
-        (!ts.isImportDeclaration(statement) &&
-          !ts.isExportDeclaration(statement)) ||
-        !statement.moduleSpecifier ||
-        !ts.isStringLiteral(statement.moduleSpecifier)
-      )
-        continue;
-      if (
-        ts.isImportDeclaration(statement) &&
-        statement.importClause?.namedBindings &&
-        ts.isNamespaceImport(statement.importClause.namedBindings)
-      ) {
-        namespaces.add(statement.importClause.namedBindings.name.text);
+        if (dirname(directory) === directory) break;
       }
-      if (resolveModule(statement.moduleSpecifier.text, file)) continue;
-      const clause = ts.isImportDeclaration(statement)
-        ? statement.importClause
-        : statement.exportClause;
-      if (!clause) {
-        if (ts.isExportDeclaration(statement)) return null;
-        continue;
-      }
-      if (
-        ts.isNamespaceExport(clause) ||
-        (ts.isImportClause(clause) &&
-          clause.namedBindings &&
-          ts.isNamespaceImport(clause.namedBindings))
-      )
-        return null;
-      if (clause.getText(source).includes(oldName)) return null;
     }
-    let unsafe = false;
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isElementAccessExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        namespaces.has(node.expression.text) &&
-        node.argumentExpression &&
-        !ts.isStringLiteral(node.argumentExpression)
-      )
-        unsafe = true;
-      if (
-        ts.isImportTypeNode(node) &&
-        ts.isLiteralTypeNode(node.argument) &&
-        ts.isStringLiteral(node.argument.literal) &&
-        !resolveModule(node.argument.literal.text, file) &&
-        text.includes(oldName)
-      )
-        unsafe = true;
-      if (
-        ts.isCallExpression(node) &&
-        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          (ts.isIdentifier(node.expression) &&
-            node.expression.text === "require"))
-      ) {
-        const arg = node.arguments[0];
-        if (arg && ts.isStringLiteral(arg)) {
-          const target = resolveModule(arg.text, file);
-          const resolved = target && resolve(target.resolvedFileName);
-          if (
-            (resolved && [...stubs.values()].includes(resolved)) ||
-            (text.includes(oldName) &&
-              (!resolved || originalPaths.has(resolved)))
-          )
-            unsafe = true;
-        } else unsafe = true;
-      }
-      ts.forEachChild(node, visit);
+    const config = configPath ? api.parseConfigFile(configPath) : undefined;
+    if (config?.errors.length) return null;
+    const compilerOptions = {
+      ...config?.options,
+      allowJs: true,
+      noEmit: true,
+      jsx: config?.options.jsx ?? JsxEmit.Preserve,
+      allowArbitraryExtensions: true,
     };
-    visit(source);
-    if (unsafe) return null;
-  }
-  const additions: Record<string, TextEdit[]> = {};
-  const used = new Set<string>();
-  for (const target of targets) {
-    const locations = service.findRenameLocations(
-      target.file,
-      target.offset,
-      false,
-      false,
-      true,
-    );
-    if (!locations) return null;
-    for (const location of locations) {
-      const file = resolve(location.fileName);
-      const uri = originalPaths.get(file);
-      if (!uri) {
-        if ([...stubs.values()].includes(file)) continue;
-        return null;
-      }
-      const content = texts.get(file)!;
-      const source = ts.createSourceFile(
-        file,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-      );
-      const start = source.getLineAndCharacterOfPosition(
-        location.textSpan.start,
-      );
-      const end = source.getLineAndCharacterOfPosition(
-        location.textSpan.start + location.textSpan.length,
-      );
-      const key = `${uri}:${location.textSpan.start}:${location.textSpan.length}`;
-      if (used.has(key)) continue;
-      used.add(key);
-      (additions[uri] ??= []).push({
-        range: { start, end },
-        newText: `${location.prefixText ?? ""}${newName}${location.suffixText ?? ""}`,
+    const defaultResolver = api.createModuleResolver(compilerOptions);
+    try {
+      const resolver = api.createModuleResolver(compilerOptions, {
+        resolveModuleName: (name, directory, mode, options) => {
+          const normal = defaultResolver.resolveModuleName(
+            name,
+            directory,
+            mode,
+            options,
+          ).resolvedModule;
+          if (normal) {
+            for (const root of roots) {
+              const view = resolve(root, ".funscript/types");
+              const child = relative(view, normal.resolvedFileName);
+              if (
+                !child ||
+                child === ".." ||
+                child.startsWith(`..${pathSeparator}`)
+              )
+                continue;
+              const source = resolve(
+                root,
+                child
+                  .replace(/\.d\.(funx?)\.ts$/, ".$1")
+                  .replace(/\.tsx$/, ".funx")
+                  .replace(/\.ts$/, ".fun"),
+              );
+              const stub = stubs.get(source);
+              if (stub) return { resolvedFileName: stub };
+            }
+            return {
+              resolvedFileName: normal.resolvedFileName,
+              packageId: normal.packageId,
+            };
+          }
+          if (!name.startsWith(".")) return undefined;
+          const base = resolve(directory, name);
+          const stem = base.replace(/\.(?:js|jsx)$/, "");
+          const candidates = [
+            base,
+            ...[".fun", ".funx", ".funs"].map((ext) => stem + ext),
+            ...["index.fun", "index.funx", "index.funs"].map((file) =>
+              resolve(base, file),
+            ),
+          ];
+          const matches = [...new Set(candidates)].filter((file) =>
+            stubs.has(file),
+          );
+          return matches.length === 1
+            ? { resolvedFileName: stubs.get(matches[0])! }
+            : undefined;
+        },
       });
-    }
-  }
-  // Reject possible captures in affected files rather than silently changing bindings.
-  if (oldName !== newName)
-    for (const uri of Object.keys(additions)) {
-      const file = resolve(fileURLToPath(uri));
-      const scanner = ts.createScanner(
-        ts.ScriptTarget.Latest,
-        true,
-        ts.LanguageVariant.Standard,
-        texts.get(file),
-      );
-      for (
-        let token = scanner.scan();
-        token !== ts.SyntaxKind.EndOfFileToken;
-        token = scanner.scan()
-      ) {
-        if (
-          token === ts.SyntaxKind.Identifier &&
-          scanner.getTokenText() === newName
-        )
-          return null;
+      try {
+        const snapshot = api.createSnapshot({
+          fileSystem: createFileSystemLayer([...texts]),
+          createPrograms: [
+            {
+              rootFiles: [...texts.keys()],
+              compilerOptions,
+              options: { moduleResolver: resolver },
+            },
+          ],
+        });
+        try {
+          const program = snapshot.operation.createdPrograms[0];
+          const project = snapshot.getProject(program.id);
+          if (!project) return null;
+          const { checker, languageService } = project;
+          const stubFiles = new Set(stubs.values());
+          if (
+            !validateInteropRename(program, {
+              files: new Map(
+                [...originalPaths.keys()].map((file) => [
+                  file,
+                  texts.get(file)!,
+                ]),
+              ),
+              oldName,
+              stubFiles,
+              resolveModule: (name, file, specifier) =>
+                specifier
+                  ? program.getResolvedModuleFromModuleSpecifier(
+                      specifier,
+                      file,
+                    )?.resolvedFileName
+                  : resolver.resolveModuleName(name, dirname(file), undefined, {
+                      snapshot,
+                    }).resolvedModule?.resolvedFileName,
+            })
+          )
+            return null;
+
+          const names: ts.Identifier[] = [];
+          const renamed = new Set<number>();
+          for (const target of targets) {
+            const file = program.getSourceFile(target.file);
+            if (!file) return null;
+            const before = names.length;
+            for (const statement of file.statements) {
+              const name = ts.isTypeAliasDeclaration(statement)
+                ? statement.name
+                : ts.isVariableStatement(statement)
+                  ? statement.declarationList.declarations[0]?.name
+                  : undefined;
+              if (!name || !ts.isIdentifier(name) || name.text !== target.name)
+                continue;
+              const symbol = checker.getSymbolAtLocation(name);
+              if (!symbol) return null;
+              names.push(name);
+              renamed.add(symbol.id);
+            }
+            if (names.length - before !== 2) return null;
+          }
+          if (!names.length) return null;
+
+          const additions: Record<string, TextEdit[]> = {};
+          const used = new Map<string, string>();
+          const lineStartsByFile = new Map<string, readonly number[]>();
+          for (const name of names) {
+            const groups = languageService.getReferencedSymbolsForNode(
+              name,
+              name.getStart(),
+            );
+            if (!groups.length) return null;
+            for (const { definition, symbol, references } of groups) {
+              if (!symbol) return null;
+              const declaration = definition.resolve();
+              if (!declaration) return null;
+              const namedExport =
+                ts.isExportSpecifier(declaration) &&
+                !declaration.propertyName &&
+                followsRenamedBinding(
+                  checker.getImmediateAliasedSymbol(symbol),
+                  checker,
+                  renamed,
+                )
+                  ? declaration.name
+                  : undefined;
+              if (
+                !namedExport &&
+                !followsRenamedBinding(symbol, checker, renamed)
+              )
+                continue;
+              for (const reference of references) {
+                const file = resolve(reference.path);
+                if (stubFiles.has(file)) continue;
+                const node = reference.resolve();
+                if (!node) return null;
+                if (
+                  namedExport &&
+                  (reference.path !== definition.path ||
+                    node.getStart() !== namedExport.getStart())
+                )
+                  continue;
+                const uri = originalPaths.get(file);
+                if (!uri) return null;
+                if (
+                  (!ts.isIdentifier(node) && !ts.isStringLiteral(node)) ||
+                  node.text !== oldName
+                )
+                  return null;
+
+                const quoted = ts.isStringLiteral(node);
+                const start = node.getStart() + Number(quoted);
+                const end = node.end - Number(quoted);
+                let replacement = newName;
+                if (oldName !== newName) {
+                  if (
+                    ts.isBindingElement(node.parent) &&
+                    !node.parent.propertyName
+                  ) {
+                    replacement = `${newName}: ${oldName}`;
+                  } else if (ts.isShorthandPropertyAssignment(node.parent)) {
+                    replacement = renamed.has(symbol.id)
+                      ? `${newName}: ${oldName}`
+                      : `${oldName}: ${newName}`;
+                  } else if (
+                    ts.isExportSpecifier(node.parent) &&
+                    !node.parent.propertyName
+                  ) {
+                    replacement = `${newName} as ${oldName}`;
+                  }
+                }
+                const key = `${uri}:${start}:${end}`;
+                const previous = used.get(key);
+                if (previous !== undefined) {
+                  if (previous !== replacement) return null;
+                  continue;
+                }
+                used.set(key, replacement);
+                let lines = lineStartsByFile.get(file);
+                if (!lines) {
+                  lines = ts.computeLineStarts(texts.get(file)!);
+                  lineStartsByFile.set(file, lines);
+                }
+                (additions[uri] ??= []).push({
+                  range: {
+                    start: positionAtOffset(lines, start),
+                    end: positionAtOffset(lines, end),
+                  },
+                  newText: replacement,
+                });
+              }
+            }
+          }
+          if (oldName !== newName)
+            for (const uri of Object.keys(additions)) {
+              const scanner = ts.createScanner(
+                true,
+                ts.LanguageVariant.Standard,
+                texts.get(resolve(fileURLToPath(uri))),
+              );
+              for (
+                let token = scanner.scan();
+                token !== ts.SyntaxKind.EndOfFile;
+                token = scanner.scan()
+              )
+                if (
+                  token === ts.SyntaxKind.Identifier &&
+                  scanner.getTokenValue() === newName
+                )
+                  return null;
+            }
+          return { ...edit, changes: { ...edit.changes, ...additions } };
+        } finally {
+          snapshot.dispose();
+        }
+      } finally {
+        resolver.dispose();
       }
+    } finally {
+      defaultResolver.dispose();
     }
-  return { ...edit, changes: { ...edit.changes, ...additions } };
+  });
 }

@@ -1,9 +1,10 @@
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import { TypeFlags, type Type } from "typescript71/sync";
 import type { Program, RecordTypeNode, TypeNode } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { Emitter } from "../emitter/emitter.js";
 import { FunScriptError } from "../errors.js";
-import type { TypeScriptCompilationContext } from "./typescript-context.js";
+import { withTypeScript7Probe } from "./typescript7-probe.js";
 
 function spanAtOffset(source: string, offset: number) {
   let line = 1;
@@ -27,7 +28,10 @@ function spanAtOffset(source: string, offset: number) {
 export function validateBooleanOperators(
   ast: Program,
   source: string,
-  context: TypeScriptCompilationContext,
+  context: {
+    getNormalizedFilename(): string;
+    getAuxiliarySources(): ReadonlyMap<string, string>;
+  },
   importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>,
   importedRecordContracts?: ReadonlyMap<string, RecordTypeNode>,
   importedGenericDataSchemas?: ReadonlyMap<string, number>,
@@ -61,57 +65,52 @@ export function validateBooleanOperators(
   if (!marked.includes("__funscriptBooleanOperand(")) return;
 
   const generated = `const __funscriptBooleanOperand = <T,>(_offset: number, _operator: string, value: T): T => value;\n${marked}`;
-  const checked = context.check(generated);
-  if (!checked) return;
-  const { sourceFile, checker } = checked;
-
-  const isDefinitelyBoolean = (type: ts.Type): boolean => {
-    if (
-      type.flags &
-      (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)
-    )
-      return false;
-    if (type.isUnion()) return type.types.every(isDefinitelyBoolean);
-    if (type.flags & ts.TypeFlags.TypeParameter) {
-      const constraint = checker.getBaseConstraintOfType(type);
-      return (
-        constraint !== undefined &&
-        constraint !== type &&
-        isDefinitelyBoolean(constraint)
-      );
-    }
-    return Boolean(type.flags & ts.TypeFlags.BooleanLike);
-  };
-
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "__funscriptBooleanOperand" &&
-      node.arguments.length === 3 &&
-      ts.isNumericLiteral(node.arguments[0]) &&
-      ts.isStringLiteral(node.arguments[1])
-    ) {
-      const operand = node.arguments[2];
-      const type = checker.getTypeAtLocation(operand);
-      let definitelyBoolean = isDefinitelyBoolean(type);
-      if (!definitelyBoolean && ts.isCallExpression(operand)) {
-        const signature = checker.getResolvedSignature(operand);
-        const predicate = signature
-          ? checker.getTypePredicateOfSignature(signature)
-          : undefined;
-        if (predicate) definitelyBoolean = true;
-      }
-      if (!definitelyBoolean) {
-        const operator = node.arguments[1].text;
-        const received = checker.typeToString(type);
-        throw new FunScriptError(
-          `Logical '${operator}' requires boolean operands; got '${received}'. Use 'match' for branching or 'Option' / 'Schema' for defaults.`,
-          spanAtOffset(source, Number(node.arguments[0].text)),
+  withTypeScript7Probe(context, generated, (sourceFile, checker) => {
+    const isDefinitelyBoolean = (type: Type): boolean => {
+      if (type.flags & (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.Never))
+        return false;
+      if (type.isUnionType()) return type.getTypes().every(isDefinitelyBoolean);
+      if (type.flags & TypeFlags.TypeParameter) {
+        const constraint = checker.getBaseConstraintOfType(type);
+        return (
+          constraint !== undefined &&
+          constraint.id !== type.id &&
+          isDefinitelyBoolean(constraint)
         );
       }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
+      return Boolean(type.flags & TypeFlags.BooleanLike);
+    };
+
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "__funscriptBooleanOperand" &&
+        node.arguments.length === 3 &&
+        ts.isNumericLiteral(node.arguments[0]) &&
+        ts.isStringLiteral(node.arguments[1])
+      ) {
+        const operand = node.arguments[2];
+        const type = checker.getTypeAtLocation(operand);
+        let definitelyBoolean = isDefinitelyBoolean(type);
+        if (!definitelyBoolean && ts.isCallExpression(operand)) {
+          const signature = checker.getResolvedSignature(operand);
+          const predicate = signature
+            ? checker.getTypePredicateOfSignature(signature)
+            : undefined;
+          if (predicate) definitelyBoolean = true;
+        }
+        if (!definitelyBoolean) {
+          const operator = node.arguments[1].text;
+          const received = checker.typeToString(type);
+          throw new FunScriptError(
+            `Logical '${operator}' requires boolean operands; got '${received}'. Use 'match' for branching or 'Option' / 'Schema' for defaults.`,
+            spanAtOffset(source, Number(node.arguments[0].text)),
+          );
+        }
+      }
+      node.forEachChild(visit);
+    };
+    visit(sourceFile);
+  });
 }

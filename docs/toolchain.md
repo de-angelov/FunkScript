@@ -130,7 +130,7 @@ npm run build
 node scripts/benchmark-tooling.mjs
 ```
 
-Pass `--json` for machine-readable output, or `--iterations <n>` and `--warmup <n>` to customize sampling.
+Pass `--lsp-only` to run the single-file diagnostics workloads or `--lsp-project-only` to run the multi-file diagnostics workloads. Use `--json` for machine-readable output and `--iterations <n>` and `--warmup <n>` to customize sampling.
 
 ### Measured workloads
 
@@ -144,10 +144,14 @@ Pass `--json` for machine-readable output, or `--iterations <n>` and `--warmup <
    - **Fixture**: `tests/fixtures/benchmarks/project/{math.fun,app.fun}`
    - **Behavior**: Measures multi-module compilation and real cross-module import resolution via TypeScript compiler host (`app.fun` imports `CalculationConfig` and `compute` from `./math.js`).
 
-3. **LSP Diagnostic Response Latency (`lsp-diagnostic`)**:
-   - **Entry point**: `FunScriptLspServer.onDidChangeHandler` -> `diagnostics` event listener
-   - **Fixture**: `tests/fixtures/benchmarks/lsp-diagnostics.fun`
-   - **Behavior**: Measures latency from an editor change notification through document cache update and syntax validation to receiving the `publishDiagnostics` response payload.
+3. **LSP Semantic Diagnostics (`lsp-diagnostic-open`, `lsp-diagnostic-edit`)**
+   - Each benchmark run measures one first open, then changes a typed function call to introduce and clear a TypeScript error in `tests/fixtures/benchmarks/lsp-diagnostics.fun`.
+   - End-to-end latency includes the editor's 250 ms debounce. The timing breakdown reports worker elapsed time, snapshot creation or update, and native checker processing time. These intervals overlap. Other native processes used for compilation or inference are outside the checker API totals.
+   - `--json` reports whether each sample reused a snapshot, plus per-sample totals and recent requests from TypeScript's `getTimingInfo`. The cumulative round-trip total can exceed wall-clock time when requests overlap during native callbacks. Profiling is enabled by the benchmark and disabled for normal editor sessions.
+
+4. **Multi-File LSP Semantic Diagnostics (`lsp-project-leaf`, `lsp-project-shared`)**
+   - Opens one shared math module and eight consumers derived from `project/app.fun` in an isolated temporary project. A leaf edit changes one consumer's argument. A shared edit changes the schema consumed by all eight files. Each sample verifies the latest semantic diagnostics for all nine open files, including clearing the errors when the edit is reverted.
+   - Worker stages measure document validation, source preparation, and checking. Source preparation includes dependency fingerprinting and lowering or inference on compilation misses. Checking includes native snapshot setup and FunkScript diagnostic rules. The JSON report includes compilation counts, snapshot reuse, and time spent collecting imported schema facts, inferring pipeline companions, and resolving optional arguments.
 
 ### Repeatable baseline capture & environment context
 
@@ -159,7 +163,64 @@ Captured reference baseline on Linux x64 (Node v20.20.2, AMD Ryzen AI 7 350, 16 
 | :------------------- | :----- | :------ | :------- | :---------- | :-------- | :------- | :------- | :---------- |
 | `funx-compile`       | 5      | 20      | 0.315    | 0.637       | 0.827     | 3.571    | 3.571    | 0.674       |
 | `multi-file-project` | 2      | 5       | 557.999  | 625.592     | 617.222   | 679.558  | 679.558  | 46.332      |
-| `lsp-diagnostic`     | 5      | 20      | 0.035    | 0.038       | 0.055     | 0.154    | 0.154    | 0.032       |
+
+TypeScript `7.1.0-beta` diagnostics before and after snapshot reuse on Linux x64 with Node v26.13.1 and AMD Ryzen AI 7 350. Each edit row reports medians from 10 edits after 3 warmups. Each first-open row is a single sample.
+
+| Workload                   | End-to-end (ms) | Worker (ms) | Snapshot (ms) | Native processing (ms) |
+| :------------------------- | --------------: | ----------: | ------------: | ---------------------: |
+| First open before reuse    |            4933 |        4448 |           910 |                   1044 |
+| First open with tracking   |            4580 |        4136 |          1256 |                   1994 |
+| Warm edit before reuse     |            2451 |        2199 |           755 |                    824 |
+| Warm edit reusing snapshot |            1704 |        1453 |             2 |                      8 |
+
+All 10 measured edits reused the snapshot. The checker rebuilds when generated roots or compiler options change, or when it detects a change to disk paths consulted during checking or resolution.
+
+```bash
+node scripts/benchmark-tooling.mjs --lsp-only --warmup 3 --iterations 10 --json
+```
+
+Stage timings on the same host and TypeScript version. Each row reports the median of four warm edits after two warmup edits. The multi-file workloads used nine open files.
+
+| Warm edit         | End-to-end (ms) | Validation (ms) | Dependencies (ms) | Compilation (ms) | Checking (ms) | Files compiled |
+| :---------------- | --------------: | --------------: | ----------------: | ---------------: | ------------: | -------------: |
+| Single file       |             607 |             0.6 |                46 |              289 |            23 |              1 |
+| One consumer      |             364 |             1.1 |                47 |               38 |            23 |              1 |
+| Shared dependency |             619 |             0.7 |                54 |              291 |            25 |              9 |
+
+Both multi-file runs produced and cleared the expected errors in all affected files. Every measured edit reused the diagnostic snapshot. The leaf and shared edits took 364 ms and 619 ms at the median.
+
+```bash
+node scripts/benchmark-tooling.mjs --lsp-project-only --warmup 2 --iterations 4 --json
+```
+
+Compiler pass medians from four measured edits after two warmups in the nine-file project. Each column has its own median.
+
+| Warm edit         | Compilation (ms) | Imported schema facts (ms) | Pipeline inference (ms) | Optional arguments (ms) |
+| :---------------- | ---------------: | -------------------------: | ----------------------: | ----------------------: |
+| One consumer      |               38 |                         13 |                      11 |                      13 |
+| Shared dependency |              291 |                        103 |                      96 |                      91 |
+
+Optional-argument resolution accounted for about a third of compilation time on shared edits. This pass includes preparing auxiliary sources, emitting marked calls, and running the native TypeScript probe.
+
+The editor shares one optional-argument probe across every file that recompiles in a pass. A stable synthetic root in the source directory keeps the native file set stable, so only the root contents change between files. Auxiliary sources are limited to the reachable import graph. Probes load DOM declarations and the project's `@types/node` only when the generated source needs them, so browser-only and Node-only probes do not pay for each other's ambient types. The editor session still provides disk invalidation and keeps the probe in a separate native project from final diagnostics. The same workload measured the following medians.
+
+| Warm edit         | Optional arguments baseline (ms) | Optional arguments current (ms) | End-to-end baseline (ms) | End-to-end current (ms) |
+| :---------------- | -------------------------------: | ------------------------------: | -----------------------: | ----------------------: |
+| One consumer      |                              716 |                              13 |                     1478 |                     364 |
+| Shared dependency |                             5806 |                              91 |                     9772 |                     619 |
+
+The baseline column predates the probe-option and shared-project changes. The current column also includes reachable-only auxiliary sources, conditional DOM/Node ambient types, and the shared probe project.
+
+#### Country Rank project check
+
+Three temporary compiler builds compared isolated, retained, and shared optional-argument probes using Country Rank's dogfood checkout at `656a4cf`. The source-only project copy used its package dependencies and `tsconfig.json` and opened `app/lib/utils.fun`, `app/countries/country.fun`, and `app/countries/fixtures.fun`. The data file contains 249 countries. Each row is the median of three measured edits after one warmup; the shared-probe build used five measured edits.
+
+| Unsaved edit              | Isolated end-to-end (ms) | Retained end-to-end (ms) | Shared-probe end-to-end (ms) | Isolated optional probe (ms) | Retained optional probe (ms) | Shared-probe optional probe (ms) |
+| :------------------------ | -----------------------: | -----------------------: | ---------------------------: | ---------------------------: | ---------------------------: | -------------------------------: |
+| Utility return annotation |                     1976 |                     1166 |                          794 |                          789 |                           20 |                               13 |
+| Shared country name type  |                     3043 |                     3032 |                         1802 |                         1937 |                         1917 |                              975 |
+
+All builds published identical error sets. The utility edit produced one error. Changing `Country.name` from `String` to `Number` produced 249 errors in the data file. Reverting each edit cleared its errors. The shared-probe build still spends 975 ms in the native probe on the shared edit because the changed data file itself contains 249 country rows; the other open files reuse the probe project.
 
 ### Run-to-run variation and practical investigation thresholds
 

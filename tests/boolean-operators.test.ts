@@ -1,12 +1,62 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { compileString } from "../src/compiler.js";
 import { typeCheckSource } from "../src/compiler/check.js";
+import { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
 
 const compile = (code: string) =>
   Effect.runPromise(compileString(code, "boolean-test.fun"));
 
 describe("boolean-only 'and' / 'or' enforcement", () => {
+  it("uses unsaved auxiliary TypeScript imports when checking operands", async () => {
+    const root = await mkdtemp(
+      path.join(tmpdir(), "funkscript-boolean-overlay-"),
+    );
+    try {
+      const file = path.join(root, "main.fun");
+      const context = new TypeScriptCompilationContext(file);
+      context.setAuxiliarySources(
+        new Map([
+          [
+            path.join(root, "predicate.ts"),
+            "export const valid = (): boolean => true;",
+          ],
+        ]),
+      );
+      const source =
+        'import { valid } from "./predicate.js"\nexport check = (flag: Boolean) => flag and valid()';
+      await expect(
+        Effect.runPromise(compileString(source, file, { context })),
+      ).resolves.toBeDefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it("resolves imported TypeScript return types from the source project", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "funkscript-boolean-ts7-"));
+    try {
+      await writeFile(
+        path.join(root, "predicate.ts"),
+        "export const valid = (): boolean => true;\nexport const invalid = (): string => 'no';\n",
+      );
+      const file = path.join(root, "main.fun");
+      const valid =
+        'import { valid } from "./predicate.js"\nexport check = (flag: Boolean) => flag and valid()';
+      const invalid =
+        'import { invalid } from "./predicate.js"\nexport check = (flag: Boolean) => flag and invalid()';
+      await expect(
+        Effect.runPromise(compileString(valid, file)),
+      ).resolves.toBeDefined();
+      await expect(
+        Effect.runPromise(compileString(invalid, file)),
+      ).rejects.toThrow(/Logical 'and' requires boolean operands/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   it("allows boolean operands for 'and' and 'or'", async () => {
     const code = `export check = (a: Boolean, b: Boolean) => (a and b) or (not a)`;
     const compiled = await compile(code);

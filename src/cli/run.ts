@@ -133,6 +133,7 @@ export const runCommand = (
             ? __dirname
             : path.dirname(fileURLToPath(import.meta.url));
         const bunPluginPath = path.resolve(currentDir, "../plugins/bun.js");
+        const bunPreloadPath = path.resolve(currentDir, "../bun-preload.js");
         const fullPath = path.resolve(filePath);
         const runnerScript = `
 import { plugin } from "bun";
@@ -158,7 +159,13 @@ if (mod && mod.main) {
   }
 }
 `;
-        const child = spawn("bun", ["-e", runnerScript], { stdio: "inherit" });
+        const child = spawn(
+          "bun",
+          ["--preload", bunPreloadPath, "-e", runnerScript],
+          {
+            stdio: "inherit",
+          },
+        );
         child.on("exit", (code: number | null) => {
           if (code === 0) resume(Effect.void);
           else {

@@ -8,6 +8,7 @@ import type { Readable, Writable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { FunScriptError, toErrorMessage } from "../errors.js";
+import type { DiagnosticTiming } from "./diagnostics-worker.js";
 
 function isExpectedUriError(error: unknown): boolean {
   return error instanceof URIError || error instanceof TypeError;
@@ -157,6 +158,10 @@ export class FunScriptLspServer extends EventEmitter {
   >();
   private renameWorker?: Worker;
   private renameWorkerId = 0;
+
+  private advanceDocumentRevision(): void {
+    this.documentRevision++;
+  }
   private documentRevision = 0;
   private readonly pendingRenames = new Map<
     number,
@@ -178,7 +183,7 @@ export class FunScriptLspServer extends EventEmitter {
   };
   private readonly syntaxErrors = new Set<string>();
 
-  constructor() {
+  constructor(private readonly options: { profileDiagnostics?: boolean } = {}) {
     super();
   }
 
@@ -261,7 +266,7 @@ export class FunScriptLspServer extends EventEmitter {
     this.stopRenameWorker();
     this.stopCodeActionWorker();
     this.stopDiagnosticWorker();
-    this.documentRevision++;
+    this.advanceDocumentRevision();
     this.interopDocuments.clear();
     this.interopRenameSession.dispose();
     this.parsedDocuments.clear();
@@ -323,7 +328,7 @@ export class FunScriptLspServer extends EventEmitter {
 
   public onDidOpenHandler(params: DidOpenTextDocumentParams): void {
     if (params?.textDocument) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
       this.updateDocument(params.textDocument);
     }
@@ -331,7 +336,7 @@ export class FunScriptLspServer extends EventEmitter {
 
   public onDidChangeHandler(params: DidChangeTextDocumentParams): void {
     if (params?.textDocument && Array.isArray(params.contentChanges)) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
       const doc = this.documents.get(params.textDocument.uri);
       const lastChange =
@@ -365,7 +370,7 @@ export class FunScriptLspServer extends EventEmitter {
 
   public onDidCloseHandler(params: DidCloseTextDocumentParams): void {
     if (params?.textDocument) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
       this.documents.delete(params.textDocument.uri);
       this.pipelineCompletionInputs.delete(params.textDocument.uri);
@@ -879,13 +884,13 @@ export class FunScriptLspServer extends EventEmitter {
         current.languageId === params.textDocument.languageId
       )
         return;
-      this.documentRevision++;
+      this.advanceDocumentRevision();
       this.interopDocuments.set(params.textDocument.uri, params.textDocument);
     } else if (
       params?.kind === "close" &&
       this.interopDocuments.delete(params.uri)
     ) {
-      this.documentRevision++;
+      this.advanceDocumentRevision();
     }
   }
 
@@ -1325,6 +1330,7 @@ export class FunScriptLspServer extends EventEmitter {
           this.resolveWorkerUrl("diagnostics-worker.js"),
           {
             execArgv: [],
+            workerData: this.options.profileDiagnostics === true,
           },
         );
         worker.unref();
@@ -1335,6 +1341,7 @@ export class FunScriptLspServer extends EventEmitter {
             revision: number;
             complete?: boolean;
             diagnostics?: PublishDiagnosticsParams[];
+            timing?: DiagnosticTiming;
             pipelineInputs?: Array<{
               uri: string;
               version: number;
@@ -1363,6 +1370,12 @@ export class FunScriptLspServer extends EventEmitter {
                   version: result.version,
                   inputs: result.inputs,
                 });
+              if (response.timing)
+                this.emit(
+                  "diagnosticTiming",
+                  response.timing,
+                  response.diagnostics,
+                );
             }
             if (response.complete === false) return;
             this.diagnosticBusy = false;

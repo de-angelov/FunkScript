@@ -166,6 +166,7 @@ export async function watchBuild(
         }
         auditFailed = false;
         if (!entries.length) {
+          session.clear();
           managedOutputs.clear();
           log("No FunkScript files found; watching for changes.");
         } else {

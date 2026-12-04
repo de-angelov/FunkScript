@@ -6,15 +6,17 @@
  * Measures:
  * 1. .funx JSX component compilation (compileString)
  * 2. Multi-file project compilation and real import resolution (typeCheckFiles)
- * 3. LSP diagnostic request and response latency (FunScriptLspServer didChange -> publishDiagnostics)
+ * 3. LSP semantic diagnostics on first open and subsequent edits
  *
  * Usage:
- *   node scripts/benchmark-tooling.mjs [--iterations <n>] [--warmup <n>] [--json]
+ *   node scripts/benchmark-tooling.mjs [--lsp-only|--lsp-project-only] [--iterations <n>] [--warmup <n>] [--json]
  */
 
-import { readFile } from "node:fs/promises";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import os from "node:os";
+import { pathToFileURL } from "node:url";
 import { performance } from "node:perf_hooks";
 import { Effect } from "effect";
 import { compileString, typeCheckFiles, lsp } from "../dist/index.js";
@@ -24,6 +26,8 @@ const { FunScriptLspServer } = lsp;
 // CLI parameter parsing
 const args = process.argv.slice(2);
 const isJson = args.includes("--json");
+const lspOnly = args.includes("--lsp-only");
+const lspProjectOnly = args.includes("--lsp-project-only");
 const customIterationsIdx = args.indexOf("--iterations");
 const customIterations =
   customIterationsIdx !== -1
@@ -191,93 +195,265 @@ async function benchmarkMultiFileProject(rootDir, warmupCount, sampleCount) {
   };
 }
 
-async function benchmarkLspDiagnostics(rootDir, warmupCount, sampleCount) {
-  const fixturePath = resolve(
-    rootDir,
-    "tests/fixtures/benchmarks/lsp-diagnostics.fun",
-  );
-  const source = await readFile(fixturePath, "utf-8");
-  const docUri = "file:///tests/fixtures/benchmarks/lsp-diagnostics.fun";
-
-  const server = new FunScriptLspServer();
-  // Open document initially
-  server.onDidOpenHandler({
-    textDocument: {
-      uri: docUri,
-      languageId: "funscript",
-      version: 1,
-      text: source,
-    },
+async function measureLspDiagnostics(server, notify, verify, timeout = 30_000) {
+  const response = once(server, "diagnosticTiming", {
+    signal: AbortSignal.timeout(timeout),
   });
-
-  let versionCounter = 2;
-
-  // Warmup iterations
-  for (let i = 0; i < warmupCount; i++) {
-    const diagPromise = new Promise((resolve) =>
-      server.once("diagnostics", resolve),
-    );
-    server.onDidChangeHandler({
-      textDocument: {
-        uri: docUri,
-        version: versionCounter++,
-      },
-      contentChanges: [{ text: source }],
-    });
-    await diagPromise;
+  const start = performance.now();
+  notify();
+  const [timing, diagnostics] = await response;
+  const elapsedMs = performance.now() - start;
+  const [check] = timing.checks;
+  if (
+    timing.checks.length !== 1 ||
+    !check?.native.enabled ||
+    !check.native.totals.requestCount
+  ) {
+    throw new Error("Expected timing for one native diagnostics project");
   }
-
-  // Measured iterations
-  const samples = [];
-  for (let i = 0; i < sampleCount; i++) {
-    let responseParams = null;
-    const diagPromise = new Promise((resolve) => {
-      server.once("diagnostics", (params) => {
-        responseParams = params;
-        resolve(params);
-      });
-    });
-
-    const t0 = performance.now();
-    server.onDidChangeHandler({
-      textDocument: {
-        uri: docUri,
-        version: versionCounter++,
-      },
-      contentChanges: [{ text: source }],
-    });
-    await diagPromise;
-    const t1 = performance.now();
-
-    if (!responseParams || responseParams.uri !== docUri) {
-      throw new Error(
-        `Unexpected LSP diagnostic response URI: ${responseParams?.uri}`,
-      );
-    }
-    if (
-      !Array.isArray(responseParams.diagnostics) ||
-      responseParams.diagnostics.length === 0
-    ) {
-      throw new Error(
-        "LSP timing did not receive expected diagnostic response payload",
-      );
-    }
-
-    samples.push(t1 - t0);
-  }
-
+  verify(diagnostics);
   return {
-    label: "lsp-diagnostic",
-    title: "LSP Diagnostic Request & Response Latency",
-    description:
-      "Measures onDidChangeHandler dispatch through syntax validation to publishDiagnostics response",
-    entryPoint: "server.onDidChangeHandler -> 'diagnostics' event listener",
-    fixture: "tests/fixtures/benchmarks/lsp-diagnostics.fun",
-    fixtureBytes: Buffer.byteLength(source, "utf-8"),
-    warmupCount,
-    sampleCount,
-    stats: calculateDistribution(samples),
+    elapsedMs,
+    workerMs: timing.workerMs,
+    validationMs: timing.validationMs,
+    ...check,
   };
+}
+
+function summarizeLspDiagnostics(workload, warmupCount, samples) {
+  return {
+    description:
+      "Measures editor notification through final semantic diagnostics, including debounce and profiling overhead",
+    ...workload,
+    warmupCount,
+    sampleCount: samples.length,
+    stats: calculateDistribution(samples.map((sample) => sample.elapsedMs)),
+    timings: samples,
+  };
+}
+
+async function benchmarkLspDiagnostics(rootDir, warmupCount, sampleCount) {
+  const fixture = "tests/fixtures/benchmarks/lsp-diagnostics.fun";
+  const fixturePath = resolve(rootDir, fixture);
+  const fixtureSource = await readFile(fixturePath, "utf-8");
+  const source = fixtureSource.replace(
+    "let legacy = true",
+    "export accept = (value: Number) => value",
+  );
+  const docUri = pathToFileURL(fixturePath).href;
+  const server = new FunScriptLspServer({ profileDiagnostics: true });
+
+  function measure(version) {
+    const invalid = version % 2 === 1;
+    const text = `${source}\nexport result = accept(${invalid ? '"bad"' : "1"})\n`;
+    const textDocument = { uri: docUri, version };
+    return measureLspDiagnostics(
+      server,
+      () => {
+        if (version === 1) {
+          server.onDidOpenHandler({
+            textDocument: { ...textDocument, languageId: "funscript", text },
+          });
+        } else {
+          server.onDidChangeHandler({
+            textDocument,
+            contentChanges: [{ text }],
+          });
+        }
+      },
+      (diagnostics) => {
+        const result = diagnostics.find((item) => item.uri === docUri);
+        const hasError = result?.diagnostics.some((item) => item.code === 2345);
+        if (result?.version !== version || hasError !== invalid) {
+          throw new Error(
+            `Missing expected semantic diagnostics for document version ${version}`,
+          );
+        }
+      },
+    );
+  }
+
+  function summarize(operation, warmups, samples) {
+    const isOpen = operation === "open";
+    return summarizeLspDiagnostics(
+      {
+        label: `lsp-diagnostic-${operation}`,
+        title: `LSP Semantic Diagnostics on ${isOpen ? "First Open" : "Edit"}`,
+        entryPoint: `server.${isOpen ? "onDidOpenHandler" : "onDidChangeHandler"} -> diagnosticTiming`,
+        fixture,
+        fixtureBytes: Buffer.byteLength(fixtureSource, "utf-8"),
+      },
+      warmups,
+      samples,
+    );
+  }
+
+  try {
+    const opened = await measure(1);
+    let version = 2;
+    for (let i = 0; i < warmupCount; i++) await measure(version++);
+    const edits = [];
+    for (let i = 0; i < sampleCount; i++) edits.push(await measure(version++));
+    return [
+      summarize("open", 0, [opened]),
+      summarize("edit", warmupCount, edits),
+    ];
+  } finally {
+    server.dispose();
+  }
+}
+
+async function benchmarkLspProject(rootDir, warmupCount, sampleCount) {
+  const fixture = "tests/fixtures/benchmarks/project";
+  const fixturePath = resolve(rootDir, fixture);
+  const [mathSource, appSource] = await Promise.all([
+    readFile(join(fixturePath, "math.fun"), "utf-8"),
+    readFile(join(fixturePath, "app.fun"), "utf-8"),
+  ]);
+  // Keep the shared module valid for either schema while its consumers keep
+  // supplying numbers. Only the diagnostics in the consumers should change.
+  const math = mathSource.replace("config.multiplier * input", "input");
+  const changedMath = math.replace("multiplier: Number", "multiplier: String");
+  const changedApp = appSource.replace("multiplier: 5", 'multiplier: "bad"');
+  if (math === mathSource || changedMath === math || changedApp === appSource) {
+    throw new Error(
+      "The multi-file LSP benchmark edits no longer match their fixtures",
+    );
+  }
+
+  const workspace = await mkdtemp(
+    join(os.tmpdir(), "funkscript-lsp-benchmark-"),
+  );
+  const mathUri = pathToFileURL(join(workspace, "math.fun")).href;
+  const appUris = Array.from(
+    { length: 8 },
+    (_, index) =>
+      pathToFileURL(join(workspace, `benchmark-app-${index}.fun`)).href,
+  );
+  const [leafUri] = appUris;
+  const documents = new Map([
+    [mathUri, math],
+    ...appUris.map((uri) => [uri, appSource]),
+  ]);
+  const versions = new Map([...documents.keys()].map((uri) => [uri, 1]));
+  const server = new FunScriptLspServer({ profileDiagnostics: true });
+
+  function check(notify, expectedErrors) {
+    return measureLspDiagnostics(
+      server,
+      notify,
+      (diagnostics) => {
+        const results = new Map(diagnostics.map((item) => [item.uri, item]));
+        if (results.size !== documents.size)
+          throw new Error("Expected semantic diagnostics for every open file");
+        for (const [uri, version] of versions) {
+          const result = results.get(uri);
+          const errors = result?.diagnostics.filter(
+            (item) => item.severity === 1,
+          );
+          const expected = expectedErrors.has(uri);
+          if (
+            result?.version !== version ||
+            (expected
+              ? errors?.length !== 1 || errors[0].code !== 2322
+              : errors?.length !== 0)
+          ) {
+            throw new Error(
+              `Unexpected semantic diagnostics for ${uri} at version ${version}: ${JSON.stringify(result?.diagnostics)}`,
+            );
+          }
+        }
+      },
+      60_000,
+    );
+  }
+
+  function edit(uri, text, expectedErrors) {
+    const version = versions.get(uri) + 1;
+    versions.set(uri, version);
+    return check(
+      () =>
+        server.onDidChangeHandler({
+          textDocument: { uri, version },
+          contentChanges: [{ text }],
+        }),
+      expectedErrors,
+    );
+  }
+
+  async function measureEdits(label, title, uri, good, bad, affected) {
+    const samples = [];
+    for (let i = 0; i < warmupCount + sampleCount; i++) {
+      const invalid = i % 2 === 0;
+      const sample = await edit(
+        uri,
+        invalid ? bad : good,
+        new Set(invalid ? affected : []),
+      );
+      if (i >= warmupCount) samples.push(sample);
+    }
+    if ((warmupCount + sampleCount) % 2 === 1) await edit(uri, good, new Set());
+    return summarizeLspDiagnostics(
+      {
+        label,
+        title,
+        entryPoint: "server.onDidChangeHandler -> diagnosticTiming",
+        fixture: `${fixture} (${documents.size} open files)`,
+        affectedFiles: affected.length,
+        fixtureBytes: [...documents.values()].reduce(
+          (bytes, text) => bytes + Buffer.byteLength(text, "utf-8"),
+          0,
+        ),
+      },
+      warmupCount,
+      samples,
+    );
+  }
+
+  try {
+    await writeFile(
+      join(workspace, "funscript.config.fun"),
+      "export config = {}\n",
+    );
+    await writeFile(join(workspace, "package.json"), '{"type":"module"}\n');
+    await writeFile(
+      join(workspace, "tsconfig.json"),
+      '{"compilerOptions":{"rootDir":".","types":[]}}\n',
+    );
+    await symlink(
+      join(rootDir, "node_modules"),
+      join(workspace, "node_modules"),
+      "junction",
+    );
+    await check(() => {
+      for (const [uri, text] of documents) {
+        server.onDidOpenHandler({
+          textDocument: { uri, languageId: "funscript", version: 1, text },
+        });
+      }
+    }, new Set());
+    return [
+      await measureEdits(
+        "lsp-project-leaf",
+        "LSP Diagnostics on a Leaf Edit",
+        leafUri,
+        appSource,
+        changedApp,
+        [leafUri],
+      ),
+      await measureEdits(
+        "lsp-project-shared",
+        "LSP Diagnostics on a Shared Dependency Edit",
+        mathUri,
+        math,
+        changedMath,
+        appUris,
+      ),
+    ];
+  } finally {
+    server.dispose();
+    await rm(workspace, { recursive: true, force: true });
+  }
 }
 
 function formatTable(workloads) {
@@ -332,11 +508,21 @@ async function main() {
 
   const results = [];
 
-  results.push(await benchmarkFunxCompile(rootDir, funxWarmup, funxSamples));
+  if (!lspOnly && !lspProjectOnly) {
+    results.push(await benchmarkFunxCompile(rootDir, funxWarmup, funxSamples));
+    results.push(
+      await benchmarkMultiFileProject(rootDir, multiWarmup, multiSamples),
+    );
+  }
   results.push(
-    await benchmarkMultiFileProject(rootDir, multiWarmup, multiSamples),
+    ...(lspProjectOnly
+      ? await benchmarkLspProject(
+          rootDir,
+          customWarmup ?? 2,
+          customIterations ?? 4,
+        )
+      : await benchmarkLspDiagnostics(rootDir, lspWarmup, lspSamples)),
   );
-  results.push(await benchmarkLspDiagnostics(rootDir, lspWarmup, lspSamples));
 
   if (isJson) {
     console.log(
@@ -375,6 +561,22 @@ async function main() {
     console.log(
       `  Median      : ${w.stats.median.toFixed(3)} ms (p95: ${w.stats.p95.toFixed(3)} ms, spread: ${(w.stats.max - w.stats.min).toFixed(3)} ms)`,
     );
+    if (w.timings?.length) {
+      const median = (getSample) =>
+        calculateDistribution(w.timings.map(getSample)).median.toFixed(1);
+      console.log(
+        `  Breakdown  : worker ${median((sample) => sample.workerMs)} ms, snapshot ${median((sample) => sample.snapshotMs)} ms, native processing ${median((sample) => sample.native.totals.serverTimeMs)} ms`,
+      );
+      console.log(
+        `  Worker stages: validation ${median((sample) => sample.validationMs)} ms, source preparation ${median((sample) => sample.preparationMs)} ms (dependency scan ${median((sample) => sample.dependencyMs)} ms, compilation ${median((sample) => sample.compileMs)} ms), checking ${median((sample) => sample.checkMs)} ms`,
+      );
+      console.log(
+        `  Compiler passes: imported schema facts ${median((sample) => sample.schemaFactsMs)} ms, pipeline inference ${median((sample) => sample.pipelineInferenceMs)} ms, optional arguments ${median((sample) => sample.optionalArgumentsMs)} ms`,
+      );
+      console.log(
+        `  Source files: ${median((sample) => sample.compiledFiles)} compiled, ${median((sample) => sample.reusedCompilations)} reused`,
+      );
+    }
     console.log("");
   }
 

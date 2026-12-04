@@ -4,13 +4,10 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import ts from "typescript";
+import { API } from "typescript71/sync";
 import { compileString } from "../compiler.js";
-import {
-  formatDiagnostics,
-  mapDiagnosticLocation,
-  typeCheckFiles,
-} from "../compiler/check.js";
+import { formatDiagnostics, typeCheckFiles } from "../compiler/check.js";
+import { mapGeneratedDiagnosticLocation } from "../compiler/diagnostics.js";
 import { FunScriptError, isFileNotFoundError } from "../errors.js";
 import {
   DEFAULT_TYPE_VIEW_DIR,
@@ -21,6 +18,13 @@ import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { rewriteRelativeImports } from "../plugins/type-view.js";
 import { hasWatchFlag } from "./args.js";
 
+/** Resolve the compiler through the public package manifest, including TypeScript 7. */
+export function resolveTypeScriptCompiler(cwd: string): string {
+  const require = createRequire(path.join(cwd, "package.json"));
+  const manifest = require.resolve("typescript/package.json");
+  return path.join(path.dirname(manifest), "bin", "tsc");
+}
+
 /** Run the project's TypeScript compiler, mapping verified type-view diagnostics. */
 export async function runTsc(
   args: string[],
@@ -30,8 +34,7 @@ export async function runTsc(
     throw new Error(
       "funkscript tsc does not support watch mode; use tsc directly for watch mode",
     );
-  const require = createRequire(path.join(cwd, "package.json"));
-  const tsc = require.resolve("typescript/bin/tsc");
+  const tsc = resolveTypeScriptCompiler(cwd);
   const output = await new Promise<{
     stdout: string;
     stderr: string;
@@ -88,7 +91,6 @@ export async function runTsc(
           code: string;
           originalCode: string;
           map: TraceMap;
-          file: ts.SourceFile;
         }
       | undefined
     >
@@ -105,34 +107,34 @@ export async function runTsc(
           const compiled = await Effect.runPromise(
             compileString(source, original, { sourcemap: true }),
           );
-          const parsed = ts.createSourceFile(
-            generated,
-            compiled.typescript,
-            ts.ScriptTarget.Latest,
-            true,
-            generated.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-          );
-          if (
-            !compiled.map ||
-            rewriteRelativeImports(
-              compiled.typescript,
-              parsed,
-              original,
+          if (!compiled.map) return undefined;
+          const api = new API();
+          try {
+            const retained = api.createSourceFile(
               generated,
-            ) !== code
-          )
-            return undefined;
+              compiled.typescript,
+            );
+            try {
+              if (
+                rewriteRelativeImports(
+                  compiled.typescript,
+                  retained.sourceFile,
+                  original,
+                  generated,
+                ) !== code
+              )
+                return undefined;
+            } finally {
+              retained.dispose();
+            }
+          } finally {
+            api.close();
+          }
           return {
             source,
             code,
             originalCode: compiled.typescript,
             map: new TraceMap(compiled.map.toString()),
-            file: ts.createSourceFile(
-              generated,
-              code,
-              ts.ScriptTarget.Latest,
-              true,
-            ),
           };
         } catch (error) {
           if (
@@ -163,27 +165,25 @@ export async function runTsc(
           if (!view) return line;
           const lineIndex = Number(match[2]) - 1;
           const character = Number(match[3]) - 1;
-          if (lineIndex < 0 || lineIndex >= view.file.getLineStarts().length)
-            return line;
+          const generatedLines = view.code.split("\n");
+          if (lineIndex < 0 || lineIndex >= generatedLines.length) return line;
           if (
-            view.code.split("\n")[lineIndex] !==
+            generatedLines[lineIndex] !==
             view.originalCode.split("\n")[lineIndex]
           )
             return line;
-          const start = view.file.getPositionOfLineAndCharacter(
-            lineIndex,
-            character,
-          );
+          const start =
+            generatedLines
+              .slice(0, lineIndex)
+              .reduce((n, value) => n + value.length + 1, 0) + character;
           const token = /^[\w$]+/.exec(view.code.slice(start))?.[0] ?? "";
           const diagnostic = {
-            file: view.file,
             start,
             length: token.length,
-            messageText: match[4],
-            category: ts.DiagnosticCategory.Error,
-            code: 0,
-          } as ts.Diagnostic;
-          const location = mapDiagnosticLocation(
+            message: match[4],
+            position: { line: lineIndex, character },
+          };
+          const location = mapGeneratedDiagnosticLocation(
             diagnostic,
             path.relative(cwd, original),
             view.source,

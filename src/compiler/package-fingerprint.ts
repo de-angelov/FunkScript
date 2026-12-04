@@ -2,8 +2,16 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { builtinModules, createRequire } from "node:module";
 import * as path from "node:path";
-import ts from "typescript";
+import { createScanner, isStringLiteral, SyntaxKind } from "typescript71/ast";
+import {
+  API,
+  ModuleKind,
+  ModuleResolutionKind,
+  type ModuleResolver,
+} from "typescript71/sync";
 import { isModuleNotFoundError } from "../errors.js";
+
+class UncacheablePackageError extends Error {}
 
 const fileHashes = new Map<
   string,
@@ -12,6 +20,70 @@ const fileHashes = new Map<
 const builtins = new Set(
   builtinModules.flatMap((name) => [name, `node:${name}`]),
 );
+
+// Reuse the native process and resolver across fingerprints in one watch session.
+// The API unrefs its child and cleans it up when this process exits.
+let native: { api: API; resolver: ModuleResolver } | undefined;
+function nativeCompiler(): { api: API; resolver: ModuleResolver } {
+  if (!native) {
+    const api = new API();
+    try {
+      native = {
+        api,
+        resolver: api.createModuleResolver({
+          module: ModuleKind.NodeNext,
+          moduleResolution: ModuleResolutionKind.NodeNext,
+        }),
+      };
+    } catch (error) {
+      api.close();
+      throw error;
+    }
+  }
+  return native;
+}
+
+function declarationReferences(file: string, text: string): string[] {
+  const retained = nativeCompiler().api.createSourceFile(file, text);
+  try {
+    const source = retained.sourceFile;
+    const references = source.imports.flatMap((item) =>
+      isStringLiteral(item) ? [item.text] : [],
+    );
+    references.push(...source.referencedFiles.map((item) => item.fileName));
+    references.push(
+      ...source.typeReferenceDirectives.map(
+        (item) => `@types/${item.fileName}`,
+      ),
+    );
+
+    // The old preprocessor also notices require calls in malformed declarations.
+    // Conservatively retain those references even when the AST omits them.
+    const scanner = createScanner(true, undefined, text);
+    for (
+      let token = scanner.scan();
+      token !== SyntaxKind.EndOfFile;
+      token = scanner.scan()
+    ) {
+      if (
+        (token !== SyntaxKind.Identifier &&
+          token !== SyntaxKind.RequireKeyword) ||
+        scanner.getTokenText() !== "require"
+      )
+        continue;
+      const required = scanner.lookAhead(() => {
+        if (scanner.scan() !== SyntaxKind.OpenParenToken) return undefined;
+        return scanner.scan() === SyntaxKind.StringLiteral
+          ? scanner.getTokenValue()
+          : undefined;
+      });
+      if (required !== undefined) references.push(required);
+    }
+    return references;
+  } finally {
+    retained.dispose();
+  }
+}
 
 /**
  * Conservative fingerprint of an installed package and its declared runtime
@@ -32,7 +104,8 @@ export function packageFingerprint(
   const visitPackage = (name: string, from: string): void => {
     const require = createRequire(from);
     const resolved = require.resolve(name);
-    if (!path.isAbsolute(resolved)) throw new Error("Non-file package");
+    if (!path.isAbsolute(resolved))
+      throw new UncacheablePackageError("Non-file package");
     let dir = path.dirname(resolved);
     let root = "";
     for (;;) {
@@ -47,7 +120,8 @@ export function packageFingerprint(
         }
       }
       const parent = path.dirname(dir);
-      if (parent === dir) throw new Error("Package manifest not found");
+      if (parent === dir)
+        throw new UncacheablePackageError("Package manifest not found");
       dir = parent;
     }
     if (visitedPackages.has(root)) return;
@@ -71,7 +145,7 @@ export function packageFingerprint(
     const walk = (dirPath: string, relative: string): void => {
       const real = fs.realpathSync(dirPath);
       if (path.relative(root, real).startsWith(`..${path.sep}`))
-        throw new Error("Package directory escapes its root");
+        throw new UncacheablePackageError("Package directory escapes its root");
       if (visitedDirs.has(real)) return;
       visitedDirs.add(real);
       for (const entry of fs
@@ -98,7 +172,8 @@ export function packageFingerprint(
           walk(file, rel);
           continue;
         }
-        if (!stat.isFile()) throw new Error("Unsupported package entry");
+        if (!stat.isFile())
+          throw new UncacheablePackageError("Unsupported package entry");
         const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
         let cached = fileHashes.get(file);
         if (!cached || cached.stamp !== stamp) {
@@ -106,19 +181,9 @@ export function packageFingerprint(
           const isScript = /\.(?:js|mjs|cjs|jsx)$/.test(file);
           const content = isScript ? undefined : fs.readFileSync(file);
           if (/\.(?:ts|mts|cts|tsx)$/.test(file) && content) {
-            const preprocessed = ts.preProcessFile(
-              content.toString("utf8"),
-              true,
-              true,
-            );
             references.push(
-              ...preprocessed.importedFiles.map((item) => item.fileName),
+              ...declarationReferences(file, content.toString("utf8")),
             );
-            references.push(
-              ...preprocessed.referencedFiles.map((item) => item.fileName),
-            );
-            for (const item of preprocessed.typeReferenceDirectives)
-              references.push(`@types/${item.fileName}`);
           }
           cached = {
             stamp,
@@ -132,7 +197,7 @@ export function packageFingerprint(
         }
         const realFile = fs.realpathSync(file);
         if (path.relative(root, realFile).startsWith(`..${path.sep}`))
-          throw new Error("Package file escapes its root");
+          throw new UncacheablePackageError("Package file escapes its root");
         for (const reference of cached.references) {
           if (reference.startsWith(".")) {
             const target = path.resolve(path.dirname(realFile), reference);
@@ -152,13 +217,15 @@ export function packageFingerprint(
                   ].includes(part),
                 )
             )
-              throw new Error("Declaration references untracked files");
+              throw new UncacheablePackageError(
+                "Declaration references untracked files",
+              );
           } else {
             const dependency = reference.startsWith("@")
               ? reference.split("/").slice(0, 2).join("/")
               : reference.split("/")[0];
             if (dependency !== name && !declared.has(dependency))
-              throw new Error("Undeclared package reference");
+              throw new UncacheablePackageError("Undeclared package reference");
           }
         }
         hash.update(JSON.stringify([rel, realFile, cached.hash]));
@@ -177,14 +244,9 @@ export function packageFingerprint(
     // Resolve the actual subpath as well: a changed exports map can alter it.
     const resolved = createRequire(fromFile).resolve(specifier);
     if (!path.isAbsolute(resolved)) return undefined;
-    const typeFile = ts.resolveModuleName(
+    const typeFile = nativeCompiler().resolver.resolveModuleName(
       specifier,
-      fromFile,
-      {
-        module: ts.ModuleKind.NodeNext,
-        moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      },
-      ts.sys,
+      path.dirname(fromFile),
     ).resolvedModule?.resolvedFileName;
     if (!typeFile || !/\.d\.(?:ts|mts|cts)$/.test(typeFile)) return undefined;
     hash.update(JSON.stringify([specifier, resolved, typeFile]));
@@ -208,7 +270,11 @@ export function packageFingerprint(
       return undefined;
     return hash.digest("hex");
   } catch (error) {
-    if (!isModuleNotFoundError(error) && !(error instanceof SyntaxError)) {
+    if (
+      !isModuleNotFoundError(error) &&
+      !(error instanceof SyntaxError) &&
+      !(error instanceof UncacheablePackageError)
+    ) {
       throw error;
     }
     return undefined;

@@ -1,4 +1,3 @@
-import type ts from "typescript";
 import { type TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
 import type { DiagnosticLocation, TypeCheckDiagnostic } from "./check.js";
 
@@ -22,19 +21,20 @@ function findTokenInLine(
   return null;
 }
 
-export function mapDiagnosticLocation(
-  diagnostic: ts.Diagnostic,
+/** Map a compiler-independent generated span back to FunkScript source. */
+export function mapGeneratedDiagnosticLocation(
+  diagnostic: {
+    start: number;
+    length?: number;
+    message?: unknown;
+    position: { line: number; character: number };
+  },
   funPath: string,
   funSource: string,
   traceMap: TraceMap,
   tsCode: string,
 ): DiagnosticLocation {
-  if (!diagnostic.file || diagnostic.start === undefined) {
-    return { file: funPath, line: 1, column: 1 };
-  }
-
-  const { line: tsLine0, character: tsCol0 } =
-    diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
+  const { line: tsLine0, character: tsCol0 } = diagnostic.position;
   const tsLine = tsLine0 + 1;
   const tsCol = tsCol0;
 
@@ -55,12 +55,10 @@ export function mapDiagnosticLocation(
     if (tsSpanText.length > 0) {
       const isExhaustiveError =
         tsSpanText.includes(".exhaustive") ||
-        (typeof diagnostic.messageText === "string"
-          ? diagnostic.messageText.includes("NonExhaustiveError")
-          : diagnostic.messageText
-            ? JSON.stringify(diagnostic.messageText).includes(
-                "NonExhaustiveError",
-              )
+        (typeof diagnostic.message === "string"
+          ? diagnostic.message.includes("NonExhaustiveError")
+          : diagnostic.message
+            ? JSON.stringify(diagnostic.message).includes("NonExhaustiveError")
             : false);
       spanLen = isExhaustiveError ? 5 : tsSpanText.length;
       const idMatch = tsSpanText.match(/^[A-Za-z0-9_$]+/);

@@ -1,3 +1,4 @@
+import "../bun-compat.js";
 import * as Effect from "effect/Effect";
 import * as path from "node:path";
 import { createFilter, type Plugin } from "vite";

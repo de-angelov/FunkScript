@@ -1,11 +1,6 @@
 import * as Effect from "effect/Effect";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
-import {
-  MarkupKind,
-  type Position,
-  type SignatureHelp,
-} from "vscode-languageserver/node";
+import { type Position, type SignatureHelp } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { FunScriptError } from "../errors.js";
@@ -20,6 +15,7 @@ import {
   type ParsedDocumentCache,
 } from "./parsed-documents.js";
 import { createTextDocument, strictOffsetAt } from "./text-document.js";
+import { signatureHelpTypeScript7 } from "./signature-help-ts7.js";
 
 const marker = "__funkscript_signature_help_argument__";
 const opening = new Set([
@@ -137,62 +133,17 @@ export function findSignatureHelp(
         virtualSources,
       }),
     );
-    context.setAuxiliarySources(auxiliary);
-    const checked = context.check(result.typescript);
-    if (!checked) return null;
-    let call: ts.CallExpression | undefined;
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isIdentifier(node) &&
-        node.text === marker &&
-        ts.isCallExpression(node.parent) &&
-        node.parent.arguments.includes(node)
-      )
-        call = node.parent;
-      else ts.forEachChild(node, visit);
-    };
-    visit(checked.sourceFile);
-    if (!call) return null;
-    const signatures = checked.checker
-      .getTypeAtLocation(call.expression)
-      .getCallSignatures();
-    if (!signatures.length) return null;
-    const resolved = checked.checker.getResolvedSignature(call);
-    const selected = Math.max(
-      0,
-      signatures.findIndex(
-        (signature) =>
-          signature === resolved ||
-          (resolved &&
-            signature.getDeclaration() === resolved.getDeclaration()),
-      ),
+    const virtualFilename = filename.replace(
+      /\.funx?$/,
+      filename.endsWith(".funx") ? ".tsx" : ".ts",
     );
-    return {
-      signatures: signatures.map((signature) => ({
-        label: checked.checker.signatureToString(
-          signature,
-          call,
-          ts.TypeFormatFlags.NoTruncation,
-        ),
-        documentation: {
-          kind: MarkupKind.Markdown,
-          value: ts.displayPartsToString(
-            signature.getDocumentationComment(checked.checker),
-          ),
-        },
-        parameters: signature.getParameters().map((parameter) => ({
-          label: parameter.getName(),
-          documentation: {
-            kind: MarkupKind.Markdown,
-            value: ts.displayPartsToString(
-              parameter.getDocumentationComment(checked.checker),
-            ),
-          },
-        })),
-      })),
-      activeSignature: selected,
-      activeParameter: active.index,
-    };
+    return signatureHelpTypeScript7(
+      virtualFilename,
+      result.typescript,
+      marker,
+      active.index,
+      auxiliary,
+    );
   } catch (error) {
     if (
       error instanceof FunScriptError ||

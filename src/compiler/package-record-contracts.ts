@@ -1,4 +1,10 @@
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import {
+  SignatureKind,
+  SymbolFlags,
+  TypeFlags,
+  type Type,
+} from "typescript71/sync";
 import type {
   Program,
   RecordTypeNode,
@@ -16,6 +22,7 @@ import {
 import { FunScriptError } from "../errors.js";
 import { RECORD_CONTRACT_BRAND } from "./record-contracts.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
+import { withTypeScript7Probe } from "./typescript7-probe.js";
 
 /** Recover branded contracts from TypeScript declarations without changing JS props. */
 export function resolvePackageRecordContracts(
@@ -78,78 +85,83 @@ export function resolvePackageRecordContracts(
       ? [`import { ${[...effectImports].sort().join(", ")} } from "effect";`]
       : [];
   const source = [...effectImportLines, ...imports, ...probes].join("\n");
-  const checked = context.check(source);
-  if (!checked) return new Map();
-  const { checker, sourceFile } = checked;
-  const result = new Map<string, RecordTypeNode>();
-  for (const statement of sourceFile.statements) {
-    if (!ts.isTypeAliasDeclaration(statement)) continue;
-    const match = /^\$funscriptContractProbe(\d+)$/.exec(statement.name.text);
-    if (!match) continue;
-    const [name, span] = entries[Number(match[1])];
-    const type = checker.getTypeAtLocation(statement.type);
-    const brand = checker
-      .getPropertiesOfType(type)
-      .find((property) => property.getName().includes(RECORD_CONTRACT_BRAND));
-    if (!brand) continue;
-    const shape = (
-      value: ts.Type,
-      seen: Set<ts.Type>,
-      root = false,
-    ): RecordTypeNode | undefined => {
-      value = checker.getNonNullableType(value);
-      if (
-        seen.has(value) ||
-        (!(value.flags & ts.TypeFlags.Object) && !value.isIntersection()) ||
-        checker.isArrayType(value) ||
-        checker.isTupleType(value) ||
-        checker.getSignaturesOfType(value, ts.SignatureKind.Call).length
-      )
-        return undefined;
-      const next = new Set(seen).add(value);
-      const fields = checker
-        .getPropertiesOfType(value)
-        .filter(
-          (property) => !property.getName().includes(RECORD_CONTRACT_BRAND),
-        )
-        .map((property) => {
-          const propertyType = checker.getTypeOfSymbolAtLocation(
-            property,
-            statement,
+  return (
+    withTypeScript7Probe(context, source, (sourceFile, checker) => {
+      const result = new Map<string, RecordTypeNode>();
+      for (const statement of sourceFile.statements) {
+        if (!ts.isTypeAliasDeclaration(statement)) continue;
+        const match = /^\$funscriptContractProbe(\d+)$/.exec(
+          statement.name.text,
+        );
+        if (!match) continue;
+        const [name, span] = entries[Number(match[1])];
+        const type = checker.getTypeAtLocation(statement.type);
+        const brand = checker
+          .getPropertiesOfType(type)
+          .find((property) => property.name.includes(RECORD_CONTRACT_BRAND));
+        if (!brand) continue;
+        const shape = (
+          value: Type,
+          seen: Set<number>,
+          root = false,
+        ): RecordTypeNode | undefined => {
+          value = checker.getNonNullableType(value);
+          if (
+            seen.has(value.id) ||
+            (!(value.flags & TypeFlags.Object) &&
+              !value.isIntersectionType()) ||
+            checker.isArrayType(value) ||
+            checker.isTupleType(value) ||
+            checker.getSignaturesOfType(value, SignatureKind.Call).length
+          )
+            return undefined;
+          const next = new Set(seen).add(value.id);
+          const fields = checker
+            .getPropertiesOfType(value)
+            .filter(
+              (property) => !property.name.includes(RECORD_CONTRACT_BRAND),
+            )
+            .map((property) => {
+              const propertyType = checker.getTypeOfSymbolAtLocation(
+                property,
+                statement,
+              );
+              const nested = shape(propertyType, next);
+              const leaf: TypeNode = {
+                kind: "TypeReferenceNode",
+                name: { kind: "UpperIdentifier", name: "Unknown", span },
+                span,
+              };
+              return {
+                kind: "RecordTypeField" as const,
+                name: {
+                  kind: "Identifier" as const,
+                  name: property.name,
+                  span,
+                },
+                typeAnnotation: nested ?? leaf,
+                optional: Boolean(property.flags & SymbolFlags.Optional),
+                span,
+              };
+            });
+          return root ||
+            fields.some(
+              (field) =>
+                field.optional ||
+                field.typeAnnotation.kind === "RecordTypeNode",
+            )
+            ? { kind: "RecordTypeNode", fields, span }
+            : undefined;
+        };
+        const record = shape(type, new Set(), true);
+        if (!record)
+          throw new FunScriptError(
+            `Could not recover the optional fields of imported contract ${name}`,
+            span,
           );
-          const nested = shape(propertyType, next);
-          const leaf: TypeNode = {
-            kind: "TypeReferenceNode",
-            name: { kind: "UpperIdentifier", name: "Unknown", span },
-            span,
-          };
-          return {
-            kind: "RecordTypeField" as const,
-            name: {
-              kind: "Identifier" as const,
-              name: property.getName(),
-              span,
-            },
-            typeAnnotation: nested ?? leaf,
-            optional: Boolean(property.flags & ts.SymbolFlags.Optional),
-            span,
-          };
-        });
-      return root ||
-        fields.some(
-          (field) =>
-            field.optional || field.typeAnnotation.kind === "RecordTypeNode",
-        )
-        ? { kind: "RecordTypeNode", fields, span }
-        : undefined;
-    };
-    const record = shape(type, new Set(), true);
-    if (!record)
-      throw new FunScriptError(
-        `Could not recover the optional fields of imported contract ${name}`,
-        span,
-      );
-    result.set(name, record);
-  }
-  return result;
+        result.set(name, record);
+      }
+      return result;
+    }) ?? new Map<string, RecordTypeNode>()
+  );
 }
