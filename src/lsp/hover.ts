@@ -40,18 +40,15 @@ import { Emitter } from "../emitter/emitter.js";
 import { renderImport } from "../emitter/imports.js";
 import {
   FunScriptError,
-  isExpectedSyntaxError,
   isExpectedUriError,
   isFileNotFoundError,
 } from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
 import {
   BANNED_KEYWORDS,
   BANNED_SYMBOLS,
   TokenType,
   type Token,
 } from "../lexer/tokens.js";
-import { Parser } from "../parser/parser.js";
 import { detectJsxContext } from "./completion.js";
 import {
   DefinitionFinder,
@@ -60,6 +57,16 @@ import {
   spanToRange,
 } from "./definition.js";
 import { getHoverDocumentation } from "./docs.js";
+import {
+  collectImportSources,
+  sourcesFromDocuments,
+} from "./import-sources.js";
+import { getParsedDocument, ParsedDocumentCache } from "./parsed-documents.js";
+import {
+  createTextDocument,
+  lineTextAt,
+  type TextDocument,
+} from "./text-document.js";
 import {
   hoverSymbolTypeScript7,
   importedSchemaTypeTypeScript7,
@@ -97,15 +104,10 @@ function isWordChar(ch: string): boolean {
 function tryParseProgram(
   source: string,
   uri: string,
-  existingTokens?: Token[] | null,
+  _existingTokens?: Token[] | null,
+  cache?: ParsedDocumentCache,
 ): Program | null {
-  try {
-    const tokens = existingTokens ?? new Lexer(source, uri).tokenize();
-    return new Parser(tokens, uri, source).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return null;
-  }
+  return getParsedDocument(source, uri, cache).ast;
 }
 
 function formatBindingTarget(target: BindingTarget): string {
@@ -249,11 +251,11 @@ function extractLeadingDocComment(
   source: string,
   oneBasedLine: number,
 ): string | null {
-  const lines = source.split(/\r?\n/);
+  const doc = createTextDocument(source);
   const commentLines: string[] = [];
   let idx = oneBasedLine - 2;
   while (idx >= 0) {
-    const trimmed = lines[idx].trim();
+    const trimmed = (lineTextAt(doc, idx) ?? "").trim();
     if (trimmed.startsWith("//")) {
       commentLines.push(trimmed.replace(/^\/\/\/?\s?/, ""));
       idx--;
@@ -360,6 +362,7 @@ function findImportedDeclaration(
   uri: string,
   localName: string,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): {
   doc: HoverDocument;
   modulePath: string;
@@ -377,7 +380,12 @@ function findImportedDeclaration(
       .join("");
     const targetDoc = resolveRelativeModule(uri, modulePath, documents);
     if (!targetDoc) continue;
-    const targetAst = tryParseProgram(targetDoc.text, targetDoc.uri);
+    const targetAst = tryParseProgram(
+      targetDoc.text,
+      targetDoc.uri,
+      null,
+      cache,
+    );
     if (!targetAst) continue;
     const found = findExportedDeclaration(targetAst, spec.imported.name);
     if (found) {
@@ -535,8 +543,9 @@ function findHoverInAst(
   posCol: number,
   tokens?: Token[] | null,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): Hover | null {
-  const program = tryParseProgram(source, uri, tokens);
+  const program = tryParseProgram(source, uri, tokens, cache);
   if (!program) return null;
 
   const finder = new DefinitionFinder(posLine, posCol);
@@ -588,6 +597,7 @@ function findHoverInAst(
       uri,
       localName,
       documents,
+      cache,
     );
     if (!imported) return null;
     return {
@@ -932,6 +942,7 @@ function resolveBindingDeclaration(
   usageLine: number,
   usageCol: number,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): {
   decl: BindingDeclaration;
   ownerProgram: Program;
@@ -959,11 +970,14 @@ function resolveBindingDeclaration(
         uri,
         localName,
         documents,
+        cache,
       );
       if (imported && imported.decl.kind === "BindingDeclaration") {
         const ownerProgram = tryParseProgram(
           imported.doc.text,
           imported.doc.uri,
+          null,
+          cache,
         );
         if (ownerProgram) {
           return {
@@ -994,9 +1008,20 @@ function resolveBindingDeclaration(
     }
   }
 
-  const imported = findImportedDeclaration(program, uri, name, documents);
+  const imported = findImportedDeclaration(
+    program,
+    uri,
+    name,
+    documents,
+    cache,
+  );
   if (imported && imported.decl.kind === "BindingDeclaration") {
-    const ownerProgram = tryParseProgram(imported.doc.text, imported.doc.uri);
+    const ownerProgram = tryParseProgram(
+      imported.doc.text,
+      imported.doc.uri,
+      null,
+      cache,
+    );
     if (ownerProgram) {
       return {
         decl: imported.decl,
@@ -1019,6 +1044,7 @@ function resolveRecordMemberEntry(
   usageLine: number,
   usageCol: number,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): {
   expr: Expression;
   ownerProgram: Program;
@@ -1034,6 +1060,7 @@ function resolveRecordMemberEntry(
     usageLine,
     usageCol,
     documents,
+    cache,
   );
   if (!resolved || resolved.decl.init.kind !== "RecordExpression") {
     return null;
@@ -1061,6 +1088,7 @@ function findPropInTypeNode(
   ownerSource: string,
   ownerUri: string,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): { typeText: string; docComment: string | null } | null {
   if (typeNode.kind === "RecordTypeNode") {
     const field = typeNode.fields.find((f) => f.name.name === propName);
@@ -1089,6 +1117,7 @@ function findPropInTypeNode(
         ownerUri,
         schemaName,
         documents,
+        cache,
       );
       if (imported && imported.decl.kind === "SchemaDeclaration") {
         targetSchema = imported.decl;
@@ -1121,8 +1150,9 @@ function findJsxAttributeHover(
   posCol: number,
   tokens: Token[],
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): Hover | null {
-  const program = tryParseProgram(source, uri, tokens);
+  const program = tryParseProgram(source, uri, tokens, cache);
   if (!program) return null;
   const hit = findJsxAttributeInProgram(program, posLine, posCol);
   if (!hit || hit.attr.kind !== "JSXAttribute") return null;
@@ -1148,6 +1178,7 @@ function findJsxAttributeHover(
       tagName.object.span.start.line,
       tagName.object.span.start.column,
       documents,
+      cache,
     );
     if (member && member.expr.kind === "FunctionExpression") {
       paramType = member.expr.params[0]?.typeAnnotation;
@@ -1168,6 +1199,7 @@ function findJsxAttributeHover(
       tagName.span.start.line,
       tagName.span.start.column,
       documents,
+      cache,
     );
     if (resolved) {
       ownerProgram = resolved.ownerProgram;
@@ -1190,6 +1222,7 @@ function findJsxAttributeHover(
     ownerSource,
     ownerUri,
     documents,
+    cache,
   );
   if (!prop) return null;
 
@@ -1215,6 +1248,7 @@ function formatRecordMemberHover(
   source: string,
   uri: string,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): Hover | null {
   if (
     matchedIndex < 2 ||
@@ -1224,7 +1258,7 @@ function formatRecordMemberHover(
   ) {
     return null;
   }
-  const program = tryParseProgram(source, uri, tokens);
+  const program = tryParseProgram(source, uri, tokens, cache);
   if (!program) return null;
   const objTok = tokens[matchedIndex - 2];
   const token = tokens[matchedIndex];
@@ -1237,6 +1271,7 @@ function formatRecordMemberHover(
     objTok.span.start.line,
     objTok.span.start.column,
     documents,
+    cache,
   );
   if (!recMember) return null;
   const sig =
@@ -1274,6 +1309,7 @@ function findJsxTagHover(
   uri: string,
   skipSymbol: boolean,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): Hover | null {
   const token = tokens[matchedIndex];
   const isMemberSegment =
@@ -1289,6 +1325,7 @@ function findJsxTagHover(
       source,
       uri,
       documents,
+      cache,
     );
     if (memberHover) return memberHover;
   } else if (token.type === TokenType.UPPER_IDENTIFIER || hasMemberSuffix) {
@@ -1299,6 +1336,7 @@ function findJsxTagHover(
       posCol,
       tokens,
       documents,
+      cache,
     );
     if (astHover) return astHover;
   } else {
@@ -1307,7 +1345,7 @@ function findJsxTagHover(
   }
 
   if (!skipSymbol && posCol < token.span.end.column) {
-    return symbolHover(source, uri, token);
+    return symbolHover(source, uri, token, undefined, documents);
   }
   return null;
 }
@@ -1317,6 +1355,7 @@ function symbolHover(
   uri: string,
   token: Token,
   companion?: string,
+  documents?: HoverDocument[],
 ): Hover | null {
   if (
     token.type !== TokenType.IDENTIFIER &&
@@ -1325,10 +1364,20 @@ function symbolHover(
     return null;
   try {
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const { virtualSources, auxiliary } = collectImportSources(
+      filename,
+      source,
+      sourcesFromDocuments(documents),
+    );
     const context = new TypeScriptCompilationContext(filename);
     const result = Effect.runSync(
-      compileString(source, filename, { context, sourcemap: false }),
+      compileString(source, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
+    context.setAuxiliarySources(auxiliary);
     return symbolHoverFromResult(source, token, context, result, companion);
   } catch (error) {
     if (!isExpectedHoverError(error)) throw error;
@@ -1406,6 +1455,7 @@ function symbolHoverFromResult(
         character: token.span.start.column - 1,
       },
       companion,
+      context.getAuxiliarySources(),
     );
     if (!native) return null;
     if (native.needsSchemaFallback) {
@@ -1492,13 +1542,11 @@ function importedSchemaHover(
   source: string,
   uri: string,
   position: Position,
+  cache?: ParsedDocumentCache,
 ): Hover | null {
   try {
-    const program = new Parser(
-      new Lexer(source, uri).tokenize(),
-      uri,
-      source,
-    ).parse();
+    const program = getParsedDocument(source, uri, cache).ast;
+    if (!program) return null;
     const decls = program.body.flatMap((item) => {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       return decl.kind === "SchemaDeclaration" &&
@@ -1569,6 +1617,7 @@ function findHoverInTokens(
   uri: string,
   skipSymbol = false,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): Hover | null {
   const matched = findTokenAtPosition(tokens, posLine, posCol);
   if (!matched) {
@@ -1585,6 +1634,7 @@ function findHoverInTokens(
       posCol,
       tokens,
       documents,
+      cache,
     );
   }
 
@@ -1602,6 +1652,7 @@ function findHoverInTokens(
       uri,
       skipSymbol,
       documents,
+      cache,
     );
   }
 
@@ -1692,7 +1743,7 @@ function findHoverInTokens(
     }
 
     if (!skipSymbol && posCol < token.span.end.column) {
-      const tsHover = symbolHover(source, uri, token);
+      const tsHover = symbolHover(source, uri, token, undefined, documents);
       if (tsHover) return tsHover;
     }
 
@@ -1725,24 +1776,26 @@ function findHoverInTokens(
     if (candidates.length > 1) {
       try {
         const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-        const ast = new Parser(tokens, filename, source).parse();
-        const resolution = inferPipelineCompanions(
-          ast,
-          new TypeScriptCompilationContext(filename),
-        ).stageResolutions.get(token.span.start.offset);
-        if (resolution) {
-          const resolved = `${resolution.module}.${resolution.method}`;
-          const typedHover = skipSymbol
-            ? null
-            : symbolHover(source, uri, token, resolution.module);
-          const typedDetails = typedHover?.contents;
-          return {
-            contents: {
-              kind: MarkupKind.Markdown,
-              value: `Resolves to \`${resolved}\`.${typeof typedDetails === "object" && "value" in typedDetails ? `\n\n${typedDetails.value}` : ""}`,
-            },
-            range: spanToRange(token.span),
-          };
+        const ast = tryParseProgram(source, uri, tokens, cache);
+        if (ast) {
+          const resolution = inferPipelineCompanions(
+            ast,
+            new TypeScriptCompilationContext(filename),
+          ).stageResolutions.get(token.span.start.offset);
+          if (resolution) {
+            const resolved = `${resolution.module}.${resolution.method}`;
+            const typedHover = skipSymbol
+              ? null
+              : symbolHover(source, uri, token, resolution.module, documents);
+            const typedDetails = typedHover?.contents;
+            return {
+              contents: {
+                kind: MarkupKind.Markdown,
+                value: `Resolves to \`${resolved}\`.${typeof typedDetails === "object" && "value" in typedDetails ? `\n\n${typedDetails.value}` : ""}`,
+              },
+              range: spanToRange(token.span),
+            };
+          }
         }
       } catch (error) {
         // Incomplete or ambiguous documents still get the candidate guidance.
@@ -1762,7 +1815,7 @@ function findHoverInTokens(
   // identifiers/member accesses named `map`, `filter`, `fail`, `record`, `error`,
   // etc. show their inferred TS type instead of static Effect docs.
   if (!skipSymbol && posCol < token.span.end.column) {
-    const tsHover = symbolHover(source, uri, token);
+    const tsHover = symbolHover(source, uri, token, undefined, documents);
     if (tsHover) return tsHover;
   }
 
@@ -1782,24 +1835,24 @@ function findHoverInTokens(
 }
 
 function isSuppressedInFunxLineFallback(
-  lines: string[],
+  doc: TextDocument,
   lineIndex: number,
   charIndex: number,
   uri: string,
 ): boolean {
   if (!uri.endsWith(".funx")) return false;
-  const currentLine = lines[lineIndex] ?? "";
-  const upToCursor = lines
-    .slice(0, lineIndex)
-    .concat(currentLine.slice(0, charIndex))
-    .join("\n");
+  const currentLine = lineTextAt(doc, lineIndex) ?? "";
+  const upToCursor = doc.getText({
+    start: { line: 0, character: 0 },
+    end: { line: lineIndex, character: charIndex },
+  });
   const ctx = detectJsxContext(upToCursor);
   if (ctx.kind !== "normal") return true;
   if (charIndex < currentLine.length) {
-    const throughChar = lines
-      .slice(0, lineIndex)
-      .concat(currentLine.slice(0, charIndex + 1))
-      .join("\n");
+    const throughChar = doc.getText({
+      start: { line: 0, character: 0 },
+      end: { line: lineIndex, character: charIndex + 1 },
+    });
     if (detectJsxContext(throughChar).kind !== "normal") {
       return true;
     }
@@ -1811,13 +1864,13 @@ function findHoverInLineText(
   currentLine: string,
   lineIndex: number,
   charIndex: number,
-  lines?: string[],
+  doc?: TextDocument,
   uri?: string,
 ): Hover | null {
   if (
-    lines &&
+    doc &&
     uri &&
-    isSuppressedInFunxLineFallback(lines, lineIndex, charIndex, uri)
+    isSuppressedInFunxLineFallback(doc, lineIndex, charIndex, uri)
   ) {
     return null;
   }
@@ -2028,6 +2081,7 @@ export function findHover(
   position: Position,
   skipSymbolOrDocuments: boolean | HoverDocument[] = false,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): Hover | null {
   if (!source || source.trim().length === 0) {
     return null;
@@ -2038,16 +2092,17 @@ export function findHover(
   const resolvedDocuments = Array.isArray(skipSymbolOrDocuments)
     ? skipSymbolOrDocuments
     : documents;
+  const resolvedCache = cache ?? new ParsedDocumentCache();
 
-  const lines = source.split("\n");
+  const doc = createTextDocument(source, uri);
   const lineIndex = position.line;
   const charIndex = position.character;
 
-  if (lineIndex < 0 || lineIndex >= lines.length) {
+  const currentLine = lineTextAt(doc, lineIndex);
+  if (currentLine === undefined) {
     return null;
   }
 
-  const currentLine = lines[lineIndex];
   if (charIndex < 0 || charIndex > currentLine.length) {
     return null;
   }
@@ -2055,18 +2110,16 @@ export function findHover(
   const posLine = lineIndex + 1;
   const posCol = charIndex + 1;
 
-  // 1. Try token-based hover first if the file lexes cleanly
-  let tokens: Token[] | null = null;
-  try {
-    const lexer = new Lexer(source, uri);
-    tokens = lexer.tokenize();
-  } catch (error) {
-    if (!isExpectedHoverError(error)) throw error;
-    tokens = null;
-  }
+  // 1. Try cached tokens first if the file lexes cleanly
+  const tokens = getParsedDocument(source, uri, resolvedCache).tokens;
 
   if (tokens && tokens.length > 0) {
-    const importedHover = importedSchemaHover(source, uri, position);
+    const importedHover = importedSchemaHover(
+      source,
+      uri,
+      position,
+      resolvedCache,
+    );
     if (importedHover) return importedHover;
     const hoverFromTokens = findHoverInTokens(
       tokens,
@@ -2077,6 +2130,7 @@ export function findHover(
       uri,
       skipSymbol,
       resolvedDocuments,
+      resolvedCache,
     );
     if (hoverFromTokens) {
       return hoverFromTokens;
@@ -2095,7 +2149,7 @@ export function findHover(
   }
 
   // 2. Fallback to line text-based inspection (e.g. if lexer threw or comments/unparsed code)
-  return findHoverInLineText(currentLine, lineIndex, charIndex, lines, uri);
+  return findHoverInLineText(currentLine, lineIndex, charIndex, doc, uri);
 }
 
 /** Async hover retains synchronous behavior for ordinary sources and compiles Wasm blocks when needed. */
@@ -2103,12 +2157,23 @@ export async function findHoverAsync(
   source: string,
   uri: string,
   position: Position,
+  cache?: ParsedDocumentCache,
+  documents?: HoverDocument[],
 ): Promise<Hover | null> {
-  if (!/\bas[ \t]*\{/.test(source)) return findHover(source, uri, position);
-  const immediate = findHover(source, uri, position, true);
+  const resolvedCache = cache ?? new ParsedDocumentCache();
+  if (!/\bas[ \t]*\{/.test(source))
+    return findHover(source, uri, position, false, documents, resolvedCache);
+  const immediate = findHover(
+    source,
+    uri,
+    position,
+    true,
+    documents,
+    resolvedCache,
+  );
   if (immediate) return immediate;
   try {
-    const tokens = new Lexer(source, uri).tokenize();
+    const tokens = getParsedDocument(source, uri, resolvedCache).tokens ?? [];
     const token = tokens.find(
       (t) =>
         t.span.start.line === position.line + 1 &&
@@ -2122,10 +2187,20 @@ export async function findHoverAsync(
     )
       return null;
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const { virtualSources, auxiliary } = collectImportSources(
+      filename,
+      source,
+      sourcesFromDocuments(documents),
+    );
     const context = new TypeScriptCompilationContext(filename);
     const result = await Effect.runPromise(
-      compileString(source, filename, { context, sourcemap: false }),
+      compileString(source, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
+    context.setAuxiliarySources(auxiliary);
     return symbolHoverFromResult(source, token, context, result);
   } catch (error) {
     if (!isExpectedHoverError(error)) throw error;

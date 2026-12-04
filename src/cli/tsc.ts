@@ -16,6 +16,7 @@ import {
 } from "../compiler/type-view-paths.js";
 import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { rewriteRelativeImports } from "../plugins/type-view.js";
+import { hasWatchFlag } from "./args.js";
 
 /** Resolve the compiler through the public package manifest, including TypeScript 7. */
 export function resolveTypeScriptCompiler(cwd: string): string {
@@ -29,7 +30,7 @@ export async function runTsc(
   args: string[],
   cwd = process.cwd(),
 ): Promise<number> {
-  if (args.some((arg) => arg === "--watch" || arg === "-w"))
+  if (hasWatchFlag(args, true))
     throw new Error(
       "funkscript tsc does not support watch mode; use tsc directly for watch mode",
     );

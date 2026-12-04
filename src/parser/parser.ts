@@ -221,8 +221,7 @@ export class Parser {
 
     if (throwOnError && this.diagnostics.length > 0) {
       const err = this.diagnostics[0];
-      (err as ParseError & { diagnostics?: ParseError[] }).diagnostics =
-        this.diagnostics;
+      err.diagnostics = this.diagnostics;
       throw err;
     }
 
@@ -313,6 +312,12 @@ export class Parser {
     return parseBindingDeclarationImpl(this, isJs);
   }
 
+  private toPattern(target: BindingTarget): Pattern {
+    return target.kind === "Identifier" || target.kind === "UpperIdentifier"
+      ? { kind: "VariablePattern", name: target, span: target.span }
+      : target;
+  }
+
   private expressionToBindingTarget(expr: Expression): BindingTarget | null {
     if (expr.kind === "Identifier" || expr.kind === "UpperIdentifier") {
       return expr;
@@ -340,19 +345,10 @@ export class Parser {
         } else if (entry.kind === "FieldEntry") {
           const subTarget = this.expressionToBindingTarget(entry.value);
           if (!subTarget) return null;
-          const subPattern: Pattern =
-            subTarget.kind === "Identifier" ||
-            subTarget.kind === "UpperIdentifier"
-              ? {
-                  kind: "VariablePattern",
-                  name: subTarget,
-                  span: subTarget.span,
-                }
-              : subTarget;
           fields.push({
             kind: "RecordPatternField",
             key: entry.key,
-            pattern: subPattern,
+            pattern: this.toPattern(subTarget),
             span: entry.span,
           });
         } else {
@@ -373,30 +369,13 @@ export class Parser {
           if (!subTarget) return null;
           elements.push({
             kind: "RestPattern",
-            argument:
-              subTarget.kind === "Identifier" ||
-              subTarget.kind === "UpperIdentifier"
-                ? {
-                    kind: "VariablePattern",
-                    name: subTarget,
-                    span: subTarget.span,
-                  }
-                : subTarget,
+            argument: this.toPattern(subTarget),
             span: el.span,
           });
         } else {
           const subTarget = this.expressionToBindingTarget(el);
           if (!subTarget) return null;
-          elements.push(
-            subTarget.kind === "Identifier" ||
-              subTarget.kind === "UpperIdentifier"
-              ? {
-                  kind: "VariablePattern",
-                  name: subTarget,
-                  span: subTarget.span,
-                }
-              : subTarget,
-          );
+          elements.push(this.toPattern(subTarget));
         }
       }
       return {
@@ -505,6 +484,34 @@ export class Parser {
     };
   }
 
+  private skipLayoutTokens(): void {
+    this.skipNewlines();
+    while (this.match(TokenType.INDENT) || this.match(TokenType.DEDENT)) {}
+    this.skipNewlines();
+  }
+
+  private parseOptionalReturnTypeWithArrow(): {
+    returnType: TypeNode | undefined;
+    arrowConsumed: boolean;
+  } {
+    let returnType: TypeNode | undefined;
+    let arrowConsumed = false;
+    if (this.match(TokenType.COLON)) {
+      returnType = this.parseTypeNode();
+    } else if (
+      this.check(TokenType.ARROW) &&
+      this.peekAhead(1).type === TokenType.UPPER_IDENTIFIER &&
+      (this.peekAhead(2).type === TokenType.ARROW ||
+        this.peekAhead(2).type === TokenType.NEWLINE)
+    ) {
+      this.advance(); // consume the arrow before the return type
+      arrowConsumed = true;
+      returnType = this.parseTypeNode();
+      this.match(TokenType.ARROW);
+    }
+    return { returnType, arrowConsumed };
+  }
+
   public parsePostfix(): Expression {
     let expr = this.parsePrimary();
 
@@ -534,18 +541,11 @@ export class Parser {
           span: { start: expr.span.start, end: template.span.end },
         };
       } else if (this.match(TokenType.LPAREN)) {
-        this.skipNewlines();
-        while (this.match(TokenType.INDENT) || this.match(TokenType.DEDENT)) {}
-        this.skipNewlines();
+        this.skipLayoutTokens();
         const args: Expression[] = [];
         if (!this.check(TokenType.RPAREN)) {
           do {
-            this.skipNewlines();
-            while (
-              this.match(TokenType.INDENT) ||
-              this.match(TokenType.DEDENT)
-            ) {}
-            this.skipNewlines();
+            this.skipLayoutTokens();
             if (this.check(TokenType.RPAREN)) break;
             if (this.match(TokenType.DOTDOTDOT)) {
               const dotSpan = this.previous().span;
@@ -558,20 +558,13 @@ export class Parser {
             } else {
               args.push(this.parseExpression());
             }
-            this.skipNewlines();
-            while (
-              this.match(TokenType.INDENT) ||
-              this.match(TokenType.DEDENT)
-            ) {}
-            this.skipNewlines();
+            this.skipLayoutTokens();
           } while (
             this.match(TokenType.COMMA) &&
             !this.check(TokenType.RPAREN)
           );
         }
-        this.skipNewlines();
-        while (this.match(TokenType.INDENT) || this.match(TokenType.DEDENT)) {}
-        this.skipNewlines();
+        this.skipLayoutTokens();
         const end = this.consume(
           TokenType.RPAREN,
           "Expected ')' after call arguments",
@@ -711,21 +704,8 @@ export class Parser {
     if (this.match(TokenType.LPAREN)) {
       const start = this.previous().span.start;
       if (this.match(TokenType.RPAREN)) {
-        let returnType: TypeNode | undefined;
-        let arrowConsumed = false;
-        if (this.match(TokenType.COLON)) {
-          returnType = this.parseTypeNode();
-        } else if (
-          this.check(TokenType.ARROW) &&
-          this.peekAhead(1).type === TokenType.UPPER_IDENTIFIER &&
-          (this.peekAhead(2).type === TokenType.ARROW ||
-            this.peekAhead(2).type === TokenType.NEWLINE)
-        ) {
-          this.advance();
-          arrowConsumed = true;
-          returnType = this.parseTypeNode();
-          this.match(TokenType.ARROW);
-        }
+        const { returnType, arrowConsumed } =
+          this.parseOptionalReturnTypeWithArrow();
         if (arrowConsumed || this.match(TokenType.ARROW)) {
           const body = this.parseFunctionBody(true);
           return {
@@ -802,21 +782,8 @@ export class Parser {
 
         this.consume(TokenType.RPAREN, "Expected ')' after parameters");
         this.validateValueParameters(params);
-        let returnType: TypeNode | undefined;
-        let arrowConsumed = false;
-        if (this.match(TokenType.COLON)) {
-          returnType = this.parseTypeNode();
-        } else if (
-          this.check(TokenType.ARROW) &&
-          this.peekAhead(1).type === TokenType.UPPER_IDENTIFIER &&
-          (this.peekAhead(2).type === TokenType.ARROW ||
-            this.peekAhead(2).type === TokenType.NEWLINE)
-        ) {
-          this.advance(); // consume the arrow before the return type
-          arrowConsumed = true;
-          returnType = this.parseTypeNode();
-          this.match(TokenType.ARROW);
-        }
+        const { returnType, arrowConsumed } =
+          this.parseOptionalReturnTypeWithArrow();
         if (!arrowConsumed && !this.match(TokenType.ARROW)) {
           throw new ParseError(
             "Expected '=>' after parameters",
@@ -835,21 +802,8 @@ export class Parser {
 
       this.consume(TokenType.RPAREN, "Expected ')' after expression");
 
-      let singleReturnType: TypeNode | undefined;
-      let arrowConsumed = false;
-      if (this.match(TokenType.COLON)) {
-        singleReturnType = this.parseTypeNode();
-      } else if (
-        this.check(TokenType.ARROW) &&
-        this.peekAhead(1).type === TokenType.UPPER_IDENTIFIER &&
-        (this.peekAhead(2).type === TokenType.ARROW ||
-          this.peekAhead(2).type === TokenType.NEWLINE)
-      ) {
-        this.advance(); // consume the arrow before the return type
-        arrowConsumed = true;
-        singleReturnType = this.parseTypeNode();
-        this.match(TokenType.ARROW);
-      }
+      const { returnType: singleReturnType, arrowConsumed } =
+        this.parseOptionalReturnTypeWithArrow();
 
       if (arrowConsumed || this.match(TokenType.ARROW)) {
         const body = this.parseFunctionBody(true);

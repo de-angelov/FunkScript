@@ -7,13 +7,15 @@ import {
 } from "typescript71/sync";
 import {
   type BindingTarget,
+  type BlockStatement,
   type CallExpression,
+  type EffectBlockExpression,
   type Expression,
   type FunctionExpression,
+  type MatchArm,
   type Pattern,
   type PipelineExpression,
   type Program,
-  type Span,
 } from "../../ast/types.js";
 import {
   type StageResolution,
@@ -40,7 +42,7 @@ import {
   pipelineCompanionCandidates,
 } from "./catalog.js";
 import { FunScriptError } from "../../errors.js";
-import { walkAst } from "../../ast/walk.js";
+import { isAstNode, walkAst } from "../../ast/walk.js";
 import type { TypeScriptCompilationContext } from "../typescript-context.js";
 import { createTypeScript7Probe } from "../typescript7-probe.js";
 
@@ -99,21 +101,18 @@ function collectPipelines(
   pipelines: PipelineExpression[] = [],
 ): PipelineExpression[] {
   if (!node || typeof node !== "object") return pipelines;
-  const n = node as Record<string, unknown>;
-  if (n.kind === "PipelineExpression") {
-    const pipeNode = n as unknown as PipelineExpression;
-    pipelines.push(pipeNode);
-    let curr = pipeNode;
+  if (isAstNode(node) && node.kind === "PipelineExpression") {
+    pipelines.push(node);
+    let curr: Expression = node;
     while (curr.kind === "PipelineExpression") {
       collectPipelines(curr.right, pipelines);
-      curr = curr.left as PipelineExpression;
+      curr = curr.left;
     }
     collectPipelines(curr, pipelines);
     return pipelines;
   }
-  for (const key of Object.keys(n)) {
+  for (const [key, child] of Object.entries(node)) {
     if (key === "span") continue;
-    const child = n[key];
     if (Array.isArray(child)) {
       for (const item of child) collectPipelines(item, pipelines);
     } else if (child && typeof child === "object") {
@@ -129,30 +128,29 @@ function collectDirectCalls(
   calls: CallExpression[] = [],
 ): CallExpression[] {
   if (!node || typeof node !== "object") return calls;
-  const n = node as Record<string, unknown>;
-  if (n.kind === "PipelineExpression") {
-    let curr = n as unknown as PipelineExpression;
-    const stages: Expression[] = [];
-    while (curr.kind === "PipelineExpression") {
-      stages.unshift(curr.right);
-      curr = curr.left as PipelineExpression;
+  if (isAstNode(node)) {
+    if (node.kind === "PipelineExpression") {
+      let curr: Expression = node;
+      const stages: Expression[] = [];
+      while (curr.kind === "PipelineExpression") {
+        stages.unshift(curr.right);
+        curr = curr.left;
+      }
+      stages.unshift(curr);
+      collectDirectCalls(stages[0], inPipeline, calls);
+      for (let i = 1; i < stages.length; i++) {
+        collectDirectCalls(stages[i], true, calls);
+      }
+      return calls;
     }
-    stages.unshift(curr);
-    collectDirectCalls(stages[0], inPipeline, calls);
-    for (let i = 1; i < stages.length; i++) {
-      collectDirectCalls(stages[i], true, calls);
+    if (node.kind === "CallExpression") {
+      if (!inPipeline) calls.push(node);
+      collectDirectCalls(node.callee, inPipeline, calls);
+      for (const arg of node.args) collectDirectCalls(arg, inPipeline, calls);
+      return calls;
     }
-    return calls;
   }
-  if (n.kind === "CallExpression") {
-    const callNode = n as unknown as CallExpression;
-    if (!inPipeline) calls.push(callNode);
-    collectDirectCalls(callNode.callee, inPipeline, calls);
-    for (const arg of callNode.args) collectDirectCalls(arg, inPipeline, calls);
-    return calls;
-  }
-  for (const key of Object.keys(n)) {
-    const child = n[key];
+  for (const child of Object.values(node)) {
     if (Array.isArray(child)) {
       for (const item of child) collectDirectCalls(item, inPipeline, calls);
     } else if (child && typeof child === "object") {
@@ -335,7 +333,7 @@ export function inferPipelineCompanions(
     Boolean(pipelineScopeBindings.get(offset)?.has(name));
 
   const immediateBlockBindings = (
-    node: Record<string, unknown>,
+    node: BlockStatement | EffectBlockExpression | MatchArm,
   ): Set<string> => {
     const names = new Set<string>();
     const visit = (cur: unknown): void => {
@@ -344,25 +342,26 @@ export function inferPipelineCompanions(
         cur.forEach(visit);
         return;
       }
-      const c = cur as Record<string, unknown>;
-      if (
-        c !== node &&
-        (c.kind === "FunctionExpression" ||
-          c.kind === "BlockStatement" ||
-          c.kind === "EffectBlockExpression" ||
-          c.kind === "MatchArm")
-      ) {
-        return;
+      if (isAstNode(cur)) {
+        if (
+          cur !== node &&
+          (cur.kind === "FunctionExpression" ||
+            cur.kind === "BlockStatement" ||
+            cur.kind === "EffectBlockExpression" ||
+            cur.kind === "MatchArm")
+        ) {
+          return;
+        }
+        if (cur.kind === "BindingDeclaration") {
+          addBindingNames(cur.id, names);
+        }
       }
-      if (c.kind === "BindingDeclaration") {
-        addBindingNames(c.id as BindingTarget, names);
-      }
-      for (const [k, v] of Object.entries(c)) {
+      for (const [k, v] of Object.entries(cur)) {
         if (k !== "span") visit(v);
       }
     };
     if (node.kind === "MatchArm" && node.pattern) {
-      addPatternNames(node.pattern as Pattern, names);
+      addPatternNames(node.pattern, names);
     }
     visit(node);
     return names;
@@ -373,7 +372,7 @@ export function inferPipelineCompanions(
     for (const param of fn.params ?? []) addBindingNames(param.name, names);
     walkAst(fn.body, (node) => {
       if (
-        node !== (fn.body as unknown as Record<string, unknown>) &&
+        node !== fn.body &&
         (node.kind === "FunctionExpression" ||
           node.kind === "BlockStatement" ||
           node.kind === "EffectBlockExpression" ||
@@ -382,7 +381,7 @@ export function inferPipelineCompanions(
         return false;
       }
       if (node.kind === "BindingDeclaration") {
-        addBindingNames(node.id as BindingTarget, names);
+        addBindingNames(node.id, names);
       }
     });
     return names;
@@ -401,70 +400,66 @@ export function inferPipelineCompanions(
       );
       return;
     }
-    const n = node as Record<string, unknown>;
     let scope = inherited;
     let nextScope = currentScopeId;
-    if (n.kind === "FunctionExpression") {
-      nextScope = nextScopeId++;
-      scopeParent.set(nextScope, currentScopeId);
-      const declared = functionBindings(n as unknown as FunctionExpression);
-      scopeDeclaredNames.set(nextScope, declared);
-      scope = new Set([...inherited, ...declared]);
-    } else if (
-      n.kind === "BlockStatement" ||
-      n.kind === "EffectBlockExpression" ||
-      n.kind === "MatchArm"
-    ) {
-      nextScope = nextScopeId++;
-      scopeParent.set(nextScope, currentScopeId);
-      const declared = immediateBlockBindings(n);
-      scopeDeclaredNames.set(nextScope, declared);
-      scope = new Set([...inherited, ...declared]);
-    }
-
-    if (
-      n.kind === "BindingDeclaration" &&
-      (n.id as { kind?: string; name?: string })?.kind === "Identifier" &&
-      (n.init as { kind?: string; span?: Span })?.kind === "PipelineExpression"
-    ) {
-      pipelineBindingNames.set((n.init as { span: Span }).span.start.offset, {
-        name: (n.id as { name: string }).name,
-        scopeId: nextScope,
-        isAssignment: false,
-      });
-    } else if (
-      n.kind === "AssignmentStatement" &&
-      (n.target as { kind?: string; name?: string })?.kind === "Identifier" &&
-      (n.value as { kind?: string; span?: Span })?.kind === "PipelineExpression"
-    ) {
-      pipelineBindingNames.set((n.value as { span: Span }).span.start.offset, {
-        name: (n.target as { name: string }).name,
-        scopeId: nextScope,
-        isAssignment: true,
-      });
-    }
-
-    if (n.kind === "PipelineExpression") {
-      pipelineScopeIds.set(
-        (n as unknown as PipelineExpression).span.start.offset,
-        nextScope,
-      );
-      for (const stage of unrollPipeline(
-        n as unknown as PipelineExpression,
-      ).slice(1)) {
-        const names =
-          pipelineScopeBindings.get(stage.span.start.offset) ??
-          new Set<string>();
-        for (const name of scope) names.add(name);
-        pipelineScopeBindings.set(stage.span.start.offset, names);
+    if (isAstNode(node)) {
+      if (node.kind === "FunctionExpression") {
+        nextScope = nextScopeId++;
+        scopeParent.set(nextScope, currentScopeId);
+        const declared = functionBindings(node);
+        scopeDeclaredNames.set(nextScope, declared);
+        scope = new Set([...inherited, ...declared]);
+      } else if (
+        node.kind === "BlockStatement" ||
+        node.kind === "EffectBlockExpression" ||
+        node.kind === "MatchArm"
+      ) {
+        nextScope = nextScopeId++;
+        scopeParent.set(nextScope, currentScopeId);
+        const declared = immediateBlockBindings(node);
+        scopeDeclaredNames.set(nextScope, declared);
+        scope = new Set([...inherited, ...declared]);
       }
-    } else if (n.kind === "CallExpression") {
-      const offset = (n as unknown as CallExpression).span.start.offset;
-      const names = pipelineScopeBindings.get(offset) ?? new Set<string>();
-      for (const name of scope) names.add(name);
-      pipelineScopeBindings.set(offset, names);
+
+      if (
+        node.kind === "BindingDeclaration" &&
+        node.id.kind === "Identifier" &&
+        node.init.kind === "PipelineExpression"
+      ) {
+        pipelineBindingNames.set(node.init.span.start.offset, {
+          name: node.id.name,
+          scopeId: nextScope,
+          isAssignment: false,
+        });
+      } else if (
+        node.kind === "AssignmentStatement" &&
+        node.target.kind === "Identifier" &&
+        node.value.kind === "PipelineExpression"
+      ) {
+        pipelineBindingNames.set(node.value.span.start.offset, {
+          name: node.target.name,
+          scopeId: nextScope,
+          isAssignment: true,
+        });
+      }
+
+      if (node.kind === "PipelineExpression") {
+        pipelineScopeIds.set(node.span.start.offset, nextScope);
+        for (const stage of unrollPipeline(node).slice(1)) {
+          const names =
+            pipelineScopeBindings.get(stage.span.start.offset) ??
+            new Set<string>();
+          for (const name of scope) names.add(name);
+          pipelineScopeBindings.set(stage.span.start.offset, names);
+        }
+      } else if (node.kind === "CallExpression") {
+        const offset = node.span.start.offset;
+        const names = pipelineScopeBindings.get(offset) ?? new Set<string>();
+        for (const name of scope) names.add(name);
+        pipelineScopeBindings.set(offset, names);
+      }
     }
-    for (const [key, child] of Object.entries(n)) {
+    for (const [key, child] of Object.entries(node)) {
       if (key === "span") continue;
       if (Array.isArray(child))
         child.forEach((item) => collectPipelineScopes(item, scope, nextScope));

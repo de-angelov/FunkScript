@@ -142,6 +142,21 @@ describe("Zod and @effect/schema bidirectional interop", () => {
       expect(SimpleSchema["~standard"]?.version).toBe(1);
       expect(SimpleSchema["~standard"]?.vendor).toBe("zod");
     });
+
+    it("rethrows unexpected synchronous errors instead of swallowing them", async () => {
+      const BrokenZod = z.string().refine(() => {
+        throw new TypeError("unexpected sync bug");
+      });
+      const BrokenSchema = fromZod(BrokenZod);
+
+      const exit = await Effect.runPromiseExit(
+        decodeUnknown(BrokenSchema)("ok"),
+      );
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(String(exit.cause)).toContain("unexpected sync bug");
+      }
+    });
   });
 
   describe("toZod", () => {
@@ -300,6 +315,21 @@ describe("Zod and @effect/schema bidirectional interop", () => {
       const failed = await ZodItem["~standard"].validate({ id: "invalid" });
       expect(failed.issues).toBeDefined();
       expect(failed.issues?.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("rethrows unexpected non-async errors in toZod", () => {
+      const BrokenEffect = EffectSchema.String.pipe(
+        EffectSchema.check(
+          EffectSchema.makeFilter(() => {
+            throw new TypeError("unexpected schema defect");
+          }),
+        ),
+      );
+      const BrokenZod = toZod(BrokenEffect);
+
+      expect(() => BrokenZod.safeParse("ok")).toThrow(
+        "Result adapter can only return schema issues",
+      );
     });
   });
 

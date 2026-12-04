@@ -737,6 +737,11 @@ export type ASTNode =
   | Pattern
   | EffectStatement
   | RecordEntry
+  | SchemaBody
+  | DotPathExpression
+  | RecordTypeField
+  | JSXOpeningElement
+  | JSXClosingElement
   | StringPart
   | TypeNode
   | MatchArm

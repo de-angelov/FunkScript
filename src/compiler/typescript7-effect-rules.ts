@@ -1,7 +1,7 @@
 import * as ts7 from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
 import { walkAst } from "../ast/walk.js";
-import { collectPatternVars } from "./ast-inspection.js";
+import { collectPatternVars } from "./ast-inspection-dynamic.js";
 
 /** Recognize type-aware rules in generated Effect blocks using the native checker. */
 export function checkTypeScript7EffectRules(

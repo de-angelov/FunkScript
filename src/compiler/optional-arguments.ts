@@ -36,13 +36,10 @@ export function resolveOptionalArguments(
 } {
   const spans = new Map<number, Span>();
   walkAst(ast, (node) => {
-    const span = node.span as Span | undefined;
+    const span = "span" in node ? node.span : undefined;
     if (span?.start) spans.set(span.start.offset, span);
-    if (
-      (node.kind === "CallExpression" || node.kind === "NewExpression") &&
-      Array.isArray(node.args)
-    ) {
-      for (const arg of node.args as Array<{ span: Span }>) {
+    if (node.kind === "CallExpression") {
+      for (const arg of node.args) {
         spans.set(arg.span.start.offset, arg.span);
       }
     }

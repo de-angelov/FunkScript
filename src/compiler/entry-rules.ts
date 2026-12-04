@@ -1,8 +1,5 @@
 import * as path from "node:path";
-import * as syncFs from "node:fs";
-import type { Program } from "../ast/types.js";
-import { isFileNotFoundError } from "../errors.js";
-import { astName, astChild, type AstInspectNode } from "./ast-inspection.js";
+import type { ASTNode, Program } from "../ast/types.js";
 import {
   loadProjectConfig,
   type FunScriptProjectConfig,
@@ -36,29 +33,7 @@ function loadExplicitEntryConfig(
   projectConfig?: FunScriptProjectConfig,
 ): readonly string[] | undefined {
   const funConfig = projectConfig ?? loadProjectConfig(cwd);
-  if (Array.isArray(funConfig.entry)) {
-    return funConfig.entry;
-  }
-
-  try {
-    const configPath = path.join(cwd, "funscript.json");
-    if (syncFs.existsSync(configPath)) {
-      const config = JSON.parse(syncFs.readFileSync(configPath, "utf8")) as {
-        entry?: unknown;
-      };
-      if (Array.isArray(config.entry)) {
-        return config.entry.filter(
-          (entry): entry is string => typeof entry === "string",
-        );
-      }
-    }
-  } catch (error) {
-    if (!isFileNotFoundError(error) && !(error instanceof SyntaxError)) {
-      throw error;
-    }
-  }
-
-  return undefined;
+  return Array.isArray(funConfig.entry) ? funConfig.entry : undefined;
 }
 
 function isDefaultEntryFilename(funPath: string, cwd: string): boolean {
@@ -85,20 +60,18 @@ function isDefaultEntryFilename(funPath: string, cwd: string): boolean {
 
 function exportsMain(ast: Program | undefined): boolean {
   if (!ast?.body || !Array.isArray(ast.body)) return false;
-  for (const stmt of ast.body as unknown as Array<Record<string, unknown>>) {
+  for (const stmt of ast.body) {
     if (
       stmt.kind === "ExportDeclaration" &&
-      (stmt.declaration as { id?: { name?: string } } | undefined)?.id?.name ===
-        "main"
+      "id" in stmt.declaration &&
+      "name" in stmt.declaration.id &&
+      stmt.declaration.id.name === "main"
     ) {
       return true;
     }
     if (
       stmt.kind === "ExportFromDeclaration" &&
-      Array.isArray(stmt.specifiers) &&
-      (stmt.specifiers as Array<{ local?: { name?: string } }>).some(
-        (s) => s.local?.name === "main",
-      )
+      stmt.specifiers.some((s) => s.local.name === "main")
     ) {
       return true;
     }
@@ -141,27 +114,29 @@ const EFFECT_RUNNER_MODULES = new Set([
 ]);
 
 export function getEffectRunnerName(
-  node: AstInspectNode | null | undefined,
+  node: ASTNode | null | undefined,
 ): string | null {
   if (!node) return null;
   if (node.kind === "MemberExpression") {
-    const objName = astName(astChild(node, "object"));
-    const propName = astName(astChild(node, "property"));
+    const objName =
+      node.object.kind === "Identifier" ||
+      node.object.kind === "UpperIdentifier"
+        ? node.object.name
+        : undefined;
+    const propName = node.property.name;
     if (objName === "ManagedRuntime" && propName === "make") {
       return "ManagedRuntime.make";
     }
     if (
       objName &&
-      propName &&
       EFFECT_RUNNER_MODULES.has(objName) &&
       EFFECT_RUNNER_FUNCTIONS.has(propName)
     ) {
       return `${objName}.${propName}`;
     }
   } else if (node.kind === "Identifier") {
-    const name = astName(node);
-    if (name && EFFECT_RUNNER_FUNCTIONS.has(name)) {
-      return name;
+    if (EFFECT_RUNNER_FUNCTIONS.has(node.name)) {
+      return node.name;
     }
   }
   return null;

@@ -1,4 +1,4 @@
-import { astBool, astString, type AstInspectNode } from "../ast-inspection.js";
+import type { ASTNode } from "../../ast/types.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 interface ControlFlowPolicy {
@@ -8,13 +8,13 @@ interface ControlFlowPolicy {
 
 /** Check one AST node without owning traversal or diagnostic formatting. */
 export function checkControlFlowRules(
-  node: AstInspectNode,
+  node: ASTNode,
   currentInMatchArm: boolean,
   policy: ControlFlowPolicy,
   addAstDiag: RuleDiagnostic,
 ): void {
   if (node.kind === "TypedHole" && !policy.allowHoles) {
-    const label = astString(node, "label") || "???";
+    const label = node.label || "???";
     addAstDiag(
       node.span,
       "TYPED_HOLE",
@@ -27,7 +27,7 @@ export function checkControlFlowRules(
 
   if (
     node.kind === "WhenStatement" &&
-    astBool(node, "isEarlyReturn") &&
+    node.isEarlyReturn &&
     !policy.allowEarlyReturns
   ) {
     addAstDiag(
@@ -40,11 +40,7 @@ export function checkControlFlowRules(
     );
   }
 
-  if (
-    node.kind === "MatchExpression" &&
-    !astBool(node, "isCatch") &&
-    currentInMatchArm
-  ) {
+  if (node.kind === "MatchExpression" && !node.isCatch && currentInMatchArm) {
     addAstDiag(
       node.span,
       "NESTED_MATCH",

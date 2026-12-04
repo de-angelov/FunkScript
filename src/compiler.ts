@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   type BindingTarget,
+  type MemberExpression,
   type Pattern,
   type Program,
   type Span,
@@ -120,53 +121,51 @@ function validateNoBannedTypes(ast: Program): void {
       (node.kind === "SchemaDeclaration" ||
         node.kind === "ErrorDeclaration" ||
         node.kind === "ServiceDeclaration") &&
-      (node.id as { name?: string })?.name === "JSNullish"
+      node.id.name === "JSNullish"
     ) {
       throw new FunScriptError(
         "'JSNullish' is a built-in interop type and cannot be redeclared",
-        node.span as Span | undefined,
+        node.span,
       );
     }
     if (node.kind === "ImportDeclaration") {
-      const decl =
-        node as unknown as import("./ast/types.js").ImportDeclaration;
       if (
-        decl.defaultBinding?.name === "JSNullish" ||
-        decl.namespaceBinding?.name === "JSNullish" ||
-        decl.specifiers.some(
+        node.defaultBinding?.name === "JSNullish" ||
+        node.namespaceBinding?.name === "JSNullish" ||
+        node.specifiers.some(
           (specifier) => specifier.local.name === "JSNullish",
         )
       ) {
         throw new FunScriptError(
           "'JSNullish' is a built-in interop type and cannot be imported as a local name",
-          node.span as Span | undefined,
+          node.span,
         );
       }
     }
     if (node.kind === "TypeReferenceNode") {
-      const typeName = (node.name as { name?: string })?.name;
+      const typeName = node.name.name;
       if (typeName === "Any") {
         throw new FunScriptError(
           "The 'Any' type is disabled in FunkScript; use 'Unknown' and decode with Schema, or specify a concrete type",
-          node.span as Span | undefined,
+          node.span,
         );
       }
       if (typeName === "Unit") {
         throw new FunScriptError(
           "The 'Unit' type has been unified to 'Void' in FunkScript; use 'Void' instead",
-          node.span as Span | undefined,
+          node.span,
         );
       }
       if (typeName === "Null") {
         throw new FunScriptError(
           "The 'Null' type is disabled in FunkScript; model absence using 'Option<T>' instead",
-          node.span as Span | undefined,
+          node.span,
         );
       }
       if (typeName === "Undefined") {
         throw new FunScriptError(
           "The 'Undefined' type is disabled in FunkScript; model absence using 'Option<T>' instead",
-          node.span as Span | undefined,
+          node.span,
         );
       }
     }
@@ -177,10 +176,10 @@ function validateNoBannedTypes(ast: Program): void {
 function validateNoHoles(ast: Program): void {
   walkAst(ast, (node) => {
     if (node.kind === "TypedHole") {
-      const label = (node as { label?: string }).label || "???";
+      const label = node.label || "???";
       throw new FunScriptError(
         `Typed hole '${label}' is unfinished code. Implement this expression before building or type-checking.`,
-        node.span as Span | undefined,
+        node.span,
       );
     }
   });
@@ -189,13 +188,10 @@ function validateNoHoles(ast: Program): void {
 /** Reject early returns ('when (...) =>') unless allowEarlyReturns is explicitly enabled. */
 function validateNoEarlyReturns(ast: Program): void {
   walkAst(ast, (node) => {
-    if (
-      node.kind === "WhenStatement" &&
-      (node as { isEarlyReturn?: boolean }).isEarlyReturn
-    ) {
+    if (node.kind === "WhenStatement" && node.isEarlyReturn) {
       throw new FunScriptError(
         "Early returns ('when (...) =>') are disabled by default; use 'match' for conditional branching or 'effect' blocks for sequential workflows, or enable 'allowEarlyReturns' in funscript.config.fun",
-        node.span as Span | undefined,
+        node.span,
       );
     }
   });
@@ -210,13 +206,13 @@ function validateNoTs(ast: Program): void {
     ) {
       throw new FunScriptError(
         "TypeScript escapes are disabled by --no-ts; write this code in FunkScript",
-        node.span as Span | undefined,
+        node.span,
       );
     }
     if (node.kind === "AsDeclaration") {
       throw new FunScriptError(
         "AssemblyScript blocks are disabled by --no-ts; write this code in FunkScript",
-        node.span as Span | undefined,
+        node.span,
       );
     }
   });
@@ -227,33 +223,24 @@ function validateNoGlobalThis(ast: Program): void {
   walkAst(ast, (node, parent, property) => {
     if (
       (node.kind === "MemberExpression" || node.kind === "IndexExpression") &&
-      ["window", "self", "global"].includes(
-        (node.object as { name?: string } | undefined)?.name ?? "",
-      )
+      (node.object.kind === "Identifier" ||
+        node.object.kind === "UpperIdentifier") &&
+      ["window", "self", "global"].includes(node.object.name)
     ) {
       const member =
         node.kind === "MemberExpression"
-          ? (node.property as { name?: string } | undefined)?.name
-          : (
-                node.index as
-                  | {
-                      kind?: string;
-                      parts?: { kind?: string; value?: string }[];
-                    }
-                  | undefined
-              )?.kind === "StringLiteral"
-            ? (
-                node.index as { parts?: { kind?: string; value?: string }[] }
-              ).parts
-                ?.map((part) =>
-                  part.kind === "StringRawPart" ? (part.value ?? "") : "",
+          ? node.property.name
+          : node.index.kind === "StringLiteral"
+            ? node.index.parts
+                .map((part) =>
+                  part.kind === "StringRawPart" ? part.value : "",
                 )
                 .join("")
             : undefined;
       if (member === "globalThis")
         throw new FunScriptError(
           "globalThis is disabled by project policy; use explicit FunkScript imports and interop",
-          node.span as Span | undefined,
+          node.span,
         );
     }
     const isPropertyName =
@@ -263,7 +250,7 @@ function validateNoGlobalThis(ast: Program): void {
       (parent?.kind === "RecordFieldSchema" && property === "name") ||
       (parent?.kind === "RecordPatternField" &&
         property === "key" &&
-        Boolean((parent as { pattern?: unknown }).pattern));
+        Boolean(parent.pattern));
     if (
       node.kind === "Identifier" &&
       node.name === "globalThis" &&
@@ -271,7 +258,7 @@ function validateNoGlobalThis(ast: Program): void {
     ) {
       throw new FunScriptError(
         "globalThis is disabled by project policy; use explicit FunkScript imports and interop",
-        node.span as Span | undefined,
+        node.span,
       );
     }
   });
@@ -345,13 +332,13 @@ function validateMaxDestructureDepth(ast: Program, maxDepth: number): void {
 
   walkAst(ast, (node) => {
     if (node.kind === "BindingDeclaration") {
-      checkDepth(node.id as BindingTarget, (node.id as BindingTarget).span);
+      checkDepth(node.id, node.id.span);
     } else if (node.kind === "Parameter") {
-      checkDepth(node.name as BindingTarget, (node.name as BindingTarget).span);
+      checkDepth(node.name, node.name.span);
     } else if (node.kind === "MatchArm") {
-      checkDepth(node.pattern as Pattern, (node.pattern as Pattern).span);
+      checkDepth(node.pattern, node.pattern.span);
     } else if (node.kind === "EffectBindStatement") {
-      checkDepth(node.id as BindingTarget, (node.id as BindingTarget).span);
+      checkDepth(node.id, node.id.span);
     }
   });
 }
@@ -360,35 +347,20 @@ function validateMaxDestructureDepth(ast: Program, maxDepth: number): void {
 function validateBarePipelines(ast: Program): void {
   walkAst(ast, (node) => {
     if (node.kind === "PipelineExpression") {
-      const stage = node.right as
-        { kind?: string; callee?: { kind?: string } } | undefined;
-      let target: {
-        object?: { kind?: string; name?: string };
-        property?: { kind?: string; name?: string };
-        span?: Span;
-      } | null = null;
-      if (stage?.kind === "MemberExpression") {
-        target = stage as {
-          object?: { kind?: string; name?: string };
-          property?: { kind?: string; name?: string };
-          span?: Span;
-        };
+      const stage = node.right;
+      let target: MemberExpression | null = null;
+      if (stage.kind === "MemberExpression") {
+        target = stage;
       } else if (
-        stage?.kind === "CallExpression" &&
-        stage.callee?.kind === "MemberExpression"
+        stage.kind === "CallExpression" &&
+        stage.callee.kind === "MemberExpression"
       ) {
-        target = stage.callee as {
-          object?: { kind?: string; name?: string };
-          property?: { kind?: string; name?: string };
-          span?: Span;
-        };
+        target = stage.callee;
       }
       if (
         target &&
-        target.object?.kind === "UpperIdentifier" &&
-        target.property?.kind === "Identifier" &&
-        target.object.name &&
-        target.property.name
+        target.object.kind === "UpperIdentifier" &&
+        target.property.kind === "Identifier"
       ) {
         const modName = target.object.name;
         const methodName = target.property.name;
@@ -440,15 +412,9 @@ function validateEffectOnly(
       node.kind === "ImportDeclaration" ||
       node.kind === "ExportFromDeclaration"
     ) {
-      const parts =
-        (
-          node.source as
-            { parts?: { kind?: string; value?: string }[] } | undefined
-        )?.parts ?? [];
+      const parts = node.source.parts;
       const name = parts
-        .map((part) =>
-          part.kind === "StringRawPart" ? (part.value ?? "") : "",
-        )
+        .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
         .join("");
       if (
         !name.startsWith("./") &&
@@ -459,7 +425,7 @@ function validateEffectOnly(
       ) {
         throw new FunScriptError(
           `Effect-only policy disallows import '${name}'; use an Effect ecosystem package or a local module`,
-          node.span as Span | undefined,
+          node.span,
         );
       }
       if (
@@ -476,7 +442,7 @@ function validateEffectOnly(
         if (!isPathPolicyEnabled(options.effectOnlyDirectories, root, target)) {
           throw new FunScriptError(
             `Effect-only local import '${name}' must remain within an Effect-only directory`,
-            node.span as Span | undefined,
+            node.span,
           );
         }
         const nonFunSources = [
@@ -495,7 +461,7 @@ function validateEffectOnly(
         ) {
           throw new FunScriptError(
             `Effect-only local import '${name}' resolves to a JavaScript or TypeScript file`,
-            node.span as Span | undefined,
+            node.span,
           );
         }
         const funSources = [
@@ -511,7 +477,7 @@ function validateEffectOnly(
         if (!resolved)
           throw new FunScriptError(
             `Effect-only local import '${name}' must resolve to a FunkScript source file`,
-            node.span as Span | undefined,
+            node.span,
           );
         if (fs.existsSync(resolved)) {
           const real = fs.realpathSync(resolved);
@@ -527,7 +493,7 @@ function validateEffectOnly(
           ) {
             throw new FunScriptError(
               `Effect-only local import '${name}' must resolve to FunkScript inside an Effect-only directory`,
-              node.span as Span | undefined,
+              node.span,
             );
           }
         }
@@ -539,12 +505,15 @@ function validateEffectOnly(
     )
       throw new FunScriptError(
         "Effect-only policy disallows 'js' interop; use Effect ecosystem APIs",
-        node.span as Span | undefined,
+        node.span,
       );
-    if (node.kind === "SchemaDeclaration" && node.isTs)
+    if (
+      node.kind === "SchemaDeclaration" &&
+      node.body.kind === "TsDerivedSchema"
+    )
       throw new FunScriptError(
         "Effect-only policy disallows TypeScript-derived schemas",
-        node.span as Span | undefined,
+        node.span,
       );
     const isPropertyName =
       (parent?.kind === "MemberExpression" && property === "property") ||
@@ -553,15 +522,15 @@ function validateEffectOnly(
       (parent?.kind === "RecordFieldSchema" && property === "name") ||
       (parent?.kind === "RecordPatternField" &&
         property === "key" &&
-        Boolean((parent as { pattern?: unknown }).pattern));
+        Boolean(parent.pattern));
     if (
       (node.kind === "Identifier" || node.kind === "UpperIdentifier") &&
-      forbiddenGlobals.has(node.name as string) &&
+      forbiddenGlobals.has(node.name) &&
       !isPropertyName
     ) {
       throw new FunScriptError(
-        `Effect-only policy disallows '${String(node.name)}'; use an Effect ecosystem API`,
-        node.span as Span | undefined,
+        `Effect-only policy disallows '${node.name}'; use an Effect ecosystem API`,
+        node.span,
       );
     }
   });
@@ -600,12 +569,15 @@ export const compileString = (
             const blocks = ast.body.filter(
               (decl) => decl.kind === "AsDeclaration",
             );
-            return blocks.length === 0
+            return blocks.length === 0 || options?.noTs || options?.effectOnly
               ? Effect.succeed(ast)
               : Effect.tryPromise({
                   try: async () => {
                     for (const decl of blocks)
-                      await prepareAssemblyScript(decl);
+                      await prepareAssemblyScript(
+                        decl,
+                        options?.sourcePath ?? filename,
+                      );
                     return ast;
                   },
                   catch: (error: unknown) =>

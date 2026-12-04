@@ -1,4 +1,5 @@
 import {
+  type ASTNode,
   type ArrayExpression,
   type BinaryExpression,
   type BindingDeclaration,
@@ -17,7 +18,6 @@ import {
   type JSXChild,
   type JSXElement,
   type JSXSelfClosingElement,
-  type JSXTagName,
   type Literal,
   type MatchArm,
   type MatchExpression,
@@ -45,6 +45,7 @@ import {
 import { renderExportFrom, renderImport } from "../emitter/imports.js";
 import { Lexer } from "../lexer/lexer.js";
 import { KEYWORDS, BANNED_KEYWORDS } from "../lexer/tokens.js";
+import { formatJsxTagName } from "../parser/jsx.js";
 import { Parser } from "../parser/parser.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { ASSOCIATIVITY, PRECEDENCE } from "./operator-precedence.js";
@@ -52,7 +53,6 @@ import {
   CommentAttachments,
   extractComments,
   type Comment,
-  type AstInspectNode,
 } from "./comments.js";
 export { extractComments, type Comment } from "./comments.js";
 
@@ -67,11 +67,21 @@ export interface FormatOptions {
   filename?: string;
 }
 
+interface PipelineStep {
+  deferred: boolean;
+  expr: Expression;
+}
+
+interface PipelineChain {
+  head: Expression;
+  steps: PipelineStep[];
+}
+
 export class Formatter {
   private indentSize: number;
   private lineWidth: number;
   private inlinePipelineDepth = 0;
-  private leadingComments = new Map<AstInspectNode, Comment[]>();
+  private leadingComments = new Map<ASTNode, Comment[]>();
   private trailingComments = new Map<number, Comment>();
   private eofComments: Comment[] = [];
 
@@ -102,10 +112,7 @@ export class Formatter {
       .replace(/\{/g, "\\{");
   }
 
-  private formatLeadingComments(
-    node: AstInspectNode,
-    indentStr: string,
-  ): string {
+  private formatLeadingComments(node: ASTNode, indentStr: string): string {
     const comments = this.leadingComments.get(node);
     if (!comments || comments.length === 0) return "";
 
@@ -119,7 +126,8 @@ export class Formatter {
     }
 
     const lastComment = comments[comments.length - 1];
-    const blankAfter = node.span && node.span.start.line - lastComment.line > 1;
+    const nodeSpan = "span" in node ? node.span : undefined;
+    const blankAfter = nodeSpan && nodeSpan.start.line - lastComment.line > 1;
 
     return lines.join("\n") + "\n" + (blankAfter ? "\n" : "");
   }
@@ -506,22 +514,13 @@ export class Formatter {
           indent + this.indentSize,
         );
         return `${sig}\n${body}`;
-      } else if (
-        init.body.kind === "PipelineExpression" &&
-        this.shouldExpandPipeline(
-          this.unrollPipeline(init.body),
-          indent + this.indentSize,
-        )
-      ) {
-        const body = this.formatPipelineExpression(
-          init.body,
-          indent + this.indentSize,
-        );
-        return `${sig}\n${this.spaces(indent + this.indentSize)}${body}`;
-      } else {
-        const body = this.formatExpression(init.body, indent);
-        return `${sig} ${body}`;
       }
+      const expanded = this.tryFormatExpandedPipeline(init.body, indent);
+      if (expanded !== null) {
+        return `${sig}\n${this.spaces(indent + this.indentSize)}${expanded}`;
+      }
+      const body = this.formatExpression(init.body, indent);
+      return `${sig} ${body}`;
     }
 
     if (init.kind === "RecordExpression") {
@@ -530,11 +529,9 @@ export class Formatter {
       }
     }
 
-    if (init.kind === "PipelineExpression") {
-      const chain = this.unrollPipeline(init);
-      if (this.shouldExpandPipeline(chain, indent + this.indentSize)) {
-        return `\n${this.spaces(indent + this.indentSize)}${this.formatPipelineExpression(init, indent + this.indentSize)}`;
-      }
+    const expandedPipeline = this.tryFormatExpandedPipeline(init, indent);
+    if (expandedPipeline !== null) {
+      return `\n${this.spaces(indent + this.indentSize)}${expandedPipeline}`;
     }
 
     if (init.kind === "EffectBlockExpression") {
@@ -558,33 +555,58 @@ export class Formatter {
     return ` ${this.formatExpression(init, indent)}`;
   }
 
-  private unrollPipeline(expr: PipelineExpression): Expression[] {
-    const chain: Expression[] = [];
+  private unrollPipeline(expr: PipelineExpression): PipelineChain {
+    const steps: PipelineStep[] = [];
     let curr: Expression = expr;
     while (curr.kind === "PipelineExpression") {
-      chain.unshift(curr.right);
+      steps.unshift({ deferred: curr.deferred ?? false, expr: curr.right });
       curr = curr.left;
     }
-    chain.unshift(curr);
-    return chain;
+    return { head: curr, steps };
   }
 
-  private shouldExpandPipeline(chain: Expression[], indent: number): boolean {
+  private shouldExpandPipeline(chain: PipelineChain, indent: number): boolean {
+    const lastStep = chain.steps[chain.steps.length - 1].expr;
     if (
       this.inlinePipelineDepth > 0 &&
-      chain[0].span.start.line === chain[chain.length - 1].span.end.line
+      chain.head.span.start.line === lastStep.span.end.line
     ) {
       return false;
     }
-    if (chain.length > 2) return true;
+    if (chain.steps.length > 1) return true;
+    const firstStep = chain.steps[0].expr;
     if (
-      chain[0].span.end.line < chain[1].span.start.line ||
-      chain[0].kind === "EffectBlockExpression"
+      chain.head.span.end.line < firstStep.span.start.line ||
+      chain.head.kind === "EffectBlockExpression"
     )
       return true;
-    const text = `${this.formatExpression(chain[0], indent)} |> ${this.formatExpression(chain[1], indent)}`;
+    const text = `${this.formatExpression(chain.head, indent)} |> ${this.formatExpression(firstStep, indent)}`;
     const maxInline = Math.min(80, this.lineWidth);
     return text.includes("\n") || indent + text.length > maxInline;
+  }
+
+  private tryFormatExpandedPipeline(
+    expr: Expression,
+    indent: number,
+  ): string | null {
+    if (expr.kind !== "PipelineExpression") return null;
+    const pipelineIndent = indent + this.indentSize;
+    if (!this.shouldExpandPipeline(this.unrollPipeline(expr), pipelineIndent)) {
+      return null;
+    }
+    return this.formatPipelineExpression(expr, pipelineIndent);
+  }
+
+  private formatPrefixedRhs(
+    prefix: string,
+    expr: Expression,
+    indent: number,
+  ): string {
+    const expanded = this.tryFormatExpandedPipeline(expr, indent);
+    if (expanded !== null) {
+      return `${prefix}\n${this.spaces(indent + this.indentSize)}${expanded}`;
+    }
+    return `${prefix} ${this.formatExpression(expr, indent)}`;
   }
 
   private formatPipelineExpression(
@@ -592,31 +614,25 @@ export class Formatter {
     indent = 0,
   ): string {
     const chain = this.unrollPipeline(expr);
-    const operators: string[] = [];
-    let current: Expression = expr;
-    while (current.kind === "PipelineExpression") {
-      operators.unshift(current.deferred ? "|>>" : "|>");
-      current = current.left;
-    }
     const isMulti = this.shouldExpandPipeline(chain, indent);
+    const head = this.formatExpression(chain.head, indent);
 
     if (!isMulti) {
-      return chain
-        .map((step, index) =>
-          index === 0
-            ? this.formatExpression(step, indent)
-            : `${operators[index - 1]} ${this.formatExpression(step, indent)}`,
+      const rest = chain.steps
+        .map(
+          (step) =>
+            `${step.deferred ? "|>>" : "|>"} ${this.formatExpression(step.expr, indent)}`,
         )
         .join(" ");
+      return `${head} ${rest}`;
     }
 
-    const head = this.formatExpression(chain[0], indent);
     const stepIndent = this.spaces(indent);
-    const steps = chain
-      .slice(1)
-      .map((step, index) => {
-        const trailing = this.getTrailingComment(step.span.end.line);
-        return `${stepIndent}${operators[index]} ${this.formatExpression(step, indent)}${trailing}`;
+    const steps = chain.steps
+      .map((step) => {
+        const op = step.deferred ? "|>>" : "|>";
+        const trailing = this.getTrailingComment(step.expr.span.end.line);
+        return `${stepIndent}${op} ${this.formatExpression(step.expr, indent)}${trailing}`;
       })
       .join("\n");
 
@@ -642,57 +658,57 @@ export class Formatter {
       case "BindingDeclaration":
         return this.formatBindingDeclaration(stmt, indent);
       case "AssignmentStatement":
-        if (
-          stmt.value.kind === "PipelineExpression" &&
-          this.shouldExpandPipeline(
-            this.unrollPipeline(stmt.value),
-            indent + this.indentSize,
-          )
-        ) {
-          return `${this.formatTarget(stmt.target)} =\n${this.spaces(indent + this.indentSize)}${this.formatPipelineExpression(stmt.value, indent + this.indentSize)}`;
-        }
-        return `${this.formatTarget(stmt.target)} = ${this.formatExpression(stmt.value, indent)}`;
+        return this.formatPrefixedRhs(
+          `${this.formatTarget(stmt.target)} =`,
+          stmt.value,
+          indent,
+        );
       case "ExpressionStatement":
-        if (
-          stmt.expression.kind === "PipelineExpression" &&
-          this.shouldExpandPipeline(
-            this.unrollPipeline(stmt.expression),
-            indent + this.indentSize,
-          )
-        ) {
-          return this.formatPipelineExpression(
-            stmt.expression,
-            indent + this.indentSize,
-          );
-        }
-        return this.formatExpression(stmt.expression, indent);
+        return (
+          this.tryFormatExpandedPipeline(stmt.expression, indent) ??
+          this.formatExpression(stmt.expression, indent)
+        );
       case "ReturnStatement":
-        if (
-          stmt.argument.kind === "PipelineExpression" &&
-          this.shouldExpandPipeline(
-            this.unrollPipeline(stmt.argument),
-            indent + this.indentSize,
-          )
-        ) {
-          return `=>\n${this.spaces(indent + this.indentSize)}${this.formatPipelineExpression(stmt.argument, indent + this.indentSize)}`;
-        }
-        return `=> ${this.formatExpression(stmt.argument, indent)}`;
+        return this.formatPrefixedRhs("=>", stmt.argument, indent);
       case "WhenStatement":
         if (stmt.isEarlyReturn) {
-          const retExpr = stmt.consequent as Expression;
-          if (
-            retExpr.kind === "PipelineExpression" &&
-            this.shouldExpandPipeline(
-              this.unrollPipeline(retExpr),
-              indent + this.indentSize,
-            )
-          ) {
-            return `when (${this.formatExpression(stmt.condition, indent)}) =>\n${this.spaces(indent + this.indentSize)}${this.formatPipelineExpression(retExpr, indent + this.indentSize)}`;
-          }
-          return `when (${this.formatExpression(stmt.condition, indent)}) => ${this.formatExpression(retExpr, indent)}`;
+          return this.formatPrefixedRhs(
+            `when (${this.formatExpression(stmt.condition, indent)}) =>`,
+            stmt.consequent as Expression,
+            indent,
+          );
         }
         return `when (${this.formatExpression(stmt.condition, indent)}) {\n${this.formatBlockStatement(stmt.consequent as BlockStatement, indent + this.indentSize, true)}\n${this.spaces(indent)}}`;
     }
+  }
+
+  private formatCommentedList<T extends ASTNode>(
+    items: readonly T[],
+    itemIndent: string,
+    formatItem: (item: T, index: number) => string,
+  ): string[] {
+    const lines: string[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const itemSpan = "span" in item ? item.span : undefined;
+      const leading = this.formatLeadingComments(item, itemIndent);
+      const trailing = itemSpan
+        ? this.getTrailingComment(itemSpan.end.line)
+        : "";
+      lines.push(`${leading}${itemIndent}${formatItem(item, i)}${trailing}`);
+      if (i < items.length - 1) {
+        const next = items[i + 1];
+        const nextSpan = "span" in next ? next.span : undefined;
+        if (
+          nextSpan &&
+          itemSpan &&
+          nextSpan.start.line - itemSpan.end.line > 1
+        ) {
+          lines.push("");
+        }
+      }
+    }
+    return lines;
   }
 
   private formatBlockStatement(
@@ -713,95 +729,32 @@ export class Formatter {
       stmt.statements[0].kind === "ReturnStatement" &&
       !stmt.finalExpression;
 
-    for (let i = 0; i < stmt.statements.length; i++) {
-      const s = stmt.statements[i];
-      const leading = this.formatLeadingComments(s, lineIndent);
-      const trailing = this.getTrailingComment(s.span.end.line);
-      const formattedStmt =
-        isSingleReturn && s.kind === "ReturnStatement"
+    const items: ASTNode[] = stmt.finalExpression
+      ? [...stmt.statements, stmt.finalExpression]
+      : stmt.statements;
+    lines.push(
+      ...this.formatCommentedList(items, lineIndent, (_item, i) => {
+        if (i >= stmt.statements.length) {
+          return this.formatExpression(stmt.finalExpression!, indent);
+        }
+        const s = stmt.statements[i];
+        return isSingleReturn && s.kind === "ReturnStatement"
           ? this.formatExpression(s.argument, indent)
           : this.formatStatement(s, indent);
-      lines.push(`${leading}${lineIndent}${formattedStmt}${trailing}`);
-      if (i < stmt.statements.length - 1) {
-        const next = stmt.statements[i + 1];
-        if (next.span && s.span && next.span.start.line - s.span.end.line > 1) {
-          lines.push("");
-        }
-      }
-    }
-
-    if (stmt.finalExpression) {
-      if (stmt.statements.length > 0) {
-        const last = stmt.statements[stmt.statements.length - 1];
-        if (
-          stmt.finalExpression.span &&
-          last.span &&
-          stmt.finalExpression.span.start.line - last.span.end.line > 1
-        ) {
-          lines.push("");
-        }
-      }
-
-      const leadingFinal = this.formatLeadingComments(
-        stmt.finalExpression,
-        lineIndent,
-      );
-      const trailingFinal = this.getTrailingComment(
-        stmt.finalExpression.span.end.line,
-      );
-      lines.push(
-        `${leadingFinal}${lineIndent}${this.formatExpression(stmt.finalExpression, indent)}${trailingFinal}`,
-      );
-    }
+      }),
+    );
 
     return lines.join("\n");
   }
 
   private formatEffectBlock(expr: EffectBlockExpression, indent = 0): string {
-    const stmtIndent = this.spaces(indent + this.indentSize);
-    const lines: string[] = [];
-
-    for (let i = 0; i < expr.body.length; i++) {
-      const stmt = expr.body[i];
-      const leading = this.formatLeadingComments(stmt, stmtIndent);
-      const trailing = this.getTrailingComment(stmt.span.end.line);
-      const formatted = this.formatEffectStatement(
-        stmt,
-        indent + this.indentSize,
-      );
-      lines.push(`${leading}${stmtIndent}${formatted}${trailing}`);
-      if (i < expr.body.length - 1) {
-        const next = expr.body[i + 1];
-        if (
-          next.span &&
-          stmt.span &&
-          next.span.start.line - stmt.span.end.line > 1
-        ) {
-          lines.push("");
-        }
-      }
-    }
-
-    if (expr.body.length > 0) {
-      const last = expr.body[expr.body.length - 1];
-      if (
-        expr.finalExpression.span &&
-        last.span &&
-        expr.finalExpression.span.start.line - last.span.end.line > 1
-      ) {
-        lines.push("");
-      }
-    }
-
-    const leadingFinal = this.formatLeadingComments(
-      expr.finalExpression,
-      stmtIndent,
-    );
-    const trailingFinal = this.getTrailingComment(
-      expr.finalExpression.span.end.line,
-    );
-    lines.push(
-      `${leadingFinal}${stmtIndent}=> ${this.formatExpression(expr.finalExpression, indent + this.indentSize)}${trailingFinal}`,
+    const innerIndent = indent + this.indentSize;
+    const stmtIndent = this.spaces(innerIndent);
+    const items: ASTNode[] = [...expr.body, expr.finalExpression];
+    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) =>
+      i < expr.body.length
+        ? this.formatEffectStatement(expr.body[i], innerIndent)
+        : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
     );
 
     const prefix = expr.unscoped ? "effect (unscoped)" : "effect";
@@ -809,53 +762,16 @@ export class Formatter {
   }
 
   private formatParBlock(expr: ParBlockExpression, indent = 0): string {
-    const stmtIndent = this.spaces(indent + this.indentSize);
-    const lines: string[] = [];
-
-    for (let i = 0; i < expr.body.length; i++) {
-      const stmt = expr.body[i];
-      const leading = this.formatLeadingComments(stmt, stmtIndent);
-      const trailing = this.getTrailingComment(stmt.span.end.line);
-      const formatted = this.formatEffectStatement(
-        stmt,
-        indent + this.indentSize,
-      );
-      lines.push(`${leading}${stmtIndent}${formatted}${trailing}`);
-      if (i < expr.body.length - 1) {
-        const next = expr.body[i + 1];
-        if (
-          next.span &&
-          stmt.span &&
-          next.span.start.line - stmt.span.end.line > 1
-        ) {
-          lines.push("");
-        }
-      }
-    }
-
-    if (expr.hasExplicitReturn) {
-      if (expr.body.length > 0) {
-        const last = expr.body[expr.body.length - 1];
-        if (
-          expr.finalExpression.span &&
-          last.span &&
-          expr.finalExpression.span.start.line - last.span.end.line > 1
-        ) {
-          lines.push("");
-        }
-      }
-
-      const leadingFinal = this.formatLeadingComments(
-        expr.finalExpression,
-        stmtIndent,
-      );
-      const trailingFinal = this.getTrailingComment(
-        expr.finalExpression.span.end.line,
-      );
-      lines.push(
-        `${leadingFinal}${stmtIndent}=> ${this.formatExpression(expr.finalExpression, indent + this.indentSize)}${trailingFinal}`,
-      );
-    }
+    const innerIndent = indent + this.indentSize;
+    const stmtIndent = this.spaces(innerIndent);
+    const items: ASTNode[] = expr.hasExplicitReturn
+      ? [...expr.body, expr.finalExpression]
+      : expr.body;
+    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) =>
+      i < expr.body.length
+        ? this.formatEffectStatement(expr.body[i], innerIndent)
+        : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
+    );
 
     const opt = expr.concurrency
       ? ` (${this.formatExpression(expr.concurrency)})`
@@ -1014,21 +930,9 @@ export class Formatter {
 
     const entryIndent = this.spaces(indent + this.indentSize);
     const closingIndent = this.spaces(indent);
-    const lines: string[] = [];
-    for (let i = 0; i < expr.entries.length; i++) {
-      const e = expr.entries[i];
-      const leading = this.formatLeadingComments(e, entryIndent);
-      const trailing = this.getTrailingComment(e.span.end.line);
-      lines.push(
-        `${leading}${entryIndent}${this.formatRecordEntry(e, indent + this.indentSize)}${trailing}`,
-      );
-      if (i < expr.entries.length - 1) {
-        const next = expr.entries[i + 1];
-        if (next.span && e.span && next.span.start.line - e.span.end.line > 1) {
-          lines.push("");
-        }
-      }
-    }
+    const lines = this.formatCommentedList(expr.entries, entryIndent, (e) =>
+      this.formatRecordEntry(e, indent + this.indentSize),
+    );
     return `{\n${lines.join("\n")}\n${closingIndent}}`;
   }
 
@@ -1164,10 +1068,7 @@ export class Formatter {
         lastArg.body.kind === "EffectBlockExpression" ||
         lastArg.body.kind === "ParBlockExpression" ||
         (lastArg.body.kind === "PipelineExpression" &&
-          this.shouldExpandPipeline(
-            this.unrollPipeline(lastArg.body),
-            indent + this.indentSize,
-          )));
+          this.tryFormatExpandedPipeline(lastArg.body, indent) !== null));
 
     if (isMultilineBlock) {
       const formattedLast = this.formatExpression(lastArg, indent);
@@ -1252,18 +1153,6 @@ export class Formatter {
     }
   }
 
-  private formatJsxTagName(name: JSXTagName): string {
-    switch (name.kind) {
-      case "Identifier":
-      case "UpperIdentifier":
-        return name.name;
-      case "MemberExpression":
-        return `${this.formatJsxTagName(name.object as JSXTagName)}.${name.property.name}`;
-      default:
-        return "";
-    }
-  }
-
   private formatJsxAttribute(attr: JSXAttribute, indent: number): string {
     if (attr.kind === "JSXSpreadAttribute") {
       return `{...${this.formatExpression(attr.argument, indent)}}`;
@@ -1344,7 +1233,7 @@ export class Formatter {
     el: JSXSelfClosingElement,
     indent = 0,
   ): string {
-    const tagName = this.formatJsxTagName(el.name);
+    const tagName = formatJsxTagName(el.name);
     return this.formatJsxOpeningTag(
       tagName,
       el.attributes,
@@ -1391,7 +1280,7 @@ export class Formatter {
   }
 
   private formatJsxElement(el: JSXElement, indent = 0): string {
-    const tagName = this.formatJsxTagName(el.openingElement.name);
+    const tagName = formatJsxTagName(el.openingElement.name);
     const openTag = this.formatJsxOpeningTag(
       tagName,
       el.openingElement.attributes,
@@ -1554,38 +1443,19 @@ export class Formatter {
             : single?.kind === "ExpressionStatement"
               ? single.expression
               : null;
-        if (
-          singleExpr &&
-          singleExpr.kind === "PipelineExpression" &&
-          this.shouldExpandPipeline(
-            this.unrollPipeline(singleExpr),
-            indent + this.indentSize,
-          )
-        ) {
-          const body = this.formatPipelineExpression(
-            singleExpr,
-            indent + this.indentSize,
-          );
-          return `${sig}\n${this.spaces(indent + this.indentSize)}${body}`;
-        } else if (singleExpr) {
-          return `${sig} ${this.formatExpression(singleExpr, indent)}`;
+        if (singleExpr) {
+          return this.formatPrefixedRhs(sig, singleExpr, indent);
         }
       } else if (
         expr.body.statements.length === 0 &&
         expr.body.finalExpression
       ) {
-        if (
-          expr.body.finalExpression.kind === "PipelineExpression" &&
-          this.shouldExpandPipeline(
-            this.unrollPipeline(expr.body.finalExpression),
-            indent + this.indentSize,
-          )
-        ) {
-          const body = this.formatPipelineExpression(
-            expr.body.finalExpression,
-            indent + this.indentSize,
-          );
-          return `${sig}\n${this.spaces(indent + this.indentSize)}${body}`;
+        const expandedFinal = this.tryFormatExpandedPipeline(
+          expr.body.finalExpression,
+          indent,
+        );
+        if (expandedFinal !== null) {
+          return `${sig}\n${this.spaces(indent + this.indentSize)}${expandedFinal}`;
         }
         const bodyStartsWithBrace =
           this.source.length === 0 ||
@@ -1608,21 +1478,8 @@ export class Formatter {
           : `${sig} {}`;
       }
       return `${sig}\n${body}`;
-    } else if (
-      expr.body.kind === "PipelineExpression" &&
-      this.shouldExpandPipeline(
-        this.unrollPipeline(expr.body),
-        indent + this.indentSize,
-      )
-    ) {
-      const body = this.formatPipelineExpression(
-        expr.body,
-        indent + this.indentSize,
-      );
-      return `${sig}\n${this.spaces(indent + this.indentSize)}${body}`;
     } else {
-      const body = this.formatExpression(expr.body, indent);
-      return `${sig} ${body}`;
+      return this.formatPrefixedRhs(sig, expr.body, indent);
     }
   }
 

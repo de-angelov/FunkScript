@@ -4,6 +4,7 @@ import {
   type Diagnostic,
   type Range,
 } from "vscode-languageserver/node";
+import { createTextDocument, lineRangeAt } from "./text-document.js";
 
 export function findErrorChannelCodeActions(
   source: string,
@@ -12,7 +13,7 @@ export function findErrorChannelCodeActions(
   diagnostics: Diagnostic[] = [],
 ): CodeAction[] {
   const actions: CodeAction[] = [];
-  const lines = source.split("\n");
+  const doc = createTextDocument(source, uri);
   for (const diagnostic of diagnostics) {
     const message =
       typeof diagnostic.message === "string" ? diagnostic.message : "";
@@ -24,8 +25,9 @@ export function findErrorChannelCodeActions(
     const actual = match[2].trim();
     const diagRange = diagnostic.range ?? range;
     const lineIndex = diagRange.start.line;
-    const line = lines[lineIndex];
-    if (!line) continue;
+    const lineRange = lineRangeAt(doc, lineIndex);
+    const line = lineRange ? doc.getText(lineRange) : undefined;
+    if (!line || !lineRange) continue;
 
     const patterns = [
       new RegExp(
@@ -41,17 +43,13 @@ export function findErrorChannelCodeActions(
     }
     if (!newLine || newLine === line) continue;
 
-    const fullRange: Range = {
-      start: { line: lineIndex, character: 0 },
-      end: { line: lineIndex, character: line.length },
-    };
     actions.push({
       title: `Widen declared error type to ${actual}`,
       kind: CodeActionKind.QuickFix,
       diagnostics: [diagnostic],
       isPreferred: true,
       edit: {
-        changes: { [uri]: [{ range: fullRange, newText: newLine }] },
+        changes: { [uri]: [{ range: lineRange, newText: newLine }] },
       },
     });
   }

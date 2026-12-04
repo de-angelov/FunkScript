@@ -493,7 +493,7 @@ do not write the run call at all.
 **The mechanism:** `Effect.runPromise`, `runSync`, `runFork`, `runCallback`,
 `runPromiseExit`, `runSyncExit`, `Runtime.run*`, and `ManagedRuntime` (`ManagedRuntime.make` / `ManagedRuntime.*`) are only allowed in
 entry modules: root `main.fun` / `main.funx` or modules exporting `main` (when no explicit `entry` list is configured), or
-modules listed in `"entry"` in `funscript.config.fun` (with `funscript.json` fallback). Framework adapters
+modules listed in `"entry"` in `funscript.config.fun`. Framework adapters
 that genuinely need to cross into Promise-land (an HTTP framework handler, a CLI library
 callback) are added to `entry` explicitly, so every runtime boundary is listed in one place
 (setting an explicit `entry` list disables implicit root `main.fun` / `export main` exemptions).
@@ -507,12 +507,12 @@ Tests use `it.effect` or `funkscript test` and never call `run*`.
 src/users.fun:18:5  error  `Effect.runPromise` outside an entry module
   running here drops typed errors, interruption, and the caller's layers
   try: return the Effect and let the caller compose it
-  (or add this file to "entry" in funscript.config.fun / funscript.json if it is a runtime boundary)
+  (or add this file to "entry" in funscript.config.fun if it is a runtime boundary)
 ```
 
 **The escape hatch:** the `entry` list. It is config, it is reviewed, and it is short.
 
-**Enforced by:** `funkscript check` + `funscript.config.fun` (or `funscript.json`).
+**Enforced by:** `funkscript check` + `funscript.config.fun`.
 
 ---
 
@@ -805,7 +805,7 @@ A language is not just its grammar. The toolchain decides what is easy.
      `crypto.randomUUID` (use `Clock` / `DateTime` / `Random`);
    - environment globals: `process.env`, `import.meta.env`, `Deno.env`, `Bun.env` (use
      `Config`);
-   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside entry modules (root `main.fun`/`main.funx` or `export main` by default, or `entry` in `funscript.config.fun` / `funscript.json`);
+   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside entry modules (root `main.fun`/`main.funx` or `export main` by default, or `entry` in `funscript.config.fun`);
    - `Effect.forkDetach` outside `entry` modules (error) and `concurrency: "unbounded"`
      (warning);
    - unreachable match arms (`FS_UNREACHABLE_MATCH_ARM` warning);
@@ -824,7 +824,7 @@ fails. That is the Go-like contract: the compiler is the first reviewer.
 
 ### 3.2 `vite` / `bun` / `esbuild` fast loop
 
-_(Note: `funscript dev` is not implemented as a CLI wrapper; run `vite` or `bun` directly with the FunkScript plugin.)_
+_(Note: `funkscript dev` is not implemented as a CLI wrapper; run `vite` or `bun` directly with the FunkScript plugin.)_
 
 - Starts Vite (`funkscript/vite`), Bun (`funkscript/bun`, `funkscript/bun/preload`), or esbuild (`funkscript/esbuild`) with the FunkScript plugin.
 - Compiles `.fun`/`.funx` on demand with source maps and policy enforcement from `funscript.config.fun`.
@@ -887,7 +887,7 @@ It includes:
 
 ### 3.6 Package management stays in npm / pnpm / Bun
 
-_(Note: `funscript add` is not implemented as a CLI wrapper.)_ Use `npm`, `pnpm`, or `bun` directly to update `package.json` and lockfiles. There is no FunkScript package registry and no new lockfile format. The ecosystem is npm; FunkScript is a tool on top.
+_(Note: `funkscript add` is not implemented as a CLI wrapper.)_ Use `npm`, `pnpm`, or `bun` directly to update `package.json` and lockfiles. There is no FunkScript package registry and no new lockfile format. The ecosystem is npm; FunkScript is a tool on top.
 
 ### 3.7 The editor is part of the toolchain
 

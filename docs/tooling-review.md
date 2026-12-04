@@ -131,10 +131,10 @@ stdout/next-to-source command. If backward compatibility matters, add `--outDir 
 **Evidence (0.2.3 snapshot).**
 
 ```sh
-funscript --version
-# funscript 0.1.0        # package.json was 0.2.3 (0.2.7 now reads FUNSCRIPT_VERSION from src/version.ts)
+funkscript --version
+# funkscript 0.1.0        # package.json was 0.2.3 (0.2.7 now reads FUNSCRIPT_VERSION from src/version.ts)
 
-funscript help fmt
+funkscript help fmt
 # printed global help, not fmt help (now dispatches command help from CLI_COMMANDS)
 
 funkscript check file.fun --json
@@ -152,7 +152,7 @@ flags. Elixir/Mix and Gleam expose a typed command surface; FunkScript should to
 
 - Generate a version constant from `package.json` at build time, or read it once at runtime.
 - Put flag specifications in `src/cli/commands.ts` next to `CLI_COMMANDS`, and parse once.
-- Support `funscript help <command>` and `funscript <command> --help`.
+- Support `funkscript help <command>` and `funkscript <command> --help`.
 - Reject unknown flags with a non-zero exit code and a suggestion.
 - Support `--` to separate command flags from program arguments.
 
@@ -206,16 +206,16 @@ treat compiler warnings as first-class and make them actionable in CI.
 
 ### 7. No scaffolding
 
-`funscript new` and `funkscript init` are missing. This is the biggest onboarding gap versus
+`funkscript new` and `funkscript init` are missing. This is the biggest onboarding gap versus
 `mix new` and `gleam new`.
 
 **Recommendation.**
 
-- `funscript new <name>` with templates for an app, a library, and a CLI.
+- `funkscript new <name>` with templates for an app, a library, and a CLI.
 - Generate a normal project: `package.json`, `tsconfig.json` (strict), `vite.config.ts` with the
   FunkScript plugin, `funscript.config.fun`, `src/main.fun`, `tests/main.test.fun`, `.gitignore`,
   README, and a CI workflow.
-- Include a passing test and a `main` that works with `funkscript run`/`funscript dev`.
+- Include a passing test and a `main` that works with `funkscript run`/`funkscript dev`.
 - `funkscript init` adds the same integration to an existing project without overwriting files;
   require `--force` for replacements.
 
@@ -258,7 +258,7 @@ There is no `funkscript test`, no `*.test.fun` discovery, and no doctests. Elixi
   versions, tsconfig strictness and module resolution, Vite plugin registration, config validity,
   duplicate `.fun`/`.funx` stems, stale `.funscript/types`, and missing dependencies.
 - Support `--json` for automation and exit non-zero on errors.
-- `funscript clean` removes `.funscript`, `.funscript-cache`, and configured build output. Never
+- `funkscript clean` removes `.funscript`, `.funscript-cache`, and configured build output. Never
   delete source.
 
 ### 11. `dev`, `preview`, and `add` are not implemented (`build` uses Bun/esbuild)
@@ -337,13 +337,13 @@ users use `funkscript check`. These are two paths that can disagree.
 
 | Concern   | Elixir / Mix                          | Gleam                       | FunkScript recommendation                     |
 | --------- | ------------------------------------- | --------------------------- | --------------------------------------------- |
-| Scaffold  | `mix new`                             | `gleam new`                 | `funscript new` and `init`                    |
+| Scaffold  | `mix new`                             | `gleam new`                 | `funkscript new` and `init`                   |
 | Format    | `mix format --check-formatted`, stdin | project-wide `gleam format` | project-wide `fmt`, `--stdin`, `--diff`       |
 | Test      | `mix test`, `doctest`                 | `gleam test`                | `funkscript test` plus doctests               |
 | Typecheck | `mix compile --warnings-as-errors`    | compiler warnings           | `check --warnings-as-errors`, JSON/SARIF      |
-| Docs      | `mix docs` / ExDoc                    | `gleam docs build`          | `funscript docs` from `///`                   |
+| Docs      | `mix docs` / ExDoc                    | `gleam docs build`          | `funkscript docs` from `///`                  |
 | REPL      | `iex -S mix`                          | Gleam REPL                  | project-aware `repl` with `:doc` and `:type`  |
-| Lint/fix  | Credo, `mix xref`, Dialyzer           | `gleam fix`                 | `funscript lint`/`fix`, `--explain`           |
+| Lint/fix  | Credo, `mix xref`, Dialyzer           | `gleam fix`                 | `funkscript lint`/`fix`, `--explain`          |
 | Config    | `mix.exs`, `.formatter.exs`           | `gleam.toml`                | one `funscript.config.fun`, loaded everywhere |
 | Deps      | Hex, `mix deps`                       | `gleam add`, `gleam deps`   | delegate to npm; `doctor` validates           |
 | Release   | `mix release`                         | `gleam export`              | Vite/`build --target node`, package check     |

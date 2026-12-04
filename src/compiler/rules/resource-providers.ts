@@ -1,17 +1,9 @@
 import * as fs from "node:fs";
-import type { Program } from "../../ast/types.js";
+import type { BlockStatement, Expression, Program } from "../../ast/types.js";
 import { FunScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
-import {
-  astBool,
-  astChild,
-  astChildren,
-  astName,
-  collectPatternVars,
-  getMemberNames,
-  type AstInspectNode,
-} from "../ast-inspection.js";
+import { collectPatternVars, getMemberNames } from "../ast-inspection.js";
 import { resolveFunModule } from "../modules/resolution.js";
 import { findResourceEscape } from "./resource-escape.js";
 
@@ -75,7 +67,7 @@ type Ref = { target: string; name: string };
 type Module = {
   file: string;
   ast: Program;
-  bindings: Map<string, AstInspectNode>;
+  bindings: Map<string, Expression>;
   named: Map<string, Ref>;
   namespaces: Map<string, string>;
   imports: ReturnType<typeof effectImportNames>;
@@ -85,12 +77,12 @@ type Module = {
 export function createResourceProviderResolver(options: {
   rootFile: string;
   rootAst: Program;
-  rootBindings: Map<string, AstInspectNode>;
+  rootBindings: Map<string, Expression>;
   rootImports: ReturnType<typeof effectImportNames>;
   shadowed: ReadonlySet<string>;
   sources: ReadonlyMap<string, string>;
   programs: ReadonlyMap<string, Program>;
-}): (expr: AstInspectNode, seen: Set<string>) => boolean {
+}): (expr: Expression, seen: Set<string>) => boolean {
   const modules = new Map<string, Module>();
   const resolveTarget = (file: string, specifier: string) =>
     resolveFunModule(
@@ -124,7 +116,7 @@ export function createResourceProviderResolver(options: {
     const context: Module = {
       file,
       ast,
-      bindings: root ? options.rootBindings : new Map<string, AstInspectNode>(),
+      bindings: root ? options.rootBindings : new Map<string, Expression>(),
       imports: root ? options.rootImports : effectImportNames(ast),
       named: new Map(),
       namespaces: new Map(),
@@ -168,7 +160,7 @@ export function createResourceProviderResolver(options: {
     file: string,
     name: string,
     seen: Set<string>,
-  ): { expression: AstInspectNode; context: Module } | undefined => {
+  ): { expression: Expression; context: Module } | undefined => {
     const key = `export:${file}:${name}`;
     if (seen.has(key)) return undefined;
     const nextSeen = new Set([...seen, key]);
@@ -208,13 +200,13 @@ export function createResourceProviderResolver(options: {
       ),
     );
   const follows = (
-    expr: AstInspectNode | null,
+    expr: Expression | BlockStatement | null | undefined,
     seen: Set<string>,
     context: Module,
   ): boolean => {
     if (!expr) return false;
     if (expr.kind === "Identifier") {
-      const name = astName(expr);
+      const name = expr.name;
       if (!name || seen.has(name)) return false;
       const key = `binding:${context.file}:${name}`;
       if (seen.has(key)) return false;
@@ -230,15 +222,14 @@ export function createResourceProviderResolver(options: {
     }
     if (expr.kind === "FunctionExpression") {
       const nestedSeen = new Set(seen);
-      for (const param of astChildren(expr, "params"))
-        for (const name of collectPatternVars(astChild(param, "name")))
-          nestedSeen.add(name);
-      return follows(astChild(expr, "body"), nestedSeen, context);
+      for (const param of expr.params)
+        for (const name of collectPatternVars(param.name)) nestedSeen.add(name);
+      return follows(expr.body, nestedSeen, context);
     }
     if (expr.kind === "BlockStatement")
-      return follows(astChild(expr, "finalExpression"), seen, context);
-    if (expr.kind === "EffectBlockExpression" && astBool(expr, "unscoped")) {
-      const result = astChild(expr, "finalExpression");
+      return follows(expr.finalExpression, seen, context);
+    if (expr.kind === "EffectBlockExpression" && expr.unscoped) {
+      const result = expr.finalExpression;
       return !!(
         result &&
         findResourceEscape(
@@ -251,22 +242,22 @@ export function createResourceProviderResolver(options: {
       );
     }
     if (expr.kind === "CallExpression") {
-      const callee = astChild(expr, "callee");
+      const callee = expr.callee;
       const member = getMemberNames(callee);
-      const name = astName(callee);
+      const name = callee.kind === "Identifier" ? callee.name : undefined;
       if (
         (member?.object &&
           !seen.has(member.object) &&
           context.imports.effect.has(member.object) &&
           !!member.property &&
           scopedEffectProviders.has(member.property)) ||
-        (callee?.kind === "Identifier" &&
+        (callee.kind === "Identifier" &&
           name &&
           !seen.has(name) &&
           context.imports.acquire.has(name))
       )
         return true;
-      if (callee?.kind === "Identifier") return follows(callee, seen, context);
+      if (callee.kind === "Identifier") return follows(callee, seen, context);
       if (
         member?.object &&
         member.property &&

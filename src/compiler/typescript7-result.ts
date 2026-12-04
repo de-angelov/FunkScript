@@ -1,7 +1,9 @@
 import * as Effect from "effect/Effect";
+import * as path from "node:path";
 import { safeCodeFrame, toErrorMessage } from "../errors.js";
 import type { TypeCheckDiagnostic, TypeCheckResult } from "./check.js";
 import { formatDiagnostics } from "./diagnostics.js";
+import { collectFunSourceGraph } from "./modules/source-graph.js";
 import { checkTypeScript7 } from "./typescript7-check.js";
 
 /** Adapts native diagnostics to the public checker result contract. */
@@ -11,14 +13,39 @@ export const typeCheckVirtualFiles7 = (
 ): Effect.Effect<TypeCheckResult, Error> =>
   Effect.tryPromise({
     try: async () => {
-      const entries = await checkTypeScript7(files, options);
+      const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
+      const providedSources = new Map<string, string>();
+      const requestedDisplay = new Map<string, string>();
+      for (const [file, content] of Object.entries(files)) {
+        const fullPath = path.resolve(cwd, file);
+        providedSources.set(fullPath, content);
+        requestedDisplay.set(fullPath, file);
+      }
+      const allVirtualFiles: Record<string, string> = {};
+      const graph = collectFunSourceGraph(Object.keys(files), {
+        cwd,
+        sources: providedSources,
+        strict: options?.strictImports === true,
+      });
+      const inputIsAbsolute = Object.keys(files).some((file) =>
+        path.isAbsolute(file),
+      );
+      for (const entry of graph) {
+        const displayPath =
+          requestedDisplay.get(path.normalize(entry.file)) ??
+          (inputIsAbsolute
+            ? entry.file
+            : path.relative(cwd, entry.file) || path.basename(entry.file));
+        allVirtualFiles[displayPath] = entry.source;
+      }
+      const entries = await checkTypeScript7(allVirtualFiles, options);
       const diagnostics: TypeCheckDiagnostic[] = entries.map((entry) => {
         if (entry.compilerDiagnostic) return entry.compilerDiagnostic;
         const { code, diagnosticCode, message, explanation, suggestedAction } =
           entry.presentation;
         const category = entry.category ?? "error";
         const frame = safeCodeFrame(
-          files[entry.file] ?? "",
+          allVirtualFiles[entry.file] ?? "",
           {
             start: { line: entry.line, column: entry.column },
             ...(entry.endColumn !== undefined

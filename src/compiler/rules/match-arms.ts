@@ -1,5 +1,4 @@
-import type { MatchExpression, Pattern } from "../../ast/types.js";
-import { astBool, type AstInspectNode } from "../ast-inspection.js";
+import type { ASTNode, Pattern } from "../../ast/types.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 function flattenPattern(pattern: Pattern): Pattern[] {
@@ -101,16 +100,15 @@ function canonicalPatternKey(pattern: Pattern): string | null {
 
 /** Flag unreachable match arms after unguarded catch-alls or duplicate unguarded patterns. */
 export function checkUnreachableMatchArms(
-  node: AstInspectNode,
+  node: ASTNode,
   addAstDiag: RuleDiagnostic,
 ): void {
-  if (node.kind !== "MatchExpression" || astBool(node, "isCatch")) return;
+  if (node.kind !== "MatchExpression" || node.isCatch) return;
 
-  const matchExpr = node as unknown as MatchExpression;
   let catchAllArmLabel: string | null = null;
   const seenUnguardedKeys = new Set<string>();
 
-  for (const arm of matchExpr.arms) {
+  for (const arm of node.arms) {
     if (catchAllArmLabel !== null) {
       addAstDiag(
         arm.span,

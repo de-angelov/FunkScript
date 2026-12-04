@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { Effect, Exit, Stream } from "effect";
 import { format } from "../src/formatter/index.js";
+import { FunScriptError } from "../src/errors.js";
+import { loadAssemblyScriptCompiler } from "../src/emitter/assemblyscript.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { compileString } from "../src/compiler.js";
 import { findHoverAsync } from "../src/lsp/hover.js";
@@ -966,5 +968,68 @@ export sumFn = sum
     ],
   ])("rejects unsupported exports and imports", async (source, message) => {
     await expectCompileError(source, message);
+  });
+
+  it("loads AssemblyScript lazily from the project and explains when missing", async () => {
+    const missing = () =>
+      Object.assign(new Error("Cannot find package 'assemblyscript/asc'"), {
+        code: "ERR_MODULE_NOT_FOUND",
+      });
+
+    const missingErr = await loadAssemblyScriptCompiler(
+      undefined,
+      "/tmp/demo-app/main.fun",
+      {
+        resolveSpecifier: () => {
+          throw missing();
+        },
+        importModule: async () => {
+          throw missing();
+        },
+      },
+    ).catch((err: unknown) => err);
+    expect(missingErr).toBeInstanceOf(FunScriptError);
+    expect((missingErr as Error).message).toMatch(
+      /optional 'assemblyscript' package.*npm install -D assemblyscript/,
+    );
+
+    const attempted: string[] = [];
+    const fakeAsc = {
+      compileString: async () => ({
+        error: null,
+        binary: new Uint8Array(),
+        stderr: { toString: () => "" },
+      }),
+    };
+    const loaded = await loadAssemblyScriptCompiler(
+      undefined,
+      "/tmp/demo-app/main.fun",
+      {
+        resolveSpecifier: (anchor) => {
+          if (anchor === "/tmp/demo-app/main.fun") {
+            return "/tmp/demo-app/node_modules/assemblyscript/asc/index.js";
+          }
+          throw missing();
+        },
+        importModule: async (specifier) => {
+          attempted.push(specifier);
+          return fakeAsc;
+        },
+      },
+    );
+    expect(loaded).toBe(fakeAsc);
+    expect(attempted).toEqual([
+      "file:///tmp/demo-app/node_modules/assemblyscript/asc/index.js",
+    ]);
+
+    const plainExit = await Effect.runPromiseExit(
+      compileString(
+        "as { export function f(): i32 { return 1; } }\nexport x = f()",
+        "policy.fun",
+        { noTs: true },
+      ),
+    );
+    expect(Exit.isFailure(plainExit)).toBe(true);
+    expect(String(plainExit)).toContain("AssemblyScript blocks are disabled");
   });
 });

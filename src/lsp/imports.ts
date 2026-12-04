@@ -11,10 +11,17 @@ import type {
 } from "../ast/types.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { COMPANION_IMPORT_SOURCE } from "../compiler/pipelines/catalog.js";
-import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
-import { Parser } from "../parser/parser.js";
 import { extractComments } from "../formatter/comments.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
+import {
+  createTextDocument,
+  lineLengthAt,
+  lineTextAt,
+} from "./text-document.js";
 
 function hasImportComments(source: string, decl: ImportDeclaration): boolean {
   const lineEnd = source.indexOf("\n", decl.span.end.offset);
@@ -98,16 +105,13 @@ type ImportAnalysis = { tokens: Token[]; program: Program };
 function analyzeImports(
   source: string,
   uri: string,
+  cache?: ParsedDocumentCache,
 ): ImportAnalysis | undefined {
   if (!source.trim()) return undefined;
-  try {
-    const tokens = new Lexer(source, uri).tokenize();
-    const program = new Parser(tokens, uri, source).parse();
-    return { tokens, program };
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return undefined;
-  }
+  const parsed = getParsedDocument(source, uri, cache);
+  return parsed.tokens && parsed.ast
+    ? { tokens: parsed.tokens, program: parsed.ast }
+    : undefined;
 }
 
 /** Compute both import actions from a single request-scoped parse. */
@@ -115,8 +119,9 @@ export function findImportCodeActions(
   source: string,
   uri: string,
   range: Range,
+  cache?: ParsedDocumentCache,
 ): CodeAction[] {
-  const analysis = analyzeImports(source, uri);
+  const analysis = analyzeImports(source, uri, cache);
   if (!analysis) return [];
   const actions: CodeAction[] = [];
   for (const find of [autoImportActions, removeUnusedImportActions]) {
@@ -252,7 +257,7 @@ function autoImportActions(
   } else {
     // Insert new import line at top
     let insertLine = 0;
-    const lines = source.split("\n");
+    const doc = createTextDocument(source, uri);
 
     // If other imports exist, insert after the last import
     let lastImportLine = -1;
@@ -281,7 +286,8 @@ function autoImportActions(
                 end: { line: insertLine, character: 0 },
               },
               newText:
-                lastImportLine === -1 && lines[0]?.startsWith("//")
+                lastImportLine === -1 &&
+                (lineTextAt(doc, 0) ?? "").startsWith("//")
                   ? "\n" + newText
                   : newText,
             },
@@ -338,7 +344,7 @@ function removeUnusedImportActions(
     }
   }
 
-  const lines = source.split("\n");
+  const doc = createTextDocument(source, uri);
   const actions: CodeAction[] = [];
   const organizeEdits: TextEdit[] = [];
 
@@ -366,13 +372,15 @@ function removeUnusedImportActions(
 
     if (usedSpecs.length === 0) {
       // Entire import declaration is unused: delete the whole line
-      const lineEndChar = lines[declEndLine]?.length || 0;
+      const hasNextLine = declEndLine + 1 < doc.lineCount;
       const deleteRange = {
         start: { line: declStartLine, character: 0 },
-        end: {
-          line: declEndLine + 1 < lines.length ? declEndLine + 1 : declEndLine,
-          character: declEndLine + 1 < lines.length ? 0 : lineEndChar,
-        },
+        end: hasNextLine
+          ? { line: declEndLine + 1, character: 0 }
+          : {
+              line: declEndLine,
+              character: lineLengthAt(doc, declEndLine) ?? 0,
+            },
       };
 
       organizeEdits.push({ range: deleteRange, newText: "" });

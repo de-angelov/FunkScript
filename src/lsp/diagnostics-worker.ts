@@ -13,6 +13,7 @@ import type {
   TypeCheckResult,
   TypeScriptCheckTiming,
 } from "../compiler/check.js";
+import { collectFunSourceGraph } from "../compiler/modules/source-graph.js";
 import { isExpectedUriError } from "../errors.js";
 import { loadProjectConfigForFile } from "../compiler/project-config.js";
 import { validateFunScript } from "./validation.js";
@@ -29,6 +30,7 @@ const projects = new Map<
   string,
   { cache: TypeCheckCache; session: TypeScript7CheckSession }
 >();
+let previousFiles = new Set<string>();
 const profile = workerData === true;
 
 parentPort?.on("message", (request: Request) => {
@@ -44,6 +46,7 @@ parentPort?.on("message", (request: Request) => {
       }
     >();
     const filenames = new Map<string, string>();
+    const documentSources = new Map<string, string>();
     const semantic = new Map<string, Diagnostic[]>();
     for (const doc of request.documents) {
       const validationStart = profile ? performance.now() : 0;
@@ -69,11 +72,37 @@ parentPort?.on("message", (request: Request) => {
         group.files[filename] = doc.text;
         groups.set(policy.root, group);
         filenames.set(doc.uri, filename);
+        documentSources.set(filename, doc.text);
       } catch (error) {
         /* Non-file documents still receive semantic diagnostics. */
         if (!isExpectedUriError(error)) return yield* Effect.fail(error);
       }
     }
+    // Include local imported modules so exported services, schemas, and other
+    // cross-file types resolve exactly as they do in `funkscript check`.
+    for (const doc of request.documents) {
+      const filename = filenames.get(doc.uri);
+      if (!filename) continue;
+      const root = loadProjectConfigForFile(filename).root;
+      const group = groups.get(root);
+      if (!group) continue;
+      for (const entry of collectFunSourceGraph([filename], {
+        cwd: root,
+        sources: documentSources,
+      })) {
+        group.files[entry.file] ??= entry.source;
+      }
+    }
+    const currentFiles = new Set(
+      [...groups.values()].flatMap((group) => Object.keys(group.files)),
+    );
+    for (const filename of previousFiles)
+      if (!currentFiles.has(filename)) {
+        for (const project of projects.values()) {
+          project.cache.compiledFiles.delete(filename);
+        }
+      }
+    previousFiles = currentFiles;
     for (const [root, { session }] of projects) {
       if (!groups.has(root)) {
         projects.delete(root);

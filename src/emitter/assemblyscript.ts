@@ -1,13 +1,130 @@
+import * as syncFs from "node:fs";
+import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
+import type { AsDeclaration, Span } from "../ast/types.js";
+import { FunScriptError } from "../errors.js";
 
 let kernelParser: API | undefined;
 function parseKernel(code: string) {
   kernelParser ??= new API();
   return kernelParser.createSourceFile("kernel.ts", code);
 }
-import type { AsDeclaration } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+
+interface AscModule {
+  compileString(
+    source: string,
+    options: object,
+  ): Promise<{
+    error: unknown;
+    binary: Uint8Array | null;
+    stderr: { toString(): string };
+  }>;
+}
+
+const MISSING_ASSEMBLYSCRIPT_CODES = new Set([
+  "ERR_MODULE_NOT_FOUND",
+  "MODULE_NOT_FOUND",
+]);
+const ASC_MODULE_SPECIFIER = "assemblyscript/" + "asc";
+
+function isMissingAssemblyScriptError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = "code" in error ? String(error.code) : "";
+  const message = "message" in error ? String(error.message) : "";
+  return (
+    MISSING_ASSEMBLYSCRIPT_CODES.has(code) && message.includes("assemblyscript")
+  );
+}
+
+function resolveProjectAssemblyScriptEntry(anchor: string): string | undefined {
+  let dir = path.dirname(anchor);
+  while (true) {
+    const pkgPath = path.join(
+      dir,
+      "node_modules",
+      "assemblyscript",
+      "package.json",
+    );
+    if (syncFs.existsSync(pkgPath)) {
+      const pkg = JSON.parse(syncFs.readFileSync(pkgPath, "utf8")) as {
+        exports?: {
+          "./asc"?: string | { import?: string; default?: string };
+        };
+      };
+      const ascExport = pkg.exports?.["./asc"];
+      const rel =
+        typeof ascExport === "string"
+          ? ascExport
+          : (ascExport?.import ?? ascExport?.default ?? "./dist/asc.js");
+      return path.resolve(path.dirname(pkgPath), rel);
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+/**
+ * Resolve and load the optional AssemblyScript compiler from the caller's
+ * project before falling back to FunkScript's own module resolution.
+ */
+export async function loadAssemblyScriptCompiler(
+  span?: Span,
+  sourcePath?: string,
+  options?: {
+    importModule?: (specifier: string) => Promise<unknown>;
+    resolveSpecifier?: (anchor: string, specifier: string) => string;
+  },
+): Promise<AscModule> {
+  const importModule =
+    options?.importModule ?? ((specifier: string) => import(specifier));
+
+  const candidates: string[] = [];
+  const anchors = [
+    ...(sourcePath
+      ? [
+          path.isAbsolute(sourcePath)
+            ? sourcePath
+            : path.resolve(process.cwd(), sourcePath),
+        ]
+      : []),
+    path.join(process.cwd(), "package.json"),
+  ];
+
+  for (const anchor of anchors) {
+    try {
+      const resolvedPath = options?.resolveSpecifier
+        ? options.resolveSpecifier(anchor, ASC_MODULE_SPECIFIER)
+        : resolveProjectAssemblyScriptEntry(anchor);
+      if (resolvedPath) {
+        const resolvedUrl = pathToFileURL(resolvedPath).href;
+        if (!candidates.includes(resolvedUrl)) {
+          candidates.push(resolvedUrl);
+        }
+      }
+    } catch (error) {
+      if (!isMissingAssemblyScriptError(error)) throw error;
+    }
+  }
+  if (!options?.resolveSpecifier) {
+    candidates.push(ASC_MODULE_SPECIFIER);
+  }
+
+  for (const specifier of candidates) {
+    try {
+      return (await importModule(specifier)) as AscModule;
+    } catch (error) {
+      if (!isMissingAssemblyScriptError(error)) throw error;
+    }
+  }
+
+  throw new FunScriptError(
+    "AssemblyScript blocks ('as { ... }') require the optional 'assemblyscript' package. Install it in your project (e.g. 'npm install -D assemblyscript' or 'bun add -d assemblyscript').",
+    span,
+  );
+}
 
 const cache = new Map<string, string>();
 const prepared = new WeakMap<AsDeclaration, string>();
@@ -63,6 +180,117 @@ function parseTupleElementTypeList(t: string): string[] | null {
 function tupleClassName(elements: string[]): string {
   const sanitize = (s: string) => s.replace(/[^a-zA-Z0-9_]/g, "_");
   return `__fs_tuple_${elements.length}_${elements.map(sanitize).join("_")}`;
+}
+
+function safeArrayElemName(elem: string): string {
+  if (BOOLEAN_TYPES.has(elem)) return "bool";
+  const tupleElems = parseTupleElementTypeList(elem);
+  return tupleElems ? tupleClassName(tupleElems) : elem;
+}
+
+type AsTypeDesc =
+  | { kind: "void" }
+  | { kind: "bool" }
+  | { kind: "string" }
+  | { kind: "typedArray"; jsType: string }
+  | { kind: "struct"; className: string }
+  | { kind: "tuple"; elemTypes: string[]; className: string }
+  | { kind: "array"; elemType: string; safeElem: string }
+  | { kind: "scalar"; type: string; isBigInt: boolean }
+  | { kind: "unknown"; type: string };
+
+const SCALAR_READ_NORMALIZE: Record<
+  string,
+  (expr: string, castScalar: boolean) => string
+> = {
+  i64: (expr, cast) => `BigInt.asIntN(64, ${expr}${cast ? " as bigint" : ""})`,
+  u64: (expr, cast) => `BigInt.asUintN(64, ${expr}${cast ? " as bigint" : ""})`,
+  u32: (expr, cast) =>
+    cast ? `(${expr} as number >>> 0)` : `((${expr}) >>> 0)`,
+};
+
+const SCALAR_INVALID_EXPR: Record<string, (valExpr: string) => string> = {
+  i64: (v) =>
+    `typeof ${v} !== "bigint" || ${v} < -9223372036854775808n || ${v} > 9223372036854775807n`,
+  u64: (v) =>
+    `typeof ${v} !== "bigint" || ${v} < 0n || ${v} > 18446744073709551615n`,
+  i32: (v) =>
+    `!Number.isInteger(${v}) || ${v} < -2147483648 || ${v} > 2147483647`,
+  u32: (v) => `!Number.isInteger(${v}) || ${v} < 0 || ${v} > 4294967295`,
+  f32: (v) =>
+    `!Number.isFinite(${v}) || Math.abs(${v}) > 3.4028234663852886e38`,
+  f64: (v) => `!Number.isFinite(${v})`,
+};
+
+function describeAsType(
+  type: string,
+  classes: ReadonlyMap<string, unknown>,
+): AsTypeDesc {
+  if (type === "void") return { kind: "void" };
+  if (BOOLEAN_TYPES.has(type)) return { kind: "bool" };
+  if (type === "string") return { kind: "string" };
+  if (TYPED_ARRAY_TYPES.has(type)) {
+    return { kind: "typedArray", jsType: toJsTypedArray(type) };
+  }
+  if (classes.has(type)) return { kind: "struct", className: type };
+  const elemTypes = parseTupleElementTypeList(type);
+  if (elemTypes) {
+    return { kind: "tuple", elemTypes, className: tupleClassName(elemTypes) };
+  }
+  const elemType = parseArrayElementType(type);
+  if (elemType) {
+    return { kind: "array", elemType, safeElem: safeArrayElemName(elemType) };
+  }
+  if (SCALAR_TYPES.has(type)) {
+    return {
+      kind: "scalar",
+      type,
+      isBigInt: BIGINT_SCALAR_TYPES.has(type),
+    };
+  }
+  return { kind: "unknown", type };
+}
+
+function isMarshalledDesc(desc: AsTypeDesc): boolean {
+  return (
+    desc.kind === "typedArray" ||
+    desc.kind === "string" ||
+    desc.kind === "struct" ||
+    desc.kind === "tuple" ||
+    desc.kind === "array"
+  );
+}
+
+function isHandleEligibleDesc(desc: AsTypeDesc): boolean {
+  return (
+    desc.kind === "typedArray" ||
+    desc.kind === "struct" ||
+    desc.kind === "tuple" ||
+    desc.kind === "array"
+  );
+}
+
+function usesHeapOrSimd(source: ts.SourceFile): boolean {
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (found) return;
+    if (ts.isNewExpression(node)) {
+      found = true;
+      return;
+    }
+    if (
+      ts.isIdentifier(node) &&
+      (node.text === "v128" ||
+        node.text === "Array" ||
+        TYPED_ARRAY_TYPES.has(node.text))
+    ) {
+      found = true;
+      return;
+    }
+    node.forEachChild(visit);
+  };
+  visit(source);
+  return found;
 }
 
 function assemblyScriptValueType(type: string): string {
@@ -245,6 +473,7 @@ const toJsTypedArray = (t: string): string =>
 /** Compile a numeric, string, boolean, struct, tuple, or array kernel with SIMD enabled. */
 export async function prepareAssemblyScript(
   decl: AsDeclaration,
+  sourcePath?: string,
 ): Promise<void> {
   const { transformed, allTuples } = transformKernelSource(decl.code);
   const retained = parseKernel(decl.code);
@@ -271,29 +500,32 @@ export async function prepareAssemblyScript(
     }
 
     const isValidFieldType = (t: string): boolean => {
-      if (
-        SCALAR_TYPES.has(t) ||
-        BOOLEAN_TYPES.has(t) ||
-        TYPED_ARRAY_TYPES.has(t) ||
-        t === "string" ||
-        classes.has(t)
-      )
-        return true;
-      const elem = parseArrayElementType(t);
-      if (elem) {
-        return (
-          SCALAR_TYPES.has(elem) ||
-          BOOLEAN_TYPES.has(elem) ||
-          elem === "string" ||
-          classes.has(elem) ||
-          (parseTupleElementTypeList(elem)?.every(isValidFieldType) ?? false)
-        );
+      const desc = describeAsType(t, classes);
+      switch (desc.kind) {
+        case "bool":
+        case "string":
+        case "typedArray":
+        case "struct":
+        case "scalar":
+          return true;
+        case "array": {
+          const elemDesc = describeAsType(desc.elemType, classes);
+          return (
+            elemDesc.kind === "scalar" ||
+            elemDesc.kind === "bool" ||
+            elemDesc.kind === "string" ||
+            elemDesc.kind === "struct" ||
+            (elemDesc.kind === "tuple" &&
+              elemDesc.elemTypes.every(isValidFieldType))
+          );
+        }
+        case "tuple":
+          return (
+            desc.elemTypes.length > 0 && desc.elemTypes.every(isValidFieldType)
+          );
+        default:
+          return false;
       }
-      const tupleElems = parseTupleElementTypeList(t);
-      if (tupleElems && tupleElems.length > 0) {
-        return tupleElems.every(isValidFieldType);
-      }
-      return false;
     };
 
     const isValidParamType = (p: string) => isValidFieldType(p);
@@ -367,19 +599,7 @@ export async function prepareAssemblyScript(
     let binary = cache.get(decl.code);
     if (!binary) {
       try {
-        interface AscModule {
-          compileString(
-            source: string,
-            options: object,
-          ): Promise<{
-            error: unknown;
-            binary: Uint8Array | null;
-            stderr: { toString(): string };
-          }>;
-        }
-        const asc = (await import(
-          "assemblyscript/" + "asc"
-        )) as unknown as AscModule;
+        const asc = await loadAssemblyScriptCompiler(decl.span, sourcePath);
         let compileSource =
           transformed +
           "\nclass BigInt64Array extends Int64Array {}\nclass BigUint64Array extends Uint64Array {}\nexport function __funscript_reset_heap(): void { __reset(); }\n";
@@ -452,14 +672,8 @@ export async function prepareAssemblyScript(
         }
 
         for (const elem of arrayElemTypes) {
-          const tupleElems = parseTupleElementTypeList(elem);
           const asElem = assemblyScriptValueType(elem);
-          const safeElem =
-            elem === "boolean"
-              ? "bool"
-              : tupleElems
-                ? tupleClassName(tupleElems)
-                : elem;
+          const safeElem = safeArrayElemName(elem);
           compileSource += `export function __fs_arr_len_${safeElem}(arr: ${asElem}[]): i32 { return arr.length; }\n`;
           compileSource += `export function __fs_arr_get_${safeElem}(arr: ${asElem}[], i: i32): ${asElem} { return arr[i]; }\n`;
           compileSource += `export function __fs_arr_make_${safeElem}(len: i32): ${asElem}[] { return new Array<${asElem}>(len); }\n`;
@@ -641,31 +855,86 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
     ];
 
     const toTsType = (t: string): string => {
-      if (t === "void") return "void";
-      if (BOOLEAN_TYPES.has(t)) return "boolean";
-      if (t === "string") return "string";
-      if (TYPED_ARRAY_TYPES.has(t)) return toJsTypedArray(t);
-      if (BIGINT_SCALAR_TYPES.has(t)) return "bigint";
-      if (SCALAR_TYPES.has(t)) return "number";
-      const elem = parseArrayElementType(t);
-      if (elem) return `readonly ${toTsType(elem)}[]`;
-      const tupleElems = parseTupleElementTypeList(t);
-      if (tupleElems)
-        return `readonly [${tupleElems.map(toTsType).join(", ")}]`;
-      return t;
+      const desc = describeAsType(t, classes);
+      switch (desc.kind) {
+        case "void":
+          return "void";
+        case "bool":
+          return "boolean";
+        case "string":
+          return "string";
+        case "typedArray":
+          return desc.jsType;
+        case "scalar":
+          return desc.isBigInt ? "bigint" : "number";
+        case "array":
+          return `readonly ${toTsType(desc.elemType)}[]`;
+        case "tuple":
+          return `readonly [${desc.elemTypes.map(toTsType).join(", ")}]`;
+        default:
+          return t;
+      }
     };
 
     const isHandleEligible = (t: string): boolean =>
-      TYPED_ARRAY_TYPES.has(t) ||
-      classes.has(t) ||
-      parseTupleElementTypeList(t) !== null ||
-      parseArrayElementType(t) !== null;
+      isHandleEligibleDesc(describeAsType(t, classes));
 
     const toTsParamType = (t: string): string => {
       const base = toTsType(t);
       return isHandleEligible(t)
         ? `${base} | ${prefix}WasmHandle<${base}>`
         : base;
+    };
+
+    const emitReadValue = (
+      rawExpr: string,
+      type: string,
+      castScalar = false,
+    ): string => {
+      const desc = describeAsType(type, classes);
+      switch (desc.kind) {
+        case "bool":
+          return `Boolean(${rawExpr})`;
+        case "string":
+          return `${prefix}ReadString(exports, ${rawExpr})`;
+        case "typedArray":
+          return `${prefix}Read(exports, ${rawExpr}, ${desc.jsType})`;
+        case "struct":
+        case "tuple":
+          return `${prefix}Read_${desc.className}(exports, ${rawExpr})`;
+        case "array":
+          return `${prefix}Read_Array_${desc.safeElem}(exports, ${rawExpr})`;
+        case "scalar": {
+          const normalize = SCALAR_READ_NORMALIZE[desc.type];
+          return normalize ? normalize(rawExpr, castScalar) : rawExpr;
+        }
+        default:
+          return rawExpr;
+      }
+    };
+
+    const emitAllocValue = (
+      targetVar: string,
+      valExpr: string,
+      type: string,
+      slot: number,
+    ): string => {
+      const desc = describeAsType(type, classes);
+      switch (desc.kind) {
+        case "bool":
+          return `  const ${targetVar} = ${valExpr} ? 1 : 0;`;
+        case "string":
+          return `  const ${targetVar} = ${prefix}AllocString(exports, ${valExpr});`;
+        case "typedArray":
+          return `  const __h${slot} = ${prefix}Alloc(exports, ${valExpr}, ${desc.jsType});\n  const ${targetVar} = __h${slot}.viewPtr;`;
+        case "struct":
+        case "tuple":
+          return `  const ${targetVar} = ${prefix}Alloc_${desc.className}(exports, ${valExpr});`;
+        case "array":
+          return `  const ${targetVar} = ${prefix}Alloc_Array_${desc.safeElem}(exports, ${valExpr});`;
+        default:
+          return `  const ${targetVar} = ${valExpr};`;
+      }
     };
 
     const { allTuples } = transformKernelSource(decl.code);
@@ -713,99 +982,39 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         `  return [`,
         ...elemTypes.map((t, fi) => {
           const getter = `(exports.__fs_get_${clsName}_${fi} as (p: number) => any)(ptr)`;
-          if (BOOLEAN_TYPES.has(t)) return `    Boolean(${getter}),`;
-          if (t === "string")
-            return `    ${prefix}ReadString(exports, ${getter}),`;
-          if (TYPED_ARRAY_TYPES.has(t))
-            return `    ${prefix}Read(exports, ${getter}, ${toJsTypedArray(t)}),`;
-          if (classes.has(t))
-            return `    ${prefix}Read_${t}(exports, ${getter}),`;
-          const innerTuple = parseTupleElementTypeList(t);
-          if (innerTuple)
-            return `    ${prefix}Read_${tupleClassName(innerTuple)}(exports, ${getter}),`;
-          const elem = parseArrayElementType(t);
-          if (elem) {
-            const tupleInner = parseTupleElementTypeList(elem);
-            const safeElem =
-              elem === "boolean"
-                ? "bool"
-                : tupleInner
-                  ? tupleClassName(tupleInner)
-                  : elem;
-            return `    ${prefix}Read_Array_${safeElem}(exports, ${getter}),`;
-          }
-          if (t === "i64") return `    BigInt.asIntN(64, ${getter}),`;
-          if (t === "u64") return `    BigInt.asUintN(64, ${getter}),`;
-          if (t === "u32") return `    ((${getter}) >>> 0),`;
-          return `    ${getter},`;
+          return `    ${emitReadValue(getter, t)},`;
         }),
         `  ] as const;`,
         `}`,
         `function ${prefix}Alloc_${clsName}(exports: Record<string, unknown>, tup: readonly [${elemTypes.map(toTsType).join(", ")}]): number {`,
-        ...elemTypes.map((t, fi) => {
-          if (BOOLEAN_TYPES.has(t))
-            return `  const __f${fi} = tup[${fi}] ? 1 : 0;`;
-          if (t === "string")
-            return `  const __f${fi} = ${prefix}AllocString(exports, tup[${fi}]);`;
-          if (TYPED_ARRAY_TYPES.has(t))
-            return `  const __h${fi} = ${prefix}Alloc(exports, tup[${fi}], ${toJsTypedArray(t)});\n  const __f${fi} = __h${fi}.viewPtr;`;
-          if (classes.has(t))
-            return `  const __f${fi} = ${prefix}Alloc_${t}(exports, tup[${fi}]);`;
-          const innerTuple = parseTupleElementTypeList(t);
-          if (innerTuple)
-            return `  const __f${fi} = ${prefix}Alloc_${tupleClassName(innerTuple)}(exports, tup[${fi}]);`;
-          const elem = parseArrayElementType(t);
-          if (elem) {
-            const tupleInner = parseTupleElementTypeList(elem);
-            const safeElem =
-              elem === "boolean"
-                ? "bool"
-                : tupleInner
-                  ? tupleClassName(tupleInner)
-                  : elem;
-            return `  const __f${fi} = ${prefix}Alloc_Array_${safeElem}(exports, tup[${fi}]);`;
-          }
-          return `  const __f${fi} = tup[${fi}];`;
-        }),
+        ...elemTypes.map((t, fi) =>
+          emitAllocValue(`__f${fi}`, `tup[${fi}]`, t, fi),
+        ),
         `  return (exports.__fs_make_${clsName} as (...args: any[]) => number)(${elemTypes.map((_, fi) => `__f${fi}`).join(", ")});`,
         `}`,
       );
     }
 
     for (const elem of arrayElemTypes) {
-      const tupleElems = parseTupleElementTypeList(elem);
-      const safeElem =
-        elem === "boolean"
-          ? "bool"
-          : tupleElems
-            ? tupleClassName(tupleElems)
-            : elem;
+      const safeElem = safeArrayElemName(elem);
+      const elemDesc = describeAsType(elem, classes);
       const tsElem = toTsType(elem);
-      const elemReadExpr = (() => {
-        if (BOOLEAN_TYPES.has(elem)) return "Boolean(raw)";
-        if (elem === "string") return `${prefix}ReadString(exports, raw)`;
-        if (classes.has(elem)) return `${prefix}Read_${elem}(exports, raw)`;
-        if (tupleElems)
-          return `${prefix}Read_${tupleClassName(tupleElems)}(exports, raw)`;
-        if (elem === "i64") return "BigInt.asIntN(64, raw)";
-        if (elem === "u64") return "BigInt.asUintN(64, raw)";
-        if (elem === "u32") return "(raw >>> 0)";
-        return "raw";
-      })();
+      const elemReadExpr = emitReadValue("raw", elem);
 
+      const needsTempAlloc =
+        elemDesc.kind === "string" ||
+        elemDesc.kind === "struct" ||
+        elemDesc.kind === "tuple";
       const itemAllocExpr = (() => {
-        if (BOOLEAN_TYPES.has(elem)) return "";
-        if (elem === "string")
+        if (elemDesc.kind === "string")
           return `const __v = ${prefix}AllocString(exports, item);`;
-        if (classes.has(elem))
-          return `const __v = ${prefix}Alloc_${elem}(exports, item);`;
-        if (tupleElems)
-          return `const __v = ${prefix}Alloc_${tupleClassName(tupleElems)}(exports, item);`;
+        if (elemDesc.kind === "struct" || elemDesc.kind === "tuple")
+          return `const __v = ${prefix}Alloc_${elemDesc.className}(exports, item);`;
         return "";
       })();
       const itemVal = (() => {
-        if (BOOLEAN_TYPES.has(elem)) return "item ? 1 : 0";
-        if (elem === "string" || classes.has(elem) || tupleElems) return "__v";
+        if (elemDesc.kind === "bool") return "item ? 1 : 0";
+        if (needsTempAlloc) return "__v";
         if (elem === "u32") return "(item >>> 0)";
         return "item";
       })();
@@ -843,77 +1052,14 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         `  return {`,
         ...cls.fields.map((f) => {
           const getter = `(exports.__fs_get_${cls.name}_${f.name} as (p: number) => any)(ptr)`;
-          if (BOOLEAN_TYPES.has(f.type)) {
-            return `    ${f.name}: Boolean(${getter}),`;
-          }
-          if (f.type === "string") {
-            return `    ${f.name}: ${prefix}ReadString(exports, ${getter}),`;
-          }
-          if (TYPED_ARRAY_TYPES.has(f.type)) {
-            return `    ${f.name}: ${prefix}Read(exports, ${getter}, ${toJsTypedArray(f.type)}),`;
-          }
-          if (classes.has(f.type)) {
-            return `    ${f.name}: ${prefix}Read_${f.type}(exports, ${getter}),`;
-          }
-          const tupleElems = parseTupleElementTypeList(f.type);
-          if (tupleElems) {
-            return `    ${f.name}: ${prefix}Read_${tupleClassName(tupleElems)}(exports, ${getter}),`;
-          }
-          const elem = parseArrayElementType(f.type);
-          if (elem) {
-            const tupleInner = parseTupleElementTypeList(elem);
-            const safeElem =
-              elem === "boolean"
-                ? "bool"
-                : tupleInner
-                  ? tupleClassName(tupleInner)
-                  : elem;
-            return `    ${f.name}: ${prefix}Read_Array_${safeElem}(exports, ${getter}),`;
-          }
-          if (f.type === "i64") {
-            return `    ${f.name}: BigInt.asIntN(64, ${getter}),`;
-          }
-          if (f.type === "u64") {
-            return `    ${f.name}: BigInt.asUintN(64, ${getter}),`;
-          }
-          if (f.type === "u32") {
-            return `    ${f.name}: ((${getter}) >>> 0),`;
-          }
-          return `    ${f.name}: ${getter},`;
+          return `    ${f.name}: ${emitReadValue(getter, f.type)},`;
         }),
         `  };`,
         `}`,
         `function ${prefix}Alloc_${cls.name}(exports: Record<string, unknown>, obj: ${cls.name}): number {`,
-        ...cls.fields.map((f, fi) => {
-          if (BOOLEAN_TYPES.has(f.type)) {
-            return `  const __f${fi} = obj.${f.name} ? 1 : 0;`;
-          }
-          if (f.type === "string") {
-            return `  const __f${fi} = ${prefix}AllocString(exports, obj.${f.name});`;
-          }
-          if (TYPED_ARRAY_TYPES.has(f.type)) {
-            return `  const __h${fi} = ${prefix}Alloc(exports, obj.${f.name}, ${toJsTypedArray(f.type)});\n  const __f${fi} = __h${fi}.viewPtr;`;
-          }
-          if (classes.has(f.type)) {
-            return `  const __f${fi} = ${prefix}Alloc_${f.type}(exports, obj.${f.name});`;
-          }
-          const tupleElems = parseTupleElementTypeList(f.type);
-          if (tupleElems) {
-            return `  const __f${fi} = ${prefix}Alloc_${tupleClassName(tupleElems)}(exports, obj.${f.name});`;
-          }
-          const elem = parseArrayElementType(f.type);
-          if (elem) {
-            const tupleInner = parseTupleElementTypeList(elem);
-            const safeElem =
-              elem === "boolean"
-                ? "bool"
-                : tupleInner
-                  ? tupleClassName(tupleInner)
-                  : elem;
-            return `  const __f${fi} = ${prefix}Alloc_Array_${safeElem}(exports, obj.${f.name});`;
-          }
-          return `  const __f${fi} = obj.${f.name};`;
-        }),
+        ...cls.fields.map((f, fi) =>
+          emitAllocValue(`__f${fi}`, `obj.${f.name}`, f.type, fi),
+        ),
         `  return (exports.__fs_make_${cls.name} as (...args: any[]) => number)(${cls.fields.map((_, fi) => `__f${fi}`).join(", ")});`,
         `}`,
       );
@@ -925,73 +1071,51 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
       fnName: string,
       paramName: string,
     ): string => {
-      const handlePrefix = isHandleEligible(type)
+      const desc = describeAsType(type, classes);
+      const failInput = (expected: string) =>
+        `return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(expected)}, value: ${valExpr} });`;
+      const handlePrefix = isHandleEligibleDesc(desc)
         ? `if (typeof ${valExpr} === "object" && ${valExpr} !== null && (((${valExpr} as any)._tag === "WasmHandle") || (${valExpr} as any) instanceof ${prefix}WasmHandle)) {} else `
         : "";
-      if (BOOLEAN_TYPES.has(type)) {
-        return `if (typeof ${valExpr} !== "boolean") return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: "boolean", value: ${valExpr} });`;
-      }
-      if (TYPED_ARRAY_TYPES.has(type)) {
-        const jsType = toJsTypedArray(type);
-        return `${handlePrefix}if (!(${valExpr} instanceof ${jsType})) return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(jsType)}, value: ${valExpr} });`;
-      }
-      if (type === "string") {
-        return `${handlePrefix}if (typeof ${valExpr} !== "string") return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: "string", value: ${valExpr} });`;
-      }
-      if (classes.has(type)) {
-        return `${handlePrefix}if (typeof ${valExpr} !== "object" || ${valExpr} === null) return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(type)}, value: ${valExpr} });`;
-      }
-      const elem = parseArrayElementType(type);
-      if (elem) {
-        return `${handlePrefix}if (!Array.isArray(${valExpr})) return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: "Array", value: ${valExpr} });`;
-      }
-      const tupleElems = parseTupleElementTypeList(type);
-      if (tupleElems) {
-        const head = `${handlePrefix}if (!Array.isArray(${valExpr}) || ${valExpr}.length !== ${tupleElems.length}) return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(type)}, value: ${valExpr} });`;
-        const checks = tupleElems
-          .map((te, idx) =>
-            generateValidation(
-              `${valExpr}[${idx}]`,
-              te,
-              fnName,
-              `${paramName}[${idx}]`,
-            ),
-          )
-          .join(" ");
-        return `${head} ${checks}`;
-      }
-      const invalid = (() => {
-        switch (type) {
-          case "i64":
-            return `typeof ${valExpr} !== "bigint" || ${valExpr} < -9223372036854775808n || ${valExpr} > 9223372036854775807n`;
-          case "u64":
-            return `typeof ${valExpr} !== "bigint" || ${valExpr} < 0n || ${valExpr} > 18446744073709551615n`;
-          case "i32":
-            return `!Number.isInteger(${valExpr}) || ${valExpr} < -2147483648 || ${valExpr} > 2147483647`;
-          case "u32":
-            return `!Number.isInteger(${valExpr}) || ${valExpr} < 0 || ${valExpr} > 4294967295`;
-          case "f32":
-            return `!Number.isFinite(${valExpr}) || Math.abs(${valExpr}) > 3.4028234663852886e38`;
-          default:
-            return `!Number.isFinite(${valExpr})`;
+      switch (desc.kind) {
+        case "bool":
+          return `if (typeof ${valExpr} !== "boolean") ${failInput("boolean")}`;
+        case "typedArray":
+          return `${handlePrefix}if (!(${valExpr} instanceof ${desc.jsType})) ${failInput(desc.jsType)}`;
+        case "string":
+          return `${handlePrefix}if (typeof ${valExpr} !== "string") ${failInput("string")}`;
+        case "struct":
+          return `${handlePrefix}if (typeof ${valExpr} !== "object" || ${valExpr} === null) ${failInput(desc.className)}`;
+        case "array":
+          return `${handlePrefix}if (!Array.isArray(${valExpr})) ${failInput("Array")}`;
+        case "tuple": {
+          const head = `${handlePrefix}if (!Array.isArray(${valExpr}) || ${valExpr}.length !== ${desc.elemTypes.length}) ${failInput(type)}`;
+          const checks = desc.elemTypes
+            .map((te, idx) =>
+              generateValidation(
+                `${valExpr}[${idx}]`,
+                te,
+                fnName,
+                `${paramName}[${idx}]`,
+              ),
+            )
+            .join(" ");
+          return `${head} ${checks}`;
         }
-      })();
-      return `if (${invalid}) return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(type)}, value: ${valExpr} });`;
+        default: {
+          const invalidFn =
+            SCALAR_INVALID_EXPR[type] ?? SCALAR_INVALID_EXPR.f64;
+          return `if (${invalidFn(valExpr)}) ${failInput(type)}`;
+        }
+      }
     };
 
+    const kernelUsesHeapOrSimd = usesHeapOrSimd(source);
+
     for (const fn of signatures) {
-      const isBufferResult = TYPED_ARRAY_TYPES.has(fn.result);
-      const isStringResult = fn.result === "string";
-      const isClassResult = classes.has(fn.result);
-      const isArrayResult = parseArrayElementType(fn.result) !== null;
-      const isTupleResult = parseTupleElementTypeList(fn.result) !== null;
-      const isBooleanResult = BOOLEAN_TYPES.has(fn.result);
-      const isHandleResult =
-        isBufferResult ||
-        isStringResult ||
-        isClassResult ||
-        isArrayResult ||
-        isTupleResult;
+      const resultDesc = describeAsType(fn.result, classes);
+      const isHandleResult = isHandleEligibleDesc(resultDesc);
+      const isBooleanResult = resultDesc.kind === "bool";
       const tsReturnType = toTsType(fn.result);
       const rawReturnType = isHandleResult
         ? `${prefix}WasmHandle<${tsReturnType}>`
@@ -1003,22 +1127,11 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
       const passedArgs = fn.params.map((_, i) => `arg${i}`).join(", ");
 
       const hasBuffers =
-        fn.params.some(
-          (p) =>
-            TYPED_ARRAY_TYPES.has(p.type) ||
-            p.type === "string" ||
-            classes.has(p.type) ||
-            parseArrayElementType(p.type) !== null ||
-            parseTupleElementTypeList(p.type) !== null,
+        kernelUsesHeapOrSimd ||
+        fn.params.some((p) =>
+          isMarshalledDesc(describeAsType(p.type, classes)),
         ) ||
-        isBufferResult ||
-        isStringResult ||
-        isClassResult ||
-        isArrayResult ||
-        isTupleResult ||
-        decl.code.includes("Array") ||
-        decl.code.includes("new ") ||
-        decl.code.includes("v128");
+        isMarshalledDesc(resultDesc);
       const wasmResultType =
         fn.result === "void"
           ? "void"
@@ -1041,31 +1154,8 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
       let effectTryBody: string;
       let rawBody: string;
 
-      const readExpr = (() => {
-        if (fn.result === "void") return "";
-        if (isBooleanResult) return "Boolean(__res)";
-        if (isBufferResult)
-          return `${prefix}Read(exports, __res, ${toJsTypedArray(fn.result)})`;
-        if (isStringResult) return `${prefix}ReadString(exports, __res)`;
-        if (isClassResult) return `${prefix}Read_${fn.result}(exports, __res)`;
-        if (isTupleResult)
-          return `${prefix}Read_${tupleClassName(parseTupleElementTypeList(fn.result)!)}(exports, __res)`;
-        if (isArrayResult) {
-          const elem = parseArrayElementType(fn.result)!;
-          const tupleElems = parseTupleElementTypeList(elem);
-          const safeElem =
-            elem === "boolean"
-              ? "bool"
-              : tupleElems
-                ? tupleClassName(tupleElems)
-                : elem;
-          return `${prefix}Read_Array_${safeElem}(exports, __res)`;
-        }
-        if (fn.result === "u32") return "((__res) >>> 0)";
-        if (fn.result === "u64") return "BigInt.asUintN(64, __res as bigint)";
-        if (fn.result === "i64") return "BigInt.asIntN(64, __res as bigint)";
-        return "__res";
-      })();
+      const readExpr =
+        fn.result === "void" ? "" : emitReadValue("__res", fn.result, true);
 
       if (!hasBuffers) {
         const passed = fn.params
@@ -1075,16 +1165,10 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
           .join(", ");
         const call = `(${prefix}Get()[${JSON.stringify(fn.name)}] as ${wasmFnType})(${passed})`;
         const effectCall = `(exports[${JSON.stringify(fn.name)}] as ${wasmFnType})(${passed})`;
-        const convertCallResult = (callExpr: string): string => {
-          if (fn.result === "void") return `${callExpr};`;
-          if (isBooleanResult) return `Boolean(${callExpr})`;
-          if (fn.result === "u32") return `(${callExpr} as number >>> 0)`;
-          if (fn.result === "u64")
-            return `BigInt.asUintN(64, ${callExpr} as bigint)`;
-          if (fn.result === "i64")
-            return `BigInt.asIntN(64, ${callExpr} as bigint)`;
-          return callExpr;
-        };
+        const convertCallResult = (callExpr: string): string =>
+          fn.result === "void"
+            ? `${callExpr};`
+            : emitReadValue(callExpr, fn.result, true);
         const raw = convertCallResult(call);
         const effectRaw = convertCallResult(effectCall);
         syncBody = fn.result === "void" ? raw : `return ${raw};`;
@@ -1097,50 +1181,43 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         const syncs: string[] = [];
 
         fn.params.forEach((p, i) => {
-          if (BOOLEAN_TYPES.has(p.type)) {
-            passedVars.push(`(arg${i} ? 1 : 0)`);
-          } else if (TYPED_ARRAY_TYPES.has(p.type)) {
-            const jsType = toJsTypedArray(p.type);
-            allocs.push(
-              `const __isH${i} = Boolean(arg${i} && (arg${i} as any)._tag === "WasmHandle");`,
-              `const __h${i} = __isH${i} ? { viewPtr: (arg${i} as any).ptr } : ${prefix}Alloc(exports, arg${i} as any, ${jsType});`,
-            );
-            passedVars.push(`__h${i}.viewPtr`);
-            syncs.push(
-              `if (!__isH${i}) ${prefix}Sync(exports, __h${i} as any);`,
-            );
-          } else if (p.type === "string") {
-            allocs.push(
-              `const __h${i} = (arg${i} && (arg${i} as any)._tag === "WasmHandle") ? (arg${i} as any).ptr : ${prefix}AllocString(exports, arg${i} as any);`,
-            );
-            passedVars.push(`__h${i}`);
-          } else if (classes.has(p.type)) {
-            allocs.push(
-              `const __h${i} = (arg${i} && (arg${i} as any)._tag === "WasmHandle") ? (arg${i} as any).ptr : ${prefix}Alloc_${p.type}(exports, arg${i} as any);`,
-            );
-            passedVars.push(`__h${i}`);
-          } else if (parseTupleElementTypeList(p.type)) {
-            const tupleElems = parseTupleElementTypeList(p.type)!;
-            const clsName = tupleClassName(tupleElems);
-            allocs.push(
-              `const __h${i} = (arg${i} && (arg${i} as any)._tag === "WasmHandle") ? (arg${i} as any).ptr : ${prefix}Alloc_${clsName}(exports, arg${i} as any);`,
-            );
-            passedVars.push(`__h${i}`);
-          } else if (parseArrayElementType(p.type)) {
-            const elem = parseArrayElementType(p.type)!;
-            const tupleElems = parseTupleElementTypeList(elem);
-            const safeElem =
-              elem === "boolean"
-                ? "bool"
-                : tupleElems
-                  ? tupleClassName(tupleElems)
-                  : elem;
-            allocs.push(
-              `const __h${i} = (arg${i} && (arg${i} as any)._tag === "WasmHandle") ? (arg${i} as any).ptr : ${prefix}Alloc_Array_${safeElem}(exports, arg${i} as any);`,
-            );
-            passedVars.push(`__h${i}`);
-          } else {
-            passedVars.push(`arg${i}`);
+          const pDesc = describeAsType(p.type, classes);
+          const handleCheck = `(arg${i} && (arg${i} as any)._tag === "WasmHandle")`;
+          switch (pDesc.kind) {
+            case "bool":
+              passedVars.push(`(arg${i} ? 1 : 0)`);
+              break;
+            case "typedArray":
+              allocs.push(
+                `const __isH${i} = Boolean(${handleCheck});`,
+                `const __h${i} = __isH${i} ? { viewPtr: (arg${i} as any).ptr } : ${prefix}Alloc(exports, arg${i} as any, ${pDesc.jsType});`,
+              );
+              passedVars.push(`__h${i}.viewPtr`);
+              syncs.push(
+                `if (!__isH${i}) ${prefix}Sync(exports, __h${i} as any);`,
+              );
+              break;
+            case "string":
+              allocs.push(
+                `const __h${i} = ${handleCheck} ? (arg${i} as any).ptr : ${prefix}AllocString(exports, arg${i} as any);`,
+              );
+              passedVars.push(`__h${i}`);
+              break;
+            case "struct":
+            case "tuple":
+              allocs.push(
+                `const __h${i} = ${handleCheck} ? (arg${i} as any).ptr : ${prefix}Alloc_${pDesc.className}(exports, arg${i} as any);`,
+              );
+              passedVars.push(`__h${i}`);
+              break;
+            case "array":
+              allocs.push(
+                `const __h${i} = ${handleCheck} ? (arg${i} as any).ptr : ${prefix}Alloc_Array_${pDesc.safeElem}(exports, arg${i} as any);`,
+              );
+              passedVars.push(`__h${i}`);
+              break;
+            default:
+              passedVars.push(`arg${i}`);
           }
         });
 

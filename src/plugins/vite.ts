@@ -3,8 +3,6 @@ import * as path from "node:path";
 import { createFilter, type Plugin } from "vite";
 import { compileString } from "../compiler.js";
 import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
   loadProjectConfig,
   type FunScriptProjectConfig,
 } from "../compiler/project-config.js";
@@ -14,6 +12,7 @@ import {
   createServerBoundary,
   type ServerBoundaryOptions,
 } from "./server-boundary.js";
+import { assertServerBoundary, resolvePluginCompileOptions } from "./shared.js";
 
 export type { ServerBoundaryOptions } from "./server-boundary.js";
 
@@ -56,6 +55,7 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
     options.exclude,
   );
 
+  const violatesServerBoundary = createServerBoundary(options.serverBoundary);
   let typeView: TypeView | undefined;
   let policyRoot = process.cwd();
   let projectPolicy: FunScriptProjectConfig = {};
@@ -100,12 +100,13 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
     },
 
     async resolveId(source, importer, resolveOptions) {
-      if (
-        !resolveOptions?.ssr &&
-        createServerBoundary(options.serverBoundary)(source, importer)
-      ) {
-        throw new Error(
-          `[vite-plugin-funscript] Server module '${source}' cannot be imported into client module '${importer}'. FunkScript enforces strict server/client boundary separation. To permit framework bridge modules (e.g. route loaders), configure 'serverBoundary.allowedImporters' in funscriptPlugin().`,
+      if (!resolveOptions?.ssr) {
+        assertServerBoundary(
+          "vite-plugin-funscript",
+          "funscriptPlugin",
+          violatesServerBoundary,
+          source,
+          importer,
         );
       }
 
@@ -172,44 +173,12 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
       }
       const res = await Effect.runPromise(
         compileString(code, cleanId, {
-          preserveFunImports: true,
-          noTs:
-            options.noTs ||
-            isPathPolicyEnabled(projectPolicy.noTs, policyRoot, cleanId),
-          noGlobalThis:
-            options.noGlobalThis ||
-            isPathPolicyEnabled(
-              projectPolicy.noGlobalThis,
-              policyRoot,
-              cleanId,
-            ),
-          barePipelines:
-            options.barePipelines ||
-            isPathPolicyEnabled(
-              projectPolicy.barePipelines,
-              policyRoot,
-              cleanId,
-            ),
-          noDeepDestructure:
-            options.noDeepDestructure ||
-            isPathPolicyEnabled(
-              projectPolicy.noDeepDestructure,
-              policyRoot,
-              cleanId,
-            ),
-          maxDestructureDepth:
-            options.maxDestructureDepth ?? projectPolicy.maxDestructureDepth,
-          allowEarlyReturns:
-            options.allowEarlyReturns ||
-            isPathPolicyEnabled(
-              projectPolicy.allowEarlyReturns,
-              policyRoot,
-              cleanId,
-            ),
-          effectOnly: isEffectOnlyFile(projectPolicy, policyRoot, cleanId),
-          effectOnlyDirectories: projectPolicy.effectOnly,
-          policyRoot,
-          sourcemap: options.sourcemap ?? true,
+          ...resolvePluginCompileOptions(
+            options,
+            projectPolicy,
+            policyRoot,
+            cleanId,
+          ),
           context,
         }),
       );

@@ -124,6 +124,7 @@ export function hoverSymbolTypeScript7(
   name: string,
   position: { line: number; character: number },
   companion?: string,
+  auxiliary?: ReadonlyMap<string, string>,
 ): {
   type: string;
   needsSchemaFallback: boolean;
@@ -137,6 +138,8 @@ export function hoverSymbolTypeScript7(
     [path.resolve("__funscript_ts_reset__.d.ts"), TS_RESET_DECLARATION],
     [path.resolve("__funscript_type_fest__.d.ts"), TYPE_FEST_DECLARATION],
   ]);
+  for (const [auxiliaryFile, auxiliarySource] of auxiliary ?? [])
+    files.set(path.resolve(auxiliaryFile), auxiliarySource);
   if (file.endsWith(".tsx"))
     files.set(
       path.resolve("__funscript_jsx_intrinsics__.d.ts"),

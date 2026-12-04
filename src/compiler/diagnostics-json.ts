@@ -4,6 +4,7 @@ import type {
   TaggedUnionSchema,
 } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
+import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { BANNED_KEYWORDS, BANNED_SYMBOLS } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
@@ -294,19 +295,18 @@ function findMatchNearLine(
   let bestScore = Number.POSITIVE_INFINITY;
   walkAst(ast, (node) => {
     if (node.kind === "MatchExpression") {
-      const matchNode = node as unknown as MatchExpression;
-      const start = matchNode.span.start.line;
-      const end = matchNode.span.end.line;
+      const start = node.span.start.line;
+      const end = node.span.end.line;
       if (line >= start && line <= end) {
         const spanSize = end - start;
         if (!best || spanSize < bestScore) {
-          best = matchNode;
+          best = node;
           bestScore = spanSize;
         }
       } else {
         const dist = Math.min(Math.abs(line - start), Math.abs(line - end));
         if (!best && dist <= 3) {
-          best = matchNode;
+          best = node;
           bestScore = dist + 1000;
         }
       }
@@ -380,7 +380,8 @@ function inferMissingArmsFromSource(
           }
         }
       }
-    } catch {
+    } catch (error) {
+      if (!(error instanceof FunScriptError)) throw error;
       // Fall back to diagnostic message parsing when source cannot be parsed.
     }
   }
@@ -488,24 +489,11 @@ function collectUsedServicesInAst(
   walkAst(root, (node) => {
     if (
       node.kind === "CallExpression" &&
-      typeof node.callee === "object" &&
-      node.callee !== null
+      node.callee.kind === "MemberExpression" &&
+      node.callee.object.kind === "UpperIdentifier" &&
+      declaredServices.has(node.callee.object.name)
     ) {
-      const callee = node.callee as Record<string, unknown>;
-      if (
-        callee.kind === "MemberExpression" &&
-        typeof callee.object === "object" &&
-        callee.object !== null
-      ) {
-        const obj = callee.object as Record<string, unknown>;
-        if (
-          obj.kind === "UpperIdentifier" &&
-          typeof obj.name === "string" &&
-          declaredServices.has(obj.name)
-        ) {
-          foundServices.add(obj.name);
-        }
-      }
+      foundServices.add(node.callee.object.name);
     } else if (
       node.kind === "Identifier" &&
       typeof node.name === "string" &&
@@ -577,7 +565,8 @@ function inferMissingServicesFromSource(
     );
     const ordered = declared.filter((name) => found.has(name));
     return { matched: true, services: ordered };
-  } catch {
+  } catch (error) {
+    if (!(error instanceof FunScriptError)) throw error;
     return { matched: true, services: [] };
   }
 }

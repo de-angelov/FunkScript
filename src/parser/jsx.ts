@@ -95,7 +95,7 @@ export function parseJsxElement(
 
   const closingStart = ctx.consume(
     TokenType.JSX_CLOSING_TAG_OPEN,
-    `Expected closing tag for <${formatTagName(tagName)}>`,
+    `Expected closing tag for <${formatJsxTagName(tagName)}>`,
   ).span.start;
   const closingName = parseJsxTagName(ctx);
   const closingGt = ctx.consume(
@@ -105,7 +105,7 @@ export function parseJsxElement(
 
   if (!areTagNamesEqual(tagName, closingName)) {
     throw new ParseError(
-      `Expected closing tag </${formatTagName(tagName)}>, found </${formatTagName(closingName)}>`,
+      `Expected closing tag </${formatJsxTagName(tagName)}>, found </${formatJsxTagName(closingName)}>`,
       closingName.span,
     );
   }
@@ -237,17 +237,18 @@ function parseJsxExpressionContainer(
   };
 }
 
-function formatTagName(name: JSXTagName): string {
-  if (name.kind === "Identifier" || name.kind === "UpperIdentifier") {
-    return name.name;
+export function formatJsxTagName(name: JSXTagName): string {
+  switch (name.kind) {
+    case "Identifier":
+    case "UpperIdentifier":
+      return name.name;
+    case "MemberExpression":
+      return `${formatJsxTagName(name.object as JSXTagName)}.${name.property.name}`;
+    default:
+      return "";
   }
-  if (name.kind === "MemberExpression") {
-    const obj = formatTagName(name.object as JSXTagName);
-    return `${obj}.${name.property.name}`;
-  }
-  return "";
 }
 
 function areTagNamesEqual(a: JSXTagName, b: JSXTagName): boolean {
-  return formatTagName(a) === formatTagName(b);
+  return formatJsxTagName(a) === formatJsxTagName(b);
 }

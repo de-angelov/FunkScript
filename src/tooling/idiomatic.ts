@@ -1,6 +1,7 @@
 import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
-import type { Program, TsEscapeDeclaration } from "../ast/types.js";
+import type { Program } from "../ast/types.js";
+import { walkAst } from "../ast/walk.js";
 import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
@@ -146,24 +147,6 @@ function checkTsBlockCode(
   }
 }
 
-function traverseAst(
-  node: unknown,
-  visit: (n: Record<string, unknown>) => void,
-) {
-  if (!node || typeof node !== "object") return;
-  const record = node as Record<string, unknown>;
-  visit(record);
-  for (const key of Object.keys(record)) {
-    if (key === "span") continue;
-    const child = record[key];
-    if (Array.isArray(child)) {
-      for (const c of child) traverseAst(c, visit);
-    } else if (child && typeof child === "object") {
-      traverseAst(child, visit);
-    }
-  }
-}
-
 /**
  * Audits a single FunkScript source string for unjustified / non-ambient 'ts { ... }' blocks.
  */
@@ -187,9 +170,9 @@ export function auditIdiomaticFunScript(
 
   let api: API | undefined;
   try {
-    traverseAst(program, (node) => {
+    walkAst(program, (node) => {
       if (node.kind === "TsEscapeDeclaration") {
-        const decl = node as unknown as TsEscapeDeclaration;
+        const decl = node;
         // The lexer trims the raw block payload. Locate that exact text so its
         // first line and indentation remain aligned with the original source.
         const contentStart = source.indexOf(decl.code, decl.span.start.offset);

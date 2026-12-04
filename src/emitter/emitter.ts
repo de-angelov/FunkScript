@@ -575,6 +575,13 @@ interface EmitContext {
   readonly activeSchemaParameters?: ReadonlySet<string>;
 }
 
+const JSON_CODECS: Record<string, string> = {
+  decodeJson: "Schema.decodeUnknownEffect",
+  decodeJsonSync: "Schema.decodeUnknownSync",
+  encodeJson: "Schema.encodeEffect",
+  encodeJsonSync: "Schema.encodeSync",
+};
+
 export class Emitter {
   private readonly nativeCategories = new Map<
     string,
@@ -1708,70 +1715,83 @@ export class Emitter {
     return `${tag}${typeArgs}${this.emitTemplateLiteral(expr.template)}`;
   }
 
+  private emitDbg(args?: Expression[], isPipeline = false): string {
+    if (!args || args.length === 0) {
+      return isPipeline
+        ? `((__v) => { console.log(__v); return __v; })`
+        : `((__v: any) => { console.log(__v); return __v; })`;
+    }
+    if (isPipeline) {
+      const label = this.emitExpression(args[0]);
+      return `((__v) => { console.log(${label}, __v); return __v; })`;
+    }
+    if (args.length === 1) {
+      const val = this.emitExpression(args[0]);
+      return `((__v) => { console.log(__v); return __v; })(${val})`;
+    }
+    const label = this.emitExpression(args[0]);
+    const val = this.emitExpression(args[1]);
+    return `((__v) => { console.log(${label}, __v); return __v; })(${val})`;
+  }
+
+  private emitFromNullish(
+    name: "fromNullishOr" | "fromNullishOrElse",
+    args?: Expression[],
+  ): string {
+    if (name === "fromNullishOrElse") {
+      this.needsFromNullishOrElse = true;
+    } else {
+      this.needsFromNullishOr = true;
+    }
+    this.effectImports.add("Option");
+    if (!args) return name;
+    return `${name}(${args.map((a) => this.emitExpression(a)).join(", ")})`;
+  }
+
+  private withPlaceholderParam(fn: (param: string) => string): string {
+    const placeholderParam = this.emitCtx.currentPlaceholderParam
+      ? `__p${++this.placeholderCounter}`
+      : "__p";
+    return this.withEmitContext(
+      { currentPlaceholderParam: placeholderParam },
+      () => fn(placeholderParam),
+    );
+  }
+
   private emitCallExpression(expr: CallExpression): string {
     if (
       !this.isUserBinding("dbg") &&
       expr.callee.kind === "Identifier" &&
       expr.callee.name === "dbg"
     ) {
-      if (expr.args.length === 1) {
-        const val = this.emitExpression(expr.args[0]);
-        return `((__v) => { console.log(__v); return __v; })(${val})`;
-      }
-      if (expr.args.length >= 2) {
-        const label = this.emitExpression(expr.args[0]);
-        const val = this.emitExpression(expr.args[1]);
-        return `((__v) => { console.log(${label}, __v); return __v; })(${val})`;
-      }
-      return `((__v: any) => { console.log(__v); return __v; })`;
+      return this.emitDbg(expr.args);
     }
 
     if (
       expr.callee.kind === "Identifier" &&
-      !this.isUserBinding(expr.callee.name)
+      !this.isUserBinding(expr.callee.name) &&
+      expr.callee.name in JSON_CODECS
     ) {
-      const name = expr.callee.name;
-      if (
-        name === "decodeJson" ||
-        name === "decodeJsonSync" ||
-        name === "encodeJson" ||
-        name === "encodeJsonSync"
-      ) {
-        this.effectImports.add("Schema");
-        const schema =
-          expr.args.length > 0
-            ? this.emitExpression(expr.args[0])
-            : "Schema.Unknown";
-        let combinator = "Schema.decodeUnknownEffect";
-        if (name === "decodeJsonSync") combinator = "Schema.decodeUnknownSync";
-        else if (name === "encodeJson") combinator = "Schema.encodeEffect";
-        else if (name === "encodeJsonSync") combinator = "Schema.encodeSync";
-
-        const codec = `${combinator}(Schema.fromJsonString(${schema}))`;
-        if (expr.args.length >= 2) {
-          const target = this.emitExpression(expr.args[1]);
-          return `${codec}(${target})`;
-        }
-        return codec;
+      this.effectImports.add("Schema");
+      const schema =
+        expr.args.length > 0
+          ? this.emitExpression(expr.args[0])
+          : "Schema.Unknown";
+      const codec = `${JSON_CODECS[expr.callee.name]}(Schema.fromJsonString(${schema}))`;
+      if (expr.args.length >= 2) {
+        const target = this.emitExpression(expr.args[1]);
+        return `${codec}(${target})`;
       }
+      return codec;
     }
 
     if (
       expr.callee.kind === "MemberExpression" &&
-      (expr.callee.property.name === "decodeJson" ||
-        expr.callee.property.name === "decodeJsonSync" ||
-        expr.callee.property.name === "encodeJson" ||
-        expr.callee.property.name === "encodeJsonSync")
+      expr.callee.property.name in JSON_CODECS
     ) {
       this.effectImports.add("Schema");
       const schema = this.emitExpression(expr.callee.object);
-      const prop = expr.callee.property.name;
-      let combinator = "Schema.decodeUnknownEffect";
-      if (prop === "decodeJsonSync") combinator = "Schema.decodeUnknownSync";
-      else if (prop === "encodeJson") combinator = "Schema.encodeEffect";
-      else if (prop === "encodeJsonSync") combinator = "Schema.encodeSync";
-
-      const codec = `${combinator}(Schema.fromJsonString(${schema}))`;
+      const codec = `${JSON_CODECS[expr.callee.property.name]}(Schema.fromJsonString(${schema}))`;
       if (expr.args.length >= 1) {
         const target = this.emitExpression(expr.args[0]);
         return `${codec}(${target})`;
@@ -1784,43 +1804,19 @@ export class Emitter {
       (expr.callee.object.kind === "Identifier" ||
         expr.callee.object.kind === "UpperIdentifier") &&
       expr.callee.object.name === "Option" &&
-      expr.callee.property.name === "fromNullishOrElse"
+      (expr.callee.property.name === "fromNullishOr" ||
+        expr.callee.property.name === "fromNullishOrElse")
     ) {
-      this.needsFromNullishOrElse = true;
-      this.effectImports.add("Option");
-      return `fromNullishOrElse(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
-    }
-
-    if (
-      expr.callee.kind === "MemberExpression" &&
-      (expr.callee.object.kind === "Identifier" ||
-        expr.callee.object.kind === "UpperIdentifier") &&
-      expr.callee.object.name === "Option" &&
-      expr.callee.property.name === "fromNullishOr"
-    ) {
-      this.needsFromNullishOr = true;
-      this.effectImports.add("Option");
-      return `fromNullishOr(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
+      return this.emitFromNullish(expr.callee.property.name, expr.args);
     }
 
     if (
       expr.callee.kind === "Identifier" &&
-      expr.callee.name === "fromNullishOr" &&
-      !this.isUserBinding("fromNullishOr")
+      (expr.callee.name === "fromNullishOr" ||
+        expr.callee.name === "fromNullishOrElse") &&
+      !this.isUserBinding(expr.callee.name)
     ) {
-      this.needsFromNullishOr = true;
-      this.effectImports.add("Option");
-      return `fromNullishOr(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
-    }
-
-    if (
-      expr.callee.kind === "Identifier" &&
-      expr.callee.name === "fromNullishOrElse" &&
-      !this.isUserBinding("fromNullishOrElse")
-    ) {
-      this.needsFromNullishOrElse = true;
-      this.effectImports.add("Option");
-      return `fromNullishOrElse(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
+      return this.emitFromNullish(expr.callee.name, expr.args);
     }
 
     if (
@@ -2153,9 +2149,7 @@ export class Emitter {
 
         if (!this.isUserBinding("fromNullishOr")) {
           if (s.kind === "Identifier" && s.name === "fromNullishOr") {
-            this.needsFromNullishOr = true;
-            this.effectImports.add("Option");
-            return `fromNullishOr`;
+            return this.emitFromNullish("fromNullishOr");
           }
         }
 
@@ -2165,27 +2159,20 @@ export class Emitter {
             s.callee.kind === "Identifier" &&
             s.callee.name === "fromNullishOrElse"
           ) {
-            this.needsFromNullishOrElse = true;
-            this.effectImports.add("Option");
-            return `fromNullishOrElse(${s.args.map((a) => this.emitExpression(a)).join(", ")})`;
+            return this.emitFromNullish("fromNullishOrElse", s.args);
           }
         }
 
         if (!this.isUserBinding("dbg")) {
           if (s.kind === "Identifier" && s.name === "dbg") {
-            return `((__v) => { console.log(__v); return __v; })`;
+            return this.emitDbg(undefined, true);
           }
           if (
             s.kind === "CallExpression" &&
             s.callee.kind === "Identifier" &&
             s.callee.name === "dbg"
           ) {
-            const labelArg =
-              s.args.length > 0 ? this.emitExpression(s.args[0]) : undefined;
-            const logCall = labelArg
-              ? `console.log(${labelArg}, __v)`
-              : `console.log(__v)`;
-            return `((__v) => { ${logCall}; return __v; })`;
+            return this.emitDbg(s.args, true);
           }
         }
 
@@ -2224,18 +2211,12 @@ export class Emitter {
                 : (res.method ?? callee.name);
             const calleeName = `${res.module}.${method}`;
             if (resolver.hasPlaceholder(s)) {
-              const placeholderParam = this.emitCtx.currentPlaceholderParam
-                ? `__p${++this.placeholderCounter}`
-                : "__p";
-              return this.withEmitContext(
-                { currentPlaceholderParam: placeholderParam },
-                () => {
-                  const args = s.args
-                    .map((a) => this.emitExpression(a))
-                    .join(", ");
-                  return `(${placeholderParam}) => ${calleeName}(${args})`;
-                },
-              );
+              return this.withPlaceholderParam((placeholderParam) => {
+                const args = s.args
+                  .map((a) => this.emitExpression(a))
+                  .join(", ");
+                return `(${placeholderParam}) => ${calleeName}(${args})`;
+              });
             }
             const args = s.args.map((a) => this.emitExpression(a)).join(", ");
             return `${calleeName}(${args})`;
@@ -2263,18 +2244,12 @@ export class Emitter {
 
         // Check if stage has placeholder '_'
         if (resolver.hasPlaceholder(resolvedStage)) {
-          const placeholderParam = this.emitCtx.currentPlaceholderParam
-            ? `__p${++this.placeholderCounter}`
-            : "__p";
-          return this.withEmitContext(
-            { currentPlaceholderParam: placeholderParam },
-            () => {
-              const body = this.emitExpression(resolvedStage);
-              const formattedBody =
-                resolvedStage.kind === "RecordExpression" ? `(${body})` : body;
-              return `(${placeholderParam}) => ${formattedBody}`;
-            },
-          );
+          return this.withPlaceholderParam((placeholderParam) => {
+            const body = this.emitExpression(resolvedStage);
+            const formattedBody =
+              resolvedStage.kind === "RecordExpression" ? `(${body})` : body;
+            return `(${placeholderParam}) => ${formattedBody}`;
+          });
         }
 
         if (idx === 1 && s.kind === "MatchExpression" && !s.isCatch) {

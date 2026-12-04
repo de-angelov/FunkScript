@@ -45,3 +45,9 @@ export class TypeScriptCompilationContext {
     return this.filename;
   }
 }
+
+export {
+  JSX_INTRINSICS_DECLARATION,
+  TS_RESET_DECLARATION,
+  TYPE_FEST_DECLARATION,
+} from "./typescript-intrinsics.js";

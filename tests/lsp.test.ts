@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { PassThrough } from "node:stream";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   FunScriptLspServer,
   StreamMessageReader,
@@ -78,6 +79,94 @@ describe("FunkScript LSP Server", () => {
     const value = (hover?.contents as { value: string })?.value;
     expect(value).toContain("readFileSync");
     expect(value).toContain("Synchronously");
+  });
+  it("resolves exported services imported from another FunkScript module", () => {
+    const dir = mkdtempSync(path.join(process.cwd(), ".tmp-hover-imports-"));
+    try {
+      writeFileSync(
+        path.join(dir, "greeter.fun"),
+        `
+import { Effect } from "effect"
+
+export service Greeter
+  greet: (name: String) => Effect<String>
+`.trim(),
+      );
+      const consumerPath = path.join(dir, "consumer.fun");
+      const source = `
+import { Effect } from "effect"
+import { Greeter } from "./greeter.js"
+
+export useGreeter = () =>
+  effect {
+    message <- Greeter.greet("Ada")
+    => message
+  }
+`.trim();
+      writeFileSync(consumerPath, source);
+
+      const hover = findHover(source, pathToFileURL(consumerPath).href, {
+        line: 3,
+        character: 8,
+      });
+
+      expect((hover?.contents as { value: string })?.value).toContain(
+        "Effect.Effect<string, never, Greeter>",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("uses unsaved imported service definitions for hover", () => {
+    const dir = mkdtempSync(path.join(process.cwd(), ".tmp-hover-unsaved-"));
+    try {
+      const greeterPath = path.join(dir, "greeter.fun");
+      writeFileSync(
+        greeterPath,
+        `
+import { Effect } from "effect"
+
+export service Greeter
+  greet: (name: String) => Effect<Number>
+`.trim(),
+      );
+      const consumerPath = path.join(dir, "consumer.fun");
+      const source = `
+import { Effect } from "effect"
+import { Greeter } from "./greeter.js"
+
+export useGreeter = () =>
+  effect {
+    message <- Greeter.greet("Ada")
+    => message
+  }
+`.trim();
+      writeFileSync(consumerPath, source);
+
+      const hover = findHover(
+        source,
+        pathToFileURL(consumerPath).href,
+        { line: 3, character: 8 },
+        false,
+        [
+          {
+            uri: pathToFileURL(greeterPath).href,
+            text: `
+import { Effect } from "effect"
+
+export service Greeter
+  greet: (name: String) => Effect<String>
+`.trim(),
+          },
+        ],
+      );
+
+      expect((hover?.contents as { value: string })?.value).toContain(
+        "Effect.Effect<string, never, Greeter>",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   it("shows the resolved companion for an array pipeline stage", () => {
     const source =

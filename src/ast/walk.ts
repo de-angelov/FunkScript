@@ -3,18 +3,25 @@
  * Traverses objects and arrays recursively, skipping the 'span' property.
  * A visitor can return `false` to skip visiting children of the current node.
  */
+import type { ASTNode } from "./types.js";
+
 export type AstVisitor = (
-  node: Record<string, unknown>,
-  parent?: Record<string, unknown>,
+  node: ASTNode,
+  parent?: ASTNode,
   key?: string,
 ) => boolean | void;
 
+export function isAstNode(value: unknown): value is ASTNode {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    typeof value.kind === "string"
+  );
+}
+
 export function walkAst(root: unknown, visitor: AstVisitor): void {
-  const visit = (
-    value: unknown,
-    parent?: Record<string, unknown>,
-    key?: string,
-  ): void => {
+  const visit = (value: unknown, parent?: ASTNode, key?: string): void => {
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i++) {
@@ -22,12 +29,14 @@ export function walkAst(root: unknown, visitor: AstVisitor): void {
       }
       return;
     }
-    const node = value as Record<string, unknown>;
-    const res = visitor(node, parent, key);
-    if (res === false) return;
-    for (const [k, child] of Object.entries(node)) {
+    const nextParent = isAstNode(value) ? value : parent;
+    if (isAstNode(value)) {
+      const res = visitor(value, parent, key);
+      if (res === false) return;
+    }
+    for (const [k, child] of Object.entries(value)) {
       if (k !== "span" && child && typeof child === "object") {
-        visit(child, node, k);
+        visit(child, nextParent, k);
       }
     }
   };

@@ -14,7 +14,11 @@ import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
 import { checkDuplicateServiceTags } from "./rules/service-tags.js";
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
-import { asRecord, isAstNode, type AstInspectNode } from "./ast-inspection.js";
+import {
+  asRecord,
+  isAstNode,
+  type AstInspectNode,
+} from "./ast-inspection-dynamic.js";
 import { isPathPolicyEnabled, loadProjectConfig } from "./project-config.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 import type {
@@ -23,7 +27,7 @@ import type {
   DiagnosticLocation,
   TypeCheckDiagnostic,
 } from "./check.js";
-import type { Span } from "../ast/types.js";
+import type { ASTNode, Span } from "../ast/types.js";
 import { mapGeneratedDiagnosticLocation } from "./diagnostics.js";
 import {
   classifyDiagnostic,
@@ -375,12 +379,12 @@ export async function checkTypeScript7(
             : inMatchArm;
         const currentInMut = inMutBlock || node.kind === "MutBlockExpression";
         checkControlFlowRules(
-          node,
+          node as unknown as ASTNode,
           currentInMatchArm,
           controlFlowPolicy,
           report,
         );
-        checkUnreachableMatchArms(node, report);
+        checkUnreachableMatchArms(node as unknown as ASTNode, report);
         checkAstSafety(node, parent, currentInMut);
         if (generatedFile)
           checkTypeScript7ResourceScope(

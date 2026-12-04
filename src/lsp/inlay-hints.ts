@@ -33,26 +33,19 @@ import {
   TYPE_FEST_DECLARATION,
 } from "../compiler/typescript-intrinsics.js";
 import * as path from "node:path";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
+import {
+  collectImportSources,
+  sourcesFromDocuments,
+} from "./import-sources.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
+import { createTextDocument } from "./text-document.js";
 
 const nodeModules = new Set(
   builtinModules.flatMap((name) => [name, `node:${name}`]),
 );
-
-function offsetToPosition(source: string, offset: number): Position {
-  let line = 0;
-  let character = 0;
-  for (let i = 0; i < offset && i < source.length; i++) {
-    if (source[i] === "\n") {
-      line++;
-      character = 0;
-    } else {
-      character++;
-    }
-  }
-  return { line, character };
-}
 
 function isInsideRange(pos: Position, range?: Range): boolean {
   if (!range) return true;
@@ -112,25 +105,36 @@ export function findInlayHints(
   source: string,
   uri: string,
   range?: Range,
+  cache?: ParsedDocumentCache,
+  documents: ReadonlyArray<{ uri: string; text: string }> = [],
 ): InlayHint[] {
   if (!source || source.trim().length === 0) return [];
 
   let program: Program;
   try {
-    const lexer = new Lexer(source, uri);
-    const tokens = lexer.tokenize();
-    program = new Parser(tokens, uri, source).parse();
+    const parsed = getParsedDocument(source, uri, cache);
+    if (!parsed.ast) return [];
+    program = parsed.ast;
   } catch (error) {
     if (!isExpectedSyntaxError(error)) throw error;
     return [];
   }
 
   const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+  const { virtualSources, auxiliary } = collectImportSources(
+    filename,
+    source,
+    sourcesFromDocuments(documents),
+  );
   const context = new TypeScriptCompilationContext(filename);
   let generated: string;
   try {
     const result = Effect.runSync(
-      compileString(source, filename, { context, sourcemap: false }),
+      compileString(source, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
     generated = result.typescript;
   } catch (error) {
@@ -144,6 +148,8 @@ export function findInlayHints(
     [path.resolve("__funscript_ts_reset__.d.ts"), TS_RESET_DECLARATION],
     [path.resolve("__funscript_type_fest__.d.ts"), TYPE_FEST_DECLARATION],
   ]);
+  for (const [auxiliaryFile, auxiliarySource] of auxiliary)
+    files.set(auxiliaryFile, auxiliarySource);
   if (file.endsWith(".tsx"))
     files.set(
       path.resolve("__funscript_jsx_intrinsics__.d.ts"),
@@ -193,6 +199,7 @@ export function findInlayHints(
     };
     visitTs(checked.sourceFile);
 
+    const doc = createTextDocument(source, uri);
     const hints: InlayHint[] = [];
 
     const visitAst = (node: unknown, scope?: ts.Node): void => {
@@ -265,7 +272,7 @@ export function findInlayHints(
                     }
 
                     if (parenOffset !== -1) {
-                      const pos = offsetToPosition(source, parenOffset);
+                      const pos = doc.positionAt(parenOffset);
                       if (isInsideRange(pos, range)) {
                         hints.push({
                           position: pos,

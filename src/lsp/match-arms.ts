@@ -8,13 +8,18 @@ import type {
   FunctionExpression,
   MatchExpression,
   Pattern,
-  Program,
   RecordSchema,
   TypeNode,
 } from "../ast/types.js";
-import { isExpectedSyntaxError } from "../errors.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
+import {
+  createTextDocument,
+  lineLengthAt,
+  lineTextAt,
+} from "./text-document.js";
 
 interface VariantInfo {
   name: string;
@@ -76,18 +81,12 @@ export function findFillMatchArmsCodeActions(
   source: string,
   uri: string,
   range: Range,
+  cache?: ParsedDocumentCache,
 ): CodeAction[] {
   if (!source || !source.includes("match")) return [];
 
-  let program: Program;
-  try {
-    const lexer = new Lexer(source, uri);
-    const tokens = lexer.tokenize();
-    program = new Parser(tokens, uri, source).parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return [];
-  }
+  const program = getParsedDocument(source, uri, cache).ast;
+  if (!program) return [];
 
   // 1. Collect all declared tagged union schemas in the module
   const schemas = new Map<string, VariantInfo[]>(BUILTIN_SCHEMAS);
@@ -223,7 +222,7 @@ export function findFillMatchArmsCodeActions(
 
   visit(program);
 
-  const lines = source.split("\n");
+  const doc = createTextDocument(source, uri);
   const actions: CodeAction[] = [];
 
   for (const matchExpr of matchExprs) {
@@ -333,12 +332,13 @@ export function findFillMatchArmsCodeActions(
     if (missing.length === 0) continue;
 
     // Calculate arm indentation
-    const matchLine = lines[mStartLine] || "";
+    const matchLine = lineTextAt(doc, mStartLine) ?? "";
     const matchIndent = matchLine.match(/^\s*/)?.[0] || "";
     let armIndent = matchIndent + "  ";
 
     if (matchExpr.arms.length > 0) {
-      const firstArmLine = lines[matchExpr.arms[0].span.start.line - 1] || "";
+      const firstArmLine =
+        lineTextAt(doc, matchExpr.arms[0].span.start.line - 1) ?? "";
       const existingArmIndent = firstArmLine.match(/^\s*/)?.[0];
       if (existingArmIndent) armIndent = existingArmIndent;
     }
@@ -350,50 +350,29 @@ export function findFillMatchArmsCodeActions(
       })
       .join("\n");
 
-    if (matchExpr.arms.length > 0) {
-      const lastArm = matchExpr.arms[matchExpr.arms.length - 1];
-      const endLine = lastArm.span.end.line - 1;
-      const endCol = lines[endLine].length;
-      actions.push({
-        title: `Fill missing match arms (${missing.map((v) => v.name).join(", ")})`,
-        kind: CodeActionKind.QuickFix,
-        isPreferred: true,
-        edit: {
-          changes: {
-            [uri]: [
-              {
-                range: {
-                  start: { line: endLine, character: endCol },
-                  end: { line: endLine, character: endCol },
-                },
-                newText: "\n" + newArmsText,
+    const endLine =
+      (matchExpr.arms.length > 0
+        ? matchExpr.arms[matchExpr.arms.length - 1].span.end.line
+        : matchExpr.span.start.line) - 1;
+    const endCol = lineLengthAt(doc, endLine) ?? 0;
+    actions.push({
+      title: `Fill missing match arms (${missing.map((v) => v.name).join(", ")})`,
+      kind: CodeActionKind.QuickFix,
+      isPreferred: true,
+      edit: {
+        changes: {
+          [uri]: [
+            {
+              range: {
+                start: { line: endLine, character: endCol },
+                end: { line: endLine, character: endCol },
               },
-            ],
-          },
+              newText: "\n" + newArmsText,
+            },
+          ],
         },
-      });
-    } else {
-      const endLine = matchExpr.span.start.line - 1;
-      const endCol = lines[endLine].length;
-      actions.push({
-        title: `Fill missing match arms (${missing.map((v) => v.name).join(", ")})`,
-        kind: CodeActionKind.QuickFix,
-        isPreferred: true,
-        edit: {
-          changes: {
-            [uri]: [
-              {
-                range: {
-                  start: { line: endLine, character: endCol },
-                  end: { line: endLine, character: endCol },
-                },
-                newText: "\n" + newArmsText,
-              },
-            ],
-          },
-        },
-      });
-    }
+      },
+    });
   }
 
   return actions;

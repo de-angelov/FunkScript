@@ -229,13 +229,13 @@ export class Lexer {
 
       // Strings
       if (char === '"') {
-        this.readString();
+        this.scanStringSegment(false);
         continue;
       }
 
       // Template Literals
       if (char === "`") {
-        this.readTemplateString();
+        this.scanTemplateSegment(false);
         continue;
       }
 
@@ -323,14 +323,14 @@ export class Lexer {
           ) {
             this.braceStack.pop();
             this.emitToken(TokenType.INTERPOLATION_END, "}", 1);
-            this.continueTemplateAfterInterpolation();
+            this.scanTemplateSegment(true);
           } else if (
             this.braceStack.length > 0 &&
             this.braceStack[this.braceStack.length - 1] === "interpolation"
           ) {
             this.braceStack.pop();
             this.emitToken(TokenType.INTERPOLATION_END, "}", 1);
-            this.continueStringAfterInterpolation();
+            this.scanStringSegment(true);
           } else if (
             this.braceStack.length > 0 &&
             this.braceStack[this.braceStack.length - 1] === "jsx_expr"
@@ -496,9 +496,11 @@ export class Lexer {
     }
   }
 
-  private readString(): void {
+  private scanStringSegment(isContinuation: boolean): void {
     const startPos = this.currentPosition();
-    this.advance(); // consume opening '"'
+    if (!isContinuation) {
+      this.advance(); // consume opening '"'
+    }
 
     let buffer = "";
 
@@ -568,16 +570,26 @@ export class Lexer {
 
     this.advance(); // consume closing '"'
 
-    this.tokens.push({
-      type: TokenType.STRING,
-      value: buffer,
-      span: { start: startPos, end: this.currentPosition() },
-    });
+    if (!isContinuation) {
+      this.tokens.push({
+        type: TokenType.STRING,
+        value: buffer,
+        span: { start: startPos, end: this.currentPosition() },
+      });
+    } else if (buffer.length > 0) {
+      this.tokens.push({
+        type: TokenType.STRING_PART,
+        value: buffer,
+        span: { start: startPos, end: this.currentPosition() },
+      });
+    }
   }
 
-  private readTemplateString(): void {
+  private scanTemplateSegment(isContinuation: boolean): void {
     const startPos = this.currentPosition();
-    this.advance(); // consume opening '`'
+    if (!isContinuation) {
+      this.advance(); // consume opening '`'
+    }
 
     let buffer = "";
 
@@ -596,7 +608,8 @@ export class Lexer {
         continue;
       }
 
-      if (c === "$" && this.peekAhead(1) === "{") {
+      if ((c === "$" && this.peekAhead(1) === "{") || c === "{") {
+        const isDollar = c === "$";
         if (buffer.length > 0) {
           this.tokens.push({
             type: TokenType.TEMPLATE_PART,
@@ -605,32 +618,13 @@ export class Lexer {
           });
           buffer = "";
         }
-        this.advance(); // consume '$'
+        if (isDollar) this.advance(); // consume '$'
         this.advance(); // consume '{'
         this.braceStack.push("template_interpolation");
         this.tokens.push({
           type: TokenType.INTERPOLATION_START,
           value: "{",
-          span: this.currentSpan(2),
-        });
-        return;
-      }
-
-      if (c === "{") {
-        if (buffer.length > 0) {
-          this.tokens.push({
-            type: TokenType.TEMPLATE_PART,
-            value: buffer,
-            span: { start: startPos, end: this.currentPosition() },
-          });
-          buffer = "";
-        }
-        this.advance(); // consume '{'
-        this.braceStack.push("template_interpolation");
-        this.tokens.push({
-          type: TokenType.INTERPOLATION_START,
-          value: "{",
-          span: this.currentSpan(1),
+          span: this.currentSpan(isDollar ? 2 : 1),
         });
         return;
       }
@@ -653,89 +647,9 @@ export class Lexer {
     this.advance(); // consume closing '`'
 
     this.tokens.push({
-      type: TokenType.TEMPLATE_STRING,
-      value: buffer,
-      span: { start: startPos, end: this.currentPosition() },
-    });
-  }
-
-  private continueTemplateAfterInterpolation(): void {
-    const startPos = this.currentPosition();
-    let buffer = "";
-
-    while (!this.isAtEnd() && this.peek() !== "`") {
-      const c = this.peek();
-
-      if (c === "\\") {
-        this.advance();
-        if (this.isAtEnd()) break;
-        const esc = this.advance();
-        if (esc === "`") buffer += "\\`";
-        else if (esc === "\\") buffer += "\\\\";
-        else if (esc === "$") buffer += "\\$";
-        else if (esc === "{") buffer += "\\{";
-        else buffer += "\\" + esc;
-        continue;
-      }
-
-      if (c === "$" && this.peekAhead(1) === "{") {
-        if (buffer.length > 0) {
-          this.tokens.push({
-            type: TokenType.TEMPLATE_PART,
-            value: buffer,
-            span: { start: startPos, end: this.currentPosition() },
-          });
-          buffer = "";
-        }
-        this.advance(); // consume '$'
-        this.advance(); // consume '{'
-        this.braceStack.push("template_interpolation");
-        this.tokens.push({
-          type: TokenType.INTERPOLATION_START,
-          value: "{",
-          span: this.currentSpan(2),
-        });
-        return;
-      }
-
-      if (c === "{") {
-        if (buffer.length > 0) {
-          this.tokens.push({
-            type: TokenType.TEMPLATE_PART,
-            value: buffer,
-            span: { start: startPos, end: this.currentPosition() },
-          });
-          buffer = "";
-        }
-        this.advance(); // consume '{'
-        this.braceStack.push("template_interpolation");
-        this.tokens.push({
-          type: TokenType.INTERPOLATION_START,
-          value: "{",
-          span: this.currentSpan(1),
-        });
-        return;
-      }
-
-      const ch = this.advance();
-      if (ch === "\n") {
-        this.line++;
-        this.column = 1;
-      }
-      buffer += ch;
-    }
-
-    if (this.isAtEnd()) {
-      throw new LexerError("Unterminated template literal", {
-        start: startPos,
-        end: this.currentPosition(),
-      });
-    }
-
-    this.advance(); // consume closing '`'
-
-    this.tokens.push({
-      type: TokenType.TEMPLATE_PART,
+      type: isContinuation
+        ? TokenType.TEMPLATE_PART
+        : TokenType.TEMPLATE_STRING,
       value: buffer,
       span: { start: startPos, end: this.currentPosition() },
     });
@@ -849,69 +763,6 @@ export class Lexer {
       contentStart,
       span: { start: startPos, end: this.currentPosition() },
     });
-  }
-
-  private continueStringAfterInterpolation(): void {
-    const startPos = this.currentPosition();
-    let buffer = "";
-
-    while (!this.isAtEnd() && this.peek() !== '"') {
-      const c = this.peek();
-
-      if (c === "\n" || c === "\r") {
-        throw new LexerError(
-          "Unterminated string literal (newline in string)",
-          {
-            start: startPos,
-            end: this.currentPosition(),
-          },
-        );
-      }
-
-      if (c === "{" && this.peekPrev() !== "\\") {
-        const inJsxTag =
-          this.isFunx &&
-          this.jsxStack.length > 0 &&
-          this.jsxStack[this.jsxStack.length - 1].kind === "tag";
-        if (inJsxTag && buffer.endsWith("$")) {
-          buffer = buffer.slice(0, -1);
-        }
-        if (buffer.length > 0) {
-          this.tokens.push({
-            type: TokenType.STRING_PART,
-            value: buffer,
-            span: { start: startPos, end: this.currentPosition() },
-          });
-          buffer = "";
-        }
-        this.advance();
-        this.braceStack.push("interpolation");
-        this.tokens.push({
-          type: TokenType.INTERPOLATION_START,
-          value: "{",
-          span: this.currentSpan(1),
-        });
-        return;
-      }
-      buffer += this.advance();
-    }
-
-    if (this.isAtEnd()) {
-      throw new LexerError("Unterminated string literal", {
-        start: startPos,
-        end: this.currentPosition(),
-      });
-    }
-
-    this.advance(); // consume closing '"'
-
-    if (buffer.length > 0) {
-      this.tokens.push({
-        type: TokenType.STRING_PART,
-        value: buffer,
-        span: { start: startPos, end: this.currentPosition() },
-      });
-    }
   }
 
   private readNumber(): void {
@@ -1125,10 +976,6 @@ export class Lexer {
     return this.source[this.offset] || "\0";
   }
 
-  private peekPrev(): string {
-    return this.source[this.offset - 1] || "\0";
-  }
-
   private peekAhead(n: number): string {
     return this.source[this.offset + n] || "\0";
   }
@@ -1199,6 +1046,24 @@ export class Lexer {
     );
   }
 
+  private skipQuotedLookahead(startIdx: number): number | null {
+    const quote = this.peekAhead(startIdx);
+    let idx = startIdx + 1;
+    while (idx < 4096) {
+      const inner = this.peekAhead(idx);
+      if (inner === "\0" || inner === "\n" || inner === "\r") return null;
+      if (inner === "\\") {
+        idx += 2;
+        continue;
+      }
+      if (inner === quote) {
+        return idx + 1;
+      }
+      idx++;
+    }
+    return null;
+  }
+
   private isGenericFunctionStart(): boolean {
     if (this.peek() !== "<") return false;
 
@@ -1208,21 +1073,9 @@ export class Lexer {
       const c = this.peekAhead(i);
       if (c === "\0" || c === "\n" || c === "\r") return false;
       if (c === '"' || c === "'" || c === "`") {
-        const quote = c;
-        i++;
-        while (i < 4096) {
-          const inner = this.peekAhead(i);
-          if (inner === "\0" || inner === "\n" || inner === "\r") return false;
-          if (inner === "\\") {
-            i += 2;
-            continue;
-          }
-          if (inner === quote) {
-            i++;
-            break;
-          }
-          i++;
-        }
+        const nextIdx = this.skipQuotedLookahead(i);
+        if (nextIdx === null) return false;
+        i = nextIdx;
         continue;
       }
       if (c === "<") {
@@ -1249,22 +1102,9 @@ export class Lexer {
             if (param === "\0" || param === "\n" || param === "\r")
               return false;
             if (param === '"' || param === "'" || param === "`") {
-              const quote = param;
-              k++;
-              while (k < 4096) {
-                const inner = this.peekAhead(k);
-                if (inner === "\0" || inner === "\n" || inner === "\r")
-                  return false;
-                if (inner === "\\") {
-                  k += 2;
-                  continue;
-                }
-                if (inner === quote) {
-                  k++;
-                  break;
-                }
-                k++;
-              }
+              const nextIdx = this.skipQuotedLookahead(k);
+              if (nextIdx === null) return false;
+              k = nextIdx;
               continue;
             }
             if (param === "(") parenDepth++;
@@ -1515,7 +1355,7 @@ export class Lexer {
 
     // String attribute value: '"..."'
     if (char === '"') {
-      this.readString();
+      this.scanStringSegment(false);
       return;
     }
 

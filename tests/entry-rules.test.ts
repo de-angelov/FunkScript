@@ -14,7 +14,12 @@ import {
   typeCheckSource,
   typeCheckVirtualFiles,
 } from "../src/compiler/check.js";
-import type { AstInspectNode } from "../src/compiler/ast-inspection.js";
+import type { ASTNode, Span } from "../src/ast/types.js";
+
+const TEST_SPAN: Span = {
+  start: { offset: 0, line: 1, column: 1 },
+  end: { offset: 0, line: 1, column: 1 },
+};
 
 function parseAst(source: string, filename = "test.fun") {
   return new Parser(
@@ -49,35 +54,38 @@ export rt = ManagedRuntime.make(Layer.empty)
   });
 
   it("detects bare runCallback without flagging unrelated make calls", () => {
-    expect(
-      getEffectRunnerName({
-        kind: "Identifier",
-        name: "runCallback",
-      } as unknown as AstInspectNode),
-    ).toBe("runCallback");
-
-    expect(
-      getEffectRunnerName({
-        kind: "MemberExpression",
-        object: { kind: "UpperIdentifier", name: "ManagedRuntime" },
-        property: { kind: "Identifier", name: "make" },
-      } as unknown as AstInspectNode),
-    ).toBe("ManagedRuntime.make");
-
-    expect(
-      getEffectRunnerName({
-        kind: "MemberExpression",
-        object: { kind: "UpperIdentifier", name: "Ref" },
-        property: { kind: "Identifier", name: "make" },
-      } as unknown as AstInspectNode),
-    ).toBeNull();
-
-    expect(
-      getEffectRunnerName({
-        kind: "Identifier",
-        name: "make",
-      } as unknown as AstInspectNode),
-    ).toBeNull();
+    const cases: Array<[ASTNode, string | null]> = [
+      [
+        { kind: "Identifier", name: "runCallback", span: TEST_SPAN },
+        "runCallback",
+      ],
+      [
+        {
+          kind: "MemberExpression",
+          object: {
+            kind: "UpperIdentifier",
+            name: "ManagedRuntime",
+            span: TEST_SPAN,
+          },
+          property: { kind: "Identifier", name: "make", span: TEST_SPAN },
+          span: TEST_SPAN,
+        },
+        "ManagedRuntime.make",
+      ],
+      [
+        {
+          kind: "MemberExpression",
+          object: { kind: "UpperIdentifier", name: "Ref", span: TEST_SPAN },
+          property: { kind: "Identifier", name: "make", span: TEST_SPAN },
+          span: TEST_SPAN,
+        },
+        null,
+      ],
+      [{ kind: "Identifier", name: "make", span: TEST_SPAN }, null],
+    ];
+    for (const [node, expected] of cases) {
+      expect(getEffectRunnerName(node)).toBe(expected);
+    }
   });
 
   it("supports entry array in funscript.config.fun and rejects invalid entry configs", () => {
@@ -155,7 +163,7 @@ export main = Effect.runPromise(Effect.succeed(2))
     }
   });
 
-  it("preserves funscript.json entry fallback and enforces it strictly", () => {
+  it("ignores legacy funscript.json when funscript.config.fun defines no entry", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "funscript-json-entry-"));
     try {
       writeFileSync(
@@ -164,9 +172,10 @@ export main = Effect.runPromise(Effect.succeed(2))
       );
 
       const astWithMain = parseAst("export main = 1");
-      expect(isEntryModule("src/job.fun", astWithMain, dir)).toBe(true);
-      expect(isEntryModule("src/main.fun", astWithMain, dir)).toBe(false);
-      expect(isEntryModule("other/job.fun", astWithMain, dir)).toBe(false);
+      expect(
+        isEntryModule("src/job.fun", parseAst("export value = 1"), dir),
+      ).toBe(false);
+      expect(isEntryModule("src/main.fun", astWithMain, dir)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -1,4 +1,4 @@
-import type { Program, Span } from "../ast/types.js";
+import type { ASTNode, Program, Span } from "../ast/types.js";
 import {
   asRecord,
   astChild,
@@ -8,7 +8,7 @@ import {
   getMemberNames,
   isAstNode,
   type AstInspectNode,
-} from "./ast-inspection.js";
+} from "./ast-inspection-dynamic.js";
 import { getEffectRunnerName } from "./entry-rules.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 
@@ -510,16 +510,16 @@ export function createAstSafetyRule(
 
       if (node.kind === "CallExpression") {
         const callee = astChild(node, "callee");
-        runnerName = getEffectRunnerName(callee);
+        runnerName = getEffectRunnerName(callee as unknown as ASTNode);
         runnerSpan = callee?.span || node.span || null;
       } else if (node.kind === "PipelineExpression") {
         const r = astChild(node, "right");
         if (r?.kind === "CallExpression") {
           const rCallee = astChild(r, "callee");
-          runnerName = getEffectRunnerName(rCallee);
+          runnerName = getEffectRunnerName(rCallee as unknown as ASTNode);
           runnerSpan = rCallee?.span || r.span || null;
         } else {
-          runnerName = getEffectRunnerName(r);
+          runnerName = getEffectRunnerName(r as unknown as ASTNode);
           runnerSpan = r?.span || node.span || null;
         }
       }

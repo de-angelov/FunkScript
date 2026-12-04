@@ -58,7 +58,7 @@ work, and `TypeScript<T>` is illustrative syntax rather than supported syntax.
 ### B. Derive at the import site
 
 ```funscript
-import { schemaOf } from "funscript/typescript"
+import { schemaOf } from "funkscript/typescript"
 import type { User } from "./model"
 UserSchema = schemaOf<User>()
 ```

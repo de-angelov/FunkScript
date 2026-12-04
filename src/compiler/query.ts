@@ -22,13 +22,12 @@ import type {
   TypedHole,
 } from "../ast/types.js";
 import { compileString, CompilerError } from "../compiler.js";
+import { walkAst } from "../ast/walk.js";
 import { toErrorMessage } from "../errors.js";
 import { TypeScript7Context } from "./typescript7-context.js";
-import {
-  JSX_INTRINSICS_DECLARATION,
-  TS_RESET_DECLARATION,
-  TYPE_FEST_DECLARATION,
-} from "./typescript-intrinsics.js";
+import { assertLocalImportsResolvable } from "./modules/import-validation.js";
+import { collectFunSourceGraph } from "./modules/source-graph.js";
+import { loadTsCompilerOptions } from "./ts-host.js";
 
 export interface EffectChannelInfo {
   success: string;
@@ -507,31 +506,12 @@ function resolveBindingSymbols(
 
 function collectAstTypedHoles(ast: Program): TypedHole[] {
   const holes: TypedHole[] = [];
-  const visited = new Set<unknown>();
-
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== "object") return;
-    if (visited.has(node)) return;
-    visited.add(node);
-
-    if (Array.isArray(node)) {
-      for (const item of node) walk(item);
-      return;
+  walkAst(ast, (node) => {
+    if (node.kind === "TypedHole") {
+      holes.push(node);
+      return false;
     }
-
-    const record = node as Record<string, unknown>;
-    if (record.kind === "TypedHole") {
-      holes.push(record as unknown as TypedHole);
-      return;
-    }
-
-    for (const [key, value] of Object.entries(record)) {
-      if (key === "span") continue;
-      walk(value);
-    }
-  };
-
-  walk(ast);
+  });
   return holes;
 }
 
@@ -838,7 +818,12 @@ function inspectCompiledFile(
 }
 
 /**
- * Queries semantic type, Effect channel, and typed-hole information for virtual FunkScript files.
+ * Queries semantic type, Effect channel, and typed-hole information for virtual
+ * FunkScript files.
+ *
+ * `virtualInputFiles` must contain the complete local module graph. Unlike
+ * `queryFiles`, this low-level API does not read imported FunkScript sources
+ * from disk; it fails fast when a local import is omitted.
  */
 export const queryVirtualFiles = (
   virtualInputFiles: Record<string, string>,
@@ -847,6 +832,7 @@ export const queryVirtualFiles = (
   Effect.tryPromise({
     try: async () => {
       const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
+      const compilerOptions = loadTsCompilerOptions(cwd);
 
       const virtualTsFiles = new Map<string, string>();
       const compiledFiles: CompiledVirtualFile[] = [];
@@ -887,6 +873,16 @@ export const queryVirtualFiles = (
           );
         }
 
+        assertLocalImportsResolvable({
+          filePath,
+          fullFunPath,
+          virtualTsPath,
+          ast: compiled.ast,
+          virtualSources,
+          compilerOptions,
+          cwd,
+        });
+
         virtualTsFiles.set(virtualTsPath, compiled.typescript);
         compiledFiles.push({
           funPath: filePath,
@@ -894,29 +890,6 @@ export const queryVirtualFiles = (
           ast: compiled.ast,
         });
       }
-
-      const hasTsx = Array.from(virtualTsFiles.keys()).some((fileName) =>
-        fileName.endsWith(".tsx"),
-      );
-      const hasJsxIntrinsicTypes = Array.from(virtualTsFiles.values()).some(
-        (src) => /namespace\s+JSX[\s\S]*?IntrinsicElements/.test(src),
-      );
-      if (hasTsx && !hasJsxIntrinsicTypes) {
-        const jsxTypesPath = path.join(
-          cwd,
-          "__funscript_jsx_intrinsics__.d.ts",
-        );
-        virtualTsFiles.set(jsxTypesPath, JSX_INTRINSICS_DECLARATION);
-      }
-
-      virtualTsFiles.set(
-        path.join(cwd, "__funscript_ts_reset__.d.ts"),
-        TS_RESET_DECLARATION,
-      );
-      virtualTsFiles.set(
-        path.join(cwd, "__funscript_type_fest__.d.ts"),
-        TYPE_FEST_DECLARATION,
-      );
 
       const files: FileQueryReport[] = [];
 
@@ -955,7 +928,7 @@ export const queryFiles = (
 ): Effect.Effect<QueryReport, Error> =>
   Effect.gen(function* () {
     const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
-    const virtualFiles: Record<string, string> = {};
+    const sources = new Map<string, string>();
 
     for (const filePath of files) {
       const fullPath = path.isAbsolute(filePath)
@@ -968,10 +941,40 @@ export const queryFiles = (
             `Failed to read file '${filePath}': ${toErrorMessage(err)}`,
           ),
       });
-      virtualFiles[filePath] = content;
+      sources.set(fullPath, content);
     }
 
-    return yield* queryVirtualFiles(virtualFiles, options);
+    const virtualFiles: Record<string, string> = {};
+    const inputIsAbsolute = files.some((filePath) => path.isAbsolute(filePath));
+    for (const entry of collectFunSourceGraph(files, {
+      cwd,
+      sources,
+      strict: true,
+    })) {
+      const displayPath = inputIsAbsolute
+        ? entry.file
+        : path.relative(cwd, entry.file) || path.basename(entry.file);
+      virtualFiles[displayPath] = entry.source;
+    }
+
+    const report = yield* queryVirtualFiles(virtualFiles, options);
+    const requested = new Set(
+      files.map((filePath) =>
+        path.isAbsolute(filePath)
+          ? path.normalize(filePath)
+          : path.resolve(cwd, filePath),
+      ),
+    );
+    return {
+      ...report,
+      files: report.files.filter((file) =>
+        requested.has(
+          path.isAbsolute(file.file)
+            ? path.normalize(file.file)
+            : path.resolve(cwd, file.file),
+        ),
+      ),
+    };
   });
 
 /**

@@ -1082,7 +1082,7 @@ Rules:
 - `error` declarations generate schema-backed tagged error classes (`Schema.TaggedError`).
 - `???` (and `??? "label"`) is a typed hole: it lowers to a `Never`-typed throwing IIFE,
   inspects `checker.getContextualType(node)` and `checker.getSymbolsInScope(node)` to
-  report the expected type and local bindings in scope, warns in `funscript dev` / `funkscript check`,
+  report the expected type and local bindings in scope, warns in `funkscript dev` / `funkscript check`,
   and is a hard error in `funkscript build`.
 - Every data-shape `schema` and built-in Schema scalar is a validating constructor:
   `UUID("1")`, `Age(36)`, `User({ ... })` lower to `Name.make(...)`.
@@ -1355,8 +1355,8 @@ TypeScript is not part of FunkScript.
 FunkScript's toolchain should feel like Go's day-to-day loop:
 
 ```text
-funscript new
-funscript dev
+funkscript new
+funkscript dev
 funkscript test
 funkscript fmt
 funkscript build
@@ -1367,20 +1367,20 @@ it. The full design is in [tooling.md](tooling.md); this section is the summary.
 
 ### 7.1 Commands
 
-| Command             | Purpose                                                        |
-| ------------------- | -------------------------------------------------------------- |
-| `funscript new`     | scaffold a Vite + Vitest + TypeScript project                  |
-| `funscript dev`     | Vite dev server with the FunkScript plugin + typecheck watcher |
-| `funkscript build`  | `funkscript check` then Vite production build                  |
-| `funscript preview` | preview the production build through Vite                      |
-| `funkscript test`   | Vitest, discovering `*.test.fun`                               |
-| `funkscript check`  | parse + resolve + FunkScript checks + `tsc --noEmit`           |
-| `funkscript fmt`    | canonical formatter; `--check` for CI                          |
-| `funkscript run`    | compile and execute a script/CLI                               |
-| `funscript add`     | delegate to npm/pnpm/Bun                                       |
-| `funkscript emit`   | emit readable `.ts` for debugging or ejection                  |
-| `funkscript lsp`    | language server                                                |
-| `funkscript doctor` | diagnose toolchain/version problems                            |
+| Command              | Purpose                                                        |
+| -------------------- | -------------------------------------------------------------- |
+| `funkscript new`     | scaffold a Vite + Vitest + TypeScript project                  |
+| `funkscript dev`     | Vite dev server with the FunkScript plugin + typecheck watcher |
+| `funkscript build`   | `funkscript check` then Vite production build                  |
+| `funkscript preview` | preview the production build through Vite                      |
+| `funkscript test`    | Vitest, discovering `*.test.fun`                               |
+| `funkscript check`   | parse + resolve + FunkScript checks + `tsc --noEmit`           |
+| `funkscript fmt`     | canonical formatter; `--check` for CI                          |
+| `funkscript run`     | compile and execute a script/CLI                               |
+| `funkscript add`     | delegate to npm/pnpm/Bun                                       |
+| `funkscript emit`    | emit readable `.ts` for debugging or ejection                  |
+| `funkscript lsp`     | language server                                                |
+| `funkscript doctor`  | diagnose toolchain/version problems                            |
 
 ### 7.2 Defaults
 
@@ -1399,7 +1399,7 @@ it. The full design is in [tooling.md](tooling.md); this section is the summary.
 | Test files           | `*.test.fun`                   |
 | Output               | `dist/`                        |
 
-`funscript new` generates a normal Vite project with `@funkscript/vite`, a strict
+`funkscript new` generates a normal Vite project with `@funkscript/vite`, a strict
 `tsconfig.json`, a passing test, and no FunkScript runtime dependency. The generated
 `vite.config.ts` and `tsconfig.json` are editable; there is no FunkScript-specific build
 format to escape.
@@ -1411,9 +1411,9 @@ It gives FunkScript HMR, esbuild transforms, Rollup production builds, CSS/asset
 and a shared pipeline for dev, build, preview, and Vitest. FunkScript only needs a Vite plugin
 that compiles `.fun` to TypeScript in memory and provides source maps.
 
-The plugin is injected automatically by `funscript dev`, `funkscript build`, and `funkscript test`.
-The CLI does not require a config file; `funscript new` generates one so that running `vite`
-or `vitest` directly also works. The plugin does not typecheck; `funscript dev` runs a
+The plugin is injected automatically by `funkscript dev`, `funkscript build`, and `funkscript test`.
+The CLI does not require a config file; `funkscript new` generates one so that running `vite`
+or `vitest` directly also works. The plugin does not typecheck; `funkscript dev` runs a
 typecheck watcher and `funkscript build` runs `funkscript check` first.
 
 For Node scripts and CLIs, `funkscript run` compiles and executes directly. For Node builds,
@@ -1585,7 +1585,7 @@ const result = compile(source, { filename: "main.fun" });
 - Unified `schema` (Schema + `Data.TaggedEnum`) and `match` lowering to ts-pattern.
 - Golden tests for `hello.fun` and `shapes.fun`.
 - `funkscript emit`.
-- `@funkscript/vite` prototype and `funscript dev` for the core examples.
+- `@funkscript/vite` prototype and `funkscript dev` for the core examples.
 
 ### M3 — Effects, services, and tests
 
@@ -1611,7 +1611,7 @@ const result = compile(source, { filename: "main.fun" });
 
 - Formatter (`funkscript fmt`).
 - LSP and VS Code extension (`funkscript lsp`).
-- `funscript new` scaffold with Vite + Vitest + strict TypeScript.
+- `funkscript new` scaffold with Vite + Vitest + strict TypeScript.
 - `funkscript doctor`.
 - Playground.
 - Documentation site.
@@ -1621,7 +1621,7 @@ const result = compile(source, { filename: "main.fun" });
 - All four examples compile, typecheck, and run.
 - Generated TypeScript is readable and source-mapped.
 - Non-exhaustive matches and common Effect mistakes produce useful errors.
-- `funscript new`, `funscript dev`, `funkscript build`, `funkscript test`, `funkscript check`, and `funkscript fmt`
+- `funkscript new`, `funkscript dev`, `funkscript build`, `funkscript test`, `funkscript check`, and `funkscript fmt`
   work with Vite/Vitest defaults.
 - The compiler is installable from npm and works on Node 20+.
 - The language has a written specification and a migration/eject guide.
@@ -1796,7 +1796,7 @@ The answer is a small, 16-keyword, indentation-based, expression-oriented langua
   `throw`/`try`, no `async`/`await` or authored `Promise`, no `null`/`undefined`, no
   explicit `any`, no `if`/`else`/`switch`/ternary, and only one function form;
 - TypeScript types, TypeScript checking, and a readable TypeScript output;
-- a Go-like toolchain: `funscript new/dev/build/preview/test/check/fmt/run`, Vite and Vitest
+- a Go-like toolchain: `funkscript new/dev/build/preview/test/check/fmt/run`, Vite and Vitest
   by default, `tsc` as the type gate, a canonical formatter, and an LSP;
 - no FunkScript runtime, no separate standard library (Effect TS _is_ the standard library),
   and a boring escape hatch.

@@ -1,14 +1,20 @@
 import * as Effect from "effect/Effect";
 import { fileURLToPath } from "node:url";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { type Position, type SignatureHelp } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
-import { resolveFunModule } from "../compiler/modules/resolution.js";
 import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
+import {
+  collectImportSources,
+  sourcesFromDocuments,
+} from "./import-sources.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
+import { createTextDocument, strictOffsetAt } from "./text-document.js";
 import { signatureHelpTypeScript7 } from "./signature-help-ts7.js";
 
 const marker = "__funkscript_signature_help_argument__";
@@ -24,17 +30,7 @@ const closing = new Map([
 ]);
 
 function cursorOffset(source: string, position: Position): number | undefined {
-  if (position.line < 0 || position.character < 0) return undefined;
-  const lines = source.split("\n");
-  if (
-    position.line >= lines.length ||
-    position.character > lines[position.line].length
-  )
-    return undefined;
-  return (
-    lines.slice(0, position.line).reduce((n, line) => n + line.length + 1, 0) +
-    position.character
-  );
+  return strictOffsetAt(createTextDocument(source), position) ?? undefined;
 }
 
 function activeArgument(
@@ -95,20 +91,25 @@ export function findSignatureHelp(
   uri: string,
   position: Position,
   documents: ReadonlyArray<{ uri: string; text: string }> = [],
+  cache?: ParsedDocumentCache,
 ): SignatureHelp | null {
   const offset = cursorOffset(source, position);
   if (offset === undefined || source.includes(marker)) return null;
   try {
-    let tokens: Token[];
-    try {
-      tokens = new Lexer(source, uri).tokenize();
-    } catch (error) {
-      if (!(error instanceof FunScriptError)) throw error;
-      // The cursor is often inside a string that has not been closed yet.
-      tokens = new Lexer(
-        source.slice(0, offset) + '"' + source.slice(offset),
-        uri,
-      ).tokenize();
+    let tokens: Token[] | null = cache
+      ? getParsedDocument(source, uri, cache).tokens
+      : null;
+    if (!tokens) {
+      try {
+        tokens = new Lexer(source, uri).tokenize();
+      } catch (error) {
+        if (!(error instanceof FunScriptError)) throw error;
+        // The cursor is often inside a string that has not been closed yet.
+        tokens = new Lexer(
+          source.slice(0, offset) + '"' + source.slice(offset),
+          uri,
+        ).tokenize();
+      }
     }
     const active = activeArgument(tokens, offset);
     if (!active) return null;
@@ -119,41 +120,19 @@ export function findSignatureHelp(
       (active.closed ? "" : ")") +
       source.slice(active.end);
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const { virtualSources, auxiliary } = collectImportSources(
+      filename,
+      repaired,
+      sourcesFromDocuments(documents),
+    );
     const context = new TypeScriptCompilationContext(filename);
     const result = Effect.runSync(
-      compileString(repaired, filename, { context, sourcemap: false }),
+      compileString(repaired, filename, {
+        context,
+        sourcemap: false,
+        virtualSources,
+      }),
     );
-    const openFiles = new Map<string, string>();
-    for (const document of documents) {
-      if (document.uri.startsWith("file:")) {
-        openFiles.set(resolve(fileURLToPath(document.uri)), document.text);
-      }
-    }
-    const auxiliary = new Map<string, string>();
-    for (const declaration of result.ast.body) {
-      if (declaration.kind !== "ImportDeclaration") continue;
-      const specifier = declaration.source.parts
-        .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
-        .join("");
-      const target = resolveFunModule(
-        filename,
-        specifier,
-        (file) => openFiles.has(file) || existsSync(file),
-      );
-      if (!target) continue;
-      const virtualFile = target.replace(
-        /\.funx?$/,
-        target.endsWith(".funx") ? ".tsx" : ".ts",
-      );
-      // A real TypeScript sibling must never masquerade as an explicit FunkScript import.
-      if (existsSync(virtualFile)) return null;
-      const importedSource =
-        openFiles.get(target) ?? readFileSync(target, "utf8");
-      const imported = Effect.runSync(
-        compileString(importedSource, target, { sourcemap: false }),
-      );
-      auxiliary.set(virtualFile, imported.typescript);
-    }
     const virtualFilename = filename.replace(
       /\.funx?$/,
       filename.endsWith(".funx") ? ".tsx" : ".ts",

@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import * as ts7 from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
-import type { Program, Span } from "../ast/types.js";
+import type { Expression, Program, Span } from "../ast/types.js";
 import {
   asRecord,
   astBool,
@@ -11,8 +11,8 @@ import {
   collectPatternVars,
   isAstNode,
   type AstInspectNode,
-} from "./ast-inspection.js";
-import { findResourceEscape } from "./rules/resource-escape.js";
+} from "./ast-inspection-dynamic.js";
+import { findResourceEscape } from "./rules/resource-escape-dynamic.js";
 import {
   createResourceProviderResolver,
   effectImportNames,
@@ -255,7 +255,7 @@ export function checkTypeScript7ResourceScope(
         const followsAcquire = createResourceProviderResolver({
           rootFile: path.resolve(cwd, file),
           rootAst: ast,
-          rootBindings: bindings,
+          rootBindings: bindings as unknown as Map<string, Expression>,
           rootImports: imports,
           shadowed,
           sources: virtualSources,
@@ -266,7 +266,10 @@ export function checkTypeScript7ResourceScope(
           finalExpr,
           sourceFile,
           checker,
-          followsAcquire,
+          followsAcquire as unknown as (
+            expr: AstInspectNode,
+            seen: Set<string>,
+          ) => boolean,
         );
         if (source) {
           detectedCall = {

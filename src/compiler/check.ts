@@ -109,6 +109,8 @@ export interface CheckOptions {
   compilerOptions?: RawCompilerOptions;
   cwd?: string;
   highlightCode?: boolean;
+  /** Expand and reject broken local FunkScript imports before checking. */
+  strictImports?: boolean;
   cache?: TypeCheckCache;
   typeScriptSession?: TypeScript7CheckSession;
   /** Receives native diagnostic checker timings for an editor session. */
@@ -146,5 +148,8 @@ export const typeCheckFiles = (
       virtualFiles[filePath] = content;
     }
 
-    return yield* typeCheckVirtualFiles(virtualFiles, options);
+    return yield* typeCheckVirtualFiles(virtualFiles, {
+      ...options,
+      strictImports: true,
+    });
   });

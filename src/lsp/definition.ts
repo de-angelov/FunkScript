@@ -4,7 +4,6 @@ import type {
   Position,
   Range,
 } from "vscode-languageserver/node";
-import { isExpectedSyntaxError } from "../errors.js";
 import type {
   BindingTarget,
   BlockStatement,
@@ -19,8 +18,10 @@ import type {
   TopLevelDeclaration,
   TypeNode,
 } from "../ast/types.js";
-import { Lexer } from "../lexer/lexer.js";
-import { Parser } from "../parser/parser.js";
+import {
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
 
 export function isPositionInSpan(
   posLine: number,
@@ -1109,21 +1110,14 @@ export function findDefinition(
   uri: string,
   position: Position,
   linkSupport: boolean = false,
+  cache?: ParsedDocumentCache,
 ): Location | LocationLink[] | null {
   if (source.trim().length === 0) {
     return null;
   }
 
-  let program: Program;
-  try {
-    const lexer = new Lexer(source, uri);
-    const tokens = lexer.tokenize();
-    const parser = new Parser(tokens, uri);
-    program = parser.parse();
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return null;
-  }
+  const program = getParsedDocument(source, uri, cache).ast;
+  if (!program) return null;
 
   const posLine = position.line + 1;
   const posCol = position.character + 1;

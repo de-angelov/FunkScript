@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as v from "valibot";
+import { wrapCallableEffectSchema } from "./callable-schema.js";
 
 type ValibotSchema = v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>;
 
@@ -125,17 +126,5 @@ export function fromValibotSchema<
       return Effect.fail(failure);
     },
   );
-  const callable = Object.assign(
-    (input: unknown) => Schema.decodeUnknownSync(wrapped)(input),
-    wrapped,
-  ) as unknown as Schema.Codec<v.InferOutput<T>, v.InferInput<T>> &
-    ((input: unknown) => v.InferOutput<T>);
-  const wrappedRecord = wrapped as unknown as Record<symbol, unknown>;
-  const callableRecord = callable as unknown as Record<symbol, unknown>;
-  for (const symbol of Object.getOwnPropertySymbols(wrapped)) {
-    callableRecord[symbol] = wrappedRecord[symbol];
-  }
-  const proto: unknown = Object.getPrototypeOf(wrapped);
-  Object.setPrototypeOf(callable, proto as object | null);
-  return callable;
+  return wrapCallableEffectSchema<v.InferOutput<T>, v.InferInput<T>>(wrapped);
 }

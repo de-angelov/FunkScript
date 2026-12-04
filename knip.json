@@ -8,6 +8,7 @@
   "ignore": [
     "docs/prototypes/**",
     "examples/**",
+    "funscript-board/**",
     "scripts/benchmark-*.mjs",
     "site/**",
     "tests/fixtures/**",
