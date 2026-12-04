@@ -183,11 +183,11 @@ Stage timings on the same host and TypeScript version. Each row reports the medi
 
 | Warm edit         | End-to-end (ms) | Validation (ms) | Dependencies (ms) | Compilation (ms) | Checking (ms) | Files compiled |
 | :---------------- | --------------: | --------------: | ----------------: | ---------------: | ------------: | -------------: |
-| Single file       |             596 |             0.5 |                45 |              278 |            22 |              1 |
-| One consumer      |             359 |             1.1 |                47 |               35 |            22 |              1 |
-| Shared dependency |             582 |             0.8 |                46 |              273 |            23 |              9 |
+| Single file       |             607 |             0.6 |                46 |              289 |            23 |              1 |
+| One consumer      |             364 |             1.1 |                47 |               38 |            23 |              1 |
+| Shared dependency |             619 |             0.7 |                54 |              291 |            25 |              9 |
 
-Both multi-file runs produced and cleared the expected errors in all affected files. Every measured edit reused the diagnostic snapshot. The leaf and shared edits took 359 ms and 582 ms at the median.
+Both multi-file runs produced and cleared the expected errors in all affected files. Every measured edit reused the diagnostic snapshot. The leaf and shared edits took 364 ms and 619 ms at the median.
 
 ```bash
 node scripts/benchmark-tooling.mjs --lsp-project-only --warmup 2 --iterations 4 --json
@@ -197,19 +197,19 @@ Compiler pass medians from four measured edits after two warmups in the nine-fil
 
 | Warm edit         | Compilation (ms) | Imported schema facts (ms) | Pipeline inference (ms) | Optional arguments (ms) |
 | :---------------- | ---------------: | -------------------------: | ----------------------: | ----------------------: |
-| One consumer      |               35 |                         11 |                      11 |                      13 |
-| Shared dependency |              273 |                         94 |                      84 |                      90 |
+| One consumer      |               38 |                         13 |                      11 |                      13 |
+| Shared dependency |              291 |                        103 |                      96 |                      91 |
 
 Optional-argument resolution accounted for about a third of compilation time on shared edits. This pass includes preparing auxiliary sources, emitting marked calls, and running the native TypeScript probe.
 
-The editor shares one optional-argument probe across every file that recompiles in a pass. A stable synthetic root in the source directory keeps the native file set stable, so only the root contents change between files. Auxiliary sources are limited to the reachable import graph, and probes skip global `@types` packages and use the ES2022 lib. The editor session still provides disk invalidation and keeps the probe in a separate native project from final diagnostics. The same workload measured the following medians.
+The editor shares one optional-argument probe across every file that recompiles in a pass. A stable synthetic root in the source directory keeps the native file set stable, so only the root contents change between files. Auxiliary sources are limited to the reachable import graph. Probes load DOM declarations and the project's `@types/node` only when the generated source needs them, so browser-only and Node-only probes do not pay for each other's ambient types. The editor session still provides disk invalidation and keeps the probe in a separate native project from final diagnostics. The same workload measured the following medians.
 
 | Warm edit         | Optional arguments baseline (ms) | Optional arguments current (ms) | End-to-end baseline (ms) | End-to-end current (ms) |
 | :---------------- | -------------------------------: | ------------------------------: | -----------------------: | ----------------------: |
-| One consumer      |                              716 |                              13 |                     1478 |                     359 |
-| Shared dependency |                             5806 |                              90 |                     9772 |                     582 |
+| One consumer      |                              716 |                              13 |                     1478 |                     364 |
+| Shared dependency |                             5806 |                              91 |                     9772 |                     619 |
 
-The baseline column predates the probe-option and shared-project changes. The current column also includes reachable-only auxiliary sources, `types: []`, and the ES2022 lib.
+The baseline column predates the probe-option and shared-project changes. The current column also includes reachable-only auxiliary sources, conditional DOM/Node ambient types, and the shared probe project.
 
 #### Country Rank project check
 

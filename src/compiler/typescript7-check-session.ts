@@ -4,6 +4,7 @@ import { API, type RawCompilerOptions } from "typescript71/sync";
 import { isFileNotFoundError } from "../errors.js";
 import { sourceFileExists } from "./modules/resolution.js";
 import { TypeScript7Context } from "./typescript7-context.js";
+import { probeCompilerOptions } from "./typescript7-probe.js";
 
 type Observation = "kind" | "stat" | "realpath";
 type ProjectKind = "diagnostics" | "optionalArguments";
@@ -97,13 +98,14 @@ export class TypeScript7CheckSession {
 
   prepareOptionalArguments(
     files: ReadonlyMap<string, string>,
+    source: string,
+    filename: string,
   ): TypeScript7Context {
-    return this.prepareProject("optionalArguments", files, {
-      strict: true,
-      strictNullChecks: true,
-      types: [],
-      lib: ["ES2022"],
-    }).context;
+    return this.prepareProject(
+      "optionalArguments",
+      files,
+      probeCompilerOptions(source, filename),
+    ).context;
   }
 
   private prepareProject(
