@@ -1,7 +1,14 @@
 import * as Effect from "effect/Effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import ts from "typescript";
+import * as ts from "typescript71/ast";
+import {
+  TypeFlags,
+  TypeFormatFlags,
+  type Checker,
+  type Program as TypeScriptProgram,
+  type Type,
+} from "typescript71/sync";
 import type {
   BindingDeclaration,
   BindingTarget,
@@ -16,12 +23,12 @@ import type {
 } from "../ast/types.js";
 import { compileString, CompilerError } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
-import { resolveFunModule } from "./modules/resolution.js";
+import { TypeScript7Context } from "./typescript7-context.js";
 import {
   JSX_INTRINSICS_DECLARATION,
   TS_RESET_DECLARATION,
   TYPE_FEST_DECLARATION,
-} from "./typescript-context.js";
+} from "./typescript-intrinsics.js";
 
 export interface EffectChannelInfo {
   success: string;
@@ -72,7 +79,6 @@ interface CompiledVirtualFile {
   funPath: string;
   virtualTsPath: string;
   ast: Program;
-  typescript: string;
 }
 
 interface TsHoleMatch {
@@ -89,37 +95,6 @@ interface TopLevelDeclEntry {
     | BindingDeclaration;
 }
 
-function getCompilerOptions(cwd: string): ts.CompilerOptions {
-  let baseOptions: ts.CompilerOptions = {
-    noEmit: true,
-    strict: true,
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    esModuleInterop: true,
-    skipLibCheck: true,
-    allowSyntheticDefaultImports: true,
-    jsx: ts.JsxEmit.Preserve,
-  };
-  const configPath = ts.findConfigFile(cwd, ts.sys.fileExists, "tsconfig.json");
-  if (configPath) {
-    const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
-    if (!configFile.error && configFile.config) {
-      const parsed = ts.parseJsonConfigFileContent(
-        configFile.config,
-        ts.sys,
-        path.dirname(configPath),
-      );
-      baseOptions = { ...baseOptions, ...parsed.options };
-    }
-  }
-  return {
-    ...baseOptions,
-    noEmit: true,
-    allowImportingTsExtensions: true,
-  };
-}
-
 function toVirtualTsPath(fullFunPath: string): string {
   const ext = fullFunPath.endsWith(".funx") ? ".tsx" : ".ts";
   return `${fullFunPath}${ext}`;
@@ -130,12 +105,12 @@ function cleanTypeString(typeText: string): string {
 }
 
 function formatType(
-  checker: ts.TypeChecker,
-  type: ts.Type,
+  checker: Checker,
+  type: Type,
   enclosingNode?: ts.Node,
 ): string {
   return cleanTypeString(
-    checker.typeToString(type, enclosingNode, ts.TypeFormatFlags.NoTruncation),
+    checker.typeToString(type, enclosingNode, TypeFormatFlags.NoTruncation),
   );
 }
 
@@ -212,40 +187,57 @@ function collectBindingTargetLocations(
   }
 }
 
-function isEffectType(type: ts.Type, checker: ts.TypeChecker): boolean {
-  const symbol = type.symbol ?? type.aliasSymbol;
-  if (!symbol || symbol.getName() !== "Effect") {
-    return false;
+function getEffectTypeArguments(
+  type: Type,
+  checker: Checker,
+): readonly Type[] | undefined {
+  if (!type.isTypeReference()) return undefined;
+  const symbol = type.getSymbol() ?? type.getAliasSymbol();
+  if (symbol?.name !== "Effect") return undefined;
+  const args = checker.getTypeArguments(type);
+  if (args.length !== 3) return undefined;
+  if (
+    symbol.declarations.length === 0 ||
+    symbol.declarations.some(({ path: file }) => file.includes("effect")) ||
+    checker.getPropertyOfType(type, "pipe")
+  ) {
+    return args;
   }
-  const typeArgs = checker.getTypeArguments(type as ts.TypeReference);
-  if (typeArgs.length !== 3) {
-    return false;
-  }
-  const decls = symbol.declarations;
-  if (!decls || decls.length === 0) {
-    return true;
-  }
-  return decls.some((d) => {
-    const fileName = d.getSourceFile().fileName;
-    return fileName.includes("effect") || Boolean(type.getProperty("pipe"));
-  });
+  return undefined;
 }
 
 function collectUnionMembers(
-  type: ts.Type,
-  checker: ts.TypeChecker,
+  type: Type,
+  checker: Checker,
   enclosingNode?: ts.Node,
 ): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
 
-  const visit = (t: ts.Type): void => {
-    if ((t.flags & ts.TypeFlags.Never) !== 0) {
+  const visit = (t: Type): void => {
+    if ((t.flags & TypeFlags.Never) !== 0) {
       return;
     }
-    if (t.isUnion()) {
-      for (const member of t.types) {
-        visit(member);
+    if (t.isUnionType()) {
+      const members = t.getTypes().map((member) => ({
+        member,
+        declaration: (member.getSymbol() ?? member.getAliasSymbol())
+          ?.declarations[0],
+      }));
+      const file = members[0]?.declaration?.path;
+      // Preserve source declaration order for services declared in the same file.
+      if (
+        file &&
+        members.every(({ declaration }) => declaration?.path === file)
+      ) {
+        const ordered = members.map(({ member, declaration }) => ({
+          member,
+          offset: declaration?.resolve()?.pos ?? 0,
+        }));
+        ordered.sort((left, right) => left.offset - right.offset);
+        for (const { member } of ordered) visit(member);
+      } else {
+        for (const { member } of members) visit(member);
       }
       return;
     }
@@ -262,67 +254,55 @@ function collectUnionMembers(
 }
 
 function decomposeEffectType(
-  type: ts.Type,
-  checker: ts.TypeChecker,
+  type: Type,
+  checker: Checker,
   enclosingNode?: ts.Node,
 ): EffectChannelInfo | undefined {
-  if (isEffectType(type, checker)) {
-    const [successType, errorType, reqType] = checker.getTypeArguments(
-      type as ts.TypeReference,
-    );
-    return {
-      success: successType
-        ? formatType(checker, successType, enclosingNode)
-        : "unknown",
-      error: errorType
-        ? formatType(checker, errorType, enclosingNode)
-        : "never",
-      requirements: reqType
-        ? collectUnionMembers(reqType, checker, enclosingNode)
-        : [],
-    };
-  }
-
-  const callSignatures = type.getCallSignatures();
-  if (callSignatures.length > 0 && type.getConstructSignatures().length === 0) {
-    const returnType = callSignatures[0].getReturnType();
-    if (isEffectType(returnType, checker)) {
-      return decomposeEffectType(returnType, checker, enclosingNode);
+  let args = getEffectTypeArguments(type, checker);
+  if (!args) {
+    const [call] = type.getCallSignatures();
+    if (call && type.getConstructSignatures().length === 0) {
+      args = getEffectTypeArguments(call.getReturnType(), checker);
     }
   }
+  if (!args) return undefined;
 
-  return undefined;
+  const [success, error, requirements] = args;
+  return {
+    success: formatType(checker, success, enclosingNode),
+    error: formatType(checker, error, enclosingNode),
+    requirements: collectUnionMembers(requirements, checker, enclosingNode),
+  };
 }
 
 function collectBindingNamesFromTsNode(
   nameNode: ts.BindingName,
-  decl: ts.VariableDeclaration,
-  variables: Map<string, ts.VariableDeclaration>,
+  variables: Map<string, ts.Identifier>,
 ): void {
   if (ts.isIdentifier(nameNode)) {
-    variables.set(nameNode.text, decl);
+    variables.set(nameNode.text, nameNode);
     return;
   }
   for (const element of nameNode.elements) {
-    if (ts.isBindingElement(element)) {
-      collectBindingNamesFromTsNode(element.name, decl, variables);
+    if (ts.isBindingElement(element) && element.name) {
+      collectBindingNamesFromTsNode(element.name, variables);
     }
   }
 }
 
 function findTopLevelDeclarationsInTs(sourceFile: ts.SourceFile): {
-  variables: Map<string, ts.VariableDeclaration>;
+  variables: Map<string, ts.Identifier>;
   typeAliases: Map<string, ts.TypeAliasDeclaration>;
   classes: Map<string, ts.ClassDeclaration>;
 } {
-  const variables = new Map<string, ts.VariableDeclaration>();
+  const variables = new Map<string, ts.Identifier>();
   const typeAliases = new Map<string, ts.TypeAliasDeclaration>();
   const classes = new Map<string, ts.ClassDeclaration>();
 
   for (const stmt of sourceFile.statements) {
     if (ts.isVariableStatement(stmt)) {
       for (const decl of stmt.declarationList.declarations) {
-        collectBindingNamesFromTsNode(decl.name, decl, variables);
+        collectBindingNamesFromTsNode(decl.name, variables);
       }
     } else if (ts.isTypeAliasDeclaration(stmt)) {
       typeAliases.set(stmt.name.text, stmt);
@@ -337,7 +317,7 @@ function findTopLevelDeclarationsInTs(sourceFile: ts.SourceFile): {
 function resolveSchemaSymbol(
   entry: TopLevelDeclEntry & { decl: SchemaDeclaration },
   funPath: string,
-  checker: ts.TypeChecker,
+  checker: Checker,
   tsDecls: ReturnType<typeof findTopLevelDeclarationsInTs>,
 ): QueriedSymbol {
   const name = entry.decl.id.name;
@@ -345,17 +325,17 @@ function resolveSchemaSymbol(
     entry.decl.body.kind === "TypeSignatureSchema" ? "type" : "schema";
 
   const typeAlias = tsDecls.typeAliases.get(name);
-  const varDecl = tsDecls.variables.get(name);
-  const node: ts.Node | undefined = typeAlias ?? varDecl;
+  const binding = tsDecls.variables.get(name);
+  const node: ts.Node | undefined = typeAlias ?? binding;
 
-  let resolvedType: ts.Type | undefined;
+  let resolvedType: Type | undefined;
   if (typeAlias) {
     resolvedType =
       kind === "type"
         ? checker.getTypeFromTypeNode(typeAlias.type)
         : checker.getTypeAtLocation(typeAlias);
-  } else if (varDecl) {
-    resolvedType = checker.getTypeAtLocation(varDecl);
+  } else if (binding) {
+    resolvedType = checker.getTypeAtLocation(binding);
   }
 
   let typeStr = resolvedType
@@ -378,11 +358,10 @@ function resolveSchemaSymbol(
       resolvedType.getConstructSignatures().length === 0
     ) {
       typeStr = cleanTypeString(
-        checker.signatureToString(
-          resolvedType.getCallSignatures()[0],
+        checker.typeToString(
+          resolvedType,
           node,
-          ts.TypeFormatFlags.NoTruncation |
-            ts.TypeFormatFlags.WriteArrowStyleSignature,
+          TypeFormatFlags.NoTruncation | TypeFormatFlags.InTypeAlias,
         ),
       );
     } else if (typeAlias) {
@@ -405,7 +384,7 @@ function resolveSchemaSymbol(
 function resolveErrorSymbol(
   entry: TopLevelDeclEntry & { decl: ErrorDeclaration },
   funPath: string,
-  checker: ts.TypeChecker,
+  checker: Checker,
   tsDecls: ReturnType<typeof findTopLevelDeclarationsInTs>,
 ): QueriedSymbol {
   const name = entry.decl.id.name;
@@ -440,7 +419,7 @@ function resolveErrorSymbol(
 function resolveServiceSymbol(
   entry: TopLevelDeclEntry & { decl: ServiceDeclaration },
   funPath: string,
-  checker: ts.TypeChecker,
+  checker: Checker,
   tsDecls: ReturnType<typeof findTopLevelDeclarationsInTs>,
 ): QueriedSymbol {
   const name = entry.decl.id.name;
@@ -451,9 +430,10 @@ function resolveServiceSymbol(
     const classType = checker.getTypeAtLocation(classDecl);
     const baseTypes = classType.getBaseTypes();
     if (baseTypes && baseTypes.length > 0) {
-      const shapeArgs = checker.getTypeArguments(
-        baseTypes[0] as ts.TypeReference,
-      );
+      const base = baseTypes[0];
+      const shapeArgs = base.isTypeReference()
+        ? checker.getTypeArguments(base)
+        : [];
       if (shapeArgs.length >= 2) {
         typeStr = formatType(checker, shapeArgs[1], classDecl);
       } else {
@@ -478,7 +458,7 @@ function resolveServiceSymbol(
 function resolveBindingSymbols(
   entry: TopLevelDeclEntry & { decl: BindingDeclaration },
   funPath: string,
-  checker: ts.TypeChecker,
+  checker: Checker,
   tsDecls: ReturnType<typeof findTopLevelDeclarationsInTs>,
 ): QueriedSymbol[] {
   const targets = collectBindingTargetLocations(entry.decl.id);
@@ -487,22 +467,10 @@ function resolveBindingSymbols(
     entry.decl.id.kind === "UpperIdentifier";
 
   return targets.map(({ name, span }) => {
-    const varDecl = tsDecls.variables.get(name);
-    let resolvedType: ts.Type | undefined;
-    if (varDecl) {
-      if (ts.isIdentifier(varDecl.name)) {
-        resolvedType = checker.getTypeAtLocation(varDecl);
-      } else {
-        const symbol = checker.getSymbolsInScope(
-          varDecl,
-          ts.SymbolFlags.BlockScopedVariable,
-        );
-        const match = symbol.find((sym) => sym.getName() === name);
-        if (match) {
-          resolvedType = checker.getTypeOfSymbolAtLocation(match, varDecl);
-        }
-      }
-    }
+    const binding = tsDecls.variables.get(name);
+    const resolvedType = binding
+      ? checker.getTypeAtLocation(binding)
+      : undefined;
 
     const isFuncFromAst =
       isSimpleTarget &&
@@ -510,7 +478,7 @@ function resolveBindingSymbols(
         entry.decl.typeAnnotation?.kind === "FunctionTypeNode");
     const isFuncFromTs =
       resolvedType !== undefined &&
-      !isEffectType(resolvedType, checker) &&
+      !getEffectTypeArguments(resolvedType, checker) &&
       resolvedType.getCallSignatures().length > 0 &&
       resolvedType.getConstructSignatures().length === 0;
 
@@ -518,10 +486,10 @@ function resolveBindingSymbols(
       isFuncFromAst || isFuncFromTs ? "function" : "binding";
 
     const typeStr = resolvedType
-      ? formatType(checker, resolvedType, varDecl)
+      ? formatType(checker, resolvedType, binding)
       : "unknown";
     const effect = resolvedType
-      ? decomposeEffectType(resolvedType, checker, varDecl)
+      ? decomposeEffectType(resolvedType, checker, binding)
       : undefined;
 
     return {
@@ -612,7 +580,7 @@ function collectTsHoleCalls(sourceFile: ts.SourceFile): TsHoleMatch[] {
       matches.push({ call: node as ts.CallExpression, rawMessage });
       return;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(sourceFile);
@@ -621,11 +589,11 @@ function collectTsHoleCalls(sourceFile: ts.SourceFile): TsHoleMatch[] {
 
 function findEnclosingOuterFunctionReturnType(
   node: ts.Node,
-  checker: ts.TypeChecker,
-): ts.Type | undefined {
+  checker: Checker,
+): Type | undefined {
   let cur: ts.Node | undefined = node.parent;
   while (cur) {
-    if (ts.isFunctionLike(cur) && cur.type) {
+    if (ts.isFunctionLikeDeclaration(cur) && cur.type) {
       return checker.getTypeFromTypeNode(cur.type);
     }
     if (ts.isVariableDeclaration(cur) && cur.type) {
@@ -638,8 +606,8 @@ function findEnclosingOuterFunctionReturnType(
 
 function unwrapEffectSuccessFromOuterCall(
   effectCall: ts.CallExpression,
-  checker: ts.TypeChecker,
-): ts.Type | undefined {
+  checker: Checker,
+): Type | undefined {
   let outerCall: ts.CallExpression = effectCall;
   if (
     ts.isCallExpression(outerCall.parent) &&
@@ -651,17 +619,15 @@ function unwrapEffectSuccessFromOuterCall(
   const contextual = checker.getContextualType(outerCall);
   const candidate =
     contextual ?? findEnclosingOuterFunctionReturnType(outerCall, checker);
-  if (candidate && isEffectType(candidate, checker)) {
-    const args = checker.getTypeArguments(candidate as ts.TypeReference);
-    return args[0];
-  }
-  return undefined;
+  return candidate
+    ? getEffectTypeArguments(candidate, checker)?.[0]
+    : undefined;
 }
 
 function unwrapEffectSuccessIfReturnInEffectGen(
   holeCall: ts.CallExpression,
-  checker: ts.TypeChecker,
-): ts.Type | undefined {
+  checker: Checker,
+): Type | undefined {
   if (ts.isArrowFunction(holeCall.parent)) {
     const parentCall = holeCall.parent.parent;
     if (
@@ -676,7 +642,7 @@ function unwrapEffectSuccessIfReturnInEffectGen(
     return undefined;
   }
   let genFn: ts.Node | undefined = holeCall.parent.parent;
-  while (genFn && !ts.isFunctionLike(genFn)) {
+  while (genFn && !ts.isFunctionLikeDeclaration(genFn)) {
     genFn = genFn.parent;
   }
   if (!genFn || !ts.isCallExpression(genFn.parent)) {
@@ -697,8 +663,8 @@ function unwrapEffectSuccessIfReturnInEffectGen(
 
 function unwrapMatchChainExpectedType(
   holeCall: ts.CallExpression,
-  checker: ts.TypeChecker,
-): ts.Type | undefined {
+  checker: Checker,
+): Type | undefined {
   if (!ts.isArrowFunction(holeCall.parent)) {
     return undefined;
   }
@@ -715,7 +681,7 @@ function unwrapMatchChainExpectedType(
   }
 
   const chainCtx = checker.getContextualType(chainCall);
-  if (chainCtx && (chainCtx.flags & ts.TypeFlags.Never) === 0) {
+  if (chainCtx && (chainCtx.flags & TypeFlags.Never) === 0) {
     return chainCtx;
   }
   if (ts.isReturnStatement(chainCall.parent)) {
@@ -726,10 +692,10 @@ function unwrapMatchChainExpectedType(
 
 function resolveHoleExpectedType(
   holeCall: ts.CallExpression,
-  checker: ts.TypeChecker,
+  checker: Checker,
 ): string | undefined {
   const contextual = checker.getContextualType(holeCall);
-  if (contextual && (contextual.flags & ts.TypeFlags.Never) === 0) {
+  if (contextual && (contextual.flags & TypeFlags.Never) === 0) {
     return formatType(checker, contextual, holeCall);
   }
 
@@ -737,12 +703,12 @@ function resolveHoleExpectedType(
     holeCall,
     checker,
   );
-  if (effectSuccess && (effectSuccess.flags & ts.TypeFlags.Never) === 0) {
+  if (effectSuccess && (effectSuccess.flags & TypeFlags.Never) === 0) {
     return formatType(checker, effectSuccess, holeCall);
   }
 
   const matchType = unwrapMatchChainExpectedType(holeCall, checker);
-  if (matchType && (matchType.flags & ts.TypeFlags.Never) === 0) {
+  if (matchType && (matchType.flags & TypeFlags.Never) === 0) {
     return formatType(checker, matchType, holeCall);
   }
 
@@ -753,7 +719,7 @@ function resolveFileHoles(
   ast: Program,
   funPath: string,
   sourceFile: ts.SourceFile,
-  checker: ts.TypeChecker,
+  checker: Checker,
 ): QueriedHole[] {
   const astHoles = collectAstTypedHoles(ast);
   if (astHoles.length === 0) {
@@ -793,8 +759,8 @@ function resolveFileHoles(
 
 function inspectCompiledFile(
   compiled: CompiledVirtualFile,
-  program: ts.Program,
-  checker: ts.TypeChecker,
+  program: TypeScriptProgram,
+  checker: Checker,
   symbolFilter?: string,
 ): FileQueryReport {
   const sourceFile = program.getSourceFile(compiled.virtualTsPath);
@@ -881,7 +847,6 @@ export const queryVirtualFiles = (
   Effect.tryPromise({
     try: async () => {
       const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
-      const compilerOptions = getCompilerOptions(cwd);
 
       const virtualTsFiles = new Map<string, string>();
       const compiledFiles: CompiledVirtualFile[] = [];
@@ -927,7 +892,6 @@ export const queryVirtualFiles = (
           funPath: filePath,
           virtualTsPath,
           ast: compiled.ast,
-          typescript: compiled.typescript,
         });
       }
 
@@ -957,130 +921,17 @@ export const queryVirtualFiles = (
       const files: FileQueryReport[] = [];
 
       if (compiledFiles.length > 0) {
-        const defaultHost = ts.createCompilerHost(compilerOptions);
-
-        const resolveVirtualContent = (
-          fileName: string,
-        ): string | undefined => {
-          const norm = path.normalize(fileName);
-          const direct = virtualTsFiles.get(norm);
-          if (direct !== undefined) return direct;
-          if (virtualTsFiles.has(norm + ".ts"))
-            return virtualTsFiles.get(norm + ".ts");
-          if (virtualTsFiles.has(norm + ".tsx"))
-            return virtualTsFiles.get(norm + ".tsx");
-          if (
-            norm.endsWith(".js") &&
-            virtualTsFiles.has(norm.slice(0, -3) + ".ts")
-          ) {
-            return virtualTsFiles.get(norm.slice(0, -3) + ".ts");
-          }
-          if (
-            norm.endsWith(".jsx") &&
-            virtualTsFiles.has(norm.slice(0, -4) + ".tsx")
-          ) {
-            return virtualTsFiles.get(norm.slice(0, -4) + ".tsx");
-          }
-          if (path.basename(fileName) === "__funscript_type_fest__.d.ts") {
-            return TYPE_FEST_DECLARATION;
-          }
-          if (path.basename(fileName) === "__funscript_ts_reset__.d.ts") {
-            return TS_RESET_DECLARATION;
-          }
-          if (path.basename(fileName) === "__funscript_jsx_intrinsics__.d.ts") {
-            return JSX_INTRINSICS_DECLARATION;
-          }
-          return undefined;
-        };
-
-        const host: ts.CompilerHost = {
-          ...defaultHost,
-          getSourceFile: (
-            fileName,
-            languageVersion,
-            onError,
-            shouldCreateNewSourceFile,
-          ) => {
-            const content = resolveVirtualContent(fileName);
-            if (content !== undefined) {
-              return ts.createSourceFile(
-                fileName,
-                content,
-                languageVersion,
-                true,
-              );
-            }
-            return defaultHost.getSourceFile(
-              fileName,
-              languageVersion,
-              onError,
-              shouldCreateNewSourceFile,
+        const context = new TypeScript7Context({ cwd });
+        try {
+          const program = context.update(virtualTsFiles);
+          const checker = context.getChecker();
+          for (const compiled of compiledFiles) {
+            files.push(
+              inspectCompiledFile(compiled, program, checker, options?.symbol),
             );
-          },
-          fileExists: (fileName) => {
-            if (resolveVirtualContent(fileName) !== undefined) return true;
-            return defaultHost.fileExists(fileName);
-          },
-          readFile: (fileName) => {
-            const content = resolveVirtualContent(fileName);
-            if (content !== undefined) return content;
-            return defaultHost.readFile(fileName);
-          },
-          writeFile: () => {},
-        };
-
-        host.resolveModuleNames = (names, containingFile) =>
-          names.map((name) => {
-            if (/^\.{1,2}\//.test(name)) {
-              if (name.endsWith(".js")) {
-                const regular = ts.resolveModuleName(
-                  name,
-                  containingFile,
-                  compilerOptions,
-                  defaultHost,
-                ).resolvedModule;
-                if (regular) return regular;
-              }
-              const source = resolveFunModule(
-                containingFile,
-                name,
-                (file) =>
-                  /\.funx?$/.test(file) &&
-                  virtualTsFiles.has(
-                    file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
-                  ),
-                { directories: true },
-              );
-              if (source) {
-                return {
-                  resolvedFileName:
-                    source + (source.endsWith(".funx") ? ".tsx" : ".ts"),
-                  extension: source.endsWith(".funx")
-                    ? ts.Extension.Tsx
-                    : ts.Extension.Ts,
-                };
-              }
-              if (/\.funx?$/.test(name)) return undefined;
-            }
-            return ts.resolveModuleName(
-              name,
-              containingFile,
-              compilerOptions,
-              host,
-            ).resolvedModule;
-          });
-
-        const program = ts.createProgram({
-          rootNames: Array.from(virtualTsFiles.keys()),
-          options: compilerOptions,
-          host,
-        });
-        const checker = program.getTypeChecker();
-
-        for (const compiled of compiledFiles) {
-          files.push(
-            inspectCompiledFile(compiled, program, checker, options?.symbol),
-          );
+          }
+        } finally {
+          context.close();
         }
       }
 
