@@ -96,6 +96,7 @@ async function buildWithNativeBun(
         ? __dirname
         : path.dirname(fileURLToPath(import.meta.url));
     const bunPluginPath = path.resolve(currentDir, "../plugins/bun.js");
+    const bunPreloadPath = path.resolve(currentDir, "../bun-preload.js");
     const runnerScript = `
 import { funscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
 const result = await Bun.build({
@@ -124,10 +125,14 @@ if (!result.success) {
   process.exit(1);
 }
 `;
-    const res = spawnSync("bun", ["-e", runnerScript], {
-      cwd,
-      encoding: "utf8",
-    });
+    const res = spawnSync(
+      "bun",
+      ["--preload", bunPreloadPath, "-e", runnerScript],
+      {
+        cwd,
+        encoding: "utf8",
+      },
+    );
     if (res.status !== 0) {
       throw new Error(`Native Bun build failed:\n${res.stderr || res.stdout}`);
     }
