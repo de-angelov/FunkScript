@@ -8,12 +8,15 @@ export const collectCliFiles = (
   entryFiles: string[],
   options?: { cwd?: string },
 ) =>
-  Effect.sync(() =>
-    collectFunSourceGraph(entryFiles, {
-      cwd: options?.cwd,
-      strict: true,
-    }).map((entry) => entry.file),
-  );
+  Effect.try({
+    try: () =>
+      collectFunSourceGraph(entryFiles, {
+        cwd: options?.cwd,
+        strict: true,
+      }).map((entry) => entry.file),
+    catch: (error) =>
+      error instanceof Error ? error : new Error(String(error)),
+  });
 
 export const checkCliFiles = (
   entryFiles: string[],

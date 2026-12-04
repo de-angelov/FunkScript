@@ -65,7 +65,9 @@ describe("CLI static type-checking gates", () => {
       cwd: project,
     }).catch((error) => error);
     expect(error.code).toBe(1);
-    expect(error.stderr).toContain("Cannot find module './value.fun'");
+    expect(error.stderr).toContain(
+      "could not be resolved to a FunkScript source",
+    );
   }, 30_000);
 
   it("checks, builds, and runs direct FunkScript imports and re-exports", async () => {
