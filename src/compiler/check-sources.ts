@@ -20,8 +20,7 @@ interface CheckSource {
 export async function prepareCheckSources(
   inputs: Readonly<Record<string, string>>,
   cwd: string,
-  options?: Omit<CheckOptions, "compilerOptions">,
-  legacyCompilerOptions?: CheckOptions["compilerOptions"],
+  options?: CheckOptions,
 ) {
   const virtualSources = new Map(
     Object.entries(inputs).map(([file, source]) => [
@@ -66,7 +65,7 @@ export async function prepareCheckSources(
     };
     const graphKey = dependencies?.get(sourcePath);
     const dependencyKey =
-      graphKey && JSON.stringify([graphKey, policy, legacyCompilerOptions]);
+      graphKey && JSON.stringify([graphKey, policy, options?.compilerOptions]);
     const existing = previous?.get(sourcePath);
     const hit =
       dependencyKey &&

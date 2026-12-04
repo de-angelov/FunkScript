@@ -1,14 +1,14 @@
 import * as Effect from "effect/Effect";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
 import {
   typeCheckFiles,
   typeCheckSource,
+  createTypeCheckCache,
   typeCheckVirtualFiles,
 } from "../src/compiler/check.js";
-import { typeCheckVirtualFiles7 } from "../src/compiler/typescript7-result.js";
 
 it("adapts native checker results into the shared result contract", async () => {
   const file = "src/__ts7_result__/main.fun";
@@ -18,35 +18,33 @@ export user: User = { name: "Ada" }
 compute = () => 42
 export task = Effect.succeed(compute())`;
   const files = { [file]: source };
-  const old = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { compilerOptions: {} }),
-  );
-  const native = await Effect.runPromise(typeCheckVirtualFiles7(files));
-  expect(native.success).toBe(false);
-  expect(native.errorCount).toBe(old.errorCount);
-  expect(native.warningCount).toBe(old.warningCount);
-  for (const diagnostic of old.diagnostics) {
-    const actual = native.diagnostics.find(
-      (item) => item.code === diagnostic.code,
-    );
-    expect(actual).toMatchObject({
-      file: diagnostic.file,
-      line: diagnostic.line,
-      column: diagnostic.column,
-      category: diagnostic.category,
-      code: diagnostic.code,
-      diagnosticCode: diagnostic.diagnosticCode,
-      message: diagnostic.message,
-    });
-    expect(actual?.frame).toContain(diagnostic.message);
-    expect(native.formattedOutput).toContain(actual?.formatted);
-  }
-  expect(native.formattedOutput).toContain("Found 1 error and 1 warning.");
+  const result = await Effect.runPromise(typeCheckVirtualFiles(files));
+  expect(result).toMatchObject({
+    success: false,
+    errorCount: 1,
+    warningCount: 1,
+    diagnostics: [
+      expect.objectContaining({
+        file,
+        line: 3,
+        category: "error",
+        diagnosticCode: "TS2741",
+        frame: expect.stringContaining("missing the required field 'email'"),
+      }),
+      expect.objectContaining({
+        file,
+        line: 5,
+        category: "warning",
+        code: "EAGER_SUCCEED",
+      }),
+    ],
+    formattedOutput: expect.stringContaining("Found 1 error and 1 warning."),
+  });
 });
 
 it("reports a clean native project without diagnostics", async () => {
   const result = await Effect.runPromise(
-    typeCheckVirtualFiles7({ "valid.fun": "export value = 42" }),
+    typeCheckVirtualFiles({ "valid.fun": "export value = 42" }),
   );
   expect(result).toEqual({
     success: true,
@@ -59,16 +57,14 @@ it("reports a clean native project without diagnostics", async () => {
 
 it("keeps parser diagnostic presentation consistent", async () => {
   const files = { "bad.fun": "export x = true && false" };
-  const old = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { compilerOptions: {} }),
-  );
-  const native = await Effect.runPromise(typeCheckVirtualFiles7(files));
-  expect(native.diagnostics[0]).toMatchObject({
-    code: old.diagnostics[0].code,
-    diagnosticCode: old.diagnostics[0].diagnosticCode,
-    message: old.diagnostics[0].message,
-    formatted: old.diagnostics[0].formatted,
-  });
+  const result = await Effect.runPromise(typeCheckVirtualFiles(files));
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({
+      diagnosticCode: "FS_SYNTAX",
+      message: expect.stringContaining("logical AND is 'and'"),
+      formatted: expect.stringContaining("Replace '&&' with 'and'"),
+    }),
+  ]);
 });
 
 it("checks relative file paths from the requested project root", async () => {
@@ -116,6 +112,48 @@ it("preserves the default for side-effect imports and honors the project setting
     );
     expect(checked.diagnostics).toEqual([
       expect.objectContaining({ code: 2882, file: "source.fun" }),
+    ]);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+it("uses explicit compiler options for cached checks in the requested project", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "funkscript-ts7-options-"));
+  const cache = createTypeCheckCache();
+  try {
+    await mkdir(path.join(cwd, "types", "local"), { recursive: true });
+    await writeFile(
+      path.join(cwd, "types", "local", "index.d.ts"),
+      "declare const localValue: number;",
+    );
+    await writeFile(
+      path.join(cwd, "values.d.ts"),
+      "export const offset: number;",
+    );
+    const source =
+      'import { offset } from "@app/values"\nexport imported: Number = offset\nexport value: Number = localValue';
+    const compilerOptions = {
+      typeRoots: ["./types"],
+      types: ["local"],
+      paths: { "@app/*": ["./*.d.ts"] },
+    };
+    const accepted = await Effect.runPromise(
+      typeCheckSource(source, "source.fun", { cwd, cache, compilerOptions }),
+    );
+    expect(accepted.success, accepted.formattedOutput).toBe(true);
+    const rejected = await Effect.runPromise(
+      typeCheckSource(source, "source.fun", {
+        cwd,
+        cache,
+        compilerOptions: { ...compilerOptions, types: [] },
+      }),
+    );
+    expect(rejected.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 2304,
+        message: expect.stringContaining("localValue"),
+      }),
     ]);
   } finally {
     await rm(cwd, { recursive: true, force: true });

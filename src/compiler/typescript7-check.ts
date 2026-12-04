@@ -3,7 +3,6 @@ import {
   API,
   DiagnosticCategory as TypeScriptDiagnosticCategory,
   type Diagnostic,
-  type RawCompilerOptions,
 } from "typescript71/sync";
 import { prepareCheckSources } from "./check-sources.js";
 import { createAstSafetyRule } from "./ast-safety-rules.js";
@@ -136,26 +135,7 @@ function categoryOf(diagnostic: Diagnostic): DiagnosticCategory {
 /** Checks generated TypeScript and applies FunkScript-specific diagnostic rules. */
 export async function checkTypeScript7(
   inputs: Readonly<Record<string, string>>,
-  options?: Pick<
-    CheckOptions,
-    | "cache"
-    | "cwd"
-    | "noTs"
-    | "noTsPaths"
-    | "noGlobalThis"
-    | "noGlobalThisPaths"
-    | "barePipelines"
-    | "barePipelinesPaths"
-    | "noDeepDestructure"
-    | "noDeepDestructurePaths"
-    | "maxDestructureDepth"
-    | "effectOnly"
-    | "allowHoles"
-    | "allowHolesPaths"
-    | "allowEarlyReturns"
-    | "allowEarlyReturnsPaths"
-    | "highlightCode"
-  > & { compilerOptions?: RawCompilerOptions },
+  options?: CheckOptions,
 ): Promise<TypeScript7Diagnostic[]> {
   const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
   const projectConfig = loadProjectConfig(cwd);
@@ -445,11 +425,17 @@ export async function checkTypeScript7(
       }
     }
     const generatedPaths = [...sources.keys()];
+    const emitDeclarations =
+      options?.compilerOptions?.declaration ||
+      options?.compilerOptions?.composite;
     return [
       ...earlyDiagnostics,
       ...[
         ...program.getSyntacticDiagnostics(generatedPaths),
         ...program.getSemanticDiagnostics(generatedPaths),
+        ...(emitDeclarations
+          ? program.getDeclarationDiagnostics(generatedPaths)
+          : []),
       ].flatMap((diagnostic) => {
         const source =
           diagnostic.fileName &&

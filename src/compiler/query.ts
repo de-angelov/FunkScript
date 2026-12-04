@@ -16,7 +16,6 @@ import type {
 } from "../ast/types.js";
 import { compileString, CompilerError } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
-import { DEFAULT_COMPILER_OPTIONS } from "./check.js";
 import { resolveFunModule } from "./modules/resolution.js";
 import {
   JSX_INTRINSICS_DECLARATION,
@@ -91,7 +90,17 @@ interface TopLevelDeclEntry {
 }
 
 function getCompilerOptions(cwd: string): ts.CompilerOptions {
-  let baseOptions: ts.CompilerOptions = { ...DEFAULT_COMPILER_OPTIONS };
+  let baseOptions: ts.CompilerOptions = {
+    noEmit: true,
+    strict: true,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    esModuleInterop: true,
+    skipLibCheck: true,
+    allowSyntheticDefaultImports: true,
+    jsx: ts.JsxEmit.Preserve,
+  };
   const configPath = ts.findConfigFile(cwd, ts.sys.fileExists, "tsconfig.json");
   if (configPath) {
     const configFile = ts.readConfigFile(configPath, ts.sys.readFile);

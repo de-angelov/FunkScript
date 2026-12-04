@@ -1,21 +1,6 @@
 import { type TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
 import type { DiagnosticLocation, TypeCheckDiagnostic } from "./check.js";
 
-/** The source-position fields required from a legacy compiler diagnostic. */
-interface PositionedDiagnostic {
-  file?: {
-    getLineAndCharacterOfPosition(position: number): {
-      line: number;
-      character: number;
-    };
-  };
-  start?: number;
-  length?: number;
-  messageText?: unknown;
-  category?: number;
-  code?: number;
-}
-
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -34,30 +19,6 @@ function findTokenInLine(
   const idx = line.indexOf(token);
   if (idx !== -1) return { index: idx, length: token.length };
   return null;
-}
-
-export function mapDiagnosticLocation(
-  diagnostic: PositionedDiagnostic,
-  funPath: string,
-  funSource: string,
-  traceMap: TraceMap,
-  tsCode: string,
-): DiagnosticLocation {
-  if (!diagnostic.file || diagnostic.start === undefined) {
-    return { file: funPath, line: 1, column: 1 };
-  }
-  return mapGeneratedDiagnosticLocation(
-    {
-      start: diagnostic.start,
-      length: diagnostic.length,
-      message: diagnostic.messageText,
-      position: diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start),
-    },
-    funPath,
-    funSource,
-    traceMap,
-    tsCode,
-  );
 }
 
 /** Map a compiler-independent generated span back to FunkScript source. */

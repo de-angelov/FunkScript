@@ -64,6 +64,29 @@ export class TypeScript7Context {
         settings.useProjectConfig !== false && configPath
           ? this.api.parseConfigFile(configPath)
           : undefined;
+      // The shared native process can have a different working directory.
+      // Resolve explicit paths against the project before creating the program.
+      const overrides = { ...settings.compilerOptions };
+      for (const key of [
+        "rootDir",
+        "outDir",
+        "declarationDir",
+        "tsBuildInfoFile",
+      ] as const) {
+        const value = overrides[key];
+        if (value !== undefined) overrides[key] = path.resolve(this.cwd, value);
+      }
+      for (const key of ["rootDirs", "typeRoots"] as const) {
+        const values = overrides[key];
+        if (values)
+          overrides[key] = values.map((value) => path.resolve(this.cwd, value));
+      }
+      if (overrides.paths || overrides.pathsBasePath !== undefined) {
+        overrides.pathsBasePath = path.resolve(
+          this.cwd,
+          overrides.pathsBasePath ?? ".",
+        );
+      }
       this.options = {
         strict: true,
         target: ScriptTarget.ES2022,
@@ -79,7 +102,7 @@ export class TypeScript7Context {
         ...(config?.options ?? {}),
         noEmit: true,
         allowImportingTsExtensions: true,
-        ...settings.compilerOptions,
+        ...overrides,
       };
     } catch (error) {
       if (this.ownsApi) this.api.close();

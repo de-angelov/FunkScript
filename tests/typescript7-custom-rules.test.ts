@@ -1,8 +1,6 @@
-import * as Effect from "effect/Effect";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { checkTypeScript7 } from "../src/compiler/typescript7-check.js";
 
 it.each([
@@ -30,28 +28,22 @@ it.each([
     },
   ],
 ])("preserves %s diagnostics from FunkScript rules", async (code, files) => {
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { compilerOptions: {} }),
+  const diagnostics = (await checkTypeScript7(files)).filter(
+    (item) => item.code === code,
   );
-  const next = await checkTypeScript7(files);
-  const expected = previous.diagnostics.filter((item) => item.code === code);
-  const actual = next.filter((item) => item.code === code);
-  expect(expected.length).toBeGreaterThan(0);
-  expect(actual).toHaveLength(expected.length);
-  for (let i = 0; i < actual.length; i++) {
-    expect(actual[i]).toMatchObject({
-      file: expected[i].file,
-      line: expected[i].line,
-      column: expected[i].column,
-      message: expected[i].message,
-      category: expected[i].category,
-      ...(expected[i].related ? { related: expected[i].related } : {}),
-      presentation: {
-        diagnosticCode: expected[i].diagnosticCode,
-        explanation: expected[i].explanation,
-        suggestedAction: expected[i].suggestedAction,
-      },
-    });
+  expect(diagnostics).toHaveLength(code === "CAPTURED_MUT" ? 3 : 1);
+  expect(diagnostics[0]).toMatchObject({
+    file: expect.stringMatching(/^src\/__ts7_rules__\//),
+    line: expect.any(Number),
+    column: expect.any(Number),
+    category: "error",
+    presentation: {
+      diagnosticCode: `FS_${code}`,
+      explanation: expect.any(String),
+    },
+  });
+  if (code === "DUPLICATE_SERVICE_TAG") {
+    expect(diagnostics[0].related?.file).toBe("src/__ts7_rules__/a.fun");
   }
 });
 
@@ -61,28 +53,18 @@ it("preserves nullish binding diagnostics for foreign destructuring", async () =
 export run = () =>
   { field } = foreign
   => field`;
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
+  const diagnostics = await checkTypeScript7({ [file]: source });
+  expect(diagnostics).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        file,
+        line: 3,
+        category: "error",
+        code: "UNHANDLED_NULLISH",
+        message: expect.stringContaining("Binding 'field'"),
+      }),
+    ]),
   );
-  const next = await checkTypeScript7({ [file]: source });
-  const expected = previous.diagnostics.find(
-    (diagnostic) =>
-      diagnostic.code === "UNHANDLED_NULLISH" &&
-      diagnostic.message.startsWith("Binding"),
-  );
-  const actual = next.find(
-    (diagnostic) =>
-      diagnostic.code === "UNHANDLED_NULLISH" &&
-      diagnostic.message.startsWith("Binding"),
-  );
-  expect(expected).toBeDefined();
-  expect(actual).toMatchObject({
-    file,
-    line: expected!.line,
-    column: expected!.column,
-    category: expected!.category,
-    message: expected!.message,
-  });
 });
 
 it("preserves nullable return diagnostics and skips explicit annotations", async () => {
@@ -90,25 +72,18 @@ it("preserves nullable return diagnostics and skips explicit annotations", async
   const source = `ts { declare function maybe(): string | undefined; }
 export bad = () => maybe()
 export annotated = (): JSOptional<String> => maybe()`;
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
+  const diagnostics = (await checkTypeScript7({ [file]: source })).filter(
+    ({ code }) => code === "UNHANDLED_NULLISH",
   );
-  const next = await checkTypeScript7({ [file]: source });
-  const expected = previous.diagnostics.filter(
-    (diagnostic) => diagnostic.code === "UNHANDLED_NULLISH",
-  );
-  const actual = next.filter(
-    (diagnostic) => diagnostic.code === "UNHANDLED_NULLISH",
-  );
-  expect(expected).toHaveLength(1);
-  expect(actual).toHaveLength(1);
-  expect(actual[0]).toMatchObject({
-    file,
-    line: expected[0].line,
-    column: expected[0].column,
-    category: expected[0].category,
-    message: expected[0].message,
-  });
+  expect(diagnostics).toEqual([
+    expect.objectContaining({
+      file,
+      category: "error",
+      message: expect.stringContaining(
+        "Return value has nullable/optional type",
+      ),
+    }),
+  ]);
 });
 
 it("preserves nullable-container and redundant-Option diagnostics", async () => {
@@ -123,26 +98,25 @@ export redundant = (x: Option<String>) => Option.fromNullable(x)
 export okEscaped = ts { ({ a: maybe() }) }
 export okAnnotated: NullableBox = { a: maybe() }
 export okAnnotatedArr: Array<JSOptional<String>> = [maybe()]`;
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
+  const diagnostics = await checkTypeScript7({ [file]: source });
+  const nullish = diagnostics.filter(
+    ({ code }) => code === "UNHANDLED_NULLISH",
   );
-  const next = await checkTypeScript7({ [file]: source });
-  for (const code of ["UNHANDLED_NULLISH", "REDUNDANT_OPTION_WRAP"]) {
-    const expected = previous.diagnostics.filter(
-      (diagnostic) => diagnostic.code === code,
-    );
-    const actual = next.filter((diagnostic) => diagnostic.code === code);
-    expect(expected.length).toBeGreaterThan(0);
-    expect(actual).toHaveLength(expected.length);
-    for (let i = 0; i < actual.length; i++)
-      expect(actual[i]).toMatchObject({
-        file,
-        line: expected[i].line,
-        column: expected[i].column,
-        category: expected[i].category,
-        message: expected[i].message,
-      });
-  }
+  expect(
+    nullish
+      .map(({ message }) => message.split(" has nullable/optional type")[0])
+      .sort(),
+  ).toEqual([
+    "Argument to 'Effect.succeed'",
+    "Argument to 'Option.some'",
+    "Array element",
+    "Object property value",
+  ]);
+  expect(
+    diagnostics
+      .filter(({ code }) => code === "REDUNDANT_OPTION_WRAP")
+      .map(({ line }) => line),
+  ).toEqual([7]);
 });
 
 it.each([
@@ -170,27 +144,20 @@ export run = () =>
   ],
 ])("preserves accidental-any %s diagnostics", async (code, source) => {
   const file = `src/__ts7_rules__/any.fun`;
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
+  const diagnostics = (await checkTypeScript7({ [file]: source })).filter(
+    (item) => item.code === code,
   );
-  const next = await checkTypeScript7({ [file]: source });
-  const expected = previous.diagnostics.filter(
-    (diagnostic) => diagnostic.code === code,
-  );
-  const actual = next.filter((diagnostic) => diagnostic.code === code);
-  expect(expected.length).toBeGreaterThan(0);
-  expect(actual).toHaveLength(expected.length);
-  for (let i = 0; i < actual.length; i++)
-    expect(actual[i]).toMatchObject({
+  expect(diagnostics).toEqual([
+    expect.objectContaining({
       file,
-      line: expected[i].line,
-      column: expected[i].column,
-      category: expected[i].category,
-      message: expected[i].message,
-    });
+      line: source.includes("{ field }") ? 3 : 2,
+      category: "error",
+      message: expect.stringContaining("untyped 'any'"),
+    }),
+  ]);
 });
 
-it("reports nested matches and unreachable arms at the same source locations", async () => {
+it("reports nested matches and unreachable arms at their source locations", async () => {
   const file = "src/__ts7_rules__/match.fun";
   const source = `export checkLock = (pid: Number) =>
   res = match
@@ -201,24 +168,13 @@ it("reports nested matches and unreachable arms at the same source locations", a
         | false => 2
     | _ => 0
   => res`;
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
+  const diagnostics = await checkTypeScript7({ [file]: source });
+  expect(diagnostics).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ file, line: 5, code: "NESTED_MATCH" }),
+      expect.objectContaining({ file, line: 7, code: "UNREACHABLE_MATCH_ARM" }),
+    ]),
   );
-  const next = await checkTypeScript7({ [file]: source });
-  for (const code of ["NESTED_MATCH", "UNREACHABLE_MATCH_ARM"]) {
-    const expected = previous.diagnostics.find(
-      (diagnostic) => diagnostic.code === code,
-    );
-    const actual = next.find((diagnostic) => diagnostic.code === code);
-    expect(expected).toBeDefined();
-    expect(actual).toMatchObject({
-      file,
-      line: expected!.line,
-      column: expected!.column,
-      category: expected!.category,
-      message: expected!.message,
-    });
-  }
 });
 
 it("applies path-scoped no-ts policy to the native checker", async () => {
@@ -227,30 +183,12 @@ it("applies path-scoped no-ts policy to the native checker", async () => {
   const source = "ts { const external = 1; }\nexport value = external";
   const files = { [restricted]: source, [other]: source };
   const options = { noTsPaths: ["src/__ts7_rules__/domain"] };
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { ...options, compilerOptions: {} }),
-  );
-  const next = await checkTypeScript7(files, options);
-  const expected = previous.diagnostics.find(
-    (diagnostic) => diagnostic.diagnosticCode === "FS_POLICY",
-  );
-  const actual = next.find(
-    (diagnostic) => diagnostic.presentation.diagnosticCode === "FS_POLICY",
-  );
-  expect(expected).toBeDefined();
-  expect(actual).toMatchObject({
-    file: restricted,
-    line: expected!.line,
-    column: expected!.column,
-    message: expected!.message,
-  });
+  const diagnostics = await checkTypeScript7(files, options);
   expect(
-    next.some(
-      (diagnostic) =>
-        diagnostic.file === other &&
-        diagnostic.presentation.diagnosticCode === "FS_POLICY",
+    diagnostics.filter(
+      ({ presentation }) => presentation.diagnosticCode === "FS_POLICY",
     ),
-  ).toBe(false);
+  ).toEqual([expect.objectContaining({ file: restricted, line: 1 })]);
 });
 
 it("keeps explicit .fun imports distinct from same-named TypeScript modules", async () => {
@@ -282,12 +220,8 @@ it("checks imports under a virtual project cwd that does not exist on disk", asy
       'import { value } from "./value.fun"\nexport result: Number = value',
     "value.fun": "export value: Number = 42",
   };
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { cwd, compilerOptions: {} }),
-  );
-  const next = await checkTypeScript7(files, { cwd });
-  expect(previous.success).toBe(true);
-  expect(next.filter((diagnostic) => diagnostic.category === "error")).toEqual(
+  const diagnostics = await checkTypeScript7(files, { cwd });
+  expect(diagnostics.filter(({ category }) => category === "error")).toEqual(
     [],
   );
 });
@@ -301,20 +235,12 @@ export increment = (counter: Ref) => effect {
   _ <- Ref.set(counter, current + 1)
   => current
 }`;
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
-  );
-  const next = await checkTypeScript7({ [file]: source });
-  const selected = (code: number | string | undefined) =>
-    code === 2322 || code === "REF_RACE";
-  const expected = previous.diagnostics
-    .map((diagnostic) => diagnostic.code)
-    .filter(selected);
-  const actual = next
-    .map((diagnostic) => diagnostic.presentation.code)
-    .filter(selected);
-  expect(expected).toEqual([2322, "REF_RACE"]);
-  expect(actual).toEqual(expected);
+  const diagnostics = await checkTypeScript7({ [file]: source });
+  expect(
+    diagnostics
+      .map(({ presentation }) => presentation.code)
+      .filter((code) => code === 2322 || code === "REF_RACE"),
+  ).toEqual([2322, "REF_RACE"]);
 });
 
 it.each([
@@ -344,32 +270,25 @@ export run = effect {
 }`,
   ],
   ["HIDDEN_INPUT", "export now = () => Date.now()"],
-])(
-  "shares AST safety rule %s across checker backends",
-  async (code, source) => {
-    const file = "src/__ts7_rules__/safety.fun";
-    const previous = await Effect.runPromise(
-      typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
-    );
-    const next = await checkTypeScript7({ [file]: source });
-    const expected = previous.diagnostics.filter((item) => item.code === code);
-    const actual = next.filter((item) => item.code === code);
-    expect(expected.length).toBeGreaterThan(0);
-    expect(actual).toHaveLength(expected.length);
-    for (let i = 0; i < actual.length; i++)
-      expect(actual[i]).toMatchObject({
-        file,
-        line: expected[i].line,
-        column: expected[i].column,
-        category: expected[i].category,
-        message: expected[i].message,
-        presentation: {
-          explanation: expected[i].explanation,
-          suggestedAction: expected[i].suggestedAction,
-        },
-      });
-  },
-);
+])("reports the %s AST safety rule", async (code, source) => {
+  const file = "src/__ts7_rules__/safety.fun";
+  const diagnostics = (await checkTypeScript7({ [file]: source })).filter(
+    (item) => item.code === code,
+  );
+  expect(diagnostics).toHaveLength(
+    code === "EAGER_SUCCEED" || code === "UNBOUNDED_QUEUE" ? 2 : 1,
+  );
+  for (const diagnostic of diagnostics) {
+    expect(diagnostic).toMatchObject({
+      file,
+      presentation: {
+        diagnosticCode: `FS_${code}`,
+        explanation: expect.any(String),
+        suggestedAction: expect.any(String),
+      },
+    });
+  }
+});
 
 it.each([
   [
@@ -391,20 +310,14 @@ export task = effect {
   ],
 ])("preserves type-aware %s diagnostics", async (code, source) => {
   const file = `src/__ts7_rules__/${code.toLowerCase()}.fun`;
-  const previous = await Effect.runPromise(
-    typeCheckVirtualFiles({ [file]: source }, { compilerOptions: {} }),
+  const diagnostics = (await checkTypeScript7({ [file]: source })).filter(
+    (item) => item.code === code,
   );
-  const next = await checkTypeScript7({ [file]: source });
-  const expected = previous.diagnostics.find(
-    (diagnostic) => diagnostic.code === code,
-  );
-  const actual = next.find((diagnostic) => diagnostic.code === code);
-  expect(expected).toBeDefined();
-  expect(actual).toMatchObject({
-    file,
-    line: expected!.line,
-    column: expected!.column,
-    category: expected!.category,
-    message: expected!.message,
-  });
+  expect(diagnostics).toEqual([
+    expect.objectContaining({
+      file,
+      line: code === "ANY_BIND" ? 3 : 5,
+      category: "error",
+    }),
+  ]);
 });

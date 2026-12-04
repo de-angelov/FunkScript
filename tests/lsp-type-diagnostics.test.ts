@@ -107,7 +107,7 @@ export bad = connect(() => "bad")`;
     }
   }, 45000);
 
-  it("reuses incremental program and source cache across edits", async () => {
+  it("reuses unaffected compilation output across edits", async () => {
     const cache = createTypeCheckCache();
     const files = {
       "modA.fun": "export num = 42\nexport getNum = () => num",
@@ -121,11 +121,10 @@ export bad = connect(() => "bad")`;
     );
 
     expect(firstResult.success, firstResult.formattedOutput).toBe(true);
-    expect(cache.oldProgram).toBeDefined();
-    const sourceA = path.resolve("modA.fun.ts");
-    const sourceB = path.resolve("modB.fun.ts");
-    const cachedA = cache.sourceFiles.get(sourceA)?.sourceFile;
-    const cachedB = cache.sourceFiles.get(sourceB)?.sourceFile;
+    const sourceA = path.resolve("modA.fun");
+    const sourceB = path.resolve("modB.fun");
+    const cachedA = cache.compiledFiles.get(sourceA);
+    const cachedB = cache.compiledFiles.get(sourceB);
     expect(cachedA).toBeDefined();
     expect(cachedB).toBeDefined();
 
@@ -140,9 +139,9 @@ export bad = connect(() => "bad")`;
     );
 
     expect(secondResult.success, secondResult.formattedOutput).toBe(true);
-    expect(cache.oldProgram?.getSourceFile(sourceA)).toBe(cachedA);
-    expect(cache.oldProgram?.getSourceFile(sourceB)).not.toBe(cachedB);
-    expect(cache.oldProgram?.getSourceFile(sourceB)?.text).toContain(
+    expect(cache.compiledFiles.get(sourceA)).toBe(cachedA);
+    expect(cache.compiledFiles.get(sourceB)).not.toBe(cachedB);
+    expect(cache.compiledFiles.get(sourceB)?.compiled.typescript).toContain(
       "getNum() + 1",
     );
   });

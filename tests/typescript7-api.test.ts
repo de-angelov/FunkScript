@@ -12,26 +12,14 @@ import { mapGeneratedDiagnosticLocation } from "../src/compiler/diagnostics.js";
 import { resolveVirtualFunModule } from "../src/compiler/modules/resolution.js";
 import { TypeScript7Context } from "../src/compiler/typescript7-context.js";
 import { checkTypeScript7 } from "../src/compiler/typescript7-check.js";
-import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 
 it("preserves TypeScript 7 diagnostic chains and maps missing matches", async () => {
   const file = "tests/fixtures/diagnostic-catalog/missing-match-arm.fun";
   const fixed = "tests/fixtures/diagnostic-catalog/missing-match-arm.fixed.fun";
   const files = { [file]: await readFile(file, "utf8") };
   const native = await checkTypeScript7(files);
-  const existing = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { compilerOptions: {} }),
-  );
-  const prior = existing.diagnostics.find(
-    (diagnostic) => diagnostic.code === "NON_EXHAUSTIVE_MATCH",
-  );
   const next = native.find((diagnostic) => diagnostic.code === 2349);
-  expect(prior).toBeDefined();
-  expect(next).toMatchObject({
-    file,
-    line: prior!.line,
-    column: prior!.column,
-  });
+  expect(next).toMatchObject({ file, line: 7, column: 3 });
   expect(next!.message).toContain("NonExhaustiveError");
   expect(next!.message).toContain("Overnight");
   expect(
@@ -39,25 +27,14 @@ it("preserves TypeScript 7 diagnostic chains and maps missing matches", async ()
   ).toEqual([]);
 });
 
-it("matches the existing checker's location for a missing record field", async () => {
+it("maps the location of a missing record field", async () => {
   const file = "tests/fixtures/diagnostic-catalog/missing-record-field.fun";
   const fixedFile =
     "tests/fixtures/diagnostic-catalog/missing-record-field.fixed.fun";
   const files = { [file]: await readFile(file, "utf8") };
   const native = await checkTypeScript7(files);
-  const existing = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { compilerOptions: {} }),
-  );
-  const prior = existing.diagnostics.find(
-    (diagnostic) => diagnostic.code === 2741,
-  );
   const next = native.find((diagnostic) => diagnostic.code === 2741);
-  expect(prior).toBeDefined();
-  expect(next).toMatchObject({
-    file,
-    line: prior!.line,
-    column: prior!.column,
-  });
+  expect(next).toMatchObject({ file, line: 2, column: 8 });
   expect(
     await checkTypeScript7({ [fixedFile]: await readFile(fixedFile, "utf8") }),
   ).toEqual([]);
@@ -70,16 +47,12 @@ it("maps native TypeScript diagnostics from a real multi-file FunkScript project
       'import { value } from "./values.fun"\nexport result: String = value',
   };
   const native = await checkTypeScript7(files);
-  const existing = await Effect.runPromise(
-    typeCheckVirtualFiles(files, { compilerOptions: {} }),
-  );
   expect(native).toHaveLength(1);
-  expect(existing.diagnostics).toHaveLength(1);
   expect(native[0]).toMatchObject({
     file: "src/__ts7_parity__/main.fun",
-    line: existing.diagnostics[0].line,
-    column: existing.diagnostics[0].column,
-    code: existing.diagnostics[0].code,
+    line: 2,
+    column: 8,
+    code: 2322,
   });
   const fixed = {
     ...files,
