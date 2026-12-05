@@ -517,6 +517,18 @@ function inferMissingServicesFromSource(
   line: number,
   message: string,
 ): { matched: boolean; services: string[] } {
+  const friendly = /^Missing services? (.+) in Effect environment\.$/.exec(
+    message,
+  );
+  if (friendly) {
+    return {
+      matched: true,
+      services: friendly[1]
+        .split(",")
+        .map((service) => service.trim())
+        .filter(Boolean),
+    };
+  }
   const mismatch =
     /^Effect error channel mismatch: expected (.+), got (.+)\.$/.exec(message);
   if (!mismatch || mismatch[1].trim() !== mismatch[2].trim()) {
@@ -639,6 +651,70 @@ function hasBalancedDelimiters(text: string): boolean {
   return paren === 0 && brace === 0 && bracket === 0 && quote === null;
 }
 
+/**
+ * Find the end of a multi-line expression that starts with a balanced
+ * delimiter. Used to append a provide pipeline after `effect { ... }` blocks.
+ */
+function findBalancedExpressionEnd(
+  lines: string[],
+  startLine: number,
+  startColumn: number,
+): { line: number; column: number } | null {
+  let depth = 0;
+  let seen = false;
+  let quote: string | null = null;
+  let escaped = false;
+  let blockComment = false;
+
+  for (let li = startLine - 1; li < lines.length; li++) {
+    const text = lines[li];
+    let lineComment = false;
+    const from = li === startLine - 1 ? Math.max(0, startColumn - 1) : 0;
+    for (let i = from; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (lineComment) break;
+      if (blockComment) {
+        if (ch === "*" && next === "/") {
+          blockComment = false;
+          i++;
+        }
+        continue;
+      }
+      if (quote) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "/" && next === "/") {
+        lineComment = true;
+        break;
+      }
+      if (ch === "/" && next === "*") {
+        blockComment = true;
+        i++;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        quote = ch;
+        seen = true;
+        continue;
+      }
+      if (ch === "{" || ch === "(" || ch === "[") {
+        depth++;
+        seen = true;
+        continue;
+      }
+      if (ch === "}" || ch === ")" || ch === "]") {
+        if (depth > 0) depth--;
+        if (seen && depth === 0) return { line: li + 1, column: i + 2 };
+      }
+    }
+  }
+  return null;
+}
+
 function buildProvideServiceEdits(
   diagnostic: DiagnosticInput,
   lines: string[] | undefined,
@@ -684,6 +760,26 @@ function buildProvideServiceEdits(
               description: `Provide required service(s) with '${provideChain}'`,
             },
           ];
+        }
+        if (lines && rhsTrimmed.startsWith("effect {")) {
+          const end = findBalancedExpressionEnd(
+            lines,
+            diagnostic.line,
+            rhsStartIdx + 1,
+          );
+          if (end) {
+            return [
+              {
+                file: diagnostic.file,
+                startLine: end.line,
+                startColumn: end.column,
+                endLine: end.line,
+                endColumn: end.column,
+                replacement: ` ${provideChain}`,
+                description: `Provide required service(s) with '${provideChain}'`,
+              },
+            ];
+          }
         }
       }
       return [];

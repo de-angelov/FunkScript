@@ -163,12 +163,13 @@ function formatTypeNode(typeNode: TypeNode): string {
       return `${tp}(${params}) => ${formatTypeNode(typeNode.returnType)}`;
     }
     case "EffectTypeNode": {
-      const parts = [formatTypeNode(typeNode.success)];
-      if (typeNode.error) parts.push(formatTypeNode(typeNode.error));
-      if (typeNode.requirements) {
-        if (!typeNode.error) parts.push("never");
-        parts.push(formatTypeNode(typeNode.requirements));
-      }
+      // Always show all three channels so shorthand and inferred Effect types
+      // read the same way.
+      const parts = [
+        formatTypeNode(typeNode.success),
+        typeNode.error ? formatTypeNode(typeNode.error) : "Never",
+        typeNode.requirements ? formatTypeNode(typeNode.requirements) : "Never",
+      ];
       return `Effect<${parts.join(", ")}>`;
     }
     case "RecordTypeNode": {
@@ -200,6 +201,52 @@ function formatTypeNode(typeNode: TypeNode): string {
     case "TsEscapeTypeNode":
       return `ts { ${typeNode.code.trim()} }`;
   }
+}
+
+/** Normalize a native TypeScript type into FunkScript spelling for the FunScript view. */
+function formatTsTypeForFun(type: string): string {
+  const quoted: string[] = [];
+  let result = type.replace(
+    /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g,
+    (match) => {
+      quoted.push(match);
+      // Private-use delimiter so quoted literals survive identifier rewrites.
+      return `\uE000${quoted.length - 1}\uE000`;
+    },
+  );
+  result = result
+    .replace(/\bEffect\.Effect\s*</g, "Effect<")
+    .replace(/\bReadonlyArray\s*</g, "Array<")
+    .replace(/\b([A-Za-z_$][\w$.]*(?:<[^<>]*>)?)\[\]/g, "Array<$1>");
+  const primitives: Record<string, string> = {
+    string: "String",
+    number: "Number",
+    boolean: "Boolean",
+    bigint: "BigInt",
+    symbol: "Symbol",
+    never: "Never",
+    unknown: "Unknown",
+    void: "Void",
+    any: "Unknown",
+  };
+  result = result.replace(
+    /\b(string|number|boolean|bigint|symbol|never|unknown|void|any)\b/g,
+    (word) => primitives[word] ?? word,
+  );
+  result = result.replace(
+    /\uE000(\d+)\uE000/g,
+    (_match, index: string) => quoted[Number(index)] ?? "",
+  );
+  return result.replace(/\s+/g, " ").trim();
+}
+
+function isCoarseInferredType(type: string): boolean {
+  return (
+    type === "unknown" ||
+    type === "Array<unknown>" ||
+    type === "Effect<...>" ||
+    type === "{ ... }"
+  );
 }
 
 function inferQuickExprType(expr: Expression): string {
@@ -240,6 +287,7 @@ function formatFunctionSignature(
   name: string,
   fn: FunctionExpression,
   explicitType?: TypeNode,
+  fallback?: { parameterTypes: string[]; returnType: string },
 ): string {
   if (explicitType) {
     return `${name}: ${formatTypeNode(explicitType)}`;
@@ -249,17 +297,21 @@ function formatFunctionSignature(
       ? `<${fn.typeParams.map((p) => p.name.name).join(", ")}>`
       : "";
   const params = fn.params
-    .map((p) =>
-      p.typeAnnotation
-        ? `${formatBindingTarget(p.name)}: ${formatTypeNode(p.typeAnnotation)}`
-        : formatBindingTarget(p.name),
-    )
+    .map((p, index) => {
+      const target = formatBindingTarget(p.name);
+      if (p.typeAnnotation)
+        return `${target}: ${formatTypeNode(p.typeAnnotation)}`;
+      const inferred = fallback?.parameterTypes[index];
+      return inferred ? `${target}: ${formatTsTypeForFun(inferred)}` : target;
+    })
     .join(", ");
   const ret = fn.returnType
     ? formatTypeNode(fn.returnType)
-    : fn.body.kind === "BlockStatement"
-      ? "unknown"
-      : inferQuickExprType(fn.body);
+    : fallback?.returnType
+      ? formatTsTypeForFun(fallback.returnType)
+      : fn.body.kind === "BlockStatement"
+        ? "unknown"
+        : inferQuickExprType(fn.body);
   return `${name} = ${tp}(${params}) => ${ret}`;
 }
 
@@ -289,6 +341,7 @@ function formatMarkdownHover(
   name: string,
   docComment: string | null,
   originInfo?: string,
+  tsType?: string,
 ): string {
   const parts = [`\`\`\`funscript\n${signature}\n\`\`\``, "***"];
   const header = originInfo
@@ -297,6 +350,9 @@ function formatMarkdownHover(
   parts.push(header);
   if (docComment) {
     parts.push(docComment);
+  }
+  if (tsType) {
+    parts.push(`**TypeScript:** \`${tsType.replace(/\s+/g, " ").trim()}\``);
   }
   return parts.join("\n\n");
 }
@@ -574,6 +630,21 @@ function schemaHoverSummary(
   return `**Data schema** \`${decl.id.name}\`\n\nThis declaration provides a runtime schema and a decoded data type.`;
 }
 
+function formatSchemaHover(
+  signature: string,
+  decl: SchemaDeclaration,
+  program: Program | undefined,
+  docComment: string | null,
+  originInfo?: string,
+): string {
+  const summary = schemaHoverSummary(decl, program);
+  const parts = [`\`\`\`funscript\n${signature}\n\`\`\``, "***"];
+  if (summary) parts.push(summary);
+  if (originInfo) parts.push(originInfo);
+  if (docComment) parts.push(docComment);
+  return parts.join("\n\n");
+}
+
 function formatErrorSignature(
   decl: ErrorDeclaration,
   isExported: boolean,
@@ -646,12 +717,11 @@ function formatTopLevelDeclarationHover(
       const signature = source
         .slice(outer.span.start.offset, outer.span.end.offset)
         .trim();
-      const summary = schemaHoverSummary(decl, program);
-      return formatMarkdownHover(
+      return formatSchemaHover(
         signature,
-        "schema",
-        decl.id.name,
-        [summary, docComment].filter(Boolean).join("\n\n") || null,
+        decl,
+        program,
+        docComment,
         originInfo,
       );
     }
@@ -763,10 +833,16 @@ function findHoverInAst(
   const recordEntry = findRecordEntryAtPosition(program, posLine, posCol);
   if (recordEntry) {
     const name = recordEntry.key.name;
+    const inferred = inferQuickExprType(recordEntry.value);
+    if (
+      recordEntry.value.kind !== "FunctionExpression" &&
+      isCoarseInferredType(inferred)
+    )
+      return null;
     const signature =
       recordEntry.value.kind === "FunctionExpression"
         ? formatFunctionSignature(name, recordEntry.value)
-        : `${name}: ${inferQuickExprType(recordEntry.value)}`;
+        : `${name}: ${inferred}`;
     return {
       contents: {
         kind: MarkupKind.Markdown,
@@ -789,6 +865,7 @@ function findHoverInAst(
     posCol,
   );
   if (serviceParameter) {
+    if (!serviceParameter.typeAnnotation) return null;
     return {
       contents: {
         kind: MarkupKind.Markdown,
@@ -893,6 +970,9 @@ function findHoverInAst(
   }
 
   if (declNode.kind === "Parameter") {
+    // Let the native checker infer unannotated parameters instead of showing
+    // only the parameter name.
+    if (!declNode.typeAnnotation) return null;
     return {
       contents: {
         kind: MarkupKind.Markdown,
@@ -1663,10 +1743,16 @@ function findMemberHover(
           item.kind === "FieldEntry" && item.key.name === memberToken.value,
       );
       if (entry) {
+        const inferred = inferQuickExprType(entry.value);
+        if (
+          entry.value.kind !== "FunctionExpression" &&
+          isCoarseInferredType(inferred)
+        )
+          return null;
         const signature =
           entry.value.kind === "FunctionExpression"
             ? formatFunctionSignature(fullName, entry.value)
-            : `${fullName}: ${inferQuickExprType(entry.value)}`;
+            : `${fullName}: ${inferred}`;
         return {
           contents: {
             kind: MarkupKind.Markdown,
@@ -1945,6 +2031,44 @@ function symbolHover(
   }
 }
 
+function findTopLevelBindingAtToken(
+  source: string,
+  result: CompileResult,
+  token: Token,
+): { decl: BindingDeclaration; outer: TopLevelDeclaration } | null {
+  const direct = result.ast.body.flatMap((entry) => {
+    const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
+    return decl.kind === "BindingDeclaration" &&
+      decl.id.span.start.offset === token.span.start.offset
+      ? [{ decl, outer: entry }]
+      : [];
+  });
+  if (direct.length === 1) return direct[0];
+
+  const location = findDefinition(
+    source,
+    "file:///hover.fun",
+    {
+      line: token.span.start.line - 1,
+      character: token.span.start.column - 1,
+    },
+    true,
+  );
+  const target = Array.isArray(location)
+    ? location[0]?.targetSelectionRange.start
+    : undefined;
+  if (!target) return null;
+  const resolved = result.ast.body.flatMap((entry) => {
+    const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
+    return decl.kind === "BindingDeclaration" &&
+      decl.id.span.start.line - 1 === target.line &&
+      decl.id.span.start.column - 1 === target.character
+      ? [{ decl, outer: entry }]
+      : [];
+  });
+  return resolved.length === 1 ? resolved[0] : null;
+}
+
 function symbolHoverFromResult(
   source: string,
   token: Token,
@@ -1972,7 +2096,12 @@ function symbolHoverFromResult(
       return {
         contents: {
           kind: MarkupKind.Markdown,
-          value: `\`\`\`funscript\nschema ${signature}\n\`\`\``,
+          value: formatSchemaHover(
+            `schema ${signature}`,
+            decl,
+            result.ast,
+            null,
+          ),
         },
         range: spanToRange(token.span),
       };
@@ -1988,20 +2117,25 @@ function symbolHoverFromResult(
     });
     if (schema.length === 1) {
       const decl = schema[0];
-      const { hasValue, hasType } = schemaDeclarationShapeTypeScript7(
+      const { hasType } = schemaDeclarationShapeTypeScript7(
         result.typescript,
         decl.id.name,
       );
       if (hasType) {
-        const params = decl.typeParams?.map((param) => param.name.name) ?? [];
-        const name = `${decl.id.name}${params.length ? `<${params.join(", ")}>` : ""}`;
-        const detail = hasValue
-          ? params.length
-            ? `**Generic data schema** \`${name}\`\n\nCall \`${decl.id.name}(${params.map((param) => `schemaFor${param}`).join(", ")})\` with runtime schemas to create a decoder. The type describes decoded data.`
-            : `**Data schema** \`${name}\`\n\nThis declaration provides a runtime schema and a decoded data type.`
-          : `**Compile-time contract** \`${name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
+        const signature = source.slice(
+          decl.id.span.start.offset,
+          decl.body.span.end.offset,
+        );
         return {
-          contents: { kind: MarkupKind.Markdown, value: detail },
+          contents: {
+            kind: MarkupKind.Markdown,
+            value: formatSchemaHover(
+              `schema ${signature}`,
+              decl,
+              result.ast,
+              null,
+            ),
+          },
           range: spanToRange(token.span),
         };
       }
@@ -2058,6 +2192,53 @@ function symbolHoverFromResult(
     }
     // A failed native module/type lookup is not a user-visible `any` type.
     if (native.unresolved) return null;
+    const binding = findTopLevelBindingAtToken(source, result, token);
+    if (binding) {
+      const prefix = `${
+        binding.outer.kind === "ExportDeclaration" ? "export " : ""
+      }${binding.decl.isMut ? "mut " : ""}`;
+      const name = formatBindingTarget(binding.decl.id);
+      const docComment = extractLeadingDocComment(
+        source,
+        binding.outer.span.start.line,
+      );
+      if (binding.decl.init.kind === "FunctionExpression") {
+        const signature = formatFunctionSignature(
+          name,
+          binding.decl.init,
+          binding.decl.typeAnnotation,
+          native.signature,
+        );
+        return {
+          contents: {
+            kind: MarkupKind.Markdown,
+            value: formatMarkdownHover(
+              `${prefix}${signature}`,
+              "function",
+              name,
+              docComment,
+              undefined,
+              native.type,
+            ),
+          },
+          range: spanToRange(token.span),
+        };
+      }
+      return {
+        contents: {
+          kind: MarkupKind.Markdown,
+          value: formatMarkdownHover(
+            `${prefix}${name}: ${formatTsTypeForFun(native.type)}`,
+            "binding",
+            name,
+            docComment,
+            undefined,
+            native.type,
+          ),
+        },
+        range: spanToRange(token.span),
+      };
+    }
     const type = native.type;
     let docs = native.docs;
     // FunkScript comments are not emitted into TypeScript; recover a doc block

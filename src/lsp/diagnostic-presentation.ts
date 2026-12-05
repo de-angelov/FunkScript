@@ -33,7 +33,9 @@ export function toLspDiagnostic(
           ? DiagnosticSeverity.Warning
           : DiagnosticSeverity.Information,
     source: "funscript",
-    code: item.code,
+    // Match CLI JSON: prefer the stable FunScript diagnostic code over the
+    // intermediate enrichment code (e.g. FS_UNHANDLED_ERROR vs UNHANDLED_ERROR).
+    code: details.code ?? item.code,
     message: details.message,
     data: {
       primaryMessage: details.message,

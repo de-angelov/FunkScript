@@ -2,6 +2,7 @@ import * as path from "node:path";
 import * as ts from "typescript71/ast";
 import {
   API,
+  SignatureKind,
   SymbolFlags,
   TypeFlags,
   TypeFormatFlags,
@@ -95,6 +96,7 @@ export function hoverSymbolTypeScript7(
   unresolved: boolean;
   docs: string;
   tags: string;
+  signature?: { parameterTypes: string[]; returnType: string };
 } | null {
   const file = path.resolve(filename);
   const files = editorProbeFiles(file, text);
@@ -170,6 +172,28 @@ export function hoverSymbolTypeScript7(
           symbol.flags & SymbolFlags.Alias
             ? checker.getAliasedSymbol(symbol)
             : symbol;
+        const callSignature = checker.getSignaturesOfType(
+          resolved,
+          SignatureKind.Call,
+        )[0];
+        const signature = callSignature
+          ? {
+              parameterTypes: callSignature
+                .getParameters()
+                .map((parameter) =>
+                  checker.typeToString(
+                    checker.getTypeOfSymbolAtLocation(parameter, node),
+                    node,
+                    TypeFormatFlags.NoTruncation,
+                  ),
+                ),
+              returnType: checker.typeToString(
+                checker.getReturnTypeOfSignature(callSignature),
+                node,
+                TypeFormatFlags.NoTruncation,
+              ),
+            }
+          : undefined;
         return {
           type,
           needsSchemaFallback:
@@ -182,6 +206,7 @@ export function hoverSymbolTypeScript7(
             .getJsDocTags(checker)
             .map((tag) => `@${tag.name}${tag.text ? ` ${tag.text}` : ""}`)
             .join("\n"),
+          ...(signature ? { signature } : {}),
         };
       },
     ) ?? null

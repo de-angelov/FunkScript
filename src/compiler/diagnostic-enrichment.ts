@@ -1,5 +1,8 @@
 import { extractNonExhaustiveArms } from "./diagnostics-json.js";
-import { effectTypesInDiagnostic } from "./effect-diagnostic.js";
+import {
+  effectTypesInDiagnostic,
+  missingServicesFromEffectChannels,
+} from "./effect-diagnostic.js";
 
 /** Recognize missing generated decoders only when TypeScript reports an unresolved identifier. */
 export function recordContractDecoderDiagnostic(
@@ -104,24 +107,40 @@ export function enrichTypeScriptDiagnostic(
     effects.length >= 2
   ) {
     const [actual, expected] = effects;
+    const sameChannel = (left: string, right: string) =>
+      left.replace(/\s+/g, " ").trim() === right.replace(/\s+/g, " ").trim();
+    const errorNames = getErrorNames();
+    const display = (type: string) =>
+      type.replace(/\b([A-Za-z_][\w]*)\$Class\b/g, (generated, name: string) =>
+        errorNames.has(name) ? name : generated,
+      );
+    const successCompatible =
+      actual[0] === "never" || sameChannel(actual[0], expected[0]);
     if (
-      actual[2] === expected[2] &&
-      actual[1] !== expected[1] &&
-      (actual[0] === "never" || actual[0] === expected[0])
+      successCompatible &&
+      sameChannel(actual[2], expected[2]) &&
+      !sameChannel(actual[1], expected[1])
     ) {
-      const errorNames = getErrorNames();
-      const display = (type: string) =>
-        type.replace(
-          /\b([A-Za-z_][\w]*)\$Class\b/g,
-          (generated, name: string) =>
-            errorNames.has(name) ? name : generated,
-        );
       code = "UNHANDLED_ERROR";
       explanation =
         "An Effect's typed error channel does not match the expected failure type.";
       suggestedAction =
         "Handle the failing error with Effect.catchTag/Effect.catch, or update the declared error type.";
       message = `Effect error channel mismatch: expected ${display(expected[1])}, got ${display(actual[1])}.`;
+    } else if (
+      successCompatible &&
+      sameChannel(actual[1], expected[1]) &&
+      !sameChannel(actual[2], expected[2])
+    ) {
+      const missing = missingServicesFromEffectChannels(actual[2], expected[2]);
+      if (missing.length > 0) {
+        code = "MISSING_SERVICE";
+        explanation =
+          "The Effect requires services that the expected type does not provide.";
+        suggestedAction =
+          "Provide the missing service(s) with Effect.provide(<Service>Live), or update the declared requirements.";
+        message = `Missing service${missing.length === 1 ? "" : "s"} ${missing.join(", ")} in Effect environment.`;
+      }
     }
   }
   if (typeScriptCode === 2349 && message.includes("NonExhaustiveError")) {

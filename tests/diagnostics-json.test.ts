@@ -330,6 +330,38 @@ export res = Effect.runPromise(prog)
     );
   });
 
+  it("reports a friendly missing-service message and repairs multi-line effect blocks", async () => {
+    const file = "multi-line-missing.fun";
+    const source = `
+import { Effect } from "effect"
+
+service Clock2
+  now: () => Effect<Number>
+
+export use: Effect<Number> = effect {
+  n <- Clock2.now()
+  => n
+}
+`.trim();
+
+    const files = { [file]: source };
+    const result = await Effect.runPromise(typeCheckVirtualFiles(files));
+    const report = enrichCheckResult(result, files);
+
+    const diag = report.diagnostics.find(
+      (d) => d.funCode === "FUN_MISSING_SERVICE",
+    );
+    expect(diag).toBeDefined();
+    expect(diag!.message).toContain(
+      "Missing service Clock2 in Effect environment.",
+    );
+    expect(diag!.repairHints[0].description).toContain("Clock2Live");
+    expect(diag!.repairHints[0].edits).toHaveLength(1);
+
+    const repaired = applySuggestedEdit(source, diag!.repairHints[0].edits[0]);
+    expect(repaired).toContain("} |> Effect.provide(Clock2Live)");
+  });
+
   it("classifies Effect value mismatch (R=never) as FUN_TYPE_ERROR rather than FUN_MISSING_SERVICE", async () => {
     const files = {
       "effect-val-err.fun": `

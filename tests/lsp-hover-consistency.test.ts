@@ -13,9 +13,7 @@ function hoverAt(source: string, word: string, occurrence = 0): string {
     const line = before.split("\n").length - 1;
     const character = match.index - before.lastIndexOf("\n") - 1;
     const hover = findHover(source, URI, { line, character });
-    return (
-      (hover?.contents as { value?: string } | undefined)?.value ?? ""
-    );
+    return (hover?.contents as { value?: string } | undefined)?.value ?? "";
   }
   throw new Error(`missing ${word} #${occurrence}`);
 }
@@ -40,15 +38,13 @@ describe("hover consistency", () => {
 export GreeterLive = Greeter {
   greet: (name) => Effect.succeed("Hello, {name}!")
 }`;
-    expect(hoverAt(source, "Greeter", 0)).toContain(
-      "export service Greeter",
-    );
+    expect(hoverAt(source, "Greeter", 0)).toContain("export service Greeter");
     expect(hoverAt(source, "Greeter", 1)).toBe(hoverAt(source, "Greeter", 0));
     expect(hoverAt(source, "GreeterLive", 0)).toContain(
       "**service layer** `GreeterLive`",
     );
     expect(hoverAt(source, "greet", 0)).toContain(
-      "greet: (name: String) => Effect<String>",
+      "greet: (name: String) => Effect<String, Never, Never>",
     );
     expect(hoverAt(source, "greet", 1)).toContain("implements `Greeter`");
     expect(hoverAt(source, "name", 0)).toContain("**parameter** `name`");
@@ -58,9 +54,7 @@ export GreeterLive = Greeter {
     const source = `export schema Person = { name: String }
 read = (person: Person) => person.name`;
     const declaration = hoverAt(source, "Person", 0);
-    expect(declaration).toContain(
-      "export schema Person = { name: String }",
-    );
+    expect(declaration).toContain("export schema Person = { name: String }");
     expect(declaration).toContain("**Data schema** `Person`");
     expect(hoverAt(source, "Person", 1)).toBe(declaration);
     expect(hoverAt(source, "name", 0)).toContain("name: String");
