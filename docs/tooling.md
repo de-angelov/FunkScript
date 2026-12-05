@@ -50,6 +50,16 @@ strings match, since their contents may differ. The VS Code status bar identifie
 `doctor` cannot inspect the editor process or user-level VS Code settings.
 `--json` returns the same checks in machine-readable form; required failures exit nonzero.
 
+### Other commands
+
+- `funkscript test` runs `.test.fun`/`.test.funx` and TypeScript tests through Vitest by default, or Bun with `--engine bun`. Use the universal helpers from `funkscript/test` in tests that must run under either engine.
+- `funkscript init [directory] [--template effect-cli|bun-server|vite-react|vite-solid]` scaffolds a project; `effect-cli` is the default and `new` is an alias. Each scaffold includes `.agents/skills/funkscript/SKILL.md`.
+- `funkscript repl` starts an interactive REPL that compiles input with the project's policies.
+- `funkscript lsp --stdio` starts the language server for editors; see the [feature map](feature-coverage.md#11-language-server-lsp) for its capabilities.
+- `funkscript explain [topic] [--list] [--json]` prints the offline reference, and `funkscript query` inspects resolved types, `Effect<A, E, R>` channels, typed holes, and escape hatches (`--symbol`, `--escapes`, `--json`).
+- `funkscript doc` generates HTML, Markdown, or JSON API documentation from source and `///` comments; the default output directory is `docs/api`.
+- `funkscript clean` removes `dist/` and `.funscript/`; use `--dry-run` to preview.
+
 ### Bun executable builds
 
 Use `funkscript build <entry.fun> --target bun --out <path.js>` to compile one entry and bundle
@@ -180,6 +190,20 @@ remove them from the client bundle. TypeScript diagnostics in the generated view
 still refer to cache paths; Vite runtime source maps point back to the FunkScript source.
 Run the framework's normal type generation before its TypeScript check. This type view
 is not a declaration-only publishing build and does not replace `funkscript check`.
+
+### Bun, esbuild, and server boundaries
+
+`funkscript/bun` exports `funscriptBunPlugin` (also the default export), and `funkscript/bun/preload`
+is the Bun preload entry. `funkscript/esbuild` exports `funscriptEsbuildPlugin`. Both accept the same
+policy options as the Vite plugin (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
+`maxDestructureDepth`, `allowEarlyReturns`), plus `include`, `exclude`, `sourcemap`, `types`, and
+`serverBoundary`. The esbuild plugin also resolves `.js` imports to companion `.fun`/`.funx` files
+(`resolveJsToFun`, default on) and accepts `virtualSources`.
+
+`serverBoundary` (on the Vite, Bun, and esbuild plugins) enables compile-time checks that keep
+server-only modules out of client bundles. Its defaults match `*.server` modules; `serverPatterns`
+and `allowedImporters` adjust them. Like the other policy checks, it is a build-time guard rather
+than a security boundary.
 
 The CLI command surface is intentionally small and composable. It does not create a
 proprietary project layout or package format.

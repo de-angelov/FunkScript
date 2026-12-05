@@ -65,12 +65,38 @@ funkscript run src/main.fun -- --verbose   # arguments after -- go to the progra
 
 ### `test`
 
-There is no `funkscript test` command. Write tests with Vitest and run them from your
-project scripts:
+Runs `.test.fun` and `.test.funx` files, and TypeScript tests, through Vitest (default) or
+Bun (`--engine bun`). Arguments after the command are forwarded to the test engine:
 
 ```sh
-npx vitest run
+funkscript test
+funkscript test tests/math.test.fun
+funkscript test --watch
+funkscript test --engine bun
 ```
+
+Write tests with the universal helpers from `funkscript/test` (`describe`, `it`, `expect`) so they
+run under either engine. Effect tests use `it.effect` from `@effect/vitest`, and `TestClock` makes time
+deterministic.
+
+### Scaffolding, documentation, and inspection
+
+- `funkscript init [dir] [--template effect-cli|bun-server|vite-react|vite-solid] [--force]` creates a
+  project. `effect-cli` is the default; `new` is an alias. Each scaffold includes an agent skill at
+  `.agents/skills/funkscript/SKILL.md`.
+- `funkscript doc [files...] [--format html|markdown|json] [--outDir <dir>] [--open]` generates API
+  documentation from source and `///` comments. The default output is `docs/api`.
+- `funkscript explain [topic] [--list] [--json]` prints the offline reference for a keyword, construct,
+  effect, or operator.
+- `funkscript query [files...] [--symbol <name>] [--escapes] [--json]` shows resolved types, `Effect`
+  channels, typed holes, and escape hatches.
+- `funkscript repl` starts an interactive REPL that applies the project's policies.
+- `funkscript doctor [--json]` checks the Node version, module mode, config, and source files.
+- `funkscript tsc [options]` runs the project's TypeScript compiler and maps diagnostics to `.fun`.
+- `funkscript clean [--outDir <dir>] [--dry-run]` removes `dist/` and `.funscript/`.
+- `funkscript lsp --stdio` starts the language server for editors.
+
+Use `funkscript --help` or `funkscript <command> --help` for the exact flags.
 
 ## Language server (LSP)
 
@@ -80,8 +106,13 @@ The language server powers editor support for FunkScript:
 - **Go to definition**, following named re-exports and aliases.
 - **Rename** across FunkScript and supported JavaScript/TypeScript imports and re-exports.
 - **Hover** with inferred types, TypeScript dependency docs, and `///` FunkScript docs.
-- **Refactors** to use bare or qualified pipeline stages.
-- **Pipeline style** actions for the stage at the cursor or a selection.
+- **Completion** for members, pipeline stages after `|>` and `|>>`, and JSX context; **signature help**
+  for calls; **inlay hints** for inferred binding, return, and effect-bind types.
+- **Code actions** for quick fixes (missing imports, unused imports, missing match arms, error types,
+  boolean operators), organize imports, bare or qualified pipeline stages for the stage at the cursor or
+  a selection, and conversion to a deferred pipeline (`|>>`).
+- **Document formatting**, **document and workspace symbols**, and **references**. The server
+  implements range formatting but does not advertise it yet, so clients will not request it.
 
 The server reads the workspace, including unopened files, and prefers unsaved editor
 contents. It excludes dependency, build, and generated cache directories. Rename requires a
@@ -114,7 +145,7 @@ share the same configuration.
 1. `funkscript check <path>` — catch type and policy errors.
 2. `funkscript fmt <path>` — format, then `funkscript fmt <path> --check` in CI.
 3. `funkscript run <entry>` — run locally during development.
-4. `npx vitest run` — run JavaScript/TypeScript tests.
+4. `funkscript test` — run FunkScript and TypeScript tests (Vitest by default, or `--engine bun`).
 5. `funkscript build <entry>` — produce output for deployment.
 
 In `package.json`, point scripts at explicit files or directories:
@@ -138,6 +169,10 @@ For web apps, the FunkScript Vite plugin compiles `.fun`/`.funx` in memory durin
 development and production builds; relative `.js` imports fall back to matching `.fun` and
 `.funx` files. For tools that run outside Vite, enable the generated TypeScript view with
 `funscript({ types: { include: ["app"] } })` and add `.funscript/types` to `rootDirs`.
+
+Bun and esbuild projects use `funkscript/bun` (or `funkscript/bun/preload`) and `funkscript/esbuild`.
+All three plugins accept the same project policy options, and `serverBoundary` keeps `*.server`
+modules out of client bundles.
 
 Use `funkscript check app/ --no-ts` in CI to reject TypeScript and AssemblyScript escapes
 inside audited directories. Project-wide rules such as `noTs`, `noGlobalThis`,

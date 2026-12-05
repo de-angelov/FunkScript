@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Documentation: added a categorized feature coverage map (`docs/feature-coverage.md`) and
+  its website counterpart. Each feature is labelled shipped, partial, or planned, and corrected
+  stale claims about `funkscript test`, the CLI command set, and the syntax guide version.
 - Tagged-union constructors now retain their specific variant type. Scoped
   resource diagnostics also follow simple local aliases and providers when the
   acquired resource is returned.

@@ -28,6 +28,7 @@ export default defineConfig({
         {
           label: "Reference",
           items: [
+            { label: "Feature Map", slug: "reference/features" },
             {
               label: "Language Contracts",
               slug: "reference/language-contracts",

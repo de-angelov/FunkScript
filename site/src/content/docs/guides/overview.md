@@ -49,15 +49,20 @@ and portable.
 - Run programs locally through the CLI, bundling reachable local imports.
 - Use schemas, tagged unions, pattern matching, pipelines, effects, JSX, and services.
 - Integrate through the Vite plugin, esbuild and Bun plugins, and the VS Code extension.
+- Run `.test.fun` and `.test.funx` tests with `funkscript test`, through Vitest by default or Bun.
+- Use the language server for diagnostics, hover, definition, references, rename, completion,
+  signature help, code actions, formatting, and inlay hints.
 - Enforce project policies such as `noTs`, `effectOnly`, and `barePipelines` with
   `funscript.config.fun`.
 - Embed high-performance WebAssembly kernels written in AssemblyScript with typed call, `.effect`,
   `.raw`, and `.scoped` companions.
 
-The command surface is small and composable: `check`, `fmt`, `build`, `run`, `emit`, `tsc`,
-`pipeline-style`, and `doctor`. There are no `dev`, `preview`, `add`, or `test` wrappers; use Vite,
-Vitest, and your package manager for those concerns. See the [tooling guide](tooling.md) and the
-generated `docs/reference/cli.md` for exact syntax.
+The command surface is small and composable: `check`, `fmt`, `build`, `run`, `emit`, `test`, `init`,
+`repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `tsc`, and `clean`. There are no
+`dev`, `preview`, or `add` wrappers; use Vite, your framework, and your package manager for those
+concerns. The [feature map](/reference/features/) lists each feature with its status, the
+[tooling guide](/guides/tooling/) covers workflows, and the generated `docs/reference/cli.md` gives
+exact syntax.
 
 ## Architecture
 
@@ -67,7 +72,7 @@ src/compiler/     Static checking and compilation
 src/emitter/      TypeScript and TSX generation
 src/formatter/    Formatter and Prettier plugin
 src/lsp/          Language Server Protocol support
-src/plugins/      Vite integration
+src/plugins/      Vite, Bun, and esbuild integrations
 editors/vscode/   VS Code extension
 examples/         Runnable examples, showcases, and applications
 docs/             Language, tooling, and generated references

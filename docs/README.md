@@ -2,6 +2,10 @@
 
 ## Current, verified documentation
 
+Start with the [feature coverage map](feature-coverage.md) to find what FunkScript provides and
+whether each feature is shipped, partial, or planned. It links to the authoritative source for each
+item and does not repeat language rules.
+
 The [language syntax guide](syntax.md) is the authoritative reference for language rules
 implemented by the current compiler. It also includes explicitly marked **Planned** material;
 those sections describe future work, not accepted syntax. The [generated language catalogue](reference/language.md)
@@ -9,13 +13,14 @@ is the catalogue of editor hover documentation, generated from `src/lsp/docs.ts`
 by the language server. It complements the syntax guide; it does not define implemented
 language rules.
 
+- [Feature coverage map](feature-coverage.md) — categorized inventory of language, tooling, LSP, integration, and planned features.
 - [CLI reference](reference/cli.md) — generated from `src/cli/commands.ts`.
 - [Package API](reference/api.md) — generated from `package.json` exports.
 - [Checked foreign callbacks](callback-boundaries.md) — explicit runtime boundary adapters and their limits.
 - [Language syntax guide](syntax.md) — authoritative guide to implemented syntax, with clearly marked planned material.
 - [Numeric comparison contributor walkthrough](language-change-journey.md) — implementation guide for contributors; `syntax.md` remains the authoritative language reference.
 - [Language catalogue](reference/language.md) — generated from the LSP documentation source and used for editor hover help.
-- [Runnable example inventory](reference/examples.md) — generated from applications built by `npm run test:examples`.
+- [Runnable example inventory](reference/examples.md) — generated from the `examples/` tree; every entry is compiled by `npm run test:examples`.
 - [Tested language examples](reference/tested-examples.md) — generated from tested compiler contract snippets.
 - [CI and release operations](ci-release.md) — operational workflow.
 - [Tooling](tooling.md) and [toolchain](toolchain.md) — supported integration guidance.
@@ -34,9 +39,10 @@ To prevent documentation drift, documentation facts are categorized into generat
 | Example inventory (`docs/reference/examples.md`, `README.md`)            | Generated     | `examples/` files                                                | `npm run docs:check`, `npm run test:examples`            |
 | Tested language examples (`docs/reference/tested-examples.md`)           | Generated     | `tests/fixtures/language-contracts/`                             | `npm run docs:check`, `tests/reference-docs.test.ts`     |
 | Project facts (`README.md`)                                              | Generated     | `package.json` (`version`, `dependencies.effect`)                | `npm run docs:check`                                     |
-| Lexer keywords (`docs/syntax.md#15-keywords`)                            | Code-asserted | `src/lexer/tokens.ts` (`KEYWORDS`)                               | `tests/reference-docs.test.ts`, `tests/lsp-docs.test.ts` |
-| Pipeline companions (`docs/syntax.md#51`, `docs/compatibility.md#4`)     | Code-asserted | `src/compiler/pipelines/catalog.ts` (`PIPELINE_COMPANION_CATALOG`) | `tests/reference-docs.test.ts`                           |
-| Repository scripts (`docs/tooling.md#package-scripts`)                   | Code-asserted | `package.json` (`scripts`)                                       | `tests/reference-docs.test.ts`                           |
+| Lexer keywords (`docs/syntax.md` §1.5, generated block)                  | Code-asserted | `src/lexer/tokens.ts` (`KEYWORDS`)                               | `npm run docs:check`, `tests/reference-docs.test.ts`, `tests/lsp-docs.test.ts` |
+| Pipeline companions (`docs/syntax.md` §5.1, `docs/compatibility.md#4`)   | Code-asserted | `src/compiler/pipelines/catalog.ts` (`PIPELINE_COMPANION_CATALOG`) | `tests/reference-docs.test.ts`                           |
+| Repository scripts (`docs/tooling.md#package-scripts-in-this-repository`) | Code-asserted | `package.json` (`scripts`)                                       | `tests/reference-docs.test.ts`                           |
+| Feature coverage (`docs/feature-coverage.md`)                            | Manual        | Source files and docs linked from each row                       | Manual review; verify links against `src/` when features change |
 | Language semantics & grammar (`docs/syntax.md`)                          | Manual        | Verified compiler tests in `tests/`                              | Manual review / test suite                               |
 | Compatibility & deprecation policy (`docs/compatibility.md`)             | Manual        | Human project decisions (TASK-102, TASK-104)                     | Manual review / Strict Zero-Alias invariant              |
 | Explicit-return migration decision (`docs/tooling.md#explicit-return-migration-decision`) | Manual | Human project decisions (TASK-104, TASK-166) | Manual review / Strict Zero-Alias invariant |
@@ -60,6 +66,12 @@ current verified documentation wins.
 
 - [Interop ergonomics design exercise](design-interop-ergonomics.md) — candidate language changes grounded in Country Rank 2.
 - [Tooling review](tooling-review.md) — snapshot of the project toolchain with prioritized recommendations; not an implementation contract.
-- `proposal.md`, `pit-of-success.md`, `rejected-syntax.md`
-- `DOGFOODING.md`, `llm-first-audit.md`, `design-effect-comparison-functions.md`, `ast-spec.md`
-- [TypeScript schema conversion decision survey](design-typescript-schema.md) — historical decision brief preceding the implemented imported TypeScript schemas in [syntax.md](syntax.md#84-imported-typescript-schemas-schema-name--from-tstype).
+- [Language proposal](proposal.md) — original design proposal; its Planned sections are candidates, not contracts.
+- [Pit of success](pit-of-success.md) — design rationale and guardrail catalogue; implemented guardrails are cross-checked against [syntax.md](syntax.md) and [feature-coverage.md](feature-coverage.md).
+- [Rejected syntax](rejected-syntax.md) — rejected alternatives and their replacements.
+- [Pipeline auto-resolution plan](pipeline-auto-resolution-plan.md) — plan for resolving more bare pipeline stages.
+- [Optional arguments](optional-arguments.md), [performance baseline](performance-baseline.md), and [review architecture proposal](review-architecture-proposal.md) — design notes and measurements.
+- [Design: compatibility policy](design-compatibility-policy.md) and [design: explicit-return migration](design-explicit-return-migration.md) — decision records behind [compatibility.md](compatibility.md) and [tooling.md](tooling.md#explicit-return-migration-decision).
+- [Language feature checklist](language-feature-checklist.md) — contributor checklist for syntax changes; [grammar.ebnf](grammar.ebnf) — formal grammar sketch that [syntax.md](syntax.md) appendix A summarizes.
+- `DOGFOODING.md`, `llm-first-audit.md`, `cleanup-review-report.md`, `design-effect-comparison-functions.md`, `ast-spec.md`, and `prototypes/` — audits, experiments, and historical notes.
+- [TypeScript schema conversion decision survey](design-typescript-schema.md) — historical decision brief preceding the implemented imported TypeScript schemas in [syntax.md](syntax.md) §8.4.

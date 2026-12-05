@@ -1,6 +1,6 @@
 # FunkScript syntax
 
-**Status:** Guide to current and planned syntax (FunkScript 0.2.3)
+**Status:** Guide to current and planned syntax (the compiler version is reported by `funkscript version`)
 **Audience:** FunkScript users and compiler contributors
 
 This guide covers syntax accepted by the current compiler and also includes planned
@@ -2936,10 +2936,9 @@ How `???` works:
      |   cart  : Cart
      |   total : number
    ```
-3. **Dev vs. build:** `???` emits a structured warning in `funkscript dev`, `funkscript test`, and
-   `funkscript check` (so you can run and test other branches while sketching code), and is a
-   **hard error** in `funkscript build` and `funkscript check --strict` so an unfinished hole never
-   ships to production.
+3. **Diagnostics:** `???` is a compile **error** in `funkscript check` and `funkscript build`, so an
+   unfinished hole does not ship. Set `allowHoles` in `funscript.config.fun` (a boolean, or a list of
+   project paths) to suppress that error while sketching. A hole that is reached at runtime still throws.
 
 ---
 

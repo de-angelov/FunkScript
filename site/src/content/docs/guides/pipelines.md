@@ -16,9 +16,10 @@ export incremented = [1, 2, 3] |> map((x) => x + 1)
 Recover selected tagged Effect failures:
 
 ```funscript
-effectValue |> catch
-  | NotFound(id) => Effect.succeed("missing")
-  | ValidationFailed(field, message) => Effect.fail(new Error(message))
+effectValue
+  |> catch
+    | NotFound(id) => Effect.succeed("missing")
+    | ValidationFailed(field, message) => Effect.succeed("invalid {field}: {message}")
 ```
 
 Unmatched failures propagate. Defects and interruptions are not caught.

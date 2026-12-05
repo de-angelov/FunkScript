@@ -12,7 +12,7 @@ export buttonProps = omit(props, ["internal"])
 ## Zod Interop
 
 `funkscript/zod` provides a bidirectional interop adapter between
-FunkScript's `@effect/schema` and external `zod` schemas.
+Effect's `Schema` (`effect/Schema`) and external `zod` schemas.
 
 - `fromZod(zodSchema)`: Wraps an external Zod schema into an Effect `Schema` for use in FunkScript
   pipelines (`dict |> decode(Schema)`), runtime boundary validation, and pattern matching.

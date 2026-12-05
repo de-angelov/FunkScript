@@ -10,15 +10,17 @@ habits that duplicate or undermine it.
 > If a construct needs a paragraph of explanation to avoid a silent mistake, change the
 > construct.
 
-This page is a summary of syntax accepted by the current FunkScript compiler (0.2.3).
-Planned constructs are labeled in the full reference at `docs/syntax.md` in the repository,
-and the [compatibility guide](/guides/compatibility/) covers accepted legacy forms and
-migration.
+This page is a summary of syntax accepted by the current FunkScript compiler. Planned constructs are
+labeled in the full reference at `docs/syntax.md` in the repository, and the
+[feature map](/reference/features/) lists every feature with its status. The
+[compatibility guide](/guides/compatibility/) covers accepted legacy forms and migration.
 
 ## Lexical basics
 
-- Source files use the `.fun` extension and compile as one module per file.
-- Indentation is significant: **2 spaces per level**. Tabs and mixed indentation are errors.
+- Source files use the `.fun` extension (or `.funx` for JSX) and compile as one module per file.
+- Indentation is significant. A block must be indented more than its parent, and statements in a
+  block must align. Tabs advance to four-column stops; the width is not fixed at two spaces. The
+  formatter uses two spaces by default (`indentSize` in `funscript.config.fun` changes it).
 - Blocks are opened by `=>`, `match`, `effect`, `schema`, `service`, and similar constructs.
 - Comments are `// line comments` only.
 - There are **no semicolons**; newlines separate statements.

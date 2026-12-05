@@ -23,9 +23,9 @@ The language is designed around a few principles:
 - **Visible boundaries.** JavaScript and TypeScript interop is explicit through `js` and
   `ts { ... }`, and running an Effect happens only at a designated entry module.
 
-This page describes the language as implemented by FunkScript 0.2.3. The
-[Syntax](/guides/syntax/) guide is a shorter tour; the repository's `docs/syntax.md` is the full
-reference, including planned material.
+This page describes the language as currently implemented. The [Syntax](/guides/syntax/) guide is a
+shorter tour, the [feature map](/reference/features/) lists every feature with its status, and the
+repository's `docs/syntax.md` is the full reference, including planned material.
 
 ## At a glance
 
@@ -458,9 +458,9 @@ export checkout = (user: User, cart: Cart) =>
 ```
 
 A hole lowers to a `never`-typed throw, so it fits any expected type without poisoning inference
-the way `any` would. The compiler reports the expected type and the bindings in scope as a warning
-during `check`, `dev`, and `test`, and treats the hole as a hard error in `build` and
-`check --strict`, so unfinished work cannot ship.
+the way `any` would. `funkscript query` inspects holes, including their expected type and scope. A hole is an
+error in `check` and `build`, so unfinished work cannot ship, unless `allowHoles` is set in
+`funscript.config.fun` (a boolean, or a list of project paths). A reached hole still throws at runtime.
 
 ### No classes, methods, or `new`
 
@@ -1389,6 +1389,8 @@ or package format.
 | `funkscript explain`        | Show reference documentation for a keyword or construct                |
 | `funkscript doc`            | Generate HTML, Markdown, or JSON documentation from source             |
 | `funkscript doctor`         | Check Node version, module mode, config, and generated type views      |
+| `funkscript query`          | Inspect resolved types, `Effect<A, E, R>` channels, and escape hatches |
+| `funkscript clean`          | Remove `dist/` and `.funscript/` generated output                      |
 | `funkscript tsc`            | Run `tsc` and map type-view diagnostics back to FunkScript sources     |
 | `funkscript pipeline-style` | Convert stages between bare and qualified pipeline style               |
 | `funkscript version`        | Display the version; aliases `-v` and `--version`                      |

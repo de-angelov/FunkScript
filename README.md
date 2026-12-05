@@ -45,12 +45,27 @@ settings continue to use their original names for backwards compatibility.
 
 ## What works today
 
-- Compile `.fun` and `.funx` files to TypeScript and TSX.
-- Type-check source with source-mapped diagnostics.
-- Format FunkScript source and use the formatter through Prettier.
-- Run programs locally through the CLI.
-- Use schemas, tagged unions, pattern matching, pipelines, effects, JSX, services, and the LSP.
-- Integrate through the Vite, Bun (`./bun`, `./bun/preload`), and esbuild (`./esbuild`) plugins and the VS Code extension.
+The [feature coverage map](docs/feature-coverage.md) lists every feature with its status and source.
+In brief:
+
+- **Language:** `.fun` sources and `.funx` JSX; schemas, tagged unions, and `error` declarations;
+  `match` and pipelines (`|>`, `|>>`, `|> match`, `|> catch`); `effect` blocks with `par`, `retry`,
+  channels, and services/layers; immutable data with `mut` drafts; typed holes (`???`).
+- **Escapes and interop:** `ts { }` and `as { }` (AssemblyScript/WebAssembly) blocks, imported
+  TypeScript schemas (`schema Name = from ts<Type>`), the `js` operator, and the `funkscript/zod`,
+  `funkscript/record`, and `funkscript/callback` helpers.
+- **CLI:** `build`, `emit`, `run`, `check` (`--json`, `--sarif`, `--fix`), `fmt`, `test`, `init`
+  with four templates, `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `tsc`,
+  `clean`, and `version`.
+- **Build and editor integrations:** Vite, Bun, and esbuild plugins; Bun executable builds; watch
+  builds; project policies in `funscript.config.fun`; the generated TypeScript type view; and the
+  VS Code extension.
+- **Language server:** diagnostics, hover, go to definition, references, rename, symbols,
+  completion, signature help, code actions, formatting, and inlay hints.
+
+Not available or still planned: doctests, a browser playground, Unicode identifiers, generic
+tagged unions, `dev`/`preview`/`add` wrappers (use Vite and your package manager). Range formatting
+is implemented in the language server but not advertised.
 
 Local modules can be imported by their source paths, for example
 `import { User } from "./user.fun"`, `import { Page } from "./page.funx"`,
@@ -179,6 +194,7 @@ tests/            Compiler, CLI, formatter, LSP, and integration coverage
 
 ## Documentation
 
+- [Feature coverage map](docs/feature-coverage.md) — every feature, its status (shipped, partial, planned), and its source.
 - [CLI reference](docs/reference/cli.md) — generated from the command catalogue.
 - [Package entry points](docs/reference/api.md) — generated from `package.json` exports.
 - [Language syntax guide](docs/syntax.md) — authoritative reference for implemented language rules; planned material is labeled.
