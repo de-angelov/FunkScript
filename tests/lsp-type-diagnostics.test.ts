@@ -32,7 +32,7 @@ export bad = connect(() => "bad")`;
         () => {
           const diagnostic = events
             .flatMap((event) => event.diagnostics)
-            .find((d: any) => String(d.code) === "2322");
+            .find((d: any) => d.code === "TS2322");
           expect(diagnostic).toBeDefined();
           expect(diagnostic.range.start.line).toBe(2);
         },
@@ -98,7 +98,7 @@ export bad = connect(() => "bad")`;
           const diagnostic = events
             .filter((event) => event.uri === caller)
             .flatMap((event) => event.diagnostics)
-            .find((item: any) => item.code === 2345);
+            .find((item: any) => item.code === "TS2345");
           expect(diagnostic?.range.start.line).toBe(1);
         },
         { timeout: 20000 },
