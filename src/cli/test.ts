@@ -10,18 +10,15 @@ import { findFunFiles } from "./io.js";
 
 export const testCommand = (args: string[]) =>
   Effect.gen(function* () {
-    const { isDoctest, isWatch, engine, isFast, forwardArgs } =
+    const { isDoctest, doctestFiles, isWatch, engine, isFast, forwardArgs } =
       parseTestArgs(args);
-    if (engine !== undefined && engine !== "vitest" && engine !== "bun") {
-      process.exitCode = 1;
-      return yield* Console.error(
-        `Unsupported test engine '${engine}'; supported engines: vitest, bun.`,
-      );
-    }
     if (isDoctest) {
       const cwd = process.cwd();
       const files = yield* Effect.tryPromise({
-        try: () => findFunFiles(cwd),
+        try: async () =>
+          doctestFiles.length > 0
+            ? doctestFiles.map((file) => path.resolve(cwd, file))
+            : await findFunFiles(cwd),
         catch: (error) =>
           error instanceof Error ? error : new Error(String(error)),
       });
@@ -30,8 +27,8 @@ export const testCommand = (args: string[]) =>
         catch: (error) =>
           error instanceof Error ? error : new Error(String(error)),
       });
+      process.exitCode = result.failures.length > 0 ? 1 : 0;
       if (result.failures.length > 0) {
-        process.exitCode = 1;
         for (const failure of result.failures) {
           yield* Console.error(
             `${failure.file}:${failure.line}: error: ${failure.message}`,
@@ -40,6 +37,14 @@ export const testCommand = (args: string[]) =>
       } else {
         yield* Console.log(`Doctests: ${result.count} passed.`);
       }
+      return;
+    }
+
+    if (engine !== undefined && engine !== "vitest" && engine !== "bun") {
+      process.exitCode = 1;
+      return yield* Console.error(
+        `Unsupported test engine '${engine}'; supported engines: vitest, bun.`,
+      );
     }
 
     const isBun =

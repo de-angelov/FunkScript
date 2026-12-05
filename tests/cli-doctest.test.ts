@@ -1,11 +1,18 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import * as Effect from "effect/Effect";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractDocTestSnippets } from "../src/tooling/doc.js";
 import { runDoctests } from "../src/cli/doctest.js";
+import { testCommand } from "../src/cli/test.js";
+
+const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
+vi.mock("node:child_process", () => ({ spawn: spawnMock }));
 
 const temporaryDirectories: string[] = [];
+const originalCwd = process.cwd();
+const originalExitCode = process.exitCode;
 
 async function createProject(): Promise<string> {
   const directory = await mkdtemp(path.join(tmpdir(), "funkscript-doctest-"));
@@ -14,6 +21,9 @@ async function createProject(): Promise<string> {
 }
 
 afterEach(async () => {
+  process.chdir(originalCwd);
+  process.exitCode = originalExitCode;
+  spawnMock.mockClear();
   await Promise.all(
     temporaryDirectories
       .splice(0)
@@ -86,5 +96,65 @@ describe("FunScript doctests", () => {
         }),
       ]),
     );
+  });
+
+  it("runs doctests standalone and selects only positional FunScript files", async () => {
+    const directory = await createProject();
+    await writeFile(
+      path.join(directory, "selected.fun"),
+      `/// \`\`\`funscript
+/// 1 + 2
+/// \`\`\`
+`,
+    );
+    await writeFile(
+      path.join(directory, "unselected.fun"),
+      `/// \`\`\`funscript
+/// missing(1)
+/// \`\`\`
+`,
+    );
+    await writeFile(
+      path.join(directory, "runner-config.fun"),
+      `/// \`\`\`funscript
+/// missing(2)
+/// \`\`\`
+`,
+    );
+
+    process.chdir(directory);
+    process.exitCode = undefined;
+    await Effect.runPromise(
+      testCommand([
+        "--doctest",
+        "selected.fun",
+        "--coverage",
+        "--config",
+        "runner-config.fun",
+        "--engine",
+        "invalid-runner-is-ignored",
+      ]),
+    );
+
+    expect(process.exitCode).toBe(0);
+    expect(spawnMock).not.toHaveBeenCalled();
+  });
+
+  it("uses project-wide discovery without file filters and keeps doctest failure authoritative", async () => {
+    const directory = await createProject();
+    await writeFile(
+      path.join(directory, "broken.fun"),
+      `/// \`\`\`funscript
+/// missing(1)
+/// \`\`\`
+`,
+    );
+
+    process.chdir(directory);
+    process.exitCode = undefined;
+    await Effect.runPromise(testCommand(["--doctest", "--engine", "bun"]));
+
+    expect(process.exitCode).toBe(1);
+    expect(spawnMock).not.toHaveBeenCalled();
   });
 });

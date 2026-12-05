@@ -221,9 +221,10 @@ treat compiler warnings as first-class and make them actionable in CI.
 
 ### 8. Test story (partially implemented)
 
-`funkscript test` now wraps Vitest or Bun, and `--doctest` type-checks fenced `funscript` examples
-in `///` comments. Doctests currently support expressions only; each expression is checked as a
-generated binding in the documented file's import and declaration context.
+`funkscript test` wraps Vitest or Bun. The standalone `funkscript test --doctest` mode checks fenced
+`funscript` expressions in `///` comments and exits without starting either test runner. Positional
+`.fun`/`.funx` arguments limit doctest discovery; without them it scans the project. Each expression
+is checked as a generated binding in its documented file's import and declaration context.
 
 **Recommendation.**
 

@@ -270,6 +270,7 @@ export function parseHelpTarget(args: readonly string[]): string | undefined {
 
 export interface ParsedTestArgs {
   isDoctest: boolean;
+  doctestFiles: string[];
   isWatch: boolean;
   engine: string | undefined;
   isFast: boolean;
@@ -282,6 +283,26 @@ const TEST_CONSUMED_OPTIONS = new Set([
   "engine",
   "fast",
   "no-check",
+]);
+
+const TEST_VALUE_OPTIONS = new Set([
+  ...Object.entries(COMMAND_PARSE_OPTIONS.test)
+    .filter(([, option]) => option.type === "string")
+    .map(([name]) => name),
+  "config",
+  "project",
+  "root",
+  "dir",
+  "testNamePattern",
+  "testTimeout",
+  "hookTimeout",
+  "maxWorkers",
+  "minWorkers",
+  "pool",
+  "outputFile",
+  "shard",
+  "timeout",
+  "preload",
 ]);
 
 /** Parse `funkscript test` flags while preserving forwarded runner options and positionals. */
@@ -303,9 +324,20 @@ export function parseTestArgs(args: readonly string[]): ParsedTestArgs {
   });
 
   const forwardArgs: string[] = [];
-  for (const token of tokens) {
+  const doctestFiles: string[] = [];
+  for (const [index, token] of tokens.entries()) {
     if (token.kind === "positional") {
       forwardArgs.push(token.value);
+      if (!/\.(?:fun|funx)$/.test(token.value)) continue;
+      const previous = tokens[index - 1];
+      if (
+        previous?.kind === "option" &&
+        previous.index + 1 === token.index &&
+        TEST_VALUE_OPTIONS.has(previous.name)
+      ) {
+        continue;
+      }
+      doctestFiles.push(token.value);
     } else if (token.kind === "option") {
       if (TEST_CONSUMED_OPTIONS.has(token.name)) continue;
       if (token.inlineValue && typeof token.value === "string") {
@@ -323,6 +355,7 @@ export function parseTestArgs(args: readonly string[]): ParsedTestArgs {
 
   return {
     isDoctest: Boolean(values.doctest),
+    doctestFiles,
     isWatch: Boolean(values.watch),
     engine: typeof values.engine === "string" ? values.engine : undefined,
     isFast: Boolean(values.fast),

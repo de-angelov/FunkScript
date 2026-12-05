@@ -80,6 +80,7 @@ describe("CLI parseArgs helpers", () => {
       ]),
     ).toEqual({
       isDoctest: false,
+      doctestFiles: ["tests/a.test.fun"],
       isWatch: true,
       engine: "vitest",
       isFast: true,
@@ -99,11 +100,28 @@ describe("CLI parseArgs helpers", () => {
       parseTestArgs(["--doctest", "--run", "tests/example.test.fun"]),
     ).toEqual({
       isDoctest: true,
+      doctestFiles: ["tests/example.test.fun"],
       isWatch: false,
       engine: undefined,
       isFast: false,
       forwardArgs: ["--run", "tests/example.test.fun"],
     });
+  });
+
+  it("uses only positional FunScript files as doctest filters", () => {
+    expect(
+      parseTestArgs([
+        "--doctest",
+        "--reporter",
+        "dot",
+        "--coverage",
+        "src/example.funx",
+        "--config",
+        "runner-config.fun",
+        "--",
+        "passthrough.fun",
+      ]).doctestFiles,
+    ).toEqual(["src/example.funx"]);
   });
 
   it("detects help and watch flags cleanly without intercepting passthrough args", () => {

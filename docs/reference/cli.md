@@ -88,7 +88,7 @@ funkscript run src/main.fun -- --verbose
 funkscript test [filters...] [--doctest] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]
 ```
 
-Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest also type-checks documented FunScript expression examples.
+Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest instead checks documented FunScript expressions and exits without starting Vitest or Bun.
 
 ```sh
 funkscript test
@@ -100,6 +100,10 @@ funkscript test tests/native-funscript.test.fun
 
 ```sh
 funkscript test --doctest
+```
+
+```sh
+funkscript test --doctest src/math.fun
 ```
 
 ```sh

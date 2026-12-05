@@ -28,6 +28,10 @@ describe("CLI Test Command (funkscript test)", () => {
     expect(helpTest.stdout).toContain(
       "Run unit and integration tests across FunkScript",
     );
+    expect(helpTest.stdout).toContain(
+      "--doctest instead checks documented FunScript expressions",
+    );
+    expect(helpTest.stdout).toContain("without starting Vitest or Bun");
   });
 
   it("executes a native FunkScript test file via funkscript test", () => {

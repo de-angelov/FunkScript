@@ -81,11 +81,12 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     usage:
       "test [filters...] [--doctest] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]",
     description:
-      "Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest also type-checks documented FunScript expression examples.",
+      "Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest instead checks documented FunScript expressions and exits without starting Vitest or Bun.",
     examples: [
       "funkscript test",
       "funkscript test tests/native-funscript.test.fun",
       "funkscript test --doctest",
+      "funkscript test --doctest src/math.fun",
       "funkscript test --watch",
       "funkscript test --engine bun",
     ],
