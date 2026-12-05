@@ -722,6 +722,12 @@ function isFullyTypedBinding(decl: BindingDeclaration): boolean {
   );
 }
 
+function isComponentBinding(decl: BindingDeclaration): boolean {
+  if (decl.init.kind !== "FunctionExpression") return false;
+  const body = decl.init.body;
+  return body.kind === "JSXElement" || body.kind === "JSXSelfClosingElement";
+}
+
 function findHoverInAst(
   source: string,
   uri: string,
@@ -730,6 +736,7 @@ function findHoverInAst(
   tokens?: Token[] | null,
   documents?: HoverDocument[],
   cache?: ParsedDocumentCache,
+  allowInferredBinding = false,
 ): Hover | null {
   const program = tryParseProgram(source, uri, tokens, cache);
   if (!program) return null;
@@ -813,7 +820,9 @@ function findHoverInAst(
   // (including Effect requirements) instead of showing a coarse `unknown`.
   if (
     declaration.kind === "BindingDeclaration" &&
-    !isFullyTypedBinding(declaration)
+    !isFullyTypedBinding(declaration) &&
+    !allowInferredBinding &&
+    !isComponentBinding(declaration)
   )
     return null;
 
@@ -1892,6 +1901,7 @@ function findJsxTagHover(
       tokens,
       documents,
       cache,
+      true,
     );
     if (astHover) return astHover;
   } else {
