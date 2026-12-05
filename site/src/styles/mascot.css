@@ -1,0 +1,98 @@
+/*
+ * FunkScript mascot palette, sampled from funscript.png.
+ *   cream   #FDF7F0   chameleon purple  #7E36B2   ink      #401E50
+ *   sun     #FECD2B   orange            #FE9037   coral    #FD7063
+ *   pink    #F55574   magenta           #EB438A   teal     #4FBCBC
+ * Starlight reads its tokens from :root (dark) and [data-theme='light'].
+ */
+
+:root,
+::backdrop {
+  --sl-color-white: #fdf7f0;
+  --sl-color-gray-1: #fdf7f0;
+  --sl-color-gray-2: #e6dde9;
+  --sl-color-gray-3: #b9aec4;
+  --sl-color-gray-4: #8e82a0;
+  --sl-color-gray-5: #3b2e58;
+  --sl-color-gray-6: #2a2047;
+  --sl-color-black: #1c1433;
+
+  --sl-color-orange-low: #3a2612;
+  --sl-color-orange: #fe9037;
+  --sl-color-orange-high: #ffd9b0;
+  --sl-color-red-low: #3d1a2a;
+  --sl-color-red: #f55574;
+  --sl-color-red-high: #ffc2d1;
+  --sl-color-green-low: #173f40;
+  --sl-color-green: #4fbcbc;
+  --sl-color-green-high: #b8ecec;
+
+  --sl-color-accent-low: #1e4a4d;
+  --sl-color-accent: #4fbcbc;
+  --sl-color-accent-high: #a8e6e6;
+
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-bg: var(--sl-color-black);
+  --sl-color-bg-nav: var(--sl-color-gray-6);
+  --sl-color-bg-sidebar: var(--sl-color-gray-6);
+  --sl-color-bg-inline-code: var(--sl-color-gray-5);
+  --sl-color-hairline-light: var(--sl-color-gray-5);
+  --sl-color-hairline: #3b2e58;
+  --sl-color-hairline-shade: #140e26;
+  --sl-color-backdrop-overlay: hsla(266, 40%, 10%, 0.7);
+}
+
+:root[data-theme="light"],
+[data-theme="light"] ::backdrop {
+  --sl-color-white: #2a1b3d;
+  --sl-color-gray-1: #2f1f45;
+  --sl-color-gray-2: #3d2e52;
+  --sl-color-gray-3: #5c4e6b;
+  --sl-color-gray-4: #6f6280;
+  --sl-color-gray-5: #dccfe0;
+  --sl-color-gray-6: #f1e8ee;
+  --sl-color-gray-7: #fbf4ec;
+  --sl-color-black: #fdf7f0;
+
+  --sl-color-orange-high: #7a3a00;
+  --sl-color-orange: #fe9037;
+  --sl-color-orange-low: #ffe9d1;
+  --sl-color-red-high: #8a1f44;
+  --sl-color-red: #eb438a;
+  --sl-color-red-low: #fde1ea;
+  --sl-color-green-high: #145c5c;
+  --sl-color-green: #4fbcbc;
+  --sl-color-green-low: #d9f2f2;
+
+  --sl-color-accent-high: #401e50;
+  --sl-color-accent: #7e36b2;
+  --sl-color-accent-low: #efe3f7;
+
+  --sl-color-text-accent: var(--sl-color-accent);
+  --sl-color-text-invert: var(--sl-color-black);
+  --sl-color-bg-nav: var(--sl-color-gray-7);
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --sl-color-bg-inline-code: var(--sl-color-gray-6);
+  --sl-color-hairline-light: var(--sl-color-gray-6);
+  --sl-color-hairline-shade: var(--sl-color-gray-5);
+  --sl-color-backdrop-overlay: hsla(266, 30%, 25%, 0.45);
+}
+
+/* Sunset stripe along the bottom edge of the fixed navigation bar. */
+.header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #fecd2b 0%,
+    #fe9037 25%,
+    #f55574 50%,
+    #eb438a 62%,
+    #7e36b2 80%,
+    #4fbcbc 100%
+  );
+  pointer-events: none;
+}

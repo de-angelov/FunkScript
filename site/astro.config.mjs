@@ -6,6 +6,11 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "FunkScript",
+      logo: {
+        src: "./src/assets/funscript-mascot.png",
+        alt: "FunkScript mascot: a purple chameleon in sunglasses under a sunset",
+      },
+      customCss: ["./src/styles/mascot.css"],
       social: [
         {
           icon: "github",

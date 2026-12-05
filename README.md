@@ -1,6 +1,15 @@
-# FunkScript
+<p align="center">
+  <img src="https://raw.githubusercontent.com/de-angelov/FunkScript/main/funscript.png" alt="FunkScript's purple chameleon mascot wearing sunglasses" width="480">
+</p>
 
-<img src="https://raw.githubusercontent.com/de-angelov/FunkScript/main/funscript.png" alt="FunkScript's purple chameleon mascot wearing sunglasses" width="480">
+<h1 align="center">FunkScript</h1>
+
+<p align="center">
+  <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-B33A6E?style=flat-square">
+  <img alt="npm version" src="https://img.shields.io/npm/v/funkscript?style=flat-square&color=7E36B2">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-401E50?style=flat-square">
+  <img alt="Effect ^4.1.2" src="https://img.shields.io/badge/Effect-%5E4.1.2-2A7F80?style=flat-square">
+</p>
 
 > A compact, indentation-based language that compiles to readable TypeScript for the Effect v4 ecosystem.
 
