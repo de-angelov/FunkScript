@@ -15,6 +15,7 @@ language rules.
 
 - [Feature coverage map](feature-coverage.md) — categorized inventory of language, tooling, LSP, integration, and planned features.
 - [CLI reference](reference/cli.md) — generated from `src/cli/commands.ts`.
+- [Diagnostic code reference](reference/diagnostics.md) — stable codes, classifications, and explanations.
 - [Package API](reference/api.md) — generated from `package.json` exports.
 - [Checked foreign callbacks](callback-boundaries.md) — explicit runtime boundary adapters and their limits.
 - [Language syntax guide](syntax.md) — authoritative guide to implemented syntax, with clearly marked planned material.
@@ -31,23 +32,24 @@ language rules.
 
 To prevent documentation drift, documentation facts are categorized into generated references, automated code-asserted facts, and intentionally manual guidance:
 
-| Documentation Section                                                    | Category      | Authoritative Source                                             | Automated Drift Protection                               |
-| ------------------------------------------------------------------------ | ------------- | ---------------------------------------------------------------- | -------------------------------------------------------- |
-| CLI commands & flags (`docs/reference/cli.md`)                           | Generated     | `src/cli/commands.ts` (`CLI_COMMANDS`)                           | `npm run docs:check`, `tests/cli-help.test.ts`           |
-| Package entry points (`docs/reference/api.md`)                           | Generated     | `package.json` (`exports`)                                       | `npm run docs:check`, `tests/reference-docs.test.ts`     |
-| Hover language catalogue (`docs/reference/language.md`)                  | Generated     | `src/lsp/docs.ts` (`DOC_CATALOG`)                                | `npm run docs:check`, `tests/lsp-docs.test.ts`           |
-| Example inventory (`docs/reference/examples.md`, `README.md`)            | Generated     | `examples/` files                                                | `npm run docs:check`, `npm run test:examples`            |
-| Tested language examples (`docs/reference/tested-examples.md`)           | Generated     | `tests/fixtures/language-contracts/`                             | `npm run docs:check`, `tests/reference-docs.test.ts`     |
-| Project facts (`README.md`)                                              | Generated     | `package.json` (`version`, `dependencies.effect`)                | `npm run docs:check`                                     |
-| Lexer keywords (`docs/syntax.md` §1.5, generated block)                  | Code-asserted | `src/lexer/tokens.ts` (`KEYWORDS`)                               | `npm run docs:check`, `tests/reference-docs.test.ts`, `tests/lsp-docs.test.ts` |
-| Pipeline companions (`docs/syntax.md` §5.1, `docs/compatibility.md#4`)   | Code-asserted | `src/compiler/pipelines/catalog.ts` (`PIPELINE_COMPANION_CATALOG`) | `tests/reference-docs.test.ts`                           |
-| Repository scripts (`docs/tooling.md#package-scripts-in-this-repository`) | Code-asserted | `package.json` (`scripts`)                                       | `tests/reference-docs.test.ts`                           |
-| Feature coverage (`docs/feature-coverage.md`)                            | Manual        | Source files and docs linked from each row                       | Manual review; verify links against `src/` when features change |
-| Language semantics & grammar (`docs/syntax.md`)                          | Manual        | Verified compiler tests in `tests/`                              | Manual review / test suite                               |
-| Compatibility & deprecation policy (`docs/compatibility.md`)             | Manual        | Human project decisions (TASK-102, TASK-104)                     | Manual review / Strict Zero-Alias invariant              |
-| Explicit-return migration decision (`docs/tooling.md#explicit-return-migration-decision`) | Manual | Human project decisions (TASK-104, TASK-166) | Manual review / Strict Zero-Alias invariant |
-| Toolchain helper instructions (`docs/toolchain.md`)                      | Manual        | `scripts/toolchain.{sh,ps1}`                                     | Tested in `tests/toolchain.test.ts`                      |
-| Benchmark baseline numbers (`docs/toolchain.md`)                         | Manual        | Reference host runs (`AMD Ryzen AI 7 350`)                       | Host-dependent informational baselines                   |
+| Documentation Section                                                                     | Category      | Authoritative Source                                               | Automated Drift Protection                                                     |
+| ----------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| CLI commands & flags (`docs/reference/cli.md`)                                            | Generated     | `src/cli/commands.ts` (`CLI_COMMANDS`)                             | `npm run docs:check`, `tests/cli-help.test.ts`                                 |
+| Package entry points (`docs/reference/api.md`)                                            | Generated     | `package.json` (`exports`)                                         | `npm run docs:check`, `tests/reference-docs.test.ts`                           |
+| Hover language catalogue (`docs/reference/language.md`)                                   | Generated     | `src/lsp/docs.ts` (`DOC_CATALOG`)                                  | `npm run docs:check`, `tests/lsp-docs.test.ts`                                 |
+| Diagnostic codes (`docs/reference/diagnostics.md`)                                        | Code-asserted | `src/compiler/diagnostic-catalog.ts` (`DIAGNOSTIC_CATALOG`)        | `tests/diagnostic-catalog.test.ts`                                             |
+| Example inventory (`docs/reference/examples.md`, `README.md`)                             | Generated     | `examples/` files                                                  | `npm run docs:check`, `npm run test:examples`                                  |
+| Tested language examples (`docs/reference/tested-examples.md`)                            | Generated     | `tests/fixtures/language-contracts/`                               | `npm run docs:check`, `tests/reference-docs.test.ts`                           |
+| Project facts (`README.md`)                                                               | Generated     | `package.json` (`version`, `dependencies.effect`)                  | `npm run docs:check`                                                           |
+| Lexer keywords (`docs/syntax.md` §1.5, generated block)                                   | Code-asserted | `src/lexer/tokens.ts` (`KEYWORDS`)                                 | `npm run docs:check`, `tests/reference-docs.test.ts`, `tests/lsp-docs.test.ts` |
+| Pipeline companions (`docs/syntax.md` §5.1, `docs/compatibility.md#4`)                    | Code-asserted | `src/compiler/pipelines/catalog.ts` (`PIPELINE_COMPANION_CATALOG`) | `tests/reference-docs.test.ts`                                                 |
+| Repository scripts (`docs/tooling.md#package-scripts-in-this-repository`)                 | Code-asserted | `package.json` (`scripts`)                                         | `tests/reference-docs.test.ts`                                                 |
+| Feature coverage (`docs/feature-coverage.md`)                                             | Manual        | Source files and docs linked from each row                         | Manual review; verify links against `src/` when features change                |
+| Language semantics & grammar (`docs/syntax.md`)                                           | Manual        | Verified compiler tests in `tests/`                                | Manual review / test suite                                                     |
+| Compatibility & deprecation policy (`docs/compatibility.md`)                              | Manual        | Human project decisions (TASK-102, TASK-104)                       | Manual review / Strict Zero-Alias invariant                                    |
+| Explicit-return migration decision (`docs/tooling.md#explicit-return-migration-decision`) | Manual        | Human project decisions (TASK-104, TASK-166)                       | Manual review / Strict Zero-Alias invariant                                    |
+| Toolchain helper instructions (`docs/toolchain.md`)                                       | Manual        | `scripts/toolchain.{sh,ps1}`                                       | Tested in `tests/toolchain.test.ts`                                            |
+| Benchmark baseline numbers (`docs/toolchain.md`)                                          | Manual        | Reference host runs (`AMD Ryzen AI 7 350`)                         | Host-dependent informational baselines                                         |
 
 ### Maintenance workflow
 

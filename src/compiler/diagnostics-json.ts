@@ -8,22 +8,17 @@ import { FunScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { BANNED_KEYWORDS, BANNED_SYMBOLS } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
+import {
+  diagnosticFunCode,
+  type FunDiagnosticCode,
+} from "./diagnostic-catalog.js";
+
+export type { FunDiagnosticCode } from "./diagnostic-catalog.js";
 import type {
   DiagnosticCategory,
   TypeCheckDiagnostic,
   TypeCheckResult,
 } from "./check.js";
-
-export type FunDiagnosticCode =
-  | "FUN_NON_FINAL_EFFECT"
-  | "FUN_EFFECT_MISSING_RETURN"
-  | "FUN_FUNCTION_MISSING_RETURN"
-  | "FUN_BANNED_SYNTAX"
-  | "FUN_PARSE_ERROR"
-  | "FUN_NON_EXHAUSTIVE_MATCH"
-  | "FUN_MISSING_SERVICE"
-  | "FUN_TYPE_ERROR"
-  | "FUN_WARNING";
 
 export interface SuggestedEdit {
   file: string;
@@ -1245,7 +1240,10 @@ export function classifyDiagnostic(
   }
 
   return {
-    funCode: "FUN_TYPE_ERROR",
+    funCode: diagnosticFunCode(
+      diagnostic.diagnosticCode ?? diagnostic.code,
+      category,
+    ),
     repairHints,
   };
 }
