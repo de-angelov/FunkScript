@@ -202,10 +202,13 @@ export function hoverSymbolTypeScript7(
             type.startsWith(`${name}<`),
           unresolved: resolved.isErrorType(),
           docs: documented.getDocumentationComment(checker),
-          tags: documented
-            .getJsDocTags(checker)
-            .map((tag) => `@${tag.name}${tag.text ? ` ${tag.text}` : ""}`)
-            .join("\n"),
+          tags: [
+            ...new Set(
+              documented
+                .getJsDocTags(checker)
+                .map((tag) => `@${tag.name}${tag.text ? ` ${tag.text}` : ""}`),
+            ),
+          ].join("\n"),
           ...(signature ? { signature } : {}),
         };
       },

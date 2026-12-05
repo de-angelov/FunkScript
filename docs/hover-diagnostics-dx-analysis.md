@@ -101,8 +101,9 @@ useful detail.
   Pipeline bindings that cannot be typed render `name: Unknown` with an
   “annotate the binding” hint instead of `Result` / `Option` language docs or no
   hover at all.
-- Effect-block functions without an explicit return type still get a hover,
-  using an `Effect<...>` placeholder instead of disappearing.
+- Effect-block functions without an explicit return type still get a hover and
+  infer the success channel from the final expression (`Effect<Number, Unknown,
+Unknown>`); unresolved channels stay `Unknown` instead of disappearing.
 - Function-property return types infer arithmetic, comparison, logical, and
   unary expressions (`n + 1` → `Number`, `not b` → `Boolean`) and use annotated
   parameter types (`(s: String) => s + 1` → `String`).
@@ -112,10 +113,12 @@ useful detail.
   now get schema summary headers alongside record schemas. Tagged unions with
   callback/Effect fields are correctly labeled compile-time contracts, and
   generic tagged unions get decoder guidance.
-- Generic type-parameter declarations (`<A>`) get a `**type parameter**` hover.
+- Generic type-parameter declarations (`<A>`) and their usages (`value: A`,
+  return `A`) get a `**type parameter**` hover.
 - Overloaded native signatures collapse to one representative signature plus an
   overload count instead of dumping the full overload set. Non-call signature
-  object shapes are left intact.
+  object shapes are left intact, and repeated JSDoc tags across overloads are
+  deduplicated.
 
 ## Tests added or updated
 
@@ -134,6 +137,7 @@ useful detail.
   redundant TypeScript lines, keyword-doc shadowing, qualified local members,
   effect-block fallbacks, expression inference, and type parameters are
   covered.
+- `tests/typescript7-hover.test.ts`: repeated JSDoc tags are deduplicated.
 - `tests/lsp.test.ts`: shadowing identifiers now expect FunScript-first hover
   instead of raw TypeScript output.
 
@@ -151,7 +155,7 @@ Targeted suites that passed during this work:
 - `tests/diagnostics-json.test.ts -t "missing"`
 - `tests/lsp.test.ts`
 
-The focused run covered 153 tests across these 11 suites. `npm run check`,
+The focused run covered 154 tests across these 11 suites. `npm run check`,
 `npm run lint`, `npm run knip`, and Prettier all pass. The broader
 `npm run test:unit` run passed 1972 tests; its two `lsp-type-diagnostics` timing
 failures reproduce on the pre-change tree, so they are environmental rather

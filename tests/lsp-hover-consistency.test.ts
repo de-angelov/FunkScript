@@ -162,7 +162,7 @@ foo = xs |> map((n) => n + 1)`;
   }`;
     const hover = hoverAt(source, "load", 0);
     expect(hover).toContain("**function**");
-    expect(hover).toContain("Effect");
+    expect(hover).toContain("Effect<Number, Unknown, Unknown>");
   });
 
   it("infers binary and unary expression types in function properties", () => {
@@ -182,11 +182,13 @@ x = Layer.scoped(1)`;
     expect(hover).not.toContain("Creates a scoped Effect");
   });
 
-  it("hovers generic type parameters", () => {
+  it("hovers generic type parameters and their usages", () => {
     const source = "export identity = <A>(value: A): A => value";
-    const hover = hoverAt(source, "A", 0);
-    expect(hover).toContain("**type parameter**");
-    expect(hover).toContain("type A");
+    for (const occurrence of [0, 1, 2]) {
+      const hover = hoverAt(source, "A", occurrence);
+      expect(hover).toContain("**type parameter**");
+      expect(hover).toContain("type A");
+    }
   });
 
   it("keeps declaration hover when unrelated code has a type error", () => {

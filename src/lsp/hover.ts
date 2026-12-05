@@ -269,8 +269,10 @@ function inferQuickExprType(
       return "Array<unknown>";
     case "RecordExpression":
       return "{ ... }";
-    case "EffectBlockExpression":
-      return "Effect<...>";
+    case "EffectBlockExpression": {
+      const success = inferQuickExprType(expr.finalExpression, locals);
+      return `Effect<${success}, unknown, unknown>`;
+    }
     case "JSXElement":
     case "JSXSelfClosingElement":
       return "JSX.Element";
@@ -982,20 +984,20 @@ function findHoverInAst(
   }
 
   const typeParameter = findTypeParameterAtPosition(program, posLine, posCol);
-  if (typeParameter) {
-    const name = typeParameter.name.name;
-    const signature = `type ${name}${
-      typeParameter.constraint
-        ? `: ${formatTypeNode(typeParameter.constraint)}`
-        : ""
-    }`;
-    return {
-      contents: {
-        kind: MarkupKind.Markdown,
-        value: formatMarkdownHover(signature, "type parameter", name, null),
-      },
-      range: spanToRange(typeParameter.name.span),
-    };
+  if (typeParameter) return formatTypeParameterHover(typeParameter);
+  const typeReference = findTypeReferenceNameAtPosition(
+    program,
+    posLine,
+    posCol,
+  );
+  if (typeReference) {
+    const enclosing = findEnclosingTypeParameter(
+      program,
+      posLine,
+      posCol,
+      typeReference,
+    );
+    if (enclosing) return formatTypeParameterHover(enclosing);
   }
 
   const finder = new DefinitionFinder(posLine, posCol);
@@ -2207,6 +2209,65 @@ function findTypeParameterAtPosition(
     return true;
   });
   return found;
+}
+
+function findTypeReferenceNameAtPosition(
+  program: Program,
+  posLine: number,
+  posCol: number,
+): string | null {
+  let found: string | null = null;
+  walkAst(program, (node) => {
+    if (found) return false;
+    if (
+      node.kind === "TypeReferenceNode" &&
+      isPositionInSpan(posLine, posCol, node.name.span)
+    ) {
+      found = node.name.name;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
+function findEnclosingTypeParameter(
+  program: Program,
+  posLine: number,
+  posCol: number,
+  name: string,
+): TypeParameter | null {
+  let bestParam: TypeParameter | null = null;
+  let bestSize = Number.POSITIVE_INFINITY;
+  walkAst(program, (node) => {
+    if (!("typeParams" in node) || !Array.isArray(node.typeParams)) return true;
+    const param = node.typeParams.find(
+      (candidate): candidate is TypeParameter =>
+        candidate.kind === "TypeParameter" && candidate.name.name === name,
+    );
+    if (!param || !isPositionInSpan(posLine, posCol, node.span)) return true;
+    const size = node.span.end.offset - node.span.start.offset;
+    if (size < bestSize) {
+      bestParam = param;
+      bestSize = size;
+    }
+    return true;
+  });
+  return bestParam;
+}
+
+function formatTypeParameterHover(parameter: TypeParameter): Hover {
+  const name = parameter.name.name;
+  const signature = `type ${name}${
+    parameter.constraint ? `: ${formatTypeNode(parameter.constraint)}` : ""
+  }`;
+  return {
+    contents: {
+      kind: MarkupKind.Markdown,
+      value: formatMarkdownHover(signature, "type parameter", name, null),
+    },
+    range: spanToRange(parameter.name.span),
+  };
 }
 
 function findParameterAtToken(
