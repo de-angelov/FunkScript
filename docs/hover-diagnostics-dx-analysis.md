@@ -106,6 +106,7 @@ useful detail.
 Targeted suites that passed during this work:
 
 - `tests/lsp-hover-consistency.test.ts`
+- `tests/hover-type-normalizer.test.ts`
 - `tests/lsp-schema-hover.test.ts`
 - `tests/lsp-imported-schema-hover.test.ts`
 - `tests/typescript7-hover.test.ts`
@@ -113,7 +114,8 @@ Targeted suites that passed during this work:
 - `tests/lsp-diagnostic-code.test.ts`
 - `tests/diagnostics-json.test.ts -t "missing"`
 
-`npm run check`, `npm run lint`, `npm run knip`, and Prettier all pass.
+The focused run covered 51 tests across these 8 suites. `npm run check`,
+`npm run lint`, `npm run knip`, and Prettier all pass.
 
 ## Notes and non-goals
 
