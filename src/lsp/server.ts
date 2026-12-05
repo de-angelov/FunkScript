@@ -36,9 +36,13 @@ import {
   type DidCloseTextDocumentParams,
   type DidOpenTextDocumentParams,
   type DocumentFormattingParams,
+  type DocumentHighlight,
+  type DocumentHighlightParams,
   type DocumentRangeFormattingParams,
   type DocumentSymbol,
   type DocumentSymbolParams,
+  type FoldingRange,
+  type FoldingRangeParams,
   type Hover,
   type HoverParams,
   type InitializeParams,
@@ -54,6 +58,8 @@ import {
   type PublishDiagnosticsParams,
   type ReferenceParams,
   type RenameParams,
+  type SelectionRange,
+  type SelectionRangeParams,
   type SignatureHelp,
   type SignatureHelpParams,
   type RequestMessage,
@@ -72,6 +78,8 @@ import { format } from "../formatter/index.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { FUNSCRIPT_VERSION } from "../version.js";
 import { complete } from "./completion.js";
+import { findFoldingRanges } from "./folding.js";
+import { findDocumentHighlights } from "./highlights.js";
 import { findHoverAsync } from "./hover.js";
 import { formatSelection } from "./range-format.js";
 import {
@@ -95,6 +103,7 @@ import {
   workspaceSymbols,
 } from "./navigation.js";
 import { ParsedDocumentCache } from "./parsed-documents.js";
+import { findSelectionRanges } from "./selection.js";
 import {
   fullDocumentRange,
   lineTextAt,
@@ -245,6 +254,13 @@ export class FunScriptLspServer extends EventEmitter {
     connection.onDocumentSymbol((params) =>
       this.onDocumentSymbolHandler(params),
     );
+    connection.onDocumentHighlight((params) =>
+      this.onDocumentHighlightHandler(params),
+    );
+    connection.onFoldingRanges((params) => this.onFoldingRangeHandler(params));
+    connection.onSelectionRanges((params) =>
+      this.onSelectionRangeHandler(params),
+    );
     connection.onWorkspaceSymbol((params) =>
       this.onWorkspaceSymbolHandler(params),
     );
@@ -292,6 +308,9 @@ export class FunScriptLspServer extends EventEmitter {
         documentSymbolProvider: true,
         workspaceSymbolProvider: true,
         referencesProvider: true,
+        documentHighlightProvider: true,
+        foldingRangeProvider: true,
+        selectionRangeProvider: true,
         renameProvider: { prepareProvider: true },
         hoverProvider: true,
         signatureHelpProvider: {
@@ -815,6 +834,40 @@ export class FunScriptLspServer extends EventEmitter {
       : [];
   }
 
+  public onFoldingRangeHandler(params: FoldingRangeParams): FoldingRange[] {
+    const entry = this.resolveDocument(params);
+    return entry
+      ? findFoldingRanges(entry.doc.text, entry.uri, this.parsedDocuments)
+      : [];
+  }
+
+  public onSelectionRangeHandler(
+    params: SelectionRangeParams,
+  ): SelectionRange[] {
+    const entry = this.resolveDocument(params);
+    if (!entry || !params?.positions?.length) return [];
+    return findSelectionRanges(
+      entry.doc.text,
+      entry.uri,
+      params.positions,
+      this.parsedDocuments,
+    );
+  }
+
+  public onDocumentHighlightHandler(
+    params: DocumentHighlightParams,
+  ): DocumentHighlight[] {
+    const entry = this.resolveDocument(params);
+    if (!entry || !params?.position) return [];
+    return findDocumentHighlights(
+      entry.doc.text,
+      entry.uri,
+      params.position,
+      this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
+      this.parsedDocuments,
+    );
+  }
+
   public onWorkspaceSymbolHandler(
     params: WorkspaceSymbolParams,
   ): SymbolInformation[] {
@@ -1217,6 +1270,28 @@ export class FunScriptLspServer extends EventEmitter {
         id: req.id,
         result: this.onDocumentSymbolHandler(
           req.params as DocumentSymbolParams,
+        ),
+      };
+    if (req.method === "textDocument/documentHighlight")
+      return {
+        jsonrpc: "2.0",
+        id: req.id,
+        result: this.onDocumentHighlightHandler(
+          req.params as DocumentHighlightParams,
+        ),
+      };
+    if (req.method === "textDocument/foldingRange")
+      return {
+        jsonrpc: "2.0",
+        id: req.id,
+        result: this.onFoldingRangeHandler(req.params as FoldingRangeParams),
+      };
+    if (req.method === "textDocument/selectionRange")
+      return {
+        jsonrpc: "2.0",
+        id: req.id,
+        result: this.onSelectionRangeHandler(
+          req.params as SelectionRangeParams,
         ),
       };
     if (req.method === "workspace/symbol")

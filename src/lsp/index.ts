@@ -3,10 +3,13 @@ import { FunScriptLspServer } from "./server.js";
 
 export * from "./definition.js";
 export * from "./docs.js";
+export * from "./folding.js";
+export * from "./highlights.js";
 export * from "./hover.js";
 export * from "./imports.js";
 export * from "./inlay-hints.js";
 export * from "./match-arms.js";
+export * from "./selection.js";
 export * from "./server.js";
 
 export {
