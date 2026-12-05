@@ -27,7 +27,6 @@ import { toErrorMessage } from "../errors.js";
 import { TypeScript7Context } from "./typescript7-context.js";
 import { assertLocalImportsResolvable } from "./modules/import-validation.js";
 import { collectFunSourceGraph } from "./modules/source-graph.js";
-import { loadTsCompilerOptions } from "./ts-host.js";
 
 export interface EffectChannelInfo {
   success: string;
@@ -830,88 +829,77 @@ export const queryVirtualFiles = (
   options?: QueryOptions,
 ): Effect.Effect<QueryReport, Error> =>
   Effect.tryPromise({
-    try: async () => {
+    try: async (): Promise<QueryReport> => {
       const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
-      const compilerOptions = loadTsCompilerOptions(cwd);
+      const entries = Object.entries(virtualInputFiles);
+      if (!entries.length) return { schemaVersion: 1, files: [] };
+      const context = new TypeScript7Context({ cwd });
+      try {
+        const virtualTsFiles = new Map<string, string>();
+        const compiledFiles: CompiledVirtualFile[] = [];
+        const virtualSources = new Map(
+          entries.map(([file, content]) => [path.resolve(cwd, file), content]),
+        );
 
-      const virtualTsFiles = new Map<string, string>();
-      const compiledFiles: CompiledVirtualFile[] = [];
-      const virtualSources = new Map(
-        Object.entries(virtualInputFiles).map(([file, content]) => [
-          path.resolve(cwd, file),
-          content,
-        ]),
-      );
+        for (const [filePath, source] of entries) {
+          const fullFunPath = path.isAbsolute(filePath)
+            ? path.normalize(filePath)
+            : path.normalize(path.join(cwd, filePath));
+          const virtualTsPath = toVirtualTsPath(fullFunPath);
 
-      for (const [filePath, source] of Object.entries(virtualInputFiles)) {
-        const fullFunPath = path.isAbsolute(filePath)
-          ? path.normalize(filePath)
-          : path.normalize(path.join(cwd, filePath));
-        const virtualTsPath = toVirtualTsPath(fullFunPath);
-
-        let compiled;
-        try {
-          compiled = await Effect.runPromise(
-            compileString(source, filePath, {
-              sourcemap: false,
-              allowHoles: true,
-              preserveFunImports: true,
-              sourcePath: fullFunPath,
-              virtualSources,
-            }),
-          );
-        } catch (err: unknown) {
-          const compErr =
-            err instanceof CompilerError
-              ? err
-              : new CompilerError(
-                  toErrorMessage(err),
-                  err instanceof Error ? err : new Error(toErrorMessage(err)),
-                );
-          throw new Error(
-            `Failed to compile '${filePath}': ${compErr.message}`,
-          );
-        }
-
-        assertLocalImportsResolvable({
-          filePath,
-          fullFunPath,
-          virtualTsPath,
-          ast: compiled.ast,
-          virtualSources,
-          compilerOptions,
-          cwd,
-        });
-
-        virtualTsFiles.set(virtualTsPath, compiled.typescript);
-        compiledFiles.push({
-          funPath: filePath,
-          virtualTsPath,
-          ast: compiled.ast,
-        });
-      }
-
-      const files: FileQueryReport[] = [];
-
-      if (compiledFiles.length > 0) {
-        const context = new TypeScript7Context({ cwd });
-        try {
-          const program = context.update(virtualTsFiles);
-          const checker = context.getChecker();
-          for (const compiled of compiledFiles) {
-            files.push(
-              inspectCompiledFile(compiled, program, checker, options?.symbol),
+          let compiled;
+          try {
+            compiled = await Effect.runPromise(
+              compileString(source, filePath, {
+                sourcemap: false,
+                allowHoles: true,
+                preserveFunImports: true,
+                sourcePath: fullFunPath,
+                virtualSources,
+              }),
+            );
+          } catch (err: unknown) {
+            const compErr =
+              err instanceof CompilerError
+                ? err
+                : new CompilerError(
+                    toErrorMessage(err),
+                    err instanceof Error ? err : new Error(toErrorMessage(err)),
+                  );
+            throw new Error(
+              `Failed to compile '${filePath}': ${compErr.message}`,
             );
           }
-        } finally {
-          context.close();
-        }
-      }
 
-      return {
-        schemaVersion: 1 as const,
-        files,
-      };
+          assertLocalImportsResolvable({
+            filePath,
+            fullFunPath,
+            virtualTsPath,
+            ast: compiled.ast,
+            virtualSources,
+            context,
+            cwd,
+          });
+
+          virtualTsFiles.set(virtualTsPath, compiled.typescript);
+          compiledFiles.push({
+            funPath: filePath,
+            virtualTsPath,
+            ast: compiled.ast,
+          });
+        }
+
+        const program = context.update(virtualTsFiles);
+        const checker = context.getChecker();
+        return {
+          schemaVersion: 1,
+          files: compiledFiles.map((compiled) =>
+            inspectCompiledFile(compiled, program, checker, options?.symbol),
+          ),
+        };
+      } finally {
+        context.close();
+      }
     },
     catch: (error: unknown) =>
       error instanceof Error

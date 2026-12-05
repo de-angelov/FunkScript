@@ -334,6 +334,28 @@ export makeItem = (id: String): Effect<Item> => Effect.succeed({ id: id, qty: 1 
     }
   });
 
+  it("resolves on-disk TypeScript imports and reports unresolved local modules", async () => {
+    const cwd = await fs.mkdtemp(path.join(tmpDir, "disk-import-"));
+    await fs.writeFile(path.join(cwd, "value.ts"), "export const value = 42;");
+    const query = (specifier: string) =>
+      Effect.runPromise(
+        queryVirtualFiles(
+          {
+            "consumer.fun": `import { value } from "${specifier}"\nexport result = value`,
+          },
+          { cwd },
+        ),
+      );
+    expect((await query("./value.js")).files[0]?.symbols).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "result", type: "42" }),
+      ]),
+    );
+    await expect(query("./missing.js")).rejects.toThrow(
+      /local import '\.\/missing\.js' could not be resolved/,
+    );
+  });
+
   it("loads transitive local imports when querying a single file", async () => {
     const projectDir = await fs.mkdtemp(
       path.join(process.cwd(), ".tmp-query-imports-"),

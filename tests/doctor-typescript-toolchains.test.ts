@@ -18,13 +18,12 @@ async function installManifest(root: string, name: string, version: string) {
 }
 
 describe("TypeScript toolchain health", () => {
-  it("reports compiler-owned native and legacy versions separately from the project", async () => {
+  it("reports the native compiler without a compiler-owned TypeScript 5 installation", async () => {
     const root = await mkdtemp(join(tmpdir(), "funkscript-ts-toolchains-"));
     try {
       const compiler = join(root, "compiler");
       const project = join(root, "project");
       await mkdir(project, { recursive: true });
-      await installManifest(compiler, "typescript", "5.9.3");
       await installManifest(compiler, "typescript71", "7.1.0-beta");
       await installManifest(project, "typescript", "5.9.3");
       const checks = await inspectTypeScriptToolchains(
@@ -36,7 +35,7 @@ describe("TypeScript toolchain health", () => {
       ).toMatchObject({
         status: "pass",
         message: expect.stringMatching(
-          /Legacy checker: TypeScript 5\.9\.3.*native tooling: TypeScript 7\.1\.0-beta/,
+          /Native compiler: TypeScript 7\.1\.0-beta/,
         ),
       });
       expect(
@@ -81,7 +80,6 @@ describe("TypeScript toolchain health", () => {
       const compiler = join(root, "compiler");
       const project = join(root, "project");
       await mkdir(project, { recursive: true });
-      await installManifest(compiler, "typescript", "7.1.0-beta");
       await installManifest(compiler, "typescript71", "7.1.0-beta");
       await installManifest(project, "typescript", "7.1.0-beta");
       const checks = await inspectTypeScriptToolchains(

@@ -27,6 +27,26 @@ Inspect the complete helper before running it: `sed -n '1,240p' scripts/toolchai
 or `Get-Content scripts/toolchain.ps1`. All commands are repository-owned; nothing is
 downloaded or executed remotely.
 
+## Experimental TypeScript 7.1 content mapper
+
+Projects can opt in by installing a version of the `funkscript` package that includes the mapper and adding this top-level entry to `tsconfig.json`.
+
+```json
+{
+  "contentMappers": [
+    { "package": "funkscript", "extensions": [".fun", ".funx"] }
+  ]
+}
+```
+
+In VS Code, use the TypeScript 7 extension in a trusted workspace and grant permission to run the mapper. The FunkScript extension registers both extensions so TypeScript can discover configured projects when a FunkScript file opens. Configured projects take their mapper settings from `tsconfig.json`. Standalone LSP clients enable external code with `initializationOptions.runExternalCode`. The `--runExternalCode` flag is for the compiler CLI. [TypeScript 7.1 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-rc/) · [Content mapper protocol](https://github.com/microsoft/typescript-go/pull/4712)
+
+Import `./greet.fun` and `./badge.funx` directly for live TypeScript checks. To keep an existing `./greet.js` import, add a forwarding file at `.funscript/types/greet.ts` with `export * from "../../greet.fun";` and set `rootDirs` to `[".", ".funscript/types"]` for that layout. Forward a default export separately when needed. Use a `.tsx` forwarding file for a `.funx` source. Existing generated implementation mirrors can serve saved types, so use a separate overlay directory if a build plugin continues to generate those mirrors.
+
+The mapper maps unchanged text for diagnostics and navigation. Diagnostics in rewritten code can be reported at the top of the original file. The FunkScript language server continues to handle source edits such as rename and formatting. The generated type view remains the default because TypeScript versions without content mappers and configured projects without an approved mapper still need it.
+
+Run `npm run build` and `node scripts/check-content-mapper.mjs` to reproduce the headless editor checks. The script starts TypeScript's native language server and verifies unsaved edits to both extensions, direct imports and `.js` forwarding imports, declaration navigation, and exact UTF-16 diagnostic ranges. Set `FUNKSCRIPT_MAPPER_TSC` to an absolute path to another native TypeScript version's `bin/tsc` to run the same checks.
+
 ## Compilation performance benchmarking
 
 To establish reproducible compilation baselines for small files and pipelines, run

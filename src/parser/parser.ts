@@ -218,7 +218,7 @@ export class Parser {
       this.skipNewlines();
     }
 
-    const end = this.previous().span.end;
+    const end = this.previous()?.span.end ?? start;
 
     if (throwOnError && this.diagnostics.length > 0) {
       const err = this.diagnostics[0];

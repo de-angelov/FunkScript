@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import * as cp from "node:child_process";
 import * as path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+import type { ExtensionAPI as NativeTypeScriptAPI } from "typescript71/vscode";
 import {
   LanguageClient,
   type LanguageClientOptions,
@@ -544,6 +545,27 @@ export function activate(context: vscode.ExtensionContext): void {
     { log: true },
   );
   context.subscriptions.push(outputChannel, traceOutputChannel);
+
+  const nativeTypeScript = vscode.extensions.getExtension<NativeTypeScriptAPI>(
+    "TypeScriptTeam.native-preview",
+  );
+  if (nativeTypeScript) {
+    void nativeTypeScript
+      .activate()
+      .then((api) => {
+        if (shuttingDown || !api?.registerContentMappers) return;
+        context.subscriptions.push(
+          api.registerContentMappers(context.extension.id, [
+            { extensions: [".fun", ".funx"] },
+          ]),
+        );
+      })
+      .then(undefined, (error: unknown) => {
+        outputChannel?.warn(
+          `Could not register FunkScript with TypeScript 7: ${String(error)}`,
+        );
+      });
+  }
 
   statusBarItem = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
