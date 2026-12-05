@@ -28,6 +28,8 @@ describe("funkscript explain CLI", () => {
     expect(stdout).toContain("Effect");
     expect(stdout).toContain("Layer");
     expect(stdout).toContain("Context");
+    expect(stdout).toContain("Diagnostics:");
+    expect(stdout).toContain("FS_UNHANDLED_ERROR");
   });
 
   it("explains a specific keyword with signature and snippet", async () => {
@@ -78,6 +80,32 @@ describe("funkscript explain CLI", () => {
     expect(parsed.effect).toBeDefined();
     expect(parsed.schema).toBeDefined();
     expect(parsed.service).toBeDefined();
+    expect(parsed.diagnostics).toContainEqual(
+      expect.objectContaining({ code: "FS_UNHANDLED_ERROR" }),
+    );
+  });
+
+  it("explains stable and legacy diagnostic codes", async () => {
+    const { stdout } = await execFileAsync("node", [
+      binPath,
+      "explain",
+      "FS_UNHANDLED_ERROR",
+    ]);
+    expect(stdout).toContain("FS_UNHANDLED_ERROR");
+    expect(stdout).toContain("Explanation:");
+    expect(stdout).toContain("Suggested action:");
+
+    const { stdout: json } = await execFileAsync("node", [
+      binPath,
+      "explain",
+      "FS_LEXER",
+      "--json",
+    ]);
+    expect(JSON.parse(json)).toMatchObject({
+      code: "FS_LEXER",
+      stableCode: "FS_SYNTAX",
+      funCode: "FUN_PARSE_ERROR",
+    });
   });
 
   it("reports unknown topics and suggests similar names", async () => {

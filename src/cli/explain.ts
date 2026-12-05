@@ -6,6 +6,10 @@ import {
   getDocItem,
   type DocItem,
 } from "../lsp/docs.js";
+import {
+  DIAGNOSTIC_CATALOG,
+  getDiagnosticExplainEntry,
+} from "../compiler/diagnostic-catalog.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 
 function levenshteinDistance(a: string, b: string): number {
@@ -38,7 +42,13 @@ export const explainCommand = (args: string[]) =>
 
     if (isList || positional.length === 0) {
       if (isJson) {
-        yield* Console.log(JSON.stringify(DOC_CATALOG, null, 2));
+        yield* Console.log(
+          JSON.stringify(
+            { ...DOC_CATALOG, diagnostics: DIAGNOSTIC_CATALOG },
+            null,
+            2,
+          ),
+        );
         return;
       }
       const categories: Record<string, DocItem[]> = {
@@ -80,11 +90,34 @@ export const explainCommand = (args: string[]) =>
         lines.push("");
       }
 
+      lines.push("Diagnostics:");
+      for (const diagnostic of DIAGNOSTIC_CATALOG) {
+        lines.push(`  ${diagnostic.code.padEnd(32)} ${diagnostic.summary}`);
+      }
+
       yield* Console.log(lines.join("\n").trimEnd());
       return;
     }
 
     const topic = positional[0];
+    const diagnostic = getDiagnosticExplainEntry(topic.toUpperCase());
+    if (diagnostic) {
+      if (isJson) {
+        yield* Console.log(JSON.stringify(diagnostic, null, 2));
+        return;
+      }
+      const lines = [
+        `${diagnostic.code}${diagnostic.stableCode ? ` (${diagnostic.stableCode})` : ""} — ${diagnostic.summary}`,
+        "",
+        `Explanation:\n  ${diagnostic.explanation}`,
+        `Suggested action:\n  ${diagnostic.suggestedAction}`,
+      ];
+      if (diagnostic.funCode)
+        lines.splice(1, 0, `Classification: ${diagnostic.funCode}`);
+      yield* Console.log(lines.join("\n"));
+      return;
+    }
+
     const item = getDocItem(topic);
 
     if (!item) {

@@ -70,6 +70,12 @@ export function toDiagnostic(
     "LexerError"
       ? "FS_LEXER"
       : "FS_SYNTAX");
+  const diagnosticCode =
+    code === "FS_LEXER"
+      ? "FS_SYNTAX"
+      : typeof code === "string"
+        ? code
+        : undefined;
   const repair =
     source === undefined
       ? undefined
@@ -81,6 +87,7 @@ export function toDiagnostic(
             endLine: endLine + 1,
             endColumn: endChar + 1,
             code,
+            diagnosticCode,
             message: rawMessage,
             severity: "error",
           },
@@ -94,7 +101,7 @@ export function toDiagnostic(
     },
     severity: DiagnosticSeverity.Error,
     source: "funscript",
-    code,
+    code: diagnosticCode ?? code,
     message: rawMessage,
     ...(error instanceof ImportedSchemaError && error.related
       ? {
@@ -120,7 +127,7 @@ export function toDiagnostic(
       : {}),
     data: {
       primaryMessage: rawMessage,
-      diagnosticCode: code === "FS_LEXER" ? "FS_SYNTAX" : code,
+      diagnosticCode,
       ...(documentVersion !== undefined ? { documentVersion } : {}),
       explanation:
         error instanceof ImportedSchemaError
