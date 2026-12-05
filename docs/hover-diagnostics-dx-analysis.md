@@ -95,6 +95,28 @@ useful detail.
   appended after a multi-line `effect { ... }` block, not just single-line
   expressions.
 
+### Follow-up hover fixes
+
+- Inferred local bindings now take precedence over the static docs catalog.
+  Pipeline bindings that cannot be typed render `name: Unknown` with an
+  “annotate the binding” hint instead of `Result` / `Option` language docs or no
+  hover at all.
+- Effect-block functions without an explicit return type still get a hover,
+  using an `Effect<...>` placeholder instead of disappearing.
+- Function-property return types infer arithmetic, comparison, logical, and
+  unary expressions (`n + 1` → `Number`, `not b` → `Boolean`) and use annotated
+  parameter types (`(s: String) => s + 1` → `String`).
+- Locally bound members win over same-named catalog entries such as
+  `Layer.scoped` and `Effect.map`.
+- Tagged unions, structural unions, refinements, and TypeScript-derived schemas
+  now get schema summary headers alongside record schemas. Tagged unions with
+  callback/Effect fields are correctly labeled compile-time contracts, and
+  generic tagged unions get decoder guidance.
+- Generic type-parameter declarations (`<A>`) get a `**type parameter**` hover.
+- Overloaded native signatures collapse to one representative signature plus an
+  overload count instead of dumping the full overload set. Non-call signature
+  object shapes are left intact.
+
 ## Tests added or updated
 
 - `tests/lsp-diagnostic-code.test.ts` (new): LSP codes match CLI JSON and fall
@@ -105,24 +127,35 @@ useful detail.
   `never` / `unknown` / `any`.
 - `tests/diagnostics-json.test.ts`: friendly missing-service message and
   multi-line `effect { ... }` provide repair.
+- `tests/hover-native-overloads.test.ts` (new): overload collapsing and
+  non-overload object shapes.
 - `tests/lsp-hover-consistency.test.ts`: expected Effect signature now includes
-  all three channels; coarse record properties, unannotated parameters, and
-  redundant TypeScript lines are covered.
+  all three channels; coarse record properties, unannotated parameters,
+  redundant TypeScript lines, keyword-doc shadowing, qualified local members,
+  effect-block fallbacks, expression inference, and type parameters are
+  covered.
+- `tests/lsp.test.ts`: shadowing identifiers now expect FunScript-first hover
+  instead of raw TypeScript output.
 
 Targeted suites that passed during this work:
 
 - `tests/lsp-hover-consistency.test.ts`
 - `tests/hover-type-normalizer.test.ts`
 - `tests/effect-diagnostic.test.ts`
+- `tests/hover-native-overloads.test.ts`
 - `tests/lsp-schema-hover.test.ts`
 - `tests/lsp-imported-schema-hover.test.ts`
 - `tests/typescript7-hover.test.ts`
 - `tests/typescript7-schema-hover.test.ts`
 - `tests/lsp-diagnostic-code.test.ts`
 - `tests/diagnostics-json.test.ts -t "missing"`
+- `tests/lsp.test.ts`
 
-The focused run covered 55 tests across these 9 suites. `npm run check`,
-`npm run lint`, `npm run knip`, and Prettier all pass.
+The focused run covered 153 tests across these 11 suites. `npm run check`,
+`npm run lint`, `npm run knip`, and Prettier all pass. The broader
+`npm run test:unit` run passed 1972 tests; its two `lsp-type-diagnostics` timing
+failures reproduce on the pre-change tree, so they are environmental rather
+than regressions from this work.
 
 ## Notes and non-goals
 

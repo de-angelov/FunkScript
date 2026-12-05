@@ -245,12 +245,12 @@ export service Greeter
     const uri = `file://${process.cwd()}/shadow-docs.fun`;
     const mapHover = findHover(source, uri, { line: 2, character: 14 });
     const mapValue = (mapHover?.contents as { value: string })?.value ?? "";
-    expect(mapValue).toContain("```ts\nmap:");
+    expect(mapValue).toContain("export map = (n: Number) => Number");
     expect(mapValue).not.toContain("Array.map");
     const recordHover = findHover(source, uri, { line: 2, character: 19 });
     const recordValue =
       (recordHover?.contents as { value: string })?.value ?? "";
-    expect(recordValue).toContain("```ts\nrecord: { count: number; }");
+    expect(recordValue).toContain("export record: { count: Number; }");
   });
 
   describe("Completion", () => {

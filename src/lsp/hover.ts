@@ -31,6 +31,7 @@ import type {
   ServiceMember,
   TopLevelDeclaration,
   TypeNode,
+  TypeParameter,
   VariantDeclaration,
   VariantField,
 } from "../ast/types.js";
@@ -97,6 +98,7 @@ type AstDeclNode =
   | VariantField
   | ErrorField
   | Parameter
+  | TypeParameter
   | EffectBindStatement;
 
 function isExpectedHoverError(error: unknown): boolean {
@@ -249,8 +251,14 @@ function isCoarseInferredType(type: string): boolean {
   );
 }
 
-function inferQuickExprType(expr: Expression): string {
+function inferQuickExprType(
+  expr: Expression,
+  locals?: ReadonlyMap<string, string>,
+): string {
   switch (expr.kind) {
+    case "Identifier":
+    case "UpperIdentifier":
+      return locals?.get(expr.name) ?? "unknown";
     case "NumberLiteral":
       return "number";
     case "StringLiteral":
@@ -270,6 +278,38 @@ function inferQuickExprType(expr: Expression): string {
       return formatFunctionSignature("fn", expr).replace(/^fn = /, "");
     case "ServiceLayerExpression":
       return formatServiceName(expr.service);
+    case "BinaryExpression": {
+      switch (expr.operator) {
+        case "or":
+        case "and":
+        case "#=":
+        case "#!":
+        case "@=":
+        case "@!":
+        case "<":
+        case "<=":
+        case ">":
+        case ">=":
+          return "boolean";
+        case "+": {
+          const left = inferQuickExprType(expr.left, locals);
+          const right = inferQuickExprType(expr.right, locals);
+          const isString = (type: string) =>
+            type === "string" || type === "String";
+          const isNumber = (type: string) =>
+            type === "number" || type === "Number";
+          if (isString(left) || isString(right)) return "string";
+          if (isNumber(left) || isNumber(right)) return "number";
+          return "unknown";
+        }
+        default:
+          return "number";
+      }
+    }
+    case "UnaryExpression":
+      return expr.operator === "not" ? "boolean" : "number";
+    case "TemplateLiteral":
+      return "string";
     default:
       return "unknown";
   }
@@ -296,6 +336,22 @@ function formatFunctionSignature(
     fn.typeParams && fn.typeParams.length > 0
       ? `<${fn.typeParams.map((p) => p.name.name).join(", ")}>`
       : "";
+  const locals = new Map<string, string>();
+  fn.params.forEach((param, index) => {
+    if (
+      param.name.kind !== "Identifier" &&
+      param.name.kind !== "UpperIdentifier"
+    )
+      return;
+    if (param.typeAnnotation) {
+      locals.set(param.name.name, formatTypeNode(param.typeAnnotation));
+      return;
+    }
+    const inferred = fallback?.parameterTypes[index];
+    if (inferred) {
+      locals.set(param.name.name, formatTsTypeForFun(inferred));
+    }
+  });
   const params = fn.params
     .map((p, index) => {
       const target = formatBindingTarget(p.name);
@@ -310,8 +366,12 @@ function formatFunctionSignature(
     : fallback?.returnType
       ? formatTsTypeForFun(fallback.returnType)
       : fn.body.kind === "BlockStatement"
-        ? "unknown"
-        : inferQuickExprType(fn.body);
+        ? fn.body.statements.length === 0 && fn.body.finalExpression
+          ? formatTsTypeForFun(
+              inferQuickExprType(fn.body.finalExpression, locals),
+            )
+          : "unknown"
+        : formatTsTypeForFun(inferQuickExprType(fn.body, locals));
   return `${name} = ${tp}(${params}) => ${ret}`;
 }
 
@@ -607,7 +667,43 @@ function schemaHoverSummary(
   decl: SchemaDeclaration,
   program?: Program,
 ): string | null {
-  if (!program || decl.body.kind !== "RecordSchema") return null;
+  if (!program) return null;
+  switch (decl.body.kind) {
+    case "TaggedUnionSchema": {
+      const schemas = collectSchemaDeclarations(program);
+      const fields = decl.body.variants.flatMap((variant) => variant.fields);
+      if (
+        fields.some((field) => isContractType(field.typeAnnotation, schemas))
+      ) {
+        return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
+      }
+      const typeParams = decl.typeParams?.map((param) => param.name.name) ?? [];
+      const paramSet = new Set(typeParams);
+      if (
+        typeParams.length > 0 &&
+        fields.some((field) =>
+          usesTypeParameter(field.typeAnnotation, paramSet),
+        )
+      ) {
+        const name = `${decl.id.name}<${typeParams.join(", ")}>`;
+        return `**Generic tagged union schema** \`${name}\`\n\nCall \`${decl.id.name}(${typeParams.map((param) => `schemaFor${param}`).join(", ")})\` with runtime schemas to create a decoder. The type describes decoded data.`;
+      }
+      return `**Tagged union schema** \`${decl.id.name}\`\n\nThis declaration provides a runtime decoder over tagged variants.`;
+    }
+    case "StructuralUnionSchema":
+      return `**Union schema** \`${decl.id.name}\`\n\nThis declaration provides a runtime decoder for the listed member types.`;
+    case "RefinementSchema":
+      return `**Refined schema** \`${decl.id.name}\`\n\nThis declaration applies a runtime refinement to a base type.`;
+    case "TypeSignatureSchema":
+      return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
+    case "TsDerivedSchema":
+    case "ImportedTsSchema":
+      return `**TypeScript-derived schema** \`${decl.id.name}\`\n\nThis declaration derives its runtime schema from TypeScript type information.`;
+    case "RecordSchema":
+      break;
+    default:
+      return null;
+  }
   const schemas = collectSchemaDeclarations(program);
   if (
     decl.body.fields.some((field) =>
@@ -763,14 +859,19 @@ function formatTopLevelDeclarationHover(
           originInfo,
         );
       }
+      const inferred = inferQuickExprType(decl.init);
       const typeStr = decl.typeAnnotation
         ? `: ${formatTypeNode(decl.typeAnnotation)}`
-        : ` = ${inferQuickExprType(decl.init)}`;
+        : `: ${formatTsTypeForFun(inferred)}`;
+      const hint =
+        !decl.typeAnnotation && isCoarseInferredType(inferred)
+          ? "Type could not be inferred; annotate the binding or validate the value."
+          : null;
       return formatMarkdownHover(
         `${prefix}${bindingName}${typeStr}`,
         "binding",
         bindingName,
-        docComment,
+        [docComment, hint].filter(Boolean).join("\n\n") || null,
         originInfo,
       );
     }
@@ -877,6 +978,23 @@ function findHoverInAst(
         ),
       },
       range: spanToRange(serviceParameter.name.span),
+    };
+  }
+
+  const typeParameter = findTypeParameterAtPosition(program, posLine, posCol);
+  if (typeParameter) {
+    const name = typeParameter.name.name;
+    const signature = `type ${name}${
+      typeParameter.constraint
+        ? `: ${formatTypeNode(typeParameter.constraint)}`
+        : ""
+    }`;
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(signature, "type parameter", name, null),
+      },
+      range: spanToRange(typeParameter.name.span),
     };
   }
 
@@ -2071,6 +2189,26 @@ function findTopLevelBindingAtToken(
   return resolved.length === 1 ? resolved[0] : null;
 }
 
+function findTypeParameterAtPosition(
+  program: Program,
+  posLine: number,
+  posCol: number,
+): TypeParameter | null {
+  let found: TypeParameter | null = null;
+  walkAst(program, (node) => {
+    if (found) return false;
+    if (
+      node.kind === "TypeParameter" &&
+      isPositionInSpan(posLine, posCol, node.name.span)
+    ) {
+      found = node;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
 function findParameterAtToken(
   program: Program,
   token: Token,
@@ -2114,6 +2252,73 @@ function isLocalValueName(program: Program, name: string): boolean {
 function memberAccessOwnerBefore(source: string, token: Token): string | null {
   const before = source.slice(0, token.span.start.offset);
   return /([A-Za-z_$][\w$]*)\s*\.\s*$/.exec(before)?.[1] ?? null;
+}
+
+function splitTopLevelSemicolons(text: string): string[] {
+  const parts: string[] = [];
+  let angle = 0;
+  let brace = 0;
+  let paren = 0;
+  let bracket = 0;
+  let quote: string | undefined;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = undefined;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "<") angle++;
+    else if (ch === ">" && text[i - 1] !== "=") angle = Math.max(0, angle - 1);
+    else if (ch === "{") brace++;
+    else if (ch === "}") brace = Math.max(0, brace - 1);
+    else if (ch === "(") paren++;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "[") bracket++;
+    else if (ch === "]") bracket = Math.max(0, bracket - 1);
+    else if (
+      ch === ";" &&
+      angle === 0 &&
+      brace === 0 &&
+      paren === 0 &&
+      bracket === 0
+    ) {
+      parts.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start).trim());
+  return parts.filter(Boolean);
+}
+
+export function collapseNativeOverloads(type: string): {
+  display: string;
+  note: string | null;
+} {
+  const trimmed = type.trim();
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
+    return { display: type, note: null };
+  }
+  const parts = splitTopLevelSemicolons(trimmed.slice(1, -1).trim());
+  if (parts.length <= 1) return { display: type, note: null };
+  // Only call signatures overload; a record with several properties is not an
+  // overload set and must keep its full shape.
+  if (!parts.every((part) => /^(?:new\s+)?(?:<[^>]*>\s*)?\(/.test(part))) {
+    return { display: type, note: null };
+  }
+  const remaining = parts.length - 1;
+  return {
+    display: `{ ${parts[0]}; … ${remaining} more overload${remaining === 1 ? "" : "s"} }`,
+    note: `Native TypeScript · ${parts.length} overloads`,
+  };
 }
 
 function nativePropertyHover(
@@ -2377,10 +2582,16 @@ function symbolHoverFromResult(
     }
     const tags = native.tags;
     const details = [docs, tags].filter(Boolean).join("\n\n");
+    const summary = collapseNativeOverloads(type);
+    const note = summary.note ? `**${summary.note}**` : null;
     return {
       contents: {
         kind: MarkupKind.Markdown,
-        value: `\`\`\`ts\n${token.value}: ${type}\n\`\`\`${details ? `\n\n${details}` : ""}`,
+        value: `\`\`\`ts\n${token.value}: ${summary.display}\n\`\`\`${
+          [note, details].filter(Boolean).length
+            ? `\n\n${[note, details].filter(Boolean).join("\n\n")}`
+            : ""
+        }`,
       },
       range: spanToRange(token.span),
     };
@@ -2520,6 +2731,19 @@ function findHoverInTokens(
       tokens[matchedIndex - 2].type === TokenType.IDENTIFIER)
   ) {
     const prefix = tokens[matchedIndex - 2].value;
+    // A locally bound value's member must win over a same-named catalog entry
+    // such as `Layer.scoped` or `Effect.map`.
+    if (isOnToken) {
+      const memberHover = findMemberHover(
+        source,
+        uri,
+        tokens,
+        matchedIndex,
+        documents,
+        cache,
+      );
+      if (memberHover) return memberHover;
+    }
     const qualified = `${prefix}.${token.value}`;
     const doc = getHoverDocumentation(qualified);
     if (doc) {
@@ -2706,6 +2930,28 @@ function findHoverInTokens(
   if (!skipSymbol && posCol < token.span.end.column) {
     const tsHover = symbolHover(source, uri, token, undefined, documents);
     if (tsHover) return tsHover;
+  }
+
+  // A known local declaration must not lose to the static docs catalog just
+  // because its type could not be inferred. Fall back to the AST formatter with
+  // an inferred signature (e.g. `result: Unknown`) before showing language docs.
+  if (
+    isOnToken &&
+    !isMemberAccess &&
+    (token.type === TokenType.IDENTIFIER ||
+      token.type === TokenType.UPPER_IDENTIFIER)
+  ) {
+    const inferredHover = findHoverInAst(
+      source,
+      uri,
+      posLine,
+      posCol,
+      tokens,
+      documents,
+      cache,
+      true,
+    );
+    if (inferredHover) return inferredHover;
   }
 
   // Case D: Individual keyword, operator, primitive, or Effect function.

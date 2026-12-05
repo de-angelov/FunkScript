@@ -134,6 +134,61 @@ b = p.xs`;
     expect(hover).not.toContain("**TypeScript:**");
   });
 
+  it("does not let keyword docs shadow local inferred bindings", () => {
+    const source = `xs = [1, 2, 3]
+result = xs |> map((n) => n + 1)
+option = xs |> map((n) => n + 1)`;
+    const result = hoverAt(source, "result", 0);
+    expect(result).toContain("**binding**");
+    expect(result).toContain("result:");
+    expect(result).not.toContain("type Result<");
+    const option = hoverAt(source, "option", 0);
+    expect(option).toContain("**binding**");
+    expect(option).not.toContain("type Option<");
+  });
+
+  it("hovers unannotated pipeline bindings instead of dropping them", () => {
+    const source = `xs = [1, 2, 3]
+foo = xs |> map((n) => n + 1)`;
+    const hover = hoverAt(source, "foo", 0);
+    expect(hover).toContain("**binding**");
+    expect(hover).toContain("foo:");
+  });
+
+  it("hovers effect blocks without an explicit return type", () => {
+    const source = `load = (x: Number) =>
+  effect {
+    => x
+  }`;
+    const hover = hoverAt(source, "load", 0);
+    expect(hover).toContain("**function**");
+    expect(hover).toContain("Effect");
+  });
+
+  it("infers binary and unary expression types in function properties", () => {
+    const source = `p = { add: (n: Number) => n + 1, neg: (n: Number) => -n, flag: (b: Boolean) => not b, str: (s: String) => s + 1, dup: (s: String) => s + s }`;
+    expect(hoverAt(source, "add", 0)).toContain("(n: Number) => Number");
+    expect(hoverAt(source, "neg", 0)).toContain("(n: Number) => Number");
+    expect(hoverAt(source, "flag", 0)).toContain("(b: Boolean) => Boolean");
+    expect(hoverAt(source, "str", 0)).toContain("(s: String) => String");
+    expect(hoverAt(source, "dup", 0)).toContain("(s: String) => String");
+  });
+
+  it("keeps locally bound members ahead of catalog docs", () => {
+    const source = `Layer = { scoped: (n: Number) => n }
+x = Layer.scoped(1)`;
+    const hover = hoverAt(source, "scoped", 0);
+    expect(hover).toContain("scoped = (n: Number) => Number");
+    expect(hover).not.toContain("Creates a scoped Effect");
+  });
+
+  it("hovers generic type parameters", () => {
+    const source = "export identity = <A>(value: A): A => value";
+    const hover = hoverAt(source, "A", 0);
+    expect(hover).toContain("**type parameter**");
+    expect(hover).toContain("type A");
+  });
+
   it("keeps declaration hover when unrelated code has a type error", () => {
     const source = `export service Greeter
   greet: (name: String) => Effect<String>

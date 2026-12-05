@@ -127,6 +127,29 @@ export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | 
     ).not.toContain("Generic data schema");
   });
 
+  it("labels tagged and structural unions", () => {
+    expect(
+      hoverName(
+        "export schema Shape =\n  | Circle(radius: Number)\n  | Rect(width: Number)",
+        "Shape",
+      ),
+    ).toContain("**Tagged union schema**");
+    expect(
+      hoverName('export schema Color =\n  | "red"\n  | "blue"', "Color"),
+    ).toContain("**Union schema**");
+  });
+
+  it("labels contract and generic tagged unions", () => {
+    const contract = `export schema Callback = (value: String) => Void
+export schema Handler = | Run(callback: Callback) | Idle`;
+    expect(hoverName(contract, "Handler")).toContain(
+      "**Compile-time contract**",
+    );
+    expect(
+      hoverName("export schema Event<A> = | Loaded(value: A) | Empty", "Event"),
+    ).toContain("**Generic tagged union schema**");
+  });
+
   it("does not label a shadowing parameter as the schema declaration", () => {
     const source =
       "schema Page<A> = { value: A }\nexport read = (Page: String) => Page";
