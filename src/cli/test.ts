@@ -5,17 +5,43 @@ import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { FunScriptError, isFileNotFoundError } from "../errors.js";
 import { parseTestArgs } from "./args.js";
+import { runDoctests } from "./doctest.js";
 import { findFunFiles } from "./io.js";
 
 export const testCommand = (args: string[]) =>
   Effect.gen(function* () {
-    const { isWatch, engine, isFast, forwardArgs } = parseTestArgs(args);
+    const { isDoctest, isWatch, engine, isFast, forwardArgs } =
+      parseTestArgs(args);
     if (engine !== undefined && engine !== "vitest" && engine !== "bun") {
       process.exitCode = 1;
       return yield* Console.error(
         `Unsupported test engine '${engine}'; supported engines: vitest, bun.`,
       );
     }
+    if (isDoctest) {
+      const cwd = process.cwd();
+      const files = yield* Effect.tryPromise({
+        try: () => findFunFiles(cwd),
+        catch: (error) =>
+          error instanceof Error ? error : new Error(String(error)),
+      });
+      const result = yield* Effect.tryPromise({
+        try: () => runDoctests(files, cwd),
+        catch: (error) =>
+          error instanceof Error ? error : new Error(String(error)),
+      });
+      if (result.failures.length > 0) {
+        process.exitCode = 1;
+        for (const failure of result.failures) {
+          yield* Console.error(
+            `${failure.file}:${failure.line}: error: ${failure.message}`,
+          );
+        }
+      } else {
+        yield* Console.log(`Doctests: ${result.count} passed.`);
+      }
+    }
+
     const isBun =
       engine === "bun" ||
       isFast ||

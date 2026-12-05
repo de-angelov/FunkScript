@@ -79,6 +79,7 @@ describe("CLI parseArgs helpers", () => {
         "adds",
       ]),
     ).toEqual({
+      isDoctest: false,
       isWatch: true,
       engine: "vitest",
       isFast: true,
@@ -90,6 +91,18 @@ describe("CLI parseArgs helpers", () => {
         "-t",
         "adds",
       ],
+    });
+  });
+
+  it("consumes --doctest instead of forwarding it to the test runner", () => {
+    expect(
+      parseTestArgs(["--doctest", "--run", "tests/example.test.fun"]),
+    ).toEqual({
+      isDoctest: true,
+      isWatch: false,
+      engine: undefined,
+      isFast: false,
+      forwardArgs: ["--run", "tests/example.test.fun"],
     });
   });
 

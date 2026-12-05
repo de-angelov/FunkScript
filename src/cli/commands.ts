@@ -79,12 +79,13 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   {
     name: "test",
     usage:
-      "test [filters...] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]",
+      "test [filters...] [--doctest] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]",
     description:
-      "Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules.",
+      "Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest also type-checks documented FunScript expression examples.",
     examples: [
       "funkscript test",
       "funkscript test tests/native-funscript.test.fun",
+      "funkscript test --doctest",
       "funkscript test --watch",
       "funkscript test --engine bun",
     ],

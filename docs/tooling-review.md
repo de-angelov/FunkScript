@@ -219,20 +219,19 @@ treat compiler warnings as first-class and make them actionable in CI.
 - `funkscript init` adds the same integration to an existing project without overwriting files;
   require `--force` for replacements.
 
-### 8. No first-class test story
+### 8. Test story (partially implemented)
 
-There is no `funkscript test`, no `*.test.fun` discovery, and no doctests. Elixir's `mix test` and
-`doctest`, and Gleam's `gleam test`, make testing part of the language workflow.
+`funkscript test` now wraps Vitest or Bun, and `--doctest` type-checks fenced `funscript` examples
+in `///` comments. Doctests currently support expressions only; each expression is checked as a
+generated binding in the documented file's import and declaration context.
 
 **Recommendation.**
 
-- Add `funkscript test` as a thin wrapper around Vitest using the same Vite plugin as the app.
-- Discover `**/*.test.fun` and `**/*.test.funx`.
-- Publish a `funscript/vitest` preset so projects can run Vitest directly.
+- Continue improving `*.test.fun` and `*.test.funx` discovery and publish a `funscript/vitest`
+  preset so projects can run Vitest directly.
 - Pass through Vitest flags: `--run`, `--watch`, `--coverage`, `--update`, filters.
 - Typecheck tests by default; `--no-check` skips.
-- Add doctests: extract fenced `funscript` examples from `///` documentation and run them with
-  `--doctest`.
+- Consider statement blocks or executable examples if doctest use cases need more than expressions.
 
 ### 9. `fmt` is not project-wide
 
@@ -379,7 +378,7 @@ users use `funkscript check`. These are two paths that can disagree.
 ### Later (P2) — status update (`0.2.7`)
 
 11. LSP quick fixes and richer language features — `signatureHelp`, `inlayHint`, and `|>>` code action implemented; diagnostic quick fixes, folding/semantic tokens, incremental sync remain open.
-12. `funkscript doc` — implemented (`src/cli/doc.ts`, `src/tooling/doc.ts`); doctests and `--check` remain open.
+12. `funkscript doc` and `funkscript test --doctest` — implemented; docs `--check` remains open.
 13. Persistent incremental cache and faster watch.
 14. Typechecking unification and internal CLI/AST tooling.
 

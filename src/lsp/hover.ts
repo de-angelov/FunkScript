@@ -1889,6 +1889,15 @@ function findMemberHover(
         };
       }
     }
+    if (raw.kind === "BindingDeclaration" || raw.kind === "Parameter") {
+      const arrayMember = nativeArrayMemberHover(
+        uri,
+        objectToken,
+        memberToken,
+        raw,
+      );
+      if (arrayMember) return arrayMember;
+    }
   }
 
   return null;
@@ -2315,6 +2324,78 @@ function memberAccessOwnerBefore(source: string, token: Token): string | null {
   return /([A-Za-z_$][\w$]*)\s*\.\s*$/.exec(before)?.[1] ?? null;
 }
 
+function toNativeTypeScriptType(type: string): string {
+  const primitives: Record<string, string> = {
+    String: "string",
+    Number: "number",
+    Boolean: "boolean",
+    BigInt: "bigint",
+    Symbol: "symbol",
+    Never: "never",
+    Unknown: "unknown",
+    Void: "void",
+  };
+  return type.replace(
+    /\b(String|Number|Boolean|BigInt|Symbol|Never|Unknown|Void)\b/g,
+    (word) => primitives[word] ?? word,
+  );
+}
+
+function arrayTypeForHover(
+  declaration: BindingDeclaration | Parameter,
+): string | null {
+  const annotation = declaration.typeAnnotation;
+  if (annotation?.kind === "ArrayTypeNode") {
+    return `ReadonlyArray<${toNativeTypeScriptType(formatTypeNode(annotation.elementType))}>`;
+  }
+  if (
+    annotation?.kind === "TypeReferenceNode" &&
+    ["Array", "ReadonlyArray"].includes(annotation.name.name) &&
+    annotation.typeArgs?.[0]
+  ) {
+    return `ReadonlyArray<${toNativeTypeScriptType(formatTypeNode(annotation.typeArgs[0]))}>`;
+  }
+  if (
+    declaration.kind !== "BindingDeclaration" ||
+    declaration.init.kind !== "ArrayExpression"
+  )
+    return null;
+  const elementTypes = [
+    ...new Set(
+      declaration.init.elements
+        .map((element) => inferQuickExprType(element))
+        .filter((type) => type !== "unknown" && type !== "Array<unknown>"),
+    ),
+  ];
+  return `Array<${elementTypes.length ? elementTypes.join(" | ") : "unknown"}>`;
+}
+
+function nativeArrayMemberHover(
+  uri: string,
+  objectToken: Token,
+  memberToken: Token,
+  declaration: BindingDeclaration | Parameter,
+): Hover | null {
+  const arrayType = arrayTypeForHover(declaration);
+  if (!arrayType) return null;
+  const owner = "__funscript_hover_array";
+  const probe = `declare const ${owner}: ${arrayType};\n${owner}.${memberToken.value};`;
+  const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+  const native = hoverSymbolTypeScript7(
+    `${filename}.ts`,
+    probe,
+    memberToken.value,
+    { line: 1, character: owner.length + 1 },
+  );
+  if (!native || native.unresolved) return null;
+  return nativePropertyHover(
+    `${objectToken.value}.${memberToken.value}`,
+    native.type,
+    memberToken,
+    [native.docs, native.tags].filter(Boolean).join("\n\n") || null,
+  );
+}
+
 function splitTopLevelSemicolons(text: string): string[] {
   const parts: string[] = [];
   let angle = 0;
@@ -2388,14 +2469,20 @@ function nativePropertyHover(
   token: Token,
   docs: string | null = null,
 ): Hover {
+  const summary = collapseNativeOverloads(type);
+  const documentation = [docs, summary.note ? `**${summary.note}**` : null]
+    .filter(Boolean)
+    .join("\n\n");
   return {
     contents: {
       kind: MarkupKind.Markdown,
       value: formatMarkdownHover(
-        `${name}: ${formatTsTypeForFun(type)}`,
+        `${name}: ${formatTsTypeForFun(summary.display)}`,
         "property",
         name,
-        docs,
+        documentation || null,
+        undefined,
+        type,
       ),
     },
     range: spanToRange(token.span),
@@ -2644,7 +2731,7 @@ function symbolHoverFromResult(
     const tags = native.tags;
     const details = [docs, tags].filter(Boolean).join("\n\n");
     const summary = collapseNativeOverloads(type);
-    const note = summary.note ? `**${summary.note}**` : null;
+    const note = summary.note ? `**${summary.note}**` : "**Native TypeScript**";
     return {
       contents: {
         kind: MarkupKind.Markdown,

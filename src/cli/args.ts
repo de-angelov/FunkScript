@@ -54,6 +54,7 @@ export const COMMAND_PARSE_OPTIONS = {
     fast: { type: "boolean" },
   },
   test: {
+    doctest: { type: "boolean" },
     watch: { type: "boolean" },
     run: { type: "boolean" },
     engine: { type: "string" },
@@ -268,13 +269,20 @@ export function parseHelpTarget(args: readonly string[]): string | undefined {
 }
 
 export interface ParsedTestArgs {
+  isDoctest: boolean;
   isWatch: boolean;
   engine: string | undefined;
   isFast: boolean;
   forwardArgs: string[];
 }
 
-const TEST_CONSUMED_OPTIONS = new Set(["watch", "engine", "fast", "no-check"]);
+const TEST_CONSUMED_OPTIONS = new Set([
+  "doctest",
+  "watch",
+  "engine",
+  "fast",
+  "no-check",
+]);
 
 /** Parse `funkscript test` flags while preserving forwarded runner options and positionals. */
 export function parseTestArgs(args: readonly string[]): ParsedTestArgs {
@@ -314,6 +322,7 @@ export function parseTestArgs(args: readonly string[]): ParsedTestArgs {
   }
 
   return {
+    isDoctest: Boolean(values.doctest),
     isWatch: Boolean(values.watch),
     engine: typeof values.engine === "string" ? values.engine : undefined,
     isFast: Boolean(values.fast),

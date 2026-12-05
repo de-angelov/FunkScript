@@ -85,10 +85,10 @@ funkscript run src/main.fun -- --verbose
 ### `funkscript test`
 
 ```text
-funkscript test [filters...] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]
+funkscript test [filters...] [--doctest] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]
 ```
 
-Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules.
+Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest also type-checks documented FunScript expression examples.
 
 ```sh
 funkscript test
@@ -96,6 +96,10 @@ funkscript test
 
 ```sh
 funkscript test tests/native-funscript.test.fun
+```
+
+```sh
+funkscript test --doctest
 ```
 
 ```sh

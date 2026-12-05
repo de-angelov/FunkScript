@@ -82,6 +82,32 @@ result = values.map((n) => n + 1)`;
     expect(hoverAt(source, "map", 1)).not.toContain("Effect.map");
   });
 
+  it("keeps native array member hovers FunScript-first", () => {
+    const source = `xs = [1, 2, 3]
+size = xs.length
+mapped = xs.map((value) => value + 1)
+count = (xs: Array<Number>) => xs.length`;
+    const length = hoverAt(source, "length");
+    const map = hoverAt(source, "map");
+    const parameterLength = hoverAt(source, "length", 1);
+
+    expect(length).toContain("```funscript\nxs.length: Number");
+    expect(length).toContain("**TypeScript:** `number`");
+    expect(length).not.toContain("```ts");
+    expect(map).toContain("```funscript\nxs.map:");
+    expect(map).not.toContain("```ts");
+    expect(parameterLength).toContain("```funscript\nxs.length: Number");
+  });
+
+  it("labels raw native TypeScript hovers without rewriting native types", () => {
+    const hover = hoverAt("answer = Math.max(1, 2)", "max");
+
+    expect(hover).toContain("```ts\nmax:");
+    expect(hover).toContain("**Native TypeScript**");
+    expect(hover).toContain("number");
+    expect(hover).not.toContain("Number");
+  });
+
   it("does not confuse a record literal key with a schema field", () => {
     const source = `export schema Person = { name: String }
 p = { name: "Ada" }

@@ -91,6 +91,58 @@ export interface DocOptions {
   title?: string;
 }
 
+export interface DocTestSnippet {
+  code: string;
+  line: number;
+}
+
+/** Extract fenced FunScript expressions from `///` documentation comments. */
+export function extractDocTestSnippets(source: string): DocTestSnippet[] {
+  const snippets: DocTestSnippet[] = [];
+  const lines = source.split(/\r?\n/);
+  let docLines: Array<{ text: string; line: number }> = [];
+
+  const flush = () => {
+    let fence: Array<{ text: string; line: number }> | null = null;
+    for (const docLine of docLines) {
+      if (!fence) {
+        if (/^```funscript\s*$/.test(docLine.text.trim())) fence = [];
+        continue;
+      }
+      if (/^```\s*$/.test(docLine.text.trim())) {
+        let start = 0;
+        let end = fence.length;
+        while (start < end && !fence[start].text.trim()) start++;
+        while (end > start && !fence[end - 1].text.trim()) end--;
+        if (start < end) {
+          snippets.push({
+            code: fence
+              .slice(start, end)
+              .map((line) => line.text)
+              .join("\n"),
+            line: fence[start].line,
+          });
+        }
+        fence = null;
+        continue;
+      }
+      fence.push(docLine);
+    }
+    docLines = [];
+  };
+
+  lines.forEach((line, index) => {
+    const comment = /^[ \t]*\/\/\/(?: ?)(.*)$/.exec(line);
+    if (!comment) {
+      flush();
+      return;
+    }
+    docLines.push({ text: comment[1], line: index + 1 });
+  });
+  flush();
+  return snippets;
+}
+
 function extractPrecedingDocComment(
   source: string,
   startOffset: number,
