@@ -87,9 +87,32 @@ result = values.map((n) => n + 1)`;
 p = { name: "Ada" }
 x = p.name`;
     const key = hoverAt(source, "name", 1);
-    expect(key).toContain("name: string");
-    expect(key).not.toContain("name: String");
-    expect(hoverAt(source, "name", 2)).toContain("p.name: string");
+    expect(key).toContain("name: String");
+    expect(key).toContain("**property**");
+    expect(key).not.toContain("**field**");
+    expect(hoverAt(source, "name", 2)).toContain("p.name: String");
+  });
+
+  it("renders unannotated parameter inference in FunScript spelling", () => {
+    const source = `export service Greeter
+  greet: (name: String) => Effect<String>
+
+export GreeterLive = Greeter {
+  greet: (name) => Effect.succeed("Hello, {name}!")
+}`;
+    const parameter = hoverAt(source, "name", 1);
+    expect(parameter).toContain("name: String");
+    expect(parameter).toContain("**parameter**");
+    expect(parameter).not.toContain("```ts");
+  });
+
+  it("flags implicit any on parameters without contextual inference", () => {
+    const source = "export add = (a, b) => a + b";
+    const parameter = hoverAt(source, "a", 0);
+    expect(parameter).toContain("a: Unknown");
+    expect(parameter).toContain("**parameter**");
+    expect(parameter).toContain("Implicit `any`");
+    expect(parameter).not.toContain("```ts");
   });
 
   it("keeps declaration hover when unrelated code has a type error", () => {

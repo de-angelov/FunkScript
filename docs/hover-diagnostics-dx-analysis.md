@@ -44,6 +44,10 @@ useful detail.
   identifier rewrites run, so string literal types are not mangled.
 - `Effect` types always render all three channels with `Never` defaults:
   `Effect<A, E, R>`.
+- Unannotated parameter hovers and record-literal property hovers use the same
+  normalizer instead of the raw TypeScript fallback, so they render `String` /
+  `Number` / `Array<T>` with the usual `**parameter**` and `**property**`
+  headers.
 
 ### Native-checker fallback
 
@@ -91,10 +95,13 @@ useful detail.
 
 - `tests/lsp-diagnostic-code.test.ts` (new): LSP codes match CLI JSON and fall
   back to numeric codes when needed.
+- `tests/hover-type-normalizer.test.ts` (new): primitive, array, `Effect`, and
+  quoted-literal normalization cases.
 - `tests/diagnostics-json.test.ts`: friendly missing-service message and
   multi-line `effect { ... }` provide repair.
 - `tests/lsp-hover-consistency.test.ts`: expected Effect signature now includes
-  all three channels.
+  all three channels; record-literal properties and unannotated service
+  parameters render FunScript spelling.
 
 Targeted suites that passed during this work:
 
@@ -115,3 +122,7 @@ Targeted suites that passed during this work:
   `--maxWorkers=1`.
 - Hover remains FunScript-first; the TypeScript line is supplemental and is
   omitted when it would only repeat the FunScript signature.
+- Unannotated parameters without contextual inference (for example a plain
+  `(a, b) => a + b` binding) are rejected by strict TypeScript (TS7006,
+  implicit `any`). Hover shows `Unknown` and calls out the implicit `any`, so
+  the fix is to annotate the parameter rather than rely on body inference.

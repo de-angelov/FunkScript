@@ -204,7 +204,7 @@ function formatTypeNode(typeNode: TypeNode): string {
 }
 
 /** Normalize a native TypeScript type into FunkScript spelling for the FunScript view. */
-function formatTsTypeForFun(type: string): string {
+export function formatTsTypeForFun(type: string): string {
   const quoted: string[] = [];
   let result = type.replace(
     /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g,
@@ -842,7 +842,7 @@ function findHoverInAst(
     const signature =
       recordEntry.value.kind === "FunctionExpression"
         ? formatFunctionSignature(name, recordEntry.value)
-        : `${name}: ${inferred}`;
+        : `${name}: ${formatTsTypeForFun(inferred)}`;
     return {
       contents: {
         kind: MarkupKind.Markdown,
@@ -1752,7 +1752,7 @@ function findMemberHover(
         const signature =
           entry.value.kind === "FunctionExpression"
             ? formatFunctionSignature(fullName, entry.value)
-            : `${fullName}: ${inferred}`;
+            : `${fullName}: ${formatTsTypeForFun(inferred)}`;
         return {
           contents: {
             kind: MarkupKind.Markdown,
@@ -1925,7 +1925,9 @@ function formatRecordMemberHover(
           `${objTok.value}.${token.value}`,
           recMember.expr,
         )
-      : `${objTok.value}.${token.value}: ${inferQuickExprType(recMember.expr)}`;
+      : `${objTok.value}.${token.value}: ${formatTsTypeForFun(
+          inferQuickExprType(recMember.expr),
+        )}`;
   const docComment = extractLeadingDocComment(
     recMember.ownerSource,
     recMember.expr.span.start.line,
@@ -2069,6 +2071,25 @@ function findTopLevelBindingAtToken(
   return resolved.length === 1 ? resolved[0] : null;
 }
 
+function findParameterAtToken(
+  program: Program,
+  token: Token,
+): Parameter | null {
+  let found: Parameter | null = null;
+  walkAst(program, (node) => {
+    if (found) return false;
+    if (
+      node.kind === "Parameter" &&
+      node.name.span.start.offset === token.span.start.offset
+    ) {
+      found = node;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
 function symbolHoverFromResult(
   source: string,
   token: Token,
@@ -2192,6 +2213,29 @@ function symbolHoverFromResult(
     }
     // A failed native module/type lookup is not a user-visible `any` type.
     if (native.unresolved) return null;
+    // Unannotated parameters are deliberately left to the native checker so
+    // hover can show an inferred type. Render that type in FunScript spelling
+    // instead of falling through to the raw TypeScript hover below.
+    const parameter = findParameterAtToken(result.ast, token);
+    if (parameter) {
+      const name = formatBindingTarget(parameter.name);
+      const implicitAny =
+        native.type === "any"
+          ? "Implicit `any` — annotate this parameter to give it a concrete type."
+          : null;
+      return {
+        contents: {
+          kind: MarkupKind.Markdown,
+          value: formatMarkdownHover(
+            `${name}: ${formatTsTypeForFun(native.type)}`,
+            "parameter",
+            name,
+            implicitAny,
+          ),
+        },
+        range: spanToRange(token.span),
+      };
+    }
     const binding = findTopLevelBindingAtToken(source, result, token);
     if (binding) {
       const prefix = `${
