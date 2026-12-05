@@ -712,6 +712,16 @@ function formatTopLevelDeclarationHover(
   }
 }
 
+function isFullyTypedBinding(decl: BindingDeclaration): boolean {
+  if (decl.typeAnnotation) return true;
+  if (decl.init.kind === "ServiceLayerExpression") return true;
+  if (decl.init.kind !== "FunctionExpression") return false;
+  return (
+    decl.init.returnType !== undefined &&
+    decl.init.params.every((param) => param.typeAnnotation !== undefined)
+  );
+}
+
 function findHoverInAst(
   source: string,
   uri: string,
@@ -797,6 +807,15 @@ function findHoverInAst(
 
   const range = spanToRange(match.originNode.span);
   const declNode = match.declarationNode as AstDeclNode;
+  const declaration =
+    declNode.kind === "ExportDeclaration" ? declNode.declaration : declNode;
+  // Prefer the checker for inferred bindings so hover keeps the inferred type
+  // (including Effect requirements) instead of showing a coarse `unknown`.
+  if (
+    declaration.kind === "BindingDeclaration" &&
+    !isFullyTypedBinding(declaration)
+  )
+    return null;
 
   if (declNode.kind === "ExportDeclaration") {
     return {
@@ -2163,6 +2182,8 @@ function findHoverInTokens(
   const { token, index: matchedIndex } = matched;
   const isMemberAccess =
     matchedIndex >= 2 && tokens[matchedIndex - 1].type === TokenType.DOT;
+  const isOnToken =
+    posCol >= token.span.start.column && posCol < token.span.end.column;
 
   if (token.type === TokenType.JSX_ATTRIBUTE_NAME) {
     return findJsxAttributeHover(
@@ -2349,7 +2370,7 @@ function findHoverInTokens(
     }
   }
 
-  if (isMemberAccess) {
+  if (isMemberAccess && isOnToken) {
     const memberHover = findMemberHover(
       source,
       uri,
@@ -2365,6 +2386,7 @@ function findHoverInTokens(
   // available when unrelated code fails type-checking and gives declarations
   // one consistent FunScript signature instead of a raw TS type.
   if (
+    isOnToken &&
     !isMemberAccess &&
     (token.type === TokenType.IDENTIFIER ||
       token.type === TokenType.UPPER_IDENTIFIER)
