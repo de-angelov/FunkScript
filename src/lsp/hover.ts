@@ -13,8 +13,10 @@ import type {
   BlockStatement,
   EffectBindStatement,
   ErrorDeclaration,
+  ErrorField,
   ExportDeclaration,
   Expression,
+  FieldEntry,
   FunctionExpression,
   ImportDeclaration,
   ImportSpecifier,
@@ -30,7 +32,9 @@ import type {
   TopLevelDeclaration,
   TypeNode,
   VariantDeclaration,
+  VariantField,
 } from "../ast/types.js";
+import { walkAst } from "../ast/walk.js";
 import { compileString, type CompileResult } from "../compiler.js";
 import { pipelineCompanionCandidates } from "../compiler/pipelines/catalog.js";
 import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
@@ -90,6 +94,8 @@ type AstDeclNode =
   | VariantDeclaration
   | ServiceMember
   | RecordFieldSchema
+  | VariantField
+  | ErrorField
   | Parameter
   | EffectBindStatement;
 
@@ -215,9 +221,19 @@ function inferQuickExprType(expr: Expression): string {
       return "JSX.Element";
     case "FunctionExpression":
       return formatFunctionSignature("fn", expr).replace(/^fn = /, "");
+    case "ServiceLayerExpression":
+      return formatServiceName(expr.service);
     default:
       return "unknown";
   }
+}
+
+function formatServiceName(service: Expression): string {
+  if (service.kind === "Identifier" || service.kind === "UpperIdentifier")
+    return service.name;
+  if (service.kind === "MemberExpression")
+    return `${formatServiceName(service.object)}.${service.property.name}`;
+  return "Service";
 }
 
 function formatFunctionSignature(
@@ -365,6 +381,7 @@ function findImportedDeclaration(
   cache?: ParsedDocumentCache,
 ): {
   doc: HoverDocument;
+  program: Program;
   modulePath: string;
   outer: ExportDeclaration;
   decl: ExportDeclaration["declaration"];
@@ -391,6 +408,7 @@ function findImportedDeclaration(
     if (found) {
       return {
         doc: targetDoc,
+        program: targetAst,
         modulePath,
         outer: found.outer,
         decl: found.decl,
@@ -400,47 +418,165 @@ function findImportedDeclaration(
   return null;
 }
 
-function formatSchemaSignature(
-  decl: SchemaDeclaration,
-  isExported: boolean,
-): string {
-  const prefix = isExported ? "export " : "";
-  const tp =
-    decl.typeParams && decl.typeParams.length > 0
-      ? `<${decl.typeParams.map((p) => p.name.name).join(", ")}>`
-      : "";
-  const header = `${prefix}schema ${decl.id.name}${tp}`;
-  switch (decl.body.kind) {
-    case "RecordSchema": {
-      if (decl.body.fields.length === 0) return `${header} = {}`;
-      const fields = decl.body.fields
-        .map((f) => `  ${f.name.name}: ${formatTypeNode(f.typeAnnotation)}`)
-        .join("\n");
-      return `${header} = {\n${fields}\n}`;
-    }
-    case "TaggedUnionSchema": {
-      const variants = decl.body.variants
-        .map((v) => {
-          if (v.fields.length === 0) return `  | ${v.name.name}`;
-          const fields = v.fields
-            .map((f) => `${f.name.name}: ${formatTypeNode(f.typeAnnotation)}`)
-            .join(", ");
-          return `  | ${v.name.name}(${fields})`;
-        })
-        .join("\n");
-      return `${header} =\n${variants}`;
-    }
-    case "StructuralUnionSchema":
-      return `${header} = ${decl.body.members.map(formatTypeNode).join(" | ")}`;
-    case "RefinementSchema":
-      return `${header} = ${formatTypeNode(decl.body.baseType)} |> ...`;
-    case "TypeSignatureSchema":
-      return `${header} = ${formatTypeNode(decl.body.signature)}`;
-    case "TsDerivedSchema":
-      return `${header} = ts ${formatTypeNode(decl.body.targetType)}`;
-    case "ImportedTsSchema":
-      return `${header} = from ts<${formatTypeNode(decl.body.typeNode)}>`;
+function collectSchemaDeclarations(
+  program: Program,
+): Map<string, SchemaDeclaration> {
+  const schemas = new Map<string, SchemaDeclaration>();
+  for (const top of program.body) {
+    const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
+    if (decl.kind === "SchemaDeclaration")
+      schemas.set(decl.id.name, decl);
   }
+  return schemas;
+}
+
+function isContractType(
+  typeNode: TypeNode,
+  schemas: ReadonlyMap<string, SchemaDeclaration>,
+  seen: ReadonlySet<string> = new Set(),
+): boolean {
+  switch (typeNode.kind) {
+    case "FunctionTypeNode":
+    case "EffectTypeNode":
+      return true;
+    case "TypeReferenceNode": {
+      const name = typeNode.name.name;
+      const target = schemas.get(name);
+      if (target) {
+        if (seen.has(name)) return false;
+        const next = new Set(seen).add(name);
+        switch (target.body.kind) {
+          case "TypeSignatureSchema":
+            return isContractType(target.body.signature, schemas, next);
+          case "RecordSchema":
+            return target.body.fields.some((field) =>
+              isContractType(field.typeAnnotation, schemas, next),
+            );
+          case "TaggedUnionSchema":
+            return target.body.variants.some((variant) =>
+              variant.fields.some((field) =>
+                isContractType(field.typeAnnotation, schemas, next),
+              ),
+            );
+          case "StructuralUnionSchema":
+            return target.body.members.some((member) =>
+              isContractType(member, schemas, next),
+            );
+          case "RefinementSchema":
+            return isContractType(target.body.baseType, schemas, next);
+          case "TsDerivedSchema":
+          case "ImportedTsSchema":
+            return false;
+        }
+      }
+      return (typeNode.typeArgs ?? []).some((arg) =>
+        isContractType(arg, schemas, seen),
+      );
+    }
+    case "QualifiedTypeReferenceNode":
+      return (typeNode.typeArgs ?? []).some((arg) =>
+        isContractType(arg, schemas, seen),
+      );
+    case "RecordTypeNode":
+      return typeNode.fields.some((field) =>
+        isContractType(field.typeAnnotation, schemas, seen),
+      );
+    case "ArrayTypeNode":
+      return isContractType(typeNode.elementType, schemas, seen);
+    case "UnionTypeNode":
+    case "IntersectionTypeNode":
+      return typeNode.types.some((type) =>
+        isContractType(type, schemas, seen),
+      );
+    case "ParenthesizedTypeNode":
+      return isContractType(typeNode.typeNode, schemas, seen);
+    case "IndexedAccessTypeNode":
+      return isContractType(typeNode.objectType, schemas, seen);
+    default:
+      return false;
+  }
+}
+
+function usesTypeParameter(
+  typeNode: TypeNode,
+  typeParams: ReadonlySet<string>,
+): boolean {
+  switch (typeNode.kind) {
+    case "TypeReferenceNode":
+      return (
+        typeParams.has(typeNode.name.name) ||
+        (typeNode.typeArgs ?? []).some((arg) =>
+          usesTypeParameter(arg, typeParams),
+        )
+      );
+    case "QualifiedTypeReferenceNode":
+      return (typeNode.typeArgs ?? []).some((arg) =>
+        usesTypeParameter(arg, typeParams),
+      );
+    case "FunctionTypeNode":
+      return (
+        typeNode.params.some(
+          (param) =>
+            param.typeAnnotation !== undefined &&
+            usesTypeParameter(param.typeAnnotation, typeParams),
+        ) || usesTypeParameter(typeNode.returnType, typeParams)
+      );
+    case "EffectTypeNode":
+      return (
+        usesTypeParameter(typeNode.success, typeParams) ||
+        (typeNode.error !== undefined &&
+          usesTypeParameter(typeNode.error, typeParams)) ||
+        (typeNode.requirements !== undefined &&
+          usesTypeParameter(typeNode.requirements, typeParams))
+      );
+    case "RecordTypeNode":
+      return typeNode.fields.some((field) =>
+        usesTypeParameter(field.typeAnnotation, typeParams),
+      );
+    case "ArrayTypeNode":
+      return usesTypeParameter(typeNode.elementType, typeParams);
+    case "UnionTypeNode":
+    case "IntersectionTypeNode":
+      return typeNode.types.some((type) =>
+        usesTypeParameter(type, typeParams),
+      );
+    case "ParenthesizedTypeNode":
+      return usesTypeParameter(typeNode.typeNode, typeParams);
+    case "IndexedAccessTypeNode":
+      return (
+        usesTypeParameter(typeNode.objectType, typeParams) ||
+        usesTypeParameter(typeNode.indexType, typeParams)
+      );
+    default:
+      return false;
+  }
+}
+
+function schemaHoverSummary(
+  decl: SchemaDeclaration,
+  program?: Program,
+): string | null {
+  if (!program || decl.body.kind !== "RecordSchema") return null;
+  const schemas = collectSchemaDeclarations(program);
+  if (
+    decl.body.fields.some((field) =>
+      isContractType(field.typeAnnotation, schemas),
+    )
+  ) {
+    return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
+  }
+  const typeParams = decl.typeParams?.map((param) => param.name.name) ?? [];
+  const paramSet = new Set(typeParams);
+  if (
+    typeParams.length > 0 &&
+    decl.body.fields.some((field) =>
+      usesTypeParameter(field.typeAnnotation, paramSet),
+    )
+  ) {
+    const name = `${decl.id.name}<${typeParams.join(", ")}>`;
+    return `**Generic data schema** \`${name}\`\n\nCall \`${decl.id.name}(${typeParams.map((param) => `schemaFor${param}`).join(", ")})\` with runtime schemas to create a decoder. The type describes decoded data.`;
+  }
+  return `**Data schema** \`${decl.id.name}\`\n\nThis declaration provides a runtime schema and a decoded data type.`;
 }
 
 function formatErrorSignature(
@@ -466,9 +602,34 @@ function formatServiceSignature(
     return `${prefix}service ${decl.id.name}`;
   }
   const members = decl.members
-    .map((m) => `  ${m.name.name}: ${formatTypeNode(m.signature)}`)
+    .map((m) => `  ${formatServiceMemberSignature(m)}`)
     .join("\n");
   return `${prefix}service ${decl.id.name}\n${members}`;
+}
+
+function formatServiceMemberSignature(member: ServiceMember): string {
+  return `${member.name.name}: ${formatTypeNode(member.signature)}`;
+}
+
+function formatFieldSignature(
+  field: RecordFieldSchema | VariantField | ErrorField,
+): string {
+  return `${field.name.name}: ${formatTypeNode(field.typeAnnotation)}`;
+}
+
+function formatParameterSignature(parameter: Parameter): string {
+  const name = `${parameter.isRest ? "..." : ""}${formatBindingTarget(parameter.name)}`;
+  return parameter.typeAnnotation
+    ? `${name}: ${formatTypeNode(parameter.typeAnnotation)}`
+    : name;
+}
+
+function formatVariantSignature(decl: VariantDeclaration): string {
+  if (decl.fields.length === 0) return `| ${decl.name.name}`;
+  const fields = decl.fields
+    .map((field) => formatFieldSignature(field))
+    .join(", ");
+  return `| ${decl.name.name}(${fields})`;
 }
 
 function formatTopLevelDeclarationHover(
@@ -480,19 +641,25 @@ function formatTopLevelDeclarationHover(
   outer: TopLevelDeclaration,
   source: string,
   originInfo?: string,
+  program?: Program,
 ): string {
   const isExported = outer.kind === "ExportDeclaration";
   const docComment = extractLeadingDocComment(source, outer.span.start.line);
 
   switch (decl.kind) {
-    case "SchemaDeclaration":
+    case "SchemaDeclaration": {
+      const signature = source
+        .slice(outer.span.start.offset, outer.span.end.offset)
+        .trim();
+      const summary = schemaHoverSummary(decl, program);
       return formatMarkdownHover(
-        formatSchemaSignature(decl, isExported),
+        signature,
         "schema",
         decl.id.name,
-        docComment,
+        [summary, docComment].filter(Boolean).join("\n\n") || null,
         originInfo,
       );
+    }
     case "ErrorDeclaration":
       return formatMarkdownHover(
         formatErrorSignature(decl, isExported),
@@ -512,6 +679,15 @@ function formatTopLevelDeclarationHover(
     case "BindingDeclaration": {
       const bindingName = formatBindingTarget(decl.id);
       const prefix = `${isExported ? "export " : ""}${decl.isMut ? "mut " : ""}`;
+      if (decl.init.kind === "ServiceLayerExpression") {
+        return formatMarkdownHover(
+          `${prefix}${bindingName} = ${formatServiceName(decl.init.service)} { ... }`,
+          "service layer",
+          bindingName,
+          docComment,
+          originInfo,
+        );
+      }
       if (decl.init.kind === "FunctionExpression") {
         const sig = `${prefix}${formatFunctionSignature(bindingName, decl.init, decl.typeAnnotation)}`;
         return formatMarkdownHover(
@@ -548,6 +724,73 @@ function findHoverInAst(
   const program = tryParseProgram(source, uri, tokens, cache);
   if (!program) return null;
 
+  const serviceImplementation = findServiceImplementationMemberAtPosition(
+    program,
+    posLine,
+    posCol,
+    uri,
+    documents,
+    cache,
+  );
+  if (serviceImplementation) {
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          formatServiceMemberSignature(serviceImplementation.member),
+          "service member",
+          `${serviceImplementation.service.id.name}.${serviceImplementation.member.name.name}`,
+          null,
+          `implements \`${serviceImplementation.serviceName}\``,
+        ),
+      },
+      range: spanToRange(serviceImplementation.keySpan),
+    };
+  }
+
+  const recordEntry = findRecordEntryAtPosition(program, posLine, posCol);
+  if (recordEntry) {
+    const name = recordEntry.key.name;
+    const signature =
+      recordEntry.value.kind === "FunctionExpression"
+        ? formatFunctionSignature(name, recordEntry.value)
+        : `${name}: ${inferQuickExprType(recordEntry.value)}`;
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          signature,
+          recordEntry.value.kind === "FunctionExpression"
+            ? "function"
+            : "property",
+          name,
+          extractLeadingDocComment(source, recordEntry.span.start.line),
+        ),
+      },
+      range: spanToRange(recordEntry.key.span),
+    };
+  }
+
+  const serviceParameter = findServiceMemberParameterAtPosition(
+    program,
+    posLine,
+    posCol,
+  );
+  if (serviceParameter) {
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          formatParameterSignature(serviceParameter),
+          "parameter",
+          formatBindingTarget(serviceParameter.name),
+          null,
+        ),
+      },
+      range: spanToRange(serviceParameter.name.span),
+    };
+  }
+
   const finder = new DefinitionFinder(posLine, posCol);
   const match = finder.find(program);
   if (!match) return null;
@@ -563,6 +806,8 @@ function findHoverInAst(
           declNode.declaration,
           declNode,
           source,
+          undefined,
+          program,
         ),
       },
       range,
@@ -578,7 +823,77 @@ function findHoverInAst(
     return {
       contents: {
         kind: MarkupKind.Markdown,
-        value: formatTopLevelDeclarationHover(declNode, declNode, source),
+        value: formatTopLevelDeclarationHover(
+          declNode,
+          declNode,
+          source,
+          undefined,
+          program,
+        ),
+      },
+      range,
+    };
+  }
+
+  if (declNode.kind === "ServiceMember") {
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          formatServiceMemberSignature(declNode),
+          "service member",
+          declNode.name.name,
+          extractLeadingDocComment(source, declNode.span.start.line),
+        ),
+      },
+      range,
+    };
+  }
+
+  if (
+    declNode.kind === "RecordFieldSchema" ||
+    declNode.kind === "VariantField" ||
+    declNode.kind === "ErrorField"
+  ) {
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          formatFieldSignature(declNode),
+          "field",
+          declNode.name.name,
+          extractLeadingDocComment(source, declNode.span.start.line),
+        ),
+      },
+      range,
+    };
+  }
+
+  if (declNode.kind === "Parameter") {
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          formatParameterSignature(declNode),
+          "parameter",
+          formatBindingTarget(declNode.name),
+          null,
+        ),
+      },
+      range,
+    };
+  }
+
+  if (declNode.kind === "VariantDeclaration") {
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          formatVariantSignature(declNode),
+          "variant",
+          declNode.name.name,
+          extractLeadingDocComment(source, declNode.span.start.line),
+        ),
       },
       range,
     };
@@ -608,6 +923,7 @@ function findHoverInAst(
           imported.outer,
           imported.doc.text,
           `imported from \`${imported.modulePath}\``,
+          imported.program,
         ),
       },
       range,
@@ -1242,6 +1558,226 @@ function findJsxAttributeHover(
   };
 }
 
+function findMemberHover(
+  source: string,
+  uri: string,
+  tokens: Token[],
+  matchedIndex: number,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): Hover | null {
+  if (
+    matchedIndex < 2 ||
+    tokens[matchedIndex - 1].type !== TokenType.DOT ||
+    (tokens[matchedIndex - 2].type !== TokenType.IDENTIFIER &&
+      tokens[matchedIndex - 2].type !== TokenType.UPPER_IDENTIFIER)
+  )
+    return null;
+  const objectToken = tokens[matchedIndex - 2];
+  const memberToken = tokens[matchedIndex];
+  const program = tryParseProgram(source, uri, tokens, cache);
+  if (!program) return null;
+  const definition = new DefinitionFinder(
+    objectToken.span.start.line,
+    objectToken.span.start.column,
+  ).find(program);
+  const declNode = definition?.declarationNode as AstDeclNode | undefined;
+  if (!declNode) return null;
+  const raw =
+    declNode.kind === "ExportDeclaration" ? declNode.declaration : declNode;
+  const fullName = `${objectToken.value}.${memberToken.value}`;
+
+  if (raw.kind === "ServiceDeclaration") {
+    const member = raw.members.find((m) => m.name.name === memberToken.value);
+    if (!member) return null;
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: formatMarkdownHover(
+          formatServiceMemberSignature(member),
+          "service member",
+          fullName,
+          extractLeadingDocComment(source, member.span.start.line),
+        ),
+      },
+      range: spanToRange(memberToken.span),
+    };
+  }
+
+  if (raw.kind === "BindingDeclaration" || raw.kind === "Parameter") {
+    const typeNode = raw.typeAnnotation;
+    if (typeNode) {
+      const prop = findPropInTypeNode(
+        typeNode,
+        memberToken.value,
+        program,
+        source,
+        uri,
+        documents,
+        cache,
+      );
+      if (prop) {
+        return {
+          contents: {
+            kind: MarkupKind.Markdown,
+            value: formatMarkdownHover(
+              `${fullName}: ${prop.typeText}`,
+              "property",
+              fullName,
+              prop.docComment,
+            ),
+          },
+          range: spanToRange(memberToken.span),
+        };
+      }
+    }
+    if (
+      raw.kind === "BindingDeclaration" &&
+      raw.init.kind === "RecordExpression"
+    ) {
+      const entry = raw.init.entries.find(
+        (item): item is FieldEntry =>
+          item.kind === "FieldEntry" && item.key.name === memberToken.value,
+      );
+      if (entry) {
+        const signature =
+          entry.value.kind === "FunctionExpression"
+            ? formatFunctionSignature(fullName, entry.value)
+            : `${fullName}: ${inferQuickExprType(entry.value)}`;
+        return {
+          contents: {
+            kind: MarkupKind.Markdown,
+            value: formatMarkdownHover(
+              signature,
+              entry.value.kind === "FunctionExpression"
+                ? "function"
+                : "property",
+              fullName,
+              extractLeadingDocComment(source, entry.value.span.start.line),
+            ),
+          },
+          range: spanToRange(memberToken.span),
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function findServiceDeclaration(
+  program: Program,
+  service: Expression,
+  uri: string,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): ServiceDeclaration | null {
+  if (service.kind !== "Identifier" && service.kind !== "UpperIdentifier")
+    return null;
+  for (const top of program.body) {
+    const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
+    if (decl.kind === "ServiceDeclaration" && decl.id.name === service.name)
+      return decl;
+  }
+  const imported = findImportedDeclaration(
+    program,
+    uri,
+    service.name,
+    documents,
+    cache,
+  );
+  return imported?.decl.kind === "ServiceDeclaration" ? imported.decl : null;
+}
+
+function findServiceImplementationMemberAtPosition(
+  program: Program,
+  posLine: number,
+  posCol: number,
+  uri: string,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): {
+  service: ServiceDeclaration;
+  serviceName: string;
+  member: ServiceMember;
+  keySpan: ServiceMember["span"];
+} | null {
+  let result: {
+    service: ServiceDeclaration;
+    serviceName: string;
+    member: ServiceMember;
+    keySpan: ServiceMember["span"];
+  } | null = null;
+  walkAst(program, (node) => {
+    if (result || node.kind !== "ServiceLayerExpression") return;
+    let keyName: string | null = null;
+    let keySpan: ServiceMember["span"] | null = null;
+    walkAst(node.implementation, (inner) => {
+      if (
+        inner.kind === "FieldEntry" &&
+        isPositionInSpan(posLine, posCol, inner.key.span)
+      ) {
+        keyName = inner.key.name;
+        keySpan = inner.key.span;
+        return false;
+      }
+    });
+    if (!keyName || !keySpan) return;
+    const service = findServiceDeclaration(
+      program,
+      node.service,
+      uri,
+      documents,
+      cache,
+    );
+    if (!service) return;
+    const member = service.members.find((item) => item.name.name === keyName);
+    if (!member) return;
+    result = {
+      service,
+      serviceName: formatServiceName(node.service),
+      member,
+      keySpan,
+    };
+    return false;
+  });
+  return result;
+}
+
+function findRecordEntryAtPosition(
+  program: Program,
+  posLine: number,
+  posCol: number,
+): FieldEntry | null {
+  let found: FieldEntry | null = null;
+  walkAst(program, (node) => {
+    if (
+      node.kind === "FieldEntry" &&
+      isPositionInSpan(posLine, posCol, node.key.span)
+    ) {
+      found = node;
+      return false;
+    }
+  });
+  return found;
+}
+
+function findServiceMemberParameterAtPosition(
+  program: Program,
+  posLine: number,
+  posCol: number,
+): Parameter | null {
+  for (const top of program.body) {
+    const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
+    if (decl.kind !== "ServiceDeclaration") continue;
+    for (const member of decl.members)
+      for (const parameter of member.signature.params)
+        if (isPositionInSpan(posLine, posCol, parameter.name.span))
+          return parameter;
+  }
+  return null;
+}
+
 function formatRecordMemberHover(
   tokens: Token[],
   matchedIndex: number,
@@ -1625,6 +2161,8 @@ function findHoverInTokens(
   }
 
   const { token, index: matchedIndex } = matched;
+  const isMemberAccess =
+    matchedIndex >= 2 && tokens[matchedIndex - 1].type === TokenType.DOT;
 
   if (token.type === TokenType.JSX_ATTRIBUTE_NAME) {
     return findJsxAttributeHover(
@@ -1811,6 +2349,38 @@ function findHoverInTokens(
     }
   }
 
+  if (isMemberAccess) {
+    const memberHover = findMemberHover(
+      source,
+      uri,
+      tokens,
+      matchedIndex,
+      documents,
+      cache,
+    );
+    if (memberHover) return memberHover;
+  }
+
+  // Prefer the parsed declaration for local identifiers. This keeps hover
+  // available when unrelated code fails type-checking and gives declarations
+  // one consistent FunScript signature instead of a raw TS type.
+  if (
+    !isMemberAccess &&
+    (token.type === TokenType.IDENTIFIER ||
+      token.type === TokenType.UPPER_IDENTIFIER)
+  ) {
+    const astHover = findHoverInAst(
+      source,
+      uri,
+      posLine,
+      posCol,
+      tokens,
+      documents,
+      cache,
+    );
+    if (astHover) return astHover;
+  }
+
   // Try TypeScript symbol hover before static DOC_CATALOG fallback so user
   // identifiers/member accesses named `map`, `filter`, `fail`, `record`, `error`,
   // etc. show their inferred TS type instead of static Effect docs.
@@ -1819,16 +2389,20 @@ function findHoverInTokens(
     if (tsHover) return tsHover;
   }
 
-  // Case D: Individual keyword, operator, primitive, or Effect function
-  const doc = getHoverDocumentation(token.value);
-  if (doc) {
-    return {
-      contents: {
-        kind: MarkupKind.Markdown,
-        value: doc,
-      },
-      range: spanToRange(token.span),
-    };
+  // Case D: Individual keyword, operator, primitive, or Effect function.
+  // A member name without its prefix (e.g. `map` in `values.map`) must not
+  // inherit unrelated catalog docs.
+  if (!isMemberAccess) {
+    const doc = getHoverDocumentation(token.value);
+    if (doc) {
+      return {
+        contents: {
+          kind: MarkupKind.Markdown,
+          value: doc,
+        },
+        range: spanToRange(token.span),
+      };
+    }
   }
 
   return null;
@@ -2028,19 +2602,23 @@ function findHoverInLineText(
       }
     }
 
-    // Check if the word itself has hover docs
-    const ownDoc = getHoverDocumentation(word);
-    if (ownDoc) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: ownDoc,
-        },
-        range: {
-          start: { line: lineIndex, character: start },
-          end: { line: lineIndex, character: end },
-        },
-      };
+    // Check if the word itself has hover docs. A member name without its
+    // prefix (e.g. `map` in `values.map`) must not inherit unrelated docs.
+    const isMemberWord = start > 1 && currentLine[start - 1] === ".";
+    if (!isMemberWord) {
+      const ownDoc = getHoverDocumentation(word);
+      if (ownDoc) {
+        return {
+          contents: {
+            kind: MarkupKind.Markdown,
+            value: ownDoc,
+          },
+          range: {
+            start: { line: lineIndex, character: start },
+            end: { line: lineIndex, character: end },
+          },
+        };
+      }
     }
 
     // Check if followed by a dot: `Word.Suffix`

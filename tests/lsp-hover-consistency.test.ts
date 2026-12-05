@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { findHover } from "../src/lsp/hover.js";
+
+const URI = "file:///project/hover.fun";
+
+function hoverAt(source: string, word: string, occurrence = 0): string {
+  const pattern = new RegExp(`\\b${word}\\b`, "g");
+  let match: RegExpExecArray | null;
+  let count = 0;
+  while ((match = pattern.exec(source))) {
+    if (count++ !== occurrence) continue;
+    const before = source.slice(0, match.index);
+    const line = before.split("\n").length - 1;
+    const character = match.index - before.lastIndexOf("\n") - 1;
+    const hover = findHover(source, URI, { line, character });
+    return (
+      (hover?.contents as { value?: string } | undefined)?.value ?? ""
+    );
+  }
+  throw new Error(`missing ${word} #${occurrence}`);
+}
+
+describe("hover consistency", () => {
+  it("uses one FunScript signature for declarations and usages", () => {
+    const source =
+      "export add = (a: Number, b: Number): Number => a + b\nresult = add(1, 2)";
+    const declaration = hoverAt(source, "add", 0);
+    expect(declaration).toContain(
+      "```funscript\nexport add = (a: Number, b: Number) => Number",
+    );
+    expect(hoverAt(source, "add", 1)).toBe(declaration);
+    expect(hoverAt(source, "a", 0)).toContain("**parameter** `a`");
+    expect(hoverAt(source, "a", 1)).toBe(hoverAt(source, "a", 0));
+  });
+
+  it("renders service layers, members, and parameters consistently", () => {
+    const source = `export service Greeter
+  greet: (name: String) => Effect<String>
+
+export GreeterLive = Greeter {
+  greet: (name) => Effect.succeed("Hello, {name}!")
+}`;
+    expect(hoverAt(source, "Greeter", 0)).toContain(
+      "export service Greeter",
+    );
+    expect(hoverAt(source, "Greeter", 1)).toBe(hoverAt(source, "Greeter", 0));
+    expect(hoverAt(source, "GreeterLive", 0)).toContain(
+      "**service layer** `GreeterLive`",
+    );
+    expect(hoverAt(source, "greet", 0)).toContain(
+      "greet: (name: String) => Effect<String>",
+    );
+    expect(hoverAt(source, "greet", 1)).toContain("implements `Greeter`");
+    expect(hoverAt(source, "name", 0)).toContain("**parameter** `name`");
+  });
+
+  it("keeps schema declarations and references consistent", () => {
+    const source = `export schema Person = { name: String }
+read = (person: Person) => person.name`;
+    const declaration = hoverAt(source, "Person", 0);
+    expect(declaration).toContain(
+      "export schema Person = { name: String }",
+    );
+    expect(declaration).toContain("**Data schema** `Person`");
+    expect(hoverAt(source, "Person", 1)).toBe(declaration);
+    expect(hoverAt(source, "name", 0)).toContain("name: String");
+    expect(hoverAt(source, "name", 1)).toContain("person.name: String");
+  });
+
+  it("preserves multiline schemas and explains generic/contract schemas", () => {
+    const source = `export schema Color =
+  | "red"
+  | "blue"
+export schema Page<A> = { items: Array<A> }
+export schema Handler<A> = { handle: (value: A) => Void }`;
+    expect(hoverAt(source, "Color")).toContain(
+      'schema Color =\n  | "red"\n  | "blue"',
+    );
+    expect(hoverAt(source, "Page")).toContain("Generic data schema");
+    expect(hoverAt(source, "Page")).toContain("Page(schemaForA)");
+    expect(hoverAt(source, "Handler")).toContain("Compile-time contract");
+  });
+
+  it("does not borrow keyword docs for unrelated members", () => {
+    const source = `export schema Person = { map: String }
+values = [1, 2]
+result = values.map((n) => n + 1)`;
+    expect(hoverAt(source, "map", 1)).not.toContain("Effect.map");
+  });
+
+  it("does not confuse a record literal key with a schema field", () => {
+    const source = `export schema Person = { name: String }
+p = { name: "Ada" }
+x = p.name`;
+    const key = hoverAt(source, "name", 1);
+    expect(key).toContain("name: string");
+    expect(key).not.toContain("name: String");
+    expect(hoverAt(source, "name", 2)).toContain("p.name: string");
+  });
+
+  it("keeps declaration hover when unrelated code has a type error", () => {
+    const source = `export service Greeter
+  greet: (name: String) => Effect<String>
+
+export broken: MissingType = 1`;
+    expect(hoverAt(source, "Greeter")).toContain("export service Greeter");
+  });
+});

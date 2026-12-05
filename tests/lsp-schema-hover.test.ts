@@ -52,7 +52,7 @@ export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | 
     });
     const text =
       (hover?.contents as { value?: string } | undefined)?.value ?? "";
-    expect(text).toContain("string");
+    expect(text).toContain("schema UserId = String");
     expect(text).not.toMatch(/\bany\b/);
   });
 
