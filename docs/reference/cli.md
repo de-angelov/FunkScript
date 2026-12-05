@@ -2,7 +2,7 @@
 
 # CLI reference
 
-FunkScript 0.2.10. This page is generated from [the CLI command catalogue](../../src/cli/commands.ts).
+FunkScript 0.2.11. This page is generated from [the CLI command catalogue](../../src/cli/commands.ts).
 
 ## Commands
 
