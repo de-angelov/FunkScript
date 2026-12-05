@@ -31,9 +31,12 @@ useful detail.
 
 `src/lsp/hover.ts`
 
-- Hover always renders a FunScript-first signature.
+- FunScript values render a FunScript-first signature. Imported native-only
+  symbols keep their native TypeScript signature as an explicit interop
+  exception.
 - Inferred top-level bindings now render as FunScript signatures plus an
-  optional `**TypeScript:** \`...\`` line for the original native type.
+  optional `**TypeScript:** \`...\`` line for the original native type. The line
+  is omitted when the native type is identical to the FunScript display.
 - A shared `formatTsTypeForFun` normalizer converts native types into the
   spelling FunScript uses:
   - `string` → `String`, `number` → `Number`, `boolean` → `Boolean`
@@ -44,16 +47,17 @@ useful detail.
   identifier rewrites run, so string literal types are not mangled.
 - `Effect` types always render all three channels with `Never` defaults:
   `Effect<A, E, R>`.
-- Unannotated parameter hovers and record-literal property hovers use the same
-  normalizer instead of the raw TypeScript fallback, so they render `String` /
-  `Number` / `Array<T>` with the usual `**parameter**` and `**property**`
-  headers.
+- Unannotated parameter and record-property hovers (including coarse nested
+  records and arrays) use the same normalizer instead of the raw TypeScript
+  fallback, so they render `String` / `Number` / `Array<T>` with the usual
+  `**parameter**` and `**property**` headers.
 
 ### Native-checker fallback
 
 - Record properties whose AST inference is coarse (`unknown`,
   `Array<unknown>`, `Effect<...>`, `{ ... }`) now fall through to the native
-  TypeScript checker instead of showing the placeholder.
+  TypeScript checker instead of showing the placeholder, and the native result is
+  rendered through `formatTsTypeForFun` with a `**property**` header.
 - Unannotated parameters fall through to the native checker so hover shows an
   inferred type rather than just the parameter name.
 - `src/lsp/hover-ts7.ts` now returns the call signature parameter and return
@@ -97,16 +101,19 @@ useful detail.
   back to numeric codes when needed.
 - `tests/hover-type-normalizer.test.ts` (new): primitive, array, `Effect`, and
   quoted-literal normalization cases.
+- `tests/effect-diagnostic.test.ts` (new): missing-service channel diff ignores
+  `never` / `unknown` / `any`.
 - `tests/diagnostics-json.test.ts`: friendly missing-service message and
   multi-line `effect { ... }` provide repair.
 - `tests/lsp-hover-consistency.test.ts`: expected Effect signature now includes
-  all three channels; record-literal properties and unannotated service
-  parameters render FunScript spelling.
+  all three channels; coarse record properties, unannotated parameters, and
+  redundant TypeScript lines are covered.
 
 Targeted suites that passed during this work:
 
 - `tests/lsp-hover-consistency.test.ts`
 - `tests/hover-type-normalizer.test.ts`
+- `tests/effect-diagnostic.test.ts`
 - `tests/lsp-schema-hover.test.ts`
 - `tests/lsp-imported-schema-hover.test.ts`
 - `tests/typescript7-hover.test.ts`
@@ -114,7 +121,7 @@ Targeted suites that passed during this work:
 - `tests/lsp-diagnostic-code.test.ts`
 - `tests/diagnostics-json.test.ts -t "missing"`
 
-The focused run covered 51 tests across these 8 suites. `npm run check`,
+The focused run covered 55 tests across these 9 suites. `npm run check`,
 `npm run lint`, `npm run knip`, and Prettier all pass.
 
 ## Notes and non-goals

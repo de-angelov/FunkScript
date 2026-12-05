@@ -2090,6 +2090,52 @@ function findParameterAtToken(
   return found;
 }
 
+/** Whether a name belongs to a local binding or parameter (rather than an import). */
+function isLocalValueName(program: Program, name: string): boolean {
+  let found = false;
+  walkAst(program, (node) => {
+    if (found) return false;
+    if (
+      (node.kind === "BindingDeclaration" &&
+        "name" in node.id &&
+        node.id.name === name) ||
+      (node.kind === "Parameter" &&
+        "name" in node.name &&
+        node.name.name === name)
+    ) {
+      found = true;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
+function memberAccessOwnerBefore(source: string, token: Token): string | null {
+  const before = source.slice(0, token.span.start.offset);
+  return /([A-Za-z_$][\w$]*)\s*\.\s*$/.exec(before)?.[1] ?? null;
+}
+
+function nativePropertyHover(
+  name: string,
+  type: string,
+  token: Token,
+  docs: string | null = null,
+): Hover {
+  return {
+    contents: {
+      kind: MarkupKind.Markdown,
+      value: formatMarkdownHover(
+        `${name}: ${formatTsTypeForFun(type)}`,
+        "property",
+        name,
+        docs,
+      ),
+    },
+    range: spanToRange(token.span),
+  };
+}
+
 function symbolHoverFromResult(
   source: string,
   token: Token,
@@ -2236,6 +2282,26 @@ function symbolHoverFromResult(
         range: spanToRange(token.span),
       };
     }
+    // Coarse record property values (nested records, arrays, Effect blocks)
+    // deliberately fall through to the native checker. Render that result as a
+    // FunScript property instead of falling through to the raw TS hover.
+    const recordEntry = findRecordEntryAtPosition(
+      result.ast,
+      token.span.start.line,
+      token.span.start.column,
+    );
+    if (recordEntry) {
+      return nativePropertyHover(
+        recordEntry.key.name,
+        native.type,
+        token,
+        extractLeadingDocComment(source, recordEntry.key.span.start.line),
+      );
+    }
+    const owner = memberAccessOwnerBefore(source, token);
+    if (owner && isLocalValueName(result.ast, owner)) {
+      return nativePropertyHover(`${owner}.${token.value}`, native.type, token);
+    }
     const binding = findTopLevelBindingAtToken(source, result, token);
     if (binding) {
       const prefix = `${
@@ -2268,16 +2334,17 @@ function symbolHoverFromResult(
           range: spanToRange(token.span),
         };
       }
+      const funType = formatTsTypeForFun(native.type);
       return {
         contents: {
           kind: MarkupKind.Markdown,
           value: formatMarkdownHover(
-            `${prefix}${name}: ${formatTsTypeForFun(native.type)}`,
+            `${prefix}${name}: ${funType}`,
             "binding",
             name,
             docComment,
             undefined,
-            native.type,
+            funType === native.type.trim() ? undefined : native.type,
           ),
         },
         range: spanToRange(token.span),

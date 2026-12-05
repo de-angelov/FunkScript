@@ -59,7 +59,10 @@ export function missingServicesFromEffectChannels(
   const expectedServices = new Set(
     splitTopLevel(expected, "|")
       .map(normalize)
-      .filter((part) => part && part !== "never"),
+      .filter(
+        (part) =>
+          part && part !== "never" && part !== "unknown" && part !== "any",
+      ),
   );
   return actualServices.filter((part) => !expectedServices.has(part));
 }

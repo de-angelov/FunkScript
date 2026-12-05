@@ -115,6 +115,25 @@ export GreeterLive = Greeter {
     expect(parameter).not.toContain("```ts");
   });
 
+  it("normalizes coarse record property types", () => {
+    const source = `p = { nested: { age: 3 }, xs: [1, 2] }
+a = p.nested
+b = p.xs`;
+    expect(hoverAt(source, "nested", 0)).toContain("nested: { age: Number; }");
+    expect(hoverAt(source, "nested", 1)).toContain(
+      "p.nested: { age: Number; }",
+    );
+    expect(hoverAt(source, "xs", 0)).toContain("xs: Array<Number>");
+    expect(hoverAt(source, "xs", 1)).toContain("p.xs: Array<Number>");
+    expect(hoverAt(source, "nested", 0)).toContain("**property**");
+  });
+
+  it("omits a TypeScript line that repeats the FunScript signature", () => {
+    const hover = hoverAt("x = 5", "x");
+    expect(hover).toContain("x: 5");
+    expect(hover).not.toContain("**TypeScript:**");
+  });
+
   it("keeps declaration hover when unrelated code has a type error", () => {
     const source = `export service Greeter
   greet: (name: String) => Effect<String>
