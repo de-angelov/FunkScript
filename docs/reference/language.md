@@ -258,7 +258,7 @@ Pass a deferred expression to a function.
 expression |>> thunkFunction
 ```
 
-Wraps the expression and earlier pipeline stages in a zero-argument function. The receiving function decides when and how often to evaluate it.
+Wraps the expression and earlier pipeline stages in a zero-argument function. Use `_` as a direct call argument to choose where that function goes. The receiving function decides when and how often to evaluate it.
 
 ### Syntax-checked example
 
@@ -268,10 +268,13 @@ readConfig = (path: String) =>
 
 buildPage = () =>
   makePage() |>> sync
+
+choose = (primary: Option<Number>, findBackup: () => Option<Number>) =>
+  findBackup() |>> Option.orElse(primary, _)
 ```
 
 
-See also: `|>`, `Effect.sync`.
+See also: `|>`, `Effect.sync`, `Option.orElse`.
 
 ## `and`
 

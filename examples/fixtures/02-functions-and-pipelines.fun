@@ -16,3 +16,6 @@ export processed =
   |> add(10, _)
   |> multiplyBy(2)
   |> clamp(0, 100, _)
+
+export choose = (primary: Option<Number>, findBackup: () => Option<Number>) =>
+  findBackup() |>> Option.orElse(primary, _)

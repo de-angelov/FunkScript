@@ -772,9 +772,9 @@ export const DOC_MAP: Record<string, DocDef> = {
     "operator",
     "expression |>> thunkFunction",
     "Pass a deferred expression to a function.",
-    "Wraps the expression and earlier pipeline stages in a zero-argument function. The receiving function decides when and how often to evaluate it.",
-    "readConfig = (path: String) =>\n  readFile(path) |>> try |> orDie\n\nbuildPage = () =>\n  makePage() |>> sync",
-    ["|>", "Effect.sync"],
+    "Wraps the expression and earlier pipeline stages in a zero-argument function. Use `_` as a direct call argument to choose where that function goes. The receiving function decides when and how often to evaluate it.",
+    "readConfig = (path: String) =>\n  readFile(path) |>> try |> orDie\n\nbuildPage = () =>\n  makePage() |>> sync\n\nchoose = (primary: Option<Number>, findBackup: () => Option<Number>) =>\n  findBackup() |>> Option.orElse(primary, _)",
+    ["|>", "Effect.sync", "Option.orElse"],
   ],
   "<-": [
     "operator",

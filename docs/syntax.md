@@ -892,7 +892,7 @@ Semantics:
   - In a single-stage pipeline, `value |> add(1, _)` compiles directly to `add(1, value)`.
   - In a multi-stage pipeline, `|> add(1, _)` compiles to the stage `(v) => add(1, v)`
     inside `pipe(...)`.
-- At most one `_` placeholder may appear as a direct call argument of a `|>` stage.
+- At most one `_` placeholder may appear as a direct call argument of a `|>` or `|>>` stage.
   Nested uses like `|> f(g(_))` or `_.field` are rejected in favor of an explicit lambda
   `(x) => f(g(x))` so there is never scope ambiguity.
 - A pipeline of two or more stages compiles to Effect's `pipe`.
@@ -942,6 +942,16 @@ and user-defined thunk-taking functions also work. As with ordinary `|>`,
 subsequent stages run on the result. Use parentheses to control which expression
 is delayed. `|>>` does not itself execute an Effect or catch errors; the receiving
 function determines both behavior and error semantics.
+
+Use `_` to place the thunk in a specific argument slot. Here `Option.orElse`
+calls `findBackup()` only when `primary` is `None`.
+
+```funscript
+choose = (primary: Option<Number>, findBackup: () => Option<Number>) =>
+  findBackup() |>> Option.orElse(primary, _)
+```
+
+This passes the same arguments as `Option.orElse(primary, () => findBackup())`.
 
 ### 5.1 Type-directed pipeline resolution (auto-namespace)
 
