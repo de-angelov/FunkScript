@@ -72,34 +72,31 @@ export async function inspectTypeScriptToolchains(
 ): Promise<DoctorCheck[]> {
   const compilerRequire = createRequire(compilerEntry);
   const projectRequire = createRequire(path.join(projectRoot, "package.json"));
-  const [legacy, native, project] = await Promise.all([
-    resolveTypeScriptPackage(compilerRequire, "typescript"),
+  const [native, project] = await Promise.all([
     resolveTypeScriptPackage(compilerRequire, "typescript71"),
     resolveTypeScriptPackage(projectRequire, "typescript"),
   ]);
   const checks: DoctorCheck[] = [
-    legacy && native
+    native
       ? {
           name: "Compiler TypeScript toolchains",
           status: "pass",
-          message: `Legacy checker: TypeScript ${legacy.version} (${legacy.manifest}); native tooling: TypeScript ${native.version} (${native.manifest}).`,
+          message: `Native compiler: TypeScript ${native.version} (${native.manifest}).`,
         }
       : {
           name: "Compiler TypeScript toolchains",
           status: "fail",
-          message: `Cannot resolve ${[!legacy && "legacy checker TypeScript", !native && "native TypeScript tooling"].filter(Boolean).join(" and ")} from the running FunkScript installation; reinstall its dependencies.`,
+          message:
+            "Cannot resolve native TypeScript tooling from the running FunkScript installation; reinstall its dependencies.",
         },
   ];
-  const different =
-    project &&
-    ((legacy && project.version !== legacy.version) ||
-      (native && project.version !== native.version));
+  const different = native && project && project.version !== native.version;
   checks.push(
     project
       ? {
           name: "Project TypeScript version",
           status: different ? "warning" : "pass",
-          message: `Project resolves TypeScript ${project.version} (${project.manifest}).${different ? " Its version differs from one or more compiler toolchains; project tsc and FunkScript tooling may report different results." : ""}`,
+          message: `Project resolves TypeScript ${project.version} (${project.manifest}).${different ? " Its version differs from FunkScript's native compiler; project tsc and FunkScript tooling may report different results." : ""}`,
         }
       : {
           name: "Project TypeScript version",

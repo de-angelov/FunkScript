@@ -30,6 +30,7 @@ const createdClients: any[] = [];
 
 vi.mock("vscode", () => {
   return {
+    extensions: { getExtension: vi.fn() },
     window: {
       createOutputChannel: vi.fn((name: string) => ({
         ...mockOutputChannel,
@@ -527,6 +528,37 @@ describe("VS Code Extension Package (TASK-018)", () => {
         await deactResult;
       }
       expect((client as any).stopped).toBe(true);
+    });
+
+    it("registers configured mapper extensions with the native TypeScript extension", async () => {
+      const { activate, deactivate } =
+        await import("../editors/vscode/src/extension.js");
+      const { extensions } = await import("vscode");
+      const registration = { dispose: vi.fn() };
+      const registerContentMappers = vi.fn(() => registration);
+      vi.mocked(extensions.getExtension).mockReturnValueOnce({
+        activate: async () => ({ registerContentMappers }),
+      } as unknown as ReturnType<typeof extensions.getExtension>);
+      const context = {
+        subscriptions: [],
+        extension: { id: "de-angelov.funkscript-vscode" },
+      };
+
+      try {
+        activate(context as unknown as import("vscode").ExtensionContext);
+        await vi.waitFor(() =>
+          expect(registerContentMappers).toHaveBeenCalledWith(
+            context.extension.id,
+            [{ extensions: [".fun", ".funx"] }],
+          ),
+        );
+        expect(extensions.getExtension).toHaveBeenCalledWith(
+          "TypeScriptTeam.native-preview",
+        );
+        expect(context.subscriptions).toContain(registration);
+      } finally {
+        await deactivate();
+      }
     });
   });
 

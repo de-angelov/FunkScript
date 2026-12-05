@@ -1,7 +1,7 @@
 import * as path from "node:path";
-import ts from "typescript";
 import type { Program } from "../../ast/types.js";
 import { resolveFunModule, sourceFileExists } from "./resolution.js";
+import type { TypeScript7Context } from "../typescript7-context.js";
 
 export interface LocalImportValidationOptions {
   filePath: string;
@@ -9,7 +9,7 @@ export interface LocalImportValidationOptions {
   virtualTsPath: string;
   ast: Program;
   virtualSources: ReadonlyMap<string, string>;
-  compilerOptions: ts.CompilerOptions;
+  context: TypeScript7Context;
   cwd: string;
 }
 
@@ -67,13 +67,7 @@ export function assertLocalImportsResolvable(
       continue;
     }
 
-    const resolved = ts.resolveModuleName(
-      specifier,
-      options.virtualTsPath,
-      options.compilerOptions,
-      ts.sys,
-    ).resolvedModule;
-    if (!resolved) {
+    if (!options.context.hasHostModule(specifier, options.virtualTsPath)) {
       throw new Error(
         `Failed to resolve imports for '${options.filePath}': local import '${specifier}' could not be resolved from virtualInputFiles or disk. Include the imported source or load the complete module graph from disk.`,
       );

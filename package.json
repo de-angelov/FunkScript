@@ -14,6 +14,14 @@
     "funscript": "dist/cli/index.js"
   },
   "main": "./dist/index.js",
+  "typescript": {
+    "contentMapper": {
+      "exec": [
+        "node",
+        "dist/lsp/content-mapper.js"
+      ]
+    }
+  },
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js",

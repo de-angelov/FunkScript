@@ -167,6 +167,13 @@ export class TypeScript7Context {
     }
   }
 
+  hasHostModule(specifier: string, importer: string): boolean {
+    return (
+      this.defaultResolver.resolveModuleName(specifier, path.dirname(importer))
+        .resolvedModule !== undefined
+    );
+  }
+
   /** Type checker for the active snapshot, invalidated by the next update. */
   getChecker(): Checker {
     if (this.closed || !this.snapshot || this.programId === undefined)
