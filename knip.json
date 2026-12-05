@@ -1,9 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
+    "src/bun-preload.ts",
+    "src/lsp/content-mapper.ts",
     "src/lsp/diagnostics-worker.ts",
     "src/lsp/code-action-worker.ts",
-    "src/lsp/rename-worker.ts"
+    "src/lsp/rename-worker.ts",
+    "scripts/check-content-mapper.mjs"
   ],
   "ignore": [
     "docs/prototypes/**",

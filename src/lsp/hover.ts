@@ -424,8 +424,7 @@ function collectSchemaDeclarations(
   const schemas = new Map<string, SchemaDeclaration>();
   for (const top of program.body) {
     const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
-    if (decl.kind === "SchemaDeclaration")
-      schemas.set(decl.id.name, decl);
+    if (decl.kind === "SchemaDeclaration") schemas.set(decl.id.name, decl);
   }
   return schemas;
 }
@@ -485,9 +484,7 @@ function isContractType(
       return isContractType(typeNode.elementType, schemas, seen);
     case "UnionTypeNode":
     case "IntersectionTypeNode":
-      return typeNode.types.some((type) =>
-        isContractType(type, schemas, seen),
-      );
+      return typeNode.types.some((type) => isContractType(type, schemas, seen));
     case "ParenthesizedTypeNode":
       return isContractType(typeNode.typeNode, schemas, seen);
     case "IndexedAccessTypeNode":
@@ -537,9 +534,7 @@ function usesTypeParameter(
       return usesTypeParameter(typeNode.elementType, typeParams);
     case "UnionTypeNode":
     case "IntersectionTypeNode":
-      return typeNode.types.some((type) =>
-        usesTypeParameter(type, typeParams),
-      );
+      return typeNode.types.some((type) => usesTypeParameter(type, typeParams));
     case "ParenthesizedTypeNode":
       return usesTypeParameter(typeNode.typeNode, typeParams);
     case "IndexedAccessTypeNode":
