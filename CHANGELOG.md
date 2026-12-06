@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The docs site now includes generated language, CLI, package entry point,
+  diagnostics, example, and tested-example references, with FunkScript syntax
+  highlighting. `npm run docs:generate` refreshes the repository and site
+  references together, and the generated CLI reference now lists `funkscript help`.
 - Diagnostics and tagged-union documentation now reflect shipped behavior: type errors
   render a single FunkScript code frame, and generic tagged unions work at compile time.
 - Monomorphic tagged unions now emit a `Schema.TaggedUnion` companion and a

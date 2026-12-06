@@ -21,11 +21,18 @@ describe("CLI help contract", () => {
       "repl",
       "lsp",
       "fmt",
+      "help",
       "version",
     ]) {
       expect(help).toContain(`funkscript ${command}`);
       expect(docs).toContain(`\`funkscript ${command}`);
     }
+  });
+
+  it("shows per-command help through the help command", () => {
+    const output = runCli("help", "check");
+    expect(output).toContain("funkscript check");
+    expect(output).toContain("Statically type-check files");
   });
 
   it("clearly marks planned wrappers as unavailable", () => {

@@ -188,6 +188,12 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     ],
   },
   {
+    name: "help",
+    usage: "help [command]",
+    description: "Show the command overview or per-command usage and examples.",
+    examples: ["funkscript help", "funkscript help check"],
+  },
+  {
     name: "version",
     aliases: ["-v", "--version"],
     usage: "version",

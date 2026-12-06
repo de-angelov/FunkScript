@@ -49,7 +49,7 @@ differentInstances = first @! second
 
 See also: `@=`, `#=`, `#!`.
 
-## `@=` (reference identity)
+## `@=` (reference equality)
 
 Compare reference identity.
 
@@ -160,7 +160,7 @@ isWithinLimit = (count: Number, limit: Number) => count <= limit
 
 See also: `Order.isLessThanOrEqualTo`, `String.Order`.
 
-## `=>` (arrow)
+## `=>` (return arrow)
 
 Function, match arm, and explicit return arrow.
 

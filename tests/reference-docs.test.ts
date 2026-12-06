@@ -14,8 +14,10 @@ import { join, resolve } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { generateReferenceDocs } from "../scripts/generate-reference-docs.mjs";
+import { syncSiteReferenceDocs } from "../scripts/sync-site-reference-docs.mjs";
 import { KEYWORDS } from "../src/lexer/tokens.js";
 import { PIPELINE_COMPANION_CATALOG } from "../src/compiler/pipelines/catalog.js";
+import { DIAGNOSTIC_CATALOG } from "../src/compiler/diagnostic-catalog.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 import { compileString } from "../src/index.js";
@@ -102,6 +104,25 @@ describe("generated reference documentation", () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it("documents every stable diagnostic code", async () => {
+    const reference = await readFile(
+      resolve(root, "docs/reference/diagnostics.md"),
+      "utf8",
+    );
+    for (const { code } of DIAGNOSTIC_CATALOG) {
+      expect(reference).toContain(`\`${code}\``);
+    }
+  });
+
+  it("keeps the site reference pages in sync with the repository references", async () => {
+    const result = await syncSiteReferenceDocs({
+      check: true,
+      log: () => {},
+      errorLog: () => {},
+    });
+    expect(result.stale).toBe(false);
   });
 
   it("links every generated example to an existing file", async () => {

@@ -1,6 +1,15 @@
 // @ts-check
+import { readFileSync } from "node:fs";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+
+const funscriptGrammar = () =>
+  JSON.parse(
+    readFileSync(
+      new URL("./src/grammars/funscript.tmLanguage.json", import.meta.url),
+      "utf8",
+    ),
+  );
 
 export default defineConfig({
   integrations: [
@@ -11,6 +20,11 @@ export default defineConfig({
         alt: "FunkScript mascot: a purple chameleon in sunglasses under a sunset",
       },
       customCss: ["./src/styles/mascot.css"],
+      expressiveCode: {
+        shiki: {
+          langs: [funscriptGrammar],
+        },
+      },
       social: [
         {
           icon: "github",

@@ -23,4 +23,11 @@ Based on `docs/llm-first-audit.md`.
   partial, planned, not implemented, or non-goal, and cross-links the repository's `docs/feature-coverage.md`.
 - Entry-point and command claims (P0): the overview, tooling guide, and feature map now list the
   current command set, including `test`, and state that `dev`, `preview`, and `add` are not provided.
-- Open: showcase migration (TASK-073) and a version-consistency pass for the syntax reference.
+- Reference coverage (P1/P2): the site now includes the full generated language, CLI, package entry
+  point, diagnostics, example, and tested-example references. `npm run docs:generate` regenerates
+  both the repository references and their site copies, and `npm run docs:check` verifies they are
+  current. FunkScript code fences use a local TextMate grammar for syntax highlighting.
+- Consistency pass (P1): the generated language catalogue and syntax guide now agree on data-last
+  `|>` semantics and tagged-union runtime support.
+- Open: showcase migration (TASK-073) and expanding the language reference beyond the LSP hover
+  catalogue.

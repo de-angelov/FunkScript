@@ -297,6 +297,22 @@ funkscript clean --outDir build --dry-run
 funkscript clean --json
 ```
 
+### `funkscript help`
+
+```text
+funkscript help [command]
+```
+
+Show the command overview or per-command usage and examples.
+
+```sh
+funkscript help
+```
+
+```sh
+funkscript help check
+```
+
 ### `funkscript version`
 
 ```text
