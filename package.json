@@ -1,6 +1,6 @@
 {
   "name": "funkscript",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "description": "Indentation-based functional notation compiling to TypeScript for the Effect + ts-pattern + Mutative ecosystem",
   "repository": {
     "type": "git",
