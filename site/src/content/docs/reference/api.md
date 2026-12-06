@@ -7,7 +7,7 @@ description: "Importable funkscript package entry points and the implementation 
 This page is generated from [`docs/reference/api.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/reference/api.md) and may change with releases. Edit the repository source and regenerate rather than editing this page.
 :::
 
-Package: `funkscript` 0.2.15.
+Package: `funkscript`.
 
 | Import | Implementation |
 | --- | --- |

@@ -7,7 +7,7 @@ description: "The generated funkscript command catalogue, with usage lines and s
 This page is generated from [`docs/reference/cli.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/reference/cli.md) and may change with releases. Edit the repository source and regenerate rather than editing this page.
 :::
 
-FunkScript 0.2.15. This page is generated from [the CLI command catalogue](https://github.com/de-angelov/FunkScript/blob/main/src/cli/commands.ts).
+FunkScript CLI. This page is generated from [the CLI command catalogue](https://github.com/de-angelov/FunkScript/blob/main/src/cli/commands.ts).
 
 ## Commands
 
