@@ -253,7 +253,7 @@ export class Lexer {
       }
 
       // Identifiers / Keywords
-      if (this.isAlpha(char) || char === "_") {
+      if (this.isAlpha(this.peekCodePoint()) || this.peek() === "_") {
         this.readIdentifierOrKeyword();
         continue;
       }
@@ -825,11 +825,10 @@ export class Lexer {
     const startPos = this.currentPosition();
     let raw = "";
 
-    while (
-      !this.isAtEnd() &&
-      (this.isAlphaNumeric(this.peek()) || this.peek() === "_")
-    ) {
-      raw += this.advance();
+    while (!this.isAtEnd()) {
+      const codePoint = this.peekCodePoint();
+      if (!this.isAlphaNumeric(codePoint) && codePoint !== "_") break;
+      raw += this.advanceCodePoint();
     }
 
     const span = { start: startPos, end: this.currentPosition() };
@@ -1016,6 +1015,22 @@ export class Lexer {
     return c >= "0" && c <= "9";
   }
 
+  private peekCodePoint(): string {
+    const codePoint = this.source.codePointAt(this.offset);
+    return codePoint === undefined ? "" : String.fromCodePoint(codePoint);
+  }
+
+  private peekAheadCodePoint(distance: number): string {
+    const codePoint = this.source.codePointAt(this.offset + distance);
+    return codePoint === undefined ? "" : String.fromCodePoint(codePoint);
+  }
+
+  private advanceCodePoint(): string {
+    const value = this.peekCodePoint();
+    for (let index = 0; index < value.length; index += 1) this.advance();
+    return value;
+  }
+
   private isAlpha(c: string): boolean {
     return IDENTIFIER_START_RE.test(c);
   }
@@ -1159,7 +1174,7 @@ export class Lexer {
     if (this.isGenericFunctionStart()) return false;
 
     // Followed by tag name start, or > for fragment
-    const next = this.peekAhead(1);
+    const next = this.peekAheadCodePoint(1);
     if (!this.isAlpha(next) && next !== "_" && next !== ">") {
       return false;
     }
@@ -1296,16 +1311,14 @@ export class Lexer {
         return;
       }
 
-      if (this.isAlpha(char) || char === "_") {
+      const codePoint = this.peekCodePoint();
+      if (this.isAlpha(codePoint) || codePoint === "_") {
         const startPos = this.currentPosition();
         let name = "";
-        while (
-          !this.isAtEnd() &&
-          (this.isAlphaNumeric(this.peek()) ||
-            this.peek() === "_" ||
-            this.peek() === "-")
-        ) {
-          name += this.advance();
+        while (!this.isAtEnd()) {
+          const next = this.peekCodePoint();
+          if (!this.isAlphaNumeric(next) && next !== "_" && next !== "-") break;
+          name += this.advanceCodePoint();
         }
         top.hasTagName = true;
         const type = this.isUpperIdentifierStart(name)
@@ -1378,17 +1391,20 @@ export class Lexer {
     }
 
     // Attribute name
-    if (this.isAlpha(char) || char === "_" || char === "-") {
+    const codePoint = this.peekCodePoint();
+    if (this.isAlpha(codePoint) || codePoint === "_" || codePoint === "-") {
       const startPos = this.currentPosition();
       let attrName = "";
-      while (
-        !this.isAtEnd() &&
-        (this.isAlphaNumeric(this.peek()) ||
-          this.peek() === "_" ||
-          this.peek() === "-" ||
-          this.peek() === ":")
-      ) {
-        attrName += this.advance();
+      while (!this.isAtEnd()) {
+        const next = this.peekCodePoint();
+        if (
+          !this.isAlphaNumeric(next) &&
+          next !== "_" &&
+          next !== "-" &&
+          next !== ":"
+        )
+          break;
+        attrName += this.advanceCodePoint();
       }
       this.tokens.push({
         type: TokenType.JSX_ATTRIBUTE_NAME,

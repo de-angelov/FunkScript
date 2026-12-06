@@ -25,13 +25,35 @@ const identifierTokens = (source: string) =>
 
 describe("Unicode identifiers", () => {
   it("classifies cased identifiers by their first letter and allows caseless bindings", () => {
-    expect(identifierTokens("café Éclair привет Привет 名前")).toEqual([
+    expect(
+      identifierTokens("café Éclair привет Привет 名前 𐐨name 𐐀Shape"),
+    ).toEqual([
       ["café", TokenType.IDENTIFIER],
       ["Éclair", TokenType.UPPER_IDENTIFIER],
       ["привет", TokenType.IDENTIFIER],
       ["Привет", TokenType.UPPER_IDENTIFIER],
       ["名前", TokenType.IDENTIFIER],
+      ["𐐨name", TokenType.IDENTIFIER],
+      ["𐐀Shape", TokenType.UPPER_IDENTIFIER],
     ]);
+  });
+
+  it("tokenizes astral-plane JSX tag and attribute names", () => {
+    const tokens = new Lexer('<𐐀Box 𐐨prop="x" />', "unicode.funx").tokenize();
+
+    expect(
+      tokens.some(
+        (token) =>
+          token.type === TokenType.UPPER_IDENTIFIER && token.value === "𐐀Box",
+      ),
+    ).toBe(true);
+    expect(
+      tokens.some(
+        (token) =>
+          token.type === TokenType.JSX_ATTRIBUTE_NAME &&
+          token.value === "𐐨prop",
+      ),
+    ).toBe(true);
   });
 
   it("parses Unicode bindings, fields, and schema names", () => {
@@ -60,6 +82,8 @@ export schema Éclair = { nom: String }
 export schema Ωmega = { valeur: Number }
 export привет = "мир"
 export 名前 = "太郎"
+export 𐐨name = 1
+export schema 𐐀Shape = { id: String }
 `.trim();
 
     const checked = await Effect.runPromise(
@@ -76,6 +100,10 @@ export 名前 = "太郎"
     expect(compiled.typescript).toContain("export const Ωmega = Schema.Struct");
     expect(compiled.typescript).toContain('export const привет = "мир";');
     expect(compiled.typescript).toContain('export const 名前 = "太郎";');
+    expect(compiled.typescript).toContain("export const 𐐨name = 1;");
+    expect(compiled.typescript).toContain(
+      "export const 𐐀Shape = Schema.Struct",
+    );
   });
 
   it("formats Unicode identifiers without rewriting them", () => {

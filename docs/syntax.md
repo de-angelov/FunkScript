@@ -233,10 +233,10 @@ identifier = [\p{ID_Start}_][\p{ID_Continue}]*
 ```
 
 Identifiers accept Unicode letters and digits that match Unicode `ID_Start` and
-`ID_Continue`. The first code point determines casing: an uppercase letter (`\p{Lu}`) starts
-UpperCamel; everything else, including caseless scripts, starts lowerCamel. Use cased letters
-for schema, type, constructor, error, and service names; caseless identifiers work as
-bindings and fields.
+`ID_Continue`, including astral-plane code points. The first code point determines casing:
+an uppercase letter (`\p{Lu}`) starts UpperCamel; everything else, including caseless
+scripts, starts lowerCamel. Use cased letters for schema, type, constructor, error, and
+service names; caseless identifiers work as bindings and fields.
 
 Naming is part of the syntax, not just style:
 
