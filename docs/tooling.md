@@ -211,9 +211,10 @@ proprietary project layout or package format.
 ## Package scripts in this repository
 
 The repository's own scripts are defined in `package.json`: `build`, `check`, `typecheck`, `typecheck:ts7`, `benchmark`, `test`,
-`test:fast`, `test:unit`, `test:examples`, `test:init`, `test:watch`, `fmt`, `fmt:check`, `fmt:ts`, `fmt:ts:check`, `lint`, `lint:fix`, `prettier:check`, `docs:generate`,
+`test:fast`, `test:unit`, `test:examples`, `test:init`, `test:bun`, `test:watch`, `fmt`, `fmt:check`, `fmt:ts`, `fmt:ts:check`, `lint`, `lint:fix`, `prettier:check`, `docs:generate`,
 `docs:check`, `check:idiomatic`, `knip`, `package:check`, `verify`, `pr:check`, and `prepare`. They are repository scripts,
 not additional `funkscript` CLI commands. `test:init` exercises generated projects and is also run by `test:examples`.
+`test:bun` runs the Bun executable smoke test plus the Bun loader and in-process run regressions.
 
 ## Language compatibility policy
 
