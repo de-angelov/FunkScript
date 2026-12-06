@@ -1744,8 +1744,9 @@ export schema Color =
   | Blue
 ```
 
-Compiles to `Data.TaggedEnum`, positional constructor functions, and a companion
-`Schema.Union` of `Schema.TaggedStruct` variants:
+Compiles to `Data.TaggedEnum` and positional constructor functions. Tagged unions do not
+emit a runtime `Schema` or decoder companion; use a data-shape `schema` (§8.1) when runtime
+validation is required.
 
 ```ts
 export type Shape = Data.TaggedEnum<{
@@ -1754,13 +1755,13 @@ export type Shape = Data.TaggedEnum<{
 }>;
 const $Shape = Data.taggedEnum<Shape>();
 
-export const Circle = (radius: number): Shape => $Shape.Circle({ radius });
-export const Rect = (width: number, height: number): Shape =>
-  $Shape.Rect({ width, height });
-export const Shape = Schema.Union(
-  Schema.TaggedStruct("Circle", { radius: Schema.Number }),
-  Schema.TaggedStruct("Rect", { width: Schema.Number, height: Schema.Number }),
-);
+export const Circle = (
+  radius: number,
+): Shape & { readonly _tag: "Circle" } => $Shape.Circle({ radius });
+export const Rect = (
+  width: number,
+  height: number,
+): Shape & { readonly _tag: "Rect" } => $Shape.Rect({ width, height });
 
 export type Color = Data.TaggedEnum<{
   Red: {};
@@ -1769,15 +1770,22 @@ export type Color = Data.TaggedEnum<{
 }>;
 const $Color = Data.taggedEnum<Color>();
 
-export const Red: Color = $Color.Red();
-export const Green: Color = $Color.Green();
-export const Blue: Color = $Color.Blue();
-export const Color = Schema.Union(
-  Schema.TaggedStruct("Red", {}),
-  Schema.TaggedStruct("Green", {}),
-  Schema.TaggedStruct("Blue", {}),
-);
+export const Red: Color & { readonly _tag: "Red" } = $Color.Red();
+export const Green: Color & { readonly _tag: "Green" } = $Color.Green();
+export const Blue: Color & { readonly _tag: "Blue" } = $Color.Blue();
 ```
+
+Tagged unions may declare type parameters:
+
+```funscript
+export schema Box<A> =
+  | Full(value: A)
+  | Empty
+```
+
+This emits a generic `Data.TaggedEnum` type and generic constructor functions. Match arms
+and imports preserve the instantiated payload type, and `schema NumberBox = Box<Number>`
+declares a type alias without emitting a runtime value.
 
 Rules:
 
@@ -1789,12 +1797,11 @@ Rules:
   fields may also use Schema scalars and `|> Schema.*` refinements.
 - `_tag` is reserved.
 - Nullary tagged-union constructors are values: `Red`, not `Red()`.
-- Tagged-union `schema` declarations are monomorphic in V1. Generic unions use compile-time
-  `schema` aliases or Effect's own types.
-- An exported tagged-union `schema` exports the static type, the companion `Schema` value of
-  the same name, and its variant constructors; the internal `$Shape` helper is private to
-  the module. Use `Circle(...)`/`Red` to construct variants in FunkScript, and `Shape` as the
-  type or `Schema`.
+- Tagged-union `schema` declarations may declare type parameters. Generic constructors,
+  matching, and imported aliases such as `schema NumberBox = Box<Number>` are supported.
+- An exported tagged-union `schema` exports the static type and its variant constructors;
+  the internal `$Shape` helper is private to the module. Construct variants with
+  `Circle(...)`/`Red`, and use `Shape` as the type.
 
 ### 8.3 `error`
 

@@ -742,8 +742,8 @@ Naming is part of the pattern grammar:
 This removes the “is `foo` a binding or a nullary constructor?” ambiguity. `_tag` is
 reserved as the discriminant for tagged-union `schema` and `error` declarations.
 
-**V1 restriction:** tagged-union `schema` declarations are monomorphic. For generic shapes,
-use TypeScript `type` aliases and Effect's own types. **Planned:** generic tagged unions.
+Generic tagged-union `schema` declarations are supported at compile time; runtime
+`Schema`/decoder companions are not emitted.
 
 ### 5.5 Effects
 
@@ -1307,9 +1307,8 @@ commands own the file walk. The generated `tsconfig.json` is the type policy, no
 project file list.
 
 The cost is diagnostic mapping. The emitter records a source map from `.fun` spans to
-`.ts` spans. TypeScript diagnostics are mapped back through that map. In early versions,
-the CLI shows both the FunkScript location and the generated TypeScript location.
-**Planned:** later versions show a single FunkScript code frame.
+`.ts` spans. TypeScript diagnostics are mapped back through that map and reported as a
+single FunkScript code frame; generated TypeScript locations are not shown.
 
 ### 6.4 Source maps
 
@@ -1687,14 +1686,15 @@ simpler to emit and easier to read, but lose structural equality unless wrapped 
 
 Recommendation: use `Data.TaggedEnum` + `Schema.Union` for V1 because the target is Effect
 and equality + runtime decoding matter. Revisit if generated code or generics become
-painful.
+painful. The current emitter ships `Data.TaggedEnum` without the `Schema.Union` companion.
 
 ### 11.5 Generic tagged unions
 
 Generic unions are common (`Result<A, E>`, `Tree<A>`). `Data.TaggedEnum` can express them
 but constructor generation requires generic wrapper functions and careful type plumbing.
-V1 keeps tagged-union `schema` declarations monomorphic and leans on Effect's `Option`,
-`Either`, `Exit`, and `Schema` for generic shapes.
+The compiler now emits generic wrapper constructors and preserves instantiated payloads
+through matching and imports. Tagged unions still do not emit a runtime `Schema`/decoder
+companion.
 
 ### 11.6 Diagnostic mapping
 

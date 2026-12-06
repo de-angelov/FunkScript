@@ -124,6 +124,27 @@ compute = (x: Number) =>
     expect(fnReport.diagnostics[0].repairHints[0].kind).toBe("explicit-return");
   });
 
+  it("reports one FunScript location without generated TypeScript paths", async () => {
+    const file = "single-frame-json.fun";
+    const source = 'export bad: Number = "not a number"';
+    const files = { [file]: source };
+    const result = await Effect.runPromise(typeCheckVirtualFiles(files));
+    const report = enrichCheckResult(result, files);
+
+    expect(report.diagnostics).toHaveLength(1);
+    expect(report.diagnostics[0]).toMatchObject({
+      file,
+      line: 1,
+      column: 8,
+      endLine: 1,
+      endColumn: 11,
+    });
+
+    const json = formatCheckJson(result, files);
+    expect(JSON.parse(json).diagnostics[0].file).toBe(file);
+    expect(json).not.toMatch(/\.ts"/);
+  });
+
   it("classifies general parse errors as FUN_PARSE_ERROR", async () => {
     const files = {
       "broken.fun": "incomplete = (",

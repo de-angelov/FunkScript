@@ -59,6 +59,44 @@ export bad = connect(() => "bad")`;
     }
   }, 45000);
 
+  it("publishes one FunkScript diagnostic without generated locations", async () => {
+    const server = new FunScriptLspServer();
+    const uri = pathToFileURL(path.resolve("lsp-single-frame.fun")).href;
+    const events: any[] = [];
+    server.on("diagnostics", (event) => events.push(event));
+    const source = `export add = (a: Number, b: Number): Number => a + b
+
+export bad: Number = "not a number"`;
+    try {
+      server.onDidOpenHandler({
+        textDocument: {
+          uri,
+          languageId: "funscript",
+          version: 1,
+          text: source,
+        },
+      });
+      await vi.waitFor(
+        () => {
+          const diagnostic = events
+            .flatMap((event) => event.diagnostics)
+            .find((item: any) => item.code === "TS2322");
+          expect(diagnostic).toBeDefined();
+          expect(diagnostic.source).toBe("funscript");
+          expect(diagnostic.range).toEqual({
+            start: { line: 2, character: 7 },
+            end: { line: 2, character: 10 },
+          });
+          expect(diagnostic.message).not.toMatch(/\.ts:\d+:\d+/);
+          expect(diagnostic.relatedInformation).toBeUndefined();
+        },
+        { timeout: 40000 },
+      );
+    } finally {
+      server.dispose();
+    }
+  }, 60000);
+
   it("rechecks an open caller when its imported document changes", async () => {
     const server = new FunScriptLspServer();
     const dependency = pathToFileURL(path.resolve("lsp-dependency.fun")).href;

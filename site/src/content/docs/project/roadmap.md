@@ -29,9 +29,6 @@ These are described as future work and are not accepted or provided today:
 
 - A browser playground that shows source and output side by side.
 - Unicode identifiers (identifiers are ASCII-only).
-- Generic tagged unions (tagged unions are monomorphic).
-- A single FunkScript code frame in diagnostics (diagnostics currently show both FunkScript and
-  generated TypeScript locations).
 - Fuzzing for the lexer and parser.
 - Complete companion-module resolution for bare pipeline stages (see the pipeline auto-resolution plan
   in the repository).

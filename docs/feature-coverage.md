@@ -53,7 +53,7 @@ Source paths are relative to the repository root. Doc links are relative to `doc
 | ----------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | Data-shape `schema` (Effect `Schema` plus static type)      | Shipped | One declaration produces a `Schema`, a static type, and constructors.                                                             | [syntax.md §8.1](syntax.md)                      |
 | Tagged-union `schema` (`\| Variant(...)`)                   | Shipped | Algebraic data types built on `Data.TaggedEnum`; variant constructors and `_tag`.                                                 | [syntax.md §8.2](syntax.md)                      |
-| Monomorphic tagged unions                                   | Partial | Tagged unions are monomorphic in V1; generic tagged unions are planned.                                                           | [syntax.md §8.2](syntax.md)                      |
+| Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, and imported aliases work. Tagged unions do not emit a runtime `Schema` or decoder.      | [syntax.md §8.2](syntax.md)                      |
 | `error` declarations                                        | Shipped | Tagged error types for the Effect error channel.                                                                                  | [syntax.md §8.3](syntax.md)                      |
 | Generic data-schema factories (`Page<Country>`)             | Partial | Schema factories with runtime schema arguments; no defaults, recursion, or generic applications in `SchemaInput`.                 | [syntax.md §8.1](syntax.md#generic-data-schemas) |
 | Compile-time contracts (callback-bearing records)           | Shipped | Records with callback fields are contracts; they do not validate callbacks at runtime unless the checked adapters are used.       | [callback-boundaries.md](callback-boundaries.md) |
@@ -271,22 +271,22 @@ parsed, never executed. Unknown fields and nonliteral values are errors.
 
 ## 18. Limitations and non-goals
 
-| Item                                                                    | Status   | Notes                                                                                       |
-| ----------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| No runtime, package manager, bundler framework, or test runner          | Non-goal | Use Effect, Vite, Vitest or Bun, and npm/pnpm/Bun. See [tooling.md](tooling.md).            |
-| No `dev`, `preview`, `add` CLI wrappers                                 | Non-goal | Use Vite, your framework, and your package manager directly.                                |
-| No classes, `new`, `this`, `enum`, `interface`, `namespace`             | Non-goal | Use `schema`, `error`, and `service`.                                                       |
-| No `if`/`else`, ternary, loops, bitwise operators, `null`               | Non-goal | Use `match`, Array pipelines, Effect iteration, `Option`.                                   |
-| No TypeScript `as` casts (except AssemblyScript and import aliases)     | Non-goal | Use schema constructors and `ts` escapes.                                                   |
-| No automatic explicit-return migration codemod                          | Non-goal | Declined; the compiler diagnoses missing `=>` returns.                                      |
-| Unicode identifiers                                                     | Planned  | ASCII-only in V1.                                                                           |
-| Generic tagged unions                                                   | Planned  | Tagged unions are monomorphic in V1.                                                        |
-| Generic data-schema defaults, recursion, and `SchemaInput` applications | Partial  | Not supported; see [syntax.md §8.1](syntax.md#generic-data-schemas).                        |
-| Single FunkScript code-frame in diagnostics                             | Planned  | Diagnostics currently show both FunkScript and generated TypeScript locations.              |
-| Leading `and` / `or` line continuations                                 | Partial  | Not supported by the formatter or parser.                                                   |
-| Watch mode with `--sourcemap`, `--bin`, or `--no-check`                 | Partial  | Rejected; use a one-shot `build` for those outputs.                                         |
-| Playground                                                              | Planned  | See §12.                                                                                    |
-| Compile-time callback validation                                        | Partial  | Callback-bearing records are contracts; checked adapters cover the narrow supported subset. |
+| Item                                                                    | Status          | Notes                                                                                       |
+| ----------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
+| No runtime, package manager, bundler framework, or test runner          | Non-goal        | Use Effect, Vite, Vitest or Bun, and npm/pnpm/Bun. See [tooling.md](tooling.md).            |
+| No `dev`, `preview`, `add` CLI wrappers                                 | Non-goal        | Use Vite, your framework, and your package manager directly.                                |
+| No classes, `new`, `this`, `enum`, `interface`, `namespace`             | Non-goal        | Use `schema`, `error`, and `service`.                                                       |
+| No `if`/`else`, ternary, loops, bitwise operators, `null`               | Non-goal        | Use `match`, Array pipelines, Effect iteration, `Option`.                                   |
+| No TypeScript `as` casts (except AssemblyScript and import aliases)     | Non-goal        | Use schema constructors and `ts` escapes.                                                   |
+| No automatic explicit-return migration codemod                          | Non-goal        | Declined; the compiler diagnoses missing `=>` returns.                                      |
+| Unicode identifiers                                                     | Planned         | ASCII-only in V1.                                                                           |
+| Generic data-schema defaults, recursion, and `SchemaInput` applications | Partial         | Not supported; see [syntax.md §8.1](syntax.md#generic-data-schemas).                        |
+| Tagged-union runtime decoders                                           | Not implemented | Tagged unions emit `Data.TaggedEnum` types and constructors, but no `Schema` companion.     |
+| Single FunkScript code-frame in diagnostics                             | Shipped         | TypeScript diagnostics are source-mapped back to FunkScript and rendered as one frame.      |
+| Leading `and` / `or` line continuations                                 | Partial         | Not supported by the formatter or parser.                                                   |
+| Watch mode with `--sourcemap`, `--bin`, or `--no-check`                 | Partial         | Rejected; use a one-shot `build` for those outputs.                                         |
+| Playground                                                              | Planned         | See §12.                                                                                    |
+| Compile-time callback validation                                        | Partial         | Callback-bearing records are contracts; checked adapters cover the narrow supported subset. |
 
 ## Related docs
 

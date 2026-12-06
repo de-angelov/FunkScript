@@ -63,6 +63,35 @@ export message = greet(name)
       expect(result.formattedOutput).toBe("");
     });
 
+    it("renders exactly one FunkScript code frame for a type error", async () => {
+      const result = await Effect.runPromise(
+        typeCheckSource(
+          `
+export add = (a: Number, b: Number): Number => a + b
+
+export bad: Number = "not a number"
+`.trim(),
+          "single-frame.fun",
+        ),
+      );
+
+      expect(result.diagnostics).toHaveLength(1);
+      const diagnostic = result.diagnostics[0];
+      expect(diagnostic.file).toBe("single-frame.fun");
+      expect(diagnostic.formatted).toContain(
+        "single-frame.fun:3:8 - error TS2322",
+      );
+      expect(diagnostic.formatted).toContain(
+        '> 3 | export bad: Number = "not a number"',
+      );
+      expect(diagnostic.formatted).not.toMatch(/\.ts:\d+:\d+/);
+      expect(diagnostic.formatted.match(/ - error TS\d+:/g)).toHaveLength(1);
+      expect(diagnostic.frame).toBeDefined();
+      expect(result.formattedOutput).toBe(
+        `${diagnostic.formatted}\nFound 1 error.`,
+      );
+    });
+
     it("rejects reference equality for value-only types", async () => {
       const result = await Effect.runPromise(
         typeCheckSource(
@@ -602,6 +631,31 @@ export Button = (props: Props) =>
       expect(output).toContain("cli-generic.fun:3:");
       expect(output).toContain("not assignable to type 'Client'");
       expect(output).toContain('connect(() => "bad")');
+    });
+
+    it("reports one FunScript path in JSON diagnostics", async () => {
+      const testFile = path.join(tmpDir, "cli-json-frame.fun");
+      await fs.writeFile(
+        testFile,
+        'export bad: Number = "not a number"',
+        "utf-8",
+      );
+
+      const result = await execFileAsync("node", [
+        CLI_PATH,
+        "check",
+        "--json",
+        testFile,
+      ]).then(
+        () => undefined,
+        (error: any) => error,
+      );
+
+      expect(result?.code).toBe(1);
+      const report = JSON.parse(String(result.stdout).trim());
+      expect(report.diagnostics).toHaveLength(1);
+      expect(report.diagnostics[0].file).toBe(testFile);
+      expect(JSON.stringify(report)).not.toMatch(/\.ts"/);
     });
 
     it("exits with 0 and prints success message for a valid FunkScript file", async () => {

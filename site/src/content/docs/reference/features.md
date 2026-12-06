@@ -43,7 +43,7 @@ The repository version of this map, with source file links, is
 | ----------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
 | Data `schema` (Effect `Schema` plus static type)            | Shipped | Records, refinements, and constructors. See [Syntax](/guides/syntax/).               |
 | Tagged-union `schema` (`\| Variant(...)`)                   | Shipped | Built on `Data.TaggedEnum`.                                                          |
-| Generic tagged unions                                       | Planned | Tagged unions are monomorphic in the current version.                                |
+| Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, and imported aliases; no runtime decoder.   |
 | `error` declarations                                        | Shipped | Tagged errors for the Effect error channel.                                          |
 | Generic data-schema factories (`Page<Country>`)             | Partial | No defaults, recursive declarations, or generic applications in `SchemaInput`.       |
 | Imported TypeScript schemas (`schema Name = from ts<Type>`) | Shipped | Rejects `any`, `unknown`, functions, classes, and built-in objects with diagnostics. |
@@ -139,6 +139,7 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 | Capability                      | Status          | Notes                                                                                        |
 | ------------------------------- | --------------- | -------------------------------------------------------------------------------------------- |
 | Diagnostics                     | Shipped         | Compiler and project-policy diagnostics with canonical codes and repair metadata.            |
+| Single-frame diagnostics        | Shipped         | TypeScript diagnostics are source-mapped back to FunkScript and shown once.                  |
 | Hover                           | Shipped         | Types, TypeScript docs, `///` docs, and construct explanations.                              |
 | Go to definition and references | Shipped         | Follows named re-exports and aliases.                                                        |
 | Rename                          | Shipped         | Follows JavaScript and TypeScript imports and re-exports. Review edits before applying them. |
@@ -196,5 +197,4 @@ executed. Fields: `format`, `entry`, `noTs`, `noGlobalThis`, `barePipelines`, `n
 ## Not yet available
 
 - `dev`, `preview`, and `add` CLI wrappers are not provided; use Vite and your package manager.
-- Playground, Unicode identifiers, generic tagged unions, and single-frame diagnostics are
-  planned. See the [roadmap](/project/roadmap/).
+- Playground and Unicode identifiers are planned. See the [roadmap](/project/roadmap/).
