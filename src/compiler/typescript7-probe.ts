@@ -29,7 +29,7 @@ const DOM_SOURCE =
 const NODE_SOURCE =
   /\b(?:Buffer|process|__dirname|__filename|global|setImmediate|clearImmediate|NodeJS|require|module|exports)\b/;
 const NODE_IMPORT =
-  /\bfrom\s*["'](?:node:|assert|buffer|child_process|cluster|crypto|dgram|dns|events|fs|http|https|module|net|os|path|perf_hooks|process|querystring|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)["']/;
+  /\bfrom\s*["'](?:node:[a-z0-9/_.-]+|assert|buffer|child_process|cluster|crypto|dgram|dns|events|fs|http|https|module|net|os|path|perf_hooks|process|querystring|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)["']/;
 
 function hasNodeTypes(cwd: string): boolean {
   const cached = nodeTypeSupport.get(cwd);

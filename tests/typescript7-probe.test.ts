@@ -50,6 +50,14 @@ it("resolves DOM and Node globals in probes", () => {
   }
 });
 
+it("loads Node types for node: subpath imports", () => {
+  const options = probeCompilerOptions(
+    'import { readFile } from "node:fs/promises";',
+    "main.ts",
+  );
+  expect(options.types).toContain("node");
+});
+
 it("keeps shared native-process probes isolated, including after a failure", () => {
   const root = path.resolve("__typescript7_probe_isolation__");
   const file = path.join(root, "main.ts");

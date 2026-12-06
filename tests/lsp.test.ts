@@ -500,6 +500,9 @@ export service Greeter
           documentSymbolProvider: true,
           workspaceSymbolProvider: true,
           referencesProvider: true,
+          documentHighlightProvider: true,
+          foldingRangeProvider: true,
+          selectionRangeProvider: true,
           renameProvider: { prepareProvider: true },
           hoverProvider: true,
           signatureHelpProvider: {
