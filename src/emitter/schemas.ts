@@ -327,7 +327,7 @@ export function emitSchemaDeclaration(
             const fields = v.fields
               .map(
                 (f) =>
-                  `${emitPropertyKey(f.name.name)}: ${emitSchemaTypeField(ctx, f.typeAnnotation, { opaqueUnsupported: true })}`,
+                  `${emitPropertyKey(f.name.name)}: ${emitSchemaTypeField(ctx, f.typeAnnotation, { opaqueUnsupported: true, deferRuntimeReferences: true })}`,
               )
               .join(", ");
             return `  ${emitPropertyKey(v.name.name)}: ${fields ? `{ ${fields} }` : "{}"}`;
@@ -865,8 +865,15 @@ function extractOptionInnerType(typeNode: TypeNode): TypeNode | undefined {
 export function emitSchemaTypeField(
   ctx: SchemaEmitterContext,
   typeNode: TypeNode,
-  options: { opaqueUnsupported?: boolean } = {},
+  options: {
+    opaqueUnsupported?: boolean;
+    deferRuntimeReferences?: boolean;
+  } = {},
 ): string {
+  const runtimeReference = (expression: string): string =>
+    options.deferRuntimeReferences
+      ? `Schema.suspend(() => ${expression})`
+      : expression;
   if (
     typeNode.kind === "QualifiedTypeReferenceNode" ||
     typeNode.kind === "TypeQueryNode" ||
@@ -961,9 +968,12 @@ export function emitSchemaTypeField(
           `Generic data schema '${tName}' requires ${genericArity} schema argument(s).`,
           typeNode.span,
         );
-      return `${tName}(${typeNode.typeArgs.map((arg) => emitGenericSchemaArgument(ctx, arg, ctx.options.importedGenericDataSchemas?.has(tName) === true)).join(", ")})`;
+      const schemaExpression = `${tName}(${typeNode.typeArgs.map((arg) => emitGenericSchemaArgument(ctx, arg, ctx.options.importedGenericDataSchemas?.has(tName) === true)).join(", ")})`;
+      return ctx.genericDataSchemas.has(tName)
+        ? runtimeReference(schemaExpression)
+        : schemaExpression;
     }
-    if (ctx.runtimeSchemaNames.has(tName)) return tName;
+    if (ctx.runtimeSchemaNames.has(tName)) return runtimeReference(tName);
     if (ctx.options.importedSchemas?.has(tName))
       return ctx.options.importedSchemas.get(tName)!;
     if (ctx.userImportBindings.has(tName)) {

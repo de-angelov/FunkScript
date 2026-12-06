@@ -468,6 +468,35 @@ export schema B =
     expect(checked.success, checked.formattedOutput).toBe(true);
   });
 
+  it("defers forward references in tagged-union variant fields", async () => {
+    const source = `
+export schema VoteEvent =
+  | Selected(country: Country)
+  | Cleared
+
+export schema Country = { code: String, likes: Number }
+`.trim();
+
+    const res = await compile(source);
+    expect(res.typescript).toContain("country: Schema.suspend(() => Country)");
+
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "forward-tagged.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+
+    const mod = await execute(source);
+    expect(
+      mod.VoteEventFromUnknown({
+        _tag: "Selected",
+        country: { code: "BG", likes: 1 },
+      }),
+    ).toEqual({
+      _tag: "Selected",
+      country: { code: "BG", likes: 1 },
+    });
+  });
+
   it("keeps recursive tagged unions type-only at runtime", async () => {
     const source = `
 export schema Json =
