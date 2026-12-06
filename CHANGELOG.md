@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Non-recursive generic tagged unions now emit runtime schema factories. Pass one schema
+  per type parameter, for example `Result(Schema.Number, Schema.String)`, to decode and
+  encode generic payloads. Recursive unions remain type-only.
 - Long boolean conditions accept leading and trailing `and`/`or` continuations. The
   formatter normalizes both forms to leading style.
 - Identifiers now accept Unicode letters and digits using Unicode `ID_Start`/`ID_Continue`.

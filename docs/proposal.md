@@ -742,8 +742,7 @@ Naming is part of the pattern grammar:
 This removes the “is `foo` a binding or a nullary constructor?” ambiguity. `_tag` is
 reserved as the discriminant for tagged-union `schema` and `error` declarations.
 
-Generic tagged-union `schema` declarations are supported at compile time; runtime
-`Schema`/decoder companions are not emitted.
+Generic tagged-union `schema` declarations are supported at compile time and emit runtime schema factories when they are non-recursive.
 
 ### 5.5 Effects
 
@@ -1694,8 +1693,9 @@ painful. The current emitter ships `Data.TaggedEnum` and, for monomorphic unions
 Generic unions are common (`Result<A, E>`, `Tree<A>`). `Data.TaggedEnum` can express them
 but constructor generation requires generic wrapper functions and careful type plumbing.
 The compiler now emits generic wrapper constructors and preserves instantiated payloads
-through matching and imports. Monomorphic tagged unions also emit a `Schema.TaggedUnion`
-companion and decoder; generic unions remain type-only at runtime.
+through matching and imports. Non-recursive generic tagged unions also emit schema
+factories that accept one schema per type parameter; recursive unions remain type-only at
+runtime.
 
 ### 11.6 Diagnostic mapping
 

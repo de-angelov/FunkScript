@@ -536,7 +536,8 @@ export function resolveImportedRecordFunctions(
   ): number | undefined => {
     if (
       (decl.body.kind !== "RecordSchema" &&
-        decl.body.kind !== "StructuralUnionSchema") ||
+        decl.body.kind !== "StructuralUnionSchema" &&
+        decl.body.kind !== "TaggedUnionSchema") ||
       !decl.typeParams?.length
     )
       return undefined;
@@ -665,6 +666,16 @@ export function resolveImportedRecordFunctions(
           field.name.name !== "__proto__" &&
           !field.defaultValue &&
           supports(field.typeAnnotation),
+      )
+        ? decl.typeParams.length
+        : undefined;
+    }
+    if (decl.body.kind === "TaggedUnionSchema") {
+      return decl.body.variants.every((variant) =>
+        variant.fields.every(
+          (field) =>
+            field.name.name !== "__proto__" && supports(field.typeAnnotation),
+        ),
       )
         ? decl.typeParams.length
         : undefined;

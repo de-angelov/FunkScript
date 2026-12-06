@@ -13,9 +13,8 @@ These capabilities work, with a documented limit or an incomplete exposure:
 
 - **Generic data-schema factories:** no defaults, recursive declarations, or generic applications in
   `SchemaInput`.
-- **Generic and recursive tagged-union runtime schemas:** monomorphic tagged unions emit a
-  `Schema.TaggedUnion` companion and decoder; generic and recursive tagged unions remain
-  type-only at runtime.
+- **Recursive tagged-union runtime schemas:** non-recursive generic unions emit schema
+  factories; recursive and mutually recursive tagged unions remain type-only.
 - **Lexer and parser fuzzing:** a deterministic random and truncated-input harness runs in the
   test suite; there is no coverage-guided fuzzer yet.
 - **Checked callback adapters (`funkscript/callback`):** only a narrow subset of callback-bearing

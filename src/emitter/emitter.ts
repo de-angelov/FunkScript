@@ -926,8 +926,7 @@ export class Emitter {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
         decl.kind !== "SchemaDeclaration" ||
-        decl.body.kind !== "TaggedUnionSchema" ||
-        decl.typeParams?.length
+        decl.body.kind !== "TaggedUnionSchema"
       )
         continue;
       const dependencies = new Set<string>();
@@ -984,11 +983,20 @@ export class Emitter {
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
-        decl.kind === "SchemaDeclaration" &&
-        (decl.body.kind === "RecordSchema" ||
-          decl.body.kind === "StructuralUnionSchema") &&
-        decl.typeParams?.length &&
-        !this.recordContracts.has(decl.id.name)
+        decl.kind !== "SchemaDeclaration" ||
+        !decl.typeParams?.length ||
+        this.recordContracts.has(decl.id.name)
+      )
+        continue;
+      if (
+        decl.body.kind === "RecordSchema" ||
+        decl.body.kind === "StructuralUnionSchema"
+      ) {
+        this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);
+        this.genericSchemaDeclarations.set(decl.id.name, decl);
+      } else if (
+        decl.body.kind === "TaggedUnionSchema" &&
+        this.canEmitGenericTaggedUnion(decl)
       ) {
         this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);
         this.genericSchemaDeclarations.set(decl.id.name, decl);
@@ -2325,6 +2333,33 @@ export class Emitter {
         )
       : emittedStages;
     return `pipe(\n  ${checkedStages.join(",\n  ")}\n)`;
+  }
+
+  private canEmitGenericTaggedUnion(decl: SchemaDeclaration): boolean {
+    if (decl.body.kind !== "TaggedUnionSchema" || !decl.typeParams?.length)
+      return false;
+    if (this.recursiveTaggedUnions.has(decl.id.name)) return false;
+    if (
+      this.unsafeSchemaBinding ||
+      this.declaredTypeNames.has("Schema") ||
+      this.bindings.has("Schema")
+    )
+      return false;
+    const parameters = decl.typeParams.map((param) => param.name.name);
+    if (new Set(parameters).size !== parameters.length) return false;
+    const reserved = new Set([
+      "Schema",
+      "String",
+      "Number",
+      "Boolean",
+      "Array",
+      "Option",
+      "Record",
+      decl.id.name,
+    ]);
+    return decl.typeParams.every(
+      (param) => !param.constraint && !reserved.has(param.name.name),
+    );
   }
 
   public isUserBinding(name: string): boolean {

@@ -334,6 +334,42 @@ export function emitSchemaDeclaration(
           })
           .join(",\n");
         runtimeSchema = `\n${exp}const ${name} = Schema.TaggedUnion({\n${schemaVariants}\n});\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
+      } else if (hasTypeParams && ctx.genericDataSchemas.has(name)) {
+        ctx.addEffectImport("Schema");
+        ctx.addEffectImport("SchemaAST as $funscriptSchemaAST");
+        const parameters = decl.typeParams!.map((param) => param.name.name);
+        const parameterSet = new Set(parameters);
+        const args = parameters
+          .map(
+            (param) =>
+              `${param} extends Schema.Constraint & { readonly "~type.optionality": "required"; readonly "~type.mutability": "readonly" }`,
+          )
+          .join(", ");
+        const values = parameters
+          .map((param) => `${param}: ${param}`)
+          .join(", ");
+        const checks = parameters
+          .map(
+            (param) =>
+              `  if (!Schema.isSchema(${param}) || $funscriptSchemaAST.isOptional($funscriptSchemaAST.toType(${param}.ast)) || $funscriptSchemaAST.toType(${param}.ast).context?.isMutable) throw new TypeError(${JSON.stringify(`${name} requires a schema without optional-key or mutable-key modifiers for ${param}`)});`,
+          )
+          .join("\n");
+        const variants = decl.body.variants;
+        const schemaVariants = ctx.withSchemaParameters(parameterSet, () =>
+          variants
+            .map((v) => {
+              const fields = v.fields
+                .map(
+                  (f) =>
+                    `${emitPropertyKey(f.name.name)}: ${emitSchemaTypeField(ctx, f.typeAnnotation, { opaqueUnsupported: true, deferRuntimeReferences: true })}`,
+                )
+                .join(", ");
+              return `    ${emitPropertyKey(v.name.name)}: ${fields ? `{ ${fields} }` : "{}"}`;
+            })
+            .join(",\n"),
+        );
+        const factoryTypeParams = `<${args}${parameters.length === 1 ? "," : ""}>`;
+        runtimeSchema = `\n\n${exp}const ${name} = ${factoryTypeParams}(${values}) => {\n${checks}\n  return Schema.TaggedUnion({\n${schemaVariants}\n  });\n};`;
       }
 
       return `${exp}type ${name}${typeParams} = Data.TaggedEnum<{\n${typeVariants}\n}>;\nconst $${name} = Data.taggedEnum<${name}${anyArgs}>();\n${constructors}${runtimeSchema}`;

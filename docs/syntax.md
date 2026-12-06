@@ -1823,12 +1823,17 @@ export schema Box<A> =
   | Empty
 ```
 
-This emits a generic `Data.TaggedEnum` type and generic constructor functions. Match arms
-and imports preserve the instantiated payload type, and `schema NumberBox = Box<Number>`
-declares a type alias without emitting a runtime value. Generic tagged unions do not emit
-a runtime `Schema` companion yet; instantiate `Schema.TaggedStruct` values explicitly when
-you need runtime validation. Recursive tagged unions, including mutually recursive ones,
-also stay type-only so their schema companions do not self-reference.
+This emits a generic `Data.TaggedEnum` type, generic constructor functions, and a runtime
+schema factory. Pass one schema per type parameter to build the decoder:
+
+```funscript
+numberBox = Box(Schema.Number)
+```
+
+Match arms and imports preserve the instantiated payload type, and
+`schema NumberBox = Box<Number>` declares a type alias without emitting a runtime value.
+Recursive tagged unions, including mutually recursive ones, stay type-only so their schema
+factories do not self-reference.
 
 Rules:
 
@@ -1841,8 +1846,8 @@ Rules:
 - `_tag` is reserved.
 - Nullary tagged-union constructors are values: `Red`, not `Red()`.
 - Tagged-union `schema` declarations may declare type parameters. Generic constructors,
-  matching, and imported aliases such as `schema NumberBox = Box<Number>` are supported.
-  Generic unions do not emit a runtime `Schema` companion.
+  matching, imported aliases such as `schema NumberBox = Box<Number>`, and non-recursive
+  runtime schema factories are supported. Recursive unions remain type-only.
 - A monomorphic exported tagged-union `schema` exports the static type, its variant
   constructors, a `Schema.TaggedUnion` companion, and a `NameFromUnknown` decoder. The
   internal `$Shape` helper is private to the module. Generic exported unions export the
