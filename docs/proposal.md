@@ -1481,7 +1481,7 @@ to get feedback from people who will never install a CLI.
 - **Type tests:** emitted examples and tests are checked with `tsc --noEmit` (`funkscript check`).
 - **Runtime tests:** `funkscript test` runs `.test.fun`/`.test.funx` and TS tests under Vitest (default) or Bun (`--engine bun`), with `@effect/vitest` support.
 - **Diagnostic tests:** parser/type/policy tests assert message, span, diagnostic code, and repair suggestions.
-- **Planned — Fuzzing:** later, for the lexer and parser.
+- **Fuzzing — Implemented:** deterministic random and truncated-input cases for the lexer and parser run in the test suite; coverage-guided fuzzing remains future work.
 
 The examples in this repository are the first golden fixtures.
 

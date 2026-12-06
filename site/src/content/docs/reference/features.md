@@ -178,7 +178,7 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 | `funkscript/test` helpers          | Shipped | `describe`, `it`, `test`, `expect`, and lifecycle hooks over Vitest or Bun.         |
 | Effect tests with `@effect/vitest` | Partial | Documented pattern; requires `@effect/vitest` in the project.                       |
 | Doctests (runnable `///` examples) | Shipped | `funkscript test --doctest` checks documented `funscript` fences in module context. |
-| Fuzzing of lexer and parser        | Planned | Later work in the testing strategy.                                                 |
+| Fuzzing of lexer and parser        | Partial | Deterministic random and truncated-input harness; no coverage-guided fuzzer.        |
 | `doc` and `explain`                | Shipped | API docs from source; offline language reference.                                   |
 
 ## Configuration

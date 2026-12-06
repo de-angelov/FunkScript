@@ -48,6 +48,7 @@
     "test:unit": "vitest run --maxWorkers=8 --minWorkers=1 --exclude '**/tests/{*cli*,*examples*,example-apps-build*,*benchmark*,*repl*,*sourcemap*,*toolchain*,*vscode*,*check-idiomatic*}*'",
     "test:examples": "vitest run --maxWorkers=4 --minWorkers=1 tests/example-apps-build.test.ts tests/examples-rest-server.test.ts tests/examples-sqlite.test.ts && npm run test:init",
     "test:init": "vitest run --maxWorkers=1 --minWorkers=1 tests/example-apps-build-init.test.ts",
+    "test:bun": "vitest run --maxWorkers=1 tests/bun-compile-smoke.test.ts tests/bun-compat.test.ts tests/bun-run-in-process.test.ts",
     "test:watch": "vitest",
     "fmt": "node ./dist/cli/index.js fmt",
     "fmt:check": "node ./dist/cli/index.js fmt --check src examples tests/fixtures/formatter",

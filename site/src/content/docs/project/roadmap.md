@@ -16,6 +16,8 @@ These capabilities work, with a documented limit or an incomplete exposure:
 - **Generic and recursive tagged-union runtime schemas:** monomorphic tagged unions emit a
   `Schema.TaggedUnion` companion and decoder; generic and recursive tagged unions remain
   type-only at runtime.
+- **Lexer and parser fuzzing:** a deterministic random and truncated-input harness runs in the
+  test suite; there is no coverage-guided fuzzer yet.
 - **Checked callback adapters (`funkscript/callback`):** only a narrow subset of callback-bearing
   records gets generated checks.
 - **Valibot adapter (`funkscript/valibot`):** exported, with no user guide yet.
@@ -32,7 +34,6 @@ These are described as future work and are not accepted or provided today:
 
 - A browser playground that shows source and output side by side.
 - Unicode identifiers (identifiers are ASCII-only).
-- Fuzzing for the lexer and parser.
 - Complete companion-module resolution for bare pipeline stages (see the pipeline auto-resolution plan
   in the repository).
 

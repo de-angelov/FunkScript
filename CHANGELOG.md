@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CI now runs a Bun executable smoke test and a deterministic lexer/parser fuzz
+  harness, and GitHub Actions use their current Node 24 runtimes.
 - The docs site now includes generated language, CLI, package entry point,
   diagnostics, example, and tested-example references, with FunkScript syntax
   highlighting. `npm run docs:generate` refreshes the repository and site

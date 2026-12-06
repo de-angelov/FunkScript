@@ -229,7 +229,7 @@ Capabilities advertised in the `initialize` response (`src/lsp/server.ts`) and h
 | Effect tests with `@effect/vitest`            | Partial | Documented pattern with `it.effect` and `TestClock`; depends on the `@effect/vitest` package in the project.                   | [language overview](../site/src/content/docs/guides/language-overview.md) |
 | Compiler contract tests and language fixtures | Shipped | Repository tests for syntax, diagnostics, and tested language examples (`tests/`, `tests/fixtures/language-contracts/`).       | [tested examples](reference/tested-examples.md)                           |
 | Doctests (executable `///` examples)          | Shipped | `funkscript test --doctest` type-checks documented `funscript` fences in their module context without writing temporary files. | `src/cli/doctest.ts`, [CLI reference](reference/cli.md)                   |
-| Fuzzing for lexer and parser                  | Planned | Listed as later work in the testing strategy.                                                                                  | [proposal.md §7.8](proposal.md)                                           |
+| Fuzzing for lexer and parser                  | Partial | Deterministic random and truncated-input harness in `tests/lexer-parser-fuzz.test.ts`; no coverage-guided fuzzer.              | `tests/lexer-parser-fuzz.test.ts`                                         |
 
 ## 15. Documentation generation
 
