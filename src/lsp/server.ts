@@ -751,10 +751,10 @@ export class FunScriptLspServer extends EventEmitter {
     const before = line.slice(0, params.position.character);
     const after = line.slice(params.position.character);
     const word =
-      (before.match(/[A-Za-z0-9_]*$/)?.[0] ?? "") +
-      (after.match(/^[A-Za-z0-9_]*/)?.[0] ?? "");
+      (before.match(/[\p{ID_Continue}$]*$/u)?.[0] ?? "") +
+      (after.match(/^[\p{ID_Continue}$]*/u)?.[0] ?? "");
     if (
-      /^[A-Z]/.test(word) &&
+      /^\p{Lu}/u.test(word) &&
       /\bimport\b/.test(doc.text) &&
       hasRelativeImportedName(doc.text, uri, word, this.parsedDocuments)
     ) {

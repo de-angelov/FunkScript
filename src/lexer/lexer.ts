@@ -10,6 +10,13 @@ import {
 
 const TAB_WIDTH = 4;
 
+const IDENTIFIER_START_RE = /^\p{ID_Start}$/u;
+const IDENTIFIER_PART_RE = /^\p{ID_Continue}$/u;
+const UPPERCASE_RE = /^\p{Lu}$/u;
+
+const firstCharacter = (value: string): string =>
+  String.fromCodePoint(value.codePointAt(0) ?? 0);
+
 export class LexerError extends FunScriptError {
   constructor(message: string, span: Span) {
     super(message, span);
@@ -926,7 +933,7 @@ export class Lexer {
         if (
           this.source.slice(p, p + 6) === "schema" &&
           (p + 6 >= this.source.length ||
-            !/[a-zA-Z0-9_]/.test(this.source[p + 6]))
+            !this.isAlphaNumeric(this.source[p + 6]))
         ) {
           return;
         }
@@ -947,7 +954,7 @@ export class Lexer {
     }
 
     // UpperCamel vs lowerCamel
-    if (raw[0] >= "A" && raw[0] <= "Z") {
+    if (this.isUpperIdentifierStart(raw)) {
       this.tokens.push({
         type: TokenType.UPPER_IDENTIFIER,
         value: raw,
@@ -1010,11 +1017,15 @@ export class Lexer {
   }
 
   private isAlpha(c: string): boolean {
-    return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
+    return IDENTIFIER_START_RE.test(c);
   }
 
   private isAlphaNumeric(c: string): boolean {
-    return this.isAlpha(c) || this.isDigit(c);
+    return IDENTIFIER_PART_RE.test(c);
+  }
+
+  private isUpperIdentifierStart(value: string): boolean {
+    return UPPERCASE_RE.test(firstCharacter(value));
   }
 
   private currentPosition(): Position {
@@ -1297,10 +1308,9 @@ export class Lexer {
           name += this.advance();
         }
         top.hasTagName = true;
-        const type =
-          name[0] >= "A" && name[0] <= "Z"
-            ? TokenType.UPPER_IDENTIFIER
-            : TokenType.IDENTIFIER;
+        const type = this.isUpperIdentifierStart(name)
+          ? TokenType.UPPER_IDENTIFIER
+          : TokenType.IDENTIFIER;
         this.tokens.push({
           type,
           value: name,

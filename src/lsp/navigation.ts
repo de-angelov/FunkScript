@@ -416,7 +416,7 @@ export function rename(
   cache?: ParsedDocumentCache,
 ): WorkspaceEdit | null {
   if (
-    !/^[A-Za-z_$][\w$]*$/.test(newName) ||
+    !/^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(newName) ||
     reserved.has(newName) ||
     newName.startsWith("$") ||
     newName.startsWith("__")

@@ -25,7 +25,7 @@ The repository version of this map, with source file links, is
 | Operators `and`, `or`, `not`, typed comparisons       | Shipped  | No `&&`, `\|\|`, `!`, bitwise operators, or ternary. See [Language overview](/guides/language-overview/). |
 | Typed holes (`???`)                                   | Shipped  | An error in `check` and `build` unless `allowHoles` is set. Throws at runtime if reached.                 |
 | Leading `and` / `or` line continuations               | Partial  | Not supported by the formatter or parser.                                                                 |
-| Unicode identifiers                                   | Planned  | Identifiers are ASCII in the current version.                                                             |
+| Unicode identifiers                                   | Shipped  | Unicode letters/digits; caseless scripts are lowerCamel.                                                  |
 | No classes, `new`, `this`, loops, `if`/`else`, `null` | Non-goal | Use `schema`, `error`, `service`, `match`, Array pipelines, Effect iteration, and `Option`.               |
 
 ## Bindings and mutability
@@ -197,4 +197,4 @@ executed. Fields: `format`, `entry`, `noTs`, `noGlobalThis`, `barePipelines`, `n
 ## Not yet available
 
 - `dev`, `preview`, and `add` CLI wrappers are not provided; use Vite and your package manager.
-- Playground and Unicode identifiers are planned. See the [roadmap](/project/roadmap/).
+- Playground is planned. See the [roadmap](/project/roadmap/).

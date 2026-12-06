@@ -73,7 +73,7 @@ In brief:
   completion, signature help, code actions, document and range formatting, folding, selection
   ranges, document highlights, and inlay hints.
 
-Not available or still planned: a browser playground, Unicode identifiers, and
+Not available or still planned: a browser playground and
 `dev`/`preview`/`add` wrappers (use Vite and your package manager).
 
 Local modules can be imported by their source paths, for example

@@ -182,7 +182,8 @@ function isJsxOpenStart(
   nextChar: string | undefined,
 ): boolean {
   if (nextChar === "=" || nextChar === "<") return false;
-  if (nextChar !== undefined && !/[A-Za-z_>]/.test(nextChar)) return false;
+  if (nextChar !== undefined && !/[\p{ID_Start}_>]/u.test(nextChar))
+    return false;
   if (lastSig === "" || lastSig === "\n") return true;
   if (lastSig === ">" && prevLastSig === "=") return true;
   if (/[=([{,:?|&!]/.test(lastSig)) return true;
@@ -304,7 +305,7 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
       }
 
       if (top.phase === "name") {
-        if (/[A-Za-z0-9_$.-]/.test(ch)) {
+        if (/[\p{ID_Continue}$.-]/u.test(ch)) {
           top.tagName += ch;
           i++;
           continue;
@@ -348,7 +349,7 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
           i++;
           continue;
         }
-        if (/[A-Za-z_$-]/.test(ch)) {
+        if (/[\p{ID_Start}_$-]/u.test(ch)) {
           top.phase = "attrs";
           top.currentAttr = ch;
           i++;
@@ -393,7 +394,7 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
         i++;
         continue;
       }
-      if (/[A-Za-z0-9_$:-]/.test(ch)) {
+      if (/[\p{ID_Continue}$:-]/u.test(ch)) {
         top.currentAttr += ch;
         i++;
         continue;
@@ -691,7 +692,9 @@ function collectServiceMembersFromText(
 
   const members: Array<{ name: string; detail: string }> = [];
   for (const line of blockMatch[1].split(/\r?\n/)) {
-    const m = /^\s+([A-Za-z_$][\w$]*)\s*:\s*(.+)$/.exec(line);
+    const m = /^\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*:\s*(.+)$/u.exec(
+      line,
+    );
     if (m) {
       members.push({ name: m[1], detail: m[2].trim() });
     }
@@ -744,7 +747,7 @@ function collectSchemaMembersFromText(
   ).exec(text);
   if (schema) {
     for (const field of schema[1].matchAll(
-      /^\s*([A-Za-z_$][\w$]*)\s*:\s*([^,\n}]+)/gm,
+      /^\s*([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*:\s*([^,\n}]+)/gmu,
     )) {
       results.push({
         name: field[1],
@@ -758,7 +761,9 @@ function collectSchemaMembersFromText(
     "m",
   ).exec(text);
   if (variants) {
-    for (const variant of variants[1].matchAll(/\|\s*([A-Z][A-Za-z0-9_$]*)/g)) {
+    for (const variant of variants[1].matchAll(
+      /\|\s*([\p{Lu}][\p{ID_Continue}$]*)/gu,
+    )) {
       results.push({
         name: variant[1],
         kind: CompletionItemKind.EnumMember,
@@ -902,7 +907,9 @@ function collectRecordBindingMembersFromText(
     if (ch === "}") {
       if (depth === 1) {
         const segment = text.slice(lineStart, i).trim();
-        const field = /^([A-Za-z_$][\w$]*)\s*:/.exec(segment);
+        const field = /^([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*:/u.exec(
+          segment,
+        );
         if (field) {
           results.push({
             name: field[1],
@@ -917,7 +924,7 @@ function collectRecordBindingMembersFromText(
     }
     if (depth === 1 && (ch === "\n" || ch === ",")) {
       const segment = text.slice(lineStart, i).trim();
-      const field = /^([A-Za-z_$][\w$]*)\s*:/.exec(segment);
+      const field = /^([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*:/u.exec(segment);
       if (field) {
         results.push({
           name: field[1],
@@ -979,7 +986,7 @@ function collectExportedSymbolsFromText(
   }
 
   for (const found of text.matchAll(
-    /^\s*export\s+(?:(?:schema|error|service)\s+)?([A-Za-z_$][\w$]*)/gm,
+    /^\s*export\s+(?:(?:schema|error|service)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
   )) {
     results.push({
       name: found[1],
@@ -1000,7 +1007,7 @@ function collectNamespaceImports(
     { doc: IndexedDocument; modulePath: string }
   >();
   for (const match of source.matchAll(
-    /^\s*import\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s+["']([^"']+)["']/gm,
+    /^\s*import\s+\*\s+as\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)\s+from\s+["']([^"']+)["']/gmu,
   )) {
     const localName = match[1];
     const modulePath = match[2];
@@ -1034,9 +1041,10 @@ function collectImportedSymbols(
     for (const rawSpec of specList.split(",")) {
       const cleaned = rawSpec.trim().replace(/^type\s+/, "");
       if (!cleaned) continue;
-      const aliasMatch = /^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/.exec(
-        cleaned,
-      );
+      const aliasMatch =
+        /^([\p{ID_Start}_$][\p{ID_Continue}$]*)\s+as\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)$/u.exec(
+          cleaned,
+        );
       const exportedName = aliasMatch ? aliasMatch[1] : cleaned;
       const localName = aliasMatch ? aliasMatch[2] : cleaned;
       imported.set(localName, { doc: targetDoc, exportedName, modulePath });
@@ -1251,7 +1259,8 @@ function collectComponentProps(
 
   // Regex fallback when AST parsing fails due to incomplete syntax
   const fnRe = new RegExp(
-    `(?:^|\\n)\\s*(?:export\\s+)?${escapeRegExp(targetName)}\\s*(?::[^=\\n]+)?=\\s*\\(\\s*[A-Za-z_$][\\w$]*\\s*:\\s*([A-Za-z_$][\\w$]*|\\{[^}]*\\})\\s*\\)`,
+    `(?:^|\\n)\\s*(?:export\\s+)?${escapeRegExp(targetName)}\\s*(?::[^=\\n]+)?=\\s*\\(\\s*[\\p{ID_Start}_$][\\p{ID_Continue}$]*\\s*:\\s*([\\p{ID_Start}_$][\\p{ID_Continue}$]*|\\{[^}]*\\})\\s*\\)`,
+    "u",
   );
   const fnMatch = fnRe.exec(ownerText);
   if (fnMatch) {
@@ -1260,7 +1269,7 @@ function collectComponentProps(
       const fields: Array<{ name: string; type: string }> = [];
       for (const f of paramType
         .slice(1, -1)
-        .matchAll(/([A-Za-z_$][\w$]*)\s*:\s*([^,\n}]+)/g)) {
+        .matchAll(/([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*:\s*([^,\n}]+)/gu)) {
         fields.push({ name: f[1], type: f[2].trim() });
       }
       return fields;
@@ -1299,13 +1308,13 @@ function collectPascalCaseComponents(
   const nonComponentDecls = new Set<string>();
 
   for (const found of source.matchAll(
-    /\b(?:export\s+)?(?:schema|error|service)\s+([A-Z][\w$]*)/g,
+    /\b(?:export\s+)?(?:schema|error|service)\s+([\p{Lu}][\p{ID_Continue}$]*)/gu,
   )) {
     nonComponentDecls.add(found[1]);
   }
 
   for (const found of priorSource.matchAll(
-    /^\s*(?:export\s+)?(?:mut\s+)?([A-Z][\w$]*)\s*(?:=|:)/gm,
+    /^\s*(?:export\s+)?(?:mut\s+)?([\p{Lu}][\p{ID_Continue}$]*)\s*(?:=|:)/gmu,
   )) {
     if (!nonComponentDecls.has(found[1])) {
       components.add(found[1]);
@@ -1317,7 +1326,7 @@ function collectPascalCaseComponents(
     uri,
     documents,
   )) {
-    if (!/^[A-Z]/.test(localName)) continue;
+    if (!/^\p{Lu}/u.test(localName)) continue;
     const isNonComponent = new RegExp(
       `\\bexport\\s+(?:schema|error|service)\\s+${escapeRegExp(info.exportedName)}\\b`,
     ).test(info.doc.text);
@@ -1327,7 +1336,7 @@ function collectPascalCaseComponents(
   }
 
   for (const [nsName] of collectNamespaceImports(source, uri, documents)) {
-    if (/^[A-Z]/.test(nsName)) {
+    if (/^\p{Lu}/u.test(nsName)) {
       components.add(nsName);
     }
   }
@@ -1477,18 +1486,18 @@ export function complete(
   }
 
   const isJsxMemberTag = isFunx && jsxCtx.kind === "jsx-member-tag";
-  const match = before.match(/[\w$.-]*$/);
+  const match = before.match(/[\p{ID_Continue}$.-]*$/u);
   const typedPrefix = match?.[0] ?? "";
   const deferredPipelineContext =
-    !isJsxMemberTag && /\|>>\s*(?:[\w.]*)$/.test(before);
+    !isJsxMemberTag && /\|>>\s*(?:[\p{ID_Continue}$.]*)$/u.test(before);
   const pipelineContext =
     !isJsxMemberTag &&
     !deferredPipelineContext &&
-    /\|>\s*(?:[\w.]*)$/.test(before);
+    /\|>\s*(?:[\p{ID_Continue}$.]*)$/u.test(before);
   const member = isJsxMemberTag
     ? jsxCtx.objectName
     : !deferredPipelineContext && !pipelineContext
-      ? /([A-Za-z_$][\w$]*)\.$/.exec(before)?.[1]
+      ? /([\p{ID_Start}_$][\p{ID_Continue}$]*)\.$/u.exec(before)?.[1]
       : undefined;
   const prefix = isJsxMemberTag ? jsxCtx.prefix : member ? "" : typedPrefix;
   const start = position.character - prefix.length;
@@ -1606,15 +1615,15 @@ export function complete(
     for (const doc of documents) {
       if (doc.uri === uri) {
         for (const found of priorSource.matchAll(
-          /^\s*(?!export\s)(?:mut\s+)?([a-z_$][\w$]*)\s*(?:=|:)/gm,
+          /^\s*(?!export\s)(?:mut\s+)?((?!\p{Lu})[\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|:)/gmu,
         ))
           visible.add(found[1]);
         for (const found of doc.text.matchAll(
-          /^\s*export\s+(?:(?:schema|error|service)\s+)?([A-Za-z_$][\w$]*)\s*(?:=|\(|:)/gm,
+          /^\s*export\s+(?:(?:schema|error|service)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|\(|:)/gmu,
         ))
           visible.add(found[1]);
         for (const found of doc.text.matchAll(
-          /\b(?:export\s+)?(?:schema|error|service)\s+([A-Z][\w$]*)/g,
+          /\b(?:export\s+)?(?:schema|error|service)\s+([\p{Lu}][\p{ID_Continue}$]*)/gu,
         ))
           visible.add(found[1]);
       } else {
@@ -1629,7 +1638,7 @@ export function complete(
           ).test(source)
         ) {
           for (const found of doc.text.matchAll(
-            /^\s*export\s+(?:(?:schema|error|service)\s+)?([A-Za-z_$][\w$]*)/gm,
+            /^\s*export\s+(?:(?:schema|error|service)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
           ))
             visible.add(found[1]);
         }

@@ -86,7 +86,9 @@ export function enrichTypeScriptDiagnostic(
       : undefined;
   if (
     missingFields &&
-    /^[A-Za-z_$][\w$]*(?:, [A-Za-z_$][\w$]*)*$/.test(missingFields)
+    /^[\p{ID_Start}_$][\p{ID_Continue}$]*(?:, [\p{ID_Start}_$][\p{ID_Continue}$]*)*$/u.test(
+      missingFields,
+    )
   ) {
     const fields = missingFields
       .split(", ")

@@ -33,7 +33,6 @@ These capabilities work, with a documented limit or an incomplete exposure:
 These are described as future work and are not accepted or provided today:
 
 - A browser playground that shows source and output side by side.
-- Unicode identifiers (identifiers are ASCII-only).
 - Complete companion-module resolution for bare pipeline stages (see the pipeline auto-resolution plan
   in the repository).
 

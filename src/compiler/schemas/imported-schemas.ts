@@ -521,7 +521,7 @@ function convertType(
           );
         }
         const propPath = [...path, pName];
-        const key = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(pName)
+        const key = /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(pName)
           ? pName
           : JSON.stringify(pName);
         if (isOptional) {

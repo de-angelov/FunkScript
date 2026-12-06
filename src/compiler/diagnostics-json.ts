@@ -216,9 +216,10 @@ function extractTopLevelObjectFields(objectType: string): string[] {
   const props = splitTopLevel(inner, ";");
   const fields: string[] = [];
   for (const prop of props) {
-    const m = /^(?:readonly\s+)?([A-Za-z_$][A-Za-z0-9_$]*)\s*\??\s*:/.exec(
-      prop.trim(),
-    );
+    const m =
+      /^(?:readonly\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*\??\s*:/u.exec(
+        prop.trim(),
+      );
     if (m && m[1] !== "_tag") {
       fields.push(m[1]);
     }

@@ -11,7 +11,10 @@ function findTokenInLine(
   isIdentifier: boolean,
 ): { index: number; length: number } | null {
   if (isIdentifier) {
-    const regex = new RegExp(`\\b${escapeRegExp(token)}\\b`);
+    const regex = new RegExp(
+      `(?<![\\p{ID_Continue}$])${escapeRegExp(token)}(?![\\p{ID_Continue}$])`,
+      "gu",
+    );
     const match = regex.exec(line);
     if (match) return { index: match.index, length: match[0].length };
     return null;
@@ -61,7 +64,7 @@ export function mapGeneratedDiagnosticLocation(
             ? JSON.stringify(diagnostic.message).includes("NonExhaustiveError")
             : false);
       spanLen = isExhaustiveError ? 5 : tsSpanText.length;
-      const idMatch = tsSpanText.match(/^[A-Za-z0-9_$]+/);
+      const idMatch = tsSpanText.match(/^[\p{ID_Continue}$]+/u);
       const isId =
         isExhaustiveError || Boolean(idMatch && idMatch[0] === tsSpanText);
       const searchToken = isExhaustiveError
@@ -74,7 +77,10 @@ export function mapGeneratedDiagnosticLocation(
       // preserved exactly and occurs equally often on both sides, its occurrence
       // number disambiguates repeated diagnostics within that declaration.
       if (isId && !isExhaustiveError) {
-        const pattern = new RegExp(`\\b${escapeRegExp(searchToken)}\\b`, "g");
+        const pattern = new RegExp(
+          `(?<![\\p{ID_Continue}$])${escapeRegExp(searchToken)}(?![\\p{ID_Continue}$])`,
+          "gu",
+        );
         const generated = [...tsCode.matchAll(pattern)];
         const original = [...funSource.matchAll(pattern)];
         const ordinal = generated.findIndex(

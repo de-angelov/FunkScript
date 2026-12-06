@@ -93,7 +93,9 @@ name = "Ada"  // Comments may follow code.
 
 ### Identifiers and naming
 
-Identifiers are ASCII: `[A-Za-z_][A-Za-z0-9_]*`.
+Identifiers accept Unicode letters and digits (`ID_Start`/`ID_Continue`). The first letter
+determines case: uppercase (`\p{Lu}`) starts UpperCamel; everything else, including caseless
+scripts, starts lowerCamel.
 
 Casing carries meaning:
 

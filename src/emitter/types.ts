@@ -104,7 +104,9 @@ export const EFFECT_BUILTIN_MODULES = new Set([
 ]);
 
 export function emitPropertyKey(name: string): string {
-  return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(name) ? name : JSON.stringify(name);
+  return /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(name)
+    ? name
+    : JSON.stringify(name);
 }
 
 export interface TypeEmitterContext {

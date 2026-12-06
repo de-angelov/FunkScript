@@ -229,10 +229,14 @@ FunkScript supports TypeScript-style line comments only. `//` inside a string is
 ### 1.4 Identifiers and naming
 
 ```text
-identifier = [A-Za-z_][A-Za-z0-9_]*
+identifier = [\p{ID_Start}_][\p{ID_Continue}]*
 ```
 
-V1 is ASCII-only. **Planned:** Unicode identifiers.
+Identifiers accept Unicode letters and digits that match Unicode `ID_Start` and
+`ID_Continue`. The first code point determines casing: an uppercase letter (`\p{Lu}`) starts
+UpperCamel; everything else, including caseless scripts, starts lowerCamel. Use cased letters
+for schema, type, constructor, error, and service names; caseless identifiers work as
+bindings and fields.
 
 Naming is part of the syntax, not just style:
 

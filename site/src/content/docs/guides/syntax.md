@@ -24,8 +24,9 @@ labeled in the full reference at `docs/syntax.md` in the repository, and the
 - Blocks are opened by `=>`, `match`, `effect`, `schema`, `service`, and similar constructs.
 - Comments are `// line comments` only.
 - There are **no semicolons**; newlines separate statements.
-- Names are ASCII `[A-Za-z_][A-Za-z0-9_]*`. UpperCamel names are schemas, constructors,
+- Names follow Unicode `ID_Start`/`ID_Continue`. UpperCamel names are schemas, constructors,
   errors, and services; lowerCamel names are bindings, functions, parameters, and fields.
+  Caseless scripts are treated as lowerCamel.
 
 ## Bindings and mutability
 

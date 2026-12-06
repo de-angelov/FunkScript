@@ -106,7 +106,7 @@ function isExpectedHoverError(error: unknown): boolean {
 }
 
 function isWordChar(ch: string): boolean {
-  return /[A-Za-z0-9_]/.test(ch);
+  return /[\p{ID_Continue}$]/u.test(ch);
 }
 
 function tryParseProgram(
@@ -2321,7 +2321,9 @@ function isLocalValueName(program: Program, name: string): boolean {
 
 function memberAccessOwnerBefore(source: string, token: Token): string | null {
   const before = source.slice(0, token.span.start.offset);
-  return /([A-Za-z_$][\w$]*)\s*\.\s*$/.exec(before)?.[1] ?? null;
+  return (
+    /([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*\.\s*$/u.exec(before)?.[1] ?? null
+  );
 }
 
 function toNativeTypeScriptType(type: string): string {
