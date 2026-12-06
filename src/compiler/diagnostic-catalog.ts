@@ -210,6 +210,15 @@ export const DIAGNOSTIC_CATALOG = [
       "Provide the service with `Effect.provide(<Service>Live)` or update the declared requirements.",
   },
   {
+    code: "FS_MIXED_SCRIPT_IDENTIFIER",
+    funCode: "FUN_WARNING",
+    summary: "An identifier mixes writing systems.",
+    explanation:
+      "Mixed-script identifiers are hard to read and can hide visually confusable characters.",
+    suggestedAction:
+      "Use one writing system per identifier, or rename it to avoid ambiguous characters.",
+  },
+  {
     code: "FS_NATIVE_API",
     funCode: "FUN_TYPE_ERROR",
     summary: "An unmanaged native JavaScript or Node API is used.",

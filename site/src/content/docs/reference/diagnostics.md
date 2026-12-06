@@ -50,6 +50,7 @@ form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 | `FS_INPLACE_MUTATION`            | `FUN_BANNED_SYNTAX`        | In-place mutation is used outside a mutable draft.                 |
 | `FS_MANUAL_SEMAPHORE`            | `FUN_TYPE_ERROR`           | A semaphore permit is acquired or released manually.               |
 | `FS_MISSING_SERVICE`             | `FUN_MISSING_SERVICE`      | An Effect requires a service not provided by its environment.      |
+| `FS_MIXED_SCRIPT_IDENTIFIER`     | `FUN_WARNING`              | An identifier mixes writing systems.                               |
 | `FS_NATIVE_API`                  | `FUN_TYPE_ERROR`           | An unmanaged native JavaScript or Node API is used.                |
 | `FS_NESTED_EFFECT`               | `FUN_TYPE_ERROR`           | An Effect is returned from inside an Effect block.                 |
 | `FS_NESTED_MATCH`                | `FUN_TYPE_ERROR`           | A nested match expression is used.                                 |

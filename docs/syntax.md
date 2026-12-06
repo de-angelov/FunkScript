@@ -238,6 +238,9 @@ an uppercase letter (`\p{Lu}`) starts UpperCamel; everything else, including cas
 scripts, starts lowerCamel. Use cased letters for schema, type, constructor, error, and
 service names; caseless identifiers work as bindings and fields.
 
+Identifiers that mix writing systems, such as Latin and Cyrillic, produce a warning so
+visually confusable characters are easier to spot. Single-script identifiers never warn.
+
 Naming is part of the syntax, not just style:
 
 - **UpperCamel** names are schemas/types, tagged-union constructors, error constructors,

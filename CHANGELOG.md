@@ -4,6 +4,8 @@
 
 - Identifiers now accept Unicode letters and digits using Unicode `ID_Start`/`ID_Continue`.
   Uppercase letters start UpperCamel names; caseless scripts start lowerCamel names.
+  Identifiers that mix writing systems produce a warning to make confusable characters
+  easier to spot.
 - CI now runs a Bun executable smoke test and a deterministic lexer/parser fuzz
   harness, and GitHub Actions use their current Node 24 runtimes.
 - The docs site now includes generated language, CLI, package entry point,

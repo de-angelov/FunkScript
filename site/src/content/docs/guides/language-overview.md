@@ -95,7 +95,8 @@ name = "Ada"  // Comments may follow code.
 
 Identifiers accept Unicode letters and digits (`ID_Start`/`ID_Continue`), including
 astral-plane code points. The first letter determines case: uppercase (`\p{Lu}`) starts
-UpperCamel; everything else, including caseless scripts, starts lowerCamel.
+UpperCamel; everything else, including caseless scripts, starts lowerCamel. Identifiers
+that mix writing systems produce a warning.
 
 Casing carries meaning:
 

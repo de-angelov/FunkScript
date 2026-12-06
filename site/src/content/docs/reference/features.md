@@ -25,7 +25,7 @@ The repository version of this map, with source file links, is
 | Operators `and`, `or`, `not`, typed comparisons       | Shipped  | No `&&`, `\|\|`, `!`, bitwise operators, or ternary. See [Language overview](/guides/language-overview/). |
 | Typed holes (`???`)                                   | Shipped  | An error in `check` and `build` unless `allowHoles` is set. Throws at runtime if reached.                 |
 | Leading `and` / `or` line continuations               | Partial  | Not supported by the formatter or parser.                                                                 |
-| Unicode identifiers                                   | Shipped  | Unicode letters/digits, including astral; caseless scripts are lowerCamel.                                |
+| Unicode identifiers                                   | Shipped  | Unicode letters/digits, including astral; caseless scripts are lowerCamel. Mixed-script identifiers warn. |
 | No classes, `new`, `this`, loops, `if`/`else`, `null` | Non-goal | Use `schema`, `error`, `service`, `match`, Array pipelines, Effect iteration, and `Option`.               |
 
 ## Bindings and mutability

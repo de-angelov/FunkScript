@@ -11,6 +11,7 @@ import { checkCapturedMutInEffect } from "./effect-mutation-rule.js";
 import { checkTypeScript7EffectRules } from "./typescript7-effect-rules.js";
 import { checkTypeScript7ResourceScope } from "./typescript7-resource-rules.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
+import { checkIdentifierScripts } from "./rules/identifier-scripts.js";
 import { checkDuplicateServiceTags } from "./rules/service-tags.js";
 import { checkControlFlowRules } from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
@@ -346,6 +347,7 @@ export async function checkTypeScript7(
         );
       };
       checkModuleScopeRefs(source.ast, report);
+      checkIdentifierScripts(source.ast, report);
       const checkAstSafety = createAstSafetyRule(
         source.ast,
         isEntryModule(source.funPath, source.ast, cwd, projectConfig),

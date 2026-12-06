@@ -24,9 +24,10 @@ labeled in the full reference at `docs/syntax.md` in the repository, and the
 - Blocks are opened by `=>`, `match`, `effect`, `schema`, `service`, and similar constructs.
 - Comments are `// line comments` only.
 - There are **no semicolons**; newlines separate statements.
-- Names follow Unicode `ID_Start`/`ID_Continue`. UpperCamel names are schemas, constructors,
-  errors, and services; lowerCamel names are bindings, functions, parameters, and fields.
-  Caseless scripts are treated as lowerCamel.
+- Names follow Unicode `ID_Start`/`ID_Continue`, including astral-plane code points.
+  UpperCamel names are schemas, constructors, errors, and services; lowerCamel names are
+  bindings, functions, parameters, and fields. Caseless scripts are treated as lowerCamel.
+  Identifiers that mix writing systems produce a warning.
 
 ## Bindings and mutability
 
