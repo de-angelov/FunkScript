@@ -73,8 +73,8 @@ In brief:
   completion, signature help, code actions, document and range formatting, folding, selection
   ranges, document highlights, and inlay hints.
 
-Not available or still planned: a browser playground, Unicode identifiers, generic
-tagged unions, `dev`/`preview`/`add` wrappers (use Vite and your package manager).
+Not available or still planned: a browser playground, Unicode identifiers, and
+`dev`/`preview`/`add` wrappers (use Vite and your package manager).
 
 Local modules can be imported by their source paths, for example
 `import { User } from "./user.fun"`, `import { Page } from "./page.funx"`,
@@ -130,7 +130,8 @@ For npm releases and trusted publishing setup, see [Publishing FunkScript](docs/
 
 - **Effect-first:** `effect { ... }` turns `<-` bindings into `Effect.gen` sequencing.
 - **Schemas and data:** one `schema` declaration covers records, refinements, tagged unions,
-  and type aliases.
+  and type aliases. Monomorphic tagged unions also emit runtime schemas; generic unions are
+  compile-time only.
 - **Expression-oriented control flow:** `match` is exhaustive branching; `when` is the guard.
 - **Immutable by default:** use record spreads for updates and explicit `mut` blocks when a
   structural-sharing draft is the clearest tool.
