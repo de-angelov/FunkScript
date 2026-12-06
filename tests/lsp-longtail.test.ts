@@ -160,6 +160,28 @@ describe("LSP selection ranges", () => {
     expect(chains).toHaveLength(1);
     expect(flatten(chains[0]).length).toBeGreaterThan(0);
   });
+
+  it("returns one chain per position for whitespace, comments, and EOF", () => {
+    const source = "\n// note\nexport x = 1\n";
+    const documentRange = {
+      start: { line: 0, character: 0 },
+      end: { line: 3, character: 0 },
+    };
+    const chains = findSelectionRanges(source, uri, [
+      { line: 0, character: 0 },
+      { line: 1, character: 4 },
+      { line: 2, character: 7 },
+      { line: 20, character: 0 },
+    ]);
+    expect(chains).toHaveLength(4);
+    for (const chain of chains) {
+      expect(flatten(chain).length).toBeGreaterThan(0);
+    }
+    // Positions outside the AST fall back to the whole document.
+    expect(flatten(chains[0]).at(-1)).toEqual(documentRange);
+    expect(flatten(chains[1]).at(-1)).toEqual(documentRange);
+    expect(flatten(chains[3]).at(-1)).toEqual(documentRange);
+  });
 });
 
 describe("LSP document highlights", () => {

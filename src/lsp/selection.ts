@@ -56,29 +56,27 @@ function buildChain(candidates: Candidate[]): SelectionRange | undefined {
   return chain;
 }
 
-function tokenFallback(
-  source: string,
+const layoutTokenTypes = new Set(["INDENT", "DEDENT", "NEWLINE", "EOF"]);
+
+/**
+ * Always return a chain so callers can respond with one selection range per
+ * requested position, even when the cursor sits in whitespace or past EOF.
+ */
+function fallbackSelection(
   position: Position,
   tokens: ReturnType<typeof getParsedDocument>["tokens"],
-): SelectionRange | undefined {
-  const layout = new Set(["INDENT", "DEDENT", "NEWLINE", "EOF"]);
+  lines: string[],
+  documentRange: Range,
+): SelectionRange {
   const token = tokens?.find(
     (item) =>
-      !layout.has(item.type) &&
+      !layoutTokenTypes.has(item.type) &&
       isPositionInSpan(position.line + 1, position.character + 1, item.span),
   );
-  const lines = source.split(/\r?\n/);
   const lineLength = lines[position.line]?.length ?? 0;
   const lineRange: Range = {
     start: { line: position.line, character: 0 },
     end: { line: position.line, character: lineLength },
-  };
-  const documentRange: Range = {
-    start: { line: 0, character: 0 },
-    end: {
-      line: Math.max(0, lines.length - 1),
-      character: lines.at(-1)?.length ?? 0,
-    },
   };
   let chain: SelectionRange = { range: documentRange };
   if (lineRange.start.character !== lineRange.end.character)
@@ -99,10 +97,20 @@ export function findSelectionRanges(
 ): SelectionRange[] {
   const parsed = getParsedDocument(source, uri, cache);
   const results: SelectionRange[] = [];
+  // Compute line data once per request instead of once per position.
+  const lines = source.split(/\r?\n/);
+  const documentRange: Range = {
+    start: { line: 0, character: 0 },
+    end: {
+      line: Math.max(0, lines.length - 1),
+      character: lines.at(-1)?.length ?? 0,
+    },
+  };
   for (const position of positions) {
     if (!parsed.ast) {
-      const fallback = tokenFallback(source, position, parsed.tokens);
-      if (fallback) results.push(fallback);
+      results.push(
+        fallbackSelection(position, parsed.tokens, lines, documentRange),
+      );
       continue;
     }
     const candidates: Candidate[] = [];
@@ -125,7 +133,11 @@ export function findSelectionRanges(
       if (!unique.has(key)) unique.set(key, candidate);
     }
     const chain = buildChain([...unique.values()]);
-    if (chain) results.push(chain);
+    // Keep the response aligned with `positions`; a cursor outside the AST
+    // (whitespace, comments, EOF) still gets a line/document chain.
+    results.push(
+      chain ?? fallbackSelection(position, parsed.tokens, lines, documentRange),
+    );
   }
   return results;
 }
