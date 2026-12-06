@@ -489,6 +489,16 @@ export class Lexer {
     this.column = 1;
     this.atLineStart = true;
 
+    // A leading or trailing `and`/`or` continues the boolean expression.
+    // Skip indentation handling for that line so it does not open a new block.
+    if (
+      this.isLeadingLogicalContinuation() ||
+      this.hasTrailingLogicalOperator()
+    ) {
+      this.atLineStart = false;
+      return;
+    }
+
     const lastToken = this.tokens[this.tokens.length - 1];
     if (
       lastToken &&
@@ -501,6 +511,48 @@ export class Lexer {
         span: { start: startPos, end: this.currentPosition() },
       });
     }
+  }
+
+  private hasTrailingLogicalOperator(): boolean {
+    for (let index = this.tokens.length - 1; index >= 0; index -= 1) {
+      const type = this.tokens[index].type;
+      if (
+        type === TokenType.NEWLINE ||
+        type === TokenType.INDENT ||
+        type === TokenType.DEDENT
+      ) {
+        return false;
+      }
+      return type === TokenType.AND || type === TokenType.OR;
+    }
+    return false;
+  }
+
+  private isLeadingLogicalContinuation(): boolean {
+    let offset = this.offset;
+    while (
+      offset < this.source.length &&
+      (this.source[offset] === " " || this.source[offset] === "\t")
+    ) {
+      offset++;
+    }
+    for (const operator of ["and", "or"] as const) {
+      if (
+        this.source.startsWith(operator, offset) &&
+        !this.isIdentifierPartAt(offset + operator.length)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isIdentifierPartAt(offset: number): boolean {
+    const codePoint = this.source.codePointAt(offset);
+    return (
+      codePoint !== undefined &&
+      IDENTIFIER_PART_RE.test(String.fromCodePoint(codePoint))
+    );
   }
 
   private scanStringSegment(isContinuation: boolean): void {

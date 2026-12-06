@@ -184,10 +184,13 @@ Newlines end statements except:
 
 - inside `()` where a newline is whitespace;
 - inside `[]` and `{}` literals, where a newline may separate elements;
-- after a trailing binary operator (`+`, `|>`, `=`, `<-`, `=>`, `,`, `.`);
-- before a leading `|>`;
+- after a trailing binary operator (`+`, `|>`, `=`, `<-`, `=>`, `,`, `.`, `and`, `or`);
+- before a leading `|>`, `and`, or `or`;
 - before a leading `.` or `?.` in a member chain;
 - before a leading `|` in a `match` block or tagged-union schema.
+
+Leading and trailing `and`/`or` continuations are both accepted; the formatter normalizes
+them to the leading style.
 
 Canonical pipeline style puts each stage on its own line:
 

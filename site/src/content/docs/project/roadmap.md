@@ -23,7 +23,6 @@ These capabilities work, with a documented limit or an incomplete exposure:
 - **Valibot adapter (`funkscript/valibot`):** exported, with no user guide yet.
 - **Server/client boundary (`serverBoundary`):** available in the plugins, not yet documented in depth.
 - **Watch builds:** reject `--sourcemap`, `--bin`, and `--no-check`.
-- **Leading `and` / `or` continuations:** not supported.
 - **Framework integration:** route configuration and type views work, but framework behavior is outside
   FunkScript's own tests.
 - **Effect tests:** the `@effect/vitest` pattern is documented, but it depends on the project's packages.

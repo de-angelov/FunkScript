@@ -28,6 +28,8 @@ labeled in the full reference at `docs/syntax.md` in the repository, and the
   UpperCamel names are schemas, constructors, errors, and services; lowerCamel names are
   bindings, functions, parameters, and fields. Caseless scripts are treated as lowerCamel.
   Identifiers that mix writing systems produce a warning.
+- Long boolean conditions may continue with leading or trailing `and`/`or`; the formatter
+  normalizes them to the leading style.
 
 ## Bindings and mutability
 

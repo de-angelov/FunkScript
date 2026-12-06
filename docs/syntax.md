@@ -387,14 +387,15 @@ Newlines end statements except:
 - inside `()` (calls and grouping), where a newline is whitespace;
 - inside `[]` and `{}` literals, where a newline at the top level of the literal may act
   as an element separator (a comma is also allowed and is inserted by the formatter);
-- after a trailing binary operator (`+`, `|>`, `=`, `<-`, `=>`, `,`, `.`);
-- before a leading `|>`;
+- after a trailing binary operator (`+`, `|>`, `=`, `<-`, `=>`, `,`, `.`, `and`, `or`);
+- before a leading `|>`, `and`, or `or`;
 - before a leading `.` in a member chain;
 - before a leading `|` in a `match` block or `schema` declaration.
 
 When a newline is followed by a dedent, the lexer emits `DEDENT` tokens for all closed
-blocks first, and then applies leading-operator continuation (`|>`, `.`) at
-the target indentation level.
+blocks first, and then applies leading-operator continuation (`|>`, `.`, `and`, `or`) at
+the target indentation level. Leading and trailing `and`/`or` forms are both accepted;
+the formatter normalizes them to the leading style.
 
 A newline after an operator is continuation, never an element separator. A newline
 immediately after `[`/`{` or before `]`/`}` is not an empty element. Calls use commas for
@@ -849,6 +850,23 @@ match
 `&&`, `||`, and `!` are rejected. There is one spelling for each operator, and it reads
 like the logic it represents. Both `and` and `or` require `Boolean` operands (no JavaScript
 truthiness fallbacks like `x or ""`; use `match`, `Option`, or `Schema` defaults instead).
+
+Long boolean conditions may use either continuation form:
+
+```funscript
+eligible =
+  user.active
+  and user.age >= 18
+  or user.role == "admin"
+```
+
+```funscript
+eligible = user.active and
+  user.age >= 18 or
+  user.role == "admin"
+```
+
+The formatter normalizes both to the leading form.
 
 ### 4.4 No bitwise operators
 

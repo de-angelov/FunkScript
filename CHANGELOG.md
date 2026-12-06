@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Long boolean conditions accept leading and trailing `and`/`or` continuations. The
+  formatter normalizes both forms to leading style.
 - Identifiers now accept Unicode letters and digits using Unicode `ID_Start`/`ID_Continue`.
   Uppercase letters start UpperCamel names; caseless scripts start lowerCamel names.
   Identifiers that mix writing systems produce a warning to make confusable characters

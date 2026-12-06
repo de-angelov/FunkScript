@@ -552,6 +552,17 @@ export class Formatter {
       return `\n${this.spaces(indent + this.indentSize)}${this.formatExpression(init, indent + this.indentSize)}`;
     }
 
+    if (
+      init.kind === "BinaryExpression" &&
+      (init.operator === "and" || init.operator === "or")
+    ) {
+      const formatted = this.formatExpression(init, indent + this.indentSize);
+      if (formatted.includes("\n")) {
+        return `\n${this.spaces(indent + this.indentSize)}${formatted}`;
+      }
+      return ` ${formatted}`;
+    }
+
     return ` ${this.formatExpression(init, indent)}`;
   }
 
@@ -831,7 +842,7 @@ export class Formatter {
     const trailing = this.getTrailingComment(arm.span.end.line);
     const pat = this.formatPattern(arm.pattern);
     const guard = arm.guard
-      ? ` when ${this.formatExpression(arm.guard, indent)}`
+      ? ` when ${this.formatExpression(arm.guard, indent + this.indentSize)}`
       : "";
 
     if (arm.body.kind === "BlockStatement") {
@@ -1018,6 +1029,12 @@ export class Formatter {
       true,
     );
     const res = `${left} ${expr.operator} ${right}`;
+    const logical = expr.operator === "and" || expr.operator === "or";
+    const sourceBreak = expr.left.span.end.line < expr.right.span.start.line;
+    if (logical && sourceBreak) {
+      const broken = `${left}\n${this.spaces(indent)}${expr.operator} ${right}`;
+      return needsParens ? `(${broken})` : broken;
+    }
     return needsParens ? `(${res})` : res;
   }
 
