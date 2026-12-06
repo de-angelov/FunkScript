@@ -251,12 +251,30 @@ describe("language conformance fixture suite", () => {
 
     it("verifies tagged union schema compiles, matches expected TypeScript, and constructs variants", async () => {
       await verifyPositiveFixture(dir, "tagged-union-schema", {
-        evalExports: ["Circle", "Rect"],
-        verifyEval: ({ Circle, Rect }) => {
+        evalExports: ["Circle", "Rect", "Shape", "ShapeFromUnknown"],
+        verifyEval: ({ Circle, Rect, Shape, ShapeFromUnknown }) => {
           const c = Circle(5);
           expect(c).toEqual({ _tag: "Circle", radius: 5 });
           const r = Rect(10, 20);
           expect(r).toEqual({ _tag: "Rect", width: 10, height: 20 });
+          expect(ShapeFromUnknown({ _tag: "Circle", radius: 5 })).toEqual({
+            _tag: "Circle",
+            radius: 5,
+          });
+          expect(() =>
+            ShapeFromUnknown({ _tag: "Circle", radius: "5" }),
+          ).toThrow();
+          expect(
+            Schema.decodeUnknownSync(Shape)({
+              _tag: "Rect",
+              width: 1,
+              height: 2,
+            }),
+          ).toEqual({
+            _tag: "Rect",
+            width: 1,
+            height: 2,
+          });
         },
       });
     });

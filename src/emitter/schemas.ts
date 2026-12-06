@@ -318,7 +318,24 @@ export function emitSchemaDeclaration(
         })
         .join("\n");
 
-      return `${exp}type ${name}${typeParams} = Data.TaggedEnum<{\n${typeVariants}\n}>;\nconst $${name} = Data.taggedEnum<${name}${anyArgs}>();\n${constructors}`;
+      let runtimeSchema = "";
+      if (!hasTypeParams && !isRecursiveTaggedUnion(decl)) {
+        ctx.addEffectImport("Schema");
+        const schemaVariants = decl.body.variants
+          .map((v) => {
+            const fields = v.fields
+              .map(
+                (f) =>
+                  `${emitPropertyKey(f.name.name)}: ${emitSchemaTypeField(ctx, f.typeAnnotation, { opaqueUnsupported: true })}`,
+              )
+              .join(", ");
+            return `  ${emitPropertyKey(v.name.name)}: ${fields ? `{ ${fields} }` : "{}"}`;
+          })
+          .join(",\n");
+        runtimeSchema = `\n${exp}const ${name} = Schema.TaggedUnion({\n${schemaVariants}\n});\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
+      }
+
+      return `${exp}type ${name}${typeParams} = Data.TaggedEnum<{\n${typeVariants}\n}>;\nconst $${name} = Data.taggedEnum<${name}${anyArgs}>();\n${constructors}${runtimeSchema}`;
     }
     case "StructuralUnionSchema": {
       if (decl.typeParams?.length) return emitGenericDataSchema(ctx, decl, exp);
@@ -795,6 +812,52 @@ function emitCheckedRecordDecoder(
   return `\n${exp}const ${name} = ($input: unknown): ${decl.id.name} => $funscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} }, [] as const);`;
 }
 
+function typeReferencesName(type: TypeNode | undefined, name: string): boolean {
+  if (!type) return false;
+  switch (type.kind) {
+    case "TypeReferenceNode":
+      return (
+        type.name.name === name ||
+        Boolean(type.typeArgs?.some((arg) => typeReferencesName(arg, name)))
+      );
+    case "ArrayTypeNode":
+      return typeReferencesName(type.elementType, name);
+    case "UnionTypeNode":
+    case "IntersectionTypeNode":
+      return type.types.some((member) => typeReferencesName(member, name));
+    case "RecordTypeNode":
+      return type.fields.some((field) =>
+        typeReferencesName(field.typeAnnotation, name),
+      );
+    case "ParenthesizedTypeNode":
+      return typeReferencesName(type.typeNode, name);
+    case "FunctionTypeNode":
+      return (
+        type.params.some((param) =>
+          typeReferencesName(param.typeAnnotation, name),
+        ) || typeReferencesName(type.returnType, name)
+      );
+    case "EffectTypeNode":
+      return (
+        typeReferencesName(type.success, name) ||
+        typeReferencesName(type.error, name) ||
+        typeReferencesName(type.requirements, name)
+      );
+    default:
+      return false;
+  }
+}
+
+/** Self-recursive tagged unions stay type-only because a schema companion would self-reference. */
+export function isRecursiveTaggedUnion(decl: SchemaDeclaration): boolean {
+  if (decl.body.kind !== "TaggedUnionSchema") return false;
+  return decl.body.variants.some((variant) =>
+    variant.fields.some((field) =>
+      typeReferencesName(field.typeAnnotation, decl.id.name),
+    ),
+  );
+}
+
 function extractOptionInnerType(typeNode: TypeNode): TypeNode | undefined {
   if (
     typeNode.kind === "TypeReferenceNode" &&
@@ -809,6 +872,7 @@ function extractOptionInnerType(typeNode: TypeNode): TypeNode | undefined {
 export function emitSchemaTypeField(
   ctx: SchemaEmitterContext,
   typeNode: TypeNode,
+  options: { opaqueUnsupported?: boolean } = {},
 ): string {
   if (
     typeNode.kind === "QualifiedTypeReferenceNode" ||
@@ -818,7 +882,7 @@ export function emitSchemaTypeField(
     return emitUnknownSchemaCast(ctx, typeNode);
   }
   if (typeNode.kind === "ParenthesizedTypeNode") {
-    return emitSchemaTypeField(ctx, typeNode.typeNode);
+    return emitSchemaTypeField(ctx, typeNode.typeNode, options);
   }
   ctx.addEffectImport("Schema");
   if (typeNode.kind === "LiteralTypeNode")
@@ -827,6 +891,7 @@ export function emitSchemaTypeField(
     typeNode.kind === "FunctionTypeNode" ||
     typeNode.kind === "EffectTypeNode"
   ) {
+    if (options.opaqueUnsupported) return emitUnknownSchemaCast(ctx, typeNode);
     throw new FunScriptError(
       "Runtime schema fields cannot validate function or Effect types; use a separate type or an explicit schema",
       typeNode.span,
@@ -840,10 +905,10 @@ export function emitSchemaTypeField(
           ? extractOptionInnerType(f.typeAnnotation)
           : undefined;
         if (optionInner) {
-          const innerSchema = emitSchemaTypeField(ctx, optionInner);
+          const innerSchema = emitSchemaTypeField(ctx, optionInner, options);
           return `  ${fieldKey}: Schema.OptionFromOptionalNullOr(${innerSchema}, { onNoneEncoding: "omit" })`;
         }
-        const schema = emitSchemaTypeField(ctx, f.typeAnnotation);
+        const schema = emitSchemaTypeField(ctx, f.typeAnnotation, options);
         if (f.defaultValue) {
           ctx.addEffectImport("Effect");
           return `  ${fieldKey}: ${schema}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(f.defaultValue)})))`;
@@ -854,15 +919,17 @@ export function emitSchemaTypeField(
     return `Schema.Struct({\n${inner}\n})`;
   }
   if (typeNode.kind === "ArrayTypeNode") {
-    return `Schema.Array(${emitSchemaTypeField(ctx, typeNode.elementType)})`;
+    return `Schema.Array(${emitSchemaTypeField(ctx, typeNode.elementType, options)})`;
   }
   if (typeNode.kind === "UnionTypeNode") {
-    return `Schema.Union([${typeNode.types.map((type) => emitSchemaTypeField(ctx, type)).join(", ")}])`;
+    return `Schema.Union([${typeNode.types.map((type) => emitSchemaTypeField(ctx, type, options)).join(", ")}])`;
   }
   if (typeNode.kind === "TypeReferenceNode") {
     const tName = typeNode.name.name;
     if (ctx.activeSchemaParameters?.has(tName)) return tName;
     if (tName === "SchemaInput" && !ctx.declaredTypeNames.has(tName)) {
+      if (options.opaqueUnsupported)
+        return emitUnknownSchemaCast(ctx, typeNode);
       throw new Error(
         "SchemaInput is a static input type, not a runtime schema; use the schema itself for validation",
       );
@@ -872,13 +939,13 @@ export function emitSchemaTypeField(
     if (tName === "UUID") return "Schema.UUID";
     if (tName === "Int") return "Schema.Int";
     if (tName === "Option" && typeNode.typeArgs) {
-      return `Schema.Option(${emitSchemaTypeField(ctx, typeNode.typeArgs[0])})`;
+      return `Schema.Option(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
     if (
       (tName === "JSOptional" || tName === "JSNullish") &&
       typeNode.typeArgs?.length === 1
     ) {
-      return `Schema.NullishOr(${emitSchemaTypeField(ctx, typeNode.typeArgs[0])})`;
+      return `Schema.NullishOr(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
     if (tName === "JSNullish") {
       throw new FunScriptError(
@@ -887,10 +954,10 @@ export function emitSchemaTypeField(
       );
     }
     if (tName === "Array" && typeNode.typeArgs?.length === 1) {
-      return `Schema.Array(${emitSchemaTypeField(ctx, typeNode.typeArgs[0])})`;
+      return `Schema.Array(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
     if (tName === "Record" && typeNode.typeArgs?.length === 2) {
-      return `Schema.Record(${emitSchemaTypeField(ctx, typeNode.typeArgs[0])}, ${emitSchemaTypeField(ctx, typeNode.typeArgs[1])})`;
+      return `Schema.Record(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)}, ${emitSchemaTypeField(ctx, typeNode.typeArgs[1], options)})`;
     }
     const genericArity =
       ctx.genericDataSchemas.get(tName) ??
@@ -916,7 +983,7 @@ export function emitSchemaTypeField(
     }
     if (ctx.recordContracts.has(tName)) {
       const contract = ctx.recordContracts.get(tName)!;
-      return emitSchemaTypeField(ctx, contract);
+      return emitSchemaTypeField(ctx, contract, options);
     }
     if (typeNode.typeArgs?.length)
       throw new FunScriptError(

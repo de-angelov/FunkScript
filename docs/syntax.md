@@ -1744,9 +1744,9 @@ export schema Color =
   | Blue
 ```
 
-Compiles to `Data.TaggedEnum` and positional constructor functions. Tagged unions do not
-emit a runtime `Schema` or decoder companion; use a data-shape `schema` (§8.1) when runtime
-validation is required.
+Compiles to `Data.TaggedEnum`, positional constructor functions, and — for monomorphic
+unions — a runtime `Schema.TaggedUnion` companion with a `NameFromUnknown` decoder. Generic
+tagged unions are compile-time only at runtime for now.
 
 ```ts
 export type Shape = Data.TaggedEnum<{
@@ -1763,6 +1763,13 @@ export const Rect = (
   height: number,
 ): Shape & { readonly _tag: "Rect" } => $Shape.Rect({ width, height });
 
+export const Shape = Schema.TaggedUnion({
+  Circle: { radius: Schema.Number },
+  Rect: { width: Schema.Number, height: Schema.Number },
+});
+export const ShapeFromUnknown = (input: unknown): Shape =>
+  Schema.decodeUnknownSync(Shape)(input);
+
 export type Color = Data.TaggedEnum<{
   Red: {};
   Green: {};
@@ -1773,6 +1780,14 @@ const $Color = Data.taggedEnum<Color>();
 export const Red: Color & { readonly _tag: "Red" } = $Color.Red();
 export const Green: Color & { readonly _tag: "Green" } = $Color.Green();
 export const Blue: Color & { readonly _tag: "Blue" } = $Color.Blue();
+
+export const Color = Schema.TaggedUnion({
+  Red: {},
+  Green: {},
+  Blue: {},
+});
+export const ColorFromUnknown = (input: unknown): Color =>
+  Schema.decodeUnknownSync(Color)(input);
 ```
 
 Tagged unions may declare type parameters:
@@ -1785,7 +1800,10 @@ export schema Box<A> =
 
 This emits a generic `Data.TaggedEnum` type and generic constructor functions. Match arms
 and imports preserve the instantiated payload type, and `schema NumberBox = Box<Number>`
-declares a type alias without emitting a runtime value.
+declares a type alias without emitting a runtime value. Generic tagged unions do not emit
+a runtime `Schema` companion yet; instantiate `Schema.TaggedStruct` values explicitly when
+you need runtime validation. Self-recursive tagged unions also stay type-only so their
+schema companions do not self-reference.
 
 Rules:
 
@@ -1799,9 +1817,12 @@ Rules:
 - Nullary tagged-union constructors are values: `Red`, not `Red()`.
 - Tagged-union `schema` declarations may declare type parameters. Generic constructors,
   matching, and imported aliases such as `schema NumberBox = Box<Number>` are supported.
-- An exported tagged-union `schema` exports the static type and its variant constructors;
-  the internal `$Shape` helper is private to the module. Construct variants with
-  `Circle(...)`/`Red`, and use `Shape` as the type.
+  Generic unions do not emit a runtime `Schema` companion.
+- A monomorphic exported tagged-union `schema` exports the static type, its variant
+  constructors, a `Schema.TaggedUnion` companion, and a `NameFromUnknown` decoder. The
+  internal `$Shape` helper is private to the module. Generic exported unions export the
+  type and constructors only. Construct variants with `Circle(...)`/`Red`, and use `Shape`
+  as the type.
 
 ### 8.3 `error`
 

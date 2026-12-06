@@ -883,9 +883,10 @@ export schema Color =
   | Blue
 ```
 
-Tagged unions lower to `Data.TaggedEnum`, positional constructor functions, and a companion
-`Schema.Union` of tagged structs. Variant names are UpperCamel and unique within the module. A
-nullary variant is a value: `Red`, not `Red()`.
+Tagged unions lower to `Data.TaggedEnum`, positional constructor functions, and — for
+monomorphic unions — a `Schema.TaggedUnion` companion with a `NameFromUnknown` decoder.
+Generic and self-recursive tagged unions remain type-only at runtime. Variant names are
+UpperCamel and unique within the module. A nullary variant is a value: `Red`, not `Red()`.
 
 ### Generic data schemas
 
@@ -1593,6 +1594,12 @@ Pre-1.0 guarantees:
 - The generated TypeScript remains readable, debuggable, and portable.
 - `funkscript check` is the static gate; `--no-check` is for prototyping only and does not disable
   runtime schema validation.
+
+## Full reference
+
+- [Language Reference](/reference/language/) — the complete generated catalogue of keywords,
+  constructs, types, and operators.
+- [CLI Reference](/reference/cli/) — every command, flag, and usage example.
 
 ## Learn more
 

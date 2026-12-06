@@ -13,6 +13,9 @@ These capabilities work, with a documented limit or an incomplete exposure:
 
 - **Generic data-schema factories:** no defaults, recursive declarations, or generic applications in
   `SchemaInput`.
+- **Generic and recursive tagged-union runtime schemas:** monomorphic tagged unions emit a
+  `Schema.TaggedUnion` companion and decoder; generic and self-recursive tagged unions remain
+  type-only at runtime.
 - **Checked callback adapters (`funkscript/callback`):** only a narrow subset of callback-bearing
   records gets generated checks.
 - **Valibot adapter (`funkscript/valibot`):** exported, with no user guide yet.

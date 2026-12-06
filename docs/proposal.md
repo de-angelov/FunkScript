@@ -263,7 +263,7 @@ Every annotation is TypeScript, and a single `schema` keyword handles data schem
 unions (`| Variant(...)`), and compile-time aliases. Data-shape `schema` declarations compile
 directly to both an Effect `Schema` runtime validator and its static TypeScript type
 (`typeof Name.Type`), while tagged-union `schema` declarations compile to `Data.TaggedEnum`,
-positional constructors, and a companion `Schema.Union`. FunkScript adds a handful of blessed
+positional constructors, and a companion `Schema.TaggedUnion`. FunkScript adds a handful of blessed
 aliases for core Effect types (`Effect<A, E, R>`, `Option<A>`, `Either<A, E>`,
 `Layer<A, E, R>`, `Stream<A, E, R>`, `Array<A>`) and built-in `Schema` scalars (`Int`,
 `NonNegativeInt`, `NonEmptyString`, `UUID`, etc.), plus `|> Schema.*` refinement pipelines
@@ -603,7 +603,7 @@ Rules:
 ### 5.4 Tagged-union `schema` declarations and pattern matching
 
 A `schema` declaration whose right-hand side is a list of `| Variant(...)` clauses declares a
-tagged union. It compiles to Effect's `Data.TaggedEnum` plus a companion `Schema.Union`,
+tagged union. It compiles to Effect's `Data.TaggedEnum` plus a companion `Schema.TaggedUnion`,
 giving structural equality, hashing, `_tag` discrimination, runtime Schema validation, and
 a positional constructor for each variant.
 
@@ -629,10 +629,10 @@ export const Circle = (radius: number): Shape => $Shape.Circle({ radius });
 export const Rect = (width: number, height: number): Shape =>
   $Shape.Rect({ width, height });
 
-export const Shape = Schema.Union(
-  Schema.TaggedStruct("Circle", { radius: Schema.Number }),
-  Schema.TaggedStruct("Rect", { width: Schema.Number, height: Schema.Number }),
-);
+export const Shape = Schema.TaggedUnion({
+  Circle: { radius: Schema.Number },
+  Rect: { width: Schema.Number, height: Schema.Number },
+});
 
 export type Color = Data.TaggedEnum<{
   Red: {};
@@ -645,17 +645,17 @@ export const Red: Color = $Color.Red();
 export const Green: Color = $Color.Green();
 export const Blue: Color = $Color.Blue();
 
-export const Color = Schema.Union(
-  Schema.TaggedStruct("Red", {}),
-  Schema.TaggedStruct("Green", {}),
-  Schema.TaggedStruct("Blue", {}),
-);
+export const Color = Schema.TaggedUnion({
+  Red: {},
+  Green: {},
+  Blue: {},
+});
 ```
 
 Nullary variant constructors are values, not functions: write `Red`, not `Red()`.
 Constructor names are unique across all tagged-union `schema` and `error` declarations in a
 module; they share one value namespace. `_tag` is reserved. An exported tagged-union
-`schema` exports the type, the companion `Schema.Union` constant, and the variant
+`schema` exports the type, the companion `Schema.TaggedUnion` constant, and the variant
 constructors; the generated `$<Name>` helper value is private. Use `Circle(...)`/`Red` in
 FunkScript, not `$Shape.Circle(...)`.
 
@@ -1001,7 +1001,7 @@ is visible in review; they are not part of idiomatic FunkScript.
 
 In FunkScript, a single `schema` keyword handles all three forms: data shapes (compiling to **both**
 an Effect `Schema` runtime validator and a static TypeScript `type`), tagged unions (`| Variant(...)`,
-compiling to `Data.TaggedEnum`, positional constructors, and `Schema.Union`), and non-data
+compiling to `Data.TaggedEnum`, positional constructors, and `Schema.TaggedUnion`), and non-data
 types (functions, `Effect`, `Layer`, `Stream`, generics, compiling to pure TypeScript `type`
 aliases):
 
@@ -1076,7 +1076,7 @@ Rules:
   All fields are deeply `readonly` at rest; updates use `{ ...user, a.b: 1 }` or
   `mut draft = user` / `|> mut (draft) => ...` lowered to Mutative's `create(...)`.
 - Tagged-union `schema` declarations (`schema Shape = | Circle(radius: Number) | Rect(...)`)
-  generate `Data.TaggedEnum`, positional constructors, and a companion `Schema.Union`.
+  generate `Data.TaggedEnum`, positional constructors, and a companion `Schema.TaggedUnion`.
 - Non-data `schema` declarations (containing function arrows, generics, `Effect`, `Layer`,
   `Stream`, or services) emit compile-time TypeScript `type` aliases only.
 - `error` declarations generate schema-backed tagged error classes (`Schema.TaggedError`).
@@ -1684,17 +1684,18 @@ take payload objects and its generics are awkward. Plain readonly tagged objects
 simpler to emit and easier to read, but lose structural equality unless wrapped in
 `Data.struct`.
 
-Recommendation: use `Data.TaggedEnum` + `Schema.Union` for V1 because the target is Effect
+Recommendation: use `Data.TaggedEnum` + `Schema.TaggedUnion` for V1 because the target is Effect
 and equality + runtime decoding matter. Revisit if generated code or generics become
-painful. The current emitter ships `Data.TaggedEnum` without the `Schema.Union` companion.
+painful. The current emitter ships `Data.TaggedEnum` and, for monomorphic unions, a
+`Schema.TaggedUnion` companion; generic unions remain type-only at runtime.
 
 ### 11.5 Generic tagged unions
 
 Generic unions are common (`Result<A, E>`, `Tree<A>`). `Data.TaggedEnum` can express them
 but constructor generation requires generic wrapper functions and careful type plumbing.
 The compiler now emits generic wrapper constructors and preserves instantiated payloads
-through matching and imports. Tagged unions still do not emit a runtime `Schema`/decoder
-companion.
+through matching and imports. Monomorphic tagged unions also emit a `Schema.TaggedUnion`
+companion and decoder; generic unions remain type-only at runtime.
 
 ### 11.6 Diagnostic mapping
 

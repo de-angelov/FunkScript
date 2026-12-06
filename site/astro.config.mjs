@@ -33,6 +33,12 @@ export default defineConfig({
         {
           label: "Reference",
           items: [
+            { label: "Language Reference", slug: "reference/language" },
+            { label: "CLI Reference", slug: "reference/cli" },
+            { label: "Package Entry Points", slug: "reference/api" },
+            { label: "Diagnostics", slug: "reference/diagnostics" },
+            { label: "Examples", slug: "reference/examples" },
+            { label: "Tested Examples", slug: "reference/tested-examples" },
             { label: "Feature Map", slug: "reference/features" },
             {
               label: "Language Contracts",

@@ -198,6 +198,10 @@ export schema Shape =
   | Rect(width: Number, height: Number)
 ```
 
+Monomorphic tagged unions also emit a `Schema.TaggedUnion` companion and a
+`ShapeFromUnknown` decoder. Generic and self-recursive tagged unions are type-only at
+runtime.
+
 Schema names are also validating constructors. Literal arguments are checked at compile
 time; use `Schema.decodeUnknown(Name)` for untrusted input.
 
@@ -280,6 +284,12 @@ export { Circle, Rect, Shape } from "./shapes.fun"
   `JsInteropError` channel.
 - Raw TypeScript blocks are the escape hatch: `` `const x = process.env.X` ``.
 - `???` is a typed hole, optionally documented: `??? "todo: handle pagination"`.
+
+## Full reference
+
+- [Language Reference](/reference/language/) — the complete generated catalogue of keywords,
+  constructs, types, and operators.
+- [CLI Reference](/reference/cli/) — every command, flag, and usage example.
 
 ## Learn more
 

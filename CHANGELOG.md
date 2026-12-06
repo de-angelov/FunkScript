@@ -3,8 +3,10 @@
 ## Unreleased
 
 - Diagnostics and tagged-union documentation now reflect shipped behavior: type errors
-  render a single FunkScript code frame, and generic tagged unions work at compile time
-  without a runtime `Schema`/decoder companion.
+  render a single FunkScript code frame, and generic tagged unions work at compile time.
+- Monomorphic tagged unions now emit a `Schema.TaggedUnion` companion and a
+  `NameFromUnknown` decoder, so shaped variants can be validated at runtime. Generic
+  tagged unions remain compile-time only at runtime.
 - The language server now advertises range formatting, so editors request and
   apply the existing selected-range formatter.
 - Bun preloads now route TypeScript 7's synchronous client through the FIFO

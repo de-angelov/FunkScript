@@ -86,7 +86,11 @@ import {
   PipelineResolver,
 } from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers } from "./runtime-helpers.js";
-import { emitSchemaDeclaration, emitSchemaTypeField } from "./schemas.js";
+import {
+  emitSchemaDeclaration,
+  emitSchemaTypeField,
+  isRecursiveTaggedUnion,
+} from "./schemas.js";
 import {
   emitArrowExpression,
   emitEffectBlockExpression,
@@ -928,6 +932,9 @@ export class Emitter {
           (decl.body.kind === "RecordSchema" &&
             !staticTypeNames.has(decl.id.name)) ||
           decl.body.kind === "StructuralUnionSchema" ||
+          (decl.body.kind === "TaggedUnionSchema" &&
+            !decl.typeParams?.length &&
+            !isRecursiveTaggedUnion(decl)) ||
           decl.body.kind === "RefinementSchema" ||
           decl.body.kind === "TsDerivedSchema" ||
           decl.body.kind === "ImportedTsSchema"

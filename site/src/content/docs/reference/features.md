@@ -42,8 +42,8 @@ The repository version of this map, with source file links, is
 | Feature                                                     | Status  | Notes                                                                                |
 | ----------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
 | Data `schema` (Effect `Schema` plus static type)            | Shipped | Records, refinements, and constructors. See [Syntax](/guides/syntax/).               |
-| Tagged-union `schema` (`\| Variant(...)`)                   | Shipped | Built on `Data.TaggedEnum`.                                                          |
-| Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, and imported aliases; no runtime decoder.   |
+| Tagged-union `schema` (`\| Variant(...)`)                   | Shipped | Built on `Data.TaggedEnum`; monomorphic unions emit `Schema.TaggedUnion`.            |
+| Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, and imported aliases; type-only at runtime. |
 | `error` declarations                                        | Shipped | Tagged errors for the Effect error channel.                                          |
 | Generic data-schema factories (`Page<Country>`)             | Partial | No defaults, recursive declarations, or generic applications in `SchemaInput`.       |
 | Imported TypeScript schemas (`schema Name = from ts<Type>`) | Shipped | Rejects `any`, `unknown`, functions, classes, and built-in objects with diagnostics. |

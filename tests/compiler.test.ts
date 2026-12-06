@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Schema } from "effect";
 import ts from "typescript";
 import {
   compileString,
@@ -404,6 +404,67 @@ export schema Shape =
     expect(res.typescript).toContain(
       `export const Point: Shape & { readonly _tag: "Point" } = $Shape.Point();`,
     );
+    expect(res.typescript).toContain(
+      `export const Shape = Schema.TaggedUnion({`,
+    );
+    expect(res.typescript).toContain(`Circle: { radius: Schema.Number }`);
+    expect(res.typescript).toContain(`Point: {}`);
+    expect(res.typescript).toContain(
+      `export const ShapeFromUnknown = (input: unknown): Shape => Schema.decodeUnknownSync(Shape)(input);`,
+    );
+  });
+
+  it("decodes tagged unions through their emitted Schema companion", async () => {
+    const source = `
+export schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number, height: Number)
+  | Point
+
+export schema Drawing = { shape: Shape }
+`.trim();
+
+    const mod = await execute(source);
+
+    expect(Schema.decodeUnknownSync(mod.Shape)({ _tag: "Point" })).toEqual({
+      _tag: "Point",
+    });
+    expect(mod.ShapeFromUnknown({ _tag: "Circle", radius: 2 })).toEqual({
+      _tag: "Circle",
+      radius: 2,
+    });
+    expect(() =>
+      mod.ShapeFromUnknown({ _tag: "Circle", radius: "2" }),
+    ).toThrow();
+    expect(() => mod.ShapeFromUnknown({ _tag: "Unknown" })).toThrow();
+    expect(
+      mod.DrawingFromUnknown({
+        shape: { _tag: "Rect", width: 3, height: 4 },
+      }),
+    ).toEqual({
+      shape: { _tag: "Rect", width: 3, height: 4 },
+    });
+    expect(() =>
+      mod.DrawingFromUnknown({ shape: { _tag: "Rect", width: 3 } }),
+    ).toThrow();
+  });
+
+  it("keeps recursive tagged unions type-only at runtime", async () => {
+    const source = `
+export schema Json =
+  | Arr(items: Array<Json>)
+  | Null
+`.trim();
+
+    const res = await compile(source);
+    expect(res.typescript).toContain("export type Json = Data.TaggedEnum<{");
+    expect(res.typescript).not.toContain("Schema.TaggedUnion");
+    expect(res.typescript).not.toContain("JsonFromUnknown");
+
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "recursive-tagged.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
   });
 
   it("preserves the specific tagged variant returned by constructors", async () => {
