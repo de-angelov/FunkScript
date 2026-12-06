@@ -136,19 +136,20 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 
 ## Language server
 
-| Capability                          | Status          | Notes                                                                                        |
-| ----------------------------------- | --------------- | -------------------------------------------------------------------------------------------- |
-| Diagnostics                         | Shipped         | Compiler and project-policy diagnostics with canonical codes and repair metadata.            |
-| Hover                               | Shipped         | Types, TypeScript docs, `///` docs, and construct explanations.                              |
-| Go to definition and references     | Shipped         | Follows named re-exports and aliases.                                                        |
-| Rename                              | Shipped         | Follows JavaScript and TypeScript imports and re-exports. Review edits before applying them. |
-| Completion                          | Shipped         | Members, pipeline stages after `\|>` and `\|>>`, and JSX context.                            |
-| Signature help                      | Shipped         | Parameter types, overloads, and the active argument.                                         |
-| Code actions and refactors          | Shipped         | Quick fixes, organize imports, pipeline stage refactors, and deferred pipeline conversion.   |
-| Formatting                          | Shipped         | Document formatting with the project's formatter configuration.                              |
-| Range formatting                    | Partial         | Implemented, but the server does not advertise it yet.                                       |
-| Inlay hints                         | Shipped         | Inferred types for bindings, function returns, and effect binds.                             |
-| Semantic tokens, folding, code lens | Not implemented | No plan is recorded.                                                                         |
+| Capability                      | Status          | Notes                                                                                        |
+| ------------------------------- | --------------- | -------------------------------------------------------------------------------------------- |
+| Diagnostics                     | Shipped         | Compiler and project-policy diagnostics with canonical codes and repair metadata.            |
+| Hover                           | Shipped         | Types, TypeScript docs, `///` docs, and construct explanations.                              |
+| Go to definition and references | Shipped         | Follows named re-exports and aliases.                                                        |
+| Rename                          | Shipped         | Follows JavaScript and TypeScript imports and re-exports. Review edits before applying them. |
+| Completion                      | Shipped         | Members, pipeline stages after `\|>` and `\|>>`, and JSX context.                            |
+| Signature help                  | Shipped         | Parameter types, overloads, and the active argument.                                         |
+| Code actions and refactors      | Shipped         | Quick fixes, organize imports, pipeline stage refactors, and deferred pipeline conversion.   |
+| Formatting                      | Shipped         | Document formatting with the project's formatter configuration.                              |
+| Range formatting                | Shipped         | Formats the selected line or block while preserving surrounding whitespace and comments.     |
+| Inlay hints                     | Shipped         | Inferred types for bindings, function returns, and effect binds.                             |
+| Folding, selection, highlights  | Shipped         | Folds blocks and match arms; selection chains and reference highlights for the document.     |
+| Semantic tokens, code lens      | Not implemented | No plan is recorded.                                                                         |
 
 ## Build and editor integrations
 
@@ -171,13 +172,13 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 
 ## Testing and documentation
 
-| Feature                            | Status  | Notes                                                                       |
-| ---------------------------------- | ------- | --------------------------------------------------------------------------- |
-| `funkscript/test` helpers          | Shipped | `describe`, `it`, `test`, `expect`, and lifecycle hooks over Vitest or Bun. |
-| Effect tests with `@effect/vitest` | Partial | Documented pattern; requires `@effect/vitest` in the project.               |
-| Doctests (runnable `///` examples) | Planned | Doc comments are hover docs only.                                           |
-| Fuzzing of lexer and parser        | Planned | Later work in the testing strategy.                                         |
-| `doc` and `explain`                | Shipped | API docs from source; offline language reference.                           |
+| Feature                            | Status  | Notes                                                                               |
+| ---------------------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `funkscript/test` helpers          | Shipped | `describe`, `it`, `test`, `expect`, and lifecycle hooks over Vitest or Bun.         |
+| Effect tests with `@effect/vitest` | Partial | Documented pattern; requires `@effect/vitest` in the project.                       |
+| Doctests (runnable `///` examples) | Shipped | `funkscript test --doctest` checks documented `funscript` fences in module context. |
+| Fuzzing of lexer and parser        | Planned | Later work in the testing strategy.                                                 |
+| `doc` and `explain`                | Shipped | API docs from source; offline language reference.                                   |
 
 ## Configuration
 
@@ -195,5 +196,5 @@ executed. Fields: `format`, `entry`, `noTs`, `noGlobalThis`, `barePipelines`, `n
 ## Not yet available
 
 - `dev`, `preview`, and `add` CLI wrappers are not provided; use Vite and your package manager.
-- Playground, doctests, Unicode identifiers, generic tagged unions, and single-frame diagnostics are
+- Playground, Unicode identifiers, generic tagged unions, and single-frame diagnostics are
   planned. See the [roadmap](/project/roadmap/).

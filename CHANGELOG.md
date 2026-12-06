@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The language server now advertises range formatting, so editors request and
+  apply the existing selected-range formatter.
 - Bun preloads now route TypeScript 7's synchronous client through the FIFO
   spawn shim, so `funkscript run`, `funkscript test --engine bun`, and Bun
   preloads no longer fail with `stdout._handle.fd` undefined.

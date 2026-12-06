@@ -11,8 +11,6 @@ record design history; they are not implementation contracts.
 
 These capabilities work, with a documented limit or an incomplete exposure:
 
-- **Range formatting:** implemented in the language server, but not advertised, so editors will not
-  request it.
 - **Generic data-schema factories:** no defaults, recursive declarations, or generic applications in
   `SchemaInput`.
 - **Checked callback adapters (`funkscript/callback`):** only a narrow subset of callback-bearing
@@ -29,7 +27,6 @@ These capabilities work, with a documented limit or an incomplete exposure:
 
 These are described as future work and are not accepted or provided today:
 
-- Doctests (runnable `///` examples).
 - A browser playground that shows source and output side by side.
 - Unicode identifiers (identifiers are ASCII-only).
 - Generic tagged unions (tagged unions are monomorphic).
@@ -41,8 +38,8 @@ These are described as future work and are not accepted or provided today:
 
 ## Not implemented
 
-No plan is recorded for these language-server capabilities: semantic tokens, folding ranges, code
-lens, and call hierarchy.
+No plan is recorded for these language-server capabilities: semantic tokens, code lens, and call
+hierarchy.
 
 ## Declined and non-goals
 

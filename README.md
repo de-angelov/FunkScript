@@ -70,12 +70,11 @@ In brief:
   builds; project policies in `funscript.config.fun`; the generated TypeScript type view; and the
   VS Code extension.
 - **Language server:** diagnostics, hover, go to definition, references, rename, symbols,
-  completion, signature help, code actions, formatting, folding, selection ranges, document
-  highlights, and inlay hints.
+  completion, signature help, code actions, document and range formatting, folding, selection
+  ranges, document highlights, and inlay hints.
 
 Not available or still planned: a browser playground, Unicode identifiers, generic
-tagged unions, `dev`/`preview`/`add` wrappers (use Vite and your package manager). Range formatting
-is implemented in the language server but not advertised.
+tagged unions, `dev`/`preview`/`add` wrappers (use Vite and your package manager).
 
 Local modules can be imported by their source paths, for example
 `import { User } from "./user.fun"`, `import { Page } from "./page.funx"`,

@@ -304,6 +304,7 @@ export class FunScriptLspServer extends EventEmitter {
       capabilities: {
         textDocumentSync: TextDocumentSyncKind.Full,
         documentFormattingProvider: true,
+        documentRangeFormattingProvider: true,
         definitionProvider: true,
         documentSymbolProvider: true,
         workspaceSymbolProvider: true,

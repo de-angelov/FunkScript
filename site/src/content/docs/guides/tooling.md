@@ -111,8 +111,8 @@ The language server powers editor support for FunkScript:
 - **Code actions** for quick fixes (missing imports, unused imports, missing match arms, error types,
   boolean operators), organize imports, bare or qualified pipeline stages for the stage at the cursor or
   a selection, and conversion to a deferred pipeline (`|>>`).
-- **Document formatting**, **document and workspace symbols**, and **references**. The server
-  implements range formatting but does not advertise it yet, so clients will not request it.
+- **Document and range formatting**, **document and workspace symbols**, and **references**. Range
+  formatting applies the project's formatter to the selected line or block.
 
 The server reads the workspace, including unopened files, and prefers unsaved editor
 contents. It excludes dependency, build, and generated cache directories. Rename requires a

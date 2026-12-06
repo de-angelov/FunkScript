@@ -496,6 +496,7 @@ export service Greeter
         capabilities: {
           textDocumentSync: TextDocumentSyncKind.Full,
           documentFormattingProvider: true,
+          documentRangeFormattingProvider: true,
           definitionProvider: true,
           documentSymbolProvider: true,
           workspaceSymbolProvider: true,
