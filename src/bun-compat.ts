@@ -1,5 +1,12 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
-import { closeSync, constants, mkdtempSync, openSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -11,7 +18,9 @@ import * as path from "node:path";
  * FIFOs and give the client compatible fd handles instead.
  *
  * This module must be imported before `typescript71` so the patched `spawn`
- * is in place when the client starts its native process.
+ * is in place when the client starts its native process. Bun snapshots ESM
+ * named imports, so the patch also installs a tiny Bun loader for the sync
+ * channel that swaps its `spawn` import for the shim.
  */
 
 interface CompatHandle {
@@ -50,6 +59,14 @@ function installBunCompat(): void {
   };
 
   nodeChildProcess.spawn = patchedSpawn as typeof nodeChildProcess.spawn;
+
+  // Bun snapshots ESM named imports from builtins, so replacing
+  // `child_process.spawn` alone never reaches a module that already wrote
+  // `import { spawn } from "node:child_process"`. TypeScript 7's sync client
+  // does exactly that, so expose the shim and rewrite that one import while
+  // Bun loads it.
+  (globalThis as Record<string, unknown>).__funscriptBunSpawn = patchedSpawn;
+  installSyncChannelRewrite();
 
   function needsFifos(
     args: readonly string[],
@@ -152,6 +169,53 @@ function safeClose(fd: number | undefined): void {
   } catch {
     // The descriptor may already be closed by a failed spawn or shutdown.
   }
+}
+
+interface BunPluginRuntime {
+  plugin?(plugin: {
+    name: string;
+    setup(build: {
+      onLoad(
+        args: { filter: RegExp },
+        callback: (args: { path: string }) => {
+          contents: string;
+          loader?: string;
+        },
+      ): void;
+    }): void;
+  }): void;
+}
+
+const SYNC_CHANNEL_IMPORT =
+  /import\s*\{\s*spawn\s*,?\s*\}\s*from\s*["']node:child_process["'];?/;
+
+/**
+ * Replaces the sync channel's `spawn` import with the FIFO shim installed on
+ * `globalThis`. Exported so the rewrite can be checked against the installed
+ * TypeScript 7 package without starting Bun.
+ */
+export function rewriteTs7SyncChannelSpawn(source: string): string {
+  return source.replace(
+    SYNC_CHANNEL_IMPORT,
+    "const spawn = globalThis.__funscriptBunSpawn;",
+  );
+}
+
+function installSyncChannelRewrite(): void {
+  const runtime = (globalThis as { Bun?: BunPluginRuntime }).Bun;
+  if (typeof runtime?.plugin !== "function") return;
+  runtime.plugin({
+    name: "funkscript-ts7-bun-compat",
+    setup(build) {
+      build.onLoad(
+        { filter: /typescript71[\\/]+dist[\\/]+api[\\/]+syncChannel\.js$/ },
+        (args) => ({
+          contents: rewriteTs7SyncChannelSpawn(readFileSync(args.path, "utf8")),
+          loader: "js",
+        }),
+      );
+    },
+  });
 }
 
 function noop(): void {

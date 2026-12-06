@@ -1,7 +1,11 @@
 import "../bun-compat.js";
-import { funscriptBunPlugin } from "./bun.js";
 
 process.env.FUNSCRIPT_BUN_PRELOADED = "1";
+
+// Import the FunScript plugin dynamically: its static graph pulls in
+// TypeScript 7, and the compat loader registered by `bun-compat` must be in
+// place before Bun loads the sync channel module.
+const { funscriptBunPlugin } = await import("./bun.js");
 
 type BunGlobal = {
   plugin: (plugin: unknown) => void;
