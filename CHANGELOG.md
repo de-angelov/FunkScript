@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bun preloads now route TypeScript 7's synchronous client through the FIFO
+  spawn shim, so `funkscript run`, `funkscript test --engine bun`, and Bun
+  preloads no longer fail with `stdout._handle.fd` undefined.
 - Documentation: added a categorized feature coverage map (`docs/feature-coverage.md`) and
   its website counterpart. Each feature is labelled shipped, partial, or planned, and corrected
   stale claims about `funkscript test`, the CLI command set, and the syntax guide version.
