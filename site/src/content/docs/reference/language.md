@@ -222,7 +222,7 @@ Pipeline composition operator.
 expression |> function(args...)
 ```
 
-Passes the value of the left expression as the first argument (or into placeholder `_`) of the right expression. Compiles to `pipe(...)` or direct function invocation. Bare companion operations resolve only when the source proves a companion module. If multiple companions expose the name and the source is unproven, compilation reports the explicit namespaces to choose from.
+Passes the value of the left expression into the right expression: `value |> f` means `f(value)`, `value |> f(a)` means `f(a)(value)`, and `_` selects an explicit argument slot (`value |> f(_, b)` means `f(value, b)`). Compiles to `pipe(...)` or direct function invocation. Bare companion operations resolve only when the source proves a companion module. If multiple companions expose the name and the source is unproven, compilation reports the explicit namespaces to choose from.
 
 Untrusted dictionaries and payloads can be safely decoded directly using `payload |> decode(TargetSchema)`.
 

@@ -764,7 +764,7 @@ export const DOC_MAP: Record<string, DocDef> = {
     "operator",
     "expression |> function(args...)",
     "Pipeline composition operator.",
-    "Passes the value of the left expression as the first argument (or into placeholder `_`) of the right expression. Compiles to `pipe(...)` or direct function invocation. Bare companion operations resolve only when the source proves a companion module. If multiple companions expose the name and the source is unproven, compilation reports the explicit namespaces to choose from.\n\nUntrusted dictionaries and payloads can be safely decoded directly using `payload |> decode(TargetSchema)`.",
+    "Passes the value of the left expression into the right expression: `value |> f` means `f(value)`, `value |> f(a)` means `f(a)(value)`, and `_` selects an explicit argument slot (`value |> f(_, b)` means `f(value, b)`). Compiles to `pipe(...)` or direct function invocation. Bare companion operations resolve only when the source proves a companion module. If multiple companions expose the name and the source is unproven, compilation reports the explicit namespaces to choose from.\n\nUntrusted dictionaries and payloads can be safely decoded directly using `payload |> decode(TargetSchema)`.",
     'formatted = (items: Array<Number>) =>\n  items\n  |> Array.filter((x) => x > 0)\n  |> Array.map((x) => x * 2)\n\ntransformed =\n  Effect.succeed(1)\n  |> map((value) => value + 1)\n  |> timeout("1 second")\n\nvoted =\n  rawPayload\n  |> decode(VotePayload)',
     ["pipe", "Effect.map", "Effect.timeout"],
   ],
