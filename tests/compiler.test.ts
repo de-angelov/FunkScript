@@ -449,6 +449,25 @@ export schema Drawing = { shape: Shape }
     ).toThrow();
   });
 
+  it("keeps mutually recursive tagged unions type-only at runtime", async () => {
+    const source = `
+export schema A =
+  | ToB(value: B)
+
+export schema B =
+  | ToA(value: A)
+`.trim();
+
+    const res = await compile(source);
+    expect(res.typescript).toContain("export type A = Data.TaggedEnum<{");
+    expect(res.typescript).not.toContain("Schema.TaggedUnion");
+
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "mutually-recursive-tagged.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
   it("keeps recursive tagged unions type-only at runtime", async () => {
     const source = `
 export schema Json =

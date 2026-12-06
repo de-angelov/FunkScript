@@ -30,6 +30,7 @@ export interface SchemaEmitterContext {
   runtimeSchemaNames: Set<string>;
   identityRecordSchemas: Set<string>;
   checkedTaggedSchemas: Map<string, TaggedUnionSchema>;
+  recursiveTaggedUnions: ReadonlySet<string>;
   genericDataSchemas: Map<string, number>;
   genericSchemaDeclarations: Map<string, SchemaDeclaration>;
   readonly activeSchemaParameters?: ReadonlySet<string>;
@@ -319,7 +320,7 @@ export function emitSchemaDeclaration(
         .join("\n");
 
       let runtimeSchema = "";
-      if (!hasTypeParams && !isRecursiveTaggedUnion(decl)) {
+      if (!hasTypeParams && !ctx.recursiveTaggedUnions.has(name)) {
         ctx.addEffectImport("Schema");
         const schemaVariants = decl.body.variants
           .map((v) => {
@@ -812,50 +813,42 @@ function emitCheckedRecordDecoder(
   return `\n${exp}const ${name} = ($input: unknown): ${decl.id.name} => $funscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} }, [] as const);`;
 }
 
-function typeReferencesName(type: TypeNode | undefined, name: string): boolean {
-  if (!type) return false;
+export function collectTypeReferenceNames(
+  type: TypeNode | undefined,
+  names: Set<string>,
+): void {
+  if (!type) return;
   switch (type.kind) {
     case "TypeReferenceNode":
-      return (
-        type.name.name === name ||
-        Boolean(type.typeArgs?.some((arg) => typeReferencesName(arg, name)))
-      );
+      names.add(type.name.name);
+      for (const arg of type.typeArgs ?? [])
+        collectTypeReferenceNames(arg, names);
+      break;
     case "ArrayTypeNode":
-      return typeReferencesName(type.elementType, name);
+      collectTypeReferenceNames(type.elementType, names);
+      break;
     case "UnionTypeNode":
     case "IntersectionTypeNode":
-      return type.types.some((member) => typeReferencesName(member, name));
+      for (const member of type.types) collectTypeReferenceNames(member, names);
+      break;
     case "RecordTypeNode":
-      return type.fields.some((field) =>
-        typeReferencesName(field.typeAnnotation, name),
-      );
+      for (const field of type.fields)
+        collectTypeReferenceNames(field.typeAnnotation, names);
+      break;
     case "ParenthesizedTypeNode":
-      return typeReferencesName(type.typeNode, name);
+      collectTypeReferenceNames(type.typeNode, names);
+      break;
     case "FunctionTypeNode":
-      return (
-        type.params.some((param) =>
-          typeReferencesName(param.typeAnnotation, name),
-        ) || typeReferencesName(type.returnType, name)
-      );
+      for (const param of type.params)
+        collectTypeReferenceNames(param.typeAnnotation, names);
+      collectTypeReferenceNames(type.returnType, names);
+      break;
     case "EffectTypeNode":
-      return (
-        typeReferencesName(type.success, name) ||
-        typeReferencesName(type.error, name) ||
-        typeReferencesName(type.requirements, name)
-      );
-    default:
-      return false;
+      collectTypeReferenceNames(type.success, names);
+      collectTypeReferenceNames(type.error, names);
+      collectTypeReferenceNames(type.requirements, names);
+      break;
   }
-}
-
-/** Self-recursive tagged unions stay type-only because a schema companion would self-reference. */
-export function isRecursiveTaggedUnion(decl: SchemaDeclaration): boolean {
-  if (decl.body.kind !== "TaggedUnionSchema") return false;
-  return decl.body.variants.some((variant) =>
-    variant.fields.some((field) =>
-      typeReferencesName(field.typeAnnotation, decl.id.name),
-    ),
-  );
 }
 
 function extractOptionInnerType(typeNode: TypeNode): TypeNode | undefined {

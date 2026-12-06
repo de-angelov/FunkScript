@@ -1802,8 +1802,8 @@ This emits a generic `Data.TaggedEnum` type and generic constructor functions. M
 and imports preserve the instantiated payload type, and `schema NumberBox = Box<Number>`
 declares a type alias without emitting a runtime value. Generic tagged unions do not emit
 a runtime `Schema` companion yet; instantiate `Schema.TaggedStruct` values explicitly when
-you need runtime validation. Self-recursive tagged unions also stay type-only so their
-schema companions do not self-reference.
+you need runtime validation. Recursive tagged unions, including mutually recursive ones,
+also stay type-only so their schema companions do not self-reference.
 
 Rules:
 

@@ -199,8 +199,7 @@ export schema Shape =
 ```
 
 Monomorphic tagged unions also emit a `Schema.TaggedUnion` companion and a
-`ShapeFromUnknown` decoder. Generic and self-recursive tagged unions are type-only at
-runtime.
+`ShapeFromUnknown` decoder. Generic and recursive tagged unions are type-only at runtime.
 
 Schema names are also validating constructors. Literal arguments are checked at compile
 time; use `Schema.decodeUnknown(Name)` for untrusted input.

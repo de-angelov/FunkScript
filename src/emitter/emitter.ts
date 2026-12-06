@@ -87,9 +87,9 @@ import {
 } from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers } from "./runtime-helpers.js";
 import {
+  collectTypeReferenceNames,
   emitSchemaDeclaration,
   emitSchemaTypeField,
-  isRecursiveTaggedUnion,
 } from "./schemas.js";
 import {
   emitArrowExpression,
@@ -662,6 +662,7 @@ export class Emitter {
   public checkedCallbackKinds = new Set<"sync" | "void" | "effect">();
   public identityRecordSchemas = new Set<string>();
   public checkedTaggedSchemas = new Map<string, TaggedUnionSchema>();
+  public recursiveTaggedUnions = new Set<string>();
   public variantFields = new Map<string, string[]>();
   private taggedUnionVariants = new Map<string, Set<string>>();
   private taggedUnionParameters = new Map<string, TypeParameter[]>();
@@ -920,6 +921,43 @@ export class Emitter {
       }
     }
 
+    const taggedUnionDependencies = new Map<string, Set<string>>();
+    for (const item of allItems) {
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+      if (
+        decl.kind !== "SchemaDeclaration" ||
+        decl.body.kind !== "TaggedUnionSchema" ||
+        decl.typeParams?.length
+      )
+        continue;
+      const dependencies = new Set<string>();
+      for (const variant of decl.body.variants)
+        for (const field of variant.fields)
+          collectTypeReferenceNames(field.typeAnnotation, dependencies);
+      taggedUnionDependencies.set(decl.id.name, dependencies);
+    }
+    const taggedUnionVisitState = new Map<string, "visiting" | "done">();
+    const taggedUnionStack: string[] = [];
+    const visitTaggedUnion = (name: string): void => {
+      const state = taggedUnionVisitState.get(name);
+      if (state === "done") return;
+      if (state === "visiting") {
+        const start = taggedUnionStack.indexOf(name);
+        if (start !== -1)
+          for (const cycleName of taggedUnionStack.slice(start))
+            this.recursiveTaggedUnions.add(cycleName);
+        return;
+      }
+      taggedUnionVisitState.set(name, "visiting");
+      taggedUnionStack.push(name);
+      for (const dependency of taggedUnionDependencies.get(name) ?? [])
+        if (taggedUnionDependencies.has(dependency))
+          visitTaggedUnion(dependency);
+      taggedUnionStack.pop();
+      taggedUnionVisitState.set(name, "done");
+    };
+    for (const name of taggedUnionDependencies.keys()) visitTaggedUnion(name);
+
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (decl.kind === "SchemaDeclaration") {
@@ -934,7 +972,7 @@ export class Emitter {
           decl.body.kind === "StructuralUnionSchema" ||
           (decl.body.kind === "TaggedUnionSchema" &&
             !decl.typeParams?.length &&
-            !isRecursiveTaggedUnion(decl)) ||
+            !this.recursiveTaggedUnions.has(decl.id.name)) ||
           decl.body.kind === "RefinementSchema" ||
           decl.body.kind === "TsDerivedSchema" ||
           decl.body.kind === "ImportedTsSchema"

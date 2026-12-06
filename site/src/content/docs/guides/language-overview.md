@@ -885,7 +885,7 @@ export schema Color =
 
 Tagged unions lower to `Data.TaggedEnum`, positional constructor functions, and — for
 monomorphic unions — a `Schema.TaggedUnion` companion with a `NameFromUnknown` decoder.
-Generic and self-recursive tagged unions remain type-only at runtime. Variant names are
+Generic and recursive tagged unions remain type-only at runtime. Variant names are
 UpperCamel and unique within the module. A nullary variant is a value: `Red`, not `Red()`.
 
 ### Generic data schemas

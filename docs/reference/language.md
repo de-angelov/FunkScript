@@ -1800,7 +1800,7 @@ schema Name = | CaseA | CaseB(v: Type)
 
 Declares data models backed by Effect Schema and `Data.TaggedEnum`.
 
-Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter. A monomorphic tagged union produces a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; a generic tagged union is type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
+Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter. A monomorphic tagged union produces a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; a generic or recursive tagged union is type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
 
 ### Syntax-checked example
 
@@ -1998,7 +1998,7 @@ schema TypeName =
 
 Declares a variant case of a discriminated union algebraic data type.
 
-Under the hood, variants compile to Effect `Data.TaggedEnum`. Monomorphic unions also emit a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; generic unions remain type-only at runtime. Each variant can be instantiated directly as a constructor function (e.g. `Circle(10)`) or constant (`None`) and pattern-matched exhaustively with `match`.
+Under the hood, variants compile to Effect `Data.TaggedEnum`. Monomorphic unions also emit a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; generic and recursive unions remain type-only at runtime. Each variant can be instantiated directly as a constructor function (e.g. `Circle(10)`) or constant (`None`) and pattern-matched exhaustively with `match`.
 
 ### Syntax-checked example
 
