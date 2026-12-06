@@ -5,6 +5,9 @@ import { typeCheckSource } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { TokenType } from "../src/lexer/tokens.js";
+import { complete } from "../src/lsp/completion.js";
+import { findHover } from "../src/lsp/hover.js";
+import { prepareRename, rename } from "../src/lsp/navigation.js";
 import { Parser } from "../src/parser/parser.js";
 
 const lex = (source: string) => new Lexer(source, "unicode.fun").tokenize();
@@ -126,5 +129,39 @@ export schema 𐐀Shape = { id: String }
     expect(result.diagnostics[0].formatted).toContain(
       'export café: Number = "pas un nombre"',
     );
+  });
+
+  describe("language server integration", () => {
+    const uri = "file:///unicode.fun";
+    const source = "export café = 1\nexport value = café + 1";
+
+    it("hovers and completes Unicode bindings", () => {
+      const hover = findHover(source, uri, { line: 0, character: 8 });
+      expect(hover?.contents).toMatchObject({
+        value: expect.stringContaining("café"),
+      });
+
+      const items = complete(source, uri, { line: 1, character: 19 }, [
+        { uri, text: source },
+      ]);
+      expect(items.map((item) => item.label)).toContain("café");
+    });
+
+    it("prepares and applies Unicode renames", () => {
+      const docs = [{ uri, text: source }];
+      expect(
+        prepareRename(source, uri, { line: 0, character: 8 }, docs),
+      ).toMatchObject({
+        placeholder: "café",
+        range: {
+          start: { line: 0, character: 7 },
+          end: { line: 0, character: 11 },
+        },
+      });
+
+      const edit = rename(source, uri, { line: 0, character: 8 }, "thé", docs);
+      const edits = edit?.changes?.[uri] ?? [];
+      expect(edits.some((item) => item.newText === "thé")).toBe(true);
+    });
   });
 });
