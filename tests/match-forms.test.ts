@@ -425,7 +425,9 @@ export getVal = (opt: Option) =>
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      expect(res.typescript).toContain('import { Data, pipe } from "effect";');
+      expect(res.typescript).toContain(
+        'import { Data, Schema, pipe } from "effect";',
+      );
       expect(res.typescript).toContain(
         'import { match, P } from "ts-pattern";',
       );
