@@ -1584,6 +1584,8 @@ export schema User = {
 Compiles to:
 
 ```ts
+import { Effect, Schema, pipe } from "effect";
+
 export const Username = pipe(
   Schema.String,
   Schema.trimmed(),
@@ -1596,13 +1598,15 @@ export const User = Schema.Struct({
   id: Schema.UUID,
   name: Username,
   age: pipe(Schema.Int, Schema.between(0, 150)),
-  role: Schema.optionalWith(Schema.Literal("admin", "member"), {
-    default: () => "member" as const,
+  role: Schema.Literal("admin", "member").pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => "member")),
+  ),
+  bio: Schema.OptionFromOptionalNullOr(Schema.NonEmptyString, {
+    onNoneEncoding: "omit",
   }),
-  bio: Schema.OptionFromNullOr(Schema.NonEmptyString),
-  visits: Schema.optionalWith(Schema.NonNegativeInt, {
-    default: () => 0 as Schema.NonNegativeInt,
-  }),
+  visits: Schema.NonNegativeInt.pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => 0)),
+  ),
 });
 export type User = typeof User.Type;
 ```
@@ -1673,6 +1677,27 @@ Rules:
      Missing or `undefined` input gets the decoded default, evaluated lazily during
      decoding. The encoded field is optional; the decoded field is required. Defaults
      are not applied until decoding occurs.
+
+#### Defaults and absent values
+
+Defaults are explicit boundary behavior, not a substitute for required data:
+
+| Input | `field: T = default` | `field: Option<T>` |
+| --- | --- | --- |
+| key absent | decoded default | `Option.none()` |
+| key present with `undefined` | decoded default | `Option.none()` |
+| key present with `null` | schema error unless `T` accepts null | `Option.none()` |
+| key present with a value | validated value | `Option.some(validated value)` |
+| encoding | field is included | `None` is omitted |
+
+A defaulted `Option<T>` is still a defaulted field: an omitted or `undefined` key uses the
+default, while `null` is rejected unless the inner schema accepts it. Use `Option<T>`
+without a default when `null` should decode to `None`.
+
+Defaults run per decode and should be pure, immutable values. A function call, clock read,
+random value, environment lookup, or shared mutable object in a default can make decoding
+non-deterministic or reuse state. Defaults do not emit constructor defaults, so
+`Schema.make` and in-memory construction still require the field.
 3. **Deeply `readonly` at rest:** All fields in a `schema` are `readonly` in the static type
    inferred by `Schema.Struct`. Updating a value produces a new immutable value via
    `{ ...user, a.b: 1 }` or a `mut` copy-on-write draft (backed by Mutative's `create`, see

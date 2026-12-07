@@ -43,11 +43,46 @@ describe("generic data-schema defaults", () => {
         note: null,
       }),
     ).toEqual({ items: [], limit: 5, note: Option.none() });
+    expect(
+      Schema.decodeUnknownSync(mod.countryPage)({
+        items: [],
+        limit: undefined,
+      }),
+    ).toEqual({ items: [], limit: 20, note: Option.none() });
+    expect(() =>
+      Schema.decodeUnknownSync(mod.countryPage)({
+        items: [],
+        limit: null,
+      }),
+    ).toThrow();
     expect(() =>
       Schema.decodeUnknownSync(mod.countryPage)({
         items: [{ name: 42 }],
       }),
     ).toThrow();
+
+    const encoded = Schema.encodeSync(mod.countryPage)({
+      items: [],
+      limit: 20,
+      note: Option.none(),
+    });
+    expect(encoded).toEqual({ items: [], limit: 20 });
+  });
+
+  it("uses the same boundary semantics for monomorphic schemas", async () => {
+    const source = "export schema Config = { retries: Number = 3 }";
+    const mod = await execute(source);
+
+    expect(Schema.decodeUnknownSync(mod.Config)({})).toEqual({ retries: 3 });
+    expect(
+      Schema.decodeUnknownSync(mod.Config)({ retries: undefined }),
+    ).toEqual({ retries: 3 });
+    expect(() =>
+      Schema.decodeUnknownSync(mod.Config)({ retries: null }),
+    ).toThrow();
+    expect(Schema.encodeSync(mod.Config)({ retries: 3 })).toEqual({
+      retries: 3,
+    });
   });
 
   it("supports defaults inside nested record fields", async () => {

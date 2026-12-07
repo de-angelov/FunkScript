@@ -851,9 +851,16 @@ export schema User = {
 
 - `field: Option<T>` decodes an omitted, `null`, or `undefined` value to `Option.none()`, and a
   present value to `Option.some(value)`. Encoding `None` omits the field.
-- `field: T = default` applies the decoded default lazily during decoding.
+- `field: T = default` applies the decoded default lazily during decoding. Defaults are
+  decode-only: absent or `undefined` uses the default, `null` is rejected, the decoded field
+  is required, and encoding includes it.
 - `|> Schema.*` refinements work on fields and on the schema itself.
 - All fields are `readonly` in the static type.
+
+Defaults do not emit constructor defaults, so `Schema.make` and in-memory construction still
+require the field. A defaulted `Option<T>` does not use the null-to-`None` path; use
+`Option<T>` without a default when `null` should decode to `None`. Keep defaults pure and
+immutable because they run per decode.
 
 A schema name is also a validating constructor. Literal arguments are checked at compile time;
 non-literal arguments validate at runtime. For untrusted input, decode explicitly:

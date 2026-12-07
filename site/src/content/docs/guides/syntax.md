@@ -207,6 +207,11 @@ Monomorphic tagged unions also emit a `Schema.TaggedUnion` companion and a
 that takes one schema per type parameter; recursive and constrained unions are type-only at
 runtime.
 
+Field defaults apply during decoding only. An absent or `undefined` field uses the
+default; `null` is rejected unless the field schema accepts it. The decoded field is
+required and encoding includes it. Use `Option<T>` without a default when `null` should
+decode to `None`. Keep defaults pure and immutable because they run on every decode.
+
 Schema names are also validating constructors. Literal arguments are checked at compile
 time; use `Schema.decodeUnknown(Name)` for untrusted input.
 
