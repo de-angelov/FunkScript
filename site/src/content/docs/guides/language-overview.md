@@ -891,8 +891,8 @@ export schema Color =
 
 Tagged unions lower to `Data.TaggedEnum`, positional constructor functions, and runtime
 schema companions. Monomorphic unions emit a `Schema.TaggedUnion` with a `NameFromUnknown`
-decoder; non-recursive generic unions emit a schema factory that takes one schema per type
-parameter. Recursive and mutually recursive unions remain type-only. Variant names are
+decoder; non-recursive, unconstrained generic unions emit a schema factory that takes one
+schema per type parameter. Recursive and constrained unions remain type-only. Variant names are
 UpperCamel and unique within the module. A nullary variant is a value: `Red`, not `Red()`.
 
 ### Generic data schemas

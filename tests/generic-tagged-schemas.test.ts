@@ -110,6 +110,25 @@ export numberEnvelope = Envelope(Schema.Number)
     ).toThrow(TypeError);
   });
 
+  it("preserves constraints on generic tagged-union constructors", async () => {
+    const source = `
+export schema Box<A extends String> =
+  | Value(value: A)
+  | Empty
+
+export textual = Value("ok")
+`.trim();
+
+    const compiled = await compile(source);
+    expect(compiled.typescript).toContain(
+      "export const Value = <A extends string,>",
+    );
+    expect(compiled.typescript).not.toContain("Schema.TaggedUnion");
+
+    const checked = await typeCheck(source);
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
   it("keeps recursive generic unions type-only", async () => {
     const source = `
 export schema Tree<A> =

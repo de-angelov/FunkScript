@@ -203,8 +203,9 @@ export schema Shape =
 ```
 
 Monomorphic tagged unions also emit a `Schema.TaggedUnion` companion and a
-`ShapeFromUnknown` decoder. Non-recursive generic unions emit a schema factory that takes
-one schema per type parameter; recursive unions are type-only at runtime.
+`ShapeFromUnknown` decoder. Non-recursive, unconstrained generic unions emit a schema factory
+that takes one schema per type parameter; recursive and constrained unions are type-only at
+runtime.
 
 Schema names are also validating constructors. Literal arguments are checked at compile
 time; use `Schema.decodeUnknown(Name)` for untrusted input.

@@ -1833,7 +1833,8 @@ numberBox = Box(Schema.Number)
 Match arms and imports preserve the instantiated payload type, and
 `schema NumberBox = Box<Number>` declares a type alias without emitting a runtime value.
 Recursive tagged unions, including mutually recursive ones, stay type-only so their schema
-factories do not self-reference.
+factories do not self-reference. Constrained generic unions also stay type-only at runtime;
+their constructor type-parameter constraints are preserved.
 
 Rules:
 
@@ -1846,8 +1847,9 @@ Rules:
 - `_tag` is reserved.
 - Nullary tagged-union constructors are values: `Red`, not `Red()`.
 - Tagged-union `schema` declarations may declare type parameters. Generic constructors,
-  matching, imported aliases such as `schema NumberBox = Box<Number>`, and non-recursive
-  runtime schema factories are supported. Recursive unions remain type-only.
+  matching, imported aliases such as `schema NumberBox = Box<Number>`, and non-recursive,
+  unconstrained runtime schema factories are supported. Recursive and constrained unions
+  remain type-only at runtime.
 - A monomorphic exported tagged-union `schema` exports the static type, its variant
   constructors, a `Schema.TaggedUnion` companion, and a `NameFromUnknown` decoder. The
   internal `$Shape` helper is private to the module. Generic exported unions export the

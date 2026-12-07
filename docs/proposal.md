@@ -742,7 +742,7 @@ Naming is part of the pattern grammar:
 This removes the “is `foo` a binding or a nullary constructor?” ambiguity. `_tag` is
 reserved as the discriminant for tagged-union `schema` and `error` declarations.
 
-Generic tagged-union `schema` declarations are supported at compile time and emit runtime schema factories when they are non-recursive.
+Generic tagged-union `schema` declarations are supported at compile time and emit runtime schema factories when they are non-recursive and unconstrained.
 
 ### 5.5 Effects
 

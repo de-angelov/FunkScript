@@ -301,9 +301,15 @@ export function emitSchemaDeclaration(
             const optionalParams = decl.typeParams!.filter(
               (tp) => !usedParams.has(tp.name.name),
             );
+            const typeParameter = (tp: TypeParameter, optional: boolean) => {
+              const base = tp.constraint
+                ? `${tp.name.name} extends ${ctx.emitTypeNode(tp.constraint)}`
+                : tp.name.name;
+              return optional ? `${base} = never` : base;
+            };
             const paramsList = [
-              ...requiredParams.map((tp) => tp.name.name),
-              ...optionalParams.map((tp) => `${tp.name.name} = never`),
+              ...requiredParams.map((tp) => typeParameter(tp, false)),
+              ...optionalParams.map((tp) => typeParameter(tp, true)),
             ];
             // A trailing comma disambiguates a single generic parameter from
             // a JSX opening tag in emitted TSX files.
