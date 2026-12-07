@@ -9,6 +9,7 @@ import type {
   RecordTypeNode,
   TypeNode,
   TypeParameter,
+  TypeReferenceNode,
 } from "../../ast/types.js";
 import { FunScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
@@ -594,18 +595,16 @@ export function resolveImportedRecordFunctions(
         ? resolveGenericExport(target, imports[0].spec.imported.name, seen)
         : undefined;
     };
-    const supportsArgument = (type: TypeNode): boolean => {
-      if (type.kind === "ParenthesizedTypeNode")
-        return supportsArgument(type.typeNode);
-      if (type.kind !== "TypeReferenceNode") return false;
+    const supportsReference = (
+      type: TypeReferenceNode,
+      supportsNested: (type: TypeNode) => boolean,
+    ): boolean => {
       const name = type.name.name;
       if (names.has(name)) return !type.typeArgs?.length;
       if (["String", "Number", "Boolean"].includes(name))
         return !type.typeArgs?.length && !shadowed.has(name);
       if (name === "Array" || name === "Option")
-        return (
-          type.typeArgs?.length === 1 && supportsArgument(type.typeArgs[0])
-        );
+        return type.typeArgs?.length === 1 && supportsNested(type.typeArgs[0]);
       if (!type.typeArgs?.length)
         return resolveDataLocal(program, file, name, seen);
       const arity = factoryArity(name);
@@ -613,6 +612,14 @@ export function resolveImportedRecordFunctions(
         arity !== undefined &&
         type.typeArgs.length === arity &&
         type.typeArgs.every(supportsArgument)
+      );
+    };
+    const supportsArgument = (type: TypeNode): boolean => {
+      if (type.kind === "ParenthesizedTypeNode")
+        return supportsArgument(type.typeNode);
+      return (
+        type.kind === "TypeReferenceNode" &&
+        supportsReference(type, supportsArgument)
       );
     };
     const supports = (type: TypeNode): boolean => {
@@ -627,20 +634,8 @@ export function resolveImportedRecordFunctions(
             !field.optional &&
             supports(field.typeAnnotation),
         );
-      if (type.kind !== "TypeReferenceNode") return false;
-      const name = type.name.name;
-      if (names.has(name)) return !type.typeArgs?.length;
-      if (["String", "Number", "Boolean"].includes(name))
-        return !type.typeArgs?.length && !shadowed.has(name);
-      if (name === "Array" || name === "Option")
-        return type.typeArgs?.length === 1 && supports(type.typeArgs[0]);
-      if (!type.typeArgs?.length)
-        return resolveDataLocal(program, file, name, seen);
-      const arity = factoryArity(name);
       return (
-        arity !== undefined &&
-        type.typeArgs.length === arity &&
-        type.typeArgs.every(supportsArgument)
+        type.kind === "TypeReferenceNode" && supportsReference(type, supports)
       );
     };
     if (decl.body.kind === "RecordSchema") {
