@@ -9,7 +9,6 @@ import {
 } from "vscode-languageserver/node";
 import type {
   BindingDeclaration,
-  BindingTarget,
   BlockStatement,
   EffectBindStatement,
   ErrorDeclaration,
@@ -62,6 +61,7 @@ import {
   spanToRange,
 } from "./definition.js";
 import { getHoverDocumentation } from "./docs.js";
+import { formatBindingTarget, formatTypeNode } from "./format-type.js";
 import {
   collectImportSources,
   sourcesFromDocuments,
@@ -116,93 +116,6 @@ function tryParseProgram(
   cache?: ParsedDocumentCache,
 ): Program | null {
   return getParsedDocument(source, uri, cache).ast;
-}
-
-function formatBindingTarget(target: BindingTarget): string {
-  if (target.kind === "Identifier" || target.kind === "UpperIdentifier") {
-    return target.name;
-  }
-  if (target.kind === "RecordPattern") {
-    return `{ ${target.fields
-      .map((f) =>
-        f.pattern
-          ? `${f.key.name}: ${formatBindingTarget(f.pattern as BindingTarget)}`
-          : f.key.name,
-      )
-      .join(", ")} }`;
-  }
-  return `[${target.elements.map((e) => ("name" in e && typeof e.name === "object" && e.name && "name" in e.name ? String(e.name.name) : "_")).join(", ")}]`;
-}
-
-function formatTypeNode(typeNode: TypeNode): string {
-  switch (typeNode.kind) {
-    case "TypeReferenceNode": {
-      const args =
-        typeNode.typeArgs && typeNode.typeArgs.length > 0
-          ? `<${typeNode.typeArgs.map(formatTypeNode).join(", ")}>`
-          : "";
-      return `${typeNode.name.name}${args}`;
-    }
-    case "QualifiedTypeReferenceNode": {
-      const args =
-        typeNode.typeArgs && typeNode.typeArgs.length > 0
-          ? `<${typeNode.typeArgs.map(formatTypeNode).join(", ")}>`
-          : "";
-      return `${typeNode.parts.map((p) => p.name).join(".")}${args}`;
-    }
-    case "FunctionTypeNode": {
-      const tp =
-        typeNode.typeParams && typeNode.typeParams.length > 0
-          ? `<${typeNode.typeParams.map((p) => p.name.name).join(", ")}>`
-          : "";
-      const params = typeNode.params
-        .map((p) =>
-          p.typeAnnotation
-            ? `${formatBindingTarget(p.name)}: ${formatTypeNode(p.typeAnnotation)}`
-            : formatBindingTarget(p.name),
-        )
-        .join(", ");
-      return `${tp}(${params}) => ${formatTypeNode(typeNode.returnType)}`;
-    }
-    case "EffectTypeNode": {
-      // Always show all three channels so shorthand and inferred Effect types
-      // read the same way.
-      const parts = [
-        formatTypeNode(typeNode.success),
-        typeNode.error ? formatTypeNode(typeNode.error) : "Never",
-        typeNode.requirements ? formatTypeNode(typeNode.requirements) : "Never",
-      ];
-      return `Effect<${parts.join(", ")}>`;
-    }
-    case "RecordTypeNode": {
-      if (typeNode.fields.length === 0) return "{}";
-      const fields = typeNode.fields
-        .map(
-          (f) =>
-            `${f.name.name}${f.optional ? "?" : ""}: ${formatTypeNode(f.typeAnnotation)}`,
-        )
-        .join(", ");
-      return `{ ${fields} }`;
-    }
-    case "ArrayTypeNode":
-      return `Array<${formatTypeNode(typeNode.elementType)}>`;
-    case "UnionTypeNode":
-      return typeNode.types.map(formatTypeNode).join(" | ");
-    case "IntersectionTypeNode":
-      return typeNode.types.map(formatTypeNode).join(" & ");
-    case "LiteralTypeNode":
-      return typeof typeNode.value === "string"
-        ? JSON.stringify(typeNode.value)
-        : String(typeNode.value);
-    case "ParenthesizedTypeNode":
-      return `(${formatTypeNode(typeNode.typeNode)})`;
-    case "TypeQueryNode":
-      return "typeof ...";
-    case "IndexedAccessTypeNode":
-      return `${formatTypeNode(typeNode.objectType)}[${formatTypeNode(typeNode.indexType)}]`;
-    case "TsEscapeTypeNode":
-      return `ts { ${typeNode.code.trim()} }`;
-  }
 }
 
 /** Normalize a native TypeScript type into FunkScript spelling for the FunScript view. */
