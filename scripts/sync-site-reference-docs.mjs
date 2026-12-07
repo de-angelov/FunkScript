@@ -1,7 +1,8 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { format } from "prettier";
+import { writeGeneratedOutputs } from "./generated-outputs.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const GITHUB = "https://github.com/de-angelov/FunkScript/blob/main";
@@ -115,27 +116,18 @@ export const syncSiteReferenceDocs = async ({
   log = console.log,
   errorLog = console.error,
 } = {}) => {
-  let stale = false;
-  const outdatedFiles = [];
+  const outputs = new Map();
   for (const page of pages) {
-    const target = resolve(ROOT, page.target);
-    const content = await renderPage(page);
-    let existing = "";
-    try {
-      existing = await readFile(target, "utf8");
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-    if (existing === content) continue;
-    stale = true;
-    outdatedFiles.push(target);
-    if (!check) await writeFile(target, content);
-    log(`${check ? "Outdated" : "Synced"}: ${page.target}`);
+    outputs.set(resolve(ROOT, page.target), await renderPage(page));
   }
-  if (check && stale) {
-    errorLog("Site reference docs are stale. Run: npm run docs:generate");
-  }
-  return { stale, outdatedFiles };
+  return writeGeneratedOutputs(outputs, {
+    check,
+    log,
+    errorLog,
+    verb: "Synced",
+    describe: (file) => relative(ROOT, file).replaceAll("\\", "/"),
+    staleMessage: "Site reference docs are stale. Run: npm run docs:generate",
+  });
 };
 
 if (

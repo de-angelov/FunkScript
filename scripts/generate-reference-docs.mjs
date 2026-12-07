@@ -1,6 +1,7 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeGeneratedOutputs } from "./generated-outputs.mjs";
 import { renderCliReference } from "../dist/cli/commands.js";
 import { DOC_CATALOG, PARSED_DOC_EXAMPLES } from "../dist/lsp/docs.js";
 import { DIAGNOSTIC_CATALOG } from "../dist/compiler/diagnostic-catalog.js";
@@ -212,25 +213,12 @@ ${Object.entries(pkg.exports)
     replaceGeneratedSection(syntax, "keywords", keywordSection),
   );
 
-  let stale = false;
-  const outdatedFiles = [];
-  for (const [file, content] of outputs) {
-    let existing = "";
-    try {
-      existing = await readFile(file, "utf8");
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-    if (existing === content) continue;
-    stale = true;
-    outdatedFiles.push(file);
-    if (!check) await writeFile(file, content);
-    log(`${check ? "Outdated" : "Generated"}: ${file}`);
-  }
-
-  if (check && stale) {
-    errorLog("Generated references are stale. Run: npm run docs:generate");
-  }
+  const { stale, outdatedFiles } = await writeGeneratedOutputs(outputs, {
+    check,
+    log,
+    errorLog,
+    staleMessage: "Generated references are stale. Run: npm run docs:generate",
+  });
 
   return { stale, outdatedFiles, outputs };
 };
