@@ -111,7 +111,7 @@ jobs:
           (cd editors/vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "$RUNNER_TEMP/release/funkscript.vsix")
           while IFS= read -r file; do
             case "$file" in
-              package.json|package-lock.json|editors/vscode/package.json|README.md|docs/syntax.md|docs/reference/*) ;;
+              package.json|package-lock.json|editors/vscode/package.json|README.md|docs/syntax.md|docs/reference/*|site/src/content/docs/reference/*) ;;
               *) echo "Unexpected modified file during release: $file" >&2; exit 1 ;;
             esac
           done < <(git diff --name-only)
