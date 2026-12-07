@@ -77,6 +77,9 @@ jobs:
             fi
           fi
 
+      - name: Build docs site and check internal links
+        run: npm run site:check
+
       - name: Check FunkScript formatting
         run: npm run fmt:check
 

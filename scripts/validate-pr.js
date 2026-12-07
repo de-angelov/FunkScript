@@ -22,6 +22,11 @@ export const CHECKS = [
     args: ["run", "docs:check"],
   },
   {
+    name: "Site Build and Link Check",
+    cmd: "npm",
+    args: ["run", "site:check"],
+  },
+  {
     name: "FunkScript CLI Formatting Check",
     cmd: "npm",
     args: ["run", "fmt:check"],

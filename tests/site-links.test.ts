@@ -1,0 +1,72 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { checkSiteLinks } from "../scripts/check-site-links.mjs";
+
+const makeDist = () => mkdtemp(join(tmpdir(), "funscript-site-links-"));
+
+describe("site link checker", () => {
+  it("accepts existing pages and anchors", async () => {
+    const dist = await makeDist();
+    try {
+      await mkdir(join(dist, "about"), { recursive: true });
+      await writeFile(
+        join(dist, "index.html"),
+        [
+          '<a href="/about/">about</a>',
+          '<a href="/about/#team">team</a>',
+          '<a href="https://example.com">external</a>',
+        ].join("\n"),
+      );
+      await writeFile(
+        join(dist, "about", "index.html"),
+        '<h1 id="team">Team</h1>',
+      );
+
+      const result = await checkSiteLinks({
+        dist,
+        log: () => {},
+        errorLog: () => {},
+      });
+
+      expect(result.ok).toBe(true);
+      expect(result.failures).toEqual([]);
+    } finally {
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+
+  it("reports missing pages and anchors", async () => {
+    const dist = await makeDist();
+    try {
+      await mkdir(join(dist, "about"), { recursive: true });
+      await writeFile(
+        join(dist, "index.html"),
+        [
+          '<a href="/about/">about</a>',
+          '<a href="/missing/">missing</a>',
+          '<a href="/about/#nope">nope</a>',
+        ].join("\n"),
+      );
+      await writeFile(
+        join(dist, "about", "index.html"),
+        '<h1 id="team">Team</h1>',
+      );
+
+      const errors: string[] = [];
+      const result = await checkSiteLinks({
+        dist,
+        log: () => {},
+        errorLog: (message: string) => errors.push(message),
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.failures).toHaveLength(2);
+      expect(errors.join("\n")).toContain("missing target '/missing/'");
+      expect(errors.join("\n")).toContain("missing anchor '/about/#nope'");
+    } finally {
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+});

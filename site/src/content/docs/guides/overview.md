@@ -137,7 +137,7 @@ add the generated `.funscript/types` directory to your `rootDirs`; see the tooli
 
 ### Next steps
 
-- Read the [syntax guide](syntax.md) for implemented language rules.
-- Read the [tooling guide](tooling.md) for the CLI, editor, and build integrations.
-- Review the [compatibility policy](compatibility.md) before relying on a construct.
+- Read the [syntax guide](/guides/syntax/) for implemented language rules.
+- Read the [tooling guide](/guides/tooling/) for the CLI, editor, and build integrations.
+- Review the [compatibility policy](/guides/compatibility/) before relying on a construct.
 - Browse `examples/` for runnable programs, from `hello.fun` to REST services and JSX apps.

@@ -60,6 +60,7 @@
     "prettier:check": "prettier --plugin ./dist/formatter/prettier.js --check examples/hello.fun tests/fixtures/formatter/*.funx docs/ci-release.md",
     "docs:generate": "npm run build && node scripts/generate-reference-docs.mjs && node scripts/sync-site-reference-docs.mjs",
     "docs:check": "npm run build && node scripts/generate-reference-docs.mjs --check && node scripts/sync-site-reference-docs.mjs --check",
+    "site:check": "npm --prefix site ci --no-audit --no-fund && npm --prefix site run build && node scripts/check-site-links.mjs",
     "check:idiomatic": "node scripts/check-idiomatic.mjs",
     "verify": "npm run build && npm run fmt:check && npm test",
     "pr:check": "node scripts/validate-pr.js",
