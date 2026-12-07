@@ -1800,7 +1800,7 @@ schema Name = | CaseA | CaseB(v: Type)
 
 Declares data models backed by Effect Schema and `Data.TaggedEnum`.
 
-Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter. A monomorphic tagged union produces a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; a non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter. Recursive and constrained tagged unions are type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
+Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter; field defaults are applied during decoding. A monomorphic tagged union produces a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; a non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter. Recursive and constrained tagged unions are type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
 
 ### Syntax-checked example
 

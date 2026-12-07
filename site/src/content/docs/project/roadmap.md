@@ -11,8 +11,8 @@ record design history; they are not implementation contracts.
 
 These capabilities work, with a documented limit or an incomplete exposure:
 
-- **Generic data-schema factories:** no defaults, recursive declarations, or generic applications in
-  `SchemaInput`.
+- **Generic data-schema factories:** no recursive declarations or generic applications in
+  `SchemaInput`; field defaults are supported.
 - **Recursive and constrained tagged-union runtime schemas:** non-recursive, unconstrained
   generic unions emit schema factories; recursive and constrained tagged unions remain type-only.
 - **Lexer and parser fuzzing:** a deterministic random and truncated-input harness runs in the
@@ -31,8 +31,8 @@ These capabilities work, with a documented limit or an incomplete exposure:
 These are described as future work and are not accepted or provided today:
 
 - A browser playground that shows source and output side by side.
-- Complete companion-module resolution for bare pipeline stages (see the pipeline auto-resolution plan
-  in the repository).
+- Companion coverage beyond the current pipeline catalog (see the auto-resolution plan in the
+  repository).
 
 ## Not implemented
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Generic data-schema factories now support field defaults, applied during decoding,
+  including nested record fields and imported factories.
 - Non-recursive, unconstrained generic tagged unions now emit runtime schema factories.
   Pass one schema per type parameter, for example `Result(Schema.Number, Schema.String)`,
   to decode and encode generic payloads. Constructor type-parameter constraints are

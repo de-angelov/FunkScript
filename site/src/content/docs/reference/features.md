@@ -45,7 +45,7 @@ The repository version of this map, with source file links, is
 | Tagged-union `schema` (`\| Variant(...)`)                   | Shipped | Built on `Data.TaggedEnum`; monomorphic unions emit `Schema.TaggedUnion`.                                                                                     |
 | Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, imported aliases, and non-recursive, unconstrained schema factories. Recursive and constrained unions are type-only. |
 | `error` declarations                                        | Shipped | Tagged errors for the Effect error channel.                                                                                                                   |
-| Generic data-schema factories (`Page<Country>`)             | Partial | No defaults, recursive declarations, or generic applications in `SchemaInput`.                                                                                |
+| Generic data-schema factories (`Page<Country>`)             | Partial | Field defaults are supported; recursive declarations and generic `SchemaInput` applications are not.                                                          |
 | Imported TypeScript schemas (`schema Name = from ts<Type>`) | Shipped | Rejects `any`, `unknown`, functions, classes, and built-in objects with diagnostics.                                                                          |
 | Compile-time contracts for callback-bearing records         | Shipped | Callbacks are not validated at runtime unless you use the checked adapters.                                                                                   |
 | JSON codecs (`decodeJson`, `encodeJson`)                    | Shipped | Built on Effect Schema.                                                                                                                                       |
@@ -67,14 +67,14 @@ The repository version of this map, with source file links, is
 
 ## Pipelines
 
-| Feature                                | Status  | Notes                                                                                  |
-| -------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
-| Data-last pipeline (`\|>`)             | Shipped | Companion modules such as `Array`, `Effect`, and `Option` resolve from the piped type. |
-| Ambiguous bare stages                  | Shipped | Rejected with `PipelineResolutionError`; qualify the call.                             |
-| Deferred pipeline (`\|>>`)             | Shipped | Passes `() => expression`. Not memoized and does not run effects by itself.            |
-| `\|> match` and `\|> catch`            | Shipped | Match or recover tagged failures inside a pipeline.                                    |
-| Bare and qualified stage styles        | Shipped | `pipeline-style` converts; the formatter shortens stages it can prove safe.            |
-| Complete companion-resolution coverage | Planned | See the pipeline auto-resolution plan in the repository.                               |
+| Feature                                       | Status  | Notes                                                                                  |
+| --------------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| Data-last pipeline (`\|>`)                    | Shipped | Companion modules such as `Array`, `Effect`, and `Option` resolve from the piped type. |
+| Ambiguous bare stages                         | Shipped | Rejected with `PipelineResolutionError`; qualify the call.                             |
+| Deferred pipeline (`\|>>`)                    | Shipped | Passes `() => expression`. Not memoized and does not run effects by itself.            |
+| `\|> match` and `\|> catch`                   | Shipped | Match or recover tagged failures inside a pipeline.                                    |
+| Bare and qualified stage styles               | Shipped | `pipeline-style` converts; the formatter shortens stages it can prove safe.            |
+| Companion coverage beyond the current catalog | Planned | The shipped resolver covers the current catalog; additional modules are future work.   |
 
 ## Pattern matching
 

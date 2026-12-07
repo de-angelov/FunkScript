@@ -1727,10 +1727,10 @@ non-generic data schemas. Generic schema arguments retain their own encoded type
 validation behavior. A callback-bearing declaration such as
 `schema Handler<A> = { handle: (value: A) => Void }` is a static contract, not a decoder.
 
-This first slice supports unconstrained type parameters and required or optional fields
-made from primitives, type parameters, arrays, unions, verified data schemas, and nested
-records with required fields. Generic data schemas can also compose verified generic
-factories, including through named imports:
+This first slice supports unconstrained type parameters and required, optional, or
+defaulted fields made from primitives, type parameters, arrays, unions, verified data
+schemas, and nested records. Defaults are applied during decoding. Generic data schemas
+can also compose verified generic factories, including through named imports:
 
 ```funscript
 export schema Result<A> = {
@@ -1739,13 +1739,13 @@ export schema Result<A> = {
 }
 ```
 
-Defaults, recursive generic declarations, and generic tagged-union decoders are not
-supported. A generic data schema can be used
+Recursive generic declarations are not supported. Generic tagged unions have their own
+runtime schema factories (§8.2). A generic data schema can be used
 in another data schema as `Page<Country>`, including through a named import or named
 re-export when the compiler can verify the factory and its named data dependencies.
 Imported data schema arguments and dependencies must be verifiable record schemas;
-records with defaults, recursive references, or unverified codecs are not inferred
-across modules. `SchemaInput` does not yet accept generic applications.
+records with recursive references or unverified codecs are not inferred across
+modules. `SchemaInput` does not yet accept generic applications.
 Factory arguments must have required, readonly **field modifiers**; passing an
 optional-key or mutable-key wrapper is rejected by type checking and at the factory
 boundary. Declare optional fields on the generic data record itself. Nested values keep

@@ -583,9 +583,7 @@ function emitGenericDataSchema(
     if (type.kind === "RecordTypeNode")
       return type.fields.every(
         (field) =>
-          field.name.name !== "__proto__" &&
-          !field.defaultValue &&
-          supports(field.typeAnnotation),
+          field.name.name !== "__proto__" && supports(field.typeAnnotation),
       );
     if (type.kind !== "TypeReferenceNode") return false;
     const name = type.name.name;
@@ -610,13 +608,9 @@ function emitGenericDataSchema(
   };
   if (decl.body.kind === "RecordSchema") {
     for (const field of decl.body.fields) {
-      if (
-        field.name.name === "__proto__" ||
-        field.defaultValue ||
-        !supports(field.typeAnnotation)
-      ) {
+      if (field.name.name === "__proto__" || !supports(field.typeAnnotation)) {
         throw new FunScriptError(
-          `Generic data schema '${decl.id.name}' currently supports required or optional fields with primitive, local data-schema, type-parameter, array, union, verified generic application, or nested required-record types. Field '${field.name.name}' needs an explicit non-generic schema or contract.`,
+          `Generic data schema '${decl.id.name}' currently supports required, optional, or defaulted fields with primitive, local data-schema, type-parameter, array, union, verified generic application, or nested record types. Field '${field.name.name}' needs an explicit non-generic schema or contract.`,
           field.span,
         );
       }
@@ -660,7 +654,10 @@ function emitGenericDataSchema(
             return `  ${emitPropertyKey(field.name.name)}: Schema.OptionFromOptionalNullOr(${innerSchema}, { onNoneEncoding: "omit" })`;
           }
           const schema = emitRecordFieldSchema(ctx, field);
-          return `  ${emitPropertyKey(field.name.name)}: ${schema}`;
+          if (!field.defaultValue)
+            return `  ${emitPropertyKey(field.name.name)}: ${schema}`;
+          ctx.addEffectImport("Effect");
+          return `  ${emitPropertyKey(field.name.name)}: ${schema}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(field.defaultValue)})))`;
         })
         .join(",\n");
       const dataType = `{ ${body.fields

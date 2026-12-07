@@ -668,13 +668,13 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
   });
 
   it("rejects unsupported generic data shapes without widening", async () => {
-    await expectCompileError(
+    const withDefault = await compile(
       'export schema Box<A> = { value: A, label: String = "x" }',
-      /Generic data schema 'Box' currently supports required or optional fields/,
     );
+    expect(withDefault.typescript).toContain("withDecodingDefaultType");
     await expectCompileError(
       "export schema Box<A> = { value: Unknown }",
-      /Generic data schema 'Box' currently supports required or optional fields/,
+      /Generic data schema 'Box' currently supports required, optional, or defaulted fields/,
     );
     await expectCompileError(
       "export schema Box<A> = { value: A }\nexport schema Bad = { item: Box<Unknown> }",

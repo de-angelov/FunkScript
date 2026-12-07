@@ -29,5 +29,6 @@ Based on `docs/llm-first-audit.md`.
   current. FunkScript code fences use a local TextMate grammar for syntax highlighting.
 - Consistency pass (P1): the generated language catalogue and syntax guide now agree on data-last
   `|>` semantics and tagged-union runtime support.
-- Open: showcase migration (TASK-073) and expanding the language reference beyond the LSP hover
-  catalogue.
+- Showcase migration (TASK-073): complete. The featured examples use canonical `=>` arrows and are
+  checked by `fmt:check`, `docs:check`, and the example tests.
+- Open: expanding the language reference beyond the LSP hover catalogue.

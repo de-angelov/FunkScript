@@ -641,7 +641,6 @@ export function resolveImportedRecordFunctions(
           (field) =>
             field.name.name !== "__proto__" &&
             !field.optional &&
-            !field.defaultValue &&
             supports(field.typeAnnotation),
         );
       if (type.kind !== "TypeReferenceNode") return false;
@@ -663,9 +662,7 @@ export function resolveImportedRecordFunctions(
     if (decl.body.kind === "RecordSchema") {
       return decl.body.fields.every(
         (field) =>
-          field.name.name !== "__proto__" &&
-          !field.defaultValue &&
-          supports(field.typeAnnotation),
+          field.name.name !== "__proto__" && supports(field.typeAnnotation),
       )
         ? decl.typeParams.length
         : undefined;
