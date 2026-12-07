@@ -1,0 +1,54 @@
+import type { DiagnosticCategory } from "../check.js";
+import type { FunDiagnosticCode } from "../diagnostic-catalog.js";
+
+export interface SuggestedEdit {
+  file: string;
+  startLine: number;
+  startColumn: number;
+  endLine: number;
+  endColumn: number;
+  replacement: string;
+  description: string;
+}
+
+export interface DiagnosticRepairHint {
+  kind: string;
+  description: string;
+  edits: SuggestedEdit[];
+}
+
+export interface DiagnosticInput {
+  file: string;
+  line: number;
+  column: number;
+  endLine?: number;
+  endColumn?: number;
+  message: string;
+  code?: number | string;
+  diagnosticCode?: string;
+  category?: DiagnosticCategory;
+  severity?: string;
+}
+
+export interface JsonCheckDiagnostic {
+  file: string;
+  line: number;
+  column: number;
+  endLine?: number;
+  endColumn?: number;
+  category: DiagnosticCategory;
+  code?: number | string;
+  message: string;
+  funCode: FunDiagnosticCode;
+  repairHints: DiagnosticRepairHint[];
+}
+
+export interface JsonCheckReport {
+  schemaVersion: 1;
+  success: boolean;
+  errorCount: number;
+  warningCount: number;
+  diagnostics: JsonCheckDiagnostic[];
+}
+
+/** Shared public fields used by CLI JSON and editor diagnostics. */
