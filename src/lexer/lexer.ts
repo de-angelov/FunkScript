@@ -426,6 +426,18 @@ export class Lexer {
       return;
     }
 
+    this.processLineIndentation(true);
+  }
+
+  /**
+   * Close blocks for a dedented continuation line. Continuation lines may
+   * dedent to an outer block, but never open a new one.
+   */
+  private handleContinuationIndentation(): void {
+    this.processLineIndentation(false);
+  }
+
+  private processLineIndentation(openBlocks: boolean): void {
     let spaces = 0;
     const startPos = this.currentPosition();
 
@@ -457,7 +469,7 @@ export class Lexer {
 
     const currentIndent = this.indentStack[this.indentStack.length - 1];
 
-    if (spaces > currentIndent) {
+    if (openBlocks && spaces > currentIndent) {
       this.indentStack.push(spaces);
       this.tokens.push({
         type: TokenType.INDENT,
@@ -494,10 +506,15 @@ export class Lexer {
     this.column = 1;
     this.atLineStart = true;
 
-    // Newlines inside parentheses are whitespace, and leading or trailing
-    // continuation operators keep the expression open. Skip indentation
-    // handling for those lines so they do not open a new block.
-    if (this.isLeadingContinuation() || this.hasTrailingContinuation()) {
+    // A leading continuation closes any blocks the new line dedents out of,
+    // then continues the outer expression without opening a new block. A
+    // trailing continuation keeps the expression open across the newline.
+    if (this.isLeadingContinuation()) {
+      this.handleContinuationIndentation();
+      this.atLineStart = false;
+      return;
+    }
+    if (this.hasTrailingContinuation()) {
       this.atLineStart = false;
       return;
     }

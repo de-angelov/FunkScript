@@ -47,4 +47,20 @@ describe("layout continuations", () => {
     const once = format(source);
     expect(format(once)).toBe(once);
   });
+
+  it("dedents before attaching a leading continuation to the outer expression", async () => {
+    const nested = `
+export mapped =
+  match 1
+    | 1 => 2
+    | _ => 3
+  |> (n: Number) => n + 1
+`.trim();
+
+    const checked = await typeCheck(nested);
+    expect(checked.success, checked.formattedOutput).toBe(true);
+
+    const exports = await execute(nested);
+    expect(exports.mapped).toBe(3);
+  });
 });

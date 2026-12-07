@@ -494,7 +494,57 @@ export class Parser {
 
   /** Consume layout after a binary operator or pipeline stage. */
   public skipContinuationLayout(): void {
+    if (this.check(TokenType.NEWLINE) && this.startsBindingOnNextLine()) return;
     this.skipLayoutTokens();
+  }
+
+  /**
+   * A trailing operator continues onto the next line, but a following
+   * `name =` at the same or outer indentation is a new binding rather than
+   * an operand. Keeping the newline lets recovery report the missing operand
+   * at the operator instead of swallowing the declaration.
+   */
+  private startsBindingOnNextLine(): boolean {
+    let offset = 0;
+    let sawNewline = false;
+    while (
+      this.peekAhead(offset).type === TokenType.NEWLINE ||
+      this.peekAhead(offset).type === TokenType.INDENT ||
+      this.peekAhead(offset).type === TokenType.DEDENT
+    ) {
+      if (this.peekAhead(offset).type === TokenType.NEWLINE) sawNewline = true;
+      offset++;
+    }
+    if (!sawNewline) return false;
+    const declarationToken = this.peekAhead(offset);
+    let nameOffset = offset;
+    if (declarationToken.type === TokenType.EXPORT) nameOffset++;
+    const nameToken = this.peekAhead(nameOffset);
+    if (
+      nameToken.type !== TokenType.IDENTIFIER ||
+      this.peekAhead(nameOffset + 1).type !== TokenType.EQ
+    )
+      return false;
+    return declarationToken.span.start.column <= this.currentLineIndentColumn();
+  }
+
+  private currentLineIndentColumn(): number {
+    const line = this.previous().span.start.line;
+    let index = this.current - 1;
+    let column = this.tokens[index]?.span.start.column ?? 1;
+    while (index > 0) {
+      const token = this.tokens[index - 1];
+      if (token.span.start.line !== line) break;
+      index--;
+      if (
+        token.type !== TokenType.NEWLINE &&
+        token.type !== TokenType.INDENT &&
+        token.type !== TokenType.DEDENT
+      ) {
+        column = token.span.start.column;
+      }
+    }
+    return column;
   }
 
   /** Match an operator after a newline inside a parenthesized expression. */
