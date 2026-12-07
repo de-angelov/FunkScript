@@ -18,6 +18,7 @@ import {
 } from "../compiler/record-contracts.js";
 import { FunScriptError } from "../errors.js";
 import { PRIMITIVE_TYPES, emitPropertyKey } from "./types.js";
+import { genericSchemaParametersAreSupported } from "../compiler/schemas/generic-parameters.js";
 
 export interface SchemaEmitterContext {
   recordContracts: {
@@ -328,53 +329,26 @@ export function emitSchemaDeclaration(
       let runtimeSchema = "";
       if (!hasTypeParams && !ctx.recursiveTaggedUnions.has(name)) {
         ctx.addEffectImport("Schema");
-        const schemaVariants = decl.body.variants
-          .map((v) => {
-            const fields = v.fields
-              .map(
-                (f) =>
-                  `${emitPropertyKey(f.name.name)}: ${emitSchemaTypeField(ctx, f.typeAnnotation, { opaqueUnsupported: true, deferRuntimeReferences: true })}`,
-              )
-              .join(", ");
-            return `  ${emitPropertyKey(v.name.name)}: ${fields ? `{ ${fields} }` : "{}"}`;
-          })
-          .join(",\n");
+        const schemaVariants = emitTaggedUnionSchemaVariants(
+          ctx,
+          decl.body.variants,
+          "  ",
+        );
         runtimeSchema = `\n${exp}const ${name} = Schema.TaggedUnion({\n${schemaVariants}\n});\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
       } else if (hasTypeParams && ctx.genericDataSchemas.has(name)) {
         ctx.addEffectImport("Schema");
         ctx.addEffectImport("SchemaAST as $funscriptSchemaAST");
         const parameters = decl.typeParams!.map((param) => param.name.name);
         const parameterSet = new Set(parameters);
-        const args = parameters
-          .map(
-            (param) =>
-              `${param} extends Schema.Constraint & { readonly "~type.optionality": "required"; readonly "~type.mutability": "readonly" }`,
-          )
-          .join(", ");
-        const values = parameters
-          .map((param) => `${param}: ${param}`)
-          .join(", ");
-        const checks = parameters
-          .map(
-            (param) =>
-              `  if (!Schema.isSchema(${param}) || $funscriptSchemaAST.isOptional($funscriptSchemaAST.toType(${param}.ast)) || $funscriptSchemaAST.toType(${param}.ast).context?.isMutable) throw new TypeError(${JSON.stringify(`${name} requires a schema without optional-key or mutable-key modifiers for ${param}`)});`,
-          )
-          .join("\n");
+        const {
+          typeParams: factoryTypeParams,
+          values,
+          checks,
+        } = emitGenericSchemaRuntimeParameters(name, parameters);
         const variants = decl.body.variants;
         const schemaVariants = ctx.withSchemaParameters(parameterSet, () =>
-          variants
-            .map((v) => {
-              const fields = v.fields
-                .map(
-                  (f) =>
-                    `${emitPropertyKey(f.name.name)}: ${emitSchemaTypeField(ctx, f.typeAnnotation, { opaqueUnsupported: true, deferRuntimeReferences: true })}`,
-                )
-                .join(", ");
-              return `    ${emitPropertyKey(v.name.name)}: ${fields ? `{ ${fields} }` : "{}"}`;
-            })
-            .join(",\n"),
+          emitTaggedUnionSchemaVariants(ctx, variants, "    "),
         );
-        const factoryTypeParams = `<${args}${parameters.length === 1 ? "," : ""}>`;
         runtimeSchema = `\n\n${exp}const ${name} = ${factoryTypeParams}(${values}) => {\n${checks}\n  return Schema.TaggedUnion({\n${schemaVariants}\n  });\n};`;
       }
 
@@ -466,6 +440,48 @@ export function emitSchemaDeclaration(
   }
 }
 
+function emitGenericSchemaRuntimeParameters(
+  name: string,
+  parameters: string[],
+): { typeParams: string; values: string; checks: string } {
+  const args = parameters
+    .map(
+      (param) =>
+        `${param} extends Schema.Constraint & { readonly "~type.optionality": "required"; readonly "~type.mutability": "readonly" }`,
+    )
+    .join(", ");
+  const values = parameters.map((param) => `${param}: ${param}`).join(", ");
+  const checks = parameters
+    .map(
+      (param) =>
+        `  if (!Schema.isSchema(${param}) || $funscriptSchemaAST.isOptional($funscriptSchemaAST.toType(${param}.ast)) || $funscriptSchemaAST.toType(${param}.ast).context?.isMutable) throw new TypeError(${JSON.stringify(`${name} requires a schema without optional-key or mutable-key modifiers for ${param}`)});`,
+    )
+    .join("\n");
+  return {
+    typeParams: `<${args}${parameters.length === 1 ? "," : ""}>`,
+    values,
+    checks,
+  };
+}
+
+function emitTaggedUnionSchemaVariants(
+  ctx: SchemaEmitterContext,
+  variants: TaggedUnionSchema["variants"],
+  indent: string,
+): string {
+  return variants
+    .map((variant) => {
+      const fields = variant.fields
+        .map(
+          (field) =>
+            `${emitPropertyKey(field.name.name)}: ${emitSchemaTypeField(ctx, field.typeAnnotation, { opaqueUnsupported: true, deferRuntimeReferences: true })}`,
+        )
+        .join(", ");
+      return `${indent}${emitPropertyKey(variant.name.name)}: ${fields ? `{ ${fields} }` : "{}"}`;
+    })
+    .join(",\n");
+}
+
 function emitGenericDataSchema(
   ctx: SchemaEmitterContext,
   decl: SchemaDeclaration,
@@ -489,23 +505,7 @@ function emitGenericDataSchema(
       decl.span,
     );
   }
-  if (
-    names.size !== parameters.length ||
-    decl.typeParams.some(
-      (param) =>
-        param.constraint ||
-        [
-          "Schema",
-          "String",
-          "Number",
-          "Boolean",
-          "Array",
-          "Option",
-          "Record",
-          decl.id.name,
-        ].includes(param.name.name),
-    )
-  ) {
+  if (!genericSchemaParametersAreSupported(decl)) {
     throw new FunScriptError(
       "Generic data schemas require distinct, unconstrained type parameters that do not shadow built-in schema names.",
       decl.span,
@@ -629,19 +629,10 @@ function emitGenericDataSchema(
   ctx.addEffectImport("SchemaAST as $funscriptSchemaAST");
   const body = decl.body;
   return ctx.withSchemaParameters(names, () => {
-    const args = parameters
-      .map(
-        (param) =>
-          `${param} extends Schema.Constraint & { readonly "~type.optionality": "required"; readonly "~type.mutability": "readonly" }`,
-      )
-      .join(", ");
-    const values = parameters.map((param) => `${param}: ${param}`).join(", ");
-    const checks = parameters
-      .map(
-        (param) =>
-          `  if (!Schema.isSchema(${param}) || $funscriptSchemaAST.isOptional($funscriptSchemaAST.toType(${param}.ast)) || $funscriptSchemaAST.toType(${param}.ast).context?.isMutable) throw new TypeError(${JSON.stringify(`${decl.id.name} requires a schema without optional-key or mutable-key modifiers for ${param}`)});`,
-      )
-      .join("\n");
+    const { typeParams, values, checks } = emitGenericSchemaRuntimeParameters(
+      decl.id.name,
+      parameters,
+    );
 
     if (body.kind === "RecordSchema") {
       const fields = body.fields
@@ -666,7 +657,7 @@ function emitGenericDataSchema(
           return `readonly ${emitPropertyKey(field.name.name)}: ${type}`;
         })
         .join("; ")} }`;
-      return `${exp}const ${decl.id.name} = <${args}>(${values}) => {\n${checks}\n  return Schema.Struct({\n${fields}\n  });\n};\n${exp}type ${decl.id.name}<${parameters.join(", ")}> = ${dataType};`;
+      return `${exp}const ${decl.id.name} = ${typeParams}(${values}) => {\n${checks}\n  return Schema.Struct({\n${fields}\n  });\n};\n${exp}type ${decl.id.name}<${parameters.join(", ")}> = ${dataType};`;
     } else {
       const members = body.members
         .map((member) => emitSchemaTypeField(ctx, member))
@@ -674,7 +665,7 @@ function emitGenericDataSchema(
       const dataType = body.members
         .map((member) => ctx.emitTypeNode(member))
         .join(" | ");
-      return `${exp}const ${decl.id.name} = <${args}>(${values}) => {\n${checks}\n  return Schema.Union([${members}]);\n};\n${exp}type ${decl.id.name}<${parameters.join(", ")}> = ${dataType};`;
+      return `${exp}const ${decl.id.name} = ${typeParams}(${values}) => {\n${checks}\n  return Schema.Union([${members}]);\n};\n${exp}type ${decl.id.name}<${parameters.join(", ")}> = ${dataType};`;
     }
   });
 }

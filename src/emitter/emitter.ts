@@ -91,6 +91,7 @@ import {
   emitSchemaDeclaration,
   emitSchemaTypeField,
 } from "./schemas.js";
+import { genericSchemaParametersAreSupported } from "../compiler/schemas/generic-parameters.js";
 import {
   emitArrowExpression,
   emitEffectBlockExpression,
@@ -2345,21 +2346,7 @@ export class Emitter {
       this.bindings.has("Schema")
     )
       return false;
-    const parameters = decl.typeParams.map((param) => param.name.name);
-    if (new Set(parameters).size !== parameters.length) return false;
-    const reserved = new Set([
-      "Schema",
-      "String",
-      "Number",
-      "Boolean",
-      "Array",
-      "Option",
-      "Record",
-      decl.id.name,
-    ]);
-    return decl.typeParams.every(
-      (param) => !param.constraint && !reserved.has(param.name.name),
-    );
+    return genericSchemaParametersAreSupported(decl);
   }
 
   public isUserBinding(name: string): boolean {

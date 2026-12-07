@@ -14,6 +14,7 @@ import { FunScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 import { isRecordContract, recordContractType } from "../record-contracts.js";
+import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
 import { resolveFunModule, sourceFileExists } from "../modules/resolution.js";
 
 /** Resolve only unambiguous FunkScript functions; unknown targets remain restricted. */
@@ -542,24 +543,7 @@ export function resolveImportedRecordFunctions(
     )
       return undefined;
     const names = new Set(decl.typeParams.map((p) => p.name.name));
-    if (
-      names.size !== decl.typeParams.length ||
-      decl.typeParams.some(
-        (p) =>
-          p.constraint ||
-          [
-            "Schema",
-            "String",
-            "Number",
-            "Boolean",
-            "Array",
-            "Option",
-            "Record",
-            decl.id.name,
-          ].includes(p.name.name),
-      )
-    )
-      return undefined;
+    if (!genericSchemaParametersAreSupported(decl)) return undefined;
     const declarations = program.body.map((item) =>
       item.kind === "ExportDeclaration" ? item.declaration : item,
     );
