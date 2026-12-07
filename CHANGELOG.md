@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Layout continuations now match the syntax guide: trailing binary operators and
+  pipelines, leading member chains, multiline grouping parentheses, and newline-separated
+  array elements are accepted.
 - Generic data-schema factories now support field defaults, applied during decoding,
   including nested record fields and imported factories.
 - Non-recursive, unconstrained generic tagged unions now emit runtime schema factories.

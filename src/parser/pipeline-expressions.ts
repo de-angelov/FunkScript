@@ -18,7 +18,7 @@ export function parsePipeline(
   while (checkPipelinePipe(ctx)) {
     consumePipelinePipe(ctx);
     const deferred = ctx.previous().type === TokenType.THUNK_PIPE;
-    ctx.skipNewlines();
+    ctx.skipContinuationLayout();
     const right = parsePipelineTarget(ctx, parse);
     if (
       deferred &&
@@ -57,7 +57,7 @@ function checkPipelinePipe(ctx: Parser): boolean {
 
 function consumePipelinePipe(ctx: Parser): void {
   if (ctx.match(TokenType.PIPE, TokenType.THUNK_PIPE)) return;
-  ctx.skipNewlines();
+  ctx.skipContinuationLayout();
   if (!ctx.match(TokenType.PIPE, TokenType.THUNK_PIPE)) {
     throw new ParseError("Expected '|>' or '|>>' in pipeline", ctx.peek().span);
   }

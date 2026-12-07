@@ -8,7 +8,8 @@ export class OperatorParser {
 
   public parseLogicalOr(): Expression {
     let expr = this.parseLogicalAnd();
-    while (this.ctx.match(TokenType.OR)) {
+    while (this.ctx.matchContinuation(TokenType.OR)) {
+      this.ctx.skipContinuationLayout();
       const right = this.parseLogicalAnd();
       expr = {
         kind: "BinaryExpression",
@@ -23,7 +24,8 @@ export class OperatorParser {
 
   private parseLogicalAnd(): Expression {
     let expr = this.parseEquality();
-    while (this.ctx.match(TokenType.AND)) {
+    while (this.ctx.matchContinuation(TokenType.AND)) {
+      this.ctx.skipContinuationLayout();
       const right = this.parseEquality();
       expr = {
         kind: "BinaryExpression",
@@ -59,7 +61,7 @@ export class OperatorParser {
   private parseEquality(): Expression {
     let expr = this.parseComparison();
     while (
-      this.ctx.match(
+      this.ctx.matchContinuation(
         TokenType.VALUE_EQ,
         TokenType.VALUE_NEQ,
         TokenType.REF_EQ,
@@ -68,6 +70,7 @@ export class OperatorParser {
     ) {
       const opTok = this.ctx.previous();
       const op = opTok.value as "#=" | "#!" | "@=" | "@!";
+      this.ctx.skipContinuationLayout();
       const right = this.parseComparison();
       if (op === "@=" || op === "@!") {
         if (this.isPrimitiveLiteral(expr) || this.isPrimitiveLiteral(right)) {
@@ -91,9 +94,15 @@ export class OperatorParser {
   private parseComparison(): Expression {
     let expr = this.parseAdditive();
     while (
-      this.ctx.match(TokenType.LT, TokenType.LTE, TokenType.GT, TokenType.GTE)
+      this.ctx.matchContinuation(
+        TokenType.LT,
+        TokenType.LTE,
+        TokenType.GT,
+        TokenType.GTE,
+      )
     ) {
       const op = this.ctx.previous().value as "<" | "<=" | ">" | ">=";
+      this.ctx.skipContinuationLayout();
       const right = this.parseAdditive();
       expr = {
         kind: "BinaryExpression",
@@ -108,8 +117,9 @@ export class OperatorParser {
 
   private parseAdditive(): Expression {
     let expr = this.parseMultiplicative();
-    while (this.ctx.match(TokenType.PLUS, TokenType.MINUS)) {
+    while (this.ctx.matchContinuation(TokenType.PLUS, TokenType.MINUS)) {
       const op = this.ctx.previous().value as "+" | "-";
+      this.ctx.skipContinuationLayout();
       const right = this.parseMultiplicative();
       expr = {
         kind: "BinaryExpression",
@@ -124,8 +134,15 @@ export class OperatorParser {
 
   private parseMultiplicative(): Expression {
     let expr = this.parseExponent();
-    while (this.ctx.match(TokenType.STAR, TokenType.SLASH, TokenType.PERCENT)) {
+    while (
+      this.ctx.matchContinuation(
+        TokenType.STAR,
+        TokenType.SLASH,
+        TokenType.PERCENT,
+      )
+    ) {
       const op = this.ctx.previous().value as "*" | "/" | "%";
+      this.ctx.skipContinuationLayout();
       const right = this.parseExponent();
       expr = {
         kind: "BinaryExpression",
@@ -140,7 +157,8 @@ export class OperatorParser {
 
   private parseExponent(): Expression {
     let expr = this.parseUnary();
-    if (this.ctx.match(TokenType.STARSTAR)) {
+    if (this.ctx.matchContinuation(TokenType.STARSTAR)) {
+      this.ctx.skipContinuationLayout();
       const right = this.parseExponent(); // Right-associative
       expr = {
         kind: "BinaryExpression",

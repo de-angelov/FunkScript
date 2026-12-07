@@ -17,6 +17,11 @@ const UPPERCASE_RE = /^\p{Lu}$/u;
 const firstCharacter = (value: string): string =>
   String.fromCodePoint(value.codePointAt(0) ?? 0);
 
+const TRAILING_CONTINUATION_TOKENS = new Set<TokenType>([
+  TokenType.AND,
+  TokenType.OR,
+]);
+
 export class LexerError extends FunScriptError {
   constructor(message: string, span: Span) {
     super(message, span);
@@ -489,12 +494,10 @@ export class Lexer {
     this.column = 1;
     this.atLineStart = true;
 
-    // A leading or trailing `and`/`or` continues the boolean expression.
-    // Skip indentation handling for that line so it does not open a new block.
-    if (
-      this.isLeadingLogicalContinuation() ||
-      this.hasTrailingLogicalOperator()
-    ) {
+    // Newlines inside parentheses are whitespace, and leading or trailing
+    // continuation operators keep the expression open. Skip indentation
+    // handling for those lines so they do not open a new block.
+    if (this.isLeadingContinuation() || this.hasTrailingContinuation()) {
       this.atLineStart = false;
       return;
     }
@@ -513,7 +516,7 @@ export class Lexer {
     }
   }
 
-  private hasTrailingLogicalOperator(): boolean {
+  private hasTrailingContinuation(): boolean {
     for (let index = this.tokens.length - 1; index >= 0; index -= 1) {
       const type = this.tokens[index].type;
       if (
@@ -523,12 +526,12 @@ export class Lexer {
       ) {
         return false;
       }
-      return type === TokenType.AND || type === TokenType.OR;
+      return TRAILING_CONTINUATION_TOKENS.has(type);
     }
     return false;
   }
 
-  private isLeadingLogicalContinuation(): boolean {
+  private isLeadingContinuation(): boolean {
     let offset = this.offset;
     while (
       offset < this.source.length &&
@@ -543,6 +546,20 @@ export class Lexer {
       ) {
         return true;
       }
+    }
+    if (
+      this.source.startsWith("|>", offset) ||
+      this.source.startsWith("|>>", offset)
+    ) {
+      return true;
+    }
+    if (this.source[offset] === ".") {
+      if (this.source.startsWith("...", offset)) return false;
+      const next = this.source.codePointAt(offset + 1);
+      return (
+        next !== undefined &&
+        IDENTIFIER_START_RE.test(String.fromCodePoint(next))
+      );
     }
     return false;
   }

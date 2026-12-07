@@ -160,6 +160,7 @@ export class Parser {
   public hasDefaultExport = false;
   public allowDefaultedRecordFields = false;
   public recordTypeDepth = 0;
+  private newlineContinuationDepth = 0;
   private options: ParserOptions;
 
   constructor(
@@ -491,6 +492,36 @@ export class Parser {
     this.skipNewlines();
   }
 
+  /** Consume layout after a binary operator or pipeline stage. */
+  public skipContinuationLayout(): void {
+    this.skipLayoutTokens();
+  }
+
+  /** Match an operator after a newline inside a parenthesized expression. */
+  public matchContinuation(...types: TokenType[]): boolean {
+    if (this.newlineContinuationDepth > 0 && this.check(TokenType.NEWLINE)) {
+      let offset = 1;
+      while (
+        this.peekAhead(offset).type === TokenType.NEWLINE ||
+        this.peekAhead(offset).type === TokenType.INDENT ||
+        this.peekAhead(offset).type === TokenType.DEDENT
+      )
+        offset++;
+      if (!types.includes(this.peekAhead(offset).type)) return false;
+      this.skipLayoutTokens();
+    }
+    return this.match(...types);
+  }
+
+  private withNewlineContinuation<T>(fn: () => T): T {
+    this.newlineContinuationDepth += 1;
+    try {
+      return fn();
+    } finally {
+      this.newlineContinuationDepth -= 1;
+    }
+  }
+
   private parseOptionalReturnTypeWithArrow(): {
     returnType: TypeNode | undefined;
     arrowConsumed: boolean;
@@ -576,7 +607,8 @@ export class Parser {
           args,
           span: { start: expr.span.start, end },
         };
-      } else if (this.match(TokenType.DOT)) {
+      } else if (this.matchContinuation(TokenType.DOT)) {
+        this.skipContinuationLayout();
         const prop = this.parsePropertyIdentifier();
         expr = {
           kind: "MemberExpression",
@@ -712,128 +744,138 @@ export class Parser {
     // 5. Parenthesized expression or arrow function
     if (this.match(TokenType.LPAREN)) {
       const start = this.previous().span.start;
-      if (this.match(TokenType.RPAREN)) {
-        const { returnType, arrowConsumed } =
-          this.parseOptionalReturnTypeWithArrow();
-        if (arrowConsumed || this.match(TokenType.ARROW)) {
+      return this.withNewlineContinuation(() => {
+        this.skipContinuationLayout();
+        if (this.match(TokenType.RPAREN)) {
+          const { returnType, arrowConsumed } =
+            this.parseOptionalReturnTypeWithArrow();
+          if (arrowConsumed || this.match(TokenType.ARROW)) {
+            const body = this.parseFunctionBody(true);
+            return {
+              kind: "FunctionExpression",
+              params: [],
+              returnType,
+              body,
+              span: { start, end: body.span.end },
+            };
+          }
+          throw new ParseError(
+            "Empty parentheses '()' must be followed by '=>'",
+            this.previous().span,
+          );
+        }
+
+        // Check if this looks like function params (param: Type, ...) => or (...rest) =>
+        let firstIsRest = false;
+        let firstDotSpan: Span | undefined;
+        if (this.match(TokenType.DOTDOTDOT)) {
+          firstIsRest = true;
+          firstDotSpan = this.previous().span;
+        }
+
+        const firstExpr = firstIsRest
+          ? this.parseIdentifier()
+          : this.parseExpression();
+        this.skipContinuationLayout();
+
+        if (
+          firstIsRest ||
+          this.check(TokenType.COLON) ||
+          this.check(TokenType.COMMA) ||
+          this.check(TokenType.QUESTION) ||
+          this.check(TokenType.EQ)
+        ) {
+          const firstTarget = this.expressionToBindingTarget(firstExpr);
+          if (!firstTarget)
+            throw new ParseError(
+              "Expected a parameter name or pattern",
+              firstExpr.span,
+            );
+          const firstParam = this.parseValueParameter(
+            firstTarget,
+            true,
+            firstIsRest,
+          );
+          if (firstDotSpan) {
+            firstParam.span = {
+              start: firstDotSpan.start,
+              end: firstParam.span.end,
+            };
+          }
+          const params: Parameter[] = [firstParam];
+          while (this.matchContinuation(TokenType.COMMA)) {
+            if (this.check(TokenType.RPAREN)) break;
+            this.skipContinuationLayout();
+            let isRest = false;
+            let dotSpan: Span | undefined;
+            if (this.match(TokenType.DOTDOTDOT)) {
+              isRest = true;
+              dotSpan = this.previous().span;
+            }
+            let pTarget: BindingTarget;
+            if (
+              this.check(TokenType.LBRACE) ||
+              this.check(TokenType.LBRACKET)
+            ) {
+              pTarget = this.parseBindingPattern();
+            } else {
+              pTarget = this.parseIdentifier();
+            }
+            const p = this.parseValueParameter(pTarget, true, isRest);
+            if (dotSpan) {
+              p.span = { start: dotSpan.start, end: p.span.end };
+            }
+            params.push(p);
+          }
+
+          this.skipContinuationLayout();
+          this.consume(TokenType.RPAREN, "Expected ')' after parameters");
+          this.validateValueParameters(params);
+          const { returnType, arrowConsumed } =
+            this.parseOptionalReturnTypeWithArrow();
+          if (!arrowConsumed && !this.match(TokenType.ARROW)) {
+            throw new ParseError(
+              "Expected '=>' after parameters",
+              this.peek().span,
+            );
+          }
           const body = this.parseFunctionBody(true);
           return {
             kind: "FunctionExpression",
-            params: [],
+            params,
             returnType,
             body,
             span: { start, end: body.span.end },
           };
         }
-        throw new ParseError(
-          "Empty parentheses '()' must be followed by '=>'",
-          this.previous().span,
-        );
-      }
 
-      // Check if this looks like function params (param: Type, ...) => or (...rest) =>
-      let firstIsRest = false;
-      let firstDotSpan: Span | undefined;
-      if (this.match(TokenType.DOTDOTDOT)) {
-        firstIsRest = true;
-        firstDotSpan = this.previous().span;
-      }
+        this.skipContinuationLayout();
+        this.consume(TokenType.RPAREN, "Expected ')' after expression");
 
-      const firstExpr = firstIsRest
-        ? this.parseIdentifier()
-        : this.parseExpression();
+        const { returnType: singleReturnType, arrowConsumed } =
+          this.parseOptionalReturnTypeWithArrow();
 
-      if (
-        firstIsRest ||
-        this.check(TokenType.COLON) ||
-        this.check(TokenType.COMMA) ||
-        this.check(TokenType.QUESTION) ||
-        this.check(TokenType.EQ)
-      ) {
-        const firstTarget = this.expressionToBindingTarget(firstExpr);
-        if (!firstTarget)
-          throw new ParseError(
-            "Expected a parameter name or pattern",
-            firstExpr.span,
-          );
-        const firstParam = this.parseValueParameter(
-          firstTarget,
-          true,
-          firstIsRest,
-        );
-        if (firstDotSpan) {
-          firstParam.span = {
-            start: firstDotSpan.start,
-            end: firstParam.span.end,
+        if (arrowConsumed || this.match(TokenType.ARROW)) {
+          const body = this.parseFunctionBody(true);
+          const paramTarget = this.expressionToBindingTarget(firstExpr);
+          if (!paramTarget)
+            throw new ParseError(
+              "Expected parameter name or pattern",
+              firstExpr.span,
+            );
+          return {
+            kind: "FunctionExpression",
+            params: [
+              { kind: "Parameter", name: paramTarget, span: firstExpr.span },
+            ],
+            returnType: singleReturnType,
+            body,
+            span: { start, end: body.span.end },
           };
         }
-        const params: Parameter[] = [firstParam];
-        while (this.match(TokenType.COMMA)) {
-          if (this.check(TokenType.RPAREN)) break;
-          let isRest = false;
-          let dotSpan: Span | undefined;
-          if (this.match(TokenType.DOTDOTDOT)) {
-            isRest = true;
-            dotSpan = this.previous().span;
-          }
-          let pTarget: BindingTarget;
-          if (this.check(TokenType.LBRACE) || this.check(TokenType.LBRACKET)) {
-            pTarget = this.parseBindingPattern();
-          } else {
-            pTarget = this.parseIdentifier();
-          }
-          const p = this.parseValueParameter(pTarget, true, isRest);
-          if (dotSpan) {
-            p.span = { start: dotSpan.start, end: p.span.end };
-          }
-          params.push(p);
-        }
 
-        this.consume(TokenType.RPAREN, "Expected ')' after parameters");
-        this.validateValueParameters(params);
-        const { returnType, arrowConsumed } =
-          this.parseOptionalReturnTypeWithArrow();
-        if (!arrowConsumed && !this.match(TokenType.ARROW)) {
-          throw new ParseError(
-            "Expected '=>' after parameters",
-            this.peek().span,
-          );
-        }
-        const body = this.parseFunctionBody(true);
-        return {
-          kind: "FunctionExpression",
-          params,
-          returnType,
-          body,
-          span: { start, end: body.span.end },
-        };
-      }
-
-      this.consume(TokenType.RPAREN, "Expected ')' after expression");
-
-      const { returnType: singleReturnType, arrowConsumed } =
-        this.parseOptionalReturnTypeWithArrow();
-
-      if (arrowConsumed || this.match(TokenType.ARROW)) {
-        const body = this.parseFunctionBody(true);
-        const paramTarget = this.expressionToBindingTarget(firstExpr);
-        if (!paramTarget)
-          throw new ParseError(
-            "Expected parameter name or pattern",
-            firstExpr.span,
-          );
-        return {
-          kind: "FunctionExpression",
-          params: [
-            { kind: "Parameter", name: paramTarget, span: firstExpr.span },
-          ],
-          returnType: singleReturnType,
-          body,
-          span: { start, end: body.span.end },
-        };
-      }
-
-      return firstExpr;
+        return firstExpr;
+      });
     }
 
     // 6. Zero-argument function: => body
@@ -1047,25 +1089,35 @@ export class Parser {
     const elements: Expression[] = [];
 
     this.skipNewlines();
-    if (!this.check(TokenType.RBRACKET)) {
-      do {
+    while (!this.isAtEnd() && !this.check(TokenType.RBRACKET)) {
+      if (elements.length > 0) {
+        const before = this.current;
         this.skipNewlines();
+        const separatedByNewline = this.current > before;
         if (this.check(TokenType.RBRACKET)) break;
-        if (this.match(TokenType.DOTDOTDOT)) {
-          const dotSpan = this.previous().span;
-          const element = this.parseExpression();
-          elements.push({
-            kind: "SpreadElement",
-            argument: element,
-            span: { start: dotSpan.start, end: element.span.end },
-          });
-        } else {
-          elements.push(this.parseExpression());
+        if (this.match(TokenType.COMMA)) {
+          this.skipNewlines();
+          if (this.check(TokenType.RBRACKET)) break;
+        } else if (!separatedByNewline) {
+          throw new ParseError(
+            "Expected ',' or a newline between array elements",
+            this.peek().span,
+          );
         }
-      } while (this.match(TokenType.COMMA) && !this.check(TokenType.RBRACKET));
+      }
+      if (this.match(TokenType.DOTDOTDOT)) {
+        const dotSpan = this.previous().span;
+        const element = this.parseExpression();
+        elements.push({
+          kind: "SpreadElement",
+          argument: element,
+          span: { start: dotSpan.start, end: element.span.end },
+        });
+      } else {
+        elements.push(this.parseExpression());
+      }
     }
 
-    this.skipNewlines();
     const end = this.consume(TokenType.RBRACKET, "Expected ']'").span.end;
 
     return {
