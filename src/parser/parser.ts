@@ -1,7 +1,6 @@
 import { OperatorParser } from "./operator-expressions.js";
 import { parsePipeline } from "./pipeline-expressions.js";
 import {
-  type ArrayExpression,
   type ArrayPattern,
   type BindingDeclaration,
   type BindingTarget,
@@ -30,7 +29,6 @@ import {
   type Pattern,
   type Position,
   type Program,
-  type RecordEntry,
   type RecordExpression,
   type RecordPattern,
   type RecordPatternField,
@@ -38,8 +36,6 @@ import {
   type SchemaBody,
   type SchemaDeclaration,
   type ServiceDeclaration,
-  type ServiceLayerExpression,
-  type Span,
   type StringLiteral,
   type StringPart,
   type StructuralUnionSchema,
@@ -73,6 +69,11 @@ import {
   parseTsDerivedSchema as parseTsDerivedSchemaImpl,
 } from "./declarations.js";
 import { parseJsxElement } from "./jsx.js";
+import {
+  parsePostfix,
+  parsePrimary,
+  parseRecordLiteral,
+} from "./primary-expressions.js";
 import {
   collectPatternVariables as collectPatternVariablesImpl,
   isDestructuringBindingStart as isDestructuringBindingStartImpl,
@@ -320,7 +321,7 @@ export class Parser {
       : target;
   }
 
-  private expressionToBindingTarget(expr: Expression): BindingTarget | null {
+  public expressionToBindingTarget(expr: Expression): BindingTarget | null {
     if (expr.kind === "Identifier" || expr.kind === "UpperIdentifier") {
       return expr;
     }
@@ -389,7 +390,7 @@ export class Parser {
     return null;
   }
 
-  private parseValueParameter(
+  public parseValueParameter(
     name: BindingTarget,
     nameOnlySpan = false,
     isRest = false,
@@ -486,7 +487,7 @@ export class Parser {
     };
   }
 
-  private skipLayoutTokens(): void {
+  public skipLayoutTokens(): void {
     this.skipNewlines();
     while (this.match(TokenType.INDENT) || this.match(TokenType.DEDENT)) {}
     this.skipNewlines();
@@ -563,7 +564,7 @@ export class Parser {
     return this.match(...types);
   }
 
-  private withNewlineContinuation<T>(fn: () => T): T {
+  public withNewlineContinuation<T>(fn: () => T): T {
     this.newlineContinuationDepth += 1;
     try {
       return fn();
@@ -572,7 +573,7 @@ export class Parser {
     }
   }
 
-  private parseOptionalReturnTypeWithArrow(): {
+  public parseOptionalReturnTypeWithArrow(): {
     returnType: TypeNode | undefined;
     arrowConsumed: boolean;
   } {
@@ -595,589 +596,16 @@ export class Parser {
   }
 
   public parsePostfix(): Expression {
-    let expr = this.parsePrimary();
-
-    while (true) {
-      if (
-        this.check(TokenType.TEMPLATE_STRING) ||
-        this.check(TokenType.TEMPLATE_PART)
-      ) {
-        const template = this.parseTemplateLiteral();
-        expr = {
-          kind: "TaggedTemplateExpression",
-          tag: expr,
-          template,
-          span: { start: expr.span.start, end: template.span.end },
-        };
-      } else if (
-        this.check(TokenType.LT) &&
-        this.isTypeArgumentListBeforeTemplate()
-      ) {
-        const typeArgs = this.parseTypeArguments();
-        const template = this.parseTemplateLiteral();
-        expr = {
-          kind: "TaggedTemplateExpression",
-          tag: expr,
-          typeArguments: typeArgs,
-          template,
-          span: { start: expr.span.start, end: template.span.end },
-        };
-      } else if (this.match(TokenType.LPAREN)) {
-        this.skipLayoutTokens();
-        const args: Expression[] = [];
-        if (!this.check(TokenType.RPAREN)) {
-          do {
-            this.skipLayoutTokens();
-            if (this.check(TokenType.RPAREN)) break;
-            if (this.match(TokenType.DOTDOTDOT)) {
-              const dotSpan = this.previous().span;
-              const arg = this.parseExpression();
-              args.push({
-                kind: "SpreadElement",
-                argument: arg,
-                span: { start: dotSpan.start, end: arg.span.end },
-              });
-            } else {
-              args.push(this.parseExpression());
-            }
-            this.skipLayoutTokens();
-          } while (
-            this.match(TokenType.COMMA) &&
-            !this.check(TokenType.RPAREN)
-          );
-        }
-        this.skipLayoutTokens();
-        const end = this.consume(
-          TokenType.RPAREN,
-          "Expected ')' after call arguments",
-        ).span.end;
-        expr = {
-          kind: "CallExpression",
-          callee: expr,
-          args,
-          span: { start: expr.span.start, end },
-        };
-      } else if (this.matchContinuation(TokenType.DOT)) {
-        this.skipContinuationLayout();
-        const prop = this.parsePropertyIdentifier();
-        expr = {
-          kind: "MemberExpression",
-          object: expr,
-          property: prop,
-          span: { start: expr.span.start, end: prop.span.end },
-        };
-      } else if (
-        (expr.kind === "Identifier" ||
-          expr.kind === "UpperIdentifier" ||
-          expr.kind === "MemberExpression") &&
-        this.check(TokenType.LBRACE) &&
-        this.peek().span.start.line === expr.span.end.line
-      ) {
-        expr = this.parseServiceLayer(expr);
-      } else if (
-        this.check(TokenType.LBRACKET) &&
-        this.peek().span.start.line === expr.span.end.line
-      ) {
-        this.advance();
-        const index = this.parseExpression();
-        const end = this.consume(TokenType.RBRACKET, "Expected ']' after index")
-          .span.end;
-        expr = {
-          kind: "IndexExpression",
-          object: expr,
-          index,
-          span: { start: expr.span.start, end },
-        };
-      } else {
-        break;
-      }
-    }
-
-    return expr;
+    return parsePostfix(this);
   }
 
   public parsePrimary(): Expression {
-    if (this.parsingBraceEffect && this.isAtEnd()) {
-      throw new ParseError(
-        "Expected '}' to close effect block",
-        this.peek().span,
-      );
-    }
-    // 0. Generic function expression: <A>(value: A) => ...
-    if (this.check(TokenType.LT) && this.isGenericCallableStart()) {
-      return this.parseGenericFunctionExpression();
-    }
-
-    // 1. JSX Element: <tag ...> or <tag ... />
-    if (this.check(TokenType.JSX_TAG_OPEN)) {
-      return this.parseJsxElement();
-    }
-
-    // 1. Placeholder _
-    if (this.match(TokenType.UNDERSCORE)) {
-      return {
-        kind: "Placeholder",
-        span: this.previous().span,
-      };
-    }
-
-    // 2. Typed hole ???
-    if (this.match(TokenType.TYPED_HOLE)) {
-      const start = this.previous().span.start;
-      let label: string | undefined;
-      if (this.check(TokenType.STRING)) {
-        label = this.parseStringLiteral()
-          .parts.map((p) => (p.kind === "StringRawPart" ? p.value : ""))
-          .join("");
-      }
-      return {
-        kind: "TypedHole",
-        label,
-        span: { start, end: this.previous().span.end },
-      };
-    }
-
-    // 3. Literals
-    if (this.match(TokenType.NUMBER)) {
-      const tok = this.previous();
-      return {
-        kind: "NumberLiteral",
-        value: parseFloat(tok.value.replaceAll("_", "")),
-        raw: tok.value,
-        span: tok.span,
-      };
-    }
-    if (
-      this.check(TokenType.STRING) ||
-      this.check(TokenType.STRING_PART) ||
-      this.check(TokenType.INTERPOLATION_START)
-    ) {
-      return this.parseStringLiteral();
-    }
-    if (
-      this.check(TokenType.TEMPLATE_STRING) ||
-      this.check(TokenType.TEMPLATE_PART)
-    ) {
-      return this.parseTemplateLiteral();
-    }
-    if (this.match(TokenType.TRUE)) {
-      return {
-        kind: "BooleanLiteral",
-        value: true,
-        span: this.previous().span,
-      };
-    }
-    if (this.match(TokenType.FALSE)) {
-      return {
-        kind: "BooleanLiteral",
-        value: false,
-        span: this.previous().span,
-      };
-    }
-
-    // 4. Identifiers & Constructors
-    if (this.match(TokenType.UPPER_IDENTIFIER)) {
-      return {
-        kind: "UpperIdentifier",
-        name: this.previous().value,
-        span: this.previous().span,
-      };
-    }
-    if (this.match(TokenType.IDENTIFIER)) {
-      return {
-        kind: "Identifier",
-        name: this.previous().value,
-        span: this.previous().span,
-      };
-    }
-
-    // 5. Parenthesized expression or arrow function
-    if (this.match(TokenType.LPAREN))
-      return this.parseParenthesizedExpression();
-
-    // 6. Zero-argument function: => body
-    if (this.match(TokenType.ARROW)) {
-      const start = this.previous().span.start;
-      const body = this.parseFunctionBody(true);
-      return {
-        kind: "FunctionExpression",
-        params: [],
-        body,
-        span: { start, end: body.span.end },
-      };
-    }
-
-    // 7. Record Literal: { ... }
-    if (this.check(TokenType.LBRACE)) {
-      return this.parseRecordLiteral();
-    }
-
-    // 8. Array Literal: [ ... ]
-    if (this.check(TokenType.LBRACKET)) {
-      return this.parseArrayLiteral();
-    }
-
-    // 9. Match / Catch Expression: match ... / catch ...
-    if (this.match(TokenType.MATCH)) {
-      return this.parseMatchExpression();
-    }
-    if (this.match(TokenType.CATCH)) {
-      return this.parseMatchExpression(false, true);
-    }
-
-    // 10. Effect Block: effect ...
-    if (this.match(TokenType.EFFECT)) {
-      return this.parseEffectBlock();
-    }
-
-    // 10b. Par Block: par ...
-    if (this.match(TokenType.PAR)) {
-      return this.parseParBlock();
-    }
-
-    // 11. JS Expression or bare 'js' pipeline stage
-    if (this.match(TokenType.JS)) {
-      const start = this.previous().span.start;
-      if (
-        this.isAtEnd() ||
-        this.check(TokenType.NEWLINE) ||
-        this.check(TokenType.EOF) ||
-        this.check(TokenType.DEDENT) ||
-        this.check(TokenType.RPAREN)
-      ) {
-        return {
-          kind: "Identifier",
-          name: "js",
-          span: this.previous().span,
-        };
-      }
-      if (this.match(TokenType.DOT)) {
-        throw new ParseError(
-          "FunkScript has no 'js.try'; use 'js <expr>' (or '<- js <expr>') directly.",
-          this.previous().span,
-        );
-      }
-      const inner = this.parseExpression();
-      return {
-        kind: "JsExpression",
-        expression: inner,
-        span: { start, end: inner.span.end },
-      };
-    }
-
-    // 12. TS escape hatch: ts { raw TypeScript expression }
-    if (this.match(TokenType.TS)) {
-      const start = this.previous().span.start;
-      const code = this.consumeTsCode();
-      return {
-        kind: "TsEscapeExpression",
-        code: code.value,
-        span: { start, end: code.span.end },
-      };
-    }
-
-    throw new ParseError(
-      `Unexpected token '${this.peek().value}' (${this.peek().type})`,
-      this.peek().span,
-    );
+    return parsePrimary(this);
   }
 
-  private parseParenthesizedExpression(): Expression {
-    const start = this.previous().span.start;
-    return this.withNewlineContinuation(() => {
-      this.skipContinuationLayout();
-      if (this.match(TokenType.RPAREN)) {
-        const { returnType, arrowConsumed } =
-          this.parseOptionalReturnTypeWithArrow();
-        if (arrowConsumed || this.match(TokenType.ARROW)) {
-          const body = this.parseFunctionBody(true);
-          return {
-            kind: "FunctionExpression",
-            params: [],
-            returnType,
-            body,
-            span: { start, end: body.span.end },
-          };
-        }
-        throw new ParseError(
-          "Empty parentheses '()' must be followed by '=>'",
-          this.previous().span,
-        );
-      }
-
-      // Check if this looks like function params (param: Type, ...) => or (...rest) =>
-      let firstIsRest = false;
-      let firstDotSpan: Span | undefined;
-      if (this.match(TokenType.DOTDOTDOT)) {
-        firstIsRest = true;
-        firstDotSpan = this.previous().span;
-      }
-
-      const firstExpr = firstIsRest
-        ? this.parseIdentifier()
-        : this.parseExpression();
-      this.skipContinuationLayout();
-
-      if (
-        firstIsRest ||
-        this.check(TokenType.COLON) ||
-        this.check(TokenType.COMMA) ||
-        this.check(TokenType.QUESTION) ||
-        this.check(TokenType.EQ)
-      ) {
-        const firstTarget = this.expressionToBindingTarget(firstExpr);
-        if (!firstTarget)
-          throw new ParseError(
-            "Expected a parameter name or pattern",
-            firstExpr.span,
-          );
-        const firstParam = this.parseValueParameter(
-          firstTarget,
-          true,
-          firstIsRest,
-        );
-        if (firstDotSpan) {
-          firstParam.span = {
-            start: firstDotSpan.start,
-            end: firstParam.span.end,
-          };
-        }
-        const params: Parameter[] = [firstParam];
-        while (this.matchContinuation(TokenType.COMMA)) {
-          if (this.check(TokenType.RPAREN)) break;
-          this.skipContinuationLayout();
-          let isRest = false;
-          let dotSpan: Span | undefined;
-          if (this.match(TokenType.DOTDOTDOT)) {
-            isRest = true;
-            dotSpan = this.previous().span;
-          }
-          let pTarget: BindingTarget;
-          if (this.check(TokenType.LBRACE) || this.check(TokenType.LBRACKET)) {
-            pTarget = this.parseBindingPattern();
-          } else {
-            pTarget = this.parseIdentifier();
-          }
-          const p = this.parseValueParameter(pTarget, true, isRest);
-          if (dotSpan) {
-            p.span = { start: dotSpan.start, end: p.span.end };
-          }
-          params.push(p);
-        }
-
-        this.skipContinuationLayout();
-        this.consume(TokenType.RPAREN, "Expected ')' after parameters");
-        this.validateValueParameters(params);
-        const { returnType, arrowConsumed } =
-          this.parseOptionalReturnTypeWithArrow();
-        if (!arrowConsumed && !this.match(TokenType.ARROW)) {
-          throw new ParseError(
-            "Expected '=>' after parameters",
-            this.peek().span,
-          );
-        }
-        const body = this.parseFunctionBody(true);
-        return {
-          kind: "FunctionExpression",
-          params,
-          returnType,
-          body,
-          span: { start, end: body.span.end },
-        };
-      }
-
-      this.skipContinuationLayout();
-      this.consume(TokenType.RPAREN, "Expected ')' after expression");
-
-      const { returnType: singleReturnType, arrowConsumed } =
-        this.parseOptionalReturnTypeWithArrow();
-
-      if (arrowConsumed || this.match(TokenType.ARROW)) {
-        const body = this.parseFunctionBody(true);
-        const paramTarget = this.expressionToBindingTarget(firstExpr);
-        if (!paramTarget)
-          throw new ParseError(
-            "Expected parameter name or pattern",
-            firstExpr.span,
-          );
-        return {
-          kind: "FunctionExpression",
-          params: [
-            { kind: "Parameter", name: paramTarget, span: firstExpr.span },
-          ],
-          returnType: singleReturnType,
-          body,
-          span: { start, end: body.span.end },
-        };
-      }
-
-      return firstExpr;
-    });
+  public parseRecordLiteral(): RecordExpression {
+    return parseRecordLiteral(this);
   }
-
-  private parseServiceLayer(
-    service: ServiceLayerExpression["service"],
-  ): ServiceLayerExpression {
-    const brace = this.current;
-    this.advance();
-    this.skipNewlines();
-    const indented = this.match(TokenType.INDENT);
-    if (
-      this.check(TokenType.EFFECT) &&
-      (this.peekAhead(1).type === TokenType.LBRACE ||
-        this.peekAhead(1).type === TokenType.LPAREN)
-    ) {
-      this.advance();
-      const implementation = this.parseEffectBlock();
-      // Layer.effect owns the scope in which this implementation is built.
-      implementation.unscoped = true;
-      this.skipNewlines();
-      if (indented)
-        this.consume(
-          TokenType.DEDENT,
-          "Expected unindent after service layer effect",
-        );
-      this.skipNewlines();
-      const end = this.consume(
-        TokenType.RBRACE,
-        "Expected '}' after service layer effect",
-      ).span.end;
-      return {
-        kind: "ServiceLayerExpression",
-        service,
-        implementation,
-        span: { start: service.span.start, end },
-      };
-    }
-    this.current = brace;
-    const implementation = this.parseRecordLiteral();
-    return {
-      kind: "ServiceLayerExpression",
-      service,
-      implementation,
-      span: { start: service.span.start, end: implementation.span.end },
-    };
-  }
-
-  private parseRecordLiteral(): RecordExpression {
-    const start = this.consume(TokenType.LBRACE, "Expected '{'").span.start;
-    const entries: RecordEntry[] = [];
-
-    this.skipNewlines();
-    const hasIndent = this.match(TokenType.INDENT);
-
-    while (
-      !this.check(TokenType.RBRACE) &&
-      !this.check(TokenType.DEDENT) &&
-      !this.isAtEnd()
-    ) {
-      this.skipNewlines();
-      if (this.check(TokenType.RBRACE) || this.check(TokenType.DEDENT)) break;
-
-      if (this.match(TokenType.DOTDOTDOT)) {
-        const start = this.previous().span.start;
-        const arg = this.parseExpression();
-        entries.push({
-          kind: "SpreadEntry",
-          argument: arg,
-          span: { start, end: arg.span.end },
-        });
-      } else {
-        const firstId: Identifier = this.parseRecordKeyIdentifier();
-        if (this.match(TokenType.DOT)) {
-          // Dot-path entry: address.city: "Paris"
-          const path: (Identifier | UpperIdentifier)[] = [firstId];
-          do {
-            path.push(this.parsePropertyIdentifier());
-          } while (this.match(TokenType.DOT));
-
-          this.consume(TokenType.COLON, "Expected ':' after dot-path");
-          const val = this.parseExpression();
-          entries.push({
-            kind: "DotPathEntry",
-            path,
-            value: val,
-            span: { start: firstId.span.start, end: val.span.end },
-          });
-        } else if (this.match(TokenType.COLON)) {
-          const val = this.parseExpression();
-          entries.push({
-            kind: "FieldEntry",
-            key: firstId,
-            value: val,
-            span: { start: firstId.span.start, end: val.span.end },
-          });
-        } else {
-          // Shorthand { x }
-          entries.push({
-            kind: "ShorthandEntry",
-            key: firstId,
-            span: firstId.span,
-          });
-        }
-      }
-
-      this.match(TokenType.COMMA);
-      this.skipNewlines();
-    }
-
-    if (hasIndent) {
-      this.consume(TokenType.DEDENT, "Expected unindent in record literal");
-    }
-    this.skipNewlines();
-    const end = this.consume(TokenType.RBRACE, "Expected '}'").span.end;
-
-    return {
-      kind: "RecordExpression",
-      entries,
-      span: { start, end },
-    };
-  }
-
-  private parseArrayLiteral(): ArrayExpression {
-    const start = this.consume(TokenType.LBRACKET, "Expected '['").span.start;
-    const elements: Expression[] = [];
-
-    this.skipNewlines();
-    while (!this.isAtEnd() && !this.check(TokenType.RBRACKET)) {
-      if (elements.length > 0) {
-        const before = this.current;
-        this.skipNewlines();
-        const separatedByNewline = this.current > before;
-        if (this.check(TokenType.RBRACKET)) break;
-        if (this.match(TokenType.COMMA)) {
-          this.skipNewlines();
-          if (this.check(TokenType.RBRACKET)) break;
-        } else if (!separatedByNewline) {
-          throw new ParseError(
-            "Expected ',' or a newline between array elements",
-            this.peek().span,
-          );
-        }
-      }
-      if (this.match(TokenType.DOTDOTDOT)) {
-        const dotSpan = this.previous().span;
-        const element = this.parseExpression();
-        elements.push({
-          kind: "SpreadElement",
-          argument: element,
-          span: { start: dotSpan.start, end: element.span.end },
-        });
-      } else {
-        elements.push(this.parseExpression());
-      }
-    }
-
-    const end = this.consume(TokenType.RBRACKET, "Expected ']'").span.end;
-
-    return {
-      kind: "ArrayExpression",
-      elements,
-      span: { start, end },
-    };
-  }
-
-  // --- Match & Patterns ---
 
   private tryParseTupleScrutinee(): Expression | undefined {
     if (!this.check(TokenType.LPAREN)) return undefined;
@@ -1213,7 +641,7 @@ export class Parser {
     };
   }
 
-  private parseMatchExpression(
+  public parseMatchExpression(
     isPipeline = false,
     isCatch = false,
   ): MatchExpression {
@@ -1532,7 +960,7 @@ export class Parser {
     };
   }
 
-  private parseTemplateLiteral(): TemplateLiteral {
+  public parseTemplateLiteral(): TemplateLiteral {
     const start = this.peek().span.start;
     const parts: StringPart[] = [];
 
@@ -1569,7 +997,7 @@ export class Parser {
     };
   }
 
-  private isTypeArgumentListBeforeTemplate(): boolean {
+  public isTypeArgumentListBeforeTemplate(): boolean {
     if (!this.check(TokenType.LT)) return false;
     let angleDepth = 1;
     for (let i = 1; i < 512; i++) {
@@ -1592,7 +1020,7 @@ export class Parser {
     return false;
   }
 
-  private parseTypeArguments(): TypeNode[] {
+  public parseTypeArguments(): TypeNode[] {
     this.consume(TokenType.LT, "Expected '<'");
     const args: TypeNode[] = [];
     do {
