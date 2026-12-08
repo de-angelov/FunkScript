@@ -14,10 +14,6 @@ import {
   type FunctionExpression,
   type Identifier,
   type ImportDeclaration,
-  type JSXAttribute,
-  type JSXChild,
-  type JSXElement,
-  type JSXSelfClosingElement,
   type Literal,
   type MatchArm,
   type MatchExpression,
@@ -45,9 +41,9 @@ import {
 import { renderExportFrom, renderImport } from "../emitter/imports.js";
 import { Lexer } from "../lexer/lexer.js";
 import { KEYWORDS, BANNED_KEYWORDS } from "../lexer/tokens.js";
-import { formatJsxTagName } from "../parser/jsx.js";
 import { Parser } from "../parser/parser.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
+import { JsxFormatter } from "./jsx.js";
 import { ASSOCIATIVITY, PRECEDENCE } from "./operator-precedence.js";
 import {
   CommentAttachments,
@@ -84,6 +80,7 @@ export class Formatter {
   private leadingComments = new Map<ASTNode, Comment[]>();
   private trailingComments = new Map<number, Comment>();
   private eofComments: Comment[] = [];
+  private readonly jsxFormatter: JsxFormatter;
 
   constructor(
     private source: string,
@@ -96,9 +93,22 @@ export class Formatter {
     this.leadingComments = comments.leadingComments;
     this.trailingComments = comments.trailingComments;
     this.eofComments = comments.eofComments;
+    this.jsxFormatter = new JsxFormatter(this);
   }
 
-  private spaces(count: number): string {
+  public getIndentSize(): number {
+    return this.indentSize;
+  }
+
+  public getInlinePipelineDepth(): number {
+    return this.inlinePipelineDepth;
+  }
+
+  public setInlinePipelineDepth(value: number): void {
+    this.inlinePipelineDepth = value;
+  }
+
+  public spaces(count: number): string {
     return " ".repeat(Math.max(0, count));
   }
 
@@ -1110,7 +1120,7 @@ export class Formatter {
     return `${callee}(${args})`;
   }
 
-  private formatExpression(expr: Expression, indent = 0): string {
+  public formatExpression(expr: Expression, indent = 0): string {
     switch (expr.kind) {
       case "PipelineExpression":
         return this.formatPipelineExpression(expr, indent);
@@ -1175,9 +1185,9 @@ export class Formatter {
       case "UpperIdentifier":
         return expr.name;
       case "JSXElement":
-        return this.formatJsxElement(expr, indent);
+        return this.jsxFormatter.formatJsxElement(expr, indent);
       case "JSXSelfClosingElement":
-        return this.formatJsxSelfClosingElement(expr, indent);
+        return this.jsxFormatter.formatJsxSelfClosingElement(expr, indent);
       case "JsExpression":
         return `js ${this.formatExpression(expr.expression, indent)}`;
       case "TsEscapeExpression":
@@ -1187,202 +1197,6 @@ export class Formatter {
     }
   }
 
-  private formatJsxAttribute(attr: JSXAttribute, indent: number): string {
-    if (attr.kind === "JSXSpreadAttribute") {
-      return `{...${this.formatExpression(attr.argument, indent)}}`;
-    }
-
-    const name = attr.name.name;
-    if (attr.value === undefined) {
-      return name;
-    }
-    if (attr.value.kind === "StringLiteral") {
-      return `${name}=${this.formatStringLiteral(attr.value)}`;
-    }
-    if (attr.value.kind === "JSXExpressionContainer") {
-      return `${name}=${this.formatJsxExpressionContainer(
-        attr.value.expression,
-        attr.value.span,
-        indent,
-      )}`;
-    }
-    return `${name}=${this.formatJsxExpressionContainer(
-      attr.value,
-      attr.value.span,
-      indent,
-    )}`;
-  }
-
-  private formatJsxExpressionContainer(
-    expression: Expression,
-    span: { start: { line: number }; end: { line: number } },
-    indent: number,
-  ): string {
-    const isSingleLine = span.start.line === span.end.line;
-    if (isSingleLine) this.inlinePipelineDepth++;
-    try {
-      return `{${this.formatExpression(expression, indent)}}`;
-    } finally {
-      if (isSingleLine) this.inlinePipelineDepth--;
-    }
-  }
-
-  private formatJsxOpeningTag(
-    tagName: string,
-    attributes: JSXAttribute[],
-    startLine: number,
-    endLine: number,
-    indent: number,
-    selfClosing: boolean,
-  ): string {
-    if (tagName === "") {
-      return selfClosing ? "< />" : "<>";
-    }
-
-    const closeToken = selfClosing ? "/>" : ">";
-    if (attributes.length === 0) {
-      return selfClosing ? `<${tagName} />` : `<${tagName}>`;
-    }
-
-    const attrIndentCount = indent + this.indentSize;
-    const formattedAttrs = attributes.map((attr) =>
-      this.formatJsxAttribute(attr, attrIndentCount),
-    );
-    const isMultiline =
-      endLine > startLine || formattedAttrs.some((a) => a.includes("\n"));
-
-    if (!isMultiline) {
-      return selfClosing
-        ? `<${tagName} ${formattedAttrs.join(" ")} />`
-        : `<${tagName} ${formattedAttrs.join(" ")}>`;
-    }
-
-    const attrIndent = this.spaces(attrIndentCount);
-    const closeIndent = this.spaces(indent);
-    const attrLines = formattedAttrs.map((a) => `${attrIndent}${a}`).join("\n");
-    return `<${tagName}\n${attrLines}\n${closeIndent}${closeToken}`;
-  }
-
-  private formatJsxSelfClosingElement(
-    el: JSXSelfClosingElement,
-    indent = 0,
-  ): string {
-    const tagName = formatJsxTagName(el.name);
-    return this.formatJsxOpeningTag(
-      tagName,
-      el.attributes,
-      el.span.start.line,
-      el.span.end.line,
-      indent,
-      true,
-    );
-  }
-
-  private formatJsxChild(child: JSXChild, indent: number): string {
-    switch (child.kind) {
-      case "JSXText":
-        return child.value;
-      case "JSXExpressionContainer":
-        return this.formatJsxExpressionContainer(
-          child.expression,
-          child.span,
-          indent,
-        );
-      case "JSXElement":
-        return this.formatJsxElement(child, indent);
-      case "JSXSelfClosingElement":
-        return this.formatJsxSelfClosingElement(child, indent);
-    }
-  }
-
-  private getJsxChildLineGap(prev: JSXChild, curr: JSXChild): number {
-    if (prev.kind === "JSXText") {
-      const prevRaw = prev.raw ?? prev.value;
-      const trailingMatch = prevRaw.match(/((?:\r?\n\s*)+)$/);
-      if (!trailingMatch) return 0;
-      const newlineCount = (trailingMatch[1].match(/\n/g) ?? []).length;
-      return Math.max(1, newlineCount);
-    }
-    if (curr.kind === "JSXText") {
-      const currRaw = curr.raw ?? curr.value;
-      const leadingMatch = currRaw.match(/^((?:\s*\r?\n)+)/);
-      if (!leadingMatch) return 0;
-      const newlineCount = (leadingMatch[1].match(/\n/g) ?? []).length;
-      return Math.max(1, newlineCount);
-    }
-    return Math.max(0, curr.span.start.line - prev.span.end.line);
-  }
-
-  private formatJsxElement(el: JSXElement, indent = 0): string {
-    const tagName = formatJsxTagName(el.openingElement.name);
-    const openTag = this.formatJsxOpeningTag(
-      tagName,
-      el.openingElement.attributes,
-      el.openingElement.span.start.line,
-      el.openingElement.span.end.line,
-      indent,
-      false,
-    );
-    const closeTag = tagName === "" ? "</>" : `</${tagName}>`;
-
-    if (el.children.length === 0) {
-      return `${openTag}${closeTag}`;
-    }
-
-    const childIndentCount = indent + this.indentSize;
-    const formattedChildren = el.children.map((child) => ({
-      node: child,
-      text: this.formatJsxChild(child, childIndentCount),
-    }));
-
-    const isMultiline =
-      el.span.end.line > el.span.start.line ||
-      openTag.includes("\n") ||
-      formattedChildren.some((c) => c.text.includes("\n"));
-
-    if (!isMultiline) {
-      return `${openTag}${formattedChildren.map((c) => c.text).join("")}${closeTag}`;
-    }
-
-    const childIndent = this.spaces(childIndentCount);
-    const closeIndent = this.spaces(indent);
-    const lines: string[] = [];
-    let currentLine = "";
-
-    const flushLine = () => {
-      if (currentLine.length > 0) {
-        lines.push(`${childIndent}${currentLine}`);
-        currentLine = "";
-      }
-    };
-
-    for (let i = 0; i < formattedChildren.length; i++) {
-      const curr = formattedChildren[i];
-      if (i === 0) {
-        currentLine = curr.text;
-        continue;
-      }
-
-      const prev = formattedChildren[i - 1];
-      const gap = this.getJsxChildLineGap(prev.node, curr.node);
-      const mustStayInline =
-        gap === 0 && !prev.text.includes("\n") && !curr.text.includes("\n");
-
-      if (mustStayInline) {
-        currentLine += curr.text;
-      } else {
-        flushLine();
-        if (gap > 1) {
-          lines.push("");
-        }
-        currentLine = curr.text;
-      }
-    }
-    flushLine();
-
-    return `${openTag}\n${lines.join("\n")}\n${closeIndent}${closeTag}`;
-  }
-
   private formatFunctionBody(body: FunctionBody, indent: number): string {
     if (body.kind === "BlockStatement") {
       return this.formatBlockStatement(body, indent);
@@ -1390,7 +1204,7 @@ export class Formatter {
     return `${this.spaces(indent)}${this.formatExpression(body, indent)}`;
   }
 
-  private formatStringLiteral(str: StringLiteral): string {
+  public formatStringLiteral(str: StringLiteral): string {
     let result = '"';
     for (const part of str.parts) {
       if (part.kind === "StringRawPart") {
