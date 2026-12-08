@@ -204,6 +204,7 @@ tests/            Compiler, CLI, formatter, LSP, and integration coverage
 
 ## Documentation
 
+- [Hosted documentation](https://funscript.denisangelov.xyz) — the Astro/Starlight site for guides and generated references.
 - [Feature coverage map](docs/feature-coverage.md) — every feature, its status (shipped, partial, planned), and its source.
 - [CLI reference](docs/reference/cli.md) — generated from the command catalogue.
 - [Package entry points](docs/reference/api.md) — generated from `package.json` exports.
