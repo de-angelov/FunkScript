@@ -1,0 +1,42 @@
+import type {
+  BindingTarget,
+  Expression,
+  Pattern,
+  RecordTypeNode,
+  SchemaDeclaration,
+  TaggedUnionSchema,
+  TypeNode,
+  TypeParameter,
+} from "../ast/types.js";
+
+export interface SchemaEmitterContext {
+  recordContracts: {
+    has(name: string): boolean;
+    get(name: string): RecordTypeNode | undefined;
+  };
+  declaredTypeNames: Set<string>;
+  bindings: { has(name: string): boolean };
+  userImportBindings: Set<string>;
+  runtimeSchemaNames: Set<string>;
+  identityRecordSchemas: Set<string>;
+  checkedTaggedSchemas: Map<string, TaggedUnionSchema>;
+  recursiveTaggedUnions: ReadonlySet<string>;
+  genericDataSchemas: Map<string, number>;
+  genericSchemaDeclarations: Map<string, SchemaDeclaration>;
+  readonly activeSchemaParameters?: ReadonlySet<string>;
+  readonly unsafeSchemaBinding: boolean;
+  needsCheckedRecordDecoder: boolean;
+  checkedCallbackKinds: Set<string>;
+  options: {
+    importedSchemas?: ReadonlyMap<string, string>;
+    importedIdentitySchemas?: ReadonlySet<string>;
+    importedDataSchemas?: ReadonlySet<string>;
+    importedGenericDataSchemas?: ReadonlyMap<string, number>;
+  };
+  withSchemaParameters<T>(names: ReadonlySet<string>, fn: () => T): T;
+  addEffectImport(name: string): void;
+  emitExpression(expr: Expression): string;
+  emitBindingTarget(target: BindingTarget | Pattern): string;
+  emitTypeNode(node: TypeNode): string;
+  emitTypeParameters(typeParams?: TypeParameter[]): string;
+}
