@@ -14,9 +14,9 @@ import type {
   Statement,
   TopLevelDeclaration,
   TypeNode,
+  TypeParameter,
   WhenStatement,
 } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
 import { emitAssemblyScript } from "./assemblyscript.js";
 import { renderExportFrom, renderImport } from "./imports.js";
 import type { RecordFieldInfo } from "./match.js";
@@ -26,6 +26,10 @@ export interface DeclarationEmitterContext {
   emitNamedEffectFunction(expr: FunctionExpression, name: string): string;
   emitStatement(stmt: Statement): string;
   emitTypeNode(typeNode: TypeNode): string;
+  emitTypeParameters(
+    typeParams?: TypeParameter[],
+    forArrowExpression?: boolean,
+  ): string;
   emitSchemaTypeField(typeNode: TypeNode): string;
   emitBindingTarget(target: BindingTarget | Pattern): string;
   emitSchemaDeclaration(decl: SchemaDeclaration, isExport: boolean): string;
@@ -78,20 +82,103 @@ export function collectBindingNames(target: BindingTarget | Pattern): string[] {
   return [];
 }
 
+/** Whether a type annotation refers to one of a declaration's type parameters. */
+function typeMentionsNames(
+  type: TypeNode,
+  names: ReadonlySet<string>,
+): boolean {
+  switch (type.kind) {
+    case "TypeReferenceNode":
+      return (
+        names.has(type.name.name) ||
+        (type.typeArgs?.some((arg) => typeMentionsNames(arg, names)) ?? false)
+      );
+    case "QualifiedTypeReferenceNode":
+      return (
+        type.parts.some((part) => names.has(part.name)) ||
+        (type.typeArgs?.some((arg) => typeMentionsNames(arg, names)) ?? false)
+      );
+    case "FunctionTypeNode":
+      return (
+        (type.typeParams?.some(
+          (param) =>
+            names.has(param.name.name) ||
+            Boolean(
+              param.constraint && typeMentionsNames(param.constraint, names),
+            ),
+        ) ??
+          false) ||
+        type.params.some(
+          (param) =>
+            param.typeAnnotation !== undefined &&
+            typeMentionsNames(param.typeAnnotation, names),
+        ) ||
+        typeMentionsNames(type.returnType, names)
+      );
+    case "EffectTypeNode":
+      return [type.success, type.error, type.requirements].some(
+        (inner) => inner !== undefined && typeMentionsNames(inner, names),
+      );
+    case "RecordTypeNode":
+      return type.fields.some((field) =>
+        typeMentionsNames(field.typeAnnotation, names),
+      );
+    case "ArrayTypeNode":
+      return typeMentionsNames(type.elementType, names);
+    case "UnionTypeNode":
+    case "IntersectionTypeNode":
+      return type.types.some((inner) => typeMentionsNames(inner, names));
+    case "ParenthesizedTypeNode":
+      return typeMentionsNames(type.typeNode, names);
+    case "IndexedAccessTypeNode":
+      return (
+        typeMentionsNames(type.objectType, names) ||
+        typeMentionsNames(type.indexType, names)
+      );
+    case "LiteralTypeNode":
+    case "TsEscapeTypeNode":
+    case "TypeQueryNode":
+      return false;
+  }
+}
+
 export function emitErrorDeclaration(
   ctx: DeclarationEmitterContext,
   decl: ErrorDeclaration,
   isExport: boolean,
 ): string {
-  if (decl.typeParams?.length) {
-    throw new FunScriptError(
-      "Generic error declarations are not supported yet; declare a non-generic error and type its fields concretely",
-      decl.span,
-    );
-  }
   ctx.addEffectImport("Schema");
   const name = decl.id.name;
   const exp = isExport ? "export " : "";
+
+  if (decl.typeParams?.length) {
+    const className = `${name}$Class`;
+    const paramNames = new Set(decl.typeParams.map((p) => p.name.name));
+    const typeArgs = decl.typeParams.map((p) => p.name.name).join(", ");
+    const declaredParams = ctx.emitTypeParameters(decl.typeParams);
+    const arrowParams = ctx.emitTypeParameters(decl.typeParams, true);
+    const constructorArgs = decl.fields
+      .map(
+        (f) => `readonly ${f.name.name}: ${ctx.emitTypeNode(f.typeAnnotation)}`,
+      )
+      .join("; ");
+    const classFields = decl.fields
+      .map((f) => {
+        const schema = typeMentionsNames(f.typeAnnotation, paramNames)
+          ? "Schema.Unknown"
+          : ctx.emitSchemaTypeField(f.typeAnnotation);
+        return `  ${f.name.name}: ${schema}`;
+      })
+      .join(",\n");
+    const interfaceFields = decl.fields
+      .map(
+        (f) =>
+          `  readonly ${f.name.name}: ${ctx.emitTypeNode(f.typeAnnotation)};`,
+      )
+      .join("\n");
+    return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", {\n${classFields}\n}) {}\n${exp}interface ${name}${declaredParams} {\n  readonly _tag: "${name}";\n${interfaceFields}\n}\n${exp}const ${name} = ${arrowParams} (args: { ${constructorArgs} }): ${name}<${typeArgs}> => new ${className}(args) as unknown as ${name}<${typeArgs}>;`;
+  }
+
   const fields = decl.fields
     .map(
       (f) => `  ${f.name.name}: ${ctx.emitSchemaTypeField(f.typeAnnotation)}`,
@@ -107,12 +194,6 @@ export function emitServiceDeclaration(
   decl: ServiceDeclaration,
   isExport: boolean,
 ): string {
-  if (decl.typeParams?.length) {
-    throw new FunScriptError(
-      "Generic service declarations are not supported yet; declare a non-generic service and type its methods concretely",
-      decl.span,
-    );
-  }
   ctx.addEffectImport("Context");
   ctx.addEffectImport("Effect");
   const name = decl.id.name;
@@ -121,6 +202,14 @@ export function emitServiceDeclaration(
   const members = decl.members
     .map((m) => `  readonly ${m.name.name}: ${ctx.emitTypeNode(m.signature)};`)
     .join("\n");
+
+  if (decl.typeParams?.length) {
+    const declaredParams = ctx.emitTypeParameters(decl.typeParams);
+    const shapeName = `${name}$Shape`;
+    const className = `${name}$Class`;
+    const anyArgs = `<${decl.typeParams.map(() => "any").join(", ")}>`;
+    return `${exp}interface ${shapeName}${declaredParams} {\n${members}\n}\n${exp}class ${className}${declaredParams} extends Context.Service<${className}${anyArgs}, ${shapeName}${anyArgs}>()(${tag}) {}\n${exp}const ${name} = ${className};\n${exp}type ${name}${declaredParams} = ${shapeName}${declaredParams};`;
+  }
 
   return `${exp}class ${name} extends Context.Service<${name}, {\n${members}\n}>()(${tag}) {}`;
 }

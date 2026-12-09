@@ -4,6 +4,7 @@ import { compileString } from "../src/compiler.js";
 import { format } from "../src/formatter/index.js";
 import { findHover } from "../src/lsp/hover.js";
 import { findFoldingRanges } from "../src/lsp/folding.js";
+import { typeCheckSource } from "../src/compiler/check.js";
 
 const compile = (source: string) =>
   Effect.runPromise(compileString(source, "unified.fun"));
@@ -78,12 +79,91 @@ describe("unified declaration shape", () => {
     expect(hoverAt(source, "Greeter")).toContain("export service Greeter\n");
   });
 
-  it("reports actionable diagnostics for generic error/service declarations", async () => {
-    await expect(compile(`error Box<T> = {\n  value: T\n}`)).rejects.toThrow(
-      /Generic error declarations are not supported yet/,
+  it("emits generic errors as a schema class plus a typed constructor", async () => {
+    const source = `export error Box<T> = {\n  value: T\n  label: String\n}`;
+    const result = await compile(source);
+    expect(result.typescript).toContain(
+      'class Box$Class extends Schema.TaggedError<Box$Class>()("Box"',
     );
-    await expect(
-      compile(`service Repo<T> = {\n  get: () => Effect<T>\n}`),
-    ).rejects.toThrow(/Generic service declarations are not supported yet/);
+    expect(result.typescript).toContain("value: Schema.Unknown");
+    expect(result.typescript).toContain("label: Schema.String");
+    expect(result.typescript).toContain("interface Box<T>");
+    expect(result.typescript).toContain("const Box = <T,>");
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "generic-error.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("emits generic services as a shape interface, tag class, and type alias", async () => {
+    const source = `export service Repo<T> = {\n  find: (id: String) => Effect<T>\n}`;
+    const result = await compile(source);
+    expect(result.typescript).toContain("interface Repo$Shape<T>");
+    expect(result.typescript).toContain(
+      'class Repo$Class<T> extends Context.Service<Repo$Class<any>, Repo$Shape<any>>()("app/Repo") {}',
+    );
+    expect(result.typescript).toContain("const Repo = Repo$Class;");
+    expect(result.typescript).toContain("type Repo<T> = Repo$Shape<T>;");
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "generic-service.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("typechecks generic service usage with typed bindings and layers", async () => {
+    const source = `import { Effect, Layer } from "effect"
+
+export service Repo<T> = {
+  find: (id: String) => Effect<T>
+  all: () => Effect<Array<T>>
+}
+
+export RepoLive = Repo {
+  find: (id) => Effect.succeed(Number(id))
+  all: () => Effect.succeed([1, 2])
+}
+
+use = (repo: Repo<Number>) =>
+  effect {
+    n <- repo.find("7")
+    xs <- repo.all()
+    => n + xs.length
+  }
+
+export main =
+  effect {
+    repo <- Repo
+    n <- use(repo)
+    => n
+  }
+  |> provide(RepoLive)
+`;
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "generic-usage.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("supports constrained and multi-parameter generics with custom tags", async () => {
+    const source = `export schema Item = {\n  id: Number\n}\n\nexport error Box<T extends Item> = {\n  value: T\n}\n\nexport service Repo<A, B> "custom/repo" = {\n  pair: () => Effect<{ a: A, b: B }>\n}`;
+    const result = await compile(source);
+    expect(result.typescript).toContain(
+      'class Repo$Class<A, B> extends Context.Service<Repo$Class<any, any>, Repo$Shape<any, any>>()("custom/repo") {}',
+    );
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "generic-multi.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("formats and hovers generic declarations", () => {
+    const source = format(
+      `error Box<T> = {\n  value: T\n}\nservice Repo<T> = {\n  get: () => Effect<T>\n}\n`,
+    );
+    expect(source).toContain("error Box<T> = {");
+    expect(source).toContain("service Repo<T> = {");
+    expect(format(source)).toBe(source);
+    expect(hoverAt(source, "Box")).toContain("error Box<T> = {");
+    expect(hoverAt(source, "Repo")).toContain("service Repo<T> = {");
   });
 });

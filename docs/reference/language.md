@@ -1018,7 +1018,7 @@ Declares a typed error schema backed by Schema.TaggedError.
 error ErrorName = { field: Type, ... }
 ```
 
-Defines a domain error with a discriminator `_tag` matching the error name. The legacy `error Name(field: Type)` form is still accepted.
+Defines a domain error with a discriminator `_tag` matching the error name. The legacy `error Name(field: Type)` form is still accepted. Generic errors (`error Box<T> = { ... }`) emit a typed `Box<T>` error and constructor; fields using `T` are validated with `Schema.Unknown`.
 
 Because errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.
 
@@ -1845,7 +1845,7 @@ Declares a dependency-injected service interface.
 service ServiceName = { methodName: (param: Type) => Effect<Success, Error> }
 ```
 
-Defines a service contract that compiles to an Effect `Context.Service` tag. The legacy form `service Name` followed by an indented member list is still accepted.
+Defines a service contract that compiles to an Effect `Context.Service` tag. The legacy form `service Name` followed by an indented member list is still accepted. Generic services (`service Repo<T> = { ... }`) also emit a `Repo<T>` shape type for typed parameters.
 
 Calls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Use `Service { ... }` for a ready implementation or `Service { effect { ... } }` for construction that needs to run an Effect in the layer's scope.
 
