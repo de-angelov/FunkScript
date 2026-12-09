@@ -181,6 +181,21 @@ export main =
     expect(diagnostics[0].file).toContain("main.fun");
   });
 
+  it("rejects direct calls on generic services reached through re-exports", async () => {
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles({
+        "repo.fun": `export service Repo<T> = {\n  find: (id: String) => Effect<T>\n}`,
+        "barrel.fun": `export { Repo as AliasedRepo } from "./repo.fun"`,
+        "main.fun": `import { AliasedRepo } from "./barrel.fun"\n\nexport main =\n  effect {\n    x <- AliasedRepo.find("x")\n    => x\n  }`,
+      }),
+    );
+    const diagnostics = result.diagnostics.filter(
+      (d) => d.code === "GENERIC_SERVICE_DIRECT_CALL",
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].message).toContain("AliasedRepo");
+  });
+
   it("supports constrained and multi-parameter generics with custom tags", async () => {
     const source = `export schema Item = {\n  id: Number\n}\n\nexport error Box<T extends Item> = {\n  value: T\n}\n\nexport service Repo<A, B> "custom/repo" = {\n  pair: () => Effect<{ a: A, b: B }>\n}`;
     const result = await compile(source);
