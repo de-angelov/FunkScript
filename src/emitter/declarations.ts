@@ -142,6 +142,28 @@ function typeMentionsNames(
   }
 }
 
+/**
+ * For a field that mentions a type parameter, validate with the parameter's
+ * constraint schema when it is concrete; otherwise fall back to `Schema.Unknown`.
+ */
+function genericFieldSchema(
+  ctx: DeclarationEmitterContext,
+  fieldType: TypeNode,
+  typeParams: TypeParameter[],
+): string {
+  const names = new Set(typeParams.map((param) => param.name.name));
+  for (const param of typeParams) {
+    if (
+      param.constraint &&
+      typeMentionsNames(fieldType, new Set([param.name.name])) &&
+      !typeMentionsNames(param.constraint, names)
+    ) {
+      return ctx.emitSchemaTypeField(param.constraint);
+    }
+  }
+  return "Schema.Unknown";
+}
+
 export function emitErrorDeclaration(
   ctx: DeclarationEmitterContext,
   decl: ErrorDeclaration,
@@ -165,7 +187,7 @@ export function emitErrorDeclaration(
     const classFields = decl.fields
       .map((f) => {
         const schema = typeMentionsNames(f.typeAnnotation, paramNames)
-          ? "Schema.Unknown"
+          ? genericFieldSchema(ctx, f.typeAnnotation, decl.typeParams!)
           : ctx.emitSchemaTypeField(f.typeAnnotation);
         return `  ${f.name.name}: ${schema}`;
       })

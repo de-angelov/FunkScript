@@ -150,6 +150,7 @@ export main =
     expect(result.typescript).toContain(
       'class Repo$Class<A, B> extends Context.Service<Repo$Class<any, any>, Repo$Shape<any, any>>()("custom/repo") {}',
     );
+    expect(result.typescript).toContain("value: Item");
     const checked = await Effect.runPromise(
       typeCheckSource(source, "generic-multi.fun"),
     );

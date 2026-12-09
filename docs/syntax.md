@@ -1580,8 +1580,9 @@ export service Repo<T> = { find: (id: String) => Effect<T> }
 
 A generic error emits a non-generic `Schema.TaggedError` class, a generic interface
 for the typed error, and a generic constructor (`Box({ value: 42 })` infers
-`Box<Number>`). Fields whose types mention a type parameter are validated with
-`Schema.Unknown`; the interface carries the precise static type.
+`Box<Number>`). Fields whose types mention a type parameter are validated with the
+parameter's constraint schema when one is available (`T extends Item` validates with
+`Item`), otherwise with `Schema.Unknown`; the interface carries the precise static type.
 
 A generic service emits a shape interface, an internal tag class, `const Repo` as
 the usable tag value, and `type Repo<T> = Repo$Shape<T>` for typed parameter

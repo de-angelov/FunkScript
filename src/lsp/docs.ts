@@ -105,7 +105,7 @@ export const DOC_MAP: Record<string, DocDef> = {
     "keyword",
     "error ErrorName = { field: Type, ... }",
     "Declares a typed error schema backed by Schema.TaggedError.",
-    "Defines a domain error with a discriminator `_tag` matching the error name. The legacy `error Name(field: Type)` form is still accepted. Generic errors (`error Box<T> = { ... }`) emit a typed `Box<T>` error and constructor; fields using `T` are validated with `Schema.Unknown`.\n\nBecause errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.",
+    "Defines a domain error with a discriminator `_tag` matching the error name. The legacy `error Name(field: Type)` form is still accepted. Generic errors (`error Box<T> = { ... }`) emit a typed `Box<T>` error and constructor; fields using `T` validate with the parameter's constraint schema when available, otherwise with `Schema.Unknown`.\n\nBecause errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.",
     "export error NotFound = { id: String }\nexport error Unauthorized = { reason: String }\n\nlookup = (id: String) =>\n  Effect.fail(NotFound({ id }))",
     ["fail", "schema", "Effect.catchTag"],
   ],
