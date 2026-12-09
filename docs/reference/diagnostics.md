@@ -38,6 +38,7 @@ form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 | `FS_EARLY_RETURN` | `FUN_TYPE_ERROR` | An early return is disabled by the active language policy. |
 | `FS_EFFECT_RUN` | `FUN_TYPE_ERROR` | An Effect runner is used outside an entry module. |
 | `FS_ENV_GLOBAL` | `FUN_TYPE_ERROR` | An ambient environment variable API is used in library code. |
+| `FS_GENERIC_SERVICE_DIRECT_CALL` | `FUN_TYPE_ERROR` | A direct call is made on a generic service. |
 | `FS_HIDDEN_INPUT` | `FUN_TYPE_ERROR` | A nondeterministic global input is used. |
 | `FS_IDIOMATIC` | `FUN_TYPE_ERROR` | The source does not follow the requested idiomatic style. |
 | `FS_IMPORTED_SCHEMA` | `FUN_TYPE_ERROR` | An imported TypeScript schema shape is unsupported. |

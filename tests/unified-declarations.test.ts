@@ -103,6 +103,10 @@ describe("unified declaration shape", () => {
       'class Repo$Class<T> extends Context.Service<Repo$Class<any>, Repo$Shape<any>>()("app/Repo") {}',
     );
     expect(result.typescript).toContain("const Repo = Repo$Class;");
+    expect(result.typescript).toContain("namespace Repo {");
+    expect(result.typescript).toContain(
+      "export type Service = Repo$Shape<any>;",
+    );
     expect(result.typescript).toContain("type Repo<T> = Repo$Shape<T>;");
     const checked = await Effect.runPromise(
       typeCheckSource(source, "generic-service.fun"),
@@ -142,6 +146,22 @@ export main =
       typeCheckSource(source, "generic-usage.fun"),
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("rejects direct calls on generic services instead of silently using any", async () => {
+    const source = `export service Repo<T> = {\n  find: (id: String) => Effect<T>\n}\n\nexport main =\n  effect {\n    x <- Repo.find("x")\n    => x\n  }`;
+    const result = await Effect.runPromise(
+      typeCheckSource(source, "generic-direct.fun"),
+    );
+    const diagnostics = result.diagnostics.filter(
+      (d) => d.code === "GENERIC_SERVICE_DIRECT_CALL",
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].diagnosticCode).toBe(
+      "FS_GENERIC_SERVICE_DIRECT_CALL",
+    );
+    expect(diagnostics[0].message).toContain("untyped instance");
+    expect(diagnostics[0].suggestedAction).toContain("repo <- Repo");
   });
 
   it("supports constrained and multi-parameter generics with custom tags", async () => {

@@ -1585,10 +1585,13 @@ parameter's constraint schema when one is available (`T extends Item` validates 
 `Item`), otherwise with `Schema.Unknown`; the interface carries the precise static type.
 
 A generic service emits a shape interface, an internal tag class, `const Repo` as
-the usable tag value, and `type Repo<T> = Repo$Shape<T>` for typed parameter
-annotations, for example `(repo: Repo<Number>) => ...`. Direct calls through the
-tag use the untyped instantiation, so prefer a typed parameter when the success
-type matters. Effect's base classes cannot reference class type parameters in
+the usable tag value, a `Repo.Service` type for the shape with untyped parameters,
+and `type Repo<T> = Repo$Shape<T>` for typed parameter annotations, for example
+`(repo: Repo<Number>) => ...`. Direct calls through the tag (`Repo.find(...)`) are
+rejected with a `GENERIC_SERVICE_DIRECT_CALL` diagnostic: Effect v4 removed static
+service accessors, and a direct call would silently resolve to an untyped
+instance. Bind the service in an effect block and pass it to a typed helper
+instead. Effect's base classes cannot reference class type parameters in
 TypeScript, which is why the tag class is kept non-generic in its own body.
 
 ### 8.1 Data-shape `schema`: Effect `Schema` + static TypeScript type

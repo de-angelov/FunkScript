@@ -1773,7 +1773,7 @@ Declares a dependency-injected service interface.
 service ServiceName = { methodName: (param: Type) => Effect<Success, Error> }
 ```
 
-Defines a service contract that compiles to an Effect `Context.Service` tag. The legacy form `service Name` followed by an indented member list is still accepted. Generic services (`service Repo<T> = { ... }`) also emit a `Repo<T>` shape type for typed parameters.
+Defines a service contract that compiles to an Effect `Context.Service` tag. The legacy form `service Name` followed by an indented member list is still accepted. Generic services (`service Repo<T> = { ... }`) also emit a `Repo<T>` shape type for typed parameters and `Repo.Service` for the untyped shape. Direct calls such as `Repo.find(...)` are rejected: bind the service and pass it to a typed helper.
 
 Calls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Use `Service { ... }` for a ready implementation or `Service { effect { ... } }` for construction that needs to run an Effect in the layer's scope.
 

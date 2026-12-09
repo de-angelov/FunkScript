@@ -147,6 +147,15 @@ export const DIAGNOSTIC_CATALOG = [
     suggestedAction: "Use Effect Config or pass configuration explicitly.",
   },
   {
+    code: "FS_GENERIC_SERVICE_DIRECT_CALL",
+    funCode: "FUN_TYPE_ERROR",
+    summary: "A direct call is made on a generic service.",
+    explanation:
+      "Effect v4 removed static service accessors, so a direct call resolves through an untyped service instance and loses the generic success type.",
+    suggestedAction:
+      "Bind the service in an effect block and pass it to a helper annotated with `Service<T>`.",
+  },
+  {
     code: "FS_HIDDEN_INPUT",
     funCode: "FUN_TYPE_ERROR",
     summary: "A nondeterministic global input is used.",

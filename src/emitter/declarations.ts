@@ -230,7 +230,7 @@ export function emitServiceDeclaration(
     const shapeName = `${name}$Shape`;
     const className = `${name}$Class`;
     const anyArgs = `<${decl.typeParams.map(() => "any").join(", ")}>`;
-    return `${exp}interface ${shapeName}${declaredParams} {\n${members}\n}\n${exp}class ${className}${declaredParams} extends Context.Service<${className}${anyArgs}, ${shapeName}${anyArgs}>()(${tag}) {}\n${exp}const ${name} = ${className};\n${exp}type ${name}${declaredParams} = ${shapeName}${declaredParams};`;
+    return `${exp}interface ${shapeName}${declaredParams} {\n${members}\n}\n${exp}class ${className}${declaredParams} extends Context.Service<${className}${anyArgs}, ${shapeName}${anyArgs}>()(${tag}) {}\n${exp}const ${name} = ${className};\n${exp}namespace ${name} {\n  export type Service = ${shapeName}${anyArgs};\n}\n${exp}type ${name}${declaredParams} = ${shapeName}${declaredParams};`;
   }
 
   return `${exp}class ${name} extends Context.Service<${name}, {\n${members}\n}>()(${tag}) {}`;
