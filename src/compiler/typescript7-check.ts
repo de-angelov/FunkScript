@@ -348,7 +348,7 @@ export async function checkTypeScript7(
         );
       };
       checkModuleScopeRefs(source.ast, report);
-      checkGenericServiceCalls(source.ast, report);
+      checkGenericServiceCalls(source.ast, report, modules, source.funPath);
       checkIdentifierScripts(source.ast, report);
       const checkAstSafety = createAstSafetyRule(
         source.ast,

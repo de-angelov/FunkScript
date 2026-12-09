@@ -4,7 +4,10 @@ import { compileString } from "../src/compiler.js";
 import { format } from "../src/formatter/index.js";
 import { findHover } from "../src/lsp/hover.js";
 import { findFoldingRanges } from "../src/lsp/folding.js";
-import { typeCheckSource } from "../src/compiler/check.js";
+import {
+  typeCheckSource,
+  typeCheckVirtualFiles,
+} from "../src/compiler/check.js";
 
 const compile = (source: string) =>
   Effect.runPromise(compileString(source, "unified.fun"));
@@ -162,6 +165,20 @@ export main =
     );
     expect(diagnostics[0].message).toContain("untyped instance");
     expect(diagnostics[0].suggestedAction).toContain("repo <- Repo");
+  });
+
+  it("rejects direct calls on imported generic services", async () => {
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles({
+        "repo.fun": `export service Repo<T> = {\n  find: (id: String) => Effect<T>\n}`,
+        "main.fun": `import { Repo } from "./repo.fun"\n\nexport main =\n  effect {\n    x <- Repo.find("x")\n    => x\n  }`,
+      }),
+    );
+    const diagnostics = result.diagnostics.filter(
+      (d) => d.code === "GENERIC_SERVICE_DIRECT_CALL",
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].file).toContain("main.fun");
   });
 
   it("supports constrained and multi-parameter generics with custom tags", async () => {

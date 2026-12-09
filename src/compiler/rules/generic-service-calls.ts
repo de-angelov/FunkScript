@@ -1,6 +1,40 @@
+import * as path from "node:path";
 import type { Program } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
+import { resolveFunModule } from "../modules/resolution.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
+
+export interface GenericServiceCheckModule {
+  file: string;
+  ast?: Program;
+}
+
+function declaredGenericServices(ast: Program | undefined): Set<string> {
+  const names = new Set<string>();
+  for (const decl of ast?.body ?? []) {
+    const inner = decl.kind === "ExportDeclaration" ? decl.declaration : decl;
+    if (inner?.kind === "ServiceDeclaration" && inner.typeParams?.length) {
+      names.add(inner.id.name);
+    }
+  }
+  return names;
+}
+
+function moduleSpecifier(item: {
+  source: { parts: readonly unknown[] };
+}): string {
+  return item.source.parts
+    .map((part) =>
+      part &&
+      typeof part === "object" &&
+      "kind" in part &&
+      part.kind === "StringRawPart" &&
+      "value" in part
+        ? String(part.value)
+        : "",
+    )
+    .join("");
+}
 
 /**
  * Generic services have one runtime tag; the type parameter only lives in the
@@ -10,12 +44,34 @@ import type { RuleDiagnostic } from "./diagnostic.js";
 export function checkGenericServiceCalls(
   ast: Program,
   addAstDiag: RuleDiagnostic,
+  modules: readonly GenericServiceCheckModule[] = [],
+  funPath = "",
 ): void {
-  const genericServices = new Set<string>();
-  for (const decl of ast.body) {
-    const inner = decl.kind === "ExportDeclaration" ? decl.declaration : decl;
-    if (inner?.kind === "ServiceDeclaration" && inner.typeParams?.length) {
-      genericServices.add(inner.id.name);
+  const byModule = new Map<string, Set<string>>();
+  for (const mod of modules) {
+    byModule.set(path.resolve(mod.file), declaredGenericServices(mod.ast));
+  }
+  const knownModules = new Set(byModule.keys());
+
+  const genericServices = declaredGenericServices(ast);
+  if (funPath) {
+    for (const item of ast.body) {
+      if (item.kind !== "ImportDeclaration") continue;
+      const specifier = moduleSpecifier(item);
+      const target = resolveFunModule(
+        path.resolve(funPath),
+        specifier,
+        (candidate) => knownModules.has(path.resolve(candidate)),
+        { directories: true },
+      );
+      if (!target) continue;
+      const exported = byModule.get(path.resolve(target));
+      if (!exported) continue;
+      for (const spec of item.specifiers) {
+        if (exported.has(spec.imported.name)) {
+          genericServices.add(spec.local.name);
+        }
+      }
     }
   }
   if (genericServices.size === 0) return;
