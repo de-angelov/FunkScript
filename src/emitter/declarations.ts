@@ -16,6 +16,7 @@ import type {
   TypeNode,
   WhenStatement,
 } from "../ast/types.js";
+import { FunScriptError } from "../errors.js";
 import { emitAssemblyScript } from "./assemblyscript.js";
 import { renderExportFrom, renderImport } from "./imports.js";
 import type { RecordFieldInfo } from "./match.js";
@@ -82,6 +83,12 @@ export function emitErrorDeclaration(
   decl: ErrorDeclaration,
   isExport: boolean,
 ): string {
+  if (decl.typeParams?.length) {
+    throw new FunScriptError(
+      "Generic error declarations are not supported yet; declare a non-generic error and type its fields concretely",
+      decl.span,
+    );
+  }
   ctx.addEffectImport("Schema");
   const name = decl.id.name;
   const exp = isExport ? "export " : "";
@@ -100,6 +107,12 @@ export function emitServiceDeclaration(
   decl: ServiceDeclaration,
   isExport: boolean,
 ): string {
+  if (decl.typeParams?.length) {
+    throw new FunScriptError(
+      "Generic service declarations are not supported yet; declare a non-generic service and type its methods concretely",
+      decl.span,
+    );
+  }
   ctx.addEffectImport("Context");
   ctx.addEffectImport("Effect");
   const name = decl.id.name;

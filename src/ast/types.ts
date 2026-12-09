@@ -176,7 +176,10 @@ export interface ImportedTsSchema extends NodeBase {
 export interface ErrorDeclaration extends NodeBase {
   kind: "ErrorDeclaration";
   id: UpperIdentifier;
+  typeParams?: TypeParameter[];
   fields: ErrorField[];
+  /** Set for the legacy `error Name(fields)` form so the formatter preserves it. */
+  legacySyntax?: boolean;
 }
 
 export interface ErrorField extends NodeBase {
@@ -188,8 +191,11 @@ export interface ErrorField extends NodeBase {
 export interface ServiceDeclaration extends NodeBase {
   kind: "ServiceDeclaration";
   id: UpperIdentifier;
+  typeParams?: TypeParameter[];
   customTag?: StringLiteral;
   members: ServiceMember[];
+  /** Set for the legacy `service Name` + indented members form. */
+  legacySyntax?: boolean;
 }
 
 export interface ServiceMember extends NodeBase {

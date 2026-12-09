@@ -436,11 +436,26 @@ export class Formatter {
   }
 
   private formatErrorDeclaration(decl: ErrorDeclaration): string {
-    const fields =
-      decl.fields.length > 0
-        ? `(${decl.fields.map((f) => `${f.name.name}: ${this.formatType(f.typeAnnotation)}`).join(", ")})`
-        : "";
-    return `error ${decl.id.name}${fields}`;
+    const typeParams = this.formatTypeParameters(decl.typeParams);
+    if (decl.legacySyntax) {
+      const fields =
+        decl.fields.length > 0
+          ? `(${decl.fields.map((f) => `${f.name.name}: ${this.formatType(f.typeAnnotation)}`).join(", ")})`
+          : "";
+      return `error ${decl.id.name}${typeParams}${fields}`;
+    }
+    if (decl.fields.length === 0) {
+      return `error ${decl.id.name}${typeParams} = {}`;
+    }
+    const fieldIndent = this.spaces(this.indentSize);
+    const fields = decl.fields
+      .map((f) => {
+        const leading = this.formatLeadingComments(f, fieldIndent);
+        const trailing = this.getTrailingComment(f.span.end.line);
+        return `${leading}${fieldIndent}${f.name.name}: ${this.formatType(f.typeAnnotation)}${trailing}`;
+      })
+      .join("\n");
+    return `error ${decl.id.name}${typeParams} = {\n${fields}\n}`;
   }
 
   private formatServiceDeclaration(
@@ -454,6 +469,7 @@ export class Formatter {
         firstPart && firstPart.kind === "StringRawPart" ? firstPart.value : "";
       tag = ` "${this.escapeStringPart(rawVal)}"`;
     }
+    const typeParams = this.formatTypeParameters(decl.typeParams);
     const memberIndent = this.spaces(indent + this.indentSize);
     const members = decl.members
       .map((m) => {
@@ -462,7 +478,13 @@ export class Formatter {
         return `${leading}${memberIndent}${m.name.name}: ${this.formatType(m.signature)}${trailing}`;
       })
       .join("\n");
-    return `service ${decl.id.name}${tag}\n${members}`;
+    if (decl.legacySyntax) {
+      return `service ${decl.id.name}${typeParams}${tag}\n${members}`;
+    }
+    if (decl.members.length === 0) {
+      return `service ${decl.id.name}${typeParams}${tag} = {}`;
+    }
+    return `service ${decl.id.name}${typeParams}${tag} = {\n${members}\n${this.spaces(indent)}}`;
   }
 
   private formatBindingDeclaration(

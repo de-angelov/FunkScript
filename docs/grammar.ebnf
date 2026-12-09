@@ -76,14 +76,19 @@ variant_field        = identifier, ":", type_annotation ;
 refinement_schema    = type_annotation, "|>", expression ;
 type_signature_schema= function_type | effect_type ;
 
-(* Error declarations *)
-error_declaration    = "error", upper_identifier, [ "(", [ error_fields ], ")" ], NEWLINE ;
-error_fields         = error_field, { ",", error_field }, [ "," ] ;
+(* Error declarations. All three named declarations share the header
+   `keyword UpperName [type_params] [tag] =`; the legacy error/service bodies
+   remain accepted and are kept for backwards compatibility. *)
+error_declaration    = "error", upper_identifier, [ type_params ],
+                       ( "=", "{", [ INDENT ], error_fields, [ DEDENT ], "}"
+                       | [ "(", [ error_fields ], ")" ] ), NEWLINE ;
+error_fields         = error_field, { ( "," | NEWLINE ), error_field }, [ "," | NEWLINE ] ;
 error_field          = identifier, ":", type_annotation ;
 
 (* Service declarations *)
-service_declaration  = "service", upper_identifier, [ string_literal ], NEWLINE,
-                       INDENT, service_member, { NEWLINE, service_member }, [ NEWLINE ], DEDENT ;
+service_declaration  = "service", upper_identifier, [ type_params ], [ string_literal ],
+                       ( "=", "{", [ INDENT ], service_member, { ( "," | NEWLINE ), service_member }, [ DEDENT ], "}"
+                       | NEWLINE, INDENT, service_member, { NEWLINE, service_member }, [ NEWLINE ], DEDENT ) ;
 service_member       = identifier, ":", function_type ;
 
 (* Binding declarations *)

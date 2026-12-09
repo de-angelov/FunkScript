@@ -46,8 +46,8 @@ The design rule is simple:
 | Refined schema               | `schema Age = Int \|> Schema.between(0, 150)`                                                    |
 | Schema constructor           | `UUID("1")`, `Age(36)`, `User({ id, name })` (`Name.make` runtime validation + branding)         |
 | Compile-time type alias      | `schema Lookup = (id: String) => Effect<User, NotFound>`                                         |
-| Error                        | `error NotFound(id: String)`                                                                     |
-| Service                      | `service Greeter` newline `greet: (name: String) => Effect<String>`                              |
+| Error                        | `error NotFound = { id: String }` (legacy `error NotFound(id: String)` still accepted)           |
+| Service                      | `service Greeter = { greet: (name: String) => Effect<String> }` (legacy indented form accepted)  |
 | Layer (pure / effectful)     | `Greeter { ... }` or `Greeter { effect { ... } }`                                               |
 | Effect block                 | `effect { user <- UserRepo.find(id); => user }` (braces required)                                |
 | Effect bind                  | `name <- effect`                                                                                 |
@@ -1557,6 +1557,23 @@ declarations:
    TypeScript `type`.
 4. **Imported TypeScript schemas** (`schema Name = from ts<Type>`) → compile-time derived
    Effect `Schema` + static TypeScript `type` + `NameFromUnknown` decoder.
+
+All three named declarations — `schema`, `service`, and `error` — share one header
+shape: `keyword Name [<typeParams>] [tag] = body`. The body is braced when it is a
+record-like list of fields or members:
+
+```funscript
+export schema User = { id: UUID, name: String }
+export error NotFound = { id: UUID }
+export service Greeter = { greet: (name: String) => Effect<String> }
+export service Greeter "custom/tag" = { greet: (name: String) => Effect<String> }
+```
+
+The legacy forms `error Name(fields)` and `service Name` followed by an indented
+member list are still accepted and are preserved by the formatter. Type parameters
+are parsed on all three, but generic `error` and `service` declarations currently
+produce a diagnostic: Effect's `Context.Service` and `Schema.TaggedError` base
+classes cannot reference class type parameters in TypeScript.
 
 ### 8.1 Data-shape `schema`: Effect `Schema` + static TypeScript type
 
