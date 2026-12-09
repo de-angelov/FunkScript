@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `schema`, `error`, and `service` now share one declaration shape:
+  `keyword Name [<T>] [tag] = body`. Error and service declarations accept a
+  braced body (`error NotFound = { id: Number }`,
+  `service Greeter = { greet: ... }`); the legacy `error Name(...)` and indented
+  `service Name` forms still compile and are preserved by the formatter. Type
+  parameters are parsed on all three, with an actionable diagnostic for generic
+  error/service declarations until their emission is designed.
 - Layout continuations now match the syntax guide: trailing binary operators and
   pipelines, leading member chains, multiline grouping parentheses, and newline-separated
   array elements are accepted.

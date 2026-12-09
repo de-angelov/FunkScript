@@ -755,7 +755,7 @@ export function parseErrorDeclaration(
 ): ErrorDeclaration {
   const header = parseDeclarationHeader(ctx, TokenType.ERROR);
   let fields: ErrorField[] = [];
-  let legacySyntax = false;
+  const legacySyntax = !header.hasEquals;
 
   if (header.hasEquals) {
     ctx.skipNewlines();
@@ -768,7 +768,6 @@ export function parseErrorDeclaration(
     ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
     fields = parseErrorFields(ctx, true);
   } else if (ctx.check(TokenType.LPAREN)) {
-    legacySyntax = true;
     ctx.consume(TokenType.LPAREN, "Expected '(' after error name");
     fields = parseErrorFields(ctx, false);
   }

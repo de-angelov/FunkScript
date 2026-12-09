@@ -8,12 +8,15 @@ export schema Todo = {
   completed: Boolean
 }
 
-export error TodoNotFound(id: Number)
+export error TodoNotFound = {
+  id: Number
+}
 
-export service TodoRepo
+export service TodoRepo = {
   create: (title: String) => Effect<Todo>
   complete: (id: Number) => Effect<Todo, TodoNotFound>
   all: () => Effect<Array<Todo>>
+}
 
 // In-memory layer implementation using local store:
 export TodoRepoLive =

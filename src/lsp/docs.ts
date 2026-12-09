@@ -30,10 +30,10 @@ type DocDef = [
 export const DOC_MAP: Record<string, DocDef> = {
   service: [
     "keyword",
-    "service ServiceName\n  methodName: (param: Type) => Effect<Success, Error>",
+    "service ServiceName = { methodName: (param: Type) => Effect<Success, Error> }",
     "Declares a dependency-injected service interface.",
-    "Defines a service contract that compiles to an Effect `Context.Service` tag.\n\nCalls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Use `Service { ... }` for a ready implementation or `Service { effect { ... } }` for construction that needs to run an Effect in the layer's scope.",
-    'export service UserRepo\n  find: (id: String) => Effect<User, NotFound>\n  save: (user: User) => Effect<Void>\n\nexport UserRepoLive = UserRepo {\n  find: (id) => Effect.succeed({ id, name: "Ada" })\n  save: (user) => Effect.void\n}',
+    "Defines a service contract that compiles to an Effect `Context.Service` tag. The legacy form `service Name` followed by an indented member list is still accepted.\n\nCalls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Use `Service { ... }` for a ready implementation or `Service { effect { ... } }` for construction that needs to run an Effect in the layer's scope.",
+    'export service UserRepo = {\n  find: (id: String) => Effect<User, NotFound>\n  save: (user: User) => Effect<Void>\n}\n\nexport UserRepoLive = UserRepo {\n  find: (id) => Effect.succeed({ id, name: "Ada" })\n  save: (user) => Effect.void\n}',
     ["Layer", "Context", "effect", "Effect", "js"],
   ],
   record: [
@@ -103,10 +103,10 @@ export const DOC_MAP: Record<string, DocDef> = {
   ],
   error: [
     "keyword",
-    "error ErrorName(field: Type, ...)",
+    "error ErrorName = { field: Type, ... }",
     "Declares a typed error schema backed by Schema.TaggedError.",
-    "Defines a domain error with a discriminator `_tag` matching the error name.\n\nBecause errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.",
-    "export error NotFound(id: String)\nexport error Unauthorized(reason: String)\n\nlookup = (id: String) =>\n  Effect.fail(NotFound({ id }))",
+    "Defines a domain error with a discriminator `_tag` matching the error name. The legacy `error Name(field: Type)` form is still accepted.\n\nBecause errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.",
+    "export error NotFound = { id: String }\nexport error Unauthorized = { reason: String }\n\nlookup = (id: String) =>\n  Effect.fail(NotFound({ id }))",
     ["fail", "schema", "Effect.catchTag"],
   ],
   import: [
@@ -119,10 +119,10 @@ export const DOC_MAP: Record<string, DocDef> = {
   ],
   export: [
     "keyword",
-    "export name = value\nexport schema Name = ...\nexport error Name(...)\nexport service Name ...\nexport default expression",
+    "export name = value\nexport schema Name = ...\nexport error Name = { ... }\nexport service Name = { ... }\nexport default expression",
     "Exports a binding, schema, error, service, or default value from the module.",
-    "Exposes module members to other files. Supports both named exports (`export name = value`) and default exports (`export default expr`).",
-    'export greet = (name: String) => "Hello, {name}!"\nexport schema User = { id: String, name: String }\nexport error ValidationError(message: String)\nexport default greet',
+    "Exposes module members to other files. Supports both named exports (`export name = value`) and default exports (`export default expr`). All three named declarations share the `keyword Name [<T>] [tag] = body` shape.",
+    'export greet = (name: String) => "Hello, {name}!"\nexport schema User = { id: String, name: String }\nexport error ValidationError = { message: String }\nexport default greet',
     ["import", "default", "error"],
   ],
   default: [

@@ -141,10 +141,10 @@ export function createAstSafetyRule(
         addAstDiag(
           node.span,
           "THROW",
-          `\`${calleeName}(...)\` constructs an unmanaged JavaScript exception. In FunkScript, declare domain failures with 'error Name { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
+          `\`${calleeName}(...)\` constructs an unmanaged JavaScript exception. In FunkScript, declare domain failures with 'error Name = { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
           "error",
           "FunkScript avoids raw JavaScript Error exceptions in favor of typed errors or explicit defects.",
-          "Declare a typed error using `error Name { ... }` or use `Effect.dieMessage(...)`.",
+          "Declare a typed error using `error Name = { ... }` or use `Effect.dieMessage(...)`.",
         );
       } else if (callee?.kind === "Identifier" && calleeName === "fetch") {
         addAstDiag(
@@ -387,10 +387,10 @@ export function createAstSafetyRule(
           addAstDiag(
             node.span,
             "THROW",
-            `\`${nodeName}\` is an unmanaged JavaScript exception constructor. In FunkScript, declare domain failures with 'error Name { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
+            `\`${nodeName}\` is an unmanaged JavaScript exception constructor. In FunkScript, declare domain failures with 'error Name = { ... }' or fail within Effect using 'Effect.fail' or 'Effect.die'.`,
             "error",
             "FunkScript avoids raw JavaScript Error exceptions in favor of typed errors or explicit defects.",
-            "Declare a typed error using `error Name { ... }` or use `Effect.dieMessage(...)`.",
+            "Declare a typed error using `error Name = { ... }` or use `Effect.dieMessage(...)`.",
           );
         }
       }
