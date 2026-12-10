@@ -143,25 +143,120 @@ function typeMentionsNames(
 }
 
 /**
- * For a field that mentions a type parameter, validate with the parameter's
- * constraint schema when it is concrete; otherwise fall back to `Schema.Unknown`.
+ * Replace type-parameter references with their constraint type so the runtime
+ * schema keeps the field's structure (`Option<T>` becomes `Option<Item>`, not
+ * `Item`).
+ */
+function substituteTypeParameters(
+  type: TypeNode,
+  constraints: ReadonlyMap<string, TypeNode>,
+): TypeNode {
+  switch (type.kind) {
+    case "TypeReferenceNode": {
+      if (type.typeArgs?.length) {
+        return {
+          ...type,
+          typeArgs: type.typeArgs.map((arg) =>
+            substituteTypeParameters(arg, constraints),
+          ),
+        };
+      }
+      return constraints.get(type.name.name) ?? type;
+    }
+    case "QualifiedTypeReferenceNode":
+      return type.typeArgs?.length
+        ? {
+            ...type,
+            typeArgs: type.typeArgs.map((arg) =>
+              substituteTypeParameters(arg, constraints),
+            ),
+          }
+        : type;
+    case "FunctionTypeNode":
+      return {
+        ...type,
+        params: type.params.map((param) =>
+          param.typeAnnotation
+            ? {
+                ...param,
+                typeAnnotation: substituteTypeParameters(
+                  param.typeAnnotation,
+                  constraints,
+                ),
+              }
+            : param,
+        ),
+        returnType: substituteTypeParameters(type.returnType, constraints),
+      };
+    case "EffectTypeNode":
+      return {
+        ...type,
+        success: substituteTypeParameters(type.success, constraints),
+        error: type.error
+          ? substituteTypeParameters(type.error, constraints)
+          : undefined,
+        requirements: type.requirements
+          ? substituteTypeParameters(type.requirements, constraints)
+          : undefined,
+      };
+    case "RecordTypeNode":
+      return {
+        ...type,
+        fields: type.fields.map((field) => ({
+          ...field,
+          typeAnnotation: substituteTypeParameters(
+            field.typeAnnotation,
+            constraints,
+          ),
+        })),
+      };
+    case "ArrayTypeNode":
+      return {
+        ...type,
+        elementType: substituteTypeParameters(type.elementType, constraints),
+      };
+    case "UnionTypeNode":
+    case "IntersectionTypeNode":
+      return {
+        ...type,
+        types: type.types.map((inner) =>
+          substituteTypeParameters(inner, constraints),
+        ),
+      };
+    case "ParenthesizedTypeNode":
+      return {
+        ...type,
+        typeNode: substituteTypeParameters(type.typeNode, constraints),
+      };
+    case "IndexedAccessTypeNode":
+      return {
+        ...type,
+        objectType: substituteTypeParameters(type.objectType, constraints),
+        indexType: substituteTypeParameters(type.indexType, constraints),
+      };
+    default:
+      return type;
+  }
+}
+
+/**
+ * Build the runtime schema for a field that mentions a type parameter. The
+ * field type is substituted with each parameter's constraint and emitted, so
+ * wrappers such as `Option<T>` and `Array<T>` keep their structure.
  */
 function genericFieldSchema(
   ctx: DeclarationEmitterContext,
   fieldType: TypeNode,
   typeParams: TypeParameter[],
 ): string {
-  const names = new Set(typeParams.map((param) => param.name.name));
+  const constraints = new Map<string, TypeNode>();
   for (const param of typeParams) {
-    if (
-      param.constraint &&
-      typeMentionsNames(fieldType, new Set([param.name.name])) &&
-      !typeMentionsNames(param.constraint, names)
-    ) {
-      return ctx.emitSchemaTypeField(param.constraint);
-    }
+    if (!param.constraint) return "Schema.Unknown";
+    constraints.set(param.name.name, param.constraint);
   }
-  return "Schema.Unknown";
+  return ctx.emitSchemaTypeField(
+    substituteTypeParameters(fieldType, constraints),
+  );
 }
 
 export function emitErrorDeclaration(
@@ -198,7 +293,12 @@ export function emitErrorDeclaration(
           `  readonly ${f.name.name}: ${ctx.emitTypeNode(f.typeAnnotation)};`,
       )
       .join("\n");
-    return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", {\n${classFields}\n}) {}\n${exp}interface ${name}${declaredParams} {\n  readonly _tag: "${name}";\n${interfaceFields}\n}\n${exp}const ${name} = ${arrowParams} (args: { ${constructorArgs} }): ${name}<${typeArgs}> => new ${className}(args) as unknown as ${name}<${typeArgs}>;`;
+    const classBody = classFields ? `{\n${classFields}\n}` : "{}";
+    const interfaceBody = interfaceFields
+      ? `{\n  readonly _tag: "${name}";\n${interfaceFields}\n}`
+      : `{ readonly _tag: "${name}" }`;
+    const argsBody = constructorArgs ? `{ ${constructorArgs} }` : "{}";
+    return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\n${exp}interface ${name}${declaredParams} ${interfaceBody}\n${exp}const ${name} = ${arrowParams} (args: ${argsBody}): ${name}<${typeArgs}> => new ${className}(args) as unknown as ${name}<${typeArgs}>;`;
   }
 
   const fields = decl.fields
@@ -208,7 +308,8 @@ export function emitErrorDeclaration(
     .join(",\n");
 
   const className = `${name}$Class`;
-  return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", {\n${fields}\n}) {}\n${exp}type ${name} = InstanceType<typeof ${className}>;\n${exp}const ${name} = (function(args: ConstructorParameters<typeof ${className}>[0]): ${name} { return new ${className}(args); }) as { (args: ConstructorParameters<typeof ${className}>[0]): ${name}; new (args: ConstructorParameters<typeof ${className}>[0]): ${name} };`;
+  const classBody = fields ? `{\n${fields}\n}` : "{}";
+  return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\n${exp}type ${name} = InstanceType<typeof ${className}>;\n${exp}const ${name} = (function(args: ConstructorParameters<typeof ${className}>[0]): ${name} { return new ${className}(args); }) as { (args: ConstructorParameters<typeof ${className}>[0]): ${name}; new (args: ConstructorParameters<typeof ${className}>[0]): ${name} };`;
 }
 
 export function emitServiceDeclaration(
@@ -230,10 +331,12 @@ export function emitServiceDeclaration(
     const shapeName = `${name}$Shape`;
     const className = `${name}$Class`;
     const anyArgs = `<${decl.typeParams.map(() => "any").join(", ")}>`;
-    return `${exp}interface ${shapeName}${declaredParams} {\n${members}\n}\n${exp}class ${className}${declaredParams} extends Context.Service<${className}${anyArgs}, ${shapeName}${anyArgs}>()(${tag}) {}\n${exp}const ${name} = ${className};\n${exp}namespace ${name} {\n  export type Service = ${shapeName}${anyArgs};\n}\n${exp}type ${name}${declaredParams} = ${shapeName}${declaredParams};`;
+    const shapeBody = members ? `{\n${members}\n}` : "{}";
+    return `${exp}interface ${shapeName}${declaredParams} ${shapeBody}\n${exp}class ${className}${declaredParams} extends Context.Service<${className}${anyArgs}, ${shapeName}${anyArgs}>()(${tag}) {}\n${exp}const ${name} = ${className};\n${exp}namespace ${name} {\n  export type Service = ${shapeName}${anyArgs};\n}\n${exp}type ${name}${declaredParams} = ${shapeName}${declaredParams};`;
   }
 
-  return `${exp}class ${name} extends Context.Service<${name}, {\n${members}\n}>()(${tag}) {}`;
+  const shapeBody = members ? `{\n${members}\n}` : "{}";
+  return `${exp}class ${name} extends Context.Service<${name}, ${shapeBody}>()(${tag}) {}`;
 }
 
 let syntheticDestructureId = 0;

@@ -278,6 +278,8 @@ export class CommentAttachments {
         return node.typeArguments ?? [];
       case "ServiceDeclaration":
         return node.members;
+      case "ErrorDeclaration":
+        return node.fields;
       case "BlockStatement":
         return [
           ...node.statements,

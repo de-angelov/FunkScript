@@ -143,6 +143,36 @@ describe("unified declaration shape", () => {
     ).toHaveLength(1);
   });
 
+  it("keeps wrapper structure when a generic error field wraps a type parameter", async () => {
+    const source = `export schema Item = {\n  id: Number\n}\n\nexport error Wrapped<T extends Item> = {\n  maybe: Option<T>\n  list: Array<T>\n  both: Record<String, T>\n}`;
+    const result = await compile(source);
+    expect(result.typescript).toContain("maybe: Schema.Option(Item)");
+    expect(result.typescript).toContain("list: Schema.Array(Item)");
+    expect(result.typescript).toContain(
+      "both: Schema.Record(Schema.String, Item)",
+    );
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "wrapped-generic-error.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("preserves comments inside braced error bodies", () => {
+    const source = `export error Box<T extends String> = {\n  // the payload\n  value: T\n}\n\nexport service Repo<T> = {\n  // fetch one\n  find: (id: String) => Effect<T>\n}\n`;
+    expect(format(source)).toBe(source);
+  });
+
+  it("emits compact empty error and service bodies", async () => {
+    const result = await compile(
+      `export error Empty = {}\n\nexport service NoMembers = {}`,
+    );
+    expect(result.typescript).toContain('()("Empty", {}) {}');
+    expect(result.typescript).toContain(
+      "class NoMembers extends Context.Service<NoMembers, {}>()",
+    );
+    expect(result.typescript).not.toContain("{\n\n}");
+  });
+
   it("emits generic services as a shape interface, tag class, and type alias", async () => {
     const source = `export service Repo<T> = {\n  find: (id: String) => Effect<T>\n}`;
     const result = await compile(source);
