@@ -142,7 +142,6 @@ export function checkGenericErrorConstraints(
       case "ArrayTypeNode":
         return schemaBacked(type.elementType, seen);
       case "UnionTypeNode":
-      case "IntersectionTypeNode":
         return (
           type.types.length > 0 &&
           type.types.every((t) => schemaBacked(t, seen))

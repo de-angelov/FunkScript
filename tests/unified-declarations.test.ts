@@ -129,6 +129,18 @@ describe("unified declaration shape", () => {
     expect(contractDiagnostics[0].message).toContain(
       "not a runtime schema-backed type",
     );
+
+    const intersected = await Effect.runPromise(
+      typeCheckSource(
+        `export schema A = { a: Number }\nexport schema B = { b: Number }\n\nexport error Both<T extends A & B> = {\n  value: T\n}`,
+        "intersection-error.fun",
+      ),
+    );
+    expect(
+      intersected.diagnostics.filter(
+        (d) => d.code === "UNCONSTRAINED_GENERIC_ERROR",
+      ),
+    ).toHaveLength(1);
   });
 
   it("emits generic services as a shape interface, tag class, and type alias", async () => {
