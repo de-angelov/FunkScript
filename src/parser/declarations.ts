@@ -798,7 +798,7 @@ function parseServiceMember(ctx: DeclarationParserContext): ServiceMember {
   return {
     kind: "ServiceMember",
     name: mName,
-    signature: sig,
+    typeAnnotation: sig,
     span: { start: mStart, end: sig.span.end },
   };
 }

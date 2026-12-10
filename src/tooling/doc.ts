@@ -286,7 +286,10 @@ export function extractModuleDoc(
       const methods = sdecl.members.map((m) => ({
         name: m.name.name,
         signature: source
-          .slice(m.signature.span.start.offset, m.signature.span.end.offset)
+          .slice(
+            m.typeAnnotation.span.start.offset,
+            m.typeAnnotation.span.end.offset,
+          )
           .trim(),
       }));
       services.push({

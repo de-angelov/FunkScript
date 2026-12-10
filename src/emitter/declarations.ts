@@ -323,7 +323,10 @@ export function emitServiceDeclaration(
   const exp = isExport ? "export " : "";
   const tag = decl.customTag ? decl.customTag.raw : `"app/${name}"`;
   const members = decl.members
-    .map((m) => `  readonly ${m.name.name}: ${ctx.emitTypeNode(m.signature)};`)
+    .map(
+      (m) =>
+        `  readonly ${m.name.name}: ${ctx.emitTypeNode(m.typeAnnotation)};`,
+    )
     .join("\n");
 
   if (decl.typeParams?.length) {

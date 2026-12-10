@@ -501,7 +501,7 @@ function formatServiceSignature(
 }
 
 export function formatServiceMemberSignature(member: ServiceMember): string {
-  return `${member.name.name}: ${formatTypeNode(member.signature)}`;
+  return `${member.name.name}: ${formatTypeNode(member.typeAnnotation)}`;
 }
 
 export function formatFieldSignature(

@@ -26,6 +26,27 @@ function hoverAt(source: string, word: string): string {
 }
 
 describe("unified declaration shape", () => {
+  it("models schema, error, and service bodies as one field list", async () => {
+    const { Lexer } = await import("../src/lexer/lexer.js");
+    const { Parser } = await import("../src/parser/parser.js");
+    const { declarationFields } = await import("../src/ast/fields.js");
+    const source = `schema S = { a: String }\nerror E = { b: String }\nservice V = { c: () => Effect<String> }\n`;
+    const ast = new Parser(new Lexer(source).tokenize()).parse();
+    const fields = ast.body.flatMap((item) => {
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+      if (
+        decl.kind !== "SchemaDeclaration" ||
+        decl.body.kind !== "RecordSchema"
+      )
+        return decl.kind === "ErrorDeclaration" ||
+          decl.kind === "ServiceDeclaration"
+          ? (declarationFields(decl) ?? []).map((f) => f.name.name)
+          : [];
+      return decl.body.fields.map((f) => f.name.name);
+    });
+    expect(fields).toEqual(["a", "b", "c"]);
+  });
+
   it("compiles `error Name = { ... }` to the same tagged error as the legacy form", async () => {
     const newForm = await compile(`error UserNotFound = {\n  id: Number\n}`);
     const legacy = await compile(`error UserNotFound(id: Number)`);

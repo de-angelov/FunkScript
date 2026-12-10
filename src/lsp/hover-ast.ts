@@ -398,7 +398,7 @@ function findServiceMemberParameterAtPosition(
     const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
     if (decl.kind !== "ServiceDeclaration") continue;
     for (const member of decl.members)
-      for (const parameter of member.signature.params)
+      for (const parameter of member.typeAnnotation.params)
         if (isPositionInSpan(posLine, posCol, parameter.name.span))
           return parameter;
   }

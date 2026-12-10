@@ -19,6 +19,7 @@ import type {
   TopLevelDeclaration,
   TypeNode,
 } from "../ast/types.js";
+import { declarationFields } from "../ast/fields.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 
@@ -245,17 +246,11 @@ class EscapeAuditVisitor {
         this.visitSchemaBody(decl.body, declName);
         return;
       }
-      case "ErrorDeclaration": {
-        const declName = decl.id.name;
-        for (const field of decl.fields) {
-          this.visitTypeNode(field.typeAnnotation, declName);
-        }
-        return;
-      }
+      case "ErrorDeclaration":
       case "ServiceDeclaration": {
         const declName = decl.id.name;
-        for (const member of decl.members) {
-          this.visitTypeNode(member.signature, declName);
+        for (const field of declarationFields(decl) ?? []) {
+          this.visitTypeNode(field.typeAnnotation, declName);
         }
         return;
       }

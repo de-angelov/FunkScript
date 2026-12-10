@@ -475,7 +475,7 @@ export class Formatter {
       .map((m) => {
         const leading = this.formatLeadingComments(m, memberIndent);
         const trailing = this.getTrailingComment(m.span.end.line);
-        return `${leading}${memberIndent}${m.name.name}: ${this.formatType(m.signature)}${trailing}`;
+        return `${leading}${memberIndent}${m.name.name}: ${this.formatType(m.typeAnnotation)}${trailing}`;
       })
       .join("\n");
     if (decl.legacySyntax) {
