@@ -271,6 +271,32 @@ export main =
     expect(diagnostics[0].message).toContain("AliasedRepo");
   });
 
+  it("typechecks generic services used across modules", async () => {
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles({
+        "src/repo.fun": `import { Effect } from "effect"\n\nexport service Repo<T> = {\n  find: (id: String) => Effect<T>\n}\n\nexport RepoLive = Repo {\n  find: (id) => Effect.succeed(Number(id))\n}`,
+        "src/main.fun": `import { Effect } from "effect"\nimport { Repo, RepoLive } from "./repo.fun"\n\nuseRepo = (repo: Repo<Number>) =>\n  effect {\n    n <- repo.find("7")\n    => n + 1\n  }\n\nexport main =\n  effect {\n    repo <- Repo\n    n <- useRepo(repo)\n    => n\n  }\n  |> provide(RepoLive)`,
+      }),
+    );
+    expect(
+      result.success,
+      result.diagnostics.map((d) => d.message).join("\n"),
+    ).toBe(true);
+  });
+
+  it("keeps legacy forms working with type parameters", async () => {
+    const source = `export service Repo<T> "custom/repo"\n  find: (id: String) => Effect<T>\n\nexport error Box<T extends String>(value: T)\n`;
+    const result = await compile(source);
+    expect(result.typescript).toContain("interface Repo$Shape<T>");
+    expect(result.typescript).toContain('("custom/repo") {}');
+    expect(result.typescript).toContain("interface Box<T extends string>");
+    expect(format(source)).toBe(source);
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "legacy-generics.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
   it("supports constrained and multi-parameter generics with custom tags", async () => {
     const source = `export schema Item = {\n  id: Number\n}\n\nexport error Box<T extends Item> = {\n  value: T\n}\n\nexport service Repo<A, B> "custom/repo" = {\n  pair: () => Effect<{ a: A, b: B }>\n}`;
     const result = await compile(source);
