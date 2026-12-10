@@ -9,7 +9,11 @@
   `service Name` forms still compile and are preserved by the formatter. Type
   parameters work on all three: generic errors emit a typed constructor and
   interface, and generic services emit a shape interface plus a typed alias for
-  parameter annotations.
+  parameter annotations. Generic error type parameters must be constrained to a
+  runtime schema-backed type; unconstrained parameters produce
+  `FS_UNCONSTRAINED_GENERIC_ERROR`, so error fields never validate with `Schema.Unknown`.
+  Direct calls on generic services are rejected with `FS_GENERIC_SERVICE_DIRECT_CALL`
+  instead of silently widening to `any`.
 - Layout continuations now match the syntax guide: trailing binary operators and
   pipelines, leading member chains, multiline grouping parentheses, and newline-separated
   array elements are accepted.

@@ -83,19 +83,52 @@ describe("unified declaration shape", () => {
   });
 
   it("emits generic errors as a schema class plus a typed constructor", async () => {
-    const source = `export error Box<T> = {\n  value: T\n  label: String\n}`;
+    const source = `export error Box<T extends String> = {\n  value: T\n  label: String\n}`;
     const result = await compile(source);
     expect(result.typescript).toContain(
       'class Box$Class extends Schema.TaggedError<Box$Class>()("Box"',
     );
-    expect(result.typescript).toContain("value: Schema.Unknown");
+    expect(result.typescript).toContain("value: Schema.String");
     expect(result.typescript).toContain("label: Schema.String");
-    expect(result.typescript).toContain("interface Box<T>");
-    expect(result.typescript).toContain("const Box = <T,>");
+    expect(result.typescript).toContain("interface Box<T extends string>");
+    expect(result.typescript).toContain("const Box = <T extends string> (");
     const checked = await Effect.runPromise(
       typeCheckSource(source, "generic-error.fun"),
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("rejects generic errors with unconstrained or non-schema type parameters", async () => {
+    const loose = await Effect.runPromise(
+      typeCheckSource(
+        `export error Loose<T> = {\n  value: T\n}`,
+        "unconstrained-error.fun",
+      ),
+    );
+    const looseDiagnostics = loose.diagnostics.filter(
+      (d) => d.code === "UNCONSTRAINED_GENERIC_ERROR",
+    );
+    expect(looseDiagnostics).toHaveLength(1);
+    expect(looseDiagnostics[0].diagnosticCode).toBe(
+      "FS_UNCONSTRAINED_GENERIC_ERROR",
+    );
+    expect(looseDiagnostics[0].message).toContain(
+      "unconstrained type parameter",
+    );
+
+    const contracted = await Effect.runPromise(
+      typeCheckSource(
+        `export schema Lookup = (id: String) => String\n\nexport error Contract<T extends Lookup> = {\n  value: T\n}`,
+        "non-schema-error.fun",
+      ),
+    );
+    const contractDiagnostics = contracted.diagnostics.filter(
+      (d) => d.code === "UNCONSTRAINED_GENERIC_ERROR",
+    );
+    expect(contractDiagnostics).toHaveLength(1);
+    expect(contractDiagnostics[0].message).toContain(
+      "not a runtime schema-backed type",
+    );
   });
 
   it("emits generic services as a shape interface, tag class, and type alias", async () => {
@@ -211,12 +244,12 @@ export main =
 
   it("formats and hovers generic declarations", () => {
     const source = format(
-      `error Box<T> = {\n  value: T\n}\nservice Repo<T> = {\n  get: () => Effect<T>\n}\n`,
+      `error Box<T extends String> = {\n  value: T\n}\nservice Repo<T> = {\n  get: () => Effect<T>\n}\n`,
     );
-    expect(source).toContain("error Box<T> = {");
+    expect(source).toContain("error Box<T extends String> = {");
     expect(source).toContain("service Repo<T> = {");
     expect(format(source)).toBe(source);
-    expect(hoverAt(source, "Box")).toContain("error Box<T> = {");
+    expect(hoverAt(source, "Box")).toContain("error Box<T extends String> = {");
     expect(hoverAt(source, "Repo")).toContain("service Repo<T> = {");
   });
 });

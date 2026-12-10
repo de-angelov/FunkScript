@@ -12,6 +12,7 @@ import type {
   ServiceMember,
   TopLevelDeclaration,
   TypeNode,
+  TypeParameter,
   VariantDeclaration,
   VariantField,
 } from "../ast/types.js";
@@ -440,10 +441,16 @@ export function formatSchemaHover(
 }
 
 function formatDeclarationTypeParams(
-  typeParams: { name: { name: string } }[] | undefined,
+  typeParams: TypeParameter[] | undefined,
 ): string {
   return typeParams?.length
-    ? `<${typeParams.map((param) => param.name.name).join(", ")}>`
+    ? `<${typeParams
+        .map((param) =>
+          param.constraint
+            ? `${param.name.name} extends ${formatTypeNode(param.constraint)}`
+            : param.name.name,
+        )
+        .join(", ")}>`
     : "";
 }
 

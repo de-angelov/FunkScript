@@ -1574,15 +1574,20 @@ member list are still accepted and are preserved by the formatter. All three als
 accept type parameters:
 
 ```funscript
-export error Box<T> = { value: T }
+export error Box<T extends String> = { value: T }
 export service Repo<T> = { find: (id: String) => Effect<T> }
 ```
 
 A generic error emits a non-generic `Schema.TaggedError` class, a generic interface
-for the typed error, and a generic constructor (`Box({ value: 42 })` infers
-`Box<Number>`). Fields whose types mention a type parameter are validated with the
-parameter's constraint schema when one is available (`T extends Item` validates with
-`Item`), otherwise with `Schema.Unknown`; the interface carries the precise static type.
+for the typed error, and a generic constructor (`Box({ value: "ok" })` infers
+`Box<String>`). Every type parameter must be **constrained to a runtime
+schema-backed type**: a primitive schema, a data schema, or an array/union/record
+built from them. Fields that mention a type parameter validate with that constraint
+(`T extends Item` validates with `Item`). An unconstrained parameter, or a constraint
+with no runtime schema, is a `FS_UNCONSTRAINED_GENERIC_ERROR` compile error —
+without a schema there is nothing to validate, and `Schema.Unknown` would silently
+pass any value. Concrete errors remain the preferred choice for distinct failure
+reasons, as Effect recommends.
 
 A generic service emits a shape interface, an internal tag class, `const Repo` as
 the usable tag value, a `Repo.Service` type for the shape with untyped parameters,

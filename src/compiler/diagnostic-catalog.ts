@@ -376,6 +376,15 @@ export const DIAGNOSTIC_CATALOG = [
     suggestedAction: "Use a bounded queue or a dropping/sliding strategy.",
   },
   {
+    code: "FS_UNCONSTRAINED_GENERIC_ERROR",
+    funCode: "FUN_TYPE_ERROR",
+    summary: "A generic error type parameter has no schema-backed constraint.",
+    explanation:
+      "Generic errors are constructed at call sites, so a type parameter's runtime schema must come from its constraint. Without one, fields validate with Schema.Unknown.",
+    suggestedAction:
+      "Constrain the parameter to a data schema or primitive schema type, or declare concrete errors instead.",
+  },
+  {
     code: "FS_UNHANDLED_ERROR",
     funCode: "FUN_TYPE_ERROR",
     summary:

@@ -64,6 +64,7 @@ form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 | `FS_TYPED_HOLE` | `FUN_TYPE_ERROR` | An unfinished typed hole remains in the source. |
 | `FS_UNBOUNDED_CONCURRENCY` | `FUN_WARNING` | Unbounded concurrency is configured. |
 | `FS_UNBOUNDED_QUEUE` | `FUN_WARNING` | An unbounded queue is created. |
+| `FS_UNCONSTRAINED_GENERIC_ERROR` | `FUN_TYPE_ERROR` | A generic error type parameter has no schema-backed constraint. |
 | `FS_UNHANDLED_ERROR` | `FUN_TYPE_ERROR` | An Effect error channel does not match the expected failure type. |
 | `FS_UNHANDLED_NULLISH` | `FUN_TYPE_ERROR` | A nullable value is used without handling its nullish case. |
 | `FS_UNSAFE_REFLECT` | `FUN_TYPE_ERROR` | An unsafe reflection API is used. |
