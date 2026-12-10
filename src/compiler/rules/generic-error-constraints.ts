@@ -1,13 +1,14 @@
 import * as path from "node:path";
 import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
-import { resolveFunModule } from "../modules/resolution.js";
+import {
+  createModuleIndex,
+  type NameCollector,
+  type RuleModule,
+} from "./module-exports.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
-export interface GenericErrorCheckModule {
-  file: string;
-  ast?: Program;
-}
+export type GenericErrorCheckModule = RuleModule;
 
 const BUILTIN_SCHEMA_TYPES = new Set([
   "String",
@@ -27,21 +28,21 @@ const DATA_SCHEMA_BODIES = new Set([
   "TsDerivedSchema",
 ]);
 
-function moduleSpecifier(item: {
-  source: { parts: readonly unknown[] };
-}): string {
-  return item.source.parts
-    .map((part) =>
-      part &&
-      typeof part === "object" &&
-      "kind" in part &&
-      part.kind === "StringRawPart" &&
-      "value" in part
-        ? String(part.value)
-        : "",
-    )
-    .join("");
+function dataSchemaNames(ast: Program | undefined): Set<string> {
+  const names = new Set<string>();
+  for (const item of ast?.body ?? []) {
+    const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+    if (
+      decl?.kind === "SchemaDeclaration" &&
+      DATA_SCHEMA_BODIES.has(decl.body.kind)
+    ) {
+      names.add(decl.id.name);
+    }
+  }
+  return names;
 }
+
+const collectDataSchemas: NameCollector = (ast) => dataSchemaNames(ast);
 
 /**
  * Generic errors construct values at their call sites, so a type parameter's
@@ -54,67 +55,10 @@ export function checkGenericErrorConstraints(
   modules: readonly GenericErrorCheckModule[] = [],
   funPath = "",
 ): void {
-  const byModule = new Map<string, Program | undefined>();
-  for (const mod of modules) byModule.set(path.resolve(mod.file), mod.ast);
-  const knownModules = new Set(byModule.keys());
-
-  const resolve = (importer: string, specifier: string): string | undefined => {
-    const target = resolveFunModule(
-      path.resolve(importer),
-      specifier,
-      (candidate) => knownModules.has(path.resolve(candidate)),
-      { directories: true },
-    );
-    return target ? path.resolve(target) : undefined;
-  };
-
-  const exportedSchemaNames = new Map<string, Set<string>>();
-  const schemasExportedBy = (
-    modulePath: string,
-    visiting: Set<string>,
-  ): Set<string> => {
-    const cached = exportedSchemaNames.get(modulePath);
-    if (cached) return cached;
-    if (visiting.has(modulePath)) return new Set();
-    visiting.add(modulePath);
-
-    const names = new Set<string>();
-    const program = byModule.get(modulePath);
-    for (const item of program?.body ?? []) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl?.kind === "SchemaDeclaration" &&
-        DATA_SCHEMA_BODIES.has(decl.body.kind)
-      ) {
-        names.add(decl.id.name);
-      } else if (item.kind === "ExportFromDeclaration") {
-        const target = resolve(modulePath, moduleSpecifier(item));
-        if (!target) continue;
-        const targetNames = schemasExportedBy(target, visiting);
-        for (const spec of item.specifiers) {
-          if (targetNames.has(spec.imported.name)) names.add(spec.local.name);
-        }
-      }
-    }
-    visiting.delete(modulePath);
-    exportedSchemaNames.set(modulePath, names);
-    return names;
-  };
-
-  const currentPath = funPath ? path.resolve(funPath) : undefined;
-  const importedSchemas = new Set<string>();
-  if (currentPath) {
-    for (const item of ast.body) {
-      if (item.kind !== "ImportDeclaration") continue;
-      const target = resolve(currentPath, moduleSpecifier(item));
-      if (!target) continue;
-      const exported = schemasExportedBy(target, new Set([currentPath]));
-      for (const spec of item.specifiers) {
-        if (exported.has(spec.imported.name))
-          importedSchemas.add(spec.local.name);
-      }
-    }
-  }
+  const index = createModuleIndex(modules);
+  const importedSchemas = funPath
+    ? index.importedNames(ast, path.resolve(funPath), collectDataSchemas)
+    : new Set<string>();
 
   const schemaBacked = (type: TypeNode, seen: Set<string>): boolean => {
     switch (type.kind) {
