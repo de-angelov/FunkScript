@@ -300,7 +300,7 @@ export function inferPipelineCompanions(
     );
     return `declare const decode: any;
 const __funkscriptPipelineSource = <T,>(_id: number, value: T): T => value;
-const __funkscriptPipelineStage = <A, B>(_id: number, stage: (value: A) => B): (value: A) => B => stage;
+const __funkscriptPipelineStage = <A, B>(_id: number, stage: (value: A) => B, input: A): B => stage(input);
 const __funkscriptDirectCall = <T,>(_id: number, value: T): T => value;
 const __funkscriptCallCallee = <T,>(_id: number, value: T): T => value;
 ${checkerMarked}`;
@@ -693,7 +693,7 @@ ${checkerMarked}`;
             pipelineSourceNodes.set(Number(node.arguments[0].text), node);
           } else if (
             node.expression.text === "__funkscriptPipelineStage" &&
-            node.arguments.length === 2 &&
+            node.arguments.length >= 2 &&
             ts.isNumericLiteral(node.arguments[0])
           ) {
             pipelineStageNodes.set(Number(node.arguments[0].text), node);
@@ -796,17 +796,27 @@ ${checkerMarked}`;
             const stage = stages[i];
             const stageNode = pipelineStageNodes.get(stage.span.start.offset);
             if (stageNode) {
-              // Keep the stage in pipe's contextual position so data-last calls
-              // can infer their callback parameters from the preceding value.
-              const stageInput = checker
-                .getContextualType(stageNode)
-                ?.getCallSignatures()[0]
-                ?.getParameters()[0];
-              if (stageInput) {
-                const stageInputType = checker.getTypeOfSymbolAtLocation(
-                  stageInput,
-                  stageNode,
-                );
+              // The third argument is the pipe value flowing into the stage. Its
+              // type is the pipeline value type (unlike the stage's own contextual
+              // parameter type, which may be refined by the callee, e.g. join).
+              // Keeping the stage beside it lets data-last callbacks still infer
+              // their parameters from the preceding value.
+              const stageInputNode = stageNode.arguments[2];
+              let stageInputType: Type | undefined;
+              if (stageInputNode) {
+                stageInputType = checker.getTypeAtLocation(stageInputNode);
+              } else {
+                const stageInput = checker
+                  .getContextualType(stageNode)
+                  ?.getCallSignatures()[0]
+                  ?.getParameters()[0];
+                if (stageInput)
+                  stageInputType = checker.getTypeOfSymbolAtLocation(
+                    stageInput,
+                    stageNode,
+                  );
+              }
+              if (stageInputType) {
                 currentCompanion =
                   companionForType(stageInputType) ?? currentCompanion;
                 if (
