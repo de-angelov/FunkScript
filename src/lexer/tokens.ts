@@ -124,7 +124,7 @@ export const KEYWORDS: Record<string, TokenType> = {
 export const BANNED_KEYWORDS: Record<string, string> = {
   fn: "FunkScript functions use the arrow syntax: 'name = (args) => body'.",
   extern:
-    "FunkScript has retired 'extern service'. Declare interfaces using 'service Name' and implement them in a Layer using 'js' for foreign calls.",
+    "FunkScript has retired 'extern service'. Declare interfaces using 'service Name = { ... }' and implement them in a Layer using 'js' for foreign calls.",
   let: "FunkScript has no 'let'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
   var: "FunkScript has no 'var'; use 'name = value' for immutable bindings, or 'mut name = value' for local mutable drafts.",
   const: "FunkScript bindings are const by default; write 'name = value'.",

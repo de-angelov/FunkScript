@@ -88,8 +88,9 @@ describe("FunkScript LSP Server", () => {
         `
 import { Effect } from "effect"
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 `.trim(),
       );
       const consumerPath = path.join(dir, "consumer.fun");
@@ -126,8 +127,9 @@ export useGreeter = () =>
         `
 import { Effect } from "effect"
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<Number>
+}
 `.trim(),
       );
       const consumerPath = path.join(dir, "consumer.fun");
@@ -154,8 +156,9 @@ export useGreeter = () =>
             text: `
 import { Effect } from "effect"
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 `.trim(),
           },
         ],
@@ -2098,7 +2101,7 @@ export schema Config = {
 
       const uri = "file:///services.fun";
       const source = [
-        "error NotFound(id: String)",
+        "error NotFound = { id: String }",
         "service OrderService",
         "  getOrder: (id: String) => Effect<Order, NotFound>",
         "result = OrderService",

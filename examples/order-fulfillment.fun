@@ -87,15 +87,18 @@ export appendAuditEntry = (logs: Array<String>, entry: String) =>
 
 // --- Effect Services & Dependencies ---
 
-export service InventoryService
+export service InventoryService = {
   checkAvailability: (sku: String) => Effect<Boolean>
   reserveStock: (sku: String, qty: Number) => Effect<Boolean>
+}
 
-export service PaymentGateway
+export service PaymentGateway = {
   charge: (orderId: String, amount: Number, method: PaymentMethod) => Effect<String, String>
+}
 
-export service NotificationService
+export service NotificationService = {
   sendConfirmation: (customer: String, message: String) => Effect<Void>
+}
 
 // --- Live Layer Implementations ---
 

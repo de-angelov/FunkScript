@@ -1427,7 +1427,7 @@ export check = (flag: Boolean) =>
   describe("Error declarations, services, and typed holes code generation", () => {
     it("compiles error declarations to Schema.TaggedError", async () => {
       const code = `
-export error UserNotFound(id: String, code: Number)
+export error UserNotFound = { id: String, code: Number }
 `.trim();
 
       const res = await compile(code);
@@ -1447,8 +1447,9 @@ export error UserNotFound(id: String, code: Number)
 
     it("compiles service declarations with custom tag to Context.Service", async () => {
       const code = `
-export service PaymentGateway "custom/payment/gateway"
+export service PaymentGateway "custom/payment/gateway" = {
   charge: (amount: Number) => Effect<Receipt, PaymentFailed>
+}
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));

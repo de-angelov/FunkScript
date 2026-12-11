@@ -128,17 +128,18 @@ export checkSubjectless = (x: Number) =>
       const result = await Effect.runPromise(
         typeCheckSource(
           `
-export service Logger
+export service Logger = {
   log: (msg: String) => Effect<Void>
-
-export service AuditLogger "app/Logger"
+}
+export service AuditLogger "app/Logger" = {
   audit: (msg: String) => Effect<Void>
-
-export service Config "app/cfg"
+}
+export service Config "app/cfg" = {
   get: (key: String) => Effect<String>
-
-export service Config "app/cfg2"
+}
+export service Config "app/cfg2" = {
   get: (key: String) => Effect<String>
+}
 `.trim(),
           "dup-services.fun",
         ),
@@ -158,12 +159,14 @@ export service Config "app/cfg2"
       const result = await Effect.runPromise(
         typeCheckVirtualFiles({
           "a.fun": `
-export service Repo
+export service Repo = {
   find: (id: String) => Effect<String>
+}
 `.trim(),
           "b.fun": `
-export service UserRepo "app/Repo"
+export service UserRepo "app/Repo" = {
   load: (id: String) => Effect<String>
+}
 `.trim(),
         }),
       );
@@ -182,12 +185,14 @@ export service UserRepo "app/Repo"
       const result = await Effect.runPromise(
         typeCheckVirtualFiles({
           "a.fun": `
-export service Repo "app/a-repo"
+export service Repo "app/a-repo" = {
   find: (id: String) => Effect<String>
+}
 `.trim(),
           "b.fun": `
-export service Repo "app/b-repo"
+export service Repo "app/b-repo" = {
   load: (id: String) => Effect<String>
+}
 `.trim(),
         }),
       );

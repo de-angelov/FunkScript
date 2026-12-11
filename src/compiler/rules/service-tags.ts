@@ -63,7 +63,7 @@ export function checkDuplicateServiceTags(
           `Duplicate service tag '${tag}' for service '${serviceName}' (already declared by ${locationDesc}).`,
           "error",
           "Effect Context services are keyed at runtime by their identifier tag string. Duplicate tags cause services to collide during Context and Layer resolution.",
-          `Rename one of the services or give '${serviceName}' a unique custom tag string (e.g. 'service ${serviceName} "app/unique-${serviceName}"').`,
+          `Rename one of the services or give '${serviceName}' a unique custom tag string (e.g. 'service ${serviceName} "app/unique-${serviceName}" = { ... }').`,
           {
             file: existingTag.file,
             line: existingTag.span.start.line,

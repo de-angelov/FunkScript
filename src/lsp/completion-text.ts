@@ -107,7 +107,7 @@ export function collectServiceMembersFromText(
       ) {
         return inner.members.map((m) => ({
           name: m.name.name,
-          detail: formatCompletionType(m.signature),
+          detail: formatCompletionType(m.typeAnnotation),
         }));
       }
     }

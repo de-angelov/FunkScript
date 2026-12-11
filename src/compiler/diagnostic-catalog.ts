@@ -147,6 +147,15 @@ export const DIAGNOSTIC_CATALOG = [
     suggestedAction: "Use Effect Config or pass configuration explicitly.",
   },
   {
+    code: "FS_GENERIC_SERVICE_DIRECT_CALL",
+    funCode: "FUN_TYPE_ERROR",
+    summary: "A direct call is made on a generic service.",
+    explanation:
+      "Effect v4 removed static service accessors, so a direct call resolves through an untyped service instance and loses the generic success type.",
+    suggestedAction:
+      "Bind the service in an effect block and pass it to a helper annotated with `Service<T>`.",
+  },
+  {
     code: "FS_HIDDEN_INPUT",
     funCode: "FUN_TYPE_ERROR",
     summary: "A nondeterministic global input is used.",
@@ -365,6 +374,15 @@ export const DIAGNOSTIC_CATALOG = [
     explanation:
       "An unbounded queue can grow until it exhausts available memory.",
     suggestedAction: "Use a bounded queue or a dropping/sliding strategy.",
+  },
+  {
+    code: "FS_UNCONSTRAINED_GENERIC_ERROR",
+    funCode: "FUN_TYPE_ERROR",
+    summary: "A generic error type parameter has no schema-backed constraint.",
+    explanation:
+      "Generic errors are constructed at call sites, so a type parameter's runtime schema must come from its constraint. Without one, fields validate with Schema.Unknown.",
+    suggestedAction:
+      "Constrain the parameter to a data schema or primitive schema type, or declare concrete errors instead.",
   },
   {
     code: "FS_UNHANDLED_ERROR",

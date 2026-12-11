@@ -112,6 +112,7 @@ export function findFoldingRanges(
         break;
       case "MatchArm":
       case "SchemaDeclaration":
+      case "ErrorDeclaration":
       case "ServiceDeclaration":
       case "EffectBlockExpression":
       case "ParBlockExpression":

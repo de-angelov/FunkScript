@@ -10,8 +10,9 @@ import { Console, Effect, Layer, Option } from "effect"
 
 ts { type GreeterShape = Greeter["Service"]; }
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 
 greetTwice = (greeter: GreeterShape, name: String) =>
   effect {

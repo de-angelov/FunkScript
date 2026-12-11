@@ -124,10 +124,8 @@ export interface RecordSchema extends NodeBase {
   fields: RecordFieldSchema[];
 }
 
-export interface RecordFieldSchema extends NodeBase {
+export interface RecordFieldSchema extends DeclaredField {
   kind: "RecordFieldSchema";
-  name: Identifier;
-  typeAnnotation: TypeNode;
   /** Inline `|>` refinement stages, e.g. `field: String |> Schema.isMinLength(1)`. */
   refinement?: Expression;
   defaultValue?: Expression;
@@ -176,26 +174,37 @@ export interface ImportedTsSchema extends NodeBase {
 export interface ErrorDeclaration extends NodeBase {
   kind: "ErrorDeclaration";
   id: UpperIdentifier;
+  typeParams?: TypeParameter[];
   fields: ErrorField[];
 }
 
-export interface ErrorField extends NodeBase {
-  kind: "ErrorField";
+/**
+ * Shared shape for every named field or member produced by `schema`, `error`,
+ * and `service` bodies. The declaration keyword, not the node kind, decides
+ * what the field means; `kind` records provenance for diagnostics and
+ * formatting only.
+ */
+export interface DeclaredField extends NodeBase {
   name: Identifier;
   typeAnnotation: TypeNode;
+}
+
+export interface ErrorField extends DeclaredField {
+  kind: "ErrorField";
 }
 
 export interface ServiceDeclaration extends NodeBase {
   kind: "ServiceDeclaration";
   id: UpperIdentifier;
+  typeParams?: TypeParameter[];
   customTag?: StringLiteral;
   members: ServiceMember[];
 }
 
-export interface ServiceMember extends NodeBase {
+export interface ServiceMember extends DeclaredField {
   kind: "ServiceMember";
-  name: Identifier;
-  signature: FunctionTypeNode;
+  /** Service members are always function types; validated by the parser. */
+  typeAnnotation: FunctionTypeNode;
 }
 
 export type Expression =

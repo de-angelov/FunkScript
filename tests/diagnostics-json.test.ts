@@ -273,9 +273,9 @@ export flag = (b: Boolean) => match b
     const source = `
 import { Effect, Layer } from "effect"
 
-service AuditLogger
+service AuditLogger = {
   log: (msg: String) => Effect<Number>
-
+}
 AuditLoggerLive = Layer.succeed(AuditLogger, { log: (_msg: String) => Effect.succeed(1) })
 
 prog = effect {
@@ -319,12 +319,12 @@ export eff: Effect<Number> = prog
     const source = `
 import { Effect } from "effect"
 
-service AuditLogger
+service AuditLogger = {
   log: (msg: String) => Effect<Number>
-
-service Db
+}
+service Db = {
   get: () => Effect<Number>
-
+}
 prog = effect {
   a <- AuditLogger.log("hi")
   b <- Db.get()
@@ -356,9 +356,9 @@ export res = Effect.runPromise(prog)
     const source = `
 import { Effect } from "effect"
 
-service Clock2
+service Clock2 = {
   now: () => Effect<Number>
-
+}
 export use: Effect<Number> = effect {
   n <- Clock2.now()
   => n

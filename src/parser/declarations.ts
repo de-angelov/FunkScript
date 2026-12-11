@@ -378,35 +378,78 @@ export function parseImportSource(
   return ctx.parseStringLiteral();
 }
 
+interface DeclarationHeader {
+  start: Position;
+  id: UpperIdentifier;
+  typeParams?: TypeParameter[];
+  customTag?: StringLiteral;
+  hasEquals: boolean;
+}
+
+/**
+ * Shared header for `schema`, `error`, and `service`:
+ * `keyword Name[<T>] ["tag"] =`. Callers that need a custom diagnostic for a
+ * missing `=` pass `requireEquals: false` and validate `hasEquals` themselves.
+ */
+function parseDeclarationHeader(
+  ctx: DeclarationParserContext,
+  keyword: TokenType.SCHEMA | TokenType.ERROR | TokenType.SERVICE,
+  options: {
+    start?: Position;
+    customTag?: boolean;
+    requireEquals?: boolean;
+  } = {},
+): DeclarationHeader {
+  const keywordName =
+    keyword === TokenType.SCHEMA
+      ? "schema"
+      : keyword === TokenType.ERROR
+        ? "error"
+        : "service";
+  const token = ctx.consume(keyword, `Expected '${keywordName}'`);
+  const start = options.start ?? token.span.start;
+  const id = ctx.parseUpperIdentifier();
+
+  let typeParams: TypeParameter[] | undefined;
+  if (ctx.check(TokenType.LT)) {
+    typeParams = ctx.parseTypeParameters();
+  }
+
+  let customTag: StringLiteral | undefined;
+  if (options.customTag && ctx.check(TokenType.STRING)) {
+    customTag = ctx.parseStringLiteral();
+  }
+
+  let hasEquals = false;
+  if (options.requireEquals) {
+    ctx.consume(TokenType.EQ, `Expected '=' after ${keywordName} name`);
+    hasEquals = true;
+  } else {
+    hasEquals = ctx.match(TokenType.EQ);
+  }
+
+  return { start, id, typeParams, customTag, hasEquals };
+}
+
 export function parseSchemaDeclaration(
   ctx: DeclarationParserContext,
   isTs = false,
   tsStart?: Position,
 ): SchemaDeclaration {
-  const start =
-    tsStart ?? ctx.consume(TokenType.SCHEMA, "Expected 'schema'").span.start;
-  if (tsStart) {
-    ctx.consume(TokenType.SCHEMA, "Expected 'schema'");
-  }
-  const id = ctx.parseUpperIdentifier();
-  let typeParams: TypeParameter[] | undefined;
-
-  if (ctx.check(TokenType.LT)) {
-    typeParams = ctx.parseTypeParameters();
-  }
-
-  ctx.consume(TokenType.EQ, "Expected '=' after schema name");
-
+  const header = parseDeclarationHeader(ctx, TokenType.SCHEMA, {
+    start: tsStart,
+    requireEquals: true,
+  });
   const body = isTs ? parseTsDerivedSchema(ctx) : parseSchemaBody(ctx);
   ctx.consumeNewlineOrEof("Expected newline after schema declaration");
 
   return {
     kind: "SchemaDeclaration",
-    id,
-    typeParams,
+    id: header.id,
+    typeParams: header.typeParams,
     body,
     isTs: isTs ? true : undefined,
-    span: { start, end: body.span.end },
+    span: { start: header.start, end: body.span.end },
   };
 }
 
@@ -665,94 +708,147 @@ export function parseTaggedUnionSchema(
   };
 }
 
+function parseErrorField(ctx: DeclarationParserContext): ErrorField {
+  const fName = ctx.parseIdentifier();
+  if (ctx.match(TokenType.QUESTION)) {
+    throw new ParseError(
+      "Optional '?' error field syntax is disabled in FunkScript; use 'Option<T>'",
+      ctx.previous().span,
+    );
+  }
+  ctx.consume(TokenType.COLON, "Expected ':' after error field name");
+  const fType = ctx.parseTypeNode();
+  return {
+    kind: "ErrorField",
+    name: fName,
+    typeAnnotation: fType,
+    span: { start: fName.span.start, end: fType.span.end },
+  };
+}
+
+function parseErrorFields(ctx: DeclarationParserContext): ErrorField[] {
+  const fields: ErrorField[] = [];
+
+  ctx.skipNewlines();
+  ctx.match(TokenType.INDENT);
+
+  while (
+    !ctx.check(TokenType.RBRACE) &&
+    !ctx.check(TokenType.DEDENT) &&
+    !ctx.isAtEnd()
+  ) {
+    ctx.skipNewlines();
+    if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
+    fields.push(parseErrorField(ctx));
+    ctx.match(TokenType.COMMA);
+    ctx.skipNewlines();
+  }
+
+  ctx.match(TokenType.DEDENT);
+  ctx.consume(TokenType.RBRACE, "Expected '}' after error fields");
+  return fields;
+}
+
 export function parseErrorDeclaration(
   ctx: DeclarationParserContext,
 ): ErrorDeclaration {
-  const start = ctx.consume(TokenType.ERROR, "Expected 'error'").span.start;
-  const id = ctx.parseUpperIdentifier();
-  const fields: ErrorField[] = [];
+  const header = parseDeclarationHeader(ctx, TokenType.ERROR);
 
-  if (ctx.match(TokenType.LPAREN)) {
-    if (!ctx.check(TokenType.RPAREN)) {
-      do {
-        const fName = ctx.parseIdentifier();
-        if (ctx.match(TokenType.QUESTION)) {
-          throw new ParseError(
-            "Optional '?' error field syntax is disabled in FunkScript; use 'Option<T>'",
-            ctx.previous().span,
-          );
-        }
-        ctx.consume(TokenType.COLON, "Expected ':' after error field name");
-        const fType = ctx.parseTypeNode();
-        fields.push({
-          kind: "ErrorField",
-          name: fName,
-          typeAnnotation: fType,
-          span: { start: fName.span.start, end: fType.span.end },
-        });
-      } while (ctx.match(TokenType.COMMA) && !ctx.check(TokenType.RPAREN));
-    }
-    ctx.consume(TokenType.RPAREN, "Expected ')' after error fields");
+  if (!header.hasEquals) {
+    throw new ParseError(
+      ctx.check(TokenType.LPAREN)
+        ? "'error' declarations use a braced body. Write 'error Name = { field: Type }'."
+        : "Expected '=' after error name",
+      ctx.peek().span,
+    );
   }
+
+  ctx.skipNewlines();
+  if (!ctx.check(TokenType.LBRACE)) {
+    throw new ParseError(
+      "Expected '{' after '=' in error declaration",
+      ctx.peek().span,
+    );
+  }
+  ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
+  const fields = parseErrorFields(ctx);
 
   ctx.consumeNewlineOrEof("Expected newline after error declaration");
 
   return {
     kind: "ErrorDeclaration",
-    id,
+    id: header.id,
+    typeParams: header.typeParams,
     fields,
-    span: { start, end: ctx.previous().span.end },
+    span: { start: header.start, end: ctx.previous().span.end },
+  };
+}
+
+function parseServiceMember(ctx: DeclarationParserContext): ServiceMember {
+  const mStart = ctx.peek().span.start;
+  const mName = ctx.parseIdentifier();
+  ctx.consume(TokenType.COLON, "Expected ':' after service member name");
+  const sig = ctx.parseFunctionTypeNode();
+  if (sig.kind !== "FunctionTypeNode") {
+    throw new ParseError(
+      "Expected function type signature for service member",
+      sig.span,
+    );
+  }
+  return {
+    kind: "ServiceMember",
+    name: mName,
+    typeAnnotation: sig,
+    span: { start: mStart, end: sig.span.end },
   };
 }
 
 export function parseServiceDeclaration(
   ctx: DeclarationParserContext,
 ): ServiceDeclaration {
-  const start = ctx.consume(TokenType.SERVICE, "Expected 'service'").span.start;
-  const id = ctx.parseUpperIdentifier();
-  let customTag: StringLiteral | undefined;
+  const header = parseDeclarationHeader(ctx, TokenType.SERVICE, {
+    customTag: true,
+  });
 
-  if (ctx.check(TokenType.STRING)) {
-    customTag = ctx.parseStringLiteral();
+  if (!header.hasEquals) {
+    throw new ParseError(
+      "'service' declarations use a braced body. Write 'service Name = { method: (...) => Effect<...> }'.",
+      ctx.peek().span,
+    );
   }
 
-  ctx.consume(TokenType.NEWLINE, "Expected newline before service members");
-  ctx.consume(TokenType.INDENT, "Expected indent before service members");
-
+  ctx.skipNewlines();
+  if (!ctx.check(TokenType.LBRACE)) {
+    throw new ParseError(
+      "Expected '{' after '=' in service declaration",
+      ctx.peek().span,
+    );
+  }
+  ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
   const members: ServiceMember[] = [];
-  while (!ctx.check(TokenType.DEDENT) && !ctx.isAtEnd()) {
+  ctx.skipNewlines();
+  ctx.match(TokenType.INDENT);
+  while (
+    !ctx.check(TokenType.RBRACE) &&
+    !ctx.check(TokenType.DEDENT) &&
+    !ctx.isAtEnd()
+  ) {
     ctx.skipNewlines();
-    if (ctx.check(TokenType.DEDENT)) break;
-
-    const mStart = ctx.peek().span.start;
-    const mName = ctx.parseIdentifier();
-    ctx.consume(TokenType.COLON, "Expected ':' after service member name");
-    const sig = ctx.parseFunctionTypeNode();
-    if (sig.kind !== "FunctionTypeNode") {
-      throw new ParseError(
-        "Expected function type signature for service member",
-        sig.span,
-      );
-    }
-
-    members.push({
-      kind: "ServiceMember",
-      name: mName,
-      signature: sig,
-      span: { start: mStart, end: sig.span.end },
-    });
-
+    if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
+    members.push(parseServiceMember(ctx));
     ctx.skipNewlines();
+    ctx.match(TokenType.COMMA);
   }
-
-  ctx.consume(TokenType.DEDENT, "Expected unindent after service members");
+  ctx.match(TokenType.DEDENT);
+  ctx.consume(TokenType.RBRACE, "Expected '}' after service members");
 
   return {
     kind: "ServiceDeclaration",
-    id,
-    customTag,
+    id: header.id,
+    typeParams: header.typeParams,
+    customTag: header.customTag,
     members,
-    span: { start, end: ctx.previous().span.end },
+    span: { start: header.start, end: ctx.previous().span.end },
   };
 }
 

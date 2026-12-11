@@ -2,17 +2,24 @@
 
 import { Console, Effect, Layer } from "effect"
 
-export error NotFound(id: String)
-export error PaymentDeclined(reason: String)
+export error NotFound = {
+  id: String
+}
+export error PaymentDeclined = {
+  reason: String
+}
 
-export service UserRepo
+export service UserRepo = {
   find: (id: String) => Effect<String, NotFound>
+}
 
-export service PaymentGateway
+export service PaymentGateway = {
   charge: (amount: Number) => Effect<Void, PaymentDeclined>
+}
 
-export service ConfigRepo
+export service ConfigRepo = {
   loadDefaults: () => Effect<String, NotFound>
+}
 
 export checkout = (userId: String, amount: Number) =>
   effect {

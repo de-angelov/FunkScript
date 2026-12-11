@@ -39,11 +39,11 @@ export schema Shape =
 
 export schema Mapper = (input: String) => Number
 
-export error NotFound(id: String)
+export error NotFound = { id: String }
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
-
+}
 greetingPrefix = "Hello"
 `.trim();
 
@@ -106,14 +106,14 @@ greetingPrefix = "Hello"
     const source = `
 import { Effect, Layer } from "effect"
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
-
-export service AuditLogger
+}
+export service AuditLogger = {
   log: (msg: String) => Effect<Void>
-
-export error NotFound(id: String)
-export error Timeout(ms: Number)
+}
+export error NotFound = { id: String }
+export error Timeout = { ms: Number }
 
 export loadGreeting = (id: String, shouldFail: Boolean) =>
   effect {
@@ -312,7 +312,7 @@ export makeItem = (id: String): Effect<Item> => Effect.succeed({ id: id, qty: 1 
     try {
       await fs.writeFile(
         path.join(projectDir, "greeter.fun"),
-        "export service Greeter\n  greet: (name: String) => String\n",
+        "export service Greeter = {\n  greet: (name: String) => String\n}",
         "utf-8",
       );
 
@@ -366,8 +366,9 @@ export makeItem = (id: String): Effect<Item> => Effect.succeed({ id: id, qty: 1 
         `
 import { Effect } from "effect"
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 `.trim(),
         "utf-8",
       );
@@ -457,9 +458,9 @@ export useGreeter = () =>
         "demo.fun": `
 import { Effect } from "effect"
 
-export service Auth
+export service Auth = {
   currentUser: () => Effect<String>
-
+}
 export greet = (): Effect<String, Never, Auth> =>
   effect {
     user <- Auth.currentUser()

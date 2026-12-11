@@ -32,8 +32,9 @@ describe("hover consistency", () => {
   });
 
   it("renders service layers, members, and parameters consistently", () => {
-    const source = `export service Greeter
+    const source = `export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 
 export GreeterLive = Greeter {
   greet: (name) => Effect.succeed("Hello, {name}!")
@@ -120,8 +121,9 @@ x = p.name`;
   });
 
   it("renders unannotated parameter inference in FunScript spelling", () => {
-    const source = `export service Greeter
+    const source = `export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 
 export GreeterLive = Greeter {
   greet: (name) => Effect.succeed("Hello, {name}!")
@@ -218,8 +220,9 @@ x = Layer.scoped(1)`;
   });
 
   it("keeps declaration hover when unrelated code has a type error", () => {
-    const source = `export service Greeter
+    const source = `export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 
 export broken: MissingType = 1`;
     expect(hoverAt(source, "Greeter")).toContain("export service Greeter");

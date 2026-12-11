@@ -18,6 +18,7 @@ import type {
   TopLevelDeclaration,
   TypeNode,
 } from "../ast/types.js";
+import { declarationFields } from "../ast/fields.js";
 import {
   getParsedDocument,
   type ParsedDocumentCache,
@@ -166,21 +167,15 @@ export class DefinitionFinder {
             }
           }
         }
-      } else if (decl.kind === "ErrorDeclaration") {
-        for (const field of decl.fields) {
+      } else if (
+        decl.kind === "ErrorDeclaration" ||
+        decl.kind === "ServiceDeclaration"
+      ) {
+        for (const field of declarationFields(decl) ?? []) {
           this.members.set(field.name.name, {
             name: field.name.name,
             declarationNode: field,
             identifierNode: field.name,
-            kind: "field",
-          });
-        }
-      } else if (decl.kind === "ServiceDeclaration") {
-        for (const member of decl.members) {
-          this.members.set(member.name.name, {
-            name: member.name.name,
-            declarationNode: member,
-            identifierNode: member.name,
             kind: "field",
           });
         }
@@ -351,29 +346,7 @@ export class DefinitionFinder {
         break;
       }
 
-      case "ErrorDeclaration": {
-        if (this.isCursorIn(decl.id)) {
-          this.found = {
-            originNode: decl.id,
-            declarationNode: outerNode,
-            targetIdentifierNode: decl.id,
-          };
-          return;
-        }
-        for (const field of decl.fields) {
-          if (this.isCursorIn(field.name)) {
-            this.found = {
-              originNode: field.name,
-              declarationNode: field,
-              targetIdentifierNode: field.name,
-            };
-            return;
-          }
-          this.visitTypeNode(field.typeAnnotation, scope);
-        }
-        break;
-      }
-
+      case "ErrorDeclaration":
       case "ServiceDeclaration": {
         if (this.isCursorIn(decl.id)) {
           this.found = {
@@ -383,16 +356,16 @@ export class DefinitionFinder {
           };
           return;
         }
-        for (const member of decl.members) {
-          if (this.isCursorIn(member.name)) {
+        for (const field of declarationFields(decl) ?? []) {
+          if (this.isCursorIn(field.name)) {
             this.found = {
-              originNode: member.name,
-              declarationNode: member,
-              targetIdentifierNode: member.name,
+              originNode: field.name,
+              declarationNode: field,
+              targetIdentifierNode: field.name,
             };
             return;
           }
-          this.visitTypeNode(member.signature, scope);
+          this.visitTypeNode(field.typeAnnotation, scope);
         }
         break;
       }

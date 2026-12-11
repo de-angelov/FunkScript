@@ -11,7 +11,7 @@ describe("imported schema hover", () => {
     try {
       writeFileSync(
         join(root, "errors.fun"),
-        "export error DatabaseError(message: String)\n",
+        "export error DatabaseError = { message: String }\n",
       );
       const source =
         'import { DatabaseError } from "./errors.fun"\nmake = () => DatabaseError({ message: "oops" })\n';
@@ -36,7 +36,7 @@ describe("imported schema hover", () => {
       });
       expect(
         (hover?.contents as { value: string } | undefined)?.value,
-      ).toContain("error DatabaseError(message: String)");
+      ).toContain("error DatabaseError = { message: String }");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -49,7 +49,7 @@ describe("imported schema hover", () => {
       });
     open(
       "file:///project/errors.fun",
-      "export error DatabaseError(message: String)\nexport error UsernameTaken(message: String)\n",
+      "export error DatabaseError = { message: String }\nexport error UsernameTaken = { message: String }\n",
     );
     const uri = "file:///project/database.fun";
     open(
@@ -80,7 +80,7 @@ describe("imported schema hover", () => {
       });
     open(
       "file:///project/errors.fun",
-      "export error DatabaseError(message: String)\n",
+      "export error DatabaseError = { message: String }\n",
     );
     open(
       "file:///project/barrel.fun",
@@ -100,7 +100,7 @@ describe("imported schema hover", () => {
       });
       expect(
         (hover?.contents as { value: string } | undefined)?.value,
-      ).toContain("error DatabaseError(message: String)");
+      ).toContain("error DatabaseError = { message: String }");
       expect(hover?.range?.start.line).toBe(line);
     }
     const shadow = await server.onHoverHandler({
@@ -117,7 +117,7 @@ describe("imported schema hover", () => {
       });
     open(
       "file:///project/errors.fun",
-      "export error Bad(message: String)\nexport error Worse(message: String)\nexport schema AppError = Bad | Worse\n",
+      "export error Bad = { message: String }\nexport error Worse = { message: String }\nexport schema AppError = Bad | Worse\n",
     );
     open(
       "file:///project/barrel.fun",

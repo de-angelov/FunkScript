@@ -1015,18 +1015,18 @@ See also: `Effect`, `effect`.
 Declares a typed error schema backed by Schema.TaggedError.
 
 ```funscript
-error ErrorName(field: Type, ...)
+error ErrorName = { field: Type, ... }
 ```
 
-Defines a domain error with a discriminator `_tag` matching the error name.
+Defines a domain error with a discriminator `_tag` matching the error name. Generic errors (`error Box<T extends String> = { ... }`) emit a typed `Box<T>` error and constructor. Every type parameter must be constrained to a runtime schema-backed type; unconstrained parameters are rejected so fields never silently validate with `Schema.Unknown`.
 
 Because errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.
 
 ### Syntax-checked example
 
 ```funscript
-export error NotFound(id: String)
-export error Unauthorized(reason: String)
+export error NotFound = { id: String }
+export error Unauthorized = { reason: String }
 
 lookup = (id: String) =>
   Effect.fail(NotFound({ id }))
@@ -1042,19 +1042,19 @@ Exports a binding, schema, error, service, or default value from the module.
 ```funscript
 export name = value
 export schema Name = ...
-export error Name(...)
-export service Name ...
+export error Name = { ... }
+export service Name = { ... }
 export default expression
 ```
 
-Exposes module members to other files. Supports both named exports (`export name = value`) and default exports (`export default expr`).
+Exposes module members to other files. Supports both named exports (`export name = value`) and default exports (`export default expr`). All three named declarations share the `keyword Name [<T>] [tag] = body` shape.
 
 ### Syntax-checked example
 
 ```funscript
 export greet = (name: String) => "Hello, {name}!"
 export schema User = { id: String, name: String }
-export error ValidationError(message: String)
+export error ValidationError = { message: String }
 export default greet
 ```
 
@@ -1842,20 +1842,20 @@ See also: `schema`, `Option`.
 Declares a dependency-injected service interface.
 
 ```funscript
-service ServiceName
-  methodName: (param: Type) => Effect<Success, Error>
+service ServiceName = { methodName: (param: Type) => Effect<Success, Error> }
 ```
 
-Defines a service contract that compiles to an Effect `Context.Service` tag.
+Defines a service contract that compiles to an Effect `Context.Service` tag. Generic services (`service Repo<T> = { ... }`) also emit a `Repo<T>` shape type for typed parameters and `Repo.Service` for the untyped shape. Direct calls such as `Repo.find(...)` are rejected: bind the service and pass it to a typed helper.
 
 Calls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Use `Service { ... }` for a ready implementation or `Service { effect { ... } }` for construction that needs to run an Effect in the layer's scope.
 
 ### Syntax-checked example
 
 ```funscript
-export service UserRepo
+export service UserRepo = {
   find: (id: String) => Effect<User, NotFound>
   save: (user: User) => Effect<Void>
+}
 
 export UserRepoLive = UserRepo {
   find: (id) => Effect.succeed({ id, name: "Ada" })

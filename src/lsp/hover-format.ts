@@ -12,6 +12,7 @@ import type {
   ServiceMember,
   TopLevelDeclaration,
   TypeNode,
+  TypeParameter,
   VariantDeclaration,
   VariantField,
 } from "../ast/types.js";
@@ -439,18 +440,33 @@ export function formatSchemaHover(
   return parts.join("\n\n");
 }
 
+function formatDeclarationTypeParams(
+  typeParams: TypeParameter[] | undefined,
+): string {
+  return typeParams?.length
+    ? `<${typeParams
+        .map((param) =>
+          param.constraint
+            ? `${param.name.name} extends ${formatTypeNode(param.constraint)}`
+            : param.name.name,
+        )
+        .join(", ")}>`
+    : "";
+}
+
 function formatErrorSignature(
   decl: ErrorDeclaration,
   isExported: boolean,
 ): string {
   const prefix = isExported ? "export " : "";
+  const typeParams = formatDeclarationTypeParams(decl.typeParams);
   if (decl.fields.length === 0) {
-    return `${prefix}error ${decl.id.name}`;
+    return `${prefix}error ${decl.id.name}${typeParams} = {}`;
   }
   const fields = decl.fields
-    .map((f) => `${f.name.name}: ${formatTypeNode(f.typeAnnotation)}`)
-    .join(", ");
-  return `${prefix}error ${decl.id.name}(${fields})`;
+    .map((f) => `  ${formatFieldSignature(f)}`)
+    .join("\n");
+  return `${prefix}error ${decl.id.name}${typeParams} = {\n${fields}\n}`;
 }
 
 function formatServiceSignature(
@@ -458,17 +474,19 @@ function formatServiceSignature(
   isExported: boolean,
 ): string {
   const prefix = isExported ? "export " : "";
+  const typeParams = formatDeclarationTypeParams(decl.typeParams);
+  const tag = decl.customTag ? ` ${decl.customTag.raw}` : "";
   if (decl.members.length === 0) {
-    return `${prefix}service ${decl.id.name}`;
+    return `${prefix}service ${decl.id.name}${typeParams}${tag} = {}`;
   }
   const members = decl.members
     .map((m) => `  ${formatServiceMemberSignature(m)}`)
     .join("\n");
-  return `${prefix}service ${decl.id.name}\n${members}`;
+  return `${prefix}service ${decl.id.name}${typeParams}${tag} = {\n${members}\n}`;
 }
 
 export function formatServiceMemberSignature(member: ServiceMember): string {
-  return `${member.name.name}: ${formatTypeNode(member.signature)}`;
+  return `${member.name.name}: ${formatTypeNode(member.typeAnnotation)}`;
 }
 
 export function formatFieldSignature(
