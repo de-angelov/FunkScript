@@ -16,6 +16,7 @@ import {
 } from "typescript71/sync";
 import { isFunSourceFile } from "./modules/source-files.js";
 import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
+import { isBunRuntime } from "../bun-env.js";
 
 /** Experimental native TypeScript project. Files are generated in memory. */
 export class TypeScript7Context {
@@ -39,11 +40,7 @@ export class TypeScript7Context {
       fileExists?: (file: string) => boolean;
     } = {},
   ) {
-    if (
-      (typeof Bun !== "undefined" ||
-        Boolean((process.versions as { bun?: string }).bun)) &&
-      !process.env.FUNKSCRIPT_BUN_PRELOADED
-    )
+    if (isBunRuntime() && !process.env.FUNKSCRIPT_BUN_PRELOADED)
       throw new Error(
         "TypeScript 7's native API requires the FunkScript Bun preload. Run with `bun --preload funkscript/bun/preload ...` or use the FunkScript CLI.",
       );
@@ -197,10 +194,13 @@ export class TypeScript7Context {
           (file) => !this.files.has(file),
         );
         const roots = [...this.files.keys()];
-        const previousRoots = [...previousFiles.keys()];
+        const sortedRoots = [...roots].sort();
+        const sortedPreviousRoots = [...previousFiles.keys()].sort();
         const rootsChanged =
-          roots.length !== previousRoots.length ||
-          roots.some((file, index) => file !== previousRoots[index]);
+          sortedRoots.length !== sortedPreviousRoots.length ||
+          sortedRoots.some(
+            (file, index) => file !== sortedPreviousRoots[index],
+          );
         const next = previous.update({
           fileSystem: createFileSystemLayer([...this.files], { removedPaths }),
           ...(rootsChanged

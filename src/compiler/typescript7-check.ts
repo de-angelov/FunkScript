@@ -43,9 +43,8 @@ import {
 } from "./diagnostic-enrichment.js";
 import { resolveFunModule } from "./modules/resolution.js";
 import {
-  JSX_INTRINSICS_DECLARATION,
-  TS_RESET_DECLARATION,
-  TYPE_FEST_DECLARATION,
+  setBaseProbeIntrinsics,
+  syncJsxProbeIntrinsic,
 } from "./typescript-intrinsics.js";
 import { TypeScript7Context } from "./typescript7-context.js";
 
@@ -203,25 +202,15 @@ export async function checkTypeScript7(
     return earlyDiagnostics;
   }
 
-  files.set(
-    path.join(cwd, "__funkscript_ts_reset__.d.ts"),
-    TS_RESET_DECLARATION,
-  );
-  files.set(
-    path.join(cwd, "__funkscript_type_fest__.d.ts"),
-    TYPE_FEST_DECLARATION,
-  );
-  if (
+  setBaseProbeIntrinsics(files, cwd);
+  syncJsxProbeIntrinsic(
+    files,
     [...sources.keys()].some((file) => file.endsWith(".tsx")) &&
-    ![...sources.values()].some((source) =>
-      /namespace\s+JSX[\s\S]*?IntrinsicElements/.test(source.tsCode),
-    )
-  ) {
-    files.set(
-      path.join(cwd, "__funkscript_jsx_intrinsics__.d.ts"),
-      JSX_INTRINSICS_DECLARATION,
-    );
-  }
+      ![...sources.values()].some((source) =>
+        /namespace\s+JSX[\s\S]*?IntrinsicElements/.test(source.tsCode),
+      ),
+    cwd,
+  );
   const checkStart = sourceTiming ? performance.now() : 0;
   const project = session?.prepare(files, options?.compilerOptions);
   const context =

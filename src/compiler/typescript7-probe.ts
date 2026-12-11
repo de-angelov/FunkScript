@@ -8,9 +8,8 @@ import {
   type RawCompilerOptions,
 } from "typescript71/sync";
 import {
-  JSX_INTRINSICS_DECLARATION,
-  TS_RESET_DECLARATION,
-  TYPE_FEST_DECLARATION,
+  setBaseProbeIntrinsics,
+  syncJsxProbeIntrinsic,
 } from "./typescript-intrinsics.js";
 import { TypeScript7Context } from "./typescript7-context.js";
 
@@ -86,38 +85,38 @@ export type TypeScriptProbeContext = (
   filename: string,
 ) => TypeScript7Context;
 
+export interface TypeScript7ProbeMatch {
+  sourceFile: SourceFile;
+  checker: Checker;
+  program: Program;
+}
+
+export interface TypeScript7Probe {
+  check(generated: string): TypeScript7ProbeMatch | undefined;
+  close(): void;
+}
+
 /** Keep a native project alive while one compiler pass refines its input. */
 export function createTypeScript7Probe(
   sources: TypeScriptProbeSources,
   getContext?: TypeScriptProbeContext,
-) {
+): TypeScript7Probe {
   const filename = path.resolve(sources.getNormalizedFilename());
-  const files = new Map([
+  const files = new Map<string, string>([
     ...sources.getAuxiliarySources(),
     [filename, ""],
-    [
-      path.resolve("__funkscript_ts_reset__.d.ts"),
-      TS_RESET_DECLARATION,
-    ] as const,
-    [
-      path.resolve("__funkscript_type_fest__.d.ts"),
-      TYPE_FEST_DECLARATION,
-    ] as const,
   ]);
-  const jsxFile = path.resolve("__funkscript_jsx_intrinsics__.d.ts");
+  setBaseProbeIntrinsics(files);
   let native: TypeScript7Context | undefined;
   let nativeKey: string | undefined;
   return {
     check(generated: string) {
       files.set(filename, generated);
-      if (
+      syncJsxProbeIntrinsic(
+        files,
         filename.endsWith(".tsx") &&
-        !/namespace\s+JSX[\s\S]*?IntrinsicElements/.test(generated)
-      ) {
-        files.set(jsxFile, JSX_INTRINSICS_DECLARATION);
-      } else {
-        files.delete(jsxFile);
-      }
+          !/namespace\s+JSX[\s\S]*?IntrinsicElements/.test(generated),
+      );
       let context: TypeScript7Context;
       if (getContext) {
         context = getContext(files, generated, filename);

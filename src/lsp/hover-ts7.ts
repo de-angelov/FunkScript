@@ -6,7 +6,9 @@ import {
   SymbolFlags,
   TypeFlags,
   TypeFormatFlags,
+  type Checker,
   type Symbol as TypeScriptSymbol,
+  type Type,
 } from "typescript71/sync";
 import {
   editorProbeFiles,
@@ -82,6 +84,111 @@ export function importedSchemaTypeTypeScript7(
   );
 }
 
+interface SymbolMatchCandidate {
+  symbol: TypeScriptSymbol;
+  node: ts.Identifier;
+  line: number;
+  character: number;
+}
+
+export interface HoverSymbolResult {
+  type: string;
+  needsSchemaFallback: boolean;
+  unresolved: boolean;
+  docs: string;
+  tags: string;
+  signature?: { parameterTypes: string[]; returnType: string };
+}
+
+function selectSymbolMatch(
+  sourceFile: ts.SourceFile,
+  checker: Checker,
+  name: string,
+  position: { line: number; character: number },
+  companion?: string,
+): { symbol: TypeScriptSymbol; node: ts.Identifier } | null {
+  const found = new Map<
+    number,
+    { symbol: TypeScriptSymbol; node: ts.Identifier }
+  >();
+  const candidates: SymbolMatchCandidate[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isIdentifier(node) &&
+      node.text === name &&
+      (!companion ||
+        (ts.isPropertyAccessExpression(node.parent) &&
+          node.parent.name === node &&
+          ts.isIdentifier(node.parent.expression) &&
+          node.parent.expression.text === companion))
+    ) {
+      const symbol = checker.getSymbolAtLocation(node);
+      if (symbol) {
+        found.set(symbol.id, { symbol, node });
+        candidates.push({
+          symbol,
+          node,
+          ...sourceFile.getLineAndCharacterOfPosition(
+            node.getStart(sourceFile),
+          ),
+        });
+      }
+    }
+    node.forEachChild(visit);
+  };
+  visit(sourceFile);
+  if (!candidates.length) return null;
+  if (found.size === 1) return [...found.values()][0];
+  candidates.sort(
+    (a, b) =>
+      Math.abs(a.line - position.line) - Math.abs(b.line - position.line) ||
+      Math.abs(a.character - position.character) -
+        Math.abs(b.character - position.character),
+  );
+  return candidates[0];
+}
+
+function extractCallSignature(
+  checker: Checker,
+  resolved: Type,
+  node: ts.Identifier,
+): { parameterTypes: string[]; returnType: string } | undefined {
+  const callSignature = checker.getSignaturesOfType(
+    resolved,
+    SignatureKind.Call,
+  )[0];
+  if (!callSignature) return undefined;
+  return {
+    parameterTypes: callSignature
+      .getParameters()
+      .map((parameter) =>
+        checker.typeToString(
+          checker.getTypeOfSymbolAtLocation(parameter, node),
+          node,
+          TypeFormatFlags.NoTruncation,
+        ),
+      ),
+    returnType: checker.typeToString(
+      checker.getReturnTypeOfSignature(callSignature),
+      node,
+      TypeFormatFlags.NoTruncation,
+    ),
+  };
+}
+
+function formatDocumentedTags(
+  documented: TypeScriptSymbol,
+  checker: Checker,
+): string {
+  return [
+    ...new Set(
+      documented
+        .getJsDocTags(checker)
+        .map((tag) => `@${tag.name}${tag.text ? ` ${tag.text}` : ""}`),
+    ),
+  ].join("\n");
+}
+
 /** Resolve a generated symbol's type and documentation with the native compiler. */
 export function hoverSymbolTypeScript7(
   filename: string,
@@ -90,14 +197,7 @@ export function hoverSymbolTypeScript7(
   position: { line: number; character: number },
   companion?: string,
   auxiliary?: ReadonlyMap<string, string>,
-): {
-  type: string;
-  needsSchemaFallback: boolean;
-  unresolved: boolean;
-  docs: string;
-  tags: string;
-  signature?: { parameterTypes: string[]; returnType: string };
-} | null {
+): HoverSymbolResult | null {
   const file = path.resolve(filename);
   const files = editorProbeFiles(file, text);
   for (const [auxiliaryFile, auxiliarySource] of auxiliary ?? [])
@@ -108,54 +208,14 @@ export function hoverSymbolTypeScript7(
       files,
       { jsx: file.endsWith(".tsx"), nodeImportsFrom: text },
       (sourceFile, checker) => {
-        const found = new Map<
-          number,
-          { symbol: TypeScriptSymbol; node: ts.Identifier }
-        >();
-        const candidates: Array<{
-          symbol: TypeScriptSymbol;
-          node: ts.Identifier;
-          line: number;
-          character: number;
-        }> = [];
-        const visit = (node: ts.Node): void => {
-          if (
-            ts.isIdentifier(node) &&
-            node.text === name &&
-            (!companion ||
-              (ts.isPropertyAccessExpression(node.parent) &&
-                node.parent.name === node &&
-                ts.isIdentifier(node.parent.expression) &&
-                node.parent.expression.text === companion))
-          ) {
-            const symbol = checker.getSymbolAtLocation(node);
-            if (symbol) {
-              found.set(symbol.id, { symbol, node });
-              candidates.push({
-                symbol,
-                node,
-                ...sourceFile.getLineAndCharacterOfPosition(
-                  node.getStart(sourceFile),
-                ),
-              });
-            }
-          }
-          node.forEachChild(visit);
-        };
-        visit(sourceFile);
-        if (!candidates.length) return null;
-        let selected: { symbol: TypeScriptSymbol; node: ts.Identifier };
-        if (found.size === 1) selected = [...found.values()][0];
-        else {
-          candidates.sort(
-            (a, b) =>
-              Math.abs(a.line - position.line) -
-                Math.abs(b.line - position.line) ||
-              Math.abs(a.character - position.character) -
-                Math.abs(b.character - position.character),
-          );
-          selected = candidates[0];
-        }
+        const selected = selectSymbolMatch(
+          sourceFile,
+          checker,
+          name,
+          position,
+          companion,
+        );
+        if (!selected) return null;
         const { symbol, node } = selected;
         const valueType = checker.getTypeOfSymbolAtLocation(symbol, node);
         const resolved =
@@ -172,28 +232,7 @@ export function hoverSymbolTypeScript7(
           symbol.flags & SymbolFlags.Alias
             ? checker.getAliasedSymbol(symbol)
             : symbol;
-        const callSignature = checker.getSignaturesOfType(
-          resolved,
-          SignatureKind.Call,
-        )[0];
-        const signature = callSignature
-          ? {
-              parameterTypes: callSignature
-                .getParameters()
-                .map((parameter) =>
-                  checker.typeToString(
-                    checker.getTypeOfSymbolAtLocation(parameter, node),
-                    node,
-                    TypeFormatFlags.NoTruncation,
-                  ),
-                ),
-              returnType: checker.typeToString(
-                checker.getReturnTypeOfSignature(callSignature),
-                node,
-                TypeFormatFlags.NoTruncation,
-              ),
-            }
-          : undefined;
+        const signature = extractCallSignature(checker, resolved, node);
         return {
           type,
           needsSchemaFallback:
@@ -202,13 +241,7 @@ export function hoverSymbolTypeScript7(
             type.startsWith(`${name}<`),
           unresolved: resolved.isErrorType(),
           docs: documented.getDocumentationComment(checker),
-          tags: [
-            ...new Set(
-              documented
-                .getJsDocTags(checker)
-                .map((tag) => `@${tag.name}${tag.text ? ` ${tag.text}` : ""}`),
-            ),
-          ].join("\n"),
+          tags: formatDocumentedTags(documented, checker),
           ...(signature ? { signature } : {}),
         };
       },

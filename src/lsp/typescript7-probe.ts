@@ -1,5 +1,4 @@
 import { builtinModules } from "node:module";
-import { resolve } from "node:path";
 import type { SourceFile } from "typescript71/ast";
 import { createFileSystemLayer } from "typescript71/fs";
 import {
@@ -10,9 +9,8 @@ import {
   type Checker,
 } from "typescript71/sync";
 import {
-  JSX_INTRINSICS_DECLARATION,
-  TS_RESET_DECLARATION,
-  TYPE_FEST_DECLARATION,
+  setBaseProbeIntrinsics,
+  syncJsxProbeIntrinsic,
 } from "../compiler/typescript-intrinsics.js";
 
 const nodeModules = new Set(
@@ -25,8 +23,7 @@ export function editorProbeFiles(
   files = new Map<string, string>(),
 ): Map<string, string> {
   files.set(file, text);
-  files.set(resolve("__funkscript_ts_reset__.d.ts"), TS_RESET_DECLARATION);
-  files.set(resolve("__funkscript_type_fest__.d.ts"), TYPE_FEST_DECLARATION);
+  setBaseProbeIntrinsics(files);
   return files;
 }
 
@@ -37,11 +34,7 @@ export function inspectEditorTypeScript<T>(
   options: { jsx: boolean; nodeImportsFrom?: string },
   inspect: (sourceFile: SourceFile, checker: Checker, api: API) => T,
 ): T | undefined {
-  if (options.jsx)
-    files.set(
-      resolve("__funkscript_jsx_intrinsics__.d.ts"),
-      JSX_INTRINSICS_DECLARATION,
-    );
+  syncJsxProbeIntrinsic(files, options.jsx);
   const includeNodeTypes = [
     ...(options.nodeImportsFrom ?? "").matchAll(/\bfrom\s*["']([^"']+)["']/g),
   ].some((match) => nodeModules.has(match[1]));

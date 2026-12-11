@@ -9,6 +9,12 @@ import { probeCompilerOptions } from "./typescript7-probe.js";
 type Observation = "kind" | "stat" | "realpath";
 type ProjectKind = "diagnostics" | "optionalArguments";
 
+export interface PreparedTypeScript7Project {
+  api: API;
+  context: TypeScript7Context;
+  reusedSnapshot: boolean;
+}
+
 function readObservation(
   file: string,
   observation: Observation,
@@ -92,7 +98,7 @@ export class TypeScript7CheckSession {
   prepare(
     files: ReadonlyMap<string, string>,
     compilerOptions?: RawCompilerOptions,
-  ) {
+  ): PreparedTypeScript7Project {
     return this.prepareProject("diagnostics", files, compilerOptions);
   }
 
@@ -112,7 +118,7 @@ export class TypeScript7CheckSession {
     kind: ProjectKind,
     files: ReadonlyMap<string, string>,
     compilerOptions?: RawCompilerOptions,
-  ) {
+  ): PreparedTypeScript7Project {
     if (this.api && this.diskChanged()) this.close();
     const diagnostics = kind === "diagnostics";
     const projectKey = JSON.stringify([
