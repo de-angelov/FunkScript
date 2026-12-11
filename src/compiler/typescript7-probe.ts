@@ -85,7 +85,7 @@ export type TypeScriptProbeContext = (
   filename: string,
 ) => TypeScript7Context;
 
-export interface TypeScript7ProbeMatch {
+interface TypeScript7ProbeMatch {
   sourceFile: SourceFile;
   checker: Checker;
   program: Program;

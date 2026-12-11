@@ -1,11 +1,11 @@
 import * as path from "node:path";
 
-export const TS_RESET_DECLARATION =
+const TS_RESET_DECLARATION =
   '/// <reference types="@total-typescript/ts-reset" />\n' +
   "interface JSON { parse(text: string, reviver?: (this: any, key: string, value: any) => any): unknown; }\n" +
   "interface Body { json(): Promise<unknown>; }\n";
 
-export const JSX_INTRINSICS_DECLARATION =
+const JSX_INTRINSICS_DECLARATION =
   "declare namespace JSX { interface IntrinsicElements { [element: string]: any } }";
 
 export const TYPE_FEST_DECLARATION =
