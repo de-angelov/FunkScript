@@ -5,7 +5,6 @@ import type {
   RecordSchema,
   ServiceDeclaration,
   ServiceMember,
-  TopLevelDeclaration,
 } from "./types.js";
 
 /**
@@ -31,11 +30,4 @@ export function declarationFields(
     default:
       return undefined;
   }
-}
-
-/** Unwrap an export so callers can pass any top-level item. */
-export function unwrapDeclaration(
-  decl: TopLevelDeclaration,
-): TopLevelDeclaration {
-  return decl.kind === "ExportDeclaration" ? decl.declaration : decl;
 }
