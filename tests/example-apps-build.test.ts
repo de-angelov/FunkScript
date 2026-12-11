@@ -10,12 +10,12 @@ const cliPath = resolve("dist/cli/index.js");
 const sourceRoots = ["examples"];
 let outputDir: string;
 
-const findFunScriptFiles = async (directory: string): Promise<string[]> => {
+const findFunkScriptFiles = async (directory: string): Promise<string[]> => {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(
     entries.map(async (entry): Promise<string[]> => {
       const file = join(directory, entry.name);
-      if (entry.isDirectory()) return findFunScriptFiles(file);
+      if (entry.isDirectory()) return findFunkScriptFiles(file);
       return entry.isFile() && (file.endsWith(".fun") || file.endsWith(".funx"))
         ? [file]
         : [];
@@ -26,7 +26,7 @@ const findFunScriptFiles = async (directory: string): Promise<string[]> => {
 
 describe("runnable example applications", () => {
   beforeAll(async () => {
-    outputDir = await mkdtemp(join(tmpdir(), "funscript-example-build-"));
+    outputDir = await mkdtemp(join(tmpdir(), "funkscript-example-build-"));
   });
 
   afterAll(async () => {
@@ -34,7 +34,7 @@ describe("runnable example applications", () => {
   });
 
   it("builds every example application through the CLI", async () => {
-    const files = (await Promise.all(sourceRoots.map(findFunScriptFiles)))
+    const files = (await Promise.all(sourceRoots.map(findFunkScriptFiles)))
       .flat()
       .filter(
         (file) =>

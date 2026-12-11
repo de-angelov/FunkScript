@@ -32,7 +32,7 @@ Based on `docs/llm-first-audit.md`.
 - Showcase migration (TASK-073): complete. The featured examples use canonical `=>` arrows and are
   checked by `fmt:check`, `docs:check`, and the example tests.
 - Hosting: the Astro/Starlight site is deployed to GitHub Pages at
-  <https://funscript.denisangelov.xyz> by the `Deploy docs site` workflow. The canonical
+  <https://funkscript.denisangelov.xyz> by the `Deploy docs site` workflow. The canonical
   `site` URL enables sitemap generation, and `site/dist` is artifact-published with a
   custom-domain `CNAME`.
 - Open: expanding the language reference beyond the LSP hover catalogue.

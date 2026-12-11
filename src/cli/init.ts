@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { toErrorMessage } from "../errors.js";
-import { FUNSCRIPT_VERSION } from "../version.js";
+import { FUNKSCRIPT_VERSION } from "../version.js";
 import { FUNKSCRIPT_SKILL_MD } from "./init-skill.js";
 
 export type TemplateType =
@@ -46,8 +46,8 @@ function getTemplateFiles(
 ): TemplateFiles {
   const gitignore = `node_modules/
 dist/
-.funscript-cache/
-.funscript/
+.funkscript-cache/
+.funkscript/
 .DS_Store
 `;
 
@@ -69,7 +69,7 @@ dist/
             },
             dependencies: {
               effect: "^4.1.2",
-              funkscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNKSCRIPT_VERSION}`,
             },
             devDependencies: {
               "@types/bun": "^1.4.4",
@@ -89,7 +89,7 @@ dist/
               strict: true,
               skipLibCheck: true,
             },
-            include: ["src", "tests", ".funscript/types"],
+            include: ["src", "tests", ".funkscript/types"],
           },
           null,
           2,
@@ -141,7 +141,7 @@ bun run build    # bundle an executable for Bun
             },
             dependencies: {
               effect: "^4.1.2",
-              funkscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNKSCRIPT_VERSION}`,
               react: "^19.0.0",
               "react-dom": "^19.0.0",
             },
@@ -159,10 +159,10 @@ bun run build    # bundle an executable for Bun
         ),
         "vite.config.ts": `import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { funscriptPlugin } from "funkscript/vite";
+import { funkscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscriptPlugin({ types: { include: ["src"] } }), react()],
+  plugins: [funkscriptPlugin({ types: { include: ["src"] } }), react()],
 });
 `,
         "index.html": `<!DOCTYPE html>
@@ -186,11 +186,11 @@ export default defineConfig({
               moduleResolution: "bundler",
               jsx: "react-jsx",
               allowArbitraryExtensions: true,
-              rootDirs: [".", "./.funscript/types"],
+              rootDirs: [".", "./.funkscript/types"],
               strict: true,
               skipLibCheck: true,
             },
-            include: ["src", ".funscript/types"],
+            include: ["src", ".funkscript/types"],
           },
           null,
           2,
@@ -260,7 +260,7 @@ npm run build   # build production bundle
             },
             dependencies: {
               effect: "^4.1.2",
-              funkscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNKSCRIPT_VERSION}`,
               "solid-js": "^1.9.3",
             },
             devDependencies: {
@@ -275,18 +275,18 @@ npm run build   # build production bundle
         ),
         "vite.config.ts": `import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
-import { funscriptPlugin } from "funkscript/vite";
+import { funkscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscriptPlugin({ types: { include: ["src"] } }), solid({ extensions: [[".funx", { typescript: true }]] })],
+  plugins: [funkscriptPlugin({ types: { include: ["src"] } }), solid({ extensions: [[".funx", { typescript: true }]] })],
 });
 `,
         "vitest.config.ts": `import { defineConfig } from "vitest/config";
 import solid from "vite-plugin-solid";
-import { funscriptPlugin } from "funkscript/vite";
+import { funkscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscriptPlugin(), solid({ ssr: true, extensions: [[".funx", { typescript: true }]] })],
+  plugins: [funkscriptPlugin(), solid({ ssr: true, extensions: [[".funx", { typescript: true }]] })],
   test: { environment: "node" },
 });
 `,
@@ -312,11 +312,11 @@ export default defineConfig({
               jsx: "preserve",
               jsxImportSource: "solid-js",
               allowArbitraryExtensions: true,
-              rootDirs: [".", "./.funscript/types"],
+              rootDirs: [".", "./.funkscript/types"],
               strict: true,
               skipLibCheck: true,
             },
-            include: ["src", ".funscript/types"],
+            include: ["src", ".funkscript/types"],
           },
           null,
           2,
@@ -382,7 +382,7 @@ npm run build   # build production bundle
             },
             dependencies: {
               effect: "^4.1.2",
-              funkscript: `^${FUNSCRIPT_VERSION}`,
+              funkscript: `^${FUNKSCRIPT_VERSION}`,
             },
             devDependencies: {
               typescript: "^5.6.3",
@@ -402,16 +402,16 @@ npm run build   # build production bundle
               esModuleInterop: true,
               skipLibCheck: true,
             },
-            include: ["src", "tests", ".funscript/types"],
+            include: ["src", "tests", ".funkscript/types"],
           },
           null,
           2,
         ),
         "vitest.config.ts": `import { defineConfig, configDefaults } from "vitest/config";
-import { funscriptPlugin } from "funkscript/vite";
+import { funkscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscriptPlugin()],
+  plugins: [funkscriptPlugin()],
   test: { globals: true, include: [...configDefaults.include, "**/*.{test,spec}.{fun,funx}"] },
 });
 `,

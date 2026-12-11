@@ -28,7 +28,7 @@ describe("TypeScript project diagnostics", () => {
             skipLibCheck: true,
             types: [],
           },
-          include: ["app/**/*.ts", ".funscript/types/**/*.ts"],
+          include: ["app/**/*.ts", ".funkscript/types/**/*.ts"],
         }),
       );
       await writeFile(
@@ -50,7 +50,7 @@ describe("TypeScript project diagnostics", () => {
       expect(result).toContain("app/example.fun(2,");
       expect(result).toContain("app/example.fun(3,");
       expect(result).toContain("app/plain.ts(1,");
-      expect(result).not.toContain(".funscript/types/app/example.ts(");
+      expect(result).not.toContain(".funkscript/types/app/example.ts(");
       await writeFile(
         path.join(root, "app/example.fun"),
         "export changed = 42",
@@ -61,7 +61,7 @@ describe("TypeScript project diagnostics", () => {
         () => "",
         (error) => `${error.stdout}${error.stderr}`,
       );
-      expect(stale).toContain(".funscript/types/app/example.ts(");
+      expect(stale).toContain(".funkscript/types/app/example.ts(");
       expect(stale).not.toContain("app/example.fun(");
     } finally {
       await rm(root, { recursive: true, force: true });

@@ -15,7 +15,7 @@ describe("Semantic Inspection (funkscript query)", () => {
   let tmpDir: string;
 
   beforeAll(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funscript-query-test-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funkscript-query-test-"));
   });
 
   afterAll(async () => {

@@ -26,7 +26,7 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
         expect(doc).not.toBeNull();
 
         // Must include code snippet / syntax block
-        expect(doc).toContain("```funscript");
+        expect(doc).toContain("```funkscript");
         expect(doc).toContain("```");
 
         // Must include keyword name and explanation
@@ -117,7 +117,7 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
         const doc = getHoverDocumentation(kw);
         expect(doc).toBeTypeOf("string");
         expect(doc).not.toBeNull();
-        expect(doc).toContain("```funscript");
+        expect(doc).toContain("```funkscript");
         expect(doc).toContain(kw);
       });
     }
@@ -130,7 +130,7 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
           doc,
           `Missing hover documentation for keyword '${kw}'`,
         ).toBeTypeOf("string");
-        expect(doc).toContain("```funscript");
+        expect(doc).toContain("```funkscript");
       }
     });
   });
@@ -166,7 +166,7 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
         expect(doc).toBeTypeOf("string");
         expect(doc).not.toBeNull();
         expect(doc).toContain(prim);
-        expect(doc).toContain("```funscript");
+        expect(doc).toContain("```funkscript");
       });
     }
   });
@@ -209,7 +209,7 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
         const doc = getHoverDocumentation(member);
         expect(doc).toBeTypeOf("string");
         expect(doc).not.toBeNull();
-        expect(doc).toContain("```funscript");
+        expect(doc).toContain("```funkscript");
       });
     }
   });
@@ -315,13 +315,13 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
 
         // formatDocToMarkdown should produce Markdown without throwing
         const md = formatDocToMarkdown(item);
-        expect(md).toContain("```funscript\n" + item.signature + "\n```");
+        expect(md).toContain("```funkscript\n" + item.signature + "\n```");
         expect(md).toContain(
           `**${item.name}** (\`${item.category}\`) — ${item.summary}`,
         );
         expect(md).toContain(item.description);
         expect(md).toContain(
-          "### Example\n```funscript\n" + item.snippet + "\n```",
+          "### Example\n```funkscript\n" + item.snippet + "\n```",
         );
 
         for (const ref of item.seeAlso ?? []) {

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { FunScriptLspServer } from "../dist/lsp/server.js";
+import { FunkScriptLspServer } from "../dist/lsp/server.js";
 import type { DiagnosticTiming } from "../src/lsp/diagnostics-worker.js";
 
 describe("diagnostic worker", () => {
   it("publishes semantic diagnostics asynchronously and clears them after an edit", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = pathToFileURL(resolve("worker-comparison.fun")).href;
     const events: any[] = [];
     server.on("diagnostics", (event) => events.push(event));
@@ -14,7 +14,7 @@ describe("diagnostic worker", () => {
       const bad =
         "export compare = (left: String, right: String) => left < right";
       server.onDidOpenHandler({
-        textDocument: { uri, languageId: "funscript", version: 1, text: bad },
+        textDocument: { uri, languageId: "funkscript", version: 1, text: bad },
       });
       expect(events[0].diagnostics).toEqual([]);
       const first = await Promise.race([
@@ -62,7 +62,7 @@ describe("diagnostic worker", () => {
   }, 30000);
 
   it("never publishes obsolete results after an edit or close", async () => {
-    const server = new FunScriptLspServer({ profileDiagnostics: true });
+    const server = new FunkScriptLspServer({ profileDiagnostics: true });
     const uri = pathToFileURL(resolve("worker-stale.fun")).href;
     const events: any[] = [];
     const timings: DiagnosticTiming[] = [];
@@ -74,7 +74,7 @@ describe("diagnostic worker", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export compare = (left: String, right: String) => left < right",
         },
@@ -118,7 +118,7 @@ describe("diagnostic worker", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 4,
           text: "export value = 1",
         },

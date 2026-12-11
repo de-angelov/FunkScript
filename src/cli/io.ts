@@ -6,7 +6,7 @@ import * as path from "node:path";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { toErrorMessage } from "../errors.js";
 
@@ -40,7 +40,7 @@ export const findFunFiles = async (dir: string): Promise<string[]> => {
 const FORMATTER_IGNORES = [
   "**/node_modules/**",
   "**/.git/**",
-  "**/.funscript/**",
+  "**/.funkscript/**",
   "**/dist/**",
   "**/build/**",
   "**/coverage/**",
@@ -75,7 +75,7 @@ export const readStdin = () =>
   });
 
 /** Audit source paths for standalone JS/TS, including declarations and symlinks. */
-const findNonFunScriptSources = async (
+const findNonFunkScriptSources = async (
   targets: string[],
 ): Promise<string[]> => {
   const found = new Set<string>();
@@ -88,7 +88,7 @@ const findNonFunScriptSources = async (
       visitedDirectories.add(real);
       const entries = await fs.readdir(target, { withFileTypes: true });
       for (const entry of entries) {
-        if (["node_modules", ".git", ".funscript"].includes(entry.name))
+        if (["node_modules", ".git", ".funkscript"].includes(entry.name))
           continue;
         await visit(path.join(target, entry.name));
       }
@@ -110,11 +110,11 @@ export const checkNoTsPaths = (
   effectOnly = false,
   ownedOutputs?: ReadonlyMap<string, string>,
   quiet = false,
-  projectPolicy: FunScriptProjectConfig = {},
+  projectPolicy: FunkScriptProjectConfig = {},
 ) =>
   Effect.gen(function* () {
     const files = yield* Effect.tryPromise({
-      try: () => findNonFunScriptSources(targets),
+      try: () => findNonFunkScriptSources(targets),
       catch: (error: unknown) =>
         new Error(`Cannot audit source paths: ${toErrorMessage(error)}`),
     });

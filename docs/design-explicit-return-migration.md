@@ -28,35 +28,35 @@ An audit of the codebase establishes the current language specification and pars
 ### 1. Authoritative Documentation (`docs/syntax.md`)
 
 - **Block Return Rule (§0.1, §3.1, §9.3, §9.4):**
-  - "An inline expression is the concise return form. Every function block must end in `=> expr`; the final bare expression is never returned implicitly" ([syntax.md#L533-L537](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L533-L537)).
-  - "In a braced or indented function block, `=> expression` is required for the final return and can also be used for an early return" ([syntax.md#L546-L548](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L546-L548)).
-  - "The block must end with an explicit return, `=> value`" inside `effect` blocks ([syntax.md#L1533](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L1533)).
-  - "An `effect` block ends with `=> value`, which returns that value. There is no `return` statement: branching uses `match`, and short-circuiting on a recoverable failure uses `<- Effect.fail(...)`" ([syntax.md#L1573-L1575](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L1573-L1575)).
-  - "An `Effect` value returned with `=>` is **not** automatically yielded. It is returned as a value" ([syntax.md#L1577-L1579](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L1577-L1579)).
+  - "An inline expression is the concise return form. Every function block must end in `=> expr`; the final bare expression is never returned implicitly" ([syntax.md#L533-L537](../docs/syntax.md#L533-L537)).
+  - "In a braced or indented function block, `=> expression` is required for the final return and can also be used for an early return" ([syntax.md#L546-L548](../docs/syntax.md#L546-L548)).
+  - "The block must end with an explicit return, `=> value`" inside `effect` blocks ([syntax.md#L1533](../docs/syntax.md#L1533)).
+  - "An `effect` block ends with `=> value`, which returns that value. There is no `return` statement: branching uses `match`, and short-circuiting on a recoverable failure uses `<- Effect.fail(...)`" ([syntax.md#L1573-L1575](../docs/syntax.md#L1573-L1575)).
+  - "An `Effect` value returned with `=>` is **not** automatically yielded. It is returned as a value" ([syntax.md#L1577-L1579](../docs/syntax.md#L1577-L1579)).
 - **Concise Expression-Bodied Functions (§3.1):**
-  - Single-line functions (`add = (a: Number, b: Number) => a + b`) do not use blocks or explicit `=>` return statements; the expression is the body ([syntax.md#L499](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L499)).
+  - Single-line functions (`add = (a: Number, b: Number) => a + b`) do not use blocks or explicit `=>` return statements; the expression is the body ([syntax.md#L499](../docs/syntax.md#L499)).
 - **Early Returns (§3.1.1):**
-  - `when (condition) => value` performs an early return from an enclosing function ([syntax.md#L557-L560](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L557-L560)).
+  - `when (condition) => value` performs an early return from an enclosing function ([syntax.md#L557-L560](../docs/syntax.md#L557-L560)).
 - **Banned Surface (§0.1, §15):**
-  - The `return` keyword is explicitly banned: "`if`, `else`, `then`, `switch`, ternary `? :`, `return` (use `match` or `when`... while function and effect blocks require an explicit `=> value` return)" ([syntax.md#L126-L128](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L126-L128), [syntax.md#L2313](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L2313)).
+  - The `return` keyword is explicitly banned: "`if`, `else`, `then`, `switch`, ternary `? :`, `return` (use `match` or `when`... while function and effect blocks require an explicit `=> value` return)" ([syntax.md#L126-L128](../docs/syntax.md#L126-L128), [syntax.md#L2313](../docs/syntax.md#L2313)).
 
 ### 2. Lexer Token Definitions (`src/lexer/`)
 
-- In [`src/lexer/tokens.ts#L123`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/tokens.ts#L123), `return` is registered in `BANNED_KEYWORDS`:
+- In [`src/lexer/tokens.ts#L123`](../src/lexer/tokens.ts#L123), `return` is registered in `BANNED_KEYWORDS`:
   ```ts
   return: "FunkScript uses '=> value' for explicit returns in function and effect blocks.",
   ```
-- In [`src/lexer/lexer.ts#L580-L582`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/lexer.ts#L580-L582), encountering `return` triggers a fatal `LexerError`. There is no token type for `return` in FunkScript AST.
+- In [`src/lexer/lexer.ts#L580-L582`](../src/lexer/lexer.ts#L580-L582), encountering `return` triggers a fatal `LexerError`. There is no token type for `return` in FunkScript AST.
 
 ### 3. Parser Implementation (`src/parser/parser.ts`)
 
 - **Block Dispatches and Flags:**
-  - `parseFunctionDeclaration` calls `parseFunctionBody(true)` or `parseBraceBlock(true)` / `parseIndentedBlock(true)` ([parser.ts#L587-L596](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L587-L596)).
-  - Arrow expressions (`() => ...`, `(params) => ...`, `=> ...`) call `parseFunctionBody(true)` ([parser.ts#L1014, L1072, L1099, L1115](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1014-L1115)).
-  - `parseMutBlock` (`mut (draft) => ...`) calls `parseFunctionBody()` with default `requireExplicitReturn = false` ([parser.ts#L733](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L733)).
-  - `parseMatchExpression` match arms call `parseFunctionBody()` with default `requireExplicitReturn = false` ([parser.ts#L1324](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1324)).
+  - `parseFunctionDeclaration` calls `parseFunctionBody(true)` or `parseBraceBlock(true)` / `parseIndentedBlock(true)` ([parser.ts#L587-L596](../src/parser/parser.ts#L587-L596)).
+  - Arrow expressions (`() => ...`, `(params) => ...`, `=> ...`) call `parseFunctionBody(true)` ([parser.ts#L1014, L1072, L1099, L1115](../src/parser/parser.ts#L1014-L1115)).
+  - `parseMutBlock` (`mut (draft) => ...`) calls `parseFunctionBody()` with default `requireExplicitReturn = false` ([parser.ts#L733](../src/parser/parser.ts#L733)).
+  - `parseMatchExpression` match arms call `parseFunctionBody()` with default `requireExplicitReturn = false` ([parser.ts#L1324](../src/parser/parser.ts#L1324)).
 - **Explicit Return Parsing:**
-  - Matching `TokenType.ARROW` inside `parseBraceBlock` or `parseIndentedBlock` instantiates a `ReturnStatement` node (`kind: "ReturnStatement"`, `argument: retExpr`) ([parser.ts#L1672-L1680, L1788-L1796](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1672-L1796)).
+  - Matching `TokenType.ARROW` inside `parseBraceBlock` or `parseIndentedBlock` instantiates a `ReturnStatement` node (`kind: "ReturnStatement"`, `argument: retExpr`) ([parser.ts#L1672-L1680, L1788-L1796](../src/parser/parser.ts#L1672-L1796)).
 - **Parser Enforcement and Exceptions:**
   - If a function block ends with a bare expression when `requireExplicitReturn` is true:
     ```ts
@@ -71,20 +71,20 @@ An audit of the codebase establishes the current language specification and pars
       );
     }
     ```
-    ([parser.ts#L1735, L1855](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1735-L1855)).
+    ([parser.ts#L1735, L1855](../src/parser/parser.ts#L1735-L1855)).
     _Note:_ Bare trailing `MatchExpression` and `EffectBlockExpression` bypass this error and are retained as `finalExpression`.
-  - Trailing binding declarations (`bind = ...`) at the end of an indented block throw `ParseError("Function block must end with an explicit '=> returnValue'")` ([parser.ts#L1842](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1842)).
-  - Reaching the block terminator without a `ReturnStatement` or recognized `finalExpression` throws `ParseError("Function block must end with an explicit '=> returnValue'")` ([parser.ts#L1755-L1757, L1876-L1878](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1755-L1878)).
+  - Trailing binding declarations (`bind = ...`) at the end of an indented block throw `ParseError("Function block must end with an explicit '=> returnValue'")` ([parser.ts#L1842](../src/parser/parser.ts#L1842)).
+  - Reaching the block terminator without a `ReturnStatement` or recognized `finalExpression` throws `ParseError("Function block must end with an explicit '=> returnValue'")` ([parser.ts#L1755-L1757, L1876-L1878](../src/parser/parser.ts#L1755-L1878)).
 - **Effect Blocks (`parseEffectBlock`):**
-  - Requires `TokenType.ARROW` for the final return ([parser.ts#L1445-L1450](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1445-L1450)).
-  - Any trailing bare expression in an effect block throws `ParseError("Effect block must end with an explicit '=> returnValue'")` ([parser.ts#L1514-L1516, L1532-L1534](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1514-L1534)). Unlike function blocks, effect blocks do _not_ exempt match or effect expressions.
+  - Requires `TokenType.ARROW` for the final return ([parser.ts#L1445-L1450](../src/parser/parser.ts#L1445-L1450)).
+  - Any trailing bare expression in an effect block throws `ParseError("Effect block must end with an explicit '=> returnValue'")` ([parser.ts#L1514-L1516, L1532-L1534](../src/parser/parser.ts#L1514-L1534)). Unlike function blocks, effect blocks do _not_ exempt match or effect expressions.
 
 ### 4. Formatter and Emitter Behavior (`src/formatter/`, `src/emitter/`)
 
-- In [`src/formatter/index.ts#L612-L613`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/formatter/index.ts#L612-L613), `ReturnStatement` is formatted canonically as `=> ${this.formatExpression(stmt.argument, indent)}`.
-- In [`src/formatter/index.ts#L686`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/formatter/index.ts#L686), `EffectBlockExpression` prefixes its `finalExpression` with `=> `.
-- In [`src/formatter/index.ts#L653`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/formatter/index.ts#L653), `BlockStatement.finalExpression` (such as exempted bare match expressions) formats without `=> `.
-- In [`src/emitter/emitter.ts#L873-L882, L894-L900`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/emitter/emitter.ts#L873-L900), both `ReturnStatement` and `finalExpression` emit TypeScript `return (${arg});`.
+- In [`src/formatter/index.ts#L612-L613`](../src/formatter/index.ts#L612-L613), `ReturnStatement` is formatted canonically as `=> ${this.formatExpression(stmt.argument, indent)}`.
+- In [`src/formatter/index.ts#L686`](../src/formatter/index.ts#L686), `EffectBlockExpression` prefixes its `finalExpression` with `=> `.
+- In [`src/formatter/index.ts#L653`](../src/formatter/index.ts#L653), `BlockStatement.finalExpression` (such as exempted bare match expressions) formats without `=> `.
+- In [`src/emitter/emitter.ts#L873-L882, L894-L900`](../src/emitter/emitter.ts#L873-L900), both `ReturnStatement` and `finalExpression` emit TypeScript `return (${arg});`.
 
 ---
 
@@ -93,8 +93,8 @@ An audit of the codebase establishes the current language specification and pars
 ### Evidenced Historical Forms (From Git History and Tests)
 
 1. **Implicit final-expression returns in function blocks:**
-   - Evidenced in git commit `d15ec0c` ("feat: require explicit returns in function blocks", Nov 1, 2026) and active regression test in [`tests/parser.test.ts#L728-L733`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L728-L733):
-     ```funscript
+   - Evidenced in git commit `d15ec0c` ("feat: require explicit returns in function blocks", Nov 1, 2026) and active regression test in [`tests/parser.test.ts#L728-L733`](../tests/parser.test.ts#L728-L733):
+     ```funkscript
      increment = (value) =>
        next = value + 1
        next
@@ -108,8 +108,8 @@ An audit of the codebase establishes the current language specification and pars
      ```
      A trailing `x = value` binding previously returned the identifier `x`.
 3. **Implicit final-expression returns in effect blocks:**
-   - Evidenced in git commit `7ec6982` ("feat: require explicit effect returns and numeric comparisons", Nov 2, 2026), commit `ca60595` (TASK-156 doc updates), and active regression test in [`tests/parser.test.ts#L665-L668`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L665-L668):
-     ```funscript
+   - Evidenced in git commit `7ec6982` ("feat: require explicit effect returns and numeric comparisons", Nov 2, 2026), commit `ca60595` (TASK-156 doc updates), and active regression test in [`tests/parser.test.ts#L665-L668`](../tests/parser.test.ts#L665-L668):
+     ```funkscript
      result = effect {
        user <- fetchUser()
        user
@@ -119,11 +119,11 @@ An audit of the codebase establishes the current language specification and pars
 ### Unevidenced or Absent Forms
 
 - **The `return` keyword:**
-  - **Evidence status: ABSENT.** There is zero evidence in repository history, documentation, tests, or past commits that FunkScript ever permitted a keyword-based `return expr` statement. `return` has always been banned by the lexer ([tokens.ts#L123](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/tokens.ts#L123)), with no AST production or emitter logic backing it.
+  - **Evidence status: ABSENT.** There is zero evidence in repository history, documentation, tests, or past commits that FunkScript ever permitted a keyword-based `return expr` statement. `return` has always been banned by the lexer ([tokens.ts#L123](../src/lexer/tokens.ts#L123)), with no AST production or emitter logic backing it.
 - **Legacy forms in concise expression bodies:**
-  - Single expression lambdas (`(a, b) => a + b`) were never subject to implicit-return deprecation; they are the standard concise form ([tests/parser.test.ts#L744-L748](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L744-L748)).
+  - Single expression lambdas (`(a, b) => a + b`) were never subject to implicit-return deprecation; they are the standard concise form ([tests/parser.test.ts#L744-L748](../tests/parser.test.ts#L744-L748)).
 - **Legacy forms in `mut` blocks and `match` arms:**
-  - `mut (draft) => ...` operates via in-place mutation of the draft ([tests/parser.test.ts#L555-L560](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L555-L560)); it never used or required explicit returns. Match arms evaluate direct expressions or statements without explicit `=>` return prefixes.
+  - `mut (draft) => ...` operates via in-place mutation of the draft ([tests/parser.test.ts#L555-L560](../tests/parser.test.ts#L555-L560)); it never used or required explicit returns. Match arms evaluate direct expressions or statements without explicit `=>` return prefixes.
 
 ---
 
@@ -133,16 +133,16 @@ The following before-and-after examples demonstrate patterns affected by explici
 
 ### Candidate 1: Function Block with Trailing Bare Expression
 
-- **Status:** Proved legacy form. Rejected by current parser ([tests/parser.test.ts#L728-L733](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L728-L733)). Supported with `=>` ([tests/parser.test.ts#L538-L551](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L538-L551)).
+- **Status:** Proved legacy form. Rejected by current parser ([tests/parser.test.ts#L728-L733](../tests/parser.test.ts#L728-L733)). Supported with `=>` ([tests/parser.test.ts#L538-L551](../tests/parser.test.ts#L538-L551)).
 - **Before (Legacy / Invalid):**
-  ```funscript
+  ```funkscript
   calculate = (x: Number) =>
     multiplier = 2
     temp = x * multiplier
     temp + 1
   ```
 - **After (Migrated / Valid):**
-  ```funscript
+  ```funkscript
   calculate = (x: Number) =>
     multiplier = 2
     temp = x * multiplier
@@ -151,15 +151,15 @@ The following before-and-after examples demonstrate patterns affected by explici
 
 ### Candidate 2: Function Block with Trailing Binding Declaration
 
-- **Status:** Proved legacy form (formerly returned the bound identifier). Rejected by current parser ([parser.ts#L1842](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1842)).
+- **Status:** Proved legacy form (formerly returned the bound identifier). Rejected by current parser ([parser.ts#L1842](../src/parser/parser.ts#L1842)).
 - **Before (Legacy / Invalid):**
-  ```funscript
+  ```funkscript
   buildUser = (id: String, name: String) =>
     normalized = name |> String.trim()
     user = { id, name: normalized }
   ```
 - **After (Migrated / Valid):**
-  ```funscript
+  ```funkscript
   buildUser = (id: String, name: String) =>
     normalized = name |> String.trim()
     user = { id, name: normalized }
@@ -168,9 +168,9 @@ The following before-and-after examples demonstrate patterns affected by explici
 
 ### Candidate 3: Effect Block with Trailing Bare Expression
 
-- **Status:** Proved legacy form. Rejected by current parser ([tests/parser.test.ts#L665-L668](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L665-L668)). Supported with `=>` ([tests/parser.test.ts#L670, L676-L685](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/tests/parser.test.ts#L670-L685)).
+- **Status:** Proved legacy form. Rejected by current parser ([tests/parser.test.ts#L665-L668](../tests/parser.test.ts#L665-L668)). Supported with `=>` ([tests/parser.test.ts#L670, L676-L685](../tests/parser.test.ts#L670-L685)).
 - **Before (Legacy / Invalid):**
-  ```funscript
+  ```funkscript
   loadUser = (id: String) =>
     effect {
       user <- UserRepo.find(id)
@@ -179,7 +179,7 @@ The following before-and-after examples demonstrate patterns affected by explici
     }
   ```
 - **After (Migrated / Valid):**
-  ```funscript
+  ```funkscript
   loadUser = (id: String) =>
     effect {
       user <- UserRepo.find(id)
@@ -190,9 +190,9 @@ The following before-and-after examples demonstrate patterns affected by explici
 
 ### Candidate 4: Function Block Ending in Bare Match Expression
 
-- **Status:** Syntactic quirk in current parser ([parser.ts#L1735, L1855](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1735-L1855)). Parses today without error, but represents an inconsistency with general explicit-return rules.
+- **Status:** Syntactic quirk in current parser ([parser.ts#L1735, L1855](../src/parser/parser.ts#L1735-L1855)). Parses today without error, but represents an inconsistency with general explicit-return rules.
 - **Before (Current parser exception):**
-  ```funscript
+  ```funkscript
   describeNumber = (n: Number) =>
     logged = logInspection(n)
     match n
@@ -200,7 +200,7 @@ The following before-and-after examples demonstrate patterns affected by explici
       | _ => "other"
   ```
 - **Candidate Migration Option A (Explicit return prefix):**
-  ```funscript
+  ```funkscript
   describeNumber = (n: Number) =>
     logged = logInspection(n)
     => match n
@@ -208,7 +208,7 @@ The following before-and-after examples demonstrate patterns affected by explici
       | _ => "other"
   ```
 - **Candidate Migration Option B (Refactor to expression body if single statement):**
-  ```funscript
+  ```funkscript
   describeNumber = (n: Number) => match n
     | 0 => "zero"
     | _ => "other"
@@ -225,7 +225,7 @@ Any automated migration tool or codemod faces significant semantic boundaries wh
 In impure functions containing multiple statements, FunkScript does not require a `void` discard for normal function calls (unlike `_ <-` in `effect` blocks).
 Consider:
 
-```funscript
+```funkscript
 saveState = (state: State) =>
   serialized = serialize(state)
   writeDisk(serialized)
@@ -236,10 +236,10 @@ saveState = (state: State) =>
 
 ### 2. Effect Block Expressions: Yield (`<-`) vs. Return (`=>`) vs. Discard (`_ <-`)
 
-This is the highest-risk ambiguity in the language. Per [`docs/syntax.md#L1577-L1579`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L1577-L1579), **an `Effect` value returned with `=>` is not automatically yielded; it is returned as a plain value**.
+This is the highest-risk ambiguity in the language. Per [`docs/syntax.md#L1577-L1579`](../docs/syntax.md#L1577-L1579), **an `Effect` value returned with `=>` is not automatically yielded; it is returned as a plain value**.
 Consider an invalid legacy block:
 
-```funscript
+```funkscript
 program = effect {
   user <- fetchUser()
   Console.log("Done")
@@ -248,7 +248,7 @@ program = effect {
 
 If an automated tool mechanically converts the trailing line to `=>`:
 
-```funscript
+```funkscript
 program =
   effect {
     user <- fetchUser()
@@ -258,7 +258,7 @@ program =
 
 - **Semantic Defect:** `Console.log("Done")` returns an `Effect<void>`. Because `=>` does not yield, `Console.log` **is never executed**. The effect block completes by returning an unexecuted `Effect` generator value, creating a silent runtime bug.
 - **Alternative Intent:** The author may have intended:
-  ```funscript
+  ```funkscript
   program =
     effect {
       user <- fetchUser()
@@ -275,7 +275,7 @@ If a block ends with `result = compute()`:
 - In the original pre-`d15ec0c` parser, this implicitly returned `result`.
 - However, prepending `=>` directly (`=> result = compute()`) is a syntax error.
 - Rewriting to two statements:
-  ```funscript
+  ```funkscript
   result = compute()
   => result
   ```
@@ -283,7 +283,7 @@ If a block ends with `result = compute()`:
 
 ### 4. Preservation of Comments and Syntactic Spans
 
-- In FunkScript's AST, comments are extracted separately and associated during formatting via end-of-line heuristics ([src/formatter/index.ts#L625-L654](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/formatter/index.ts#L625-L654)).
+- In FunkScript's AST, comments are extracted separately and associated during formatting via end-of-line heuristics ([src/formatter/index.ts#L625-L654](../src/formatter/index.ts#L625-L654)).
 - Inserting `=>` tokens into source code or synthesizing AST nodes can shift token span boundaries and detach trailing or dangling comments from their enclosing expressions, degrading documentation integrity.
 
 ---
@@ -292,12 +292,12 @@ If a block ends with `result = compute()`:
 
 | Pattern / Context                                      | Syntactic Form                             | Ambiguity / Parser Quirk                                                                                                                                                     | Reference                                                                                                                      |
 | :----------------------------------------------------- | :----------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| **Trailing `MatchExpression` in function block**       | `f = () => \n log() \n match x ...`        | Accepted by parser today without `=>` due to explicit exception in `parser.ts#L1735, L1855`. Adding `=>` is technically breaking for existing code relying on the exemption. | [parser.ts#L1855](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1855) |
-| **Trailing `EffectBlockExpression` in function block** | `f = () => \n prepare() \n effect { ... }` | Accepted by parser without `=>` for the same reason. Bypasses explicit-return requirement.                                                                                   | [parser.ts#L1855](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1855) |
-| **Multiline match as lambda body**                     | `f = () => \n match x ...`                 | Parsed as expression body (not a block statement) via `parser.ts#L1641-L1643`. Does not require `=>`.                                                                        | [parser.ts#L1641](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1641) |
-| **`when` conditional statement blocks**                | `when (cond) { \n stmt \n }`               | `parseWhenStatement` calls `parseIndentedBlock()` with `requireExplicitReturn = false`. Must not have `=>` injected.                                                         | [parser.ts#L658](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L658)   |
-| **`mut (draft) =>` blocks**                            | `mut (d) => \n d.x = 1 \n d`               | Draft blocks mutate in place; trailing expressions are ignored or invalid. Must not be migrated to `=>`.                                                                     | [parser.ts#L733](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L733)   |
-| **Early returns with fallthrough**                     | `when (c) => a \n b`                       | If `b` is migrated to `=> b`, does it accurately reflect the author's control flow intent?                                                                                   | [syntax.md#L557](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/docs/syntax.md#L557)         |
+| **Trailing `MatchExpression` in function block**       | `f = () => \n log() \n match x ...`        | Accepted by parser today without `=>` due to explicit exception in `parser.ts#L1735, L1855`. Adding `=>` is technically breaking for existing code relying on the exemption. | [parser.ts#L1855](../src/parser/parser.ts#L1855) |
+| **Trailing `EffectBlockExpression` in function block** | `f = () => \n prepare() \n effect { ... }` | Accepted by parser without `=>` for the same reason. Bypasses explicit-return requirement.                                                                                   | [parser.ts#L1855](../src/parser/parser.ts#L1855) |
+| **Multiline match as lambda body**                     | `f = () => \n match x ...`                 | Parsed as expression body (not a block statement) via `parser.ts#L1641-L1643`. Does not require `=>`.                                                                        | [parser.ts#L1641](../src/parser/parser.ts#L1641) |
+| **`when` conditional statement blocks**                | `when (cond) { \n stmt \n }`               | `parseWhenStatement` calls `parseIndentedBlock()` with `requireExplicitReturn = false`. Must not have `=>` injected.                                                         | [parser.ts#L658](../src/parser/parser.ts#L658)   |
+| **`mut (draft) =>` blocks**                            | `mut (d) => \n d.x = 1 \n d`               | Draft blocks mutate in place; trailing expressions are ignored or invalid. Must not be migrated to `=>`.                                                                     | [parser.ts#L733](../src/parser/parser.ts#L733)   |
+| **Early returns with fallthrough**                     | `when (c) => a \n b`                       | If `b` is migrated to `=> b`, does it accurately reflect the author's control flow intent?                                                                                   | [syntax.md#L557](../docs/syntax.md#L557)         |
 
 ---
 
@@ -308,11 +308,11 @@ If an explicit-return migration workflow or command is introduced in the future,
 ### Preview Mechanisms
 
 1. **Dry-Run Diff Generation:**
-   Any migration tool must implement a non-destructive dry-run mode (e.g., `funscript migrate --dry-run` or `funkscript check --suggest-fixes`) outputting a unified diff of proposed insertions.
+   Any migration tool must implement a non-destructive dry-run mode (e.g., `funkscript migrate --dry-run` or `funkscript check --suggest-fixes`) outputting a unified diff of proposed insertions.
 2. **Compiler Warning Pass:**
    Rather than hard parse errors on legacy input, a transitional compiler flag (e.g. `--warn-implicit-returns`) could emit source-located diagnostics indicating lines where `=>` is missing.
 3. **Formatter Idempotency Check:**
-   Because the formatter canonically formats `ReturnStatement` as `=> expr` ([src/formatter/index.ts#L612-L613](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/formatter/index.ts#L612-L613)), any automated change must be validated against `format(format(code)) === format(code)`.
+   Because the formatter canonically formats `ReturnStatement` as `=> expr` ([src/formatter/index.ts#L612-L613](../src/formatter/index.ts#L612-L613)), any automated change must be validated against `format(format(code)) === format(code)`.
 
 ### Rollback Constraints
 
@@ -331,13 +331,13 @@ If an explicit-return migration workflow or command is introduced in the future,
 The following assumptions are unsupported by the codebase and must not guide migration design:
 
 1. **Unsupported Assumption: "A `return` keyword exists in legacy code."**
-   - _Fact:_ `return` is banned at the lexer level ([tokens.ts#L123](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/lexer/tokens.ts#L123)) and has no grammar representation. Codemods do not need to convert `return x` to `=> x`.
+   - _Fact:_ `return` is banned at the lexer level ([tokens.ts#L123](../src/lexer/tokens.ts#L123)) and has no grammar representation. Codemods do not need to convert `return x` to `=> x`.
 2. **Unsupported Assumption: "Trailing expressions in function blocks always indicate return values."**
    - _Fact:_ A trailing expression could be a side-effecting call meant to execute in a void-returning function.
 3. **Unsupported Assumption: "Trailing bare expressions in `effect` blocks can safely receive `=>`."**
    - _Fact:_ Prepending `=>` to an effect expression prevents it from executing (it returns the unyielded effect). This is almost certainly a semantic bug.
 4. **Unsupported Assumption: "Trailing `match` expressions in functions are syntax errors."**
-   - _Fact:_ The parser explicitly exempts `MatchExpression` and `EffectBlockExpression` at block ends ([parser.ts#L1735, L1855](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-9/src/parser/parser.ts#L1735-L1855)).
+   - _Fact:_ The parser explicitly exempts `MatchExpression` and `EffectBlockExpression` at block ends ([parser.ts#L1735, L1855](../src/parser/parser.ts#L1735-L1855)).
 
 ---
 

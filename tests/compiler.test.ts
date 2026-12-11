@@ -153,7 +153,7 @@ export result = effect {
       compileString(code, "mixed-checks.fun"),
     );
     expect(result.typescript).toContain(
-      "__funscriptJs(() => nativeValue(), true)",
+      "__funkscriptJs(() => nativeValue(), true)",
     );
     expect(result.typescript).toContain("Array.filter");
     expect(result.typescript).toContain("(n > 0)");
@@ -751,10 +751,10 @@ export runPromiseTest = fetchUser("123") |> runPromise
       `id = Schema.decodeUnknownSync(Schema.String)(id);`,
     );
     expect(res.typescript).toContain(
-      `const res = yield* __funscriptJs(() => fetch(("https://api.com/users/" + id)), false);`,
+      `const res = yield* __funkscriptJs(() => fetch(("https://api.com/users/" + id)), false);`,
     );
     expect(res.typescript).toContain(
-      `const payload = yield* __funscriptJs(() => res.json(), "unknown");`,
+      `const payload = yield* __funkscriptJs(() => res.json(), "unknown");`,
     );
     expect(res.typescript).toContain(`Effect.runPromise`);
   });
@@ -826,17 +826,17 @@ type UntrustedResult = AssertUnknown<IsUnknown<Effect.Success<typeof untrusted>>
       compileString(code, "native-interop.fun"),
     );
     expect(res.typescript).toContain(
-      'import { jsInterop as __funscriptJs } from "funkscript/js";',
+      'import { jsInterop as __funkscriptJs } from "funkscript/js";',
     );
     expect(res.typescript).not.toContain("class JsInteropError extends Error");
     expect(res.typescript).toContain(
-      "__funscriptJs(() => nullableNative(), true)",
+      "__funkscriptJs(() => nullableNative(), true)",
     );
     expect(res.typescript).toContain(
-      "__funscriptJs(() => requiredNative(), false)",
+      "__funkscriptJs(() => requiredNative(), false)",
     );
     expect(res.typescript).toContain(
-      '__funscriptJs(() => untrustedNative(), "unknown")',
+      '__funkscriptJs(() => untrustedNative(), "unknown")',
     );
 
     const checked = await Effect.runPromise(
@@ -959,12 +959,12 @@ export runThrow = effect {
       compileString(code, "sync-interop.fun"),
     );
     expect(res.typescript).toContain(
-      "__funscriptJs(() => syncSuccess(), false)",
+      "__funkscriptJs(() => syncSuccess(), false)",
     );
     expect(res.typescript).toContain(
-      "__funscriptJs(() => syncNullable(), true)",
+      "__funkscriptJs(() => syncNullable(), true)",
     );
-    expect(res.typescript).toContain("__funscriptJs(() => syncThrow(), false)");
+    expect(res.typescript).toContain("__funkscriptJs(() => syncThrow(), false)");
 
     const checked = await Effect.runPromise(
       typeCheckSource(code, "sync-interop.fun"),
@@ -1024,10 +1024,10 @@ type NullableResult = Assert<EqualTypes<Effect.Success<typeof nullable>, Option.
       compileString(code, "promise-union.fun"),
     );
     expect(compiled.typescript).toContain(
-      "__funscriptJs(() => nativeUnion(), false)",
+      "__funkscriptJs(() => nativeUnion(), false)",
     );
     expect(compiled.typescript).toContain(
-      "__funscriptJs(() => nullableUnion(), true)",
+      "__funkscriptJs(() => nullableUnion(), true)",
     );
     const checked = await Effect.runPromise(
       typeCheckSource(code, "promise-union.fun"),

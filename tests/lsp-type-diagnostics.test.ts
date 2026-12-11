@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { Effect } from "effect";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 import {
   typeCheckVirtualFiles,
   createTypeCheckCache,
@@ -12,7 +12,7 @@ import { withTypeScript7Probe } from "../src/compiler/typescript7-probe.js";
 
 describe("LSP TypeScript diagnostics", () => {
   it("maps generic constraint errors to FunkScript and clears them after an edit", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = pathToFileURL(path.resolve("lsp-generics.fun")).href;
     const events: any[] = [];
     server.on("diagnostics", (event) => events.push(event));
@@ -23,7 +23,7 @@ export bad = connect(() => "bad")`;
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: source,
         },
@@ -60,7 +60,7 @@ export bad = connect(() => "bad")`;
   }, 45000);
 
   it("publishes one FunkScript diagnostic without generated locations", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = pathToFileURL(path.resolve("lsp-single-frame.fun")).href;
     const events: any[] = [];
     server.on("diagnostics", (event) => events.push(event));
@@ -71,7 +71,7 @@ export bad: Number = "not a number"`;
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: source,
         },
@@ -82,7 +82,7 @@ export bad: Number = "not a number"`;
             .flatMap((event) => event.diagnostics)
             .find((item: any) => item.code === "TS2322");
           expect(diagnostic).toBeDefined();
-          expect(diagnostic.source).toBe("funscript");
+          expect(diagnostic.source).toBe("funkscript");
           expect(diagnostic.range).toEqual({
             start: { line: 2, character: 7 },
             end: { line: 2, character: 10 },
@@ -98,7 +98,7 @@ export bad: Number = "not a number"`;
   }, 60000);
 
   it("rechecks an open caller when its imported document changes", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const dependency = pathToFileURL(path.resolve("lsp-dependency.fun")).href;
     const caller = pathToFileURL(path.resolve("lsp-caller.fun")).href;
     const events: any[] = [];
@@ -107,7 +107,7 @@ export bad: Number = "not a number"`;
       server.onDidOpenHandler({
         textDocument: {
           uri: dependency,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export accept = (value: Number) => value",
         },
@@ -115,7 +115,7 @@ export bad: Number = "not a number"`;
       server.onDidOpenHandler({
         textDocument: {
           uri: caller,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: 'import { accept } from "./lsp-dependency.js"\nexport result = accept(1)',
         },
@@ -194,7 +194,7 @@ export bad: Number = "not a number"`;
       source,
       (file, checker, program) => {
         expect(
-          program.getSourceFile(path.resolve("__funscript_ts_reset__.d.ts")),
+          program.getSourceFile(path.resolve("__funkscript_ts_reset__.d.ts")),
         ).toBeDefined();
         const parsed = checker.getTypeAtPosition(
           file.fileName,
@@ -214,11 +214,11 @@ export bad: Number = "not a number"`;
       (file, _checker, program) => {
         expect(
           program.getSourceFile(
-            path.resolve("__funscript_jsx_intrinsics__.d.ts"),
+            path.resolve("__funkscript_jsx_intrinsics__.d.ts"),
           ),
         ).toBeDefined();
         expect(
-          program.getSourceFile(path.resolve("__funscript_ts_reset__.d.ts")),
+          program.getSourceFile(path.resolve("__funkscript_ts_reset__.d.ts")),
         ).toBeDefined();
         return program.getSemanticDiagnostics(file.fileName);
       },
@@ -227,7 +227,7 @@ export bad: Number = "not a number"`;
   });
 
   it("verifies JSON.parse returns unknown rather than any in LSP diagnostics", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = pathToFileURL(path.resolve("lsp-json-parse.fun")).href;
     const events: any[] = [];
     server.on("diagnostics", (event) => events.push(event));
@@ -236,7 +236,7 @@ export bad: Number = "not a number"`;
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: source,
         },
@@ -261,7 +261,7 @@ export bad: Number = "not a number"`;
   }, 30000);
 
   it("resolves JSX elements cleanly in .funx files in LSP diagnostics without errors", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = pathToFileURL(path.resolve("lsp-clean-jsx.funx")).href;
     const events: any[] = [];
     server.on("diagnostics", (event) => events.push(event));
@@ -270,7 +270,7 @@ export bad: Number = "not a number"`;
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscriptx",
+          languageId: "funkscriptx",
           version: 1,
           text: source,
         },

@@ -10,7 +10,7 @@ import type {
   RecordPattern,
   TypeNode,
 } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import {
   collectPatternVariables,
   collectRecordDestructuring,
@@ -109,7 +109,7 @@ export class MatchEmitter {
         ) ??
           false));
     if (hasNullishFailurePattern && !isKnownTaggedFailure) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "Failure(Null) and Failure(Undefined) require a statically known JSNullish<T> scrutinee; add a JSNullish annotation before matching",
         expr.span,
       );
@@ -201,7 +201,7 @@ export class MatchEmitter {
             pat.constructorName.name === "None" &&
             pat.args.length === 0)
         )) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             "Match an optional record with Some(name), Some({...}), None, or _",
             pat.span,
           );
@@ -754,7 +754,7 @@ export class MatchEmitter {
     arms: MatchArm[],
   ): string {
     if (!arms.length)
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "JSNullish match requires at least one arm",
         scrutinee?.span ?? {
           start: { line: 1, column: 1, offset: 0 },
@@ -791,7 +791,7 @@ export class MatchEmitter {
           pat.args.length !== 1 ||
           (arg.kind !== "VariablePattern" && arg.kind !== "WildcardPattern")
         ) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             "JSNullish Success expects one variable or '_' pattern",
             pat.span,
           );
@@ -805,7 +805,7 @@ export class MatchEmitter {
       ) {
         const arg = pat.args[0];
         if (pat.args.length !== 1) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             "JSNullish Failure expects Null, Undefined, a variable, or '_'",
             pat.span,
           );
@@ -832,13 +832,13 @@ export class MatchEmitter {
           caseKind = "failure";
           if (arg.kind === "VariablePattern") binding = arg.name.name;
         } else {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             "JSNullish Failure expects Null, Undefined, a variable, or '_'",
             pat.span,
           );
         }
       } else {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "Match JSNullish using Success(value), Failure(Null), Failure(Undefined), or '_'",
           pat.span,
         );

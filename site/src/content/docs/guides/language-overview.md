@@ -29,7 +29,7 @@ repository's `docs/syntax.md` is the full reference, including planned material.
 
 ## At a glance
 
-```funscript
+```funkscript
 // shapes.fun
 export schema Shape =
   | Circle(radius: Number)
@@ -84,7 +84,7 @@ FunkScript is indentation-sensitive.
 
 Only TypeScript-style line comments exist:
 
-```funscript
+```funkscript
 // A line comment.
 name = "Ada"  // Comments may follow code.
 ```
@@ -129,7 +129,7 @@ are still allowed as record field names and after `.` where a property name is e
 
 ### Literals
 
-```funscript
+```funkscript
 name = "Ada"
 greeting = "Hello, {name}!"     // double quotes interpolate
 raw = 'No {interpolation} here.' // single quotes are raw
@@ -194,7 +194,7 @@ them to the leading style.
 
 Canonical pipeline style puts each stage on its own line:
 
-```funscript
+```funkscript
 names =
   users
   |> Array.filter((u) => u.active)
@@ -207,7 +207,7 @@ names =
 A backtick block is emitted verbatim. It is the explicit escape hatch for statements that do not
 fit the FunkScript surface:
 
-```funscript
+```funkscript
 legacy = `require("some-legacy-package")`
 ```
 
@@ -267,7 +267,7 @@ These aliases are available anywhere a type is accepted; the compiler injects th
 
 ### Records, unions, functions, and generics
 
-```funscript
+```funkscript
 export schema Point = {
   x: Number
   y: Number
@@ -297,7 +297,7 @@ export mapOption = <A, B>(value: Option<A>, f: (a: A) => B): Option<B> =>
 
 FunkScript has no `null` or `undefined` values. Optional data is `Option<A>`:
 
-```funscript
+```funkscript
 export findName = (users: Array<User>, id: String): Option<String> =>
   users
   |> Array.findFirst((user) => user.id #= id)
@@ -312,7 +312,7 @@ effects, the `E` channel of `Effect<A, E, R>` is the normal error mechanism.
 `any`, `as` in every form, `null`, `undefined`, `typeof`, `instanceof`, and `in` are rejected in
 FunkScript source. External values enter as `Unknown` and are narrowed by decoding a schema:
 
-```funscript
+```funkscript
 export loadUser = (raw: Unknown) =>
   effect {
     user <- raw |> decode(User)
@@ -327,7 +327,7 @@ domain value until a schema, match, or explicit boundary adapter narrows it.
 
 Bindings are immutable by default and compile to `const`.
 
-```funscript
+```funkscript
 name = "Ada"
 age = 36
 user = { name, age }
@@ -338,7 +338,7 @@ user: User = { id: "1", name: "Ada" }
 
 Destructuring works in bindings, parameters, and patterns:
 
-```funscript
+```funkscript
 { name, age } = user
 { name: displayName, ...rest } = user
 [first, ...tail] = items
@@ -348,7 +348,7 @@ Without `mut`, `=` always introduces a new immutable binding; it never reassigns
 reassigning an immutable name in the same block is a compiler error. To create a modified copy,
 use a spread:
 
-```funscript
+```funkscript
 older = {
   ...user
   age: user.age + 1
@@ -360,7 +360,7 @@ older = {
 
 Mutation is explicit and local. `mut` declares a mutable local binding:
 
-```funscript
+```funkscript
 export accumulate = (user: User, delta: Number) =>
   mut total = 0
   total = total + delta
@@ -386,7 +386,7 @@ Rules:
 
 Functions are lambdas assigned with `=`. Parameters are always parenthesized.
 
-```funscript
+```funkscript
 add = (a: Number, b: Number) => a + b
 
 answer = () => 42
@@ -414,7 +414,7 @@ greet = (name: String) =>
 An inline expression is the concise return form. An indented function block must end
 with an explicit `=> value`:
 
-```funscript
+```funkscript
 absolute = (value: Number): Number =>
   match
     | value < 0 => -value
@@ -424,7 +424,7 @@ absolute = (value: Number): Number =>
 The final bare expression of a multi-statement block is never returned implicitly. This prevents
 side-effecting calls from silently becoming return values:
 
-```funscript
+```funkscript
 saveState = (state: State) =>
   serialized = serialize(state)
   writeDisk(serialized)
@@ -433,7 +433,7 @@ saveState = (state: State) =>
 
 A single-expression JSX body in a `.funx` file is the one implicit-return exception:
 
-```funscript
+```funkscript
 export Message = () =>
   <div className="message">
     <p>Hello, World!</p>
@@ -455,7 +455,7 @@ export Message = () =>
 `???`, optionally followed by a label, is a type-driven placeholder for work that is not written
 yet:
 
-```funscript
+```funkscript
 export checkout = (user: User, cart: Cart) =>
   effect {
     total = calculateTotal(cart)
@@ -466,7 +466,7 @@ export checkout = (user: User, cart: Cart) =>
 A hole lowers to a `never`-typed throw, so it fits any expected type without poisoning inference
 the way `any` would. `funkscript query` inspects holes, including their expected type and scope. A hole is an
 error in `check` and `build`, so unfinished work cannot ship, unless `allowHoles` is set in
-`funscript.config.fun` (a boolean, or a list of project paths). A reached hole still throws at runtime.
+`funkscript.config.fun` (a boolean, or a list of project paths). A reached hole still throws at runtime.
 
 ### No classes, methods, or `new`
 
@@ -503,7 +503,7 @@ From lowest to highest:
 JavaScript equality. `@=` and `@!` compare reference identity and are restricted to reference-like
 values such as objects, arrays, functions, and schemas.
 
-```funscript
+```funkscript
 sameValue = a #= b
 differentValue = a #! b
 sameReference = a @= b
@@ -516,7 +516,7 @@ differentReference = a @! b
 FunkScript never applies them to strings or Effect domain values; use an explicit `Order` or the
 typed comparison shorthand instead.
 
-```funscript
+```funkscript
 // Numeric comparison
 isValid = score >= 0 and score <= 100
 
@@ -533,7 +533,7 @@ isBefore = name |> Order.isLessThan(String.Order)("m")
 
 The only boolean operators are `and`, `or`, and `not`:
 
-```funscript
+```funkscript
 match
   | user.active and not user.suspended => send(user)
   | _ => archive(user)
@@ -548,7 +548,7 @@ and tagged-union variants. There is also no ternary operator and no `if` / `else
 
 `|>` follows Effect's data-last convention:
 
-```funscript
+```funkscript
 names =
   users
   |> Array.filter((u) => u.active)
@@ -568,7 +568,7 @@ Semantics:
 - There is no point-free `>>` composition operator. Write `(x) => x |> f |> g` or call
   `flow(f, g)`.
 
-```funscript
+```funkscript
 // Effect data-last APIs need no placeholder
 result =
   value
@@ -588,7 +588,7 @@ score =
 When the piped value's type is known, a bare stage name resolves against the companion module of
 that type:
 
-```funscript
+```funkscript
 topActive =
   users
   |> filter((u) => u.active)
@@ -635,7 +635,7 @@ there is no priority fallback.
 
 A pipeline can branch on its own value without a temporary variable:
 
-```funscript
+```funkscript
 displayName =
   users
   |> Array.findFirst((u) => u.id #= targetId)
@@ -646,7 +646,7 @@ displayName =
 
 ## Records, arrays, and updates
 
-```funscript
+```funkscript
 user = {
   name: "Ada"
   age: 36
@@ -672,7 +672,7 @@ matrix = [
 A record spread is a declarative update. A shallow field emits a plain object spread; a nested
 dot-path emits a Mutative copy-on-write update:
 
-```funscript
+```funkscript
 older = { ...user, age: user.age + 1 }
 
 relocated = {
@@ -695,7 +695,7 @@ const relocated = create(user, (draft) => {
 
 For multi-step or conditional transforms, use a `mut` draft:
 
-```funscript
+```funkscript
 export recordLogin = (user: User) =>
   mut draft = user
   draft.visits = draft.visits + 1
@@ -705,7 +705,7 @@ export recordLogin = (user: User) =>
 
 Or use the pipeline form, which scopes the draft to the stage and returns the updated value:
 
-```funscript
+```funkscript
 nextUser =
   user
   |> mut (draft) =>
@@ -724,7 +724,7 @@ syntax.
 
 Pure collection transforms use Effect's data-last modules:
 
-```funscript
+```funkscript
 squares =
   numbers
   |> Array.filter((n) => n > 0)
@@ -733,7 +733,7 @@ squares =
 
 Effectful iteration uses `Effect.forEach`:
 
-```funscript
+```funkscript
 users <- Effect.forEach(ids, (id) => UserRepo.find(id))
 ```
 
@@ -749,7 +749,7 @@ use `mut`; shared or concurrent state uses `Ref`, `Queue`, or another Effect pri
 With no scrutinee, each arm tests a boolean condition top-to-bottom, and `| _ =>` is the
 fallback:
 
-```funscript
+```funkscript
 label =
   match
     | n > 0 => "positive"
@@ -759,7 +759,7 @@ label =
 
 Inline form:
 
-```funscript
+```funkscript
 label = match | n > 0 => "positive" | _ => "negative"
 ```
 
@@ -768,7 +768,7 @@ case cannot silently become `undefined`. In statement position the fallback may 
 
 ### Value and structural match
 
-```funscript
+```funkscript
 export area = (shape: Shape) =>
   match shape
     | Circle(r) => Math.PI * r * r
@@ -784,7 +784,7 @@ export area = (shape: Shape) =>
 - Exhaustiveness is checked for finite unions. For open types such as `String` or `Number`, use
   `_` or a guard; the compiler reports that an exhaustive match cannot be proven.
 
-```funscript
+```funkscript
 export describe = (shape: Shape) =>
   match shape
     | Circle(r) when r |> isGreaterThan(10) => "large circle ({r})"
@@ -794,7 +794,7 @@ export describe = (shape: Shape) =>
 
 Block arm:
 
-```funscript
+```funkscript
 match exit
   | Success(value) =>
     normalized = normalize(value)
@@ -832,7 +832,7 @@ A single `schema` keyword covers data shapes, tagged unions, and compile-time al
 A data-shape `schema` generates both a runtime Effect `Schema` and a static TypeScript type with
 the same name:
 
-```funscript
+```funkscript
 export schema Username = String |> Schema.trimmed
 |> Schema.minLength(3)
 |> Schema.brand("Username")
@@ -865,7 +865,7 @@ immutable because they run per decode.
 A schema name is also a validating constructor. Literal arguments are checked at compile time;
 non-literal arguments validate at runtime. For untrusted input, decode explicitly:
 
-```funscript
+```funkscript
 id = UUID("0b9e6c1e-5f6a-4c6e-9a43-0c2f3b1d9e7a")
 name = Username("ada")
 
@@ -885,7 +885,7 @@ with `Schema.parseJson(User)` or the ambient `decodeJson(User)` helper.
 
 ### Tagged unions
 
-```funscript
+```funkscript
 export schema Shape =
   | Circle(radius: Number)
   | Rect(width: Number, height: Number)
@@ -907,7 +907,7 @@ UpperCamel and unique within the module. A nullary variant is a value: `Red`, no
 A generic data record is a schema factory. Pass a runtime schema for each type parameter to create
 the concrete decoder:
 
-```funscript
+```funkscript
 export schema Page<A> = {
   items: Array<A>
   next: Option<String>
@@ -928,7 +928,7 @@ Defaults, recursive generic declarations, and generic tagged-union decoders are 
 When a schema contains functions, `Effect`, `Layer`, `Stream`, services, or `unknown`, it is a
 compile-time TypeScript contract rather than a runtime decoder:
 
-```funscript
+```funkscript
 export schema Lookup = (id: String) => Effect<User, NotFound>
 ```
 
@@ -941,7 +941,7 @@ has no `FromUnknown` decoder or `SchemaInput` type.
 `schema Name = from ts<Type>` derives an Effect `Schema`, a static type, and a `NameFromUnknown`
 decoder from an imported TypeScript type:
 
-```funscript
+```funkscript
 import type { UserProfile } from "./schema-types.js"
 
 export schema User = from ts<UserProfile>
@@ -957,7 +957,7 @@ properties, nullable and undefined unions, general unions, and recursive root re
 `SchemaInput<Name>` is the encoded input type of a named schema. It is a static type only; using
 it does not decode, validate, or apply defaults.
 
-```funscript
+```funkscript
 export readNickname = (profile: Profile) => profile.nickname
 export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnknown(input))
 ```
@@ -966,18 +966,18 @@ export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnkn
 
 Typed errors are declared with `error` and lower to `Schema.TaggedError`:
 
-```funscript
-export error NotFound(id: UUID)
-export error ValidationFailed(field: String, message: NonEmptyString)
-export error Boom
+```funkscript
+export error NotFound = { id: String }
+export error ValidationFailed = { field: String, message: String }
+export error Boom = {}
 ```
 
-Construct them positionally:
+The constructor takes a record of field values.
 
-```funscript
-Effect.fail(NotFound(id))
-Effect.fail(ValidationFailed("email", "required"))
-Effect.fail(Boom())
+```funkscript
+Effect.fail(NotFound({ id }))
+Effect.fail(ValidationFailed({ field: "email", message: "required" }))
+Effect.fail(Boom({}))
 ```
 
 An error is both a real Effect tagged error — usable with `catchTag`, `catch`, `Effect.fail`, stack
@@ -988,7 +988,7 @@ boundaries.
 
 Recoverable failures live in the `E` channel of `Effect<A, E, R>`:
 
-```funscript
+```funkscript
 export findUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
@@ -1001,7 +1001,7 @@ export findUser = (id: String) =>
 
 Sequencing operations with different error types automatically tracks the union:
 
-```funscript
+```funkscript
 export checkout = (cartId: String) =>
   effect {
     cart <- CartRepo.find(cartId)
@@ -1017,7 +1017,7 @@ Use `Effect.catch`, `Effect.catchTag`, `Effect.retry`, `Effect.timeout`, `Effect
 rest of the combinators to handle failures. `|> orDie` demotes a failure to an uncatchable defect
 and removes it from `E`:
 
-```funscript
+```funkscript
 raw <- ConfigRepo.loadDefault |> orDie
 ```
 
@@ -1031,7 +1031,7 @@ rejection at a `js` boundary becomes the typed `JsInteropError` channel.
 Effect is the only effect model. An `effect` block sequences work with `<-` and ends with
 `=> value`.
 
-```funscript
+```funkscript
 export getUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
@@ -1052,7 +1052,7 @@ export getUser = (id: String) =>
 
 This rule prevents the classic `Effect.gen` mistake:
 
-```funscript
+```funkscript
 // Rejected: Console.log is created but never executed.
 effect {
   user <- UserRepo.find(id)
@@ -1063,7 +1063,7 @@ effect {
 
 The fix is explicit:
 
-```funscript
+```funkscript
 effect {
   user <- UserRepo.find(id)
   _ <- Console.log("loaded")
@@ -1076,7 +1076,7 @@ effect {
 `effect { ... }` is scoped by default. It lowers to `Effect.scoped(Effect.gen(...))`, so resources
 acquired with `Effect.acquireRelease` or `Effect.addFinalizer` are closed when the block exits:
 
-```funscript
+```funkscript
 export processFile = (path: String) =>
   effect {
     file <- acquireFile(path)
@@ -1089,7 +1089,7 @@ A **resource constructor** that must attach a finalizer to the caller's scope us
 `effect (unscoped)`. It lowers to `Effect.gen(...)` without the `Effect.scoped` wrapper and
 requires `Scope` in `R`:
 
-```funscript
+```funkscript
 export openSocket = (url: String) =>
   effect (unscoped) {
     socket <- connect(url)
@@ -1107,7 +1107,7 @@ block returns.
 Library code describes effects; it does not run them. Running happens once, at the edge, in an
 **entry module**:
 
-```funscript
+```funkscript
 // src/main.fun
 export main =
   program
@@ -1119,7 +1119,7 @@ export main =
 exit code.
 
 `Effect.runPromise`, `runSync`, `runFork`, `runCallback`, `Runtime.run*`, and `ManagedRuntime` are
-allowed only in modules listed under `entry` in `funscript.json` (default `["src/main.fun"]`).
+allowed only in entry modules. Configure them with `entry` in `funkscript.config.fun`.
 Everywhere else they are a `funkscript check` error. Tests use `it.effect` / `it.scoped` and never
 call `run*`.
 
@@ -1127,9 +1127,10 @@ call `run*`.
 
 Services are the only dependency-injection mechanism. They are declared with `service`:
 
-```funscript
-export service Greeter
+```funkscript
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 
 export GreeterLive =
   Layer.succeed(Greeter, {
@@ -1145,8 +1146,8 @@ export ConfigurableGreeterLive =
   })
 ```
 
-- `service Name` uses the service name as the context tag.
-- `service Name "custom/tag"` sets an explicit tag. Duplicate tags across a project are a
+- `service Name = { ... }` uses the service name as the context tag.
+- `service Name "custom/tag" = { ... }` sets an explicit tag. Duplicate tags across a project are a
   `funkscript check` error.
 - `Layer.succeed(Service, { ... })` builds a pure layer.
 - `Layer.effect(Service, effect { ... })` builds a layer with dependencies.
@@ -1169,7 +1170,7 @@ siblings.
 `par` runs all bound tasks in parallel and returns a record of the bound names. It defaults to
 `concurrency: "inherit"`:
 
-```funscript
+```funkscript
 export fetchDashboard = (userId: String) =>
   par {
     user <- fetchUser(userId)
@@ -1179,7 +1180,7 @@ export fetchDashboard = (userId: String) =>
 
 A custom concurrency limit is written in parentheses:
 
-```funscript
+```funkscript
 export fetchLimited = par (2) {
   a <- taskA()
   b <- taskB()
@@ -1194,7 +1195,7 @@ Early returns are rejected inside `par`, so a sibling fiber cannot be orphaned.
 Most concurrency is “run these N things in parallel and collect the results”, which never needs
 an explicit fork:
 
-```funscript
+```funkscript
 // At most 8 in flight; the first failure interrupts the rest
 users <- ids |> Effect.forEach(fetchUser, { concurrency: 8 })
 
@@ -1214,7 +1215,7 @@ report <- buildReport |> Effect.timeout("30 seconds")
 
 ### Fibers, queues, and shared state
 
-```funscript
+```funkscript
 jobs <- Queue.bounded<Job>(100)
 _ <- Effect.forkScoped(producer(jobs))
 job <- Queue.take(jobs)
@@ -1240,7 +1241,7 @@ _ <- Ref.update(counter, (n) => n + 1)
 
 Modules use ESM syntax only. Top-level declarations are private unless exported.
 
-```funscript
+```funkscript
 import { Effect, Console } from "effect"
 import { UserRepo } from "./services/user-repo.fun"
 import type { Lookup } from "./types.fun"
@@ -1265,12 +1266,12 @@ Supported import forms:
 
 Exportable declarations:
 
-```funscript
+```funkscript
 export name = ...
 export schema User = ...
 export schema Shape = | Circle(radius: Number) | Rect(width: Number, height: Number)
-export error NotFound(...)
-export service Greeter ...
+export error NotFound = { id: String }
+export service Greeter = { greet: (name: String) => Effect<String> }
 export { Name } from "./other.fun"
 ```
 
@@ -1296,7 +1297,7 @@ style.
 
 Inside an `effect` block, `js` lifts a JavaScript Promise or native call into an Effect:
 
-```funscript
+```funkscript
 export fetchGreeting = (name: String) =>
   effect {
     greeting <- js loadGreeting(name)
@@ -1312,7 +1313,7 @@ export fetchGreeting = (name: String) =>
 
 Handle the interop error explicitly:
 
-```funscript
+```funkscript
 export loadProfile = (id: String) =>
   effect {
     profile <- js fetchProfile(id)
@@ -1326,7 +1327,7 @@ export loadProfile = (id: String) =>
 `export js` exposes a FunkScript function to JavaScript as a Promise-returning function. Its
 generated wrapper validates annotated parameters at the boundary before running the body:
 
-```funscript
+```funkscript
 export js getPublicGreeting = (name: String) =>
   effect {
     greeting <- fetchGreeting(name)
@@ -1339,7 +1340,7 @@ export js getPublicGreeting = (name: String) =>
 `ts { ... }` embeds verbatim TypeScript for types, expressions, and declarations that are better
 expressed directly in TypeScript:
 
-```funscript
+```funkscript
 ts { type Timestamp = number; }
 
 export schema Settings = ts { Record<string, string> }
@@ -1349,7 +1350,7 @@ export schema Position = ts { import("vscode-languageserver").Position }
 
 Backtick blocks are the statement-oriented raw escape hatch:
 
-```funscript
+```funkscript
 legacy = `require("some-legacy-package")`
 ```
 
@@ -1360,7 +1361,7 @@ Raw blocks are emitted in place. Use them sparingly; they are expected to be rar
 `schema Name = from ts<Type>` derives a runtime Effect `Schema` and a `NameFromUnknown` decoder
 from an imported TypeScript type:
 
-```funscript
+```funkscript
 import type { UserProfile } from "./schema-types.js"
 
 export schema User = from ts<UserProfile>
@@ -1405,7 +1406,7 @@ or package format.
 | `funkscript doc`            | Generate HTML, Markdown, or JSON documentation from source             |
 | `funkscript doctor`         | Check Node version, module mode, config, and generated type views      |
 | `funkscript query`          | Inspect resolved types, `Effect<A, E, R>` channels, and escape hatches |
-| `funkscript clean`          | Remove `dist/` and `.funscript/` generated output                      |
+| `funkscript clean`          | Remove `dist/` and `.funkscript/` generated output                      |
 | `funkscript tsc`            | Run `tsc` and map type-view diagnostics back to FunkScript sources     |
 | `funkscript pipeline-style` | Convert stages between bare and qualified pipeline style               |
 | `funkscript version`        | Display the version; aliases `-v` and `--version`                      |
@@ -1431,7 +1432,7 @@ Typical project scripts:
 FunkScript tests can be written in FunkScript using the universal test helpers exported from
 `funkscript/test`, which delegate to Vitest, Bun, or `funkscript test`:
 
-```funscript
+```funkscript
 import { describe, expect, it } from "funkscript/test"
 
 export add = (a: Int, b: Int): Int => a + b
@@ -1446,7 +1447,7 @@ suite = describe("math", () =>
 Effect tests use `@effect/vitest`. They never call `Effect.run*`; the test runner provides the
 runtime, and `TestClock` and seeded `Random` make time and randomness deterministic:
 
-```funscript
+```funkscript
 import { expect, it } from "@effect/vitest"
 import { Effect, TestClock } from "effect"
 
@@ -1464,7 +1465,7 @@ suite = it.effect("expires after one hour", () =>
 
 The formatter is canonical and has no style configuration beyond `indentSize` and `lineWidth`:
 
-```funscript
+```funkscript
 export config = {
   noTs: ["app/domain", "app/services"]
   noGlobalThis: ["app/domain", "app/services"]
@@ -1476,7 +1477,7 @@ export config = {
 }
 ```
 
-`funscript.config.fun` is parsed as a single literal exported record and is never executed. It is
+`funkscript.config.fun` is parsed as a single literal exported record and is never executed. It is
 loaded by `check`, `build`, `emit`, `run`, the REPL, the language server, and the Vite and Bun
 plugins.
 
@@ -1512,7 +1513,7 @@ diagnostics include:
 The following module combines schemas, typed errors, services, effects, pattern matching, and
 pipelines. It is ordinary Effect code with a calmer notation.
 
-```funscript
+```funkscript
 // src/orders.fun
 import { Console, Effect, Layer } from "effect"
 
@@ -1529,15 +1530,17 @@ export schema Order = {
   status: "open" | "paid" = "open"
 }
 
-export error OrderNotFound(id: String)
-export error PaymentDeclined(reason: String)
+export error OrderNotFound = { id: String }
+export error PaymentDeclined = { reason: String }
 
-export service Orders
+export service Orders = {
   find: (id: String) => Effect<Order, OrderNotFound>
   save: (order: Order) => Effect<Order>
+}
 
-export service Payments
+export service Payments = {
   charge: (order: Order) => Effect<Void, PaymentDeclined>
+}
 
 export label = (order: Order) =>
   match order.status

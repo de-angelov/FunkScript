@@ -1,6 +1,6 @@
 import type { Program } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
-import { FunScriptError } from "../../errors.js";
+import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 import type { DiagnosticInput, SuggestedEdit } from "./types.js";
@@ -134,7 +134,7 @@ export function inferMissingServicesFromSource(
     const ordered = declared.filter((name) => found.has(name));
     return { matched: true, services: ordered };
   } catch (error) {
-    if (!(error instanceof FunScriptError)) throw error;
+    if (!(error instanceof FunkScriptError)) throw error;
     return { matched: true, services: [] };
   }
 }

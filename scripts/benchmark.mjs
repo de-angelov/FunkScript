@@ -28,7 +28,7 @@ import {
   lsp,
 } from "../dist/index.js";
 
-const { FunScriptLspServer } = lsp;
+const { FunkScriptLspServer } = lsp;
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -487,11 +487,11 @@ async function benchmarkMultiFileTypeDiagnostics(rootDir, warmups, iterations) {
   const invalidApp = validApp.replace("multiplier: 5", 'multiplier: "bad"');
   if (invalidApp === validApp)
     throw new Error("Multi-file benchmark edit did not match fixture");
-  const server = new FunScriptLspServer();
+  const server = new FunkScriptLspServer();
   server.onDidOpenHandler({
     textDocument: {
       uri: mathUri,
-      languageId: "funscript",
+      languageId: "funkscript",
       version: 1,
       text: mathText,
     },
@@ -499,7 +499,7 @@ async function benchmarkMultiFileTypeDiagnostics(rootDir, warmups, iterations) {
   server.onDidOpenHandler({
     textDocument: {
       uri: appUri,
-      languageId: "funscript",
+      languageId: "funkscript",
       version: 1,
       text: validApp,
     },
@@ -547,11 +547,11 @@ export async function runLspBenchmarks(rootDir, warmups, iterations) {
   const source = readFileSync(fixturePath, "utf8");
   const docUri = "file:///tests/fixtures/benchmarks/lsp-diagnostics.fun";
 
-  const server = new FunScriptLspServer();
+  const server = new FunkScriptLspServer();
   server.onDidOpenHandler({
     textDocument: {
       uri: docUri,
-      languageId: "funscript",
+      languageId: "funkscript",
       version: 1,
       text: source,
     },

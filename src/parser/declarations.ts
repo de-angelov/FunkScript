@@ -726,8 +726,12 @@ function parseErrorField(ctx: DeclarationParserContext): ErrorField {
   };
 }
 
-function parseErrorFields(ctx: DeclarationParserContext): ErrorField[] {
-  const fields: ErrorField[] = [];
+function parseBracedDeclarationFields<Field>(
+  ctx: DeclarationParserContext,
+  parseField: (ctx: DeclarationParserContext) => Field,
+  declaration: "error" | "service",
+): Field[] {
+  const fields: Field[] = [];
 
   ctx.skipNewlines();
   ctx.match(TokenType.INDENT);
@@ -737,15 +741,38 @@ function parseErrorFields(ctx: DeclarationParserContext): ErrorField[] {
     !ctx.check(TokenType.DEDENT) &&
     !ctx.isAtEnd()
   ) {
-    ctx.skipNewlines();
-    if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
-    fields.push(parseErrorField(ctx));
-    ctx.match(TokenType.COMMA);
+    fields.push(parseField(ctx));
+    if (
+      !ctx.match(TokenType.COMMA) &&
+      !ctx.check(TokenType.NEWLINE) &&
+      !ctx.check(TokenType.RBRACE) &&
+      !ctx.check(TokenType.DEDENT) &&
+      !ctx.isAtEnd() &&
+      ctx.previous().span.end.line === ctx.peek().span.start.line
+    ) {
+      throw new ParseError(
+        `Expected ',' or newline between ${declaration} fields`,
+        ctx.peek().span,
+      );
+    }
     ctx.skipNewlines();
   }
 
   ctx.match(TokenType.DEDENT);
-  ctx.consume(TokenType.RBRACE, "Expected '}' after error fields");
+  const close = ctx.consume(
+    TokenType.RBRACE,
+    `Expected '}' after ${declaration} fields`,
+  );
+  if (
+    !ctx.isAtEnd() &&
+    !ctx.check(TokenType.NEWLINE) &&
+    close.span.end.line === ctx.peek().span.start.line
+  ) {
+    throw new ParseError(
+      `Expected newline after ${declaration} declaration`,
+      ctx.peek().span,
+    );
+  }
   return fields;
 }
 
@@ -771,9 +798,7 @@ export function parseErrorDeclaration(
     );
   }
   ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
-  const fields = parseErrorFields(ctx);
-
-  ctx.consumeNewlineOrEof("Expected newline after error declaration");
+  const fields = parseBracedDeclarationFields(ctx, parseErrorField, "error");
 
   return {
     kind: "ErrorDeclaration",
@@ -825,22 +850,11 @@ export function parseServiceDeclaration(
     );
   }
   ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
-  const members: ServiceMember[] = [];
-  ctx.skipNewlines();
-  ctx.match(TokenType.INDENT);
-  while (
-    !ctx.check(TokenType.RBRACE) &&
-    !ctx.check(TokenType.DEDENT) &&
-    !ctx.isAtEnd()
-  ) {
-    ctx.skipNewlines();
-    if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
-    members.push(parseServiceMember(ctx));
-    ctx.skipNewlines();
-    ctx.match(TokenType.COMMA);
-  }
-  ctx.match(TokenType.DEDENT);
-  ctx.consume(TokenType.RBRACE, "Expected '}' after service members");
+  const members = parseBracedDeclarationFields(
+    ctx,
+    parseServiceMember,
+    "service",
+  );
 
   return {
     kind: "ServiceDeclaration",

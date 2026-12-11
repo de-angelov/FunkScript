@@ -34,7 +34,7 @@ export function workspaceSnapshot(
   const excluded = new Set([
     "node_modules",
     ".git",
-    ".funscript",
+    ".funkscript",
     "dist",
     "build",
     "coverage",

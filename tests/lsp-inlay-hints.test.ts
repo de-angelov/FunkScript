@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   findInlayHints,
-  FunScriptLspServer,
+  FunkScriptLspServer,
   InlayHintKind,
 } from "../src/lsp/index.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -117,8 +117,8 @@ export c = 3
     expect(hints[0].position.line).toBe(2);
   });
 
-  it("handles textDocument/inlayHint JSON-RPC request on FunScriptLspServer", async () => {
-    const server = new FunScriptLspServer();
+  it("handles textDocument/inlayHint JSON-RPC request on FunkScriptLspServer", async () => {
+    const server = new FunkScriptLspServer();
     server.onInitializeHandler({
       capabilities: {},
       rootUri: `file://${process.cwd()}`,
@@ -129,7 +129,7 @@ export c = 3
     server.onDidOpenHandler({
       textDocument: {
         uri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: source,
       },

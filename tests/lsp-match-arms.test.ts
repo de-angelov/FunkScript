@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { findFillMatchArmsCodeActions } from "../src/lsp/match-arms.js";
-import { FunScriptLspServer } from "../src/lsp/index.js";
+import { FunkScriptLspServer } from "../src/lsp/index.js";
 import * as path from "node:path";
 
 describe("LSP Fill Missing Match Arms Code Action", () => {
@@ -90,8 +90,8 @@ export check = (s: Status) =>
     expect(actions.length).toBe(0);
   });
 
-  it("handles textDocument/codeAction via FunScriptLspServer", async () => {
-    const server = new FunScriptLspServer();
+  it("handles textDocument/codeAction via FunkScriptLspServer", async () => {
+    const server = new FunkScriptLspServer();
     server.onInitializeHandler({
       capabilities: {},
       rootUri: `file://${process.cwd()}`,
@@ -111,7 +111,7 @@ export sound = (a: Animal) =>
     server.onDidOpenHandler({
       textDocument: {
         uri: docUri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: source,
       },

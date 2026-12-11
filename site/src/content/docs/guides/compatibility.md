@@ -26,7 +26,7 @@ FunkScript follows a **Strict Zero-Alias Policy**. Because the project is in act
 
 Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`. When upstream Effect renames an export, FunkScript adopts the new name immediately and drops the old one without a grace period.
 
-```funscript
+```funkscript
 # Obsolete (rejected)
 export recover = task |> catchAll((err) => Effect.succeed("fallback"))
 
@@ -42,7 +42,7 @@ The same applies to fiber forking: use `forkChild`, not `fork`.
 
 Multi-statement function blocks and `effect` blocks must end with an explicit `=> value`. A trailing bare expression is a parse error.
 
-```funscript
+```funkscript
 # Rejected: braced regular function bodies are no longer supported
 sum = (a: Number, b: Number) => {
   => a + b
@@ -58,7 +58,7 @@ Single-expression lambdas such as `(a, b) => a + b` are unaffected.
 
 `<`, `<=`, `>`, and `>=` only accept proven numeric operands. Comparing strings, records, or domain types is rejected; use Effect `Order` instead.
 
-```funscript
+```funkscript
 # Rejected: Operator '<' cannot be applied to types 'string' and 'string'
 isEarlier = (a: String, b: String) => a < b
 
@@ -71,7 +71,7 @@ isEarlier = (a: String, b: String) => Order.lessThan(String.Order)(a, b)
 
 Use `#=` and `#!` for structural value equality (compiled to `Equal.equals`). Use `@=` for reference identity, and only on non-primitive reference types.
 
-```funscript
+```funkscript
 # Rejected: Reference identity '@=' cannot be used with primitive values
 isSame = (a: Number, b: Number) => a @= b
 
@@ -83,7 +83,7 @@ isSame = (a: Number, b: Number) => a #= b
 
 Bare pipeline stages resolve to companion module methods based on the inferred type of the receiver. The compiler never defaults to `Array` or `Effect` just because they are common: every catalog entry competes on equal footing.
 
-```funscript
+```funkscript
 # Source: receiver is a proven array
 export incremented = [1, 2, 3] |> map((x) => x + 1)
 
@@ -99,7 +99,7 @@ map is ambiguous for this pipeline; write Array.map(...) or Option.map(...) or R
 
 Resolve it in one of two ways:
 
-```funscript
+```funkscript
 # A. Explicit companion qualification (recommended)
 export processArray = (data) => data |> Array.map((x) => x + 1)
 

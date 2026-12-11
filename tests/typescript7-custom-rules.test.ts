@@ -22,9 +22,9 @@ it.each([
     "DUPLICATE_SERVICE_TAG",
     {
       "src/__ts7_rules__/a.fun":
-        "export service Repo\n  find: (id: String) => Effect<String>",
+        "export service Repo = { find: (id: String) => Effect<String> }",
       "src/__ts7_rules__/b.fun":
-        'export service UserRepo "app/Repo"\n  load: (id: String) => Effect<String>',
+        'export service UserRepo "app/Repo" = { load: (id: String) => Effect<String> }',
     },
   ],
 ])("preserves %s diagnostics from FunkScript rules", async (code, files) => {

@@ -5,7 +5,7 @@ import { findRemoveUnusedImportsCodeActions } from "../src/lsp/imports.js";
 import { findInlayHints } from "../src/lsp/inlay-hints.js";
 import { findFillMatchArmsCodeActions } from "../src/lsp/match-arms.js";
 import { formatSelection } from "../src/lsp/range-format.js";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 import { findSignatureHelp } from "../src/lsp/signature-help.js";
 import {
   createTextDocument,
@@ -143,11 +143,11 @@ describe("LSP TextDocument helpers", () => {
       }),
     ).toBeNull();
 
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     server.onDidOpenHandler({
       textDocument: {
         uri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "first=1\r\nsecond=2\r\n",
       },

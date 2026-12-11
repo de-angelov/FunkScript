@@ -16,8 +16,8 @@ import {
   isPathPolicyEnabled,
   loadProjectConfig,
 } from "../compiler/project-config.js";
-import { FUNSCRIPT_VERSION } from "../version.js";
-import { FunScriptError, isFileNotFoundError } from "../errors.js";
+import { FUNKSCRIPT_VERSION } from "../version.js";
+import { FunkScriptError, isFileNotFoundError } from "../errors.js";
 
 interface ReplRuntimeConfig {
   projectRoot: string;
@@ -209,7 +209,7 @@ export async function compileReplCode(
         tsCode = res.typescript;
         isExpression = true;
       } catch (error) {
-        if (!(error instanceof FunScriptError)) throw error;
+        if (!(error instanceof FunkScriptError)) throw error;
         throw declErr;
       }
     }
@@ -228,7 +228,7 @@ export async function compileReplCode(
         tsCode = res.typescript;
         isExpression = false;
       } catch (error) {
-        if (!(error instanceof FunScriptError)) throw error;
+        if (!(error instanceof FunkScriptError)) throw error;
         throw exprErr;
       }
     }
@@ -372,7 +372,7 @@ export function setupReplContext(context: vm.Context): void {
 export function createReplEvaluator(): repl.REPLEval {
   let pendingEvaluations = Promise.resolve();
 
-  return async function evalFunScript(
+  return async function evalFunkScript(
     cmd: string,
     context: vm.Context,
     _filename: string,
@@ -412,14 +412,14 @@ export function createReplEvaluator(): repl.REPLEval {
  */
 export function startRepl(options: ReplOptions = {}): REPLServer {
   cachedReplConfig = loadReplRuntimeConfig(process.cwd());
-  const prompt = options.prompt ?? "funscript> ";
+  const prompt = options.prompt ?? "funkscript> ";
   const isTty =
     options.terminal ?? (process.stdin.isTTY && process.stdout.isTTY);
 
   if (options.showBanner ?? isTty) {
     const outputStream = options.output ?? process.stdout;
     outputStream.write(
-      `FunkScript ${FUNSCRIPT_VERSION} Interactive REPL\nType expressions, pipelines, or declarations. Press Ctrl+C or Ctrl+D to exit.\n\n`,
+      `FunkScript ${FUNKSCRIPT_VERSION} Interactive REPL\nType expressions, pipelines, or declarations. Press Ctrl+C or Ctrl+D to exit.\n\n`,
     );
   }
 

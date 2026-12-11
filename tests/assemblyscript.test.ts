@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { Effect, Exit, Stream } from "effect";
 import { format } from "../src/formatter/index.js";
-import { FunScriptError } from "../src/errors.js";
+import { FunkScriptError } from "../src/errors.js";
 import { loadAssemblyScriptCompiler } from "../src/emitter/assemblyscript.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { compileString } from "../src/compiler.js";
 import { findHoverAsync } from "../src/lsp/hover.js";
-import { FunScriptLspServer, validateFunScript } from "../src/lsp/server.js";
+import { FunkScriptLspServer, validateFunkScript } from "../src/lsp/server.js";
 import {
   compile,
   execute,
@@ -97,7 +97,7 @@ as {
     return absentIdentifier;
   }
 }`;
-    expect(validateFunScript(source, "diagnostic.fun")).toEqual([]);
+    expect(validateFunkScript(source, "diagnostic.fun")).toEqual([]);
     const result = await typeCheck(source, "diagnostic.fun");
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -134,7 +134,7 @@ export result = square(2)`;
   }, 30000);
 
   it("returns kernel hover through the language-server request", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = `file://${process.cwd()}/hover-wasm.fun`;
     await server.handleMessage({
       jsonrpc: "2.0",
@@ -145,7 +145,7 @@ export result = square(2)`;
     server.onDidOpenHandler({
       textDocument: {
         uri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: `as { export function square(value: f64): f64 { return value * value; } }\nexport result = square(2)`,
       },
@@ -988,7 +988,7 @@ export sumFn = sum
         },
       },
     ).catch((err: unknown) => err);
-    expect(missingErr).toBeInstanceOf(FunScriptError);
+    expect(missingErr).toBeInstanceOf(FunkScriptError);
     expect((missingErr as Error).message).toMatch(
       /optional 'assemblyscript' package.*npm install -D assemblyscript/,
     );

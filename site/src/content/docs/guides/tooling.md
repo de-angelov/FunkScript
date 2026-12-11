@@ -35,7 +35,7 @@ funkscript fmt src --check           # verify, exit nonzero if changes are neede
 funkscript fmt 'src/**/*.fun' --diff # print a unified patch
 ```
 
-Directory and glob scans skip hidden paths, `node_modules`, `.git`, `.funscript`, `dist`,
+Directory and glob scans skip hidden paths, `node_modules`, `.git`, `.funkscript`, `dist`,
 `build`, and `coverage`. For editor integrations, pipe source through
 `funkscript fmt --stdin --stdin-filepath src/main.fun`; the filepath selects the nearest
 formatting config. Add `--check` to check stdin without printing formatted output.
@@ -93,7 +93,7 @@ deterministic.
 - `funkscript repl` starts an interactive REPL that applies the project's policies.
 - `funkscript doctor [--json]` checks the Node version, module mode, config, and source files.
 - `funkscript tsc [options]` runs the project's TypeScript compiler and maps diagnostics to `.fun`.
-- `funkscript clean [--outDir <dir>] [--dry-run]` removes `dist/` and `.funscript/`.
+- `funkscript clean [--outDir <dir>] [--dry-run]` removes `dist/` and `.funkscript/`.
 - `funkscript lsp --stdio` starts the language server for editors.
 
 Use `funkscript --help` or `funkscript <command> --help` for the exact flags.
@@ -121,15 +121,15 @@ account for generated schema companions or dynamic namespace access — review e
 applying them.
 
 The VS Code extension synchronizes open JavaScript/TypeScript buffers automatically. Other
-clients must send `funscript/interopDocument` notifications (`upsert` on open/change,
+clients must send `funkscript/interopDocument` notifications (`upsert` on open/change,
 `close` on close) so rename can see unsaved interop files.
 
 ## Formatter
 
 The formatter accepts `.fun` and `.funx` sources and uses the nearest
-`funscript.config.fun` above each file:
+`funkscript.config.fun` above each file:
 
-```funscript
+```funkscript
 export config = {
   format: { indentSize: 2, lineWidth: 100 }
 }
@@ -168,7 +168,7 @@ In `package.json`, point scripts at explicit files or directories:
 For web apps, the FunkScript Vite plugin compiles `.fun`/`.funx` in memory during
 development and production builds; relative `.js` imports fall back to matching `.fun` and
 `.funx` files. For tools that run outside Vite, enable the generated TypeScript view with
-`funscript({ types: { include: ["app"] } })` and add `.funscript/types` to `rootDirs`.
+`funkscriptPlugin({ types: { include: ["app"] } })` and add `.funkscript/types` to `rootDirs`.
 
 Bun and esbuild projects use `funkscript/bun` (or `funkscript/bun/preload`) and `funkscript/esbuild`.
 All three plugins accept the same project policy options, and `serverBoundary` keeps `*.server`
@@ -177,4 +177,4 @@ modules out of client bundles.
 Use `funkscript check app/ --no-ts` in CI to reject TypeScript and AssemblyScript escapes
 inside audited directories. Project-wide rules such as `noTs`, `noGlobalThis`,
 `barePipelines`, `noDeepDestructure`, and `effectOnly` are configured in
-`funscript.config.fun` and applied by `check`, `build`, `run`, the LSP, and the plugins.
+`funkscript.config.fun` and applied by `check`, `build`, `run`, the LSP, and the plugins.

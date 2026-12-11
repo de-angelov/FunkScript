@@ -5,7 +5,7 @@ import { createFilter, type Plugin } from "vite";
 import { compileString } from "../compiler.js";
 import {
   loadProjectConfig,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
@@ -17,7 +17,7 @@ import { assertServerBoundary, resolvePluginCompileOptions } from "./shared.js";
 
 export type { ServerBoundaryOptions } from "./server-boundary.js";
 
-export interface FunscriptPluginOptions {
+export interface FunkScriptPluginOptions {
   /** Reject raw TypeScript escapes in compiled FunkScript modules. */
   noTs?: boolean;
   noGlobalThis?: boolean;
@@ -50,7 +50,9 @@ export interface FunscriptPluginOptions {
 /**
  * Vite & Vitest plugin for FunkScript and FunX (.fun, .funx) compilation.
  */
-export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
+export function funkscriptPlugin(
+  options: FunkScriptPluginOptions = {},
+): Plugin {
   const filter = createFilter(
     options.include ?? [/\.fun$/, /\.funx$/],
     options.exclude,
@@ -59,13 +61,13 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
   const violatesServerBoundary = createServerBoundary(options.serverBoundary);
   let typeView: TypeView | undefined;
   let policyRoot = process.cwd();
-  let projectPolicy: FunScriptProjectConfig = {};
+  let projectPolicy: FunkScriptProjectConfig = {};
   let policyLoaded = false;
   const context = new TypeScriptCompilationContext(
-    path.resolve("__funscript_vite__.fun"),
+    path.resolve("__funkscript_vite__.fun"),
   );
   return {
-    name: "vite-plugin-funscript",
+    name: "vite-plugin-funkscript",
     enforce: "pre",
 
     async config(config) {
@@ -103,8 +105,8 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
     async resolveId(source, importer, resolveOptions) {
       if (!resolveOptions?.ssr) {
         assertServerBoundary(
-          "vite-plugin-funscript",
-          "funscriptPlugin",
+          "vite-plugin-funkscript",
+          "funkscriptPlugin",
           violatesServerBoundary,
           source,
           importer,
@@ -210,5 +212,4 @@ export function funscriptPlugin(options: FunscriptPluginOptions = {}): Plugin {
   };
 }
 
-export const funscript = funscriptPlugin;
-export default funscriptPlugin;
+export default funkscriptPlugin;

@@ -4,8 +4,8 @@ import { compileString } from "../src/compiler.js";
 import { Parser, ParseError } from "../src/parser/parser.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import {
-  validateFunScript,
-  FunScriptLspServer,
+  validateFunkScript,
+  FunkScriptLspServer,
   DiagnosticSeverity,
   type PublishDiagnosticsParams,
 } from "../src/lsp/index.js";
@@ -275,18 +275,18 @@ export bad = (x: Number) =>
   });
 
   describe("LSP Diagnostic Output Surfacing", () => {
-    it("surfaces enhanced diagnostic for implicit function return in validateFunScript", () => {
+    it("surfaces enhanced diagnostic for implicit function return in validateFunkScript", () => {
       const code = `
 calculate = (x: Number) =>
   temp = x + 1
   temp
 `.trim();
 
-      const diagnostics = validateFunScript(code, "file:///calc.fun");
+      const diagnostics = validateFunkScript(code, "file:///calc.fun");
       expect(diagnostics).toHaveLength(1);
       const diag = diagnostics[0];
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
-      expect(diag.source).toBe("funscript");
+      expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
         "Function block must end with an explicit '=> returnValue'",
       );
@@ -305,7 +305,7 @@ calculate = (x: Number) =>
       });
     });
 
-    it("surfaces enhanced diagnostic for implicit effect return in validateFunScript", () => {
+    it("surfaces enhanced diagnostic for implicit effect return in validateFunkScript", () => {
       const code = `
 compute = effect {
   x <- Effect.succeed(10)
@@ -313,11 +313,11 @@ compute = effect {
 }
 `.trim();
 
-      const diagnostics = validateFunScript(code, "file:///compute.fun");
+      const diagnostics = validateFunkScript(code, "file:///compute.fun");
       expect(diagnostics).toHaveLength(1);
       const diag = diagnostics[0];
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
-      expect(diag.source).toBe("funscript");
+      expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
         "Effect block must end with an explicit '=> returnValue'",
       );
@@ -336,14 +336,14 @@ compute = effect {
       });
     });
 
-    it("surfaces enhanced diagnostic for non-numeric comparison in validateFunScript", () => {
+    it("surfaces enhanced diagnostic for non-numeric comparison in validateFunkScript", () => {
       const code =
         "export valid = (left: String, right: String) => left < right";
-      const diagnostics = validateFunScript(code, "file:///test.fun");
+      const diagnostics = validateFunkScript(code, "file:///test.fun");
       expect(diagnostics).toHaveLength(1);
       const diag = diagnostics[0];
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
-      expect(diag.source).toBe("funscript");
+      expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
         "< is only available for numbers; this operand has type string.",
       );
@@ -380,7 +380,7 @@ export ts schema UserSchema = User
       );
       expect(error.span.start.line).toBe(2);
 
-      const diagnostics = validateFunScript(code, "file:///schema.fun");
+      const diagnostics = validateFunkScript(code, "file:///schema.fun");
       expect(diagnostics).toHaveLength(1);
       expect(diagnostics[0].message).toContain(
         "Type 'Date' in 'User.created' is not supported for schema derivation.",
@@ -392,7 +392,7 @@ export ts schema UserSchema = User
     });
 
     it("publishes enhanced diagnostics over LSP server textDocument/didOpen and clears them on didChange", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -415,7 +415,7 @@ calculate = (x: Number) =>
         params: {
           textDocument: {
             uri: "file:///workspace/test.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: invalidCode,
           },

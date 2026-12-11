@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { type Position, type SignatureHelp } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
 import {
@@ -103,7 +103,7 @@ export function findSignatureHelp(
       try {
         tokens = new Lexer(source, uri).tokenize();
       } catch (error) {
-        if (!(error instanceof FunScriptError)) throw error;
+        if (!(error instanceof FunkScriptError)) throw error;
         // The cursor is often inside a string that has not been closed yet.
         tokens = new Lexer(
           source.slice(0, offset) + '"' + source.slice(offset),
@@ -146,7 +146,7 @@ export function findSignatureHelp(
     );
   } catch (error) {
     if (
-      error instanceof FunScriptError ||
+      error instanceof FunkScriptError ||
       error instanceof URIError ||
       error instanceof TypeError
     )

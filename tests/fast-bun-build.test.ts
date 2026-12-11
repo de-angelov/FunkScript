@@ -98,7 +98,7 @@ describe("Fast Bun Build Engine", () => {
     });
 
     const content = await fs.readFile(outFile, "utf8");
-    expect(content).toContain("__funscript_effect.Effect.runPromise");
+    expect(content).toContain("__funkscript_effect.Effect.runPromise");
 
     const runResult = spawnSync("bun", [outFile], { encoding: "utf8" });
     expect(runResult.status).toBe(0);

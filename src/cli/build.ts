@@ -8,7 +8,7 @@ import { compileString } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
 import { sourceOutputCollision } from "../compiler/modules/output-collisions.js";
 import { planBuildOutputs } from "../compiler/modules/output-plan.js";
-import type { FunScriptProjectConfig } from "../compiler/project-config.js";
+import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { buildBunExecutable } from "./build-bun.js";
 import { watchBuild } from "./build-watch.js";
@@ -21,7 +21,7 @@ import {
   resolveCliPolicyOptions,
 } from "./policy.js";
 
-let projectPolicy: FunScriptProjectConfig = {};
+let projectPolicy: FunkScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
   targets: string[],
   effectOnly = false,
@@ -31,7 +31,7 @@ const checkNoTsPathsProxy = (
 
 export const buildCommand = (
   args: string[],
-  initialProjectPolicy: FunScriptProjectConfig = {},
+  initialProjectPolicy: FunkScriptProjectConfig = {},
 ) =>
   Effect.gen(function* () {
     projectPolicy = initialProjectPolicy;

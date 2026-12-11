@@ -159,17 +159,17 @@ export function emitCheckedRecordDecoder(
       if (type.returnType.kind === "EffectTypeNode") {
         ctx.checkedCallbackKinds.add("effect");
         const callbackType = `${decl.id.name}[${JSON.stringify(field.name.name)}]`;
-        return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funscriptCheckedEffect($value as ${callbackType}, Schema.Tuple([${args}]), ${checkedCodec(type.returnType.success)})`;
+        return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funkscriptCheckedEffect($value as ${callbackType}, Schema.Tuple([${args}]), ${checkedCodec(type.returnType.success)})`;
       }
       if (
         type.returnType.kind === "TypeReferenceNode" &&
         type.returnType.name.name === "Void"
       ) {
         ctx.checkedCallbackKinds.add("void");
-        return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funscriptCheckedSyncVoid($value, Schema.Tuple([${args}]), ${type.params.length})`;
+        return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funkscriptCheckedSyncVoid($value, Schema.Tuple([${args}]), ${type.params.length})`;
       }
       ctx.checkedCallbackKinds.add("sync");
-      return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funscriptCheckedSync($value, Schema.Tuple([${args}]), ${emitSchemaTypeField(ctx, type.returnType)})`;
+      return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funkscriptCheckedSync($value, Schema.Tuple([${args}]), ${emitSchemaTypeField(ctx, type.returnType)})`;
     })
     .join(", ");
   if (hasEffect) {
@@ -194,11 +194,11 @@ export function emitCheckedRecordDecoder(
           ? ctx.emitTypeNode(output.requirements)
           : "never";
         ctx.addEffectImport("Effect");
-        return `${emitPropertyKey(field.name.name)}: (${params}) => Effect.Effect<${ctx.emitTypeNode(output.success)}, ${error} | $funscriptCallbackBoundaryError, ${requirements}>`;
+        return `${emitPropertyKey(field.name.name)}: (${params}) => Effect.Effect<${ctx.emitTypeNode(output.success)}, ${error} | $funkscriptCallbackBoundaryError, ${requirements}>`;
       })
       .join("; ");
     const checkedName = `${decl.id.name}Checked`;
-    return `\n${exp}type ${checkedName} = Omit<${decl.id.name}, ${keys}> & { ${checkedFields} };\n${exp}const ${name} = ($input: ${decl.id.name}): ${checkedName} => $funscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} });`;
+    return `\n${exp}type ${checkedName} = Omit<${decl.id.name}, ${keys}> & { ${checkedFields} };\n${exp}const ${name} = ($input: ${decl.id.name}): ${checkedName} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} });`;
   }
-  return `\n${exp}const ${name} = ($input: unknown): ${decl.id.name} => $funscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} }, [] as const);`;
+  return `\n${exp}const ${name} = ($input: unknown): ${decl.id.name} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} }, [] as const);`;
 }

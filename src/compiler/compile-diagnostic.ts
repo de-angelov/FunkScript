@@ -1,5 +1,9 @@
 import { CompilerError } from "../compiler.js";
-import { safeCodeFrame, toErrorMessage } from "../errors.js";
+import {
+  GenericErrorSchemaError,
+  safeCodeFrame,
+  toErrorMessage,
+} from "../errors.js";
 import type { TypeCheckDiagnostic } from "./check.js";
 import { ImportedSchemaError } from "./schemas/imported-schemas.js";
 import { syntaxGuidance } from "./syntax-guidance.js";
@@ -48,7 +52,14 @@ export function compileFailureDiagnostic(
     guidance?.suggestedAction ??
     "Fix the syntax at the highlighted location and run `funkscript check` again.";
 
-  if (compErr.message.includes("Typed hole")) {
+  if (compErr.error instanceof GenericErrorSchemaError) {
+    code = "UNCONSTRAINED_GENERIC_ERROR";
+    diagnosticCode = "FS_UNCONSTRAINED_GENERIC_ERROR";
+    explanation =
+      "A generic error field needs a runtime schema derived from its type parameter constraints.";
+    suggestedAction =
+      "Use a field type that can be validated from its constraints, or declare a concrete error.";
+  } else if (compErr.message.includes("Typed hole")) {
     code = "TYPED_HOLE";
     diagnosticCode = "FS_TYPED_HOLE";
     explanation =
@@ -92,7 +103,7 @@ export function compileFailureDiagnostic(
     diagnosticCode = "FS_POLICY";
     explanation = "A configured project policy disallowed this construct.";
     suggestedAction =
-      "Update the code to comply with the active project policy or adjust the policy in funscript.config.fun.";
+      "Update the code to comply with the active project policy or adjust the policy in funkscript.config.fun.";
   }
 
   const header = `${filePath}:${errLine}:${errCol} - error: ${compErr.message}`;

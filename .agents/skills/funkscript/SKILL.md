@@ -49,8 +49,8 @@ Follow this loop instead of guessing types or scraping prose logs:
 | Pipeline       | `xs \|> Array.map((x) => x * 2)`                         | `\|>` eager, `\|>>` deferred                             |
 | Schema / Union | `export schema User = { id: String }`                    | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`     |
 | TS Schema      | `ts schema Name = ImportedTsType`                        | Wrap external TS types cleanly                           |
-| Error          | `export error NotFound(id: String)`                      | Recoverable error in Effect `E` channel                  |
-| Service / DI   | `export service Repo` + `Layer.succeed` / `Layer.effect` | Provide with `\|> Effect.provide(RepoLive)`              |
+| Error          | `export error NotFound = { id: String }`                 | Recoverable error in Effect `E` channel                  |
+| Service / DI   | `export service Repo = { ... }` + `Layer.succeed`        | Provide with `\|> Effect.provide(RepoLive)`              |
 | Effect block   | `effect { u <- Repo.find(id); => u }`                    | Discard side effects explicitly: `_ <- Console.log(...)` |
 | Match          | `match x \| Some(v) => v \| None => 0`                   | Omit `\| _ =>` for compile-time exhaustiveness           |
 | Guard          | `\| Circle(r) when r <= 0 => 0`                          | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"` |

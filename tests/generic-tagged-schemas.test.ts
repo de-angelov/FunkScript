@@ -24,7 +24,7 @@ describe("generic tagged-union runtime schemas", () => {
     expect(checked.success, checked.formattedOutput).toBe(true);
 
     const mod = await execute(resultSource, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(typeof mod.Result).toBe("function");
     expect(
@@ -62,7 +62,7 @@ export schema Envelope = { result: Result<Number, String> }
     expect(checked.success, checked.formattedOutput).toBe(true);
 
     const mod = await execute(source, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(
       mod.EnvelopeFromUnknown({
@@ -86,7 +86,7 @@ export numberEnvelope = Envelope(Schema.Number)
     expect(checked.success, checked.formattedOutput).toBe(true);
 
     const mod = await execute(source, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(
       Schema.decodeUnknownSync(mod.numberEnvelope)({
@@ -102,7 +102,7 @@ export numberEnvelope = Envelope(Schema.Number)
 
   it("rejects optional or mutable schema arguments at runtime", async () => {
     const mod = await execute(resultSource, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
 
     expect(() =>

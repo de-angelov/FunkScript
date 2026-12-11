@@ -185,7 +185,7 @@ export function getDefaultRuntimeScope(): Record<string, any> {
     Effect,
     Schema: SchemaCompat,
     SchemaAST,
-    $funscriptSchemaAST: SchemaAST,
+    $funkscriptSchemaAST: SchemaAST,
     Data,
     Context: ContextCompat,
     Layer,
@@ -199,7 +199,7 @@ export function getDefaultRuntimeScope(): Record<string, any> {
     match,
     P,
     create: mutativeCreate,
-    __funscriptJs: jsInterop,
+    __funkscriptJs: jsInterop,
   };
 }
 

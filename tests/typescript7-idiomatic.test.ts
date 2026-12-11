@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditIdiomaticFunScript } from "../src/tooling/idiomatic.js";
+import { auditIdiomaticFunkScript } from "../src/tooling/idiomatic.js";
 
 describe("TypeScript 7 idiomatic audit", () => {
   it("reports TypeScript statements at their original FunkScript locations", () => {
@@ -8,7 +8,7 @@ describe("TypeScript 7 idiomatic audit", () => {
   const helper = (x: number) => x + 1;
   console.log(ambient);
 }`;
-    const result = auditIdiomaticFunScript(source, "sample.fun");
+    const result = auditIdiomaticFunkScript(source, "sample.fun");
     expect(
       result.diagnostics.map(({ line, column, kind }) => ({
         line,
@@ -26,7 +26,7 @@ describe("TypeScript 7 idiomatic audit", () => {
     const source = `ts { declare const first: string; }
 ts { const second = 1; }
 ts { interface Third { value: string } }`;
-    const result = auditIdiomaticFunScript(source, "sample.fun");
+    const result = auditIdiomaticFunkScript(source, "sample.fun");
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0]).toMatchObject({
       line: 2,

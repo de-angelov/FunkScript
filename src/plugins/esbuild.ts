@@ -79,7 +79,7 @@ function isEsbuildEntry(
  * Provides on-the-fly compilation to TypeScript, automatic companion resolution,
  * server/client boundary enforcement, and TypeView .d.ts generation.
  */
-export function funscriptEsbuildPlugin(
+export function funkscriptEsbuildPlugin(
   options: EsbuildPluginOptions = {},
 ): Plugin {
   const cwd = path.resolve(options.cwd ?? process.cwd());
@@ -90,7 +90,7 @@ export function funscriptEsbuildPlugin(
   const typeView = createLazyTypeView(cwd, options.types);
 
   return {
-    name: "funscript-esbuild",
+    name: "funkscript-esbuild",
     async setup(build: PluginBuild) {
       if (options.types) {
         await typeView.ensure();
@@ -106,8 +106,8 @@ export function funscriptEsbuildPlugin(
             errors: [
               {
                 text: formatServerBoundaryError(
-                  "funscript-esbuild",
-                  "funscriptEsbuildPlugin",
+                  "funkscript-esbuild",
+                  "funkscriptEsbuildPlugin",
                   specifier,
                   args.importer,
                 ),
@@ -201,4 +201,4 @@ export function funscriptEsbuildPlugin(
   };
 }
 
-export default funscriptEsbuildPlugin;
+export default funkscriptEsbuildPlugin;

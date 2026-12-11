@@ -63,7 +63,7 @@ In addition to building and executing these applications, extensive stress testi
 
 - **Symptom**: Using `_` in arithmetic, binary, or unary pipeline stages emits bare `__placeholder` instead of wrapping into a lambda `(__p) => ...`.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   res = x |> _ + 1
   ```
 - **Emitted Code**:
@@ -82,7 +82,7 @@ In addition to building and executing these applications, extensive stress testi
 
 - **Symptom**: Expressions like `x < 10`, `x > 0`, or `count <= max` fail to parse with `ParseError: Unexpected token '>'`.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   when (x > 0) => "positive"
   ```
 - **Parser Error**: `Expected ')' after when condition (got '>', expected ))`.
@@ -98,7 +98,7 @@ In addition to building and executing these applications, extensive stress testi
 
 - **Symptom**: Writing a `when` statement (early return or block) inside an `effect` block fails parsing with `Unexpected token 'when'`.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   main = effect
     when (flag #= true) => 0
     1
@@ -113,7 +113,7 @@ In addition to building and executing these applications, extensive stress testi
 
 - **Symptom**: Comparing two schema record instances with identical contents returns `false` at runtime.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   schema Point = {
     x: Number
     y: Number
@@ -135,7 +135,7 @@ In addition to building and executing these applications, extensive stress testi
 
 This was a valid limitation when this finding was recorded. The compiler now emits a callable companion for each `error` declaration, so native FunkScript code can construct tagged errors directly. For fields, pass a record with the declared field names:
 
-```funscript
+```funkscript
 export error NotFound(id: String)
 
 lookup = (id: String) =>
@@ -148,7 +148,7 @@ Historical details:
 
 - **Symptom**: The generated `Schema.TaggedError` class required `new` and a named-fields object, while FunkScript had no `new` keyword.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   export error NotFound(id: Number)
   err = NotFound(1)
   ```
@@ -163,7 +163,7 @@ Historical details:
 
 - **Symptom**: When a user imports symbols from `"effect"` (e.g. `import { Effect, Console } from "effect"`), and the compiler auto-injects imports (e.g. `import { Context, Data, Effect, Schema, pipe } from "effect";`), TypeScript reports `error TS2300: Duplicate identifier 'Effect'`.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   import { Effect, Console } from "effect"
   export val = 42
   ```
@@ -179,7 +179,7 @@ Historical details:
 
 - **Symptom**: Defining a field with `Array<Task>` inside `schema Foo = { tasks: Array<Task> }` causes `Schema.Struct` to crash at runtime: `TypeError: Cannot read properties of undefined (reading '_tag')`.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   schema Task = {
     id: Number
   }
@@ -208,7 +208,7 @@ Historical details:
 
 - **Symptom**: Inside `mut (draft) =>` recipes, direct property mutations (`draft.status = "done"`) and indexed assignments (`draft[0] = item`) fail with `ParseError: Unexpected token '='`.
 - **Minimal Repro**:
-  ```funscript
+  ```funkscript
   updated = user |> mut (draft) =>
     draft.name = "Alice"
     draft

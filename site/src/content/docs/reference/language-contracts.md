@@ -65,7 +65,7 @@ contract suite closes that gap:
 
 The matching fixture exports the binding named by `behavior.export`:
 
-```funscript
+```funkscript
 export inRange = (value: Number) => value >= 0 and value < 10
 ```
 
@@ -88,7 +88,7 @@ A contract has exactly two behavior shapes:
 - **Effect program** — set `"effect": true` and provide `"expected"`. The test runs
   the export with `Effect.runSync` and compares the result.
 
-  ```funscript
+  ```funkscript
   import { Effect } from "effect"
 
   export program =
@@ -106,7 +106,7 @@ A contract has exactly two behavior shapes:
   export is a function, calls it with each case's `args`, and compares the return
   value to `expected`.
 
-  ```funscript
+  ```funkscript
   as { export function square(value: f64): f64 { return value * value; } }
 
   export squareNumber = (value: Number) => square(value)

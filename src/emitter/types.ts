@@ -5,7 +5,7 @@ import type {
   TypeNode,
   TypeParameter,
 } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 
 export const PRIMITIVE_TYPES: Readonly<Record<string, string>> = {
   String: "string",
@@ -166,7 +166,7 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
           );
         }
         if (ctx.recordContracts.has(arg.name.name)) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `${arg.name.name} is a compile-time record contract and has no encoded schema input type. Use the contract type directly or validate data with a separate runtime schema.`,
             node.span,
           );
@@ -180,32 +180,32 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
         return `React.ComponentPropsWithoutRef<${tag}>`;
       }
       if (name === "Any") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Any' type is disabled in FunkScript; use 'Unknown' and decode with Schema, or specify a concrete type",
           node.span,
         );
       }
       if (name === "Unit") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Unit' type has been unified to 'Void' in FunkScript; use 'Void' instead",
           node.span,
         );
       }
       if (name === "Null") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Null' type is disabled in FunkScript; model absence using 'Option<T>' instead",
           node.span,
         );
       }
       if (name === "Undefined") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Undefined' type is disabled in FunkScript; model absence using 'Option<T>' instead",
           node.span,
         );
       }
       if (name === "JSNullish") {
         if (!node.typeArgs || node.typeArgs.length !== 1) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             "JSNullish requires exactly one type argument",
             node.span,
           );

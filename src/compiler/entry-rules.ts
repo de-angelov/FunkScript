@@ -2,7 +2,7 @@ import * as path from "node:path";
 import type { ASTNode, Program } from "../ast/types.js";
 import {
   loadProjectConfig,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "./project-config.js";
 
 function matchesConfiguredEntries(
@@ -30,7 +30,7 @@ function matchesConfiguredEntries(
 
 function loadExplicitEntryConfig(
   cwd: string,
-  projectConfig?: FunScriptProjectConfig,
+  projectConfig?: FunkScriptProjectConfig,
 ): readonly string[] | undefined {
   const funConfig = projectConfig ?? loadProjectConfig(cwd);
   return Array.isArray(funConfig.entry) ? funConfig.entry : undefined;
@@ -83,7 +83,7 @@ export function isEntryModule(
   funPath: string,
   ast?: Program,
   cwd: string = process.cwd(),
-  projectConfig?: FunScriptProjectConfig,
+  projectConfig?: FunkScriptProjectConfig,
 ): boolean {
   const explicitEntries = loadExplicitEntryConfig(cwd, projectConfig);
   if (explicitEntries !== undefined) {

@@ -2,25 +2,25 @@ import { describe, it, expect } from "vitest";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { funscriptBunPlugin, bunPlugin } from "../src/plugins/bun.js";
+import { funkscriptBunPlugin, bunPlugin } from "../src/plugins/bun.js";
 import defaultPlugin from "../src/plugins/bun.js";
 
-describe("Bun Plugin (bun-plugin-funscript)", () => {
-  it("exports funscriptBunPlugin as named and default export", () => {
-    expect(typeof funscriptBunPlugin).toBe("function");
+describe("Bun Plugin (bun-plugin-funkscript)", () => {
+  it("exports funkscriptBunPlugin as named and default export", () => {
+    expect(typeof funkscriptBunPlugin).toBe("function");
     expect(typeof bunPlugin).toBe("function");
     expect(typeof defaultPlugin).toBe("function");
-    expect(funscriptBunPlugin).toBe(defaultPlugin);
+    expect(funkscriptBunPlugin).toBe(defaultPlugin);
   });
 
   it("creates a plugin with correct name and setup hook", () => {
-    const plugin = funscriptBunPlugin();
-    expect(plugin.name).toBe("bun-plugin-funscript");
+    const plugin = funkscriptBunPlugin();
+    expect(plugin.name).toBe("bun-plugin-funkscript");
     expect(typeof plugin.setup).toBe("function");
   });
 
   it("registers onResolve and onLoad handlers in setup", () => {
-    const plugin = funscriptBunPlugin();
+    const plugin = funkscriptBunPlugin();
     let registeredResolve = false;
     let registeredLoad = false;
 
@@ -43,7 +43,7 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
   });
 
   it("compiles .fun source code to TypeScript in onLoad", async () => {
-    const plugin = funscriptBunPlugin();
+    const plugin = funkscriptBunPlugin();
     let loadHandler: any;
 
     const mockBuild: any = {
@@ -82,7 +82,7 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
 
   it("rejects raw TypeScript when noTs is enabled", async () => {
     let loadHandler: any;
-    const plugin = funscriptBunPlugin({ noTs: true });
+    const plugin = funkscriptBunPlugin({ noTs: true });
     plugin.setup({
       onResolve: () => {},
       onLoad: (_options: any, cb: any) => {
@@ -90,7 +90,7 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
       },
     });
     const dir = await fs.mkdtemp(
-      path.join(os.tmpdir(), "funscript-no-ts-bun-"),
+      path.join(os.tmpdir(), "funkscript-no-ts-bun-"),
     );
     try {
       const file = path.join(dir, "example.fun");
@@ -104,7 +104,7 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
   });
 
   it("resolves companion .fun file when .js is imported", async () => {
-    const plugin = funscriptBunPlugin();
+    const plugin = funkscriptBunPlugin();
     let resolveHandler: any;
 
     const mockBuild: any = {
@@ -139,7 +139,7 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
 
   it("enforces server boundary restrictions in onResolve", async () => {
     let resolveHandler: any;
-    const plugin = funscriptBunPlugin({ serverBoundary: true });
+    const plugin = funkscriptBunPlugin({ serverBoundary: true });
 
     const mockBuild: any = {
       onResolve: (_opts: any, cb: any) => {
@@ -165,7 +165,7 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
 
   it("automatically executes main when invoked as direct entry in Bun runtime", async () => {
     let loadHandler: any;
-    const plugin = funscriptBunPlugin();
+    const plugin = funkscriptBunPlugin();
     plugin.setup({
       onResolve: () => {},
       onLoad: (_opts: any, cb: any) => {
@@ -191,9 +191,9 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
         loader: "ts",
       });
       expect(result).toBeDefined();
-      expect(result.contents).toContain("import * as __funscript_effect");
+      expect(result.contents).toContain("import * as __funkscript_effect");
       expect(result.contents).toContain(
-        "if (__funscript_effect.Effect.isEffect(main)) await __funscript_effect.Effect.runPromise(main);",
+        "if (__funkscript_effect.Effect.isEffect(main)) await __funkscript_effect.Effect.runPromise(main);",
       );
     } finally {
       process.argv[1] = origArgv1;
@@ -205,7 +205,7 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
     const tempDir = await fs.mkdtemp(
       path.join(os.tmpdir(), "bun-plugin-types-"),
     );
-    const typesDir = path.join(tempDir, ".funscript", "types");
+    const typesDir = path.join(tempDir, ".funkscript", "types");
     const appDir = path.join(tempDir, "app");
     await fs.mkdir(appDir, { recursive: true });
 
@@ -216,8 +216,8 @@ describe("Bun Plugin (bun-plugin-funscript)", () => {
     try {
       process.chdir(tempDir);
       let loadHandler: any;
-      const plugin = funscriptBunPlugin({
-        types: { include: ["app"], outDir: ".funscript/types" },
+      const plugin = funkscriptBunPlugin({
+        types: { include: ["app"], outDir: ".funkscript/types" },
       });
 
       const mockBuild: any = {

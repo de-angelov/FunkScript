@@ -14,7 +14,7 @@ const script = new URL("../scripts/toolchain.sh", import.meta.url).pathname;
 
 describe("toolchain helper", () => {
   it("reports status and dry-runs without invoking npm mutations", () => {
-    const dir = mkdtempSync(join(tmpdir(), "funscript-toolchain-"));
+    const dir = mkdtempSync(join(tmpdir(), "funkscript-toolchain-"));
     const bin = join(dir, "bin");
     const log = join(dir, "calls");
     mkdirSync(bin);

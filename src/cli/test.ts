@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
-import { FunScriptError, isFileNotFoundError } from "../errors.js";
+import { FunkScriptError, isFileNotFoundError } from "../errors.js";
 import { parseTestArgs } from "./args.js";
 import { runDoctests } from "./doctest.js";
 import { findFunFiles } from "./io.js";
@@ -62,7 +62,7 @@ export const testCommand = (args: string[]) =>
         (arg) => !/\.(fun|funx)$/.test(arg),
       );
 
-      const bridgeDir = path.resolve(".funscript-cache/bun-tests");
+      const bridgeDir = path.resolve(".funkscript-cache/bun-tests");
       const bridges: string[] = [];
 
       try {
@@ -97,7 +97,7 @@ export const testCommand = (args: string[]) =>
         }
       } catch (error) {
         // Fall back to direct execution
-        if (!(error instanceof FunScriptError)) throw error;
+        if (!(error instanceof FunkScriptError)) throw error;
       }
 
       const bunArgs = [

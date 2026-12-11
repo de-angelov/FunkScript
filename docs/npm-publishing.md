@@ -2,7 +2,7 @@
 
 The npm package is `funkscript`. Its version comes from the root `package.json`.
 The package includes the built CLI, library, runtime adapters, source maps, and
-license. The `funkscript` command is the preferred CLI; `funscript` is an alias.
+license. It installs the `funkscript` command.
 
 For a first manual publication, sign in with `npm login`, verify the account with
 `npm whoami`, then run `npm run pr:check` and `npm publish --access public` from

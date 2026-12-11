@@ -85,7 +85,7 @@ The repository version of this map, with source file links, is
 | Or-patterns (`\| A \| B =>`)             | Shipped | Several patterns share one arm.                                            |
 | Exhaustiveness checks                    | Shipped | Missing finite-union cases are diagnosed; the LSP can fill missing arms.   |
 | Raw JavaScript `null` and `undefined`    | Shipped | Matched distinctly.                                                        |
-| `when` guards                            | Shipped | The early-return form needs `allowEarlyReturns` in `funscript.config.fun`. |
+| `when` guards                            | Shipped | The early-return form needs `allowEarlyReturns` in `funkscript.config.fun`. |
 
 ## JSX (`.funx`)
 
@@ -128,7 +128,7 @@ The repository version of this map, with source file links, is
 | `doc`                   | Shipped  | HTML, Markdown, or JSON API docs.                                                                                               |
 | `query`                 | Shipped  | Resolved types, `Effect<A, E, R>` channels, typed holes, and escapes.                                                           |
 | `pipeline-style`        | Shipped  | Converts pipeline stages to bare or qualified form.                                                                             |
-| `clean`                 | Shipped  | Removes `dist/` and `.funscript/`.                                                                                              |
+| `clean`                 | Shipped  | Removes `dist/` and `.funkscript/`.                                                                                              |
 | `version`               | Shipped  | Also `-v` and `--version`.                                                                                                      |
 | `dev`, `preview`, `add` | Non-goal | Use Vite, your framework, and your package manager.                                                                             |
 
@@ -157,7 +157,7 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 | Integration                               | Status  | Notes                                                                                                   |
 | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
 | Vite plugin (`funkscript/vite`)           | Shipped | In-memory compile in dev and build; policy options, `types`, and `serverBoundary`.                      |
-| Generated type view                       | Shipped | Opt-in `.funscript/types` for framework tools; see [Tooling](/guides/tooling/).                         |
+| Generated type view                       | Shipped | Opt-in `.funkscript/types` for framework tools; see [Tooling](/guides/tooling/).                         |
 | Bun plugin (`funkscript/bun`)             | Shipped | Shares the policy options; `funkscript/bun/preload` is the preload entry.                               |
 | esbuild plugin (`funkscript/esbuild`)     | Shipped | Shares the policy options and resolves `.js` imports to `.fun`/`.funx` companions.                      |
 | Server/client boundary (`serverBoundary`) | Partial | Keeps `*.server` modules out of client bundles. Available in the plugins; not yet documented in depth.  |
@@ -177,13 +177,13 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 | ---------------------------------- | ------- | ----------------------------------------------------------------------------------- |
 | `funkscript/test` helpers          | Shipped | `describe`, `it`, `test`, `expect`, and lifecycle hooks over Vitest or Bun.         |
 | Effect tests with `@effect/vitest` | Partial | Documented pattern; requires `@effect/vitest` in the project.                       |
-| Doctests (runnable `///` examples) | Shipped | `funkscript test --doctest` checks documented `funscript` fences in module context. |
+| Doctests (runnable `///` examples) | Shipped | `funkscript test --doctest` checks documented `funkscript` fences in module context. |
 | Fuzzing of lexer and parser        | Partial | Deterministic random and truncated-input harness; no coverage-guided fuzzer.        |
 | `doc` and `explain`                | Shipped | API docs from source; offline language reference.                                   |
 
 ## Configuration
 
-`funscript.config.fun` holds one literal exported record: `export config = { ... }`. It is parsed, not
+`funkscript.config.fun` holds one literal exported record: `export config = { ... }`. It is parsed, not
 executed. Fields: `format`, `entry`, `noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
 `maxDestructureDepth`, `effectOnly`, `allowEarlyReturns`, `allowHoles`, and `modularEffectImports`. See
 [Tooling](/guides/tooling/) for the policy rules.

@@ -13,7 +13,7 @@ export function applyJsInteropNullability(
   typescript: string,
   context: TypeScriptCompilationContext,
 ): string {
-  if (!typescript.includes("__funscriptJs(")) return typescript;
+  if (!typescript.includes("__funkscriptJs(")) return typescript;
 
   return (
     withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
@@ -35,7 +35,7 @@ export function applyJsInteropNullability(
         if (
           ts.isCallExpression(node) &&
           ts.isIdentifier(node.expression) &&
-          node.expression.text === "__funscriptJs" &&
+          node.expression.text === "__funkscriptJs" &&
           node.arguments.length === 2 &&
           ts.isArrowFunction(node.arguments[0])
         ) {

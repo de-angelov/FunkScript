@@ -21,7 +21,7 @@ import { performance } from "node:perf_hooks";
 import { Effect } from "effect";
 import { compileString, typeCheckFiles, lsp } from "../dist/index.js";
 
-const { FunScriptLspServer } = lsp;
+const { FunkScriptLspServer } = lsp;
 
 // CLI parameter parsing
 const args = process.argv.slice(2);
@@ -241,7 +241,7 @@ async function benchmarkLspDiagnostics(rootDir, warmupCount, sampleCount) {
     "export accept = (value: Number) => value",
   );
   const docUri = pathToFileURL(fixturePath).href;
-  const server = new FunScriptLspServer({ profileDiagnostics: true });
+  const server = new FunkScriptLspServer({ profileDiagnostics: true });
 
   function measure(version) {
     const invalid = version % 2 === 1;
@@ -252,7 +252,7 @@ async function benchmarkLspDiagnostics(rootDir, warmupCount, sampleCount) {
       () => {
         if (version === 1) {
           server.onDidOpenHandler({
-            textDocument: { ...textDocument, languageId: "funscript", text },
+            textDocument: { ...textDocument, languageId: "funkscript", text },
           });
         } else {
           server.onDidChangeHandler({
@@ -336,7 +336,7 @@ async function benchmarkLspProject(rootDir, warmupCount, sampleCount) {
     ...appUris.map((uri) => [uri, appSource]),
   ]);
   const versions = new Map([...documents.keys()].map((uri) => [uri, 1]));
-  const server = new FunScriptLspServer({ profileDiagnostics: true });
+  const server = new FunkScriptLspServer({ profileDiagnostics: true });
 
   function check(notify, expectedErrors) {
     return measureLspDiagnostics(
@@ -412,7 +412,7 @@ async function benchmarkLspProject(rootDir, warmupCount, sampleCount) {
 
   try {
     await writeFile(
-      join(workspace, "funscript.config.fun"),
+      join(workspace, "funkscript.config.fun"),
       "export config = {}\n",
     );
     await writeFile(join(workspace, "package.json"), '{"type":"module"}\n');
@@ -428,7 +428,7 @@ async function benchmarkLspProject(rootDir, warmupCount, sampleCount) {
     await check(() => {
       for (const [uri, text] of documents) {
         server.onDidOpenHandler({
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         });
       }
     }, new Set());

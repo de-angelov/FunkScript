@@ -196,9 +196,9 @@ describe("checked callback boundaries", () => {
         filename: file,
         scope: {
           checkedEffect,
-          $funscriptCheckedEffect: checkedEffect,
-          $funscriptCheckedSync: checkedSync,
-          $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+          $funkscriptCheckedEffect: checkedEffect,
+          $funkscriptCheckedSync: checkedSync,
+          $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
         },
       });
     const vote = { countryCode: "BG", voteType: "like" };

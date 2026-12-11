@@ -16,15 +16,15 @@ const execFileAsync = promisify(execFile);
 const CLI_PATH = path.resolve("./dist/cli/index.js");
 
 describe("funkscript clean CLI command", () => {
-  it("removes default dist and .funscript directories", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-clean-default-"));
+  it("removes default dist and .funkscript directories", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-clean-default-"));
     try {
       mkdirSync(path.join(dir, "dist"), { recursive: true });
-      mkdirSync(path.join(dir, ".funscript", "types"), { recursive: true });
+      mkdirSync(path.join(dir, ".funkscript", "types"), { recursive: true });
       mkdirSync(path.join(dir, "src"), { recursive: true });
       writeFileSync(path.join(dir, "dist", "main.js"), "console.log(1)\n");
       writeFileSync(
-        path.join(dir, ".funscript", "types", "main.d.ts"),
+        path.join(dir, ".funkscript", "types", "main.d.ts"),
         "export {};\n",
       );
       writeFileSync(path.join(dir, "src", "main.fun"), "export x = 1\n");
@@ -36,9 +36,9 @@ describe("funkscript clean CLI command", () => {
       );
 
       expect(stderr).toBe("");
-      expect(stdout).toContain("Cleaned dist, .funscript");
+      expect(stdout).toContain("Cleaned dist, .funkscript");
       expect(existsSync(path.join(dir, "dist"))).toBe(false);
-      expect(existsSync(path.join(dir, ".funscript"))).toBe(false);
+      expect(existsSync(path.join(dir, ".funkscript"))).toBe(false);
       expect(existsSync(path.join(dir, "src", "main.fun"))).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -46,10 +46,10 @@ describe("funkscript clean CLI command", () => {
   });
 
   it("supports --dry-run and --json without deleting directories", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-clean-dry-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-clean-dry-"));
     try {
       mkdirSync(path.join(dir, "dist"), { recursive: true });
-      mkdirSync(path.join(dir, ".funscript"), { recursive: true });
+      mkdirSync(path.join(dir, ".funkscript"), { recursive: true });
 
       const { stdout } = await execFileAsync(
         process.execPath,
@@ -61,18 +61,18 @@ describe("funkscript clean CLI command", () => {
       expect(parsed).toEqual({
         dryRun: true,
         outDir: "dist",
-        targets: ["dist", ".funscript"],
+        targets: ["dist", ".funkscript"],
         removed: [],
       });
       expect(existsSync(path.join(dir, "dist"))).toBe(true);
-      expect(existsSync(path.join(dir, ".funscript"))).toBe(true);
+      expect(existsSync(path.join(dir, ".funkscript"))).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
   it("supports custom --outDir and --json output", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-clean-outdir-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-clean-outdir-"));
     try {
       mkdirSync(path.join(dir, "build"), { recursive: true });
       mkdirSync(path.join(dir, "dist"), { recursive: true });
@@ -98,7 +98,7 @@ describe("funkscript clean CLI command", () => {
   });
 
   it("handles missing directories cleanly and refuses unsafe outDir '.'", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-clean-empty-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-clean-empty-"));
     try {
       const res = await cleanProject({ cwd: dir });
       expect(res).toEqual({

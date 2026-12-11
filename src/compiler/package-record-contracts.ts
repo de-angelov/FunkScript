@@ -19,7 +19,7 @@ import {
   emitTypeParameters,
   type TypeEmitterContext,
 } from "../emitter/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { RECORD_CONTRACT_BRAND } from "./record-contracts.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
@@ -78,7 +78,7 @@ export function resolvePackageRecordContracts(
   const probes = entries.map(([name], index) => {
     const ref = usedTypeRefs.get(name);
     const rhs = ref?.typeArgs?.length ? emitTypeNode(typeCtx, ref) : name;
-    return `type $funscriptContractProbe${index} = ${rhs};`;
+    return `type $funkscriptContractProbe${index} = ${rhs};`;
   });
   const effectImportLines =
     effectImports.size > 0
@@ -90,7 +90,7 @@ export function resolvePackageRecordContracts(
       const result = new Map<string, RecordTypeNode>();
       for (const statement of sourceFile.statements) {
         if (!ts.isTypeAliasDeclaration(statement)) continue;
-        const match = /^\$funscriptContractProbe(\d+)$/.exec(
+        const match = /^\$funkscriptContractProbe(\d+)$/.exec(
           statement.name.text,
         );
         if (!match) continue;
@@ -155,7 +155,7 @@ export function resolvePackageRecordContracts(
         };
         const record = shape(type, new Set(), true);
         if (!record)
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Could not recover the optional fields of imported contract ${name}`,
             span,
           );

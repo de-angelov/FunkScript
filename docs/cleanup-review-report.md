@@ -1,4 +1,4 @@
-# Funscript cleanup review report
+# FunkScript cleanup review report
 
 Date: 2026-11-26
 

@@ -25,7 +25,7 @@ import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./emitter/assemblyscript.js";
 import { Emitter, type EmitterOptions } from "./emitter/emitter.js";
 import { PIPELINE_COMPANION_CATALOG } from "./compiler/pipelines/catalog.js";
-import { FunScriptError, toErrorMessage } from "./errors.js";
+import { FunkScriptError, toErrorMessage } from "./errors.js";
 import { Lexer, type LexerError } from "./lexer/lexer.js";
 import { Parser, type ParseError } from "./parser/parser.js";
 
@@ -101,7 +101,7 @@ export interface CompileResult {
   sourcemap?: SourceMap;
 }
 
-export class CompilerError extends FunScriptError {
+export class CompilerError extends FunkScriptError {
   readonly _tag = "CompilerError";
   constructor(
     public readonly message: string,
@@ -123,7 +123,7 @@ function validateNoBannedTypes(ast: Program): void {
         node.kind === "ServiceDeclaration") &&
       node.id.name === "JSNullish"
     ) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "'JSNullish' is a built-in interop type and cannot be redeclared",
         node.span,
       );
@@ -136,7 +136,7 @@ function validateNoBannedTypes(ast: Program): void {
           (specifier) => specifier.local.name === "JSNullish",
         )
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "'JSNullish' is a built-in interop type and cannot be imported as a local name",
           node.span,
         );
@@ -145,25 +145,25 @@ function validateNoBannedTypes(ast: Program): void {
     if (node.kind === "TypeReferenceNode") {
       const typeName = node.name.name;
       if (typeName === "Any") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Any' type is disabled in FunkScript; use 'Unknown' and decode with Schema, or specify a concrete type",
           node.span,
         );
       }
       if (typeName === "Unit") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Unit' type has been unified to 'Void' in FunkScript; use 'Void' instead",
           node.span,
         );
       }
       if (typeName === "Null") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Null' type is disabled in FunkScript; model absence using 'Option<T>' instead",
           node.span,
         );
       }
       if (typeName === "Undefined") {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "The 'Undefined' type is disabled in FunkScript; model absence using 'Option<T>' instead",
           node.span,
         );
@@ -177,7 +177,7 @@ function validateNoHoles(ast: Program): void {
   walkAst(ast, (node) => {
     if (node.kind === "TypedHole") {
       const label = node.label || "???";
-      throw new FunScriptError(
+      throw new FunkScriptError(
         `Typed hole '${label}' is unfinished code. Implement this expression before building or type-checking.`,
         node.span,
       );
@@ -189,8 +189,8 @@ function validateNoHoles(ast: Program): void {
 function validateNoEarlyReturns(ast: Program): void {
   walkAst(ast, (node) => {
     if (node.kind === "WhenStatement" && node.isEarlyReturn) {
-      throw new FunScriptError(
-        "Early returns ('when (...) =>') are disabled by default; use 'match' for conditional branching or 'effect' blocks for sequential workflows, or enable 'allowEarlyReturns' in funscript.config.fun",
+      throw new FunkScriptError(
+        "Early returns ('when (...) =>') are disabled by default; use 'match' for conditional branching or 'effect' blocks for sequential workflows, or enable 'allowEarlyReturns' in funkscript.config.fun",
         node.span,
       );
     }
@@ -204,13 +204,13 @@ function validateNoTs(ast: Program): void {
       node.kind === "TsEscapeExpression" ||
       node.kind === "TsEscapeTypeNode"
     ) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "TypeScript escapes are disabled by --no-ts; write this code in FunkScript",
         node.span,
       );
     }
     if (node.kind === "AsDeclaration") {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "AssemblyScript blocks are disabled by --no-ts; write this code in FunkScript",
         node.span,
       );
@@ -238,7 +238,7 @@ function validateNoGlobalThis(ast: Program): void {
                 .join("")
             : undefined;
       if (member === "globalThis")
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "globalThis is disabled by project policy; use explicit FunkScript imports and interop",
           node.span,
         );
@@ -256,7 +256,7 @@ function validateNoGlobalThis(ast: Program): void {
       node.name === "globalThis" &&
       !isPropertyName
     ) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "globalThis is disabled by project policy; use explicit FunkScript imports and interop",
         node.span,
       );
@@ -323,7 +323,7 @@ function validateMaxDestructureDepth(ast: Program, maxDepth: number): void {
     if (!pattern) return;
     const depth = getPatternDepth(pattern);
     if (depth > maxDepth) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         `Destructuring depth of ${depth} exceeds the maximum allowed depth of ${maxDepth} (configured via 'maxDestructureDepth' / 'noDeepDestructure')`,
         span ?? pattern.span,
       );
@@ -368,7 +368,7 @@ function validateBarePipelines(ast: Program): void {
           PIPELINE_COMPANION_CATALOG as Record<string, readonly string[]>
         )[modName];
         if (catalogEntries && catalogEntries.includes(methodName)) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Redundant pipeline prefix '${modName}.${methodName}'. FunkScript infers the piped companion automatically; use '|> ${methodName}' instead to reduce noise`,
             target.span,
           );
@@ -423,7 +423,7 @@ function validateEffectOnly(
         !name.startsWith("effect/") &&
         !name.startsWith("@effect/")
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Effect-only policy disallows import '${name}'; use an Effect ecosystem package or a local module`,
           node.span,
         );
@@ -440,7 +440,7 @@ function validateEffectOnly(
         );
         const stem = target.replace(/\.(?:js|jsx|ts|tsx|fun|funx)$/, "");
         if (!isPathPolicyEnabled(options.effectOnlyDirectories, root, target)) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Effect-only local import '${name}' must remain within an Effect-only directory`,
             node.span,
           );
@@ -459,7 +459,7 @@ function validateEffectOnly(
             (file) => fs.existsSync(file) || options.virtualSources?.has(file),
           )
         ) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Effect-only local import '${name}' resolves to a JavaScript or TypeScript file`,
             node.span,
           );
@@ -475,7 +475,7 @@ function validateEffectOnly(
           (file) => fs.existsSync(file) || options.virtualSources?.has(file),
         );
         if (!resolved)
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Effect-only local import '${name}' must resolve to a FunkScript source file`,
             node.span,
           );
@@ -491,7 +491,7 @@ function validateEffectOnly(
             !/\.funx?$/.test(real) ||
             !isPathPolicyEnabled(realDirs, root, real)
           ) {
-            throw new FunScriptError(
+            throw new FunkScriptError(
               `Effect-only local import '${name}' must resolve to FunkScript inside an Effect-only directory`,
               node.span,
             );
@@ -503,7 +503,7 @@ function validateEffectOnly(
       node.kind === "JsExpression" ||
       (node.kind === "BindingDeclaration" && node.isJs)
     )
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "Effect-only policy disallows 'js' interop; use Effect ecosystem APIs",
         node.span,
       );
@@ -511,7 +511,7 @@ function validateEffectOnly(
       node.kind === "SchemaDeclaration" &&
       node.body.kind === "TsDerivedSchema"
     )
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "Effect-only policy disallows TypeScript-derived schemas",
         node.span,
       );
@@ -528,7 +528,7 @@ function validateEffectOnly(
       forbiddenGlobals.has(node.name) &&
       !isPropertyName
     ) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         `Effect-only policy disallows '${node.name}'; use an Effect ecosystem API`,
         node.span,
       );

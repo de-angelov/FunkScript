@@ -14,7 +14,7 @@ describe("Bun compatibility", () => {
 
     expect(rewritten).not.toBe(source);
     expect(rewritten).toContain(
-      "const spawn = globalThis.__funscriptBunSpawn;",
+      "const spawn = globalThis.__funkscriptBunSpawn;",
     );
     expect(rewritten).not.toMatch(
       /import\s*\{\s*spawn\s*,?\s*\}\s*from\s*["']node:child_process["']/,

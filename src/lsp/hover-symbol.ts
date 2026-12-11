@@ -403,7 +403,7 @@ export function symbolHoverFromResult(
         return {
           contents: {
             kind: MarkupKind.Markdown,
-            value: `\`\`\`funscript\nschema ${signature}\n\`\`\``,
+            value: `\`\`\`funkscript\nschema ${signature}\n\`\`\``,
           },
           range: spanToRange(token.span),
         };
@@ -412,7 +412,7 @@ export function symbolHoverFromResult(
     // A failed native module/type lookup is not a user-visible `any` type.
     if (native.unresolved) return null;
     // Unannotated parameters are deliberately left to the native checker so
-    // hover can show an inferred type. Render that type in FunScript spelling
+    // hover can show an inferred type. Render that type in FunkScript spelling
     // instead of falling through to the raw TypeScript hover below.
     const parameter = findParameterAtToken(result.ast, token);
     if (parameter) {
@@ -436,7 +436,7 @@ export function symbolHoverFromResult(
     }
     // Coarse record property values (nested records, arrays, Effect blocks)
     // deliberately fall through to the native checker. Render that result as a
-    // FunScript property instead of falling through to the raw TS hover.
+    // FunkScript property instead of falling through to the raw TS hover.
     const recordEntry = findRecordEntryAtPosition(
       result.ast,
       token.span.start.line,

@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { isFileNotFoundError } from "../errors.js";
 import { matchesAnyPattern } from "./server-boundary.js";
@@ -41,7 +41,7 @@ export interface LazyTypeView {
 /** Merge plugin options with per-file project policy for compileString. */
 export function resolvePluginCompileOptions(
   options: PluginCompilePolicyInput,
-  projectPolicy: FunScriptProjectConfig,
+  projectPolicy: FunkScriptProjectConfig,
   rootDir: string,
   filename: string,
   sourcemapOverride?: boolean,
@@ -139,7 +139,7 @@ export function appendInlineSourceMap(code: string, rawMap: unknown): string {
 
 /** Append the standard Effect / async main entrypoint runner snippet. */
 export function appendMainRunner(code: string): string {
-  return `${code}\nimport * as __funscript_effect from "effect";\nif (typeof main !== "undefined") {\n  if (__funscript_effect.Effect.isEffect(main)) await __funscript_effect.Effect.runPromise(main);\n  else if (typeof main === "function") await main();\n}\n`;
+  return `${code}\nimport * as __funkscript_effect from "effect";\nif (typeof main !== "undefined") {\n  if (__funkscript_effect.Effect.isEffect(main)) await __funkscript_effect.Effect.runPromise(main);\n  else if (typeof main === "function") await main();\n}\n`;
 }
 
 /** Format a server/client boundary violation diagnostic for bundler plugins. */

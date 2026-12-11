@@ -4,7 +4,7 @@ import { fork, spawn } from "node:child_process";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
   isPathPolicyEnabled,
 } from "../compiler/project-config.js";
 import {
@@ -18,7 +18,7 @@ import { checkCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
 
-let projectPolicy: FunScriptProjectConfig = {};
+let projectPolicy: FunkScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
   targets: string[],
   effectOnly = false,
@@ -28,7 +28,7 @@ const checkNoTsPathsProxy = (
 
 export const runCommand = (
   args: string[],
-  initialProjectPolicy: FunScriptProjectConfig = {},
+  initialProjectPolicy: FunkScriptProjectConfig = {},
 ) =>
   Effect.gen(function* () {
     projectPolicy = initialProjectPolicy;
@@ -84,9 +84,9 @@ export const runCommand = (
       yield* Effect.tryPromise({
         try: async () => {
           const { plugin } = await import("bun");
-          const { funscriptBunPlugin } = await import("../plugins/bun.js");
+          const { funkscriptBunPlugin } = await import("../plugins/bun.js");
           plugin(
-            funscriptBunPlugin({
+            funkscriptBunPlugin({
               noTs: policyFlags.noTs,
               noGlobalThis: policyFlags.noGlobalThis,
               barePipelines: policyFlags.barePipelines,
@@ -137,10 +137,10 @@ export const runCommand = (
         const fullPath = path.resolve(filePath);
         const runnerScript = `
 import { plugin } from "bun";
-import { funscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
+import { funkscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
 import * as Effect from "effect/Effect";
 
-plugin(funscriptBunPlugin({
+plugin(funkscriptBunPlugin({
   noTs: ${policyFlags.noTs},
   noGlobalThis: ${policyFlags.noGlobalThis},
   barePipelines: ${policyFlags.barePipelines},
@@ -178,7 +178,7 @@ if (mod && mod.main) {
       return;
     }
 
-    const cacheDir = path.resolve(".funscript-cache");
+    const cacheDir = path.resolve(".funkscript-cache");
     const ext = path.extname(filePath);
     const targetFile = path.join(
       cacheDir,

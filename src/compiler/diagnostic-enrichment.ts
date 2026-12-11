@@ -19,7 +19,7 @@ export function recordContractDecoderDiagnostic(
     const contract = identifier.slice(0, -suffix.length);
     if (
       !generated.includes(
-        `declare const $funscriptRecordContract$${contract}: unique symbol;`,
+        `declare const $funkscriptRecordContract$${contract}: unique symbol;`,
       )
     )
       continue;

@@ -4,10 +4,10 @@ import {
   findDocumentHighlights,
   findFoldingRanges,
   findSelectionRanges,
-  FunScriptLspServer,
+  FunkScriptLspServer,
 } from "../src/lsp/index.js";
 
-const uri = "file:///tmp/opencode/funscript-lsp-longtail/sample.fun";
+const uri = "file:///tmp/opencode/funkscript-lsp-longtail/sample.fun";
 
 function flatten(chain: SelectionRange | undefined): Range[] {
   const ranges: Range[] = [];
@@ -34,9 +34,9 @@ describe("LSP folding ranges", () => {
     "  age: Number",
     "}",
     "",
-    "export service Greeter",
+    "export service Greeter = {",
     "  greet: (name: String) => Effect<String>",
-    "",
+    "}",
     "export run = (n: Number) =>",
     "  match n",
     '    | 0 => "zero"',
@@ -64,7 +64,7 @@ describe("LSP folding ranges", () => {
     });
     expect(ranges).toContainEqual({
       startLine: 8,
-      endLine: 9,
+      endLine: 10,
       kind: "region",
     });
     expect(ranges).toContainEqual({
@@ -228,10 +228,10 @@ describe("LSP document highlights", () => {
 
 describe("LSP long-tail server wiring", () => {
   it("advertises and serves folding, selection, and highlight requests", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const initialized = server.onInitializeHandler({
       capabilities: {},
-      rootUri: "file:///tmp/opencode/funscript-lsp-longtail",
+      rootUri: "file:///tmp/opencode/funkscript-lsp-longtail",
     } as never);
     expect(initialized.capabilities).toMatchObject({
       foldingRangeProvider: true,
@@ -247,7 +247,7 @@ describe("LSP long-tail server wiring", () => {
       "  => value",
     ].join("\n");
     server.onDidOpenHandler({
-      textDocument: { uri, languageId: "funscript", version: 1, text },
+      textDocument: { uri, languageId: "funkscript", version: 1, text },
     });
 
     const folding = await server.handleRequest({

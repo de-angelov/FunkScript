@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import type { BlockStatement, Expression, Program } from "../../ast/types.js";
-import { FunScriptError, isFileNotFoundError } from "../../errors.js";
+import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 import { collectPatternVars, getMemberNames } from "../ast-inspection.js";
@@ -106,7 +106,10 @@ export function createResourceProviderResolver(options: {
             source,
           ).parse();
         } catch (error) {
-          if (!(error instanceof FunScriptError) && !isFileNotFoundError(error))
+          if (
+            !(error instanceof FunkScriptError) &&
+            !isFileNotFoundError(error)
+          )
             throw error;
           return undefined;
         }

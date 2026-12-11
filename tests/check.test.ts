@@ -19,7 +19,7 @@ describe("In-Memory Type-Checking (funkscript check via TypeScript API)", () => 
   let tmpDir: string;
 
   beforeAll(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funscript-check-test-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funkscript-check-test-"));
   });
 
   afterAll(async () => {
@@ -633,7 +633,7 @@ export Button = (props: Props) =>
       expect(output).toContain('connect(() => "bad")');
     });
 
-    it("reports one FunScript path in JSON diagnostics", async () => {
+    it("reports one FunkScript path in JSON diagnostics", async () => {
       const testFile = path.join(tmpDir, "cli-json-frame.fun");
       await fs.writeFile(
         testFile,

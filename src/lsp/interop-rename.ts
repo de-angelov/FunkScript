@@ -208,7 +208,7 @@ export function renameInterop(
           ).resolvedModule;
           if (normal) {
             for (const root of roots) {
-              const view = resolve(root, ".funscript/types");
+              const view = resolve(root, ".funkscript/types");
               const child = relative(view, normal.resolvedFileName);
               if (
                 !child ||

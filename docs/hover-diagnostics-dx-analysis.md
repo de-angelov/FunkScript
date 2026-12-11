@@ -1,13 +1,13 @@
 # Hover and Diagnostics DX Analysis (P0)
 
 This document records the developer-experience analysis and the P0 fixes applied
-to hover content and diagnostics. The goal was to make FunScript the primary
+to hover content and diagnostics. The goal was to make FunkScript the primary
 surface while still exposing the underlying TypeScript types when they add
 useful detail.
 
 ## Problems observed
 
-1. **Hover mixed two dialects.** Some hovers rendered FunScript types
+1. **Hover mixed two dialects.** Some hovers rendered FunkScript types
    (`String`, `Number`, `Array<T>`), while others leaked native TypeScript
    (`string`, `number`, `ReadonlyArray<T>`, `Effect.Effect<...>`).
 2. **Coarse or missing hover types.** Record properties often showed
@@ -31,14 +31,14 @@ useful detail.
 
 `src/lsp/hover.ts`
 
-- FunScript values render a FunScript-first signature. Imported native-only
+- FunkScript values render a FunkScript-first signature. Imported native-only
   symbols keep their native TypeScript signature as an explicit interop
   exception.
-- Inferred top-level bindings now render as FunScript signatures plus an
+- Inferred top-level bindings now render as FunkScript signatures plus an
   optional `**TypeScript:** \`...\`` line for the original native type. The line
-  is omitted when the native type is identical to the FunScript display.
+  is omitted when the native type is identical to the FunkScript display.
 - A shared `formatTsTypeForFun` normalizer converts native types into the
-  spelling FunScript uses:
+  spelling FunkScript uses:
   - `string` → `String`, `number` → `Number`, `boolean` → `Boolean`
   - `never` → `Never`, `unknown` → `Unknown`, `any` → `Unknown`
   - `ReadonlyArray<T>` / `T[]` → `Array<T>`
@@ -75,7 +75,7 @@ useful detail.
 
 `src/lsp/diagnostic-presentation.ts`
 
-- LSP diagnostics prefer the stable FunScript `diagnosticCode` (for example
+- LSP diagnostics prefer the stable FunkScript `diagnosticCode` (for example
   `FS_UNHANDLED_ERROR`), matching CLI JSON. Numeric TypeScript codes remain the
   fallback when no stable code exists.
 
@@ -138,7 +138,7 @@ Unknown>`); unresolved channels stay `Unknown` instead of disappearing.
   effect-block fallbacks, expression inference, and type parameters are
   covered.
 - `tests/typescript7-hover.test.ts`: repeated JSDoc tags are deduplicated.
-- `tests/lsp.test.ts`: shadowing identifiers now expect FunScript-first hover
+- `tests/lsp.test.ts`: shadowing identifiers now expect FunkScript-first hover
   instead of raw TypeScript output.
 
 Targeted suites that passed during this work:
@@ -166,8 +166,8 @@ than regressions from this work.
 - The full test suite was intentionally not run in this environment because it
   exceeds available memory. Verification used focused Vitest runs with
   `--maxWorkers=1`.
-- Hover remains FunScript-first; the TypeScript line is supplemental and is
-  omitted when it would only repeat the FunScript signature.
+- Hover remains FunkScript-first; the TypeScript line is supplemental and is
+  omitted when it would only repeat the FunkScript signature.
 - Unannotated parameters without contextual inference (for example a plain
   `(a, b) => a + b` binding) are rejected by strict TypeScript (TS7006,
   implicit `any`). Hover shows `Unknown` and calls out the implicit `any`, so

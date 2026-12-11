@@ -1,5 +1,5 @@
 import { type Position, type Span } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import {
   BANNED_KEYWORDS,
   BANNED_SYMBOLS,
@@ -22,7 +22,7 @@ const TRAILING_CONTINUATION_TOKENS = new Set<TokenType>([
   TokenType.OR,
 ]);
 
-export class LexerError extends FunScriptError {
+export class LexerError extends FunkScriptError {
   constructor(message: string, span: Span) {
     super(message, span);
     this.name = "LexerError";

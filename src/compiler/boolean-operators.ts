@@ -3,7 +3,7 @@ import { TypeFlags, type Type } from "typescript71/sync";
 import type { Program, RecordTypeNode, TypeNode } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { Emitter } from "../emitter/emitter.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 
 function spanAtOffset(source: string, offset: number) {
@@ -62,9 +62,9 @@ export function validateBooleanOperators(
     importedNullishSchemas,
     importedTaggedUnionVariants,
   }).emit();
-  if (!marked.includes("__funscriptBooleanOperand(")) return;
+  if (!marked.includes("__funkscriptBooleanOperand(")) return;
 
-  const generated = `const __funscriptBooleanOperand = <T,>(_offset: number, _operator: string, value: T): T => value;\n${marked}`;
+  const generated = `const __funkscriptBooleanOperand = <T,>(_offset: number, _operator: string, value: T): T => value;\n${marked}`;
   withTypeScript7Probe(context, generated, (sourceFile, checker) => {
     const isDefinitelyBoolean = (type: Type): boolean => {
       if (type.flags & (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.Never))
@@ -85,7 +85,7 @@ export function validateBooleanOperators(
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === "__funscriptBooleanOperand" &&
+        node.expression.text === "__funkscriptBooleanOperand" &&
         node.arguments.length === 3 &&
         ts.isNumericLiteral(node.arguments[0]) &&
         ts.isStringLiteral(node.arguments[1])
@@ -103,7 +103,7 @@ export function validateBooleanOperators(
         if (!definitelyBoolean) {
           const operator = node.arguments[1].text;
           const received = checker.typeToString(type);
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Logical '${operator}' requires boolean operands; got '${received}'. Use 'match' for branching or 'Option' / 'Schema' for defaults.`,
             spanAtOffset(source, Number(node.arguments[0].text)),
           );

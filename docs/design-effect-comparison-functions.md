@@ -40,7 +40,7 @@ The visible module supplies the type: `Number.greaterThan`,
 
 ## Examples
 
-```funscript
+```funkscript
 # Ordinary calls: readable at boundaries and in nested expressions.
 isOverLimit = Number.greaterThan(score, 80)
 isExpired = DateTime.greaterThan(now, token.expiresAt)
@@ -55,7 +55,7 @@ Comparisons are pure booleans. In an `effect` block, bind effectful work with `<
 then use a comparison directly in a `when` condition; it does not need to be yielded
 or wrapped in `Effect.succeed`:
 
-```funscript
+```funkscript
 checkScore = (id: String) =>
   effect
     score <- ScoreRepo.get(id)
@@ -65,7 +65,7 @@ checkScore = (id: String) =>
 
 The same boolean expression works in a match guard:
 
-```funscript
+```funkscript
 match score
   | n when n |> Number.greaterThan(90) => "high"
   | _ => "ordinary"

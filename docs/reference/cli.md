@@ -88,14 +88,14 @@ funkscript run src/main.fun -- --verbose
 funkscript test [filters...] [--doctest] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]
 ```
 
-Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest instead checks documented FunScript expressions and exits without starting Vitest or Bun.
+Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest instead checks documented FunkScript expressions and exits without starting Vitest or Bun.
 
 ```sh
 funkscript test
 ```
 
 ```sh
-funkscript test tests/native-funscript.test.fun
+funkscript test tests/native-funkscript.test.fun
 ```
 
 ```sh
@@ -278,7 +278,7 @@ funkscript pipeline-style bare src/
 funkscript clean [--outDir <dir>] [--dry-run] [--json]
 ```
 
-Remove generated build output and type-view directories (dist/ and .funscript/).
+Remove generated build output and type-view directories (dist/ and .funkscript/).
 
 ```sh
 funkscript clean

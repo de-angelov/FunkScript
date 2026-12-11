@@ -5,7 +5,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build } from "vite";
-import { funscriptPlugin } from "../src/plugins/vite.js";
+import { funkscriptPlugin } from "../src/plugins/vite.js";
 import { findDefinition } from "../src/lsp/definition.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
@@ -101,7 +101,7 @@ describe("static ESM imports", () => {
   });
 
   it("builds a FunkScript entry with CSS and a default import through Vite", async () => {
-    const root = await mkdtemp(join(tmpdir(), "funscript-imports-"));
+    const root = await mkdtemp(join(tmpdir(), "funkscript-imports-"));
     try {
       await writeFile(
         join(root, "entry.fun"),
@@ -116,7 +116,7 @@ describe("static ESM imports", () => {
         configFile: false,
         root,
         logLevel: "silent",
-        plugins: [funscriptPlugin()],
+        plugins: [funkscriptPlugin()],
         build: {
           outDir: "out",
           lib: {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatTsTypeForFun } from "../src/lsp/hover.js";
 
 describe("formatTsTypeForFun", () => {
-  it("maps native primitives to FunScript spelling", () => {
+  it("maps native primitives to FunkScript spelling", () => {
     expect(formatTsTypeForFun("string")).toBe("String");
     expect(formatTsTypeForFun("number")).toBe("Number");
     expect(formatTsTypeForFun("boolean")).toBe("Boolean");

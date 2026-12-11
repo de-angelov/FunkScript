@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 
 export interface CliPolicyFlags {
@@ -68,7 +68,7 @@ export function cliPolicyFlags(
 /** Append missing boolean policy flags from project config ahead of any `--` separator. */
 export function applyProjectPolicyFlags(
   args: readonly string[],
-  policy: FunScriptProjectConfig,
+  policy: FunkScriptProjectConfig,
 ): string[] {
   const separator = args.indexOf("--");
   const head = separator < 0 ? [...args] : args.slice(0, separator);
@@ -86,7 +86,7 @@ export function applyProjectPolicyFlags(
 
 /** Whether noTs or effectOnly policies require scanning targets for raw escapes. */
 export function hasNoTsPolicy(
-  policy: FunScriptProjectConfig,
+  policy: FunkScriptProjectConfig,
   input: readonly string[] | CliPolicyFlags,
 ): boolean {
   return (
@@ -99,7 +99,7 @@ export function hasNoTsPolicy(
 
 /** Resolve per-file compileString policy options from project config and CLI flags. */
 export function resolveCliPolicyOptions(
-  policy: FunScriptProjectConfig,
+  policy: FunkScriptProjectConfig,
   input: readonly string[] | CliPolicyFlags,
   cwd: string,
   filePath: string,

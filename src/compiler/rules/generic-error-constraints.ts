@@ -1,11 +1,10 @@
 import * as path from "node:path";
 import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
-import {
-  createModuleIndex,
-  type NameCollector,
-  type RuleModule,
-} from "./module-exports.js";
+import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
+import { isRecordContract } from "../record-contracts.js";
+import { genericSchemaParametersAreSupported } from "../schemas/generic-parameters.js";
+import { createModuleIndex, type RuleModule } from "./module-exports.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 export type GenericErrorCheckModule = RuleModule;
@@ -28,21 +27,30 @@ const DATA_SCHEMA_BODIES = new Set([
   "TsDerivedSchema",
 ]);
 
-function dataSchemaNames(ast: Program | undefined): Set<string> {
-  const names = new Set<string>();
-  for (const item of ast?.body ?? []) {
+function dataSchemas(
+  ast: Program | undefined,
+  exportedOnly = false,
+): Map<string, SchemaDeclaration> {
+  const declarations = ast?.body ?? [];
+  const recursive = findRecursiveTaggedUnions(declarations);
+  const schemas = new Map<string, SchemaDeclaration>();
+  for (const item of declarations) {
+    if (exportedOnly && item.kind !== "ExportDeclaration") continue;
     const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
     if (
-      decl?.kind === "SchemaDeclaration" &&
-      DATA_SCHEMA_BODIES.has(decl.body.kind)
-    ) {
-      names.add(decl.id.name);
-    }
+      decl.kind !== "SchemaDeclaration" ||
+      !DATA_SCHEMA_BODIES.has(decl.body.kind) ||
+      recursive.has(decl.id.name)
+    )
+      continue;
+    if (decl.body.kind === "RecordSchema" && isRecordContract(decl.body))
+      continue;
+    if (decl.typeParams?.length && !genericSchemaParametersAreSupported(decl))
+      continue;
+    schemas.set(decl.id.name, decl);
   }
-  return names;
+  return schemas;
 }
-
-const collectDataSchemas: NameCollector = (ast) => dataSchemaNames(ast);
 
 /**
  * Generic errors construct values at their call sites, so a type parameter's
@@ -56,46 +64,49 @@ export function checkGenericErrorConstraints(
   funPath = "",
 ): void {
   const index = createModuleIndex(modules);
+  const localSchemas = dataSchemas(ast);
   const importedSchemas = funPath
-    ? index.importedNames(ast, path.resolve(funPath), collectDataSchemas)
-    : new Set<string>();
+    ? index.importedEntries(ast, path.resolve(funPath), (module) =>
+        dataSchemas(module, true),
+      )
+    : new Map<string, SchemaDeclaration>();
 
-  const schemaBacked = (type: TypeNode, seen: Set<string>): boolean => {
+  const schemaBacked = (type: TypeNode, parameters: Set<string>): boolean => {
     switch (type.kind) {
       case "LiteralTypeNode":
         return true;
       case "TypeReferenceNode": {
         const name = type.name.name;
-        if (BUILTIN_SCHEMA_TYPES.has(name)) return true;
-        if (name === "Option" || name === "Array" || name === "Record") {
-          return (type.typeArgs ?? []).every((arg) => schemaBacked(arg, seen));
-        }
-        if (!seen.has(name) && importedSchemas.has(name)) return true;
-        const declared: SchemaDeclaration | undefined = ast.body
-          .map((item) =>
-            item.kind === "ExportDeclaration" ? item.declaration : item,
-          )
-          .find(
-            (decl): decl is SchemaDeclaration =>
-              decl?.kind === "SchemaDeclaration" &&
-              decl.id.name === name &&
-              DATA_SCHEMA_BODIES.has(decl.body.kind),
-          );
-        return Boolean(declared);
+        if (parameters.has(name)) return false;
+        const args = type.typeArgs ?? [];
+        if (BUILTIN_SCHEMA_TYPES.has(name)) return args.length === 0;
+        const arity =
+          name === "Option" || name === "Array"
+            ? 1
+            : name === "Record"
+              ? 2
+              : undefined;
+        const declared = localSchemas.get(name) ?? importedSchemas.get(name);
+        const schemaArity =
+          arity ?? (declared ? (declared.typeParams?.length ?? 0) : undefined);
+        return (
+          schemaArity === args.length &&
+          args.every((arg) => schemaBacked(arg, parameters))
+        );
       }
       case "ArrayTypeNode":
-        return schemaBacked(type.elementType, seen);
+        return schemaBacked(type.elementType, parameters);
       case "UnionTypeNode":
         return (
           type.types.length > 0 &&
-          type.types.every((t) => schemaBacked(t, seen))
+          type.types.every((t) => schemaBacked(t, parameters))
         );
       case "RecordTypeNode":
         return type.fields.every((field) =>
-          schemaBacked(field.typeAnnotation, seen),
+          schemaBacked(field.typeAnnotation, parameters),
         );
       case "ParenthesizedTypeNode":
-        return schemaBacked(type.typeNode, seen);
+        return schemaBacked(type.typeNode, parameters);
       default:
         return false;
     }
@@ -103,6 +114,7 @@ export function checkGenericErrorConstraints(
 
   walkAst(ast, (node) => {
     if (node.kind !== "ErrorDeclaration" || !node.typeParams?.length) return;
+    const parameters = new Set(node.typeParams.map((param) => param.name.name));
     for (const param of node.typeParams) {
       if (!param.constraint) {
         addAstDiag(
@@ -115,7 +127,7 @@ export function checkGenericErrorConstraints(
         );
         continue;
       }
-      if (!schemaBacked(param.constraint, new Set([param.name.name]))) {
+      if (!schemaBacked(param.constraint, parameters)) {
         addAstDiag(
           param.constraint.span,
           "UNCONSTRAINED_GENERIC_ERROR",

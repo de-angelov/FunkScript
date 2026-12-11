@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { FunScriptLspServer } from "../dist/lsp/server.js";
+import { FunkScriptLspServer } from "../dist/lsp/server.js";
 
 describe("resource scope diagnostics in the language server", () => {
   it("reports a resource returned inside a record", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = pathToFileURL(resolve("worker-resource-scope.fun")).href;
     const events: Array<{ diagnostics: Array<{ code?: string | number }> }> =
       [];
@@ -14,7 +14,7 @@ describe("resource scope diagnostics in the language server", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: `import { Effect } from "effect"
 export work = effect {
@@ -42,7 +42,7 @@ export work = effect {
   }, 30000);
 
   it("follows unsaved namespace imports and re-exports", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = (name: string) => pathToFileURL(resolve("src", name)).href;
     const events: Array<{
       uri: string;
@@ -67,7 +67,7 @@ export work = effect {
         server.onDidOpenHandler({
           textDocument: {
             uri: uri(name),
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text,
           },

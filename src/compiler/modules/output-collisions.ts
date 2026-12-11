@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import * as path from "node:path";
-import { FunScriptError } from "../../errors.js";
+import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 
@@ -22,7 +22,7 @@ export function sourceOutputCollision(
         source,
       ).parse().body;
     } catch (error) {
-      if (!(error instanceof FunScriptError)) throw error;
+      if (!(error instanceof FunkScriptError)) throw error;
       continue;
     }
     for (const declaration of declarations) {

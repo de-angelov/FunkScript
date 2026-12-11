@@ -11,7 +11,7 @@ import {
   lsp,
 } from "../src/index.js";
 
-const { FunScriptLspServer } = lsp;
+const { FunkScriptLspServer } = lsp;
 import { runWithTimeout } from "../scripts/benchmark.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -154,11 +154,11 @@ describe("compiler and LSP performance benchmarks", () => {
       const source = readFileSync(lspFixturePath, "utf8");
       const docUri = "file:///tests/fixtures/benchmarks/lsp-diagnostics.fun";
 
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       server.onDidOpenHandler({
         textDocument: {
           uri: docUri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: source,
         },

@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 
 it("maps CRLF and UTF-16 offsets when renaming TypeScript imports", () => {
   const root = mkdtempSync(join(tmpdir(), "funkscript-ts7-position-"));
-  const server = new FunScriptLspServer();
+  const server = new FunkScriptLspServer();
   try {
     const uri = (name: string) => pathToFileURL(join(root, name)).href;
     const fun = "export value = 1\n";
@@ -25,7 +25,7 @@ it("maps CRLF and UTF-16 offsets when renaming TypeScript imports", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: fun,
       },
@@ -50,7 +50,7 @@ it("maps CRLF and UTF-16 offsets when renaming TypeScript imports", () => {
 
 it("rejects collisions spelled with Unicode escapes", () => {
   const root = mkdtempSync(join(tmpdir(), "funkscript-ts7-collision-"));
-  const server = new FunScriptLspServer();
+  const server = new FunkScriptLspServer();
   try {
     const fun = "export value = 1\n";
     const uri = pathToFileURL(join(root, "lib.fun")).href;
@@ -65,7 +65,7 @@ it("rejects collisions spelled with Unicode escapes", () => {
       capabilities: {},
     });
     server.onDidOpenHandler({
-      textDocument: { uri, languageId: "funscript", version: 1, text: fun },
+      textDocument: { uri, languageId: "funkscript", version: 1, text: fun },
     });
     expect(
       server.onRenameHandler({

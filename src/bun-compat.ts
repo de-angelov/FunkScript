@@ -62,7 +62,7 @@ function installBunCompat(): void {
   // `import { spawn } from "node:child_process"`. TypeScript 7's sync client
   // does exactly that, so expose the shim and rewrite that one import while
   // Bun loads it.
-  (globalThis as Record<string, unknown>).__funscriptBunSpawn = patchedSpawn;
+  (globalThis as Record<string, unknown>).__funkscriptBunSpawn = patchedSpawn;
   installSyncChannelRewrite();
 
   function needsFifos(
@@ -82,7 +82,7 @@ function installBunCompat(): void {
     args: readonly string[],
     options: SpawnOptions,
   ): ChildProcess {
-    const directory = mkdtempSync(path.join(tmpdir(), "funscript-ts7-"));
+    const directory = mkdtempSync(path.join(tmpdir(), "funkscript-ts7-"));
     const inputPath = path.join(directory, "input");
     const outputPath = path.join(directory, "output");
     const fifo = nodeChildProcess.spawnSync("mkfifo", [inputPath, outputPath], {
@@ -179,7 +179,7 @@ const SYNC_CHANNEL_IMPORT =
 export function rewriteTs7SyncChannelSpawn(source: string): string {
   return source.replace(
     SYNC_CHANNEL_IMPORT,
-    "const spawn = globalThis.__funscriptBunSpawn;",
+    "const spawn = globalThis.__funkscriptBunSpawn;",
   );
 }
 

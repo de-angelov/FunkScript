@@ -23,21 +23,21 @@
     },
     {
       "scope": [
-        "keyword.operator.pipeline.funscript",
-        "keyword.operator.arrow.left.funscript",
-        "keyword.operator.arrow.right.funscript"
+        "keyword.operator.pipeline.funkscript",
+        "keyword.operator.arrow.left.funkscript",
+        "keyword.operator.arrow.right.funkscript"
       ],
       "settings": { "foreground": "#C586C0" }
     },
     {
       "scope": [
-        "keyword.operator.comparison.funscript",
-        "keyword.operator.logical.funscript"
+        "keyword.operator.comparison.funkscript",
+        "keyword.operator.logical.funkscript"
       ],
       "settings": { "foreground": "#D4D4D4" }
     },
     {
-      "scope": "keyword.operator.typed-hole.funscript",
+      "scope": "keyword.operator.typed-hole.funkscript",
       "settings": { "foreground": "#DCDCAA" }
     }
   ]

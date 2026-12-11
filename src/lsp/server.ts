@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
-import { FunScriptError, toErrorMessage } from "../errors.js";
+import { FunkScriptError, toErrorMessage } from "../errors.js";
 import type { DiagnosticTiming } from "./diagnostics-worker.js";
 
 function isExpectedUriError(error: unknown): boolean {
@@ -15,7 +15,7 @@ function isExpectedUriError(error: unknown): boolean {
 }
 
 function isExpectedSyntaxError(error: unknown): boolean {
-  return error instanceof FunScriptError || isExpectedUriError(error);
+  return error instanceof FunkScriptError || isExpectedUriError(error);
 }
 
 import {
@@ -76,7 +76,7 @@ import {
 } from "../compiler/project-config.js";
 import { format } from "../formatter/index.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
-import { FUNSCRIPT_VERSION } from "../version.js";
+import { FUNKSCRIPT_VERSION } from "../version.js";
 import { complete } from "./completion.js";
 import { findFoldingRanges } from "./folding.js";
 import { findDocumentHighlights } from "./highlights.js";
@@ -109,8 +109,8 @@ import {
   lineTextAt,
   toTextDocument,
 } from "./text-document.js";
-import { validateFunScript, validateSyntax } from "./validation.js";
-export { toDiagnostic, validateFunScript } from "./validation.js";
+import { validateFunkScript, validateSyntax } from "./validation.js";
+export { toDiagnostic, validateFunkScript } from "./validation.js";
 
 type InteropDocumentNotification =
   | { kind: "upsert"; textDocument: TextDocumentItem }
@@ -139,7 +139,7 @@ class NormalizingMessageReader extends StreamMessageReader {
   }
 }
 
-export class FunScriptLspServer extends EventEmitter {
+export class FunkScriptLspServer extends EventEmitter {
   private documents: Map<string, TextDocumentItem> = new Map();
   private interopDocuments: Map<string, TextDocumentItem> = new Map();
   private isInitialized = false;
@@ -236,7 +236,7 @@ export class FunScriptLspServer extends EventEmitter {
     connection.onDidCloseTextDocument((params) => {
       this.onDidCloseHandler(params);
     });
-    connection.onNotification("funscript/interopDocument", (params) =>
+    connection.onNotification("funkscript/interopDocument", (params) =>
       this.onInteropDocument(params as InteropDocumentNotification),
     );
 
@@ -326,8 +326,8 @@ export class FunScriptLspServer extends EventEmitter {
         inlayHintProvider: { resolveProvider: false },
       },
       serverInfo: {
-        name: "funscript-lsp",
-        version: FUNSCRIPT_VERSION,
+        name: "funkscript-lsp",
+        version: FUNKSCRIPT_VERSION,
       },
     };
   }
@@ -366,7 +366,7 @@ export class FunScriptLspServer extends EventEmitter {
         params.textDocument.version ?? (doc ? doc.version + 1 : 1);
       const updatedDoc: TextDocumentItem = {
         uri: params.textDocument.uri,
-        languageId: doc?.languageId ?? "funscript",
+        languageId: doc?.languageId ?? "funkscript",
         version: updatedVersion,
         text: newText,
       };
@@ -1336,7 +1336,7 @@ export class FunScriptLspServer extends EventEmitter {
   }
 
   private handleNotification(notif: NotificationMessage): void {
-    if (notif.method === "funscript/interopDocument") {
+    if (notif.method === "funkscript/interopDocument") {
       this.onInteropDocument(notif.params as InteropDocumentNotification);
       return;
     }
@@ -1367,7 +1367,7 @@ export class FunScriptLspServer extends EventEmitter {
   }
 
   public validateSource(source: string, uri: string): Diagnostic[] {
-    return validateFunScript(source, uri);
+    return validateFunkScript(source, uri);
   }
 
   private resolveWorkerUrl(filename: string): URL {
@@ -1531,7 +1531,7 @@ export class FunScriptLspServer extends EventEmitter {
           directory = dirname(directory);
         }
         const policyRoot = loadProjectConfigForFile(filename).root;
-        if (existsSync(join(policyRoot, "funscript.config.fun")))
+        if (existsSync(join(policyRoot, "funkscript.config.fun")))
           directories.add(policyRoot);
       } catch (error) {
         /* Non-file documents do not have project config files. */
@@ -1549,7 +1549,7 @@ export class FunScriptLspServer extends EventEmitter {
         continue;
       try {
         const watcher = watchDirectory(directory, (_event, filename) => {
-          if (filename?.toString() === "funscript.config.fun")
+          if (filename?.toString() === "funkscript.config.fun")
             this.scheduleTypeDiagnostics();
         });
         watcher.on("error", () => {

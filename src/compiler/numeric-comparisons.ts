@@ -82,7 +82,7 @@ function checkDirectParameters(generated: string, source: string): boolean {
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === "__funscriptNumericOperand" &&
+        node.expression.text === "__funkscriptNumericOperand" &&
         node.arguments.length === 3
       ) {
         count++;
@@ -177,9 +177,9 @@ export function validateNumericComparisons(
     importedNullishSchemas,
     importedTaggedUnionVariants,
   }).emit();
-  if (!marked.includes("__funscriptNumericOperand(")) return;
+  if (!marked.includes("__funkscriptNumericOperand(")) return;
 
-  const generated = `const __funscriptNumericOperand = <T,>(_offset: number, _operator: string, value: T): T => value;\n${marked}`;
+  const generated = `const __funkscriptNumericOperand = <T,>(_offset: number, _operator: string, value: T): T => value;\n${marked}`;
   if (checkDirectParameters(generated, source)) return;
   withTypeScript7Probe(context, generated, (sourceFile, checker) => {
     const isDefinitelyNumber = (type: Type): boolean => {
@@ -201,7 +201,7 @@ export function validateNumericComparisons(
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === "__funscriptNumericOperand" &&
+        node.expression.text === "__funkscriptNumericOperand" &&
         node.arguments.length === 3 &&
         ts.isNumericLiteral(node.arguments[0]) &&
         ts.isStringLiteral(node.arguments[1])

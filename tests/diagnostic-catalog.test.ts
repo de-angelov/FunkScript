@@ -106,6 +106,8 @@ it("keeps every emitted compiler rule code in the stable registry", async () => 
     "src/compiler/rules/module-scope-refs.ts",
     "src/compiler/rules/identifier-scripts.ts",
     "src/compiler/rules/service-tags.ts",
+    "src/compiler/rules/generic-error-constraints.ts",
+    "src/compiler/rules/generic-service-calls.ts",
   ];
   const ruleCodes = new Set<string>();
   for (const file of ruleFiles) {

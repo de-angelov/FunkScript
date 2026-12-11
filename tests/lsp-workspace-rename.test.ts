@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -18,12 +18,12 @@ afterEach(() => {
 });
 
 function project() {
-  const root = mkdtempSync(join(tmpdir(), "funscript-lsp-"));
+  const root = mkdtempSync(join(tmpdir(), "funkscript-lsp-"));
   directories.push(root);
   const uri = (name: string) => pathToFileURL(join(root, name)).href;
   const write = (name: string, text: string) =>
     writeFileSync(join(root, name), text);
-  const server = new FunScriptLspServer();
+  const server = new FunkScriptLspServer();
   server.onInitializeHandler({
     processId: null,
     rootUri: pathToFileURL(root).href,
@@ -41,7 +41,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 2\n",
       },
@@ -49,7 +49,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("app.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 2,
         text: 'import { value } from "./barrel.js"\nresult = value\nmore = value\n',
       },
@@ -88,7 +88,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -133,7 +133,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -156,7 +156,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -198,7 +198,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export schema Country = { name: String }\n",
       },
@@ -223,7 +223,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -247,7 +247,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -276,7 +276,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -306,7 +306,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export schema Country = { name: String }\n",
       },
@@ -322,7 +322,7 @@ describe("workspace rename", () => {
   });
 
   it("requires a workspace for rename", () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     server.onInitializeHandler({
       processId: null,
       rootUri: null,
@@ -332,7 +332,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1",
       },
@@ -354,7 +354,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export schema Country = { name: String }\n",
       },
@@ -372,9 +372,9 @@ describe("workspace rename", () => {
   it("resolves TypeScript path aliases through the generated FunkScript type view", () => {
     const { server, uri, write } = project();
     const root = new URL(".", uri("lib.fun"));
-    mkdirSync(new URL(".funscript/types/", root), { recursive: true });
+    mkdirSync(new URL(".funkscript/types/", root), { recursive: true });
     write(
-      ".funscript/types/lib.ts",
+      ".funkscript/types/lib.ts",
       "export type Country = { name: string };\n",
     );
     write(
@@ -382,7 +382,7 @@ describe("workspace rename", () => {
       JSON.stringify({
         compilerOptions: {
           baseUrl: ".",
-          paths: { "@/*": [".funscript/types/*"] },
+          paths: { "@/*": [".funkscript/types/*"] },
         },
       }),
     );
@@ -394,7 +394,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export schema Country = { name: String }\n",
       },
@@ -415,7 +415,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -471,7 +471,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },
@@ -510,7 +510,7 @@ describe("workspace rename", () => {
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export value = 1\n",
       },

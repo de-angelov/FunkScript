@@ -9,10 +9,10 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   loadProjectConfig,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { startLspServer } from "../lsp/index.js";
-import { FUNSCRIPT_VERSION } from "../version.js";
+import { FUNKSCRIPT_VERSION } from "../version.js";
 import {
   COMMAND_PARSE_OPTIONS,
   hasHelpFlag,
@@ -44,7 +44,7 @@ import { checkCliFiles } from "./typecheck.js";
 const bunRuntime =
   typeof Bun !== "undefined" ||
   Boolean((process.versions as { bun?: string }).bun);
-if (bunRuntime && !process.env.FUNSCRIPT_BUN_PRELOADED) {
+if (bunRuntime && !process.env.FUNKSCRIPT_BUN_PRELOADED) {
   const script = fileURLToPath(import.meta.url);
   const preload = path.resolve(path.dirname(script), "../bun-preload.js");
   const result = spawnSync(
@@ -52,13 +52,13 @@ if (bunRuntime && !process.env.FUNSCRIPT_BUN_PRELOADED) {
     ["--preload", preload, script, ...process.argv.slice(2)],
     {
       stdio: "inherit",
-      env: { ...process.env, FUNSCRIPT_BUN_PRELOADED: "1" },
+      env: { ...process.env, FUNKSCRIPT_BUN_PRELOADED: "1" },
     },
   );
   process.exit(result.status ?? 1);
 }
 
-let projectPolicy: FunScriptProjectConfig = {};
+let projectPolicy: FunkScriptProjectConfig = {};
 
 const lspCommand = (_args: string[]) =>
   Effect.callback<void, Error>(() => {
@@ -91,7 +91,7 @@ const initCommand = (args: string[]) =>
     });
   });
 
-const helpCommand = Console.log(renderCliHelp(FUNSCRIPT_VERSION));
+const helpCommand = Console.log(renderCliHelp(FUNKSCRIPT_VERSION));
 
 const program = Effect.gen(function* () {
   const argv = process.argv.slice(2);
@@ -99,10 +99,10 @@ const program = Effect.gen(function* () {
   let commandArgs = argv.slice(1);
   if (command === "help") {
     const helpTarget = parseHelpTarget(commandArgs);
-    return yield* Console.log(renderCliHelp(FUNSCRIPT_VERSION, helpTarget));
+    return yield* Console.log(renderCliHelp(FUNKSCRIPT_VERSION, helpTarget));
   }
   if (command && hasHelpFlag(commandArgs)) {
-    return yield* Console.log(renderCliHelp(FUNSCRIPT_VERSION, command));
+    return yield* Console.log(renderCliHelp(FUNKSCRIPT_VERSION, command));
   }
   if (
     command &&
@@ -226,7 +226,7 @@ const program = Effect.gen(function* () {
     case "version":
     case "-v":
     case "--version":
-      return yield* Console.log(`funkscript ${FUNSCRIPT_VERSION}`);
+      return yield* Console.log(`funkscript ${FUNKSCRIPT_VERSION}`);
     case "help":
     case "-h":
     case "--help":

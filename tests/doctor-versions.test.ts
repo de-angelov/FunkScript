@@ -24,7 +24,7 @@ describe("compiler version health", () => {
         await symlink("../funkscript/cli.js", join(bin, "funkscript"));
         await writeFile(
           join(root, ".vscode/settings.json"),
-          JSON.stringify({ "funscript.serverPath": join(bin, "funkscript") }),
+          JSON.stringify({ "funkscript.serverPath": join(bin, "funkscript") }),
         );
         const checks = await inspectCompilerVersions(
           root,
@@ -69,7 +69,7 @@ describe("compiler version health", () => {
       await mkdir(join(root, ".vscode"));
       await writeFile(
         join(root, ".vscode/settings.json"),
-        `{// User override\n "funscript.serverPath": ${JSON.stringify(join(other, "cli.js"))},\n}`,
+        `{// User override\n "funkscript.serverPath": ${JSON.stringify(join(other, "cli.js"))},\n}`,
       );
       const mismatch = await inspectCompilerVersions(root, "1.0.0");
       expect(
@@ -114,7 +114,7 @@ describe("compiler version health", () => {
       });
       await writeFile(
         join(root, ".vscode/settings.json"),
-        JSON.stringify({ "funscript.serverPath": join(other, "missing.js") }),
+        JSON.stringify({ "funkscript.serverPath": join(other, "missing.js") }),
       );
       const missing = await inspectCompilerVersions(root, "2.0.0");
       expect(

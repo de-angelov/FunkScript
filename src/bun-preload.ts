@@ -1,3 +1,3 @@
 import "./bun-compat.js";
 
-process.env.FUNSCRIPT_BUN_PRELOADED = "1";
+process.env.FUNKSCRIPT_BUN_PRELOADED = "1";

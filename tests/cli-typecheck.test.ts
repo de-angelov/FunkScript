@@ -30,7 +30,7 @@ afterAll(async () => {
   await fs.rm(directory, { recursive: true, force: true });
   await Promise.all(
     ["invalid", "valid"].map((name) =>
-      fs.rm(path.resolve(`.funscript-cache/${name}.mjs`), { force: true }),
+      fs.rm(path.resolve(`.funkscript-cache/${name}.mjs`), { force: true }),
     ),
   );
 });

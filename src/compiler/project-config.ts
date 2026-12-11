@@ -4,7 +4,7 @@ import { toErrorMessage } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 
-export interface FunScriptProjectConfig {
+export interface FunkScriptProjectConfig {
   format?: { indentSize?: number; lineWidth?: number };
   entry?: string[];
   noTs?: boolean | string[];
@@ -39,8 +39,8 @@ const FORMAT_BOUNDS = {
 } as const;
 
 /** Read a literal FunkScript record without compiling or executing project code. */
-export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
-  const file = path.resolve(cwd, "funscript.config.fun");
+export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
+  const file = path.resolve(cwd, "funkscript.config.fun");
   let source: string;
   try {
     source = fs.readFileSync(file, "utf8");
@@ -65,7 +65,7 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
     ) {
       throw new Error("expected 'export config = { ... }'");
     }
-    const config: FunScriptProjectConfig = {};
+    const config: FunkScriptProjectConfig = {};
     const seen = new Set<string>();
     for (const entry of binding.init.entries) {
       if (
@@ -96,7 +96,7 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
       } else if (name === "format") {
         if (entry.value.kind !== "RecordExpression")
           throw new Error("format must be a literal record");
-        const format: NonNullable<FunScriptProjectConfig["format"]> = {};
+        const format: NonNullable<FunkScriptProjectConfig["format"]> = {};
         for (const field of entry.value.entries) {
           if (
             field.kind !== "FieldEntry" ||
@@ -185,11 +185,11 @@ export function loadProjectConfig(cwd: string): FunScriptProjectConfig {
 /** Find and load the nearest project policy for a source file. */
 export function loadProjectConfigForFile(filename: string): {
   root: string;
-  config: FunScriptProjectConfig;
+  config: FunkScriptProjectConfig;
 } {
   let dir = path.dirname(path.resolve(filename));
   for (;;) {
-    if (fs.existsSync(path.join(dir, "funscript.config.fun")))
+    if (fs.existsSync(path.join(dir, "funkscript.config.fun")))
       return { root: dir, config: loadProjectConfig(dir) };
     const parent = path.dirname(dir);
     if (parent === dir) return { root: process.cwd(), config: {} };
@@ -217,7 +217,7 @@ export function isPathPolicyEnabled(
 }
 
 export function isEffectOnlyFile(
-  config: FunScriptProjectConfig,
+  config: FunkScriptProjectConfig,
   cwd: string,
   filename: string,
 ): boolean {
@@ -227,10 +227,10 @@ export function isEffectOnlyFile(
 /** Find the nearest project config for an editor document. */
 export function loadFormatConfigForFile(
   filename: string,
-): FunScriptProjectConfig["format"] {
+): FunkScriptProjectConfig["format"] {
   let dir = path.dirname(path.resolve(filename));
   for (;;) {
-    if (fs.existsSync(path.join(dir, "funscript.config.fun")))
+    if (fs.existsSync(path.join(dir, "funkscript.config.fun")))
       return loadProjectConfig(dir).format;
     const parent = path.dirname(dir);
     if (parent === dir) return undefined;

@@ -5,7 +5,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isFileNotFoundError } from "../errors.js";
-import { funscriptEsbuildPlugin } from "../plugins/esbuild.js";
+import { funkscriptEsbuildPlugin } from "../plugins/esbuild.js";
 import { collectCliFiles } from "./typecheck.js";
 
 export interface BunExecutableOptions {
@@ -54,7 +54,7 @@ async function buildWithNativeBun(
   const naming = path.basename(targetOut);
 
   if (typeof Bun !== "undefined") {
-    const { funscriptBunPlugin } = await import("../plugins/bun.js");
+    const { funkscriptBunPlugin } = await import("../plugins/bun.js");
     const result = await Bun.build({
       entrypoints: [entry],
       outdir,
@@ -63,7 +63,7 @@ async function buildWithNativeBun(
       packages: "external",
       sourcemap: options.sourcemap ? "external" : "none",
       plugins: [
-        funscriptBunPlugin({
+        funkscriptBunPlugin({
           noTs: options.noTs,
           noGlobalThis: options.noGlobalThis,
           barePipelines: options.barePipelines,
@@ -98,7 +98,7 @@ async function buildWithNativeBun(
     const bunPluginPath = path.resolve(currentDir, "../plugins/bun.js");
     const bunPreloadPath = path.resolve(currentDir, "../bun-preload.js");
     const runnerScript = `
-import { funscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
+import { funkscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
 const result = await Bun.build({
   entrypoints: [${JSON.stringify(entry)}],
   outdir: ${JSON.stringify(outdir)},
@@ -107,7 +107,7 @@ const result = await Bun.build({
   packages: "external",
   sourcemap: ${options.sourcemap ? '"external"' : '"none"'},
   plugins: [
-    funscriptBunPlugin({
+    funkscriptBunPlugin({
       noTs: ${Boolean(options.noTs)},
       noGlobalThis: ${Boolean(options.noGlobalThis)},
       barePipelines: ${Boolean(options.barePipelines)},
@@ -177,7 +177,7 @@ async function buildWithEsbuild(
     sourcemap: options.sourcemap ? "linked" : false,
     banner: options.executable ? { js: "#!/usr/bin/env bun" } : undefined,
     plugins: [
-      funscriptEsbuildPlugin({
+      funkscriptEsbuildPlugin({
         cwd,
         sourcemap: options.sourcemap,
         noTs: options.noTs,
@@ -199,7 +199,7 @@ async function buildWithEsbuild(
   }
 }
 
-async function bundleFunScriptEntry(
+async function bundleFunkScriptEntry(
   entryFile: string,
   outfile: string,
   options: BundleOptions,
@@ -234,7 +234,7 @@ export async function buildBunExecutable(
   outfile: string,
   options: BunExecutableOptions = {},
 ): Promise<void> {
-  return bundleFunScriptEntry(entryFile, outfile, {
+  return bundleFunkScriptEntry(entryFile, outfile, {
     ...options,
     executable: true,
   });
@@ -246,7 +246,7 @@ export async function buildRunBundle(
   outfile: string,
   options: BunExecutableOptions = {},
 ): Promise<void> {
-  return bundleFunScriptEntry(entryFile, outfile, {
+  return bundleFunkScriptEntry(entryFile, outfile, {
     ...options,
     executable: false,
     runMain: true,

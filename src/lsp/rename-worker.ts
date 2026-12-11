@@ -4,7 +4,7 @@ import type {
   RenameParams,
   TextDocumentItem,
 } from "vscode-languageserver/node";
-import { FunScriptLspServer } from "./server.js";
+import { FunkScriptLspServer } from "./server.js";
 
 type Request = {
   id: number;
@@ -14,7 +14,7 @@ type Request = {
   params: PrepareRenameParams | RenameParams;
 };
 
-const server = new FunScriptLspServer();
+const server = new FunkScriptLspServer();
 let initialized = false;
 parentPort?.on("message", (request: Request) => {
   try {

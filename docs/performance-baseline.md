@@ -35,7 +35,7 @@ The pipeline first sample was 1237.726 ms, while its other four samples were 84â
 
 ## Profile and next candidate
 
-Profile command for the representative two-file typecheck: `node --cpu-prof --cpu-prof-dir=/tmp/funscript-profile --input-type=module -e 'import {Effect} from "effect"; import {typeCheckFiles} from "./dist/index.js"; const d=process.cwd()+"/tests/fixtures/benchmarks/project/"; const files=[d+"math.fun",d+"app.fun"]; const options={compilerOptions:{rootDir:d,types:[]}}; for(let i=0;i<5;i++) await Effect.runPromise(typeCheckFiles(files,options));'`.
+Profile command for the representative two-file typecheck: `node --cpu-prof --cpu-prof-dir=/tmp/funkscript-profile --input-type=module -e 'import {Effect} from "effect"; import {typeCheckFiles} from "./dist/index.js"; const d=process.cwd()+"/tests/fixtures/benchmarks/project/"; const files=[d+"math.fun",d+"app.fun"]; const options={compilerOptions:{rootDir:d,types:[]}}; for(let i=0;i<5;i++) await Effect.runPromise(typeCheckFiles(files,options));'`.
 
 The profile contained 4478 samples. Among named TypeScript frames, `doJSDocScan` and `setParentRecursive` (TypeScript source scanning/tree setup) appeared repeatedly; garbage collection was also prominent (674 samples). The profiler includes module startup and does not assign exclusive cost to one compiler phase. The code path in `src/compiler/check.ts` still creates a TypeScript program and requests pre-emit diagnostics for the virtual roots on each check, while the existing cache reuses source files and passes `oldProgram`.
 

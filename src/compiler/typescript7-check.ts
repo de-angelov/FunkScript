@@ -204,11 +204,11 @@ export async function checkTypeScript7(
   }
 
   files.set(
-    path.join(cwd, "__funscript_ts_reset__.d.ts"),
+    path.join(cwd, "__funkscript_ts_reset__.d.ts"),
     TS_RESET_DECLARATION,
   );
   files.set(
-    path.join(cwd, "__funscript_type_fest__.d.ts"),
+    path.join(cwd, "__funkscript_type_fest__.d.ts"),
     TYPE_FEST_DECLARATION,
   );
   if (
@@ -218,7 +218,7 @@ export async function checkTypeScript7(
     )
   ) {
     files.set(
-      path.join(cwd, "__funscript_jsx_intrinsics__.d.ts"),
+      path.join(cwd, "__funkscript_jsx_intrinsics__.d.ts"),
       JSX_INTRINSICS_DECLARATION,
     );
   }

@@ -24,4 +24,4 @@ const readPackageVersion = (): string => {
   }
 };
 
-export const FUNSCRIPT_VERSION = readPackageVersion();
+export const FUNKSCRIPT_VERSION = readPackageVersion();

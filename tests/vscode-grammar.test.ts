@@ -91,8 +91,8 @@ describe("VS Code TextMate grammars", () => {
         );
         expect(token?.scopes, `${scope}: ${sample}`).toContain(
           operator === "=>"
-            ? "keyword.operator.arrow.right.funscript"
-            : "keyword.operator.pipeline.funscript",
+            ? "keyword.operator.arrow.right.funkscript"
+            : "keyword.operator.pipeline.funkscript",
         );
       }
       const declaration = "handleAuthErrors = <R>(operation: Effect<R>) =>";
@@ -109,7 +109,7 @@ describe("VS Code TextMate grammars", () => {
         (token) => nextLine.slice(token.startIndex, token.endIndex) === "|>",
       );
       expect(nextPipeline?.scopes, scope).toContain(
-        "keyword.operator.pipeline.funscript",
+        "keyword.operator.pipeline.funkscript",
       );
       expect(
         nextPipeline?.scopes.some((name) => name.includes("jsx")),
@@ -119,24 +119,24 @@ describe("VS Code TextMate grammars", () => {
         [
           "registerHandler = (credentials) => credentials",
           "registerHandler",
-          "entity.name.function.funscript",
+          "entity.name.function.funkscript",
         ],
         [
           "session <- Auth.register(credentials)",
           "register",
-          "entity.name.function.call.funscript",
+          "entity.name.function.call.funkscript",
         ],
         [
           "operation |> handleAuthErrors",
           "|>",
-          "keyword.operator.pipeline.funscript",
+          "keyword.operator.pipeline.funkscript",
         ],
         [
           "session <- Auth.register(credentials)",
           "<-",
-          "keyword.operator.arrow.left.funscript",
+          "keyword.operator.arrow.left.funkscript",
         ],
-        ["left #= right", "#=", "keyword.operator.comparison.funscript"],
+        ["left #= right", "#=", "keyword.operator.comparison.funkscript"],
       ]) {
         const token = grammar!
           .tokenizeLine(sample, textmate.INITIAL)
@@ -188,7 +188,7 @@ describe("VS Code TextMate grammars", () => {
           (token) => line.slice(token.startIndex, token.endIndex) === "<",
         );
         expect(less?.scopes, line).toContain(
-          "keyword.operator.comparison.funscript",
+          "keyword.operator.comparison.funkscript",
         );
         const following = "export next = 3";
         const nextTokens = grammar!.tokenizeLine(
@@ -201,7 +201,7 @@ describe("VS Code TextMate grammars", () => {
               following.slice(token.startIndex, token.endIndex) === "export",
           )?.scopes,
           line,
-        ).toContain("keyword.control.funscript");
+        ).toContain("keyword.control.funkscript");
       }
       const template = "`Hello, ${name}!`";
       const templateTokens = grammar!.tokenizeLine(
@@ -226,9 +226,9 @@ describe("VS Code TextMate grammars", () => {
       const genericType = genericTokens.find(
         (token) => generic.slice(token.startIndex, token.endIndex) === "String",
       );
-      expect(genericType?.scopes).toContain("entity.name.type.funscript");
+      expect(genericType?.scopes).toContain("entity.name.type.funkscript");
       expect(genericType?.scopes).not.toContain(
-        "support.class.component.funscript",
+        "support.class.component.funkscript",
       );
 
       const jsx = "<input disabled checked={true} />";
@@ -237,7 +237,7 @@ describe("VS Code TextMate grammars", () => {
         (token) => jsx.slice(token.startIndex, token.endIndex) === "disabled",
       );
       expect(booleanAttribute?.scopes).toContain(
-        "entity.other.attribute-name.funscript",
+        "entity.other.attribute-name.funkscript",
       );
       const adjacent = "<p>Hello<Button disabled /></p>";
       const adjacentTokens = grammar!.tokenizeLine(
@@ -248,24 +248,24 @@ describe("VS Code TextMate grammars", () => {
         (token) =>
           adjacent.slice(token.startIndex, token.endIndex) === "Button",
       );
-      expect(component?.scopes).toContain("support.class.component.funscript");
+      expect(component?.scopes).toContain("support.class.component.funkscript");
       const body = '<p class="error" safe>Hello and welcome {name}</p>';
       const bodyTokens = grammar!.tokenizeLine(body, textmate.INITIAL).tokens;
       const text = bodyTokens.find((token) =>
         body.slice(token.startIndex, token.endIndex).includes("and welcome"),
       );
-      expect(text?.scopes).toContain("meta.jsx.text.funscript");
-      expect(text?.scopes).not.toContain("keyword.operator.logical.funscript");
+      expect(text?.scopes).toContain("meta.jsx.text.funkscript");
+      expect(text?.scopes).not.toContain("keyword.operator.logical.funkscript");
       const attribute = bodyTokens.find(
         (token) => body.slice(token.startIndex, token.endIndex) === "safe",
       );
       expect(attribute?.scopes).toContain(
-        "entity.other.attribute-name.funscript",
+        "entity.other.attribute-name.funkscript",
       );
       const expression = bodyTokens.find(
         (token) => body.slice(token.startIndex, token.endIndex) === "name",
       );
-      expect(expression?.scopes).toContain("variable.other.funscript");
+      expect(expression?.scopes).toContain("variable.other.funkscript");
       const fragment = "<>Hello and <b>{name}</b></>";
       const fragmentTokens = grammar!.tokenizeLine(
         fragment,
@@ -277,13 +277,13 @@ describe("VS Code TextMate grammars", () => {
             .slice(token.startIndex, token.endIndex)
             .includes("Hello and"),
         )?.scopes,
-      ).toContain("meta.jsx.text.funscript");
+      ).toContain("meta.jsx.text.funkscript");
       expect(
         fragmentTokens.find(
           (token) =>
             fragment.slice(token.startIndex, token.endIndex) === "name",
         )?.scopes,
-      ).toContain("variable.other.funscript");
+      ).toContain("variable.other.funkscript");
       const complex =
         "<Card {...props} options={{ value: score > 1 }} disabled> Hello and welcome</Card>";
       const complexTokens = grammar!.tokenizeLine(
@@ -295,14 +295,14 @@ describe("VS Code TextMate grammars", () => {
           (token) =>
             complex.slice(token.startIndex, token.endIndex) === "disabled",
         )?.scopes,
-      ).toContain("entity.other.attribute-name.funscript");
+      ).toContain("entity.other.attribute-name.funkscript");
       expect(
         complexTokens.find((token) =>
           complex
             .slice(token.startIndex, token.endIndex)
             .includes("Hello and welcome"),
         )?.scopes,
-      ).toContain("meta.jsx.text.funscript");
+      ).toContain("meta.jsx.text.funkscript");
       const nestedElement = "<div>Hi <Button>and {name}</Button> there</div>";
       const nestedElementTokens = grammar!.tokenizeLine(
         nestedElement,
@@ -313,14 +313,14 @@ describe("VS Code TextMate grammars", () => {
           (token) =>
             nestedElement.slice(token.startIndex, token.endIndex) === "Button",
         )?.scopes,
-      ).toContain("support.class.component.funscript");
+      ).toContain("support.class.component.funkscript");
       expect(
         nestedElementTokens.find((token) =>
           nestedElement
             .slice(token.startIndex, token.endIndex)
             .includes("and "),
         )?.scopes,
-      ).toContain("meta.jsx.text.funscript");
+      ).toContain("meta.jsx.text.funkscript");
       const nestedType = "result: Result<Option<String>, Error> = value";
       const nestedTokens = grammar!.tokenizeLine(
         nestedType,
@@ -331,22 +331,22 @@ describe("VS Code TextMate grammars", () => {
           (token) =>
             nestedType.slice(token.startIndex, token.endIndex) === "String",
         )?.scopes,
-      ).toContain("entity.name.type.funscript");
+      ).toContain("entity.name.type.funkscript");
       expect(
         nestedTokens.find(
           (token) =>
             nestedType.slice(token.startIndex, token.endIndex) === "Error",
         )?.scopes,
-      ).toContain("entity.name.type.funscript");
+      ).toContain("entity.name.type.funkscript");
 
       let state = textmate.INITIAL;
       for (const [line, expected, scopeName] of [
-        ["<input", "input", "entity.name.tag.funscript"],
-        ['  class="error"', "class", "entity.other.attribute-name.funscript"],
-        ["  disabled", "disabled", "entity.other.attribute-name.funscript"],
-        ["  value={name}", "name", "variable.other.funscript"],
-        ["/>", "/>", "punctuation.definition.tag.end.funscript"],
-        ["export value = 1", "export", "keyword.control.funscript"],
+        ["<input", "input", "entity.name.tag.funkscript"],
+        ['  class="error"', "class", "entity.other.attribute-name.funkscript"],
+        ["  disabled", "disabled", "entity.other.attribute-name.funkscript"],
+        ["  value={name}", "name", "variable.other.funkscript"],
+        ["/>", "/>", "punctuation.definition.tag.end.funkscript"],
+        ["export value = 1", "export", "keyword.control.funkscript"],
       ]) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;
@@ -359,11 +359,11 @@ describe("VS Code TextMate grammars", () => {
       }
       state = textmate.INITIAL;
       for (const [line, expected, scopeName] of [
-        ["ts {", "ts", "keyword.other.ts.funscript"],
+        ["ts {", "ts", "keyword.other.ts.funkscript"],
         ['  const obj = { text: "}" }', "const", "keyword.control.ts"],
         ["  return obj", "return", "keyword.control.ts"],
-        ["}", "}", "punctuation.section.block.end.funscript"],
-        ["export value = 1", "export", "keyword.control.funscript"],
+        ["}", "}", "punctuation.section.block.end.funkscript"],
+        ["export value = 1", "export", "keyword.control.funkscript"],
       ]) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;
@@ -376,13 +376,13 @@ describe("VS Code TextMate grammars", () => {
       }
       state = textmate.INITIAL;
       for (const [line, expected, scopeName] of [
-        ["<section", "section", "entity.name.tag.funscript"],
-        ['  title="hello"', "title", "entity.other.attribute-name.funscript"],
-        [">", ">", "punctuation.definition.tag.end.funscript"],
-        ["", "", "meta.jsx.element.funscript"],
-        ["Hello and welcome", "Hello and welcome", "meta.jsx.text.funscript"],
-        ["</section>", "section", "entity.name.tag.funscript"],
-        ["export value = 1", "export", "keyword.control.funscript"],
+        ["<section", "section", "entity.name.tag.funkscript"],
+        ['  title="hello"', "title", "entity.other.attribute-name.funkscript"],
+        [">", ">", "punctuation.definition.tag.end.funkscript"],
+        ["", "", "meta.jsx.element.funkscript"],
+        ["Hello and welcome", "Hello and welcome", "meta.jsx.text.funkscript"],
+        ["</section>", "section", "entity.name.tag.funkscript"],
+        ["export value = 1", "export", "keyword.control.funkscript"],
       ]) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;
@@ -395,21 +395,21 @@ describe("VS Code TextMate grammars", () => {
       }
       state = textmate.INITIAL;
       for (const [line, expected, scopeName] of [
-        ['<html lang="en">', "html", "entity.name.tag.funscript"],
+        ['<html lang="en">', "html", "entity.name.tag.funkscript"],
         [
           '  <p class="error" safe>',
           "safe",
-          "entity.other.attribute-name.funscript",
+          "entity.other.attribute-name.funkscript",
         ],
         [
           "    Hello and welcome",
           "    Hello and welcome",
-          "meta.jsx.text.funscript",
+          "meta.jsx.text.funkscript",
         ],
-        ["    {name}", "name", "variable.other.funscript"],
-        ["  </p>", "p", "entity.name.tag.funscript"],
-        ["</html>", "html", "entity.name.tag.funscript"],
-        ["export value = 1", "export", "keyword.control.funscript"],
+        ["    {name}", "name", "variable.other.funkscript"],
+        ["  </p>", "p", "entity.name.tag.funkscript"],
+        ["</html>", "html", "entity.name.tag.funkscript"],
+        ["export value = 1", "export", "keyword.control.funkscript"],
       ]) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;

@@ -13,7 +13,7 @@ These examples are compiled and exercised by the language contract tests. The sn
 
 Execute an effect, bind its result, and return a computed value.
 
-```funscript
+```funkscript
 import { Effect } from "effect"
 
 export program = effect {
@@ -26,7 +26,7 @@ export program = effect {
 
 Combine numeric comparisons with short-circuit conjunction.
 
-```funscript
+```funkscript
 export inRange = (value: Number) => value >= 0 and value < 10
 ```
 
@@ -34,7 +34,7 @@ export inRange = (value: Number) => value >= 0 and value < 10
 
 Call an embedded numeric WebAssembly kernel from FunkScript.
 
-```funscript
+```funkscript
 as {
   export function square(value: f64): f64 { return value * value; }
 }

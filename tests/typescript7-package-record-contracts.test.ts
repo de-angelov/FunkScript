@@ -11,8 +11,8 @@ describe("TypeScript 7 package record contract probing", () => {
     const filename = path.join(root, "main.fun");
     const source =
       'import type { Props } from "./props.js"\nexport read = (props: Props) => props.title';
-    const declaration = `declare const $funscriptRecordContract: unique symbol;
-export type Props = { title?: string; nested: { count?: number } } & { readonly [$funscriptRecordContract]: true };`;
+    const declaration = `declare const $funkscriptRecordContract: unique symbol;
+export type Props = { title?: string; nested: { count?: number } } & { readonly [$funkscriptRecordContract]: true };`;
     const context = new TypeScriptCompilationContext(filename);
     context.setAuxiliarySources(
       new Map([[path.join(root, "props.ts"), declaration]]),

@@ -75,7 +75,7 @@ export async function importedFunSchemaHover(
     return {
       contents: {
         kind: "markdown",
-        value: `\`\`\`funscript\n${signature}\n\`\`\``,
+        value: `\`\`\`funkscript\n${signature}\n\`\`\``,
       },
       range: link.originSelectionRange,
     };

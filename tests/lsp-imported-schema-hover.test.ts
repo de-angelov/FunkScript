@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ describe("imported schema hover", () => {
       const source =
         'import { DatabaseError } from "./errors.fun"\nmake = () => DatabaseError({ message: "oops" })\n';
       const uri = pathToFileURL(join(root, "database.fun")).href;
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       server.onInitializeHandler({
         processId: null,
         rootUri: pathToFileURL(root).href,
@@ -27,7 +27,7 @@ describe("imported schema hover", () => {
           uri,
           text: source,
           version: 1,
-          languageId: "funscript",
+          languageId: "funkscript",
         },
       });
       const hover = await server.onHoverHandler({
@@ -42,10 +42,10 @@ describe("imported schema hover", () => {
     }
   });
   it("shows imported error declarations rather than any on imports and uses", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const open = (uri: string, text: string) =>
       server.onDidOpenHandler({
-        textDocument: { uri, text, version: 1, languageId: "funscript" },
+        textDocument: { uri, text, version: 1, languageId: "funkscript" },
       });
     open(
       "file:///project/errors.fun",
@@ -73,10 +73,10 @@ describe("imported schema hover", () => {
     }
   });
   it("resolves renamed errors through re-exports without overriding shadowed names", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const open = (uri: string, text: string) =>
       server.onDidOpenHandler({
-        textDocument: { uri, text, version: 1, languageId: "funscript" },
+        textDocument: { uri, text, version: 1, languageId: "funkscript" },
       });
     open(
       "file:///project/errors.fun",
@@ -110,10 +110,10 @@ describe("imported schema hover", () => {
     expect(JSON.stringify(shadow)).not.toContain("error DatabaseError");
   });
   it("resolves imports and uses through re-exports with the origin range", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const open = (uri: string, text: string) =>
       server.onDidOpenHandler({
-        textDocument: { uri, text, version: 1, languageId: "funscript" },
+        textDocument: { uri, text, version: 1, languageId: "funkscript" },
       });
     open(
       "file:///project/errors.fun",
@@ -144,10 +144,10 @@ describe("imported schema hover", () => {
     }
   });
   it("does not substitute an imported schema for a shadowing parameter", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const open = (uri: string, text: string) =>
       server.onDidOpenHandler({
-        textDocument: { uri, text, version: 1, languageId: "funscript" },
+        textDocument: { uri, text, version: 1, languageId: "funkscript" },
       });
     open(
       "file:///project/model.fun",

@@ -134,7 +134,7 @@ describe("TSX Emitter for JSX AST Nodes", () => {
         await compileFunx(
           'export Target = (props: { label: String }) => <div />\nexport Wrapper = (props: { label: String = "x" }) => <Target {...props} />',
         ),
-      ).toContain("<Target {...({ ...props, label: $funscriptField0_0 })} />");
+      ).toContain("<Target {...({ ...props, label: $funkscriptField0_0 })} />");
     });
 
     it("checks JSX forwarding across FunkScript modules", async () => {

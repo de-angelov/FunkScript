@@ -39,7 +39,7 @@ const jsConsumer = [
 try {
   await mkdir(join(root, "node_modules"));
   await symlink(repo, join(root, "node_modules", "funkscript"), "junction");
-  await mkdir(join(root, ".funscript/types"), { recursive: true });
+  await mkdir(join(root, ".funkscript/types"), { recursive: true });
   const files = {
     "tsconfig.json": JSON.stringify({
       contentMappers: [
@@ -52,12 +52,12 @@ try {
         moduleResolution: "bundler",
         jsx: "preserve",
         types: [],
-        rootDirs: [".", ".funscript/types"],
+        rootDirs: [".", ".funkscript/types"],
       },
       include: ["*.ts", "*.fun", "*.funx"],
     }),
-    ".funscript/types/greet.ts": 'export * from "../../greet.fun";\n',
-    ".funscript/types/badge.tsx": 'export * from "../../badge.funx";\n',
+    ".funkscript/types/greet.ts": 'export * from "../../greet.fun";\n',
+    ".funkscript/types/badge.tsx": 'export * from "../../badge.funx";\n',
     "greet.fun": greet,
     "badge.funx": badge,
     "without-shim.fun": greet,
@@ -115,8 +115,8 @@ try {
       ["consumer.ts", consumer, "typescript"],
       ["js-consumer.ts", jsConsumer, "typescript"],
       ["missing-shim.ts", files["missing-shim.ts"], "typescript"],
-      ["greet.fun", greet, "funscript"],
-      ["badge.funx", badge, "funscriptx"],
+      ["greet.fun", greet, "funkscript"],
+      ["badge.funx", badge, "funkscriptx"],
     ]) {
       await connection.sendNotification("textDocument/didOpen", {
         textDocument: { uri: uri(name), version: 1, languageId, text },

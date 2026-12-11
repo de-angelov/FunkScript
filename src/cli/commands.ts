@@ -81,10 +81,10 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     usage:
       "test [filters...] [--doctest] [--watch] [--run] [--engine <vitest|bun>] [--coverage] [--ui] [--reporter <name>] [--no-check] [--fast]",
     description:
-      "Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest instead checks documented FunScript expressions and exits without starting Vitest or Bun.",
+      "Run unit and integration tests across FunkScript (.fun/.funx) and TypeScript modules; --doctest instead checks documented FunkScript expressions and exits without starting Vitest or Bun.",
     examples: [
       "funkscript test",
-      "funkscript test tests/native-funscript.test.fun",
+      "funkscript test tests/native-funkscript.test.fun",
       "funkscript test --doctest",
       "funkscript test --doctest src/math.fun",
       "funkscript test --watch",
@@ -180,7 +180,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     name: "clean",
     usage: "clean [--outDir <dir>] [--dry-run] [--json]",
     description:
-      "Remove generated build output and type-view directories (dist/ and .funscript/).",
+      "Remove generated build output and type-view directories (dist/ and .funkscript/).",
     examples: [
       "funkscript clean",
       "funkscript clean --outDir build --dry-run",

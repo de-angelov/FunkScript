@@ -33,7 +33,7 @@ describe("code action worker", () => {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },

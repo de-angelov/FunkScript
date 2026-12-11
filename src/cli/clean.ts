@@ -21,7 +21,7 @@ export interface CleanProjectResult {
 
 function typeViewRootDir(): string {
   const firstSegment = DEFAULT_TYPE_VIEW_DIR.split(/[\\/]/)[0];
-  return firstSegment || ".funscript";
+  return firstSegment || ".funkscript";
 }
 
 function formatTargetLabel(cwd: string, resolvedTarget: string): string {

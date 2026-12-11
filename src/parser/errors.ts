@@ -1,7 +1,7 @@
 import type { Span } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 
-export class ParseError extends FunScriptError {
+export class ParseError extends FunkScriptError {
   public diagnostics?: ParseError[];
 
   constructor(message: string, span: Span) {

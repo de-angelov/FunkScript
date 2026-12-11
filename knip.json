@@ -11,7 +11,7 @@
   "ignore": [
     "docs/prototypes/**",
     "examples/**",
-    "funscript-board/**",
+    "*-board/**",
     "scripts/benchmark-*.mjs",
     "site/**",
     "tests/fixtures/**",

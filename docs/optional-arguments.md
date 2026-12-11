@@ -11,7 +11,7 @@ or `unknown`.
 Use `?` when omission matters, a default when the callee should always receive
 one concrete value, and `Option<T>` when absence is itself a value in the domain.
 
-```funscript
+```funkscript
 import { Option } from "effect"
 
 // Omitted or undefined input is None; a supplied string is Some(string).
@@ -61,7 +61,7 @@ For an explicit boundary conversion, `optionalProperty` builds a spreadable
 record from an Option. `None` omits the property;
 `Some(value)` includes it, even when the value is `undefined`.
 
-```funscript
+```funkscript
 import { optionalProperty } from "funkscript/record"
 
 export View = (label?: String) =>
@@ -88,7 +88,7 @@ becomes `Some(undefined)`.
 When the application intentionally treats both states as absent, normalize
 the decoded field once with Effect's existing combinators:
 
-```funscript
+```funkscript
 normalized = Option.flatMap(props.label, Option.fromUndefinedOr)
 ```
 

@@ -65,7 +65,7 @@
   },
   "Service Definition": {
     "prefix": "service",
-    "body": ["service ${1:ServiceName} {", "  ${0}", "}"],
+    "body": ["service ${1:ServiceName} = {", "  ${0}", "}"],
     "description": "FunkScript Context service definition"
   }
 }

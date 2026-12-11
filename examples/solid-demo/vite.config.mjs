@@ -1,10 +1,10 @@
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
-import { funscriptPlugin } from "../../dist/plugins/vite.js";
+import { funkscriptPlugin } from "../../dist/plugins/vite.js";
 
 export default defineConfig({
   plugins: [
-    funscriptPlugin(),
+    funkscriptPlugin(),
     solid({ extensions: [[".funx", { typescript: true }]] }),
   ],
 });

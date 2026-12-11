@@ -19,7 +19,7 @@ import type {
 import { formatBindingTarget, formatTypeNode } from "./format-type.js";
 import { createTextDocument, lineTextAt } from "./text-document.js";
 
-/** Normalize a native TypeScript type into FunkScript spelling for the FunScript view. */
+/** Normalize a native TypeScript type into FunkScript spelling for the FunkScript view. */
 export function formatTsTypeForFun(type: string): string {
   const quoted: string[] = [];
   let result = type.replace(
@@ -219,7 +219,7 @@ export function formatMarkdownHover(
   originInfo?: string,
   tsType?: string,
 ): string {
-  const parts = [`\`\`\`funscript\n${signature}\n\`\`\``, "***"];
+  const parts = [`\`\`\`funkscript\n${signature}\n\`\`\``, "***"];
   const header = originInfo
     ? `**${kindLabel}** \`${name}\` — ${originInfo}`
     : `**${kindLabel}** \`${name}\``;
@@ -433,7 +433,7 @@ export function formatSchemaHover(
   originInfo?: string,
 ): string {
   const summary = schemaHoverSummary(decl, program);
-  const parts = [`\`\`\`funscript\n${signature}\n\`\`\``, "***"];
+  const parts = [`\`\`\`funkscript\n${signature}\n\`\`\``, "***"];
   if (summary) parts.push(summary);
   if (originInfo) parts.push(originInfo);
   if (docComment) parts.push(docComment);

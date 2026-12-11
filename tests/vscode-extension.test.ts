@@ -59,7 +59,7 @@ vi.mock("vscode", () => {
       getWorkspaceFolder: vi.fn(() => ({})),
       getConfiguration: vi.fn(() => ({
         get: vi.fn(
-          (key: string, defaultValue?: any) => defaultValue ?? "funscript",
+          (key: string, defaultValue?: any) => defaultValue ?? "funkscript",
         ),
       })),
       createFileSystemWatcher: vi.fn((pattern: string) => ({
@@ -173,7 +173,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
   const langConfigPath = path.join(extensionDir, "language-configuration.json");
   const grammarPath = path.join(
     extensionDir,
-    "syntaxes/funscript.tmLanguage.json",
+    "syntaxes/funkscript.tmLanguage.json",
   );
 
   describe("Extension Manifest & Language Contributions", () => {
@@ -195,41 +195,41 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const languages: any[] = pkg.contributes?.languages;
       expect(Array.isArray(languages)).toBe(true);
 
-      const funLang = languages.find((l) => l.id === "funscript");
+      const funLang = languages.find((l) => l.id === "funkscript");
       expect(funLang).toBeDefined();
       expect(funLang.extensions).toContain(".fun");
       expect(funLang.configuration).toBe("./language-configuration.json");
 
-      const funxLang = languages.find((l) => l.id === "funscriptx");
+      const funxLang = languages.find((l) => l.id === "funkscriptx");
       expect(funxLang).toBeDefined();
       expect(funxLang.extensions).toContain(".funx");
       expect(funxLang.configuration).toBe("./language-configuration.json");
     });
 
-    it("registers TextMate grammar contributions for funscript and funscriptx", async () => {
+    it("registers TextMate grammar contributions for funkscript and funkscriptx", async () => {
       const content = await fs.readFile(packageJsonPath, "utf-8");
       const pkg = JSON.parse(content);
 
       const grammars: any[] = pkg.contributes?.grammars;
       expect(Array.isArray(grammars)).toBe(true);
 
-      const funGrammar = grammars.find((g) => g.language === "funscript");
+      const funGrammar = grammars.find((g) => g.language === "funkscript");
       expect(funGrammar).toBeDefined();
       expect(funGrammar.scopeName).toBe("source.fun");
-      expect(funGrammar.path).toBe("./syntaxes/funscript.tmLanguage.json");
+      expect(funGrammar.path).toBe("./syntaxes/funkscript.tmLanguage.json");
 
-      const funxGrammar = grammars.find((g) => g.language === "funscriptx");
+      const funxGrammar = grammars.find((g) => g.language === "funkscriptx");
       expect(funxGrammar).toBeDefined();
       expect(funxGrammar.scopeName).toBe("source.funx");
-      expect(funxGrammar.path).toBe("./syntaxes/funscriptx.tmLanguage.json");
+      expect(funxGrammar.path).toBe("./syntaxes/funkscriptx.tmLanguage.json");
     });
 
-    it("configures activation events for onLanguage:funscript and onLanguage:funscriptx", async () => {
+    it("configures activation events for onLanguage:funkscript and onLanguage:funkscriptx", async () => {
       const content = await fs.readFile(packageJsonPath, "utf-8");
       const pkg = JSON.parse(content);
 
-      expect(pkg.activationEvents).toContain("onLanguage:funscript");
-      expect(pkg.activationEvents).toContain("onLanguage:funscriptx");
+      expect(pkg.activationEvents).toContain("onLanguage:funkscript");
+      expect(pkg.activationEvents).toContain("onLanguage:funkscriptx");
     });
 
     it("has a valid language-configuration.json with comments, brackets, and autoClosingPairs", async () => {
@@ -248,7 +248,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
     });
   });
 
-  describe("TextMate Grammar (funscript.tmLanguage.json)", () => {
+  describe("TextMate Grammar (funkscript.tmLanguage.json)", () => {
     it("has a valid schema and scopeName", async () => {
       const content = await fs.readFile(grammarPath, "utf-8");
       const grammar = JSON.parse(content);
@@ -297,7 +297,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const grammar = JSON.parse(content);
 
       const controlKeywords = grammar.repository.keywords.patterns.find(
-        (p: any) => p.name === "keyword.control.funscript",
+        (p: any) => p.name === "keyword.control.funkscript",
       );
       expect(controlKeywords).toBeDefined();
       const controlRegex = new RegExp(controlKeywords.match);
@@ -319,7 +319,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       }
 
       const otherKeywords = grammar.repository.keywords.patterns.find(
-        (p: any) => p.name === "keyword.other.funscript",
+        (p: any) => p.name === "keyword.other.funkscript",
       );
       expect(otherKeywords).toBeDefined();
       const otherRegex = new RegExp(otherKeywords.match);
@@ -327,7 +327,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       expect(otherRegex.test("ts")).toBe(true);
 
       const logicalKeywords = grammar.repository.keywords.patterns.find(
-        (p: any) => p.name === "keyword.operator.logical.funscript",
+        (p: any) => p.name === "keyword.operator.logical.funkscript",
       );
       expect(logicalKeywords).toBeDefined();
       const logicalRegex = new RegExp(logicalKeywords.match);
@@ -341,7 +341,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const grammar = JSON.parse(content);
 
       const illegalPattern = grammar.repository.keywords.patterns.find(
-        (p: any) => p.name === "invalid.illegal.funscript",
+        (p: any) => p.name === "invalid.illegal.funkscript",
       );
       expect(illegalPattern).toBeDefined();
       const regex = new RegExp(illegalPattern.match);
@@ -365,25 +365,25 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const pipelinePatterns: any[] = grammar.repository.pipeline.patterns;
 
       const pipeRule = pipelinePatterns.find(
-        (p) => p.name === "keyword.operator.pipeline.funscript",
+        (p) => p.name === "keyword.operator.pipeline.funkscript",
       );
       expect(pipeRule).toBeDefined();
       expect(new RegExp(pipeRule.match).test("|>")).toBe(true);
 
       const bindRule = pipelinePatterns.find(
-        (p) => p.name === "keyword.operator.arrow.left.funscript",
+        (p) => p.name === "keyword.operator.arrow.left.funkscript",
       );
       expect(bindRule).toBeDefined();
       expect(new RegExp(bindRule.match).test("<-")).toBe(true);
 
       const arrowRule = pipelinePatterns.find(
-        (p) => p.name === "keyword.operator.arrow.right.funscript",
+        (p) => p.name === "keyword.operator.arrow.right.funkscript",
       );
       expect(arrowRule).toBeDefined();
       expect(new RegExp(arrowRule.match).test("=>")).toBe(true);
 
       const holeRule = pipelinePatterns.find(
-        (p) => p.name === "keyword.operator.typed-hole.funscript",
+        (p) => p.name === "keyword.operator.typed-hole.funkscript",
       );
       expect(holeRule).toBeDefined();
       expect(new RegExp(holeRule.match).test("???")).toBe(true);
@@ -395,7 +395,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const typePatterns: any[] = grammar.repository.types.patterns;
 
       const primRule = typePatterns.find(
-        (p) => p.name === "support.type.primitive.funscript",
+        (p) => p.name === "support.type.primitive.funkscript",
       );
       const primRegex = new RegExp(primRule.match);
       for (const t of [
@@ -413,7 +413,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       }
 
       const customTypeRule = typePatterns.find(
-        (p) => p.name === "entity.name.type.funscript",
+        (p) => p.name === "entity.name.type.funkscript",
       );
       const customRegex = new RegExp(customTypeRule.match);
       expect(customRegex.test("User")).toBe(true);
@@ -428,7 +428,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
 
       const compTagRule = jsxPatterns.find(
         (p) =>
-          p.beginCaptures?.["2"]?.name === "support.class.component.funscript",
+          p.beginCaptures?.["2"]?.name === "support.class.component.funkscript",
       );
       expect(compTagRule).toBeDefined();
       expect(new RegExp(compTagRule.begin).test("<Button")).toBe(true);
@@ -437,14 +437,14 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const htmlTagRule = jsxPatterns.find(
         (p) =>
           p.begin?.startsWith("(<)([a-z]") &&
-          p.beginCaptures?.["2"]?.name === "entity.name.tag.funscript",
+          p.beginCaptures?.["2"]?.name === "entity.name.tag.funkscript",
       );
       expect(htmlTagRule).toBeDefined();
       expect(new RegExp(htmlTagRule.begin).test("<div")).toBe(true);
       expect(new RegExp(htmlTagRule.begin).test("<span")).toBe(true);
 
       const closeTagRule = jsxPatterns.find(
-        (p) => p.name === "meta.jsx.tag.closing.funscript",
+        (p) => p.name === "meta.jsx.tag.closing.funkscript",
       );
       expect(closeTagRule).toBeDefined();
       expect(new RegExp(closeTagRule.begin).test("</div>")).toBe(true);
@@ -487,10 +487,10 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const { buildServerOptions } =
         await import("../editors/vscode/src/extension.js");
       const customOptions = buildServerOptions(
-        "/usr/local/bin/custom-funscript",
+        "/usr/local/bin/custom-funkscript",
       );
 
-      expect(customOptions.command).toBe("/usr/local/bin/custom-funscript");
+      expect(customOptions.command).toBe("/usr/local/bin/custom-funkscript");
       expect(customOptions.args).toEqual(["lsp", "--stdio"]);
     });
 
@@ -500,10 +500,10 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const clientOptions = buildClientOptions();
 
       expect(clientOptions.documentSelector).toEqual([
-        { scheme: "file", language: "funscript" },
-        { scheme: "file", language: "funscriptx" },
-        { scheme: "untitled", language: "funscript" },
-        { scheme: "untitled", language: "funscriptx" },
+        { scheme: "file", language: "funkscript" },
+        { scheme: "file", language: "funkscriptx" },
+        { scheme: "untitled", language: "funkscript" },
+        { scheme: "untitled", language: "funkscriptx" },
       ]);
       expect(clientOptions.synchronize?.fileEvents).toBeDefined();
     });
@@ -593,7 +593,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const initRes = messages.find((m) => m.id === 1);
       expect(initRes.result).toBeDefined();
       expect(initRes.result.capabilities).toBeDefined();
-      expect(initRes.result.serverInfo?.name).toBe("funscript-lsp");
+      expect(initRes.result.serverInfo?.name).toBe("funkscript-lsp");
 
       // 2. Open document
       writer.write({
@@ -602,7 +602,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
         params: {
           textDocument: {
             uri: "file:///test.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "x = 42\n",
           },
@@ -655,7 +655,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
   });
 
   describe("VS Code Product Experience (TASK-058)", () => {
-    const snippetsPath = path.join(extensionDir, "snippets/funscript.json");
+    const snippetsPath = path.join(extensionDir, "snippets/funkscript.json");
 
     it("does not run check or emit when saving fails", async () => {
       const vscode = await import("vscode");
@@ -668,7 +668,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       getConfig.mockClear();
       window.activeTextEditor = {
         document: {
-          languageId: "funscript",
+          languageId: "funkscript",
           fileName: "/project/app.fun",
           isUntitled: false,
           isDirty: true,
@@ -695,7 +695,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const project = path.join(directory, "nested-project");
       await fs.mkdir(path.join(project, "src"), { recursive: true });
       await fs.writeFile(
-        path.join(project, "funscript.config.fun"),
+        path.join(project, "funkscript.config.fun"),
         "export config = {}",
       );
       const executable = path.join(project, "fake-cli");
@@ -717,7 +717,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       window.activeTextEditor = {
         document: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           fileName: uri.fsPath,
           isUntitled: false,
           isDirty: false,
@@ -738,7 +738,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
         getConfig.mockReset().mockImplementation(
           () =>
             ({
-              get: (_key: string, value?: any) => value ?? "funscript",
+              get: (_key: string, value?: any) => value ?? "funkscript",
             }) as any,
         );
         getFolder.mockReset().mockReturnValue({} as any);
@@ -782,7 +782,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
         config.mockReset().mockImplementation(
           () =>
             ({
-              get: (_key: string, value?: any) => value ?? "funscript",
+              get: (_key: string, value?: any) => value ?? "funkscript",
             }) as any,
         );
       }
@@ -834,7 +834,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
         configuration.mockReset().mockImplementation(
           () =>
             ({
-              get: (_key: string, value?: any) => value ?? "funscript",
+              get: (_key: string, value?: any) => value ?? "funkscript",
             }) as any,
         );
         getFolder.mockReset().mockReturnValue({} as any);
@@ -869,7 +869,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
           );
           docs.push({
             fileName: path.join(root, "app.fun"),
-            languageId: "funscript",
+            languageId: "funkscript",
             uri: { fsPath: path.join(root, "app.fun"), scheme: "file" },
           });
         }
@@ -912,7 +912,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
         configuration.mockReset().mockImplementation(
           () =>
             ({
-              get: (_key: string, value?: any) => value ?? "funscript",
+              get: (_key: string, value?: any) => value ?? "funkscript",
             }) as any,
         );
         getFolder.mockReset().mockReturnValue({} as any);
@@ -944,7 +944,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
         config.mockReset().mockImplementation(
           () =>
             ({
-              get: (_key: string, value?: any) => value ?? "funscript",
+              get: (_key: string, value?: any) => value ?? "funkscript",
             }) as any,
         );
       }
@@ -957,10 +957,10 @@ describe("VS Code Extension Package (TASK-018)", () => {
         (c: any) => c.command,
       );
 
-      expect(commandIds).toContain("funscript.checkFile");
-      expect(commandIds).toContain("funscript.formatFile");
-      expect(commandIds).toContain("funscript.restartServer");
-      expect(commandIds).toContain("funscript.openGeneratedTs");
+      expect(commandIds).toContain("funkscript.checkFile");
+      expect(commandIds).toContain("funkscript.formatFile");
+      expect(commandIds).toContain("funkscript.restartServer");
+      expect(commandIds).toContain("funkscript.openGeneratedTs");
     });
 
     it("registers recommended editor behavior (format on save and code actions) in configurationDefaults", async () => {
@@ -968,7 +968,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const pkg = JSON.parse(content);
 
       const funDefaults =
-        pkg.contributes?.configurationDefaults?.["[funscript]"];
+        pkg.contributes?.configurationDefaults?.["[funkscript]"];
       expect(funDefaults).toBeDefined();
       expect(funDefaults["editor.formatOnSave"]).toBe(true);
       expect(funDefaults["editor.defaultFormatter"]).toBe(
@@ -977,7 +977,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       expect(funDefaults["editor.codeActionsOnSave"]).toBeDefined();
 
       const funxDefaults =
-        pkg.contributes?.configurationDefaults?.["[funscriptx]"];
+        pkg.contributes?.configurationDefaults?.["[funkscriptx]"];
       expect(funxDefaults).toBeDefined();
       expect(funxDefaults["editor.formatOnSave"]).toBe(true);
       expect(funxDefaults["editor.defaultFormatter"]).toBe(
@@ -990,9 +990,9 @@ describe("VS Code Extension Package (TASK-018)", () => {
       const pkg = JSON.parse(content);
       const props = pkg.contributes?.configuration?.properties;
 
-      expect(props?.["funscript.serverPath"]).toBeDefined();
-      expect(props?.["funscript.trace.server"]).toBeDefined();
-      expect(props?.["funscript.trace.server"]?.enum).toEqual([
+      expect(props?.["funkscript.serverPath"]).toBeDefined();
+      expect(props?.["funkscript.trace.server"]).toBeDefined();
+      expect(props?.["funkscript.trace.server"]?.enum).toEqual([
         "off",
         "messages",
         "verbose",
@@ -1057,10 +1057,10 @@ describe("VS Code Extension Package (TASK-018)", () => {
       activate(mockContext);
 
       // Verify commands registered
-      expect(registeredCommands.has("funscript.checkFile")).toBe(true);
-      expect(registeredCommands.has("funscript.formatFile")).toBe(true);
-      expect(registeredCommands.has("funscript.restartServer")).toBe(true);
-      expect(registeredCommands.has("funscript.openGeneratedTs")).toBe(true);
+      expect(registeredCommands.has("funkscript.checkFile")).toBe(true);
+      expect(registeredCommands.has("funkscript.formatFile")).toBe(true);
+      expect(registeredCommands.has("funkscript.restartServer")).toBe(true);
+      expect(registeredCommands.has("funkscript.openGeneratedTs")).toBe(true);
 
       // Verify output channels created and subscribed
       const channel = getOutputChannel();
@@ -1106,7 +1106,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
         configuration.mockReset().mockImplementation(
           () =>
             ({
-              get: (_key: string, value?: any) => value ?? "funscript",
+              get: (_key: string, value?: any) => value ?? "funkscript",
             }) as any,
         );
       }
@@ -1122,7 +1122,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       } = await import("../editors/vscode/src/extension.js");
 
       const notFound = await checkCliAvailability(
-        "funscript-nonexistent-binary-12345",
+        "funkscript-nonexistent-binary-12345",
       );
       expect(notFound).toBe(false);
 
@@ -1148,7 +1148,7 @@ describe("VS Code Extension Package (TASK-018)", () => {
       activate({ subscriptions: [] } as any);
       await vi.waitFor(() =>
         expect((getClient() as any).sendNotification).toHaveBeenCalledWith(
-          "funscript/interopDocument",
+          "funkscript/interopDocument",
           expect.objectContaining({
             kind: "upsert",
             textDocument: expect.objectContaining({ text }),
@@ -1159,14 +1159,14 @@ describe("VS Code Extension Package (TASK-018)", () => {
       doc.version = 2;
       workspaceEvents.get("change")!({ document: doc });
       expect((getClient() as any).sendNotification).toHaveBeenLastCalledWith(
-        "funscript/interopDocument",
+        "funkscript/interopDocument",
         expect.objectContaining({
           textDocument: expect.objectContaining({ text, version: 2 }),
         }),
       );
       workspaceEvents.get("close")!(doc);
       expect((getClient() as any).sendNotification).toHaveBeenLastCalledWith(
-        "funscript/interopDocument",
+        "funkscript/interopDocument",
         { kind: "close", uri: "file:///project/app.ts" },
       );
       openDocuments.splice(0);

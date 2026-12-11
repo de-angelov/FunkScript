@@ -89,8 +89,8 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`,
         filename: path.join(root, "props.fun"),
         scope: {
           Local: Schema.Struct({ code: Schema.String, likes: Schema.Number }),
-          $funscriptCheckedSyncVoid: checkedSyncVoid,
-          $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+          $funkscriptCheckedSyncVoid: checkedSyncVoid,
+          $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
         },
       });
       const country = { code: "BG", likes: 2 };

@@ -96,15 +96,15 @@ export function createTypeScript7Probe(
     ...sources.getAuxiliarySources(),
     [filename, ""],
     [
-      path.resolve("__funscript_ts_reset__.d.ts"),
+      path.resolve("__funkscript_ts_reset__.d.ts"),
       TS_RESET_DECLARATION,
     ] as const,
     [
-      path.resolve("__funscript_type_fest__.d.ts"),
+      path.resolve("__funkscript_type_fest__.d.ts"),
       TYPE_FEST_DECLARATION,
     ] as const,
   ]);
-  const jsxFile = path.resolve("__funscript_jsx_intrinsics__.d.ts");
+  const jsxFile = path.resolve("__funkscript_jsx_intrinsics__.d.ts");
   let native: TypeScript7Context | undefined;
   let nativeKey: string | undefined;
   return {

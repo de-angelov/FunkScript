@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
 import type { AsDeclaration, Span } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 
 let kernelParser: API | undefined;
 function parseKernel(code: string) {
@@ -120,7 +120,7 @@ export async function loadAssemblyScriptCompiler(
     }
   }
 
-  throw new FunScriptError(
+  throw new FunkScriptError(
     "AssemblyScript blocks ('as { ... }') require the optional 'assemblyscript' package. Install it in your project (e.g. 'npm install -D assemblyscript' or 'bun add -d assemblyscript').",
     span,
   );
@@ -537,7 +537,7 @@ export async function prepareAssemblyScript(
         ts.isImportDeclaration(statement) ||
         ts.isExportDeclaration(statement)
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "AssemblyScript blocks cannot import or re-export modules",
           decl.span,
         );
@@ -547,7 +547,7 @@ export async function prepareAssemblyScript(
         if (cls) {
           for (const f of cls.fields) {
             if (!isValidFieldType(f.type)) {
-              throw new FunScriptError(
+              throw new FunkScriptError(
                 `AssemblyScript struct '${cls.name}' has unsupported field type '${f.type}'`,
                 decl.span,
               );
@@ -568,7 +568,7 @@ export async function prepareAssemblyScript(
         statement.typeParameters?.length ||
         !statement.body
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "AssemblyScript blocks may only export numeric functions or struct classes",
           decl.span,
         );
@@ -584,7 +584,7 @@ export async function prepareAssemblyScript(
           (p) => p.dotDotDotToken || p.questionToken || p.initializer,
         )
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           "AssemblyScript exports require explicit i32, u32, f32, or f64, or TypedArray parameter and return types",
           decl.span,
         );
@@ -592,7 +592,7 @@ export async function prepareAssemblyScript(
       signatures.push({ name: statement.name.text, params, result });
     }
     if (!signatures.length)
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "AssemblyScript block must export at least one numeric function",
         decl.span,
       );
@@ -602,7 +602,7 @@ export async function prepareAssemblyScript(
         const asc = await loadAssemblyScriptCompiler(decl.span, sourcePath);
         let compileSource =
           transformed +
-          "\nclass BigInt64Array extends Int64Array {}\nclass BigUint64Array extends Uint64Array {}\nexport function __funscript_reset_heap(): void { __reset(); }\n";
+          "\nclass BigInt64Array extends Int64Array {}\nclass BigUint64Array extends Uint64Array {}\nexport function __funkscript_reset_heap(): void { __reset(); }\n";
 
         for (const [clsName, elemTypes] of allTuples) {
           const fieldsDef = elemTypes
@@ -707,7 +707,7 @@ export async function prepareAssemblyScript(
                 column:
                   line === 1 ? decl.codeStart.column + column - 1 : column,
               };
-              throw new FunScriptError(
+              throw new FunkScriptError(
                 `AssemblyScript compilation failed: ${detail}`,
                 {
                   start,
@@ -743,8 +743,8 @@ export async function prepareAssemblyScript(
         if (cache.size >= 64) cache.delete(cache.keys().next().value!);
         cache.set(decl.code, binary);
       } catch (cause) {
-        if (cause instanceof FunScriptError) throw cause;
-        throw new FunScriptError(
+        if (cause instanceof FunkScriptError) throw cause;
+        throw new FunkScriptError(
           `AssemblyScript compilation failed: ${String(cause)}`,
           decl.span,
         );
@@ -759,7 +759,7 @@ export async function prepareAssemblyScript(
 export function emitAssemblyScript(decl: AsDeclaration): string {
   const binary = prepared.get(decl) ?? cache.get(decl.code);
   if (!binary)
-    throw new FunScriptError(
+    throw new FunkScriptError(
       "AssemblyScript block has not been compiled",
       decl.span,
     );
@@ -1224,8 +1224,8 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         const callExpr = `(exports[${JSON.stringify(fn.name)}] as ${wasmFnType})(${passedVars.join(", ")})`;
         const returnExpr =
           fn.result === "void"
-            ? `try { ${callExpr}; ${syncs.join(" ")} } finally { (exports.__funscript_reset_heap as () => void)(); } return;`
-            : `try { const __res = ${callExpr} as any; ${syncs.join(" ")} return ${readExpr}; } finally { (exports.__funscript_reset_heap as () => void)(); }`;
+            ? `try { ${callExpr}; ${syncs.join(" ")} } finally { (exports.__funkscript_reset_heap as () => void)(); } return;`
+            : `try { const __res = ${callExpr} as any; ${syncs.join(" ")} return ${readExpr}; } finally { (exports.__funkscript_reset_heap as () => void)(); }`;
 
         const rawReturnExpr =
           fn.result === "void"
@@ -1244,11 +1244,11 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         `  (${args}): ${tsReturnType} => { ${syncBody} },`,
         `  {`,
         `    raw: (${args}): ${rawReturnType} => { ${rawBody} },`,
-        `    reset: (): void => { ((${prefix}Get()).__funscript_reset_heap as () => void)(); },`,
+        `    reset: (): void => { ((${prefix}Get()).__funkscript_reset_heap as () => void)(); },`,
         `    scoped: (${args}): Effect.Effect<${rawReturnType}, ${errorType}, Scope.Scope> =>`,
         `      Effect.acquireRelease(`,
         `        Effect.sync((): ${rawReturnType} => ${fn.name}.raw(${passedArgs})),`,
-        `        () => Effect.sync((): void => { ((${prefix}Get()).__funscript_reset_heap as () => void)(); })`,
+        `        () => Effect.sync((): void => { ((${prefix}Get()).__funkscript_reset_heap as () => void)(); })`,
         `      ),`,
         `    effect: (${args}): Effect.Effect<${tsReturnType}, ${errorType}> =>`,
         `      Effect.suspend((): Effect.Effect<${tsReturnType}, ${errorType}> => {`,

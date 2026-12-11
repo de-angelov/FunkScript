@@ -23,7 +23,7 @@ export interface DiagnosticCatalogEntry {
 }
 
 /**
- * Canonical stable FunScript diagnostic catalog.
+ * Canonical stable FunkScript diagnostic catalog.
  *
  * Keep this list complete for codes produced by compiler rules, compilation
  * failures, TypeScript enrichment, and CLI-only checks. `funCode` is the
@@ -267,7 +267,7 @@ export const DIAGNOSTIC_CATALOG = [
     summary: "A construct is disallowed by project policy.",
     explanation: "The active project configuration prohibits this construct.",
     suggestedAction:
-      "Change the source to comply with the policy or update `funscript.config.fun`.",
+      "Change the source to comply with the policy or update `funkscript.config.fun`.",
   },
   {
     code: "FS_PREMATURE_FINALIZER_CLOSE",

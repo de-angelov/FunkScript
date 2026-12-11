@@ -12,7 +12,7 @@
 
 **Working name:** FunkScript
 **File extension:** `.fun`
-**CLI:** `funscript`
+**CLI:** `funkscript`
 **Target runtime:** Node.js 20+, Bun, Deno, browsers (where Effect runs)
 **Target libraries:** Effect v4 (`^4.1.2`), ts-pattern 5.x, Mutative 1.x
 **Standard library:** Effect TS (there is no separate FunkScript standard library)
@@ -102,7 +102,7 @@ intent to ceremony is poor, and the ceremony repeats in every file:
 
 FunkScript removes the notation, not the semantics.
 
-```funscript
+```funkscript
 import { Effect, Layer } from "effect"
 
 schema User = {
@@ -200,7 +200,7 @@ That constraint drives almost every decision in this document.
     `null`, explicit `any`, `switch`, ternary, `function`, multiple object forms). There
     is one loop story, one function form, one error model, one state model, one
     concurrency model, and one way to create each kind of data.
-12. **A Go-like, batteries-included toolchain.** One `funscript` command for
+12. **A Go-like, batteries-included toolchain.** One `funkscript` command for
     new/dev/build/preview/test/check/fmt/run, with Vite as the default build/dev engine,
     Vitest as the test runner, `tsc` as the type checker, a canonical formatter, and an
     LSP. Zero config for the default path.
@@ -288,7 +288,7 @@ to use ts-pattern in the first place, and FunkScript should not make it optional
 The Effect ecosystem is designed around data-last functions. FunkScript's `|>` makes those
 chains read like F#:
 
-```funscript
+```funkscript
 result =
   input
   |> parse
@@ -403,7 +403,7 @@ show the intended feel and the intended TypeScript output.
 Bindings are immutable by default and compile to `const`. Local mutable bindings are
 opted into explicitly with `mut` and updated with `=`.
 
-```funscript
+```funkscript
 name = "Ada"
 age = 36
 user = { name, age }
@@ -415,7 +415,7 @@ count: Number = 0
 
 Functions use CoffeeScript's arrow and return their last expression.
 
-```funscript
+```funkscript
 add = (a: Number, b: Number) => a + b
 
 identity = <A>(value: A) => A { => value }
@@ -473,7 +473,7 @@ Rules:
   use `service`.
 - A top-level binding is private unless prefixed with `export`.
 
-```funscript
+```funkscript
 export greet = (name: String) => "Hello, {name}!"
 ```
 
@@ -482,14 +482,14 @@ export greet = (name: String) => "Hello, {name}!"
 Calls use explicit parentheses. This keeps the grammar predictable and makes JavaScript
 interop obvious.
 
-```funscript
+```funkscript
 sum = add(1, 2)
 trimmed = name |> String.trim()
 ```
 
 Pipelines flow left to right:
 
-```funscript
+```funkscript
 names =
   users
   |> Array.filter((u) => u.active)
@@ -523,7 +523,7 @@ Semantics:
 This combines F# pipeline semantics for Effect's data-last APIs with ergonomic calling of
 ordinary uncurried functions:
 
-```funscript
+```funkscript
 score =
   rawScore
   |> parseScore
@@ -533,7 +533,7 @@ score =
 
 ### 5.3 Records, arrays, copy-on-write updates (Mutative), and iteration
 
-```funscript
+```funkscript
 user = {
   name: "Ada"
   age: 36
@@ -607,7 +607,7 @@ tagged union. It compiles to Effect's `Data.TaggedEnum` plus a companion `Schema
 giving structural equality, hashing, `_tag` discrimination, runtime Schema validation, and
 a positional constructor for each variant.
 
-```funscript
+```funkscript
 export schema Shape =
   | Circle(radius: Number)
   | Rect(width: Number, height: Number)
@@ -661,7 +661,7 @@ FunkScript, not `$Shape.Circle(...)`.
 
 Matching uses `match` with indented arms:
 
-```funscript
+```funkscript
 export area = (shape: Shape) =>
   match shape
     | Circle(r) => Math.PI * r * r
@@ -707,7 +707,7 @@ Rules:
 - Without `_`, the compiler emits `.exhaustive()`.
 - Nested object and array patterns are supported:
 
-```funscript
+```funkscript
 match event
   | { kind: "click", at: { x, y } } => "click at {x},{y}"
   | { kind: "key", key } => "key {key}"
@@ -717,7 +717,7 @@ match event
 
 - Built-in patterns for the core Effect types:
 
-```funscript
+```funkscript
 match maybeUser
   | Some(user) => user.name
   | None => "anonymous"
@@ -750,7 +750,7 @@ The canonical brace-delimited `effect { ... }` expression compiles to `Effect.ge
 `<-` is `yield*`; `_ <-` discards the result. The existing indentation-based form
 remains compatible syntax and has the same semantics.
 
-```funscript
+```funkscript
 export getUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
@@ -799,7 +799,7 @@ Rules:
 
 A more complete example using a `schema` declaration:
 
-```funscript
+```funkscript
 import { Effect, Schedule } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
 
@@ -825,7 +825,7 @@ The generated code is ordinary Effect code; `<-` does not add a runtime layer.
 `error` declares a tagged error class (`Schema.TaggedError`), the Effect-idiomatic way to
 model recoverable failures that are also runtime-validatable `Schema`s.
 
-```funscript
+```funkscript
 export error NotFound(id: UUID)
 export error ValidationFailed(field: String, message: NonEmptyString)
 ```
@@ -846,7 +846,7 @@ export class ValidationFailed extends Schema.TaggedError<ValidationFailed>()(
 
 Construct with positional arguments; the compiler emits the payload object:
 
-```funscript
+```funkscript
 Effect.fail(NotFound(id))
 ```
 
@@ -856,7 +856,7 @@ Effect.fail(new NotFound({ id }));
 
 Handle errors with the normal combinators:
 
-```funscript
+```funkscript
 export findUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
@@ -887,7 +887,7 @@ the context tag; the default is the service name. Layers are built directly with
 `Layer.succeed`, `Layer.effect`, and `Layer.scoped` functions, passing an `effect` block
 whenever a layer acquires dependencies with `<-`:
 
-```funscript
+```funkscript
 import { Console, Effect, Layer } from "effect"
 
 export service Greeter
@@ -961,7 +961,7 @@ Design notes:
 
 FunkScript uses ES module syntax:
 
-```funscript
+```funkscript
 import { Effect, Console } from "effect"
 import { UserRepo } from "./services/user-repo.fun"
 
@@ -983,7 +983,7 @@ Rules:
 
 Raw TypeScript is available through backticks:
 
-```funscript
+```funkscript
 legacy = `require("some-legacy-package")`
 ```
 
@@ -1004,7 +1004,7 @@ compiling to `Data.TaggedEnum`, positional constructors, and `Schema.TaggedUnion
 types (functions, `Effect`, `Layer`, `Stream`, generics, compiling to pure TypeScript `type`
 aliases):
 
-```funscript
+```funkscript
 export schema Username =
   String
   |> Schema.trimmed
@@ -1089,7 +1089,7 @@ Rules:
   `as unknown as T`, and `as any` are parser errors; use a schema constructor or
   `Schema.decodeUnknown(T)` instead.
 
-```funscript
+```funkscript
 id = UUID("0b9e6c1e-5f6a-4c6e-9a43-0c2f3b1d9e7a")
 pair = Pair([1, "ok"])
 ```
@@ -1112,13 +1112,13 @@ matching (`match value`) and boolean conditionals (subjectless `match`). There a
 
 Inline two-branch form:
 
-```funscript
+```funkscript
 label = match | n > 0 => "positive" | _ => "negative"
 ```
 
 Multi-branch block form:
 
-```funscript
+```funkscript
 label =
   match
     | n > 0 => "positive"
@@ -1140,7 +1140,7 @@ There are no loops and no comprehensions. There is one way per domain:
 - recursion is available for algorithms that genuinely need it;
 - mutable state uses `Effect.Ref` or another Effect primitive.
 
-```funscript
+```funkscript
 squares =
   numbers
   |> Array.filter((n) => n > 0)
@@ -1301,7 +1301,7 @@ comes from an external package is contained at the boundary; the strict `any` le
 shows where it escapes into FunkScript code.
 
 `tsc` runs over a virtual TypeScript program built from the `.fun` import graph, or over
-the `.funscript-cache/` mirror. Plain `tsc` does not discover `.fun` files; the `funscript`
+the `.funkscript-cache/` mirror. Plain `tsc` does not discover `.fun` files; the `funkscript`
 commands own the file walk. The generated `tsconfig.json` is the type policy, not the
 project file list.
 
@@ -1343,7 +1343,7 @@ The output imports only:
 - user packages
 - Node/browser built-ins
 
-There is no `@funscript/runtime` package. A helper that cannot be expressed as generated
+There is no `@funkscript/runtime` package. A helper that cannot be expressed as generated
 TypeScript is not part of FunkScript.
 
 ---
@@ -1460,7 +1460,7 @@ A canonical formatter with no configuration:
 
 There are no boolean symbol aliases to normalize: `&&`, `||`, and `!` are parse
 errors. The formatter shares the compiler's parser and is published as
-`@funscript/formatter`. There is exactly one style and no configuration.
+`@funkscript/formatter`. There is exactly one style and no configuration.
 
 ### 7.6 Editor support — Implemented
 
@@ -1491,7 +1491,7 @@ The examples in this repository are the first golden fixtures.
 Current:
 
 ```text
-funscript/
+funkscript/
   README.md
   docs/
     proposal.md
@@ -1534,21 +1534,21 @@ tests/
   diagnostics/
 ```
 
-Published names use the `@funscript/*` scope because the npm name `funscript` is taken:
+Published names use the `@funkscript/*` scope because the npm name `funkscript` is taken:
 
 | Package                      | Purpose                                          |
 | ---------------------------- | ------------------------------------------------ |
-| `@funscript/compiler`        | lexer, parser, resolver, surface checks, emitter |
+| `@funkscript/compiler`        | lexer, parser, resolver, surface checks, emitter |
 | `@funkscript/vite`           | Vite plugin                                      |
-| `@funscript/formatter`       | canonical formatter                              |
-| `@funscript/cli`             | the `funscript` binary                           |
-| `@funscript/language-server` | LSP                                              |
-| `@funscript/vscode`          | VS Code extension                                |
+| `@funkscript/formatter`       | canonical formatter                              |
+| `@funkscript/cli`             | the `funkscript` binary                           |
+| `@funkscript/language-server` | LSP                                              |
+| `@funkscript/vscode`          | VS Code extension                                |
 
 The compiler's public API should stay small:
 
 ```ts
-import { compile } from "@funscript/compiler";
+import { compile } from "@funkscript/compiler";
 
 const result = compile(source, { filename: "main.fun" });
 // result.code: string
@@ -1712,8 +1712,8 @@ can be adapted cleanly.
 
 ### 11.8 Name collision
 
-`funscript` is taken on npm by an unrelated package. Published packages should use
-`funscript` or `@funscript/*`, and the CLI binary can remain `funscript` for local use.
+`funkscript` is taken on npm by an unrelated package. Published packages should use
+`funkscript` or `@funkscript/*`, and the CLI binary can remain `funkscript` for local use.
 Alternatives if the name does not stick: Ristretto, Cortado, Cascara, Cremina.
 
 ### 11.9 Readable output vs. sugar
@@ -1729,7 +1729,7 @@ technically.
 No. Effect is the concurrency model. Promise interop is explicit and confined to a
 boundary:
 
-```funscript
+```funkscript
 response <- Effect.tryPromise(() => fetch(url))
 ```
 
@@ -1768,7 +1768,7 @@ runtime.
 ## 13. Name
 
 **FunkScript** combines _Functional_ and _TypeScript/CoffeeScript_. Published packages use
-the `@funscript/*` scope, and the file extension `.fun` is short and reads well:
+the `@funkscript/*` scope, and the file extension `.fun` is short and reads well:
 
 ```text
 src/main.fun

@@ -12,7 +12,7 @@ describe("Bun executable smoke test", () => {
     expect(isBunAvailable()).toBe(true);
 
     const tempDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), "funscript-bun-smoke-"),
+      path.join(os.tmpdir(), "funkscript-bun-smoke-"),
     );
     const outFile = path.join(tempDir, "hello");
     try {

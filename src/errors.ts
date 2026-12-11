@@ -4,7 +4,7 @@ import type { Span } from "./ast/types.js";
 /**
  * Base error class for all FunkScript compiler, lexer, and parser errors.
  */
-export class FunScriptError extends Error {
+export class FunkScriptError extends Error {
   public span?: Span;
   public source?: string;
   public rawMessage: string;
@@ -14,7 +14,7 @@ export class FunScriptError extends Error {
       ? `${message} at line ${span.start.line}, col ${span.start.column}`
       : message;
     super(formatted);
-    this.name = "FunScriptError";
+    this.name = "FunkScriptError";
     this.rawMessage = message;
     this.span = span;
     this.source = source;
@@ -43,6 +43,8 @@ export class FunScriptError extends Error {
     return `${this.name}: ${this.rawMessage} at line ${this.span.start.line}, col ${this.span.start.column}\n\n${frame}`;
   }
 }
+
+export class GenericErrorSchemaError extends FunkScriptError {}
 
 /**
  * Formats a `@babel/code-frame` snippet, returning `undefined` if the span is out of bounds.
@@ -84,7 +86,7 @@ export function isExpectedUriError(error: unknown): boolean {
  * Returns true for expected FunkScript syntax/compiler errors or URI errors on incomplete buffers.
  */
 export function isExpectedSyntaxError(error: unknown): boolean {
-  return error instanceof FunScriptError || isExpectedUriError(error);
+  return error instanceof FunkScriptError || isExpectedUriError(error);
 }
 
 /**
@@ -107,7 +109,7 @@ export function isModuleNotFoundError(error: unknown): boolean {
  * Safely extracts an error message from an unknown thrown value.
  */
 export function toErrorMessage(error: unknown, source?: string): string {
-  if (error instanceof FunScriptError && (source || error.source)) {
+  if (error instanceof FunkScriptError && (source || error.source)) {
     return error.format(source);
   }
   if (error instanceof Error) return error.message;

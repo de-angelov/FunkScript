@@ -20,7 +20,7 @@ not need separate build steps.
 Use `npm run fmt:check` for the repository-wide formatter check. It scans source-bearing roots
 (`src`, `examples`, and `tests/fixtures/formatter`), so new FunkScript files in those trees are
 included automatically while intentionally invalid parser and migration fixtures stay out.
-Directory and glob scans skip hidden paths, `node_modules`, `.git`, `.funscript`, and common
+Directory and glob scans skip hidden paths, `node_modules`, `.git`, `.funkscript`, and common
 generated output directories (`dist`, `build`, and `coverage`).
 Quoted globs work too: `funkscript fmt 'src/**/*.fun' --diff` prints a unified patch and exits
 nonzero when formatting changes are needed. For editor integrations, pipe source through
@@ -58,7 +58,7 @@ strings match, since their contents may differ. The VS Code status bar identifie
 - `funkscript lsp --stdio` starts the language server for editors; see the [feature map](feature-coverage.md#11-language-server-lsp) for its capabilities.
 - `funkscript explain [topic] [--list] [--json]` prints the offline reference, and `funkscript query` inspects resolved types, `Effect<A, E, R>` channels, typed holes, and escape hatches (`--symbol`, `--escapes`, `--json`).
 - `funkscript doc` generates HTML, Markdown, or JSON API documentation from source and `///` comments; the default output directory is `docs/api`.
-- `funkscript clean` removes `dist/` and `.funscript/`; use `--dry-run` to preview.
+- `funkscript clean` removes `dist/` and `.funkscript/`; use `--dry-run` to preview.
 
 ### Bun executable builds
 
@@ -87,7 +87,7 @@ resolve a potentially relevant import, avoid a binding collision, or account for
 in-use generated schema companion or dynamic namespace access. Review the proposed edits before applying them.
 References outside the workspace and unsupported module resolution are not indexed.
 The VS Code extension synchronizes open JavaScript and TypeScript buffers for rename.
-Other LSP clients must send `funscript/interopDocument` notifications to provide those
+Other LSP clients must send `funkscript/interopDocument` notifications to provide those
 unsaved buffers; otherwise the server reads their contents from disk. Send
 `{ "kind": "upsert", "textDocument": { "uri": ..., "languageId": ..., "version": ..., "text": ... } }`
 on open and change, and `{ "kind": "close", "uri": ... }` on close.
@@ -98,7 +98,7 @@ The language server provides type information for unambiguous symbols and
 documentation from TypeScript dependencies. Add consecutive `///` lines
 immediately before a top-level binding to include its FunkScript documentation:
 
-```funscript
+```funkscript
 /// Greet someone by name.
 export greet = (name: String) => "Hello, {name}!"
 ```
@@ -157,10 +157,10 @@ For framework tools that run outside Vite, opt in to a generated TypeScript view
 
 ```ts
 import { defineConfig } from "vite";
-import { funscript } from "funkscript/vite";
+import { funkscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscript({ types: { include: ["app"] } })],
+  plugins: [funkscriptPlugin({ types: { include: ["app"] } })],
 });
 ```
 
@@ -171,12 +171,12 @@ Enable arbitrary-extension resolution and add the generated directory to your ex
 {
   "compilerOptions": {
     "allowArbitraryExtensions": true,
-    "rootDirs": [".", "./.react-router/types", "./.funscript/types"]
+    "rootDirs": [".", "./.react-router/types", "./.funkscript/types"]
   }
 }
 ```
 
-The plugin generates `.funscript/types` before Vite starts, builds, or a framework loads
+The plugin generates `.funkscript/types` before Vite starts, builds, or a framework loads
 its Vite configuration, and refreshes the view when development files change. Ignore
 that directory in version control. `include` accepts project-relative directories or
 files; `outDir` changes the cache directory and must also be reflected in `rootDirs`.
@@ -193,8 +193,8 @@ is not a declaration-only publishing build and does not replace `funkscript chec
 
 ### Bun, esbuild, and server boundaries
 
-`funkscript/bun` exports `funscriptBunPlugin` (also the default export), and `funkscript/bun/preload`
-is the Bun preload entry. `funkscript/esbuild` exports `funscriptEsbuildPlugin`. Both accept the same
+`funkscript/bun` exports `funkscriptBunPlugin` (also the default export), and `funkscript/bun/preload`
+is the Bun preload entry. `funkscript/esbuild` exports `funkscriptEsbuildPlugin`. Both accept the same
 policy options as the Vite plugin (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
 `maxDestructureDepth`, `allowEarlyReturns`), plus `include`, `exclude`, `sourcemap`, `types`, and
 `serverBoundary`. The esbuild plugin also resolves `.js` imports to companion `.fun`/`.funx` files
@@ -227,7 +227,7 @@ The policy governs three key evolutionary areas:
 
 Obsolete Effect compatibility aliases are avoided to remain synchronized with upstream Effect v4 public exports. FunkScript enforces canonical names (such as `forkChild` instead of obsolete `fork`). Use `catch` in place of `catchAll`.
 
-```funscript
+```funkscript
 # Obsolete alias (rejected):
 export recover = task |> catchAll((err) => Effect.succeed("fallback"))
 
@@ -241,7 +241,7 @@ Outdated syntax and deprecated grammar constructs are statically rejected with a
 
 For example, function blocks and effect blocks enforce the explicit return invariant (`=> value`). Trailing bare expressions without `=>` are rejected by the parser:
 
-```funscript
+```funkscript
 # Outdated syntax (rejected by parser):
 sum = (a: Number, b: Number) => {
   a + b
@@ -257,7 +257,7 @@ sum = (a: Number, b: Number) => {
 
 FunkScript disallows heuristic guessing, fallback priority, or companion precedence orders. If an untyped or unproven receiver type causes a bare pipeline stage to match multiple candidate companion modules in the catalog (such as `map` existing in `Array`, `Effect`, and `Option`), the compiler raises a compile-time `PipelineResolutionError` requiring explicit qualification.
 
-```funscript
+```funkscript
 # Ambiguous bare call without a proven receiver type (rejected at compile time):
 # Error: map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)
 export process = (data) => data |> map((x) => x + 1)
@@ -268,14 +268,14 @@ export process = (data) => data |> Array.map((x) => x + 1)
 
 ## Explicit-return migration decision
 
-Under the human-approved decision for TASK-104 and TASK-166, FunkScript has **declined automatic CLI codemod commands** (such as `funscript migrate`) that perform unattended rewrites. Instead, the language enforces immediate, actionable compiler diagnostics for explicit returns.
+Under the human-approved decision for TASK-104 and TASK-166, FunkScript has **declined automatic CLI codemod commands** (such as `funkscript migrate`) that perform unattended rewrites. Instead, the language enforces immediate, actionable compiler diagnostics for explicit returns.
 
 ### Decision rationale and compatibility policy
 
 In alignment with FunkScript's [Strict Zero-Alias compatibility policy](#language-compatibility-policy):
 
 - FunkScript is in early active development with zero external production consumers.
-- No automated CLI command (such as `funscript migrate`) performs automatic silent rewrites on build.
+- No automated CLI command (such as `funkscript migrate`) performs automatic silent rewrites on build.
 - Historical migration shims and legacy return AST properties have been retired in accordance with the Strict Zero-Alias Policy.
 - Codebases rely strictly on immediate, actionable compiler diagnostics (`ParseError: Function block must end with an explicit '=> returnValue'` and `ParseError: Effect block must end with an explicit '=> returnValue'`) to guide developers during manual updates.
 
@@ -286,7 +286,7 @@ Automated mechanical insertion of `=>` was rejected because semantic equivalence
 1. **Side effects vs. return values in function blocks**
    In multi-statement functions, a trailing expression may be executed purely for side effects with an intended `Unit` or `void` return:
 
-   ```funscript
+   ```funkscript
    # Ambiguous legacy block:
    saveState = (state: State) =>
      serialized = serialize(state)
@@ -298,7 +298,7 @@ Automated mechanical insertion of `=>` was rejected because semantic equivalence
 2. **Yield (`<-`) vs. discard (`_ <-`) vs. return (`=>`) in effect blocks**
    In FunkScript `effect` blocks, returning an expression with `=>` does not execute or yield it; it returns the unyielded `Effect` generator:
 
-   ```funscript
+   ```funkscript
    # Ambiguous legacy effect block:
    program = effect {
      user <- fetchUser()
@@ -308,7 +308,7 @@ Automated mechanical insertion of `=>` was rejected because semantic equivalence
 
    If a codemod mechanically prepends `=> Console.log("Done")`, `Console.log` is **never executed** at runtime, causing a silent defect. The developer's intent may instead have been:
 
-   ```funscript
+   ```funkscript
    program =
      effect {
        user <- fetchUser()
@@ -341,17 +341,17 @@ funkscript emit app/main.fun --no-ts
 funkscript run app/main.fun --no-ts
 ```
 
-This rejects `ts { ... }` declarations, expressions, and type annotations, as well as `as { ... }` AssemblyScript blocks. For directories passed to `check` or `build`, it also rejects standalone JavaScript, TypeScript, and AssemblyScript source files, including `.d.ts`, `.d.mts`, `.d.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, and `.as`. It checks hidden folders and symlinks but skips `.git`, `node_modules`, and `.funscript`. Explicit file arguments are checked individually. Normal checking follows local FunkScript imports and applies the rule to those files too. `--no-ts` remains active with `build --no-check` and `run --no-check`, but skipping the check also skips its traversal of imported FunkScript files; check the whole project explicitly when enforcing a project-wide policy. The compiler API accepts `{ noTs: true }` in `compileString`, `checkString`, and type-check options.
+This rejects `ts { ... }` declarations, expressions, and type annotations, as well as `as { ... }` AssemblyScript blocks. For directories passed to `check` or `build`, it also rejects standalone JavaScript, TypeScript, and AssemblyScript source files, including `.d.ts`, `.d.mts`, `.d.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, and `.as`. It checks hidden folders and symlinks but skips `.git`, `node_modules`, and `.funkscript`. Explicit file arguments are checked individually. Normal checking follows local FunkScript imports and applies the rule to those files too. `--no-ts` remains active with `build --no-check` and `run --no-check`, but skipping the check also skips its traversal of imported FunkScript files; check the whole project explicitly when enforcing a project-wide policy. The compiler API accepts `{ noTs: true }` in `compileString`, `checkString`, and type-check options.
 
-Vite, Bun, and esbuild integrations can enable the same check with `funscriptPlugin({ noTs: true })`, `funscriptBunPlugin({ noTs: true })`, or `funscriptEsbuildPlugin({ noTs: true })`.
+Vite, Bun, and esbuild integrations can enable the same check with `funkscriptPlugin({ noTs: true })`, `funkscriptBunPlugin({ noTs: true })`, or `funkscriptEsbuildPlugin({ noTs: true })`.
 
 This is an opt-in audit, not a filesystem permission system: it cannot stop an editor or LLM from creating a file, and it cannot detect code hidden in other file formats. Run `funkscript check app/ --no-ts` in CI or after edits to reject violations within that directory. JavaScript imports, `js` interop, imported TypeScript schemas, and external dependencies remain available; code outside audited paths is not checked. Compiled TypeScript output is also found by a later directory audit, so use a separate output directory outside the audited source tree. The compiler API and plugins reject embedded escapes but do not scan directories for standalone files.
 
 ### Project and folder policies
 
-Add `funscript.config.fun` to the project root (the working directory for CLI and Bun, or the configured Vite root):
+Add `funkscript.config.fun` to the project root (the working directory for CLI and Bun, or the configured Vite root):
 
-```funscript
+```funkscript
 export config = {
   noTs: ["app/domain", "app/services"]
   noGlobalThis: ["app/domain", "app/services"]
@@ -382,9 +382,9 @@ supported `Effect` constructor. The action retains parentheses and the qualified
 callee to preserve the surrounding expression and name resolution. Multi-statement
 thunks, record overloads, and other member calls are left unchanged.
 
-Formatter preferences can be set in `funscript.config.fun`:
+Formatter preferences can be set in `funkscript.config.fun`:
 
-```funscript
+```funkscript
 export config = {
   format: { indentSize: 2, lineWidth: 100 }
 }

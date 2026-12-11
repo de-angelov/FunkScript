@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 import { formatSelection } from "../src/lsp/range-format.js";
 
 describe("LSP range formatting", () => {
   it("formats selected code without changing other lines", () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = "file:///project/main.fun";
     const source = "first=1\nsecond=2\nthird=3\n";
     server.onDidOpenHandler({
-      textDocument: { uri, text: source, languageId: "funscript", version: 1 },
+      textDocument: { uri, text: source, languageId: "funkscript", version: 1 },
     });
     const edits = server.onRangeFormattingHandler({
       textDocument: { uri },
@@ -49,12 +49,12 @@ describe("LSP range formatting", () => {
   });
 
   it("formats a selected line inside a block while preserving adjacent comments", () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = "file:///project/main.fun";
     const source =
       "schema Person = {\n  // keep this comment\n  name:String\n}\n";
     server.onDidOpenHandler({
-      textDocument: { uri, text: source, languageId: "funscript", version: 1 },
+      textDocument: { uri, text: source, languageId: "funkscript", version: 1 },
     });
     const range = {
       start: { line: 2, character: 0 },

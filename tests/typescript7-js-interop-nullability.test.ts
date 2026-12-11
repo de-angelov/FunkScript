@@ -19,7 +19,7 @@ it("keeps nullable, PromiseLike and untrusted unsaved imports distinct", () => {
     const imported = path.join(root, "value.ts");
     const context = new TypeScriptCompilationContext(main);
     const generated =
-      'import { value } from "./value.js"; declare function __funscriptJs(f: () => unknown, flag: boolean | string): unknown; export const result = __funscriptJs(() => value(), false);';
+      'import { value } from "./value.js"; declare function __funkscriptJs(f: () => unknown, flag: boolean | string): unknown; export const result = __funkscriptJs(() => value(), false);';
     for (const [resultType, expected] of [
       ["PromiseLike<string | null>", "true"],
       ["PromiseLike<string>", "false"],
@@ -35,7 +35,7 @@ it("keeps nullable, PromiseLike and untrusted unsaved imports distinct", () => {
       expect(
         applyJsInteropNullability(generated, context),
         resultType,
-      ).toContain(`__funscriptJs(() => value(), ${expected})`);
+      ).toContain(`__funkscriptJs(() => value(), ${expected})`);
     }
   } finally {
     process.chdir(previous);

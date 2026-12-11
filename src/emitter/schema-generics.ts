@@ -3,7 +3,7 @@ import type {
   TaggedUnionSchema,
   TypeNode,
 } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { emitPropertyKey } from "./types.js";
 import { genericSchemaParametersAreSupported } from "../compiler/schemas/generic-parameters.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
@@ -25,7 +25,7 @@ export function emitGenericSchemaRuntimeParameters(
   const checks = parameters
     .map(
       (param) =>
-        `  if (!Schema.isSchema(${param}) || $funscriptSchemaAST.isOptional($funscriptSchemaAST.toType(${param}.ast)) || $funscriptSchemaAST.toType(${param}.ast).context?.isMutable) throw new TypeError(${JSON.stringify(`${name} requires a schema without optional-key or mutable-key modifiers for ${param}`)});`,
+        `  if (!Schema.isSchema(${param}) || $funkscriptSchemaAST.isOptional($funkscriptSchemaAST.toType(${param}.ast)) || $funkscriptSchemaAST.toType(${param}.ast).context?.isMutable) throw new TypeError(${JSON.stringify(`${name} requires a schema without optional-key or mutable-key modifiers for ${param}`)});`,
     )
     .join("\n");
   return {
@@ -71,13 +71,13 @@ export function emitGenericDataSchema(
     ctx.declaredTypeNames.has("Schema") ||
     ctx.bindings.has("Schema")
   ) {
-    throw new FunScriptError(
+    throw new FunkScriptError(
       "Generic data schemas require 'Schema' to refer to Effect Schema; rename the conflicting declaration or import.",
       decl.span,
     );
   }
   if (!genericSchemaParametersAreSupported(decl)) {
-    throw new FunScriptError(
+    throw new FunkScriptError(
       "Generic data schemas require distinct, unconstrained type parameters that do not shadow built-in schema names.",
       decl.span,
     );
@@ -117,7 +117,7 @@ export function emitGenericDataSchema(
     return target.body.members.every(visitType);
   };
   if (!visitFactory(decl.id.name, new Set())) {
-    throw new FunScriptError(
+    throw new FunkScriptError(
       `Generic data schema '${decl.id.name}' cannot use recursive generic schema factories.`,
       decl.span,
     );
@@ -180,7 +180,7 @@ export function emitGenericDataSchema(
   if (decl.body.kind === "RecordSchema") {
     for (const field of decl.body.fields) {
       if (field.name.name === "__proto__" || !supports(field.typeAnnotation)) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Generic data schema '${decl.id.name}' currently supports required, optional, or defaulted fields with primitive, local data-schema, type-parameter, array, union, verified generic application, or nested record types. Field '${field.name.name}' needs an explicit non-generic schema or contract.`,
           field.span,
         );
@@ -189,7 +189,7 @@ export function emitGenericDataSchema(
   } else {
     for (const member of decl.body.members) {
       if (!supports(member)) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Generic data schema '${decl.id.name}' currently supports primitive, local data-schema, type-parameter, array, union, verified generic application, or nested required-record types in union members. Member '${ctx.emitTypeNode(member)}' needs an explicit non-generic schema or contract.`,
           member.span,
         );
@@ -197,7 +197,7 @@ export function emitGenericDataSchema(
     }
   }
   ctx.addEffectImport("Schema");
-  ctx.addEffectImport("SchemaAST as $funscriptSchemaAST");
+  ctx.addEffectImport("SchemaAST as $funkscriptSchemaAST");
   const body = decl.body;
   return ctx.withSchemaParameters(names, () => {
     const { typeParams, values, checks } = emitGenericSchemaRuntimeParameters(

@@ -30,7 +30,7 @@ describe("flexible indentation", () => {
     const expected = format(source, { indentSize: 4 });
     expect(
       await prettier.format(source, {
-        parser: "funscript",
+        parser: "funkscript",
         plugins: [prettierPlugin],
         tabWidth: 4,
       }),

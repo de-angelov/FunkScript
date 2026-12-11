@@ -8,7 +8,7 @@ const cli = path.resolve("dist/cli/index.js");
 
 describe("--no-ts CLI", () => {
   it("enforces the mode in check, emit, build and run, including --no-check", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-no-ts-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-no-ts-"));
     const file = path.join(dir, "escape.fun");
     writeFileSync(file, "ts { const value = 1; }\nexport result = 1\n");
     for (const args of [
@@ -28,7 +28,7 @@ describe("--no-ts CLI", () => {
   });
 
   it("checks imported FunkScript modules", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-no-ts-import-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-no-ts-import-"));
     const entry = path.join(dir, "main.fun");
     writeFileSync(
       entry,
@@ -51,7 +51,7 @@ describe("--no-ts CLI", () => {
   });
 
   it("rejects standalone JS and TS sources in audited directories, including declarations and symlinks", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-no-ts-files-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-no-ts-files-"));
     writeFileSync(path.join(dir, "main.fun"), "export value = 1\n");
     for (const file of [
       "helper.ts",
@@ -69,7 +69,7 @@ describe("--no-ts CLI", () => {
     mkdirSync(path.join(dir, "node_modules"));
     writeFileSync(path.join(dir, "node_modules", "dependency.ts"), "");
     const external = mkdtempSync(
-      path.join(tmpdir(), "funscript-no-ts-target-"),
+      path.join(tmpdir(), "funkscript-no-ts-target-"),
     );
     writeFileSync(path.join(external, "hidden.ts"), "");
     symlinkSync(path.join(external, "hidden.ts"), path.join(dir, "hidden.fun"));
@@ -100,7 +100,7 @@ describe("--no-ts CLI", () => {
   });
 
   it("accepts FunkScript-only source directories while ignoring dependencies", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-no-ts-clean-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-no-ts-clean-"));
     writeFileSync(path.join(dir, "main.fun"), "export value = 1\n");
     mkdirSync(path.join(dir, "node_modules"));
     writeFileSync(
@@ -115,7 +115,7 @@ describe("--no-ts CLI", () => {
 
   it("rejects an explicitly targeted TypeScript file", () => {
     const dir = mkdtempSync(
-      path.join(tmpdir(), "funscript-no-ts-target-file-"),
+      path.join(tmpdir(), "funkscript-no-ts-target-file-"),
     );
     const file = path.join(dir, "ambient.d.ts");
     writeFileSync(file, "declare const value: number;");

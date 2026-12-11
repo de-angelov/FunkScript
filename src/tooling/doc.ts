@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { Program } from "../ast/types.js";
-import { FunScriptError, isFileNotFoundError } from "../errors.js";
+import { FunkScriptError, isFileNotFoundError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 
@@ -96,7 +96,7 @@ export interface DocTestSnippet {
   line: number;
 }
 
-/** Extract fenced FunScript expressions from `///` documentation comments. */
+/** Extract fenced FunkScript expressions from `///` documentation comments. */
 export function extractDocTestSnippets(source: string): DocTestSnippet[] {
   const snippets: DocTestSnippet[] = [];
   const lines = source.split(/\r?\n/);
@@ -106,7 +106,7 @@ export function extractDocTestSnippets(source: string): DocTestSnippet[] {
     let fence: Array<{ text: string; line: number }> | null = null;
     for (const docLine of docLines) {
       if (!fence) {
-        if (/^```funscript\s*$/.test(docLine.text.trim())) fence = [];
+        if (/^```funkscript\s*$/.test(docLine.text.trim())) fence = [];
         continue;
       }
       if (/^```\s*$/.test(docLine.text.trim())) {
@@ -175,7 +175,7 @@ function extractModuleDocComment(
 
 function extractExamples(docComment?: string): string[] {
   if (!docComment) return [];
-  const regex = /```(?:funscript)?\n([\s\S]*?)```/g;
+  const regex = /```(?:funkscript)?\n([\s\S]*?)```/g;
   const examples: string[] = [];
   let m: RegExpExecArray | null;
   while ((m = regex.exec(docComment)) !== null) {
@@ -198,7 +198,7 @@ export function extractModuleDoc(
     const tokens = lexer.tokenize();
     program = new Parser(tokens, filePath, source).parse();
   } catch (error) {
-    if (!(error instanceof FunScriptError)) throw error;
+    if (!(error instanceof FunkScriptError)) throw error;
     return {
       filePath: relPath,
       moduleName,
@@ -413,7 +413,7 @@ export function renderMarkdownDoc(project: DocProject): string {
       for (const s of mod.schemas) {
         lines.push(`#### \`${s.name}\` (${s.kind})`);
         if (s.docComment) lines.push(`\n${s.docComment}\n`);
-        lines.push("```funscript\n" + s.sourceCode + "\n```");
+        lines.push("```funkscript\n" + s.sourceCode + "\n```");
         if (s.fields && s.fields.length > 0) {
           lines.push("\n| Field | Type | Optional |");
           lines.push("| :--- | :--- | :--- |");
@@ -443,7 +443,7 @@ export function renderMarkdownDoc(project: DocProject): string {
       for (const s of mod.services) {
         lines.push(`#### Service: \`${s.name}\``);
         if (s.docComment) lines.push(`\n${s.docComment}\n`);
-        lines.push("```funscript\n" + s.sourceCode + "\n```");
+        lines.push("```funkscript\n" + s.sourceCode + "\n```");
         if (s.methods.length > 0) {
           lines.push("\n| Method | Signature |");
           lines.push("| :--- | :--- |");
@@ -460,10 +460,10 @@ export function renderMarkdownDoc(project: DocProject): string {
       for (const fn of mod.functions) {
         lines.push(`#### \`${fn.name}\``);
         if (fn.docComment) lines.push(`\n${fn.docComment}\n`);
-        lines.push("```funscript\n" + fn.signature + "\n```");
+        lines.push("```funkscript\n" + fn.signature + "\n```");
         if (fn.exampleSnippets && fn.exampleSnippets.length > 0) {
           lines.push(
-            "\n**Example:**\n```funscript\n" +
+            "\n**Example:**\n```funkscript\n" +
               fn.exampleSnippets.join("\n\n") +
               "\n```",
           );
@@ -477,7 +477,7 @@ export function renderMarkdownDoc(project: DocProject): string {
       for (const err of mod.errors) {
         lines.push(`#### Error: \`${err.name}\``);
         if (err.docComment) lines.push(`\n${err.docComment}\n`);
-        lines.push("```funscript\n" + err.sourceCode + "\n```\n");
+        lines.push("```funkscript\n" + err.sourceCode + "\n```\n");
       }
     }
   }
@@ -801,7 +801,7 @@ export async function generateDocs(
       }
     } catch (error) {
       /* Skip unreadable files */
-      if (!isFileNotFoundError(error) && !(error instanceof FunScriptError)) {
+      if (!isFileNotFoundError(error) && !(error instanceof FunkScriptError)) {
         throw error;
       }
     }

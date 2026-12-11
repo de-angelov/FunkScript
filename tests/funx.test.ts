@@ -14,7 +14,7 @@ describe(".funx & TSX Component Support (Compiler & CLI)", () => {
   let tmpDir: string;
 
   beforeAll(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funscript-funx-test-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funkscript-funx-test-"));
     await fs.symlink(
       path.resolve("node_modules"),
       path.join(tmpDir, "node_modules"),

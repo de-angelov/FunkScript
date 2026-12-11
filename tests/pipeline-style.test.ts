@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { convertPipelineStyle } from "../src/tooling/pipeline-style.js";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 
 const filename = `${process.cwd()}/pipeline-style-example.fun`;
 
@@ -35,12 +35,12 @@ describe("pipeline style conversion", () => {
   }, 60000);
 
   it("offers a selection-based editor action", () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = `file://${filename}`;
     const source =
       'import { String } from "effect"\nexport result = "hello" |> String.startsWith("h")\n';
     server.onDidOpenHandler({
-      textDocument: { uri, languageId: "funscript", version: 1, text: source },
+      textDocument: { uri, languageId: "funkscript", version: 1, text: source },
     });
     const actions = server.onCodeActionHandler({
       textDocument: { uri },
@@ -57,12 +57,12 @@ describe("pipeline style conversion", () => {
   }, 60000);
 
   it("offers a QuickFix code action when redundant pipeline prefix diagnostic is present", () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = `file://${filename}`;
     const source =
       'import { String } from "effect"\nexport result = "hello" |> String.startsWith("h")\n';
     server.onDidOpenHandler({
-      textDocument: { uri, languageId: "funscript", version: 1, text: source },
+      textDocument: { uri, languageId: "funkscript", version: 1, text: source },
     });
     const diagnostic = {
       message: "Redundant pipeline prefix 'String.' in pipeline stage",

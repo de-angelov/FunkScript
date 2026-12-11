@@ -11,9 +11,9 @@ This document surveys compatibility policy options for FunkScript. As the langua
 ### Boundary and Scope
 
 - **In Scope:**
-  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L60) and [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L663-L667).
-  - Auditing historical and documented breaking syntax changes in [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L533-L560) and [tooling.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/tooling.md#L1-L60).
-  - Auditing ambiguous pipeline diagnostics in [emitter.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764) and [pipeline-companions.ts](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75).
+  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](../src/compiler/pipelines/catalog.ts#L50-L60) and [syntax.md](../docs/syntax.md#L663-L667).
+  - Auditing historical and documented breaking syntax changes in [syntax.md](../docs/syntax.md#L533-L560) and [tooling.md](../docs/tooling.md#L1-L60).
+  - Auditing ambiguous pipeline diagnostics in [emitter.ts](../src/emitter/emitter.ts#L748-L764) and [pipeline-companions.ts](../src/compiler/pipelines/companions.ts#L8-L75).
   - Presenting concrete, actionable policy options across alias removal, breaking syntax, and newly ambiguous operations.
   - Analyzing versioning strategies, notice periods, and migration tooling tradeoffs.
   - Providing representative code examples and comparative evaluation criteria.
@@ -31,7 +31,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 ### 1. Current Effect Compatibility Aliases
 
 - **Compiler Pipeline Catalog:**
-  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54), FunkScript retains historical spellings where Effect v4 introduced renames:
+  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../src/compiler/pipelines/catalog.ts#L50-L54), FunkScript retains historical spellings where Effect v4 introduced renames:
   ```ts
   export const EFFECT_PIPELINE_COMPATIBILITY_ALIASES: Readonly<
     Record<string, string>
@@ -39,30 +39,30 @@ An audit of the current compiler, documentation, and test suite identifies the t
     catchAll: "catch",
   };
   ```
-  In [`pipelineCompanionCandidates`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
+  In [`pipelineCompanionCandidates`](../src/compiler/pipelines/catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](../src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
 - **Authoritative Syntax Contract:**
-  Section 4.2 of [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L663-L667) explicitly defines the status of these aliases:
+  Section 4.2 of [syntax.md](../docs/syntax.md#L663-L667) explicitly defines the status of these aliases:
   > _"Effect companion names follow the installed Effect API. Existing Effect pipeline compatibility aliases are retained explicitly in the compiler's catalog; they are exceptions for compatibility, not a general naming convention for new operations."_
 - **Historical Precedent for Alias Removal:**
   Commit `e603284` removed legacy `Number` comparison aliases (such as `greaterThan` in favor of `isGreaterThan`, and `lessThan` in favor of `isLessThan`) across examples, documentation, and tests, synchronizing FunkScript with Effect's public exports and reinforcing native comparison operators.
 - **Blessed Type Aliases:**
-  Section 12.1 of [syntax.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L1935-L1970) blesses standard Effect type aliases (`Effect`, `Option`, `Either`, `Layer`, `Stream`, `Array`, `Queue`, `Fiber`, `Deferred`, `PubSub`, `Ref`, `Scope`) which auto-inject imports and map to their canonical TypeScript representations.
+  Section 12.1 of [syntax.md](../docs/syntax.md#L1935-L1970) blesses standard Effect type aliases (`Effect`, `Option`, `Either`, `Layer`, `Stream`, `Array`, `Queue`, `Fiber`, `Deferred`, `PubSub`, `Ref`, `Scope`) which auto-inject imports and map to their canonical TypeScript representations.
 
 ### 2. Documented Breaking Syntax Changes
 
 - **Explicit Return Invariant:**
-  Commit `7ec6982` eliminated implicit final expression returns. Function blocks and effect blocks require explicit `=> value` returns ([syntax.md#L533-L560](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L533-L560), [syntax.md#L1530-L1580](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L1530-L1580)). Bare trailing expressions in blocks are rejected by the parser.
+  Commit `7ec6982` eliminated implicit final expression returns. Function blocks and effect blocks require explicit `=> value` returns ([syntax.md#L533-L560](../docs/syntax.md#L533-L560), [syntax.md#L1530-L1580](../docs/syntax.md#L1530-L1580)). Bare trailing expressions in blocks are rejected by the parser.
 - **Relational Comparisons Restricted to Numbers:**
-  The operators `<`, `<=`, `>`, and `>=` are restricted strictly to proven numbers via TypeScript compilation checks ([syntax.md#L625-L662](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L625-L662), [language-change-journey.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/language-change-journey.md#L1-L40)). String and domain comparisons must use explicit Effect orders (e.g. `String.Order`, `DateTime.greaterThan`), preventing JavaScript-style type coercion bugs.
+  The operators `<`, `<=`, `>`, and `>=` are restricted strictly to proven numbers via TypeScript compilation checks ([syntax.md#L625-L662](../docs/syntax.md#L625-L662), [language-change-journey.md](../docs/language-change-journey.md#L1-L40)). String and domain comparisons must use explicit Effect orders (e.g. `String.Order`, `DateTime.greaterThan`), preventing JavaScript-style type coercion bugs.
 - **Prohibited Control Flow and Operators:**
-  FunkScript explicitly rejects traditional imperative constructs (`for`, `while`, `do`, `break`, `continue`, `return`, `if/else`, ternary `? :`) and legacy symbol booleans (`&&`, `||`, `!`) in favor of `match`, `when`, and `and`/`or`/`not` ([syntax.md#L125-L135](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/syntax.md#L125-L135)).
+  FunkScript explicitly rejects traditional imperative constructs (`for`, `while`, `do`, `break`, `continue`, `return`, `if/else`, ternary `? :`) and legacy symbol booleans (`&&`, `||`, `!`) in favor of `match`, `when`, and `and`/`or`/`not` ([syntax.md#L125-L135](../docs/syntax.md#L125-L135)).
 
 ### 3. Pipeline Companion Resolution and Ambiguity Diagnostics
 
 - **Type-Directed Resolution Without Priority Fallback:**
-  Pipeline stage companion inference in [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75) uses TypeScript's type checker on provisional emitted code to determine the receiver type.
+  Pipeline stage companion inference in [`inferPipelineCompanions`](../src/compiler/pipelines/companions.ts#L8-L75) uses TypeScript's type checker on provisional emitted code to determine the receiver type.
 - **Strict Ambiguity Diagnostic:**
-  When a bare stage cannot be proven to belong to a specific companion and multiple candidate modules offer that operation name (e.g., `map` present in `Array`, `Effect`, `Option`, `Result`, and `Chunk`), [`assertPipelineStageIsNotAmbiguous`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764) raises a compile-time `PipelineResolutionError`:
+  When a bare stage cannot be proven to belong to a specific companion and multiple candidate modules offer that operation name (e.g., `map` present in `Array`, `Effect`, `Option`, `Result`, and `Chunk`), [`assertPipelineStageIsNotAmbiguous`](../src/emitter/emitter.ts#L748-L764) raises a compile-time `PipelineResolutionError`:
   ```text
   map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)
   ```
@@ -70,7 +70,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 
 ### 4. Tooling and CLI Context
 
-- As documented in [tooling.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/tooling.md#L1-L60), the CLI exposes a minimal, composable command surface (`check`, `fmt`, `run`, `build`). It does not currently provide automated migration commands (`migrate`), project scaffolding (`new`), or configuration-driven transformation hooks.
+- As documented in [tooling.md](../docs/tooling.md#L1-L60), the CLI exposes a minimal, composable command surface (`check`, `fmt`, `run`, `build`). It does not currently provide automated migration commands (`migrate`), project scaffolding (`new`), or configuration-driven transformation hooks.
 
 ---
 
@@ -92,14 +92,14 @@ When upstream Effect renames or deprecates an API (as occurred with `catchAll` -
 
 ### Option 1A: Upstream Lockstep (Zero Retention)
 
-Under this policy, FunkScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L50-L54).
+Under this policy, FunkScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../src/compiler/pipelines/catalog.ts#L50-L54).
 
 - **Workflow:**
   1. Upgrade `effect` in `package.json`.
   2. Remove renamed keys from `EFFECT_PIPELINE_COMPATIBILITY_ALIASES` and `EFFECT_V4_MEMBER_RENAMES`.
   3. Bump FunkScript minor version (in `0.x`) or major version (post-`1.0`).
 - **Example:**
-  ```funscript
+  ```funkscript
   # Fails immediately at compile time upon upgrading:
   export recover = task |> catchAll((err) => Effect.succeed("fallback"))
   # Error: catchAll is not a recognized pipeline operation. Write Effect.catch(...)
@@ -120,7 +120,7 @@ Under this policy, aliases are retained for a defined notice period (e.g., two m
   3. The emitted TypeScript translates `catchAll` to `catch` seamlessly.
   4. At version `0.4.0`, remove the entry; bare calls become hard errors.
 - **Example:**
-  ```funscript
+  ```funkscript
   # Emits compiler check warning, but generates valid TypeScript:
   export recover = task |> catchAll((err) => Effect.succeed("fallback"))
   # Diagnostic: 'catchAll' is deprecated. Use 'catch' instead (scheduled removal in v0.4.0).
@@ -131,7 +131,7 @@ Under this policy, aliases are retained for a defined notice period (e.g., two m
 
 ### Option 1C: Automated Migration Tooling (Codemod-Assisted Retirement)
 
-Under this policy, aliases are retired alongside a dedicated CLI migration flag or script (e.g. `funkscript fmt --migrate-aliases` or `funscript migrate`).
+Under this policy, aliases are retired alongside a dedicated CLI migration flag or script (e.g. `funkscript fmt --migrate-aliases` or `funkscript migrate`).
 
 - **Workflow:**
   1. Announce alias retirement in release notes.
@@ -194,7 +194,7 @@ Introduce breaking grammar or invariant changes in two sequential release cycles
 - **Phase 2 (Hard Rejection):** In the next release, the parser rejects the legacy construct with a syntax error pointing to the migration pattern.
 - **Example: Trailing `match` in Function Blocks:**
   Today, a trailing `match` expression in a function block is accepted without `=>` due to an exemption in `parser.ts`:
-  ```funscript
+  ```funkscript
   # Legacy exemption:
   f = (x: Number) => {
     log(x)
@@ -207,7 +207,7 @@ Introduce breaking grammar or invariant changes in two sequential release cycles
   - _Advantages:_ Provides early discovery in developer editors before builds are blocked; allows phased repository modernization.
   - _Disadvantages:_ Requires dual-state parsing logic; delays language cleanup by at least one release cycle.
 
-### Option 2C: Language Editions / Feature Flags (`funscript.json`)
+### Option 2C: Language Editions and Feature Flags
 
 Allow repositories to specify a language edition (e.g. `"edition": "2026"`) or feature flags in their project configuration file.
 
@@ -216,13 +216,13 @@ Allow repositories to specify a language edition (e.g. `"edition": "2026"`) or f
   - Newer editions enable strict invariants (e.g. mandatory explicit returns everywhere, stricter schema coercions), while older editions preserve legacy parsing.
 - **Tradeoffs:**
   - _Advantages:_ Decouples compiler toolchain upgrades from code refactoring; permits gradual multi-package migration within monorepos.
-  - _Disadvantages:_ Heavy complexity burden on the parser, AST, and documentation; fragments the FunkScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L368-L400).
+  - _Disadvantages:_ Heavy complexity burden on the parser, AST, and documentation; fragments the FunkScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](../docs/pit-of-success.md#L368-L400).
 
 ---
 
 ## Area 3: Newly Ambiguous Pipeline Operations Policy Options
 
-FunkScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/emitter/emitter.ts#L748-L764).
+FunkScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](../src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](../src/emitter/emitter.ts#L748-L764).
 
 Crucially, **expanding the catalog** (for example, adding `Stream`, `Schedule`, or `Layer` operations, or upstream Effect adding new methods) can turn previously unambiguous bare calls into ambiguous compile errors.
 
@@ -244,23 +244,23 @@ Maintain the existing core language invariant: **ambiguous pipeline operations a
 
 - **Behavior:**
   When a stage is ambiguous, the compiler rejects compilation with an actionable error directing the developer to write the qualified companion call:
-  ```funscript
+  ```funkscript
   # Unproven input:
   export process = (data) => data |> map((x) => x + 1)
   # Compiler Error:
   # map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)
   ```
 - **Tradeoffs:**
-  - _Advantages:_ Perfectly sound; eliminates silent runtime or semantic bugs; guarantees deterministic TypeScript output; adheres strictly to [TECH.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/TECH.md#L9-L13).
+  - _Advantages:_ Perfectly sound; eliminates silent runtime or semantic bugs; guarantees deterministic TypeScript output; preserves static guarantees.
   - _Disadvantages:_ Any addition to `PIPELINE_COMPANION_CATALOG` that creates a new shared method name can break existing untyped bare call sites.
 
 ### Option 3B: Catalog Expansion Gating and Collision Impact Audits
 
-Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
+Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
 
 - **Workflow:**
   1. Maintain an automated test checking cross-module method name overlap in the catalog.
-  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/src/compiler/pipelines/catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
+  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](../src/compiler/pipelines/catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
   3. Release notes explicitly list newly ambiguous operations and migration paths.
 - **Tradeoffs:**
   - _Advantages:_ Protects developers from sudden compile failures on routine compiler upgrades; maintains rigorous oversight of the companion catalog.
@@ -271,13 +271,13 @@ Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](file:///home/dang
 Retain strict compiler rejection (Option 3A), but augment the Language Server Protocol (LSP) and compiler error messages with automated code actions:
 
 1. **Quick-Fix 1 (Qualify Callee):** Automatically rewrites the bare call to qualified form based on candidate choices:
-   ```funscript
+   ```funkscript
    # Candidate options presented in editor:
    data |> Array.map((x) => x + 1)
    data |> Option.map((x) => x + 1)
    ```
 2. **Quick-Fix 2 (Annotate Receiver):** Suggests adding a type annotation to the input parameter or binding so type-directed inference succeeds:
-   ```funscript
+   ```funkscript
    export process = (data: Array<Number>) => data |> map((x) => x + 1)
    ```
 
@@ -291,7 +291,7 @@ Under this concept, a source file or block could declare a fallback companion (e
 
 - **Tradeoffs and Analysis:**
   - _Advantages:_ Reduces qualification noise in files dominated by a single data type.
-  - _Disadvantages:_ **Directly violates core FunkScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](file:///home/dangelov/projects/funscript/funscript-board/workspaces/repo-agent-3/docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
+  - _Disadvantages:_ **Directly violates core FunkScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](../docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
 
 ---
 
@@ -349,7 +349,7 @@ A comprehensive compatibility policy coordinates versioning cadence, notice dura
 
 ### 3. Migration Strategy
 
-- In the absence of a standalone `funscript migrate` tool, every breaking change must provide:
+- In the absence of a standalone `funkscript migrate` tool, every breaking change must provide:
   1. Clear, side-by-side migration patterns in `docs/syntax.md`.
   2. Actionable compile diagnostics that cite the exact replacement syntax (e.g. _"write Effect.catch(...) instead of catchAll"_).
   3. Formatter idempotence for newly accepted canonical forms.

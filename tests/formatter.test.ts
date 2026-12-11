@@ -740,16 +740,16 @@ export updated = {
       expect(prettierPlugin.languages?.[0]?.extensions).toContain(".funx");
 
       expect(prettierPlugin.parsers).toBeDefined();
-      expect(prettierPlugin.parsers?.funscript).toBeDefined();
+      expect(prettierPlugin.parsers?.funkscript).toBeDefined();
 
       expect(prettierPlugin.printers).toBeDefined();
-      expect(prettierPlugin.printers?.["funscript-ast"]).toBeDefined();
+      expect(prettierPlugin.printers?.["funkscript-ast"]).toBeDefined();
     });
 
     it("formats FunkScript code using prettier.format with the plugin", async () => {
       const unformatted = `export greet = (name: String) => "Hello, {name}!"`;
       const result = await prettier.format(unformatted, {
-        parser: "funscript",
+        parser: "funkscript",
         plugins: [prettierPlugin],
       });
       expect(result).toBe(
@@ -757,7 +757,7 @@ export updated = {
       );
 
       const pass2 = await prettier.format(result, {
-        parser: "funscript",
+        parser: "funkscript",
         plugins: [prettierPlugin],
       });
       expect(pass2).toBe(result);
@@ -791,7 +791,7 @@ export schema Config = {
 }
 `.trim();
       const result = await prettier.format(code, {
-        parser: "funscript",
+        parser: "funkscript",
         plugins: [prettierPlugin],
         tabWidth: 4,
       });

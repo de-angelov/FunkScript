@@ -19,12 +19,12 @@ function hoverAt(source: string, word: string, occurrence = 0): string {
 }
 
 describe("hover consistency", () => {
-  it("uses one FunScript signature for declarations and usages", () => {
+  it("uses one FunkScript signature for declarations and usages", () => {
     const source =
       "export add = (a: Number, b: Number): Number => a + b\nresult = add(1, 2)";
     const declaration = hoverAt(source, "add", 0);
     expect(declaration).toContain(
-      "```funscript\nexport add = (a: Number, b: Number) => Number",
+      "```funkscript\nexport add = (a: Number, b: Number) => Number",
     );
     expect(hoverAt(source, "add", 1)).toBe(declaration);
     expect(hoverAt(source, "a", 0)).toContain("**parameter** `a`");
@@ -83,7 +83,7 @@ result = values.map((n) => n + 1)`;
     expect(hoverAt(source, "map", 1)).not.toContain("Effect.map");
   });
 
-  it("keeps native array member hovers FunScript-first", () => {
+  it("keeps native array member hovers FunkScript-first", () => {
     const source = `xs = [1, 2, 3]
 size = xs.length
 mapped = xs.map((value) => value + 1)
@@ -92,12 +92,12 @@ count = (xs: Array<Number>) => xs.length`;
     const map = hoverAt(source, "map");
     const parameterLength = hoverAt(source, "length", 1);
 
-    expect(length).toContain("```funscript\nxs.length: Number");
+    expect(length).toContain("```funkscript\nxs.length: Number");
     expect(length).toContain("**TypeScript:** `number`");
     expect(length).not.toContain("```ts");
-    expect(map).toContain("```funscript\nxs.map:");
+    expect(map).toContain("```funkscript\nxs.map:");
     expect(map).not.toContain("```ts");
-    expect(parameterLength).toContain("```funscript\nxs.length: Number");
+    expect(parameterLength).toContain("```funkscript\nxs.length: Number");
   });
 
   it("labels raw native TypeScript hovers without rewriting native types", () => {
@@ -120,7 +120,7 @@ x = p.name`;
     expect(hoverAt(source, "name", 2)).toContain("p.name: String");
   });
 
-  it("renders unannotated parameter inference in FunScript spelling", () => {
+  it("renders unannotated parameter inference in FunkScript spelling", () => {
     const source = `export service Greeter = {
   greet: (name: String) => Effect<String>
 }
@@ -156,7 +156,7 @@ b = p.xs`;
     expect(hoverAt(source, "nested", 0)).toContain("**property**");
   });
 
-  it("omits a TypeScript line that repeats the FunScript signature", () => {
+  it("omits a TypeScript line that repeats the FunkScript signature", () => {
     const hover = hoverAt("x = 5", "x");
     expect(hover).toContain("x: 5");
     expect(hover).not.toContain("**TypeScript:**");

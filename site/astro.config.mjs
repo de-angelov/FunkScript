@@ -3,27 +3,27 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 
-const funscriptGrammar = () =>
+const funkscriptGrammar = () =>
   JSON.parse(
     readFileSync(
-      new URL("./src/grammars/funscript.tmLanguage.json", import.meta.url),
+      new URL("./src/grammars/funkscript.tmLanguage.json", import.meta.url),
       "utf8",
     ),
   );
 
 export default defineConfig({
-  site: "https://funscript.denisangelov.xyz",
+  site: "https://funkscript.denisangelov.xyz",
   integrations: [
     starlight({
       title: "FunkScript",
       logo: {
-        src: "./src/assets/funscript-mascot.png",
+        src: "./src/assets/funkscript-mascot.png",
         alt: "FunkScript mascot: a purple chameleon in sunglasses under a sunset",
       },
       customCss: ["./src/styles/mascot.css"],
       expressiveCode: {
         shiki: {
-          langs: [funscriptGrammar],
+          langs: [funkscriptGrammar],
         },
       },
       social: [

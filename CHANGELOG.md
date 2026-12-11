@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The CLI, editor integration, project configuration, and public plugin
+  identifiers now use the FunkScript spelling throughout. The package installs
+  a single `funkscript` command. Projects upgrading should use
+  `funkscript.config.fun`, the `funkscript.` VS Code settings prefix, and
+  `funkscriptPlugin` for the Vite plugin. Regenerate type views and build output.
 - `schema`, `error`, and `service` now share one declaration shape:
   `keyword Name [<T>] [tag] = body`. Error and service declarations accept a
   braced body (`error NotFound = { id: Number }`,
@@ -53,7 +58,7 @@
   resource diagnostics also follow simple local aliases and providers when the
   acquired resource is returned.
 - Generated code that uses the `js` interop operator now imports the shared
-  `funscript/js` adapter. Applications must make the FunScript package available
+  `funkscript/js` adapter. Applications must make the FunkScript package available
   at runtime or bundle the adapter with their application. `JsInteropError` is
-  exported from `funscript/js` and shares its class identity across modules that
+  exported from `funkscript/js` and shares its class identity across modules that
   use the same installed package instance.

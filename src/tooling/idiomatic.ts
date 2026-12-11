@@ -2,7 +2,7 @@ import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
 import type { Program } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 
@@ -150,7 +150,7 @@ function checkTsBlockCode(
 /**
  * Audits a single FunkScript source string for unjustified / non-ambient 'ts { ... }' blocks.
  */
-export function auditIdiomaticFunScript(
+export function auditIdiomaticFunkScript(
   source: string,
   filePath = "<source>",
 ): IdiomaticAuditResult {
@@ -164,7 +164,7 @@ export function auditIdiomaticFunScript(
     program = parser.parse();
   } catch (error) {
     // If syntax parsing fails, let the compiler/checker report syntax errors
-    if (!(error instanceof FunScriptError)) throw error;
+    if (!(error instanceof FunkScriptError)) throw error;
     return { file: filePath, success: true, diagnostics: [] };
   }
 

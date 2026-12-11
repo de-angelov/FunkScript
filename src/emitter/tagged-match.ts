@@ -69,12 +69,12 @@ export function emitTaggedMatch(
   if (params.length === 0) return `match<${name}>(${input})`;
   if (ctx.importedTaggedUnionNames.has(name)) {
     const anyArgs = params.map(() => "any").join(", ");
-    const inferredNames = params.map((_, index) => `$funscriptType${index}`);
+    const inferredNames = params.map((_, index) => `$funkscriptType${index}`);
     const inferredArgs = inferredNames
       .map((param) => `infer ${param}`)
       .join(", ");
-    const resultType = `$funscriptInput extends ${name}<${inferredArgs}> ? ${name}<${inferredNames.join(", ")}> : never`;
-    return `match((<$funscriptInput extends ${name}<${anyArgs}>>($value: $funscriptInput): ${resultType} => $value as unknown as ${resultType})(${input}))`;
+    const resultType = `$funkscriptInput extends ${name}<${inferredArgs}> ? ${name}<${inferredNames.join(", ")}> : never`;
+    return `match((<$funkscriptInput extends ${name}<${anyArgs}>>($value: $funkscriptInput): ${resultType} => $value as unknown as ${resultType})(${input}))`;
   }
   const typeParams = ctx.emitTypeParameters(params, true);
   const args = params.map((param) => param.name.name).join(", ");

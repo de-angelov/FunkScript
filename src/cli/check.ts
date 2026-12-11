@@ -8,13 +8,13 @@ import {
   attachRepairHints,
   diagnosticFields,
 } from "../compiler/diagnostics-json.js";
-import { FunScriptError, toErrorMessage } from "../errors.js";
+import { FunkScriptError, toErrorMessage } from "../errors.js";
 import {
   loadFormatConfigForFile,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { format } from "../formatter/index.js";
-import { auditIdiomaticFunScript } from "../tooling/idiomatic.js";
+import { auditIdiomaticFunkScript } from "../tooling/idiomatic.js";
 import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { checkNoTsPaths, findFunFiles } from "./io.js";
@@ -22,7 +22,7 @@ import { collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
 
-let projectPolicy: FunScriptProjectConfig = {};
+let projectPolicy: FunkScriptProjectConfig = {};
 const checkNoTsPathsProxy = (
   targets: string[],
   effectOnly = false,
@@ -32,7 +32,7 @@ const checkNoTsPathsProxy = (
 
 export const checkCommand = (
   args: string[],
-  initialProjectPolicy: FunScriptProjectConfig = {},
+  initialProjectPolicy: FunkScriptProjectConfig = {},
 ) =>
   Effect.gen(function* () {
     projectPolicy = initialProjectPolicy;
@@ -159,7 +159,7 @@ export const checkCommand = (
           }
         } catch (error) {
           /* Skip unfixable files */
-          if (!(error instanceof FunScriptError)) throw error;
+          if (!(error instanceof FunkScriptError)) throw error;
         }
       }
       if (fixedCount > 0 && !jsonOutput && !sarifOutput) {
@@ -182,7 +182,7 @@ export const checkCommand = (
           try: () => fs.readFile(target, "utf-8"),
           catch: () => "",
         });
-        const audit = auditIdiomaticFunScript(source, target);
+        const audit = auditIdiomaticFunkScript(source, target);
         if (!audit.success) {
           idiomaticPassed = false;
           for (const d of audit.diagnostics) {

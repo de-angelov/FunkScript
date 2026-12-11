@@ -11,13 +11,13 @@ runs the repository's formatting, lint, test, documentation and package checks.
 The Astro/Starlight docs site lives in `site/` and is validated by
 `npm run site:check` (install, build, and internal link/anchor checks). The
 `Deploy docs site` workflow builds the same checks and publishes `site/dist` to
-GitHub Pages at <https://funscript.denisangelov.xyz>.
+GitHub Pages at <https://funkscript.denisangelov.xyz>.
 
 Repository settings for the Pages deployment:
 
 - Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
-- Set the custom domain to `funscript.denisangelov.xyz`.
-- With the domain's DNS provider, add a `CNAME` record for `funscript` pointing
+- Set the custom domain to `funkscript.denisangelov.xyz`.
+- With the domain's DNS provider, add a `CNAME` record for `funkscript` pointing
   to `de-angelov.github.io`. GitHub provisions the HTTPS certificate after DNS
   verification.
 - Enable **Enforce HTTPS** once the certificate is approved.

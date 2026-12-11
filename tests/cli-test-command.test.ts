@@ -29,7 +29,7 @@ describe("CLI Test Command (funkscript test)", () => {
       "Run unit and integration tests across FunkScript",
     );
     expect(helpTest.stdout).toContain(
-      "--doctest instead checks documented FunScript expressions",
+      "--doctest instead checks documented FunkScript expressions",
     );
     expect(helpTest.stdout).toContain("without starting Vitest or Bun");
   });
@@ -37,13 +37,13 @@ describe("CLI Test Command (funkscript test)", () => {
   it("executes a native FunkScript test file via funkscript test", () => {
     const result = spawnSync(
       "node",
-      [CLI_PATH, "test", "tests/native-funscript.test.fun"],
+      [CLI_PATH, "test", "tests/native-funkscript.test.fun"],
       {
         encoding: "utf8",
       },
     );
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("tests/native-funscript.test.fun");
+    expect(result.stdout).toContain("tests/native-funkscript.test.fun");
     expect(result.stdout).toContain("3 passed");
     expect(result.stdout).toContain("1 passed");
   });

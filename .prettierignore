@@ -1,7 +1,7 @@
 node_modules
 dist
-.funscript
-.funscript-cache
+.funkscript
+.funkscript-cache
 site/.astro
 docs/reference
 README.md

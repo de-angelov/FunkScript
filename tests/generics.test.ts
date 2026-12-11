@@ -175,7 +175,7 @@ export numberBox = Box(Schema.NumberFromString)
 export read = (box: Box<Number>): Number => box.value
 `;
     const result = await compile(source);
-    expect(result.typescript).toContain("SchemaAST as $funscriptSchemaAST");
+    expect(result.typescript).toContain("SchemaAST as $funkscriptSchemaAST");
     expect(result.typescript).toContain(
       'export const Box = <A extends Schema.Constraint & { readonly "~type.optionality": "required";',
     );
@@ -185,7 +185,7 @@ export read = (box: Box<Number>): Number => box.value
     const checked = await typeCheck(source);
     expect(checked.success, checked.formattedOutput).toBe(true);
     const mod = await execute(source, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(
       Schema.decodeUnknownSync(mod.countryBox)({ value: { name: "Bulgaria" } }),
@@ -242,7 +242,7 @@ export countryEnvelope = Envelope(Country)
     const checked = await typeCheck(source);
     expect(checked.success, checked.formattedOutput).toBe(true);
     const mod = await execute(source, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(
       Schema.decodeUnknownSync(mod.countryEnvelope)({
@@ -299,7 +299,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
     const checked = await typeCheck(source);
     expect(checked.success, checked.formattedOutput).toBe(true);
     const mod = await execute(source, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     const decoded = Schema.decodeUnknownSync(mod.countryPage)({
       items: [{ name: "Bulgaria" }],
@@ -358,7 +358,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
       ]),
     );
     const pageModule = await execute(page, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     const result = await execute(app, {
       filename: path.resolve("app.fun"),
@@ -395,12 +395,12 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
       ]),
     );
     const page = await execute(files["page.fun"], {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     const result = await execute(files["result.fun"], {
       filename: path.resolve("result.fun"),
       compileOptions: { virtualSources },
-      scope: { Page: page.Page, $funscriptSchemaAST: SchemaAST },
+      scope: { Page: page.Page, $funkscriptSchemaAST: SchemaAST },
     });
     const app = await execute(files["country-app.fun"], {
       filename: path.resolve("country-app.fun"),
@@ -437,7 +437,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
     });
     const local = await execute(
       "export schema Page<A> = { value: A }\nexport schema Result<A> = { page: Page<A> }\nexport number = Result(Schema.NumberFromString)",
-      { scope: { $funscriptSchemaAST: SchemaAST } },
+      { scope: { $funkscriptSchemaAST: SchemaAST } },
     );
     expect(
       Schema.decodeUnknownSync(local.number)({ page: { value: "42" } }),
@@ -470,7 +470,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
     const page = await execute(files["named-page.fun"], {
       filename: path.resolve("named-page.fun"),
       compileOptions: { virtualSources },
-      scope: { Metadata: metadata.Metadata, $funscriptSchemaAST: SchemaAST },
+      scope: { Metadata: metadata.Metadata, $funkscriptSchemaAST: SchemaAST },
     });
     const app = await execute(files["named-app.fun"], {
       filename: path.resolve("named-app.fun"),

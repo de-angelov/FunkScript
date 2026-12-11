@@ -23,7 +23,7 @@ export main = effect {
     const checked = await typeCheck(source, "service-layer.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { main } = await execute(source, {
-      scope: { $funscriptServiceLayer: Layer },
+      scope: { $funkscriptServiceLayer: Layer },
     });
     await expect(Effect.runPromise(main)).resolves.toBe("Hello, Ada!");
   });
@@ -92,7 +92,7 @@ export main = effect {
     const checked = await typeCheck(source, "scoped-service-layer.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { main } = await execute(source, {
-      scope: { $funscriptServiceLayer: Layer, Ref },
+      scope: { $funkscriptServiceLayer: Layer, Ref },
     });
     await expect(Effect.runPromise(main)).resolves.toEqual({
       during: true,

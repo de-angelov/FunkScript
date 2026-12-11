@@ -5,7 +5,7 @@ import {
   findRemoveUnusedImportsCodeActions,
 } from "../src/lsp/imports.js";
 import { Parser } from "../src/parser/parser.js";
-import { FunScriptLspServer } from "../src/lsp/index.js";
+import { FunkScriptLspServer } from "../src/lsp/index.js";
 import * as path from "node:path";
 
 describe("LSP Auto-Import and Remove Unused Imports Code Actions", () => {
@@ -234,7 +234,7 @@ export main = (s: Scope, d: Duration.Duration) => C.log("hi")
 
   describe("LSP Server Integration", () => {
     it("provides auto-import and unused import actions via onCodeActionHandler", () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       server.onInitializeHandler({
         capabilities: {},
         rootUri: `file://${process.cwd()}`,
@@ -254,7 +254,7 @@ export main =
       server.onDidOpenHandler({
         textDocument: {
           uri: docUri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: source,
         },

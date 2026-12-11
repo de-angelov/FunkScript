@@ -7,7 +7,7 @@ import { compileString } from "../compiler.js";
 import { loadProjectConfig } from "../compiler/project-config.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { isFileNotFoundError } from "../errors.js";
-import { FUNSCRIPT_VERSION } from "../version.js";
+import { FUNKSCRIPT_VERSION } from "../version.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
 import {
   isServerBoundaryEnabled,
@@ -140,18 +140,18 @@ export interface BunPlugin {
  * Compiles FunkScript in-memory directly to TypeScript for Bun's JavaScriptCore runtime,
  * with full parity to the Vite plugin (TypeView .d.ts generation, server boundaries, and resolution).
  */
-export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
+export function funkscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const projectPolicy = loadProjectConfig(cwd);
   const filter = options.filter ?? /\.funx?$/;
   const resolveJsToFun = options.resolveJsToFun ?? true;
   const context = new TypeScriptCompilationContext(
-    path.resolve(cwd, "__funscript_bun__.fun"),
+    path.resolve(cwd, "__funkscript_bun__.fun"),
   );
   const typeView = createLazyTypeView(cwd, options.types);
 
   return {
-    name: "bun-plugin-funscript",
+    name: "bun-plugin-funkscript",
     async setup(build: BunPluginBuilder) {
       if (options.types) {
         await typeView.ensure();
@@ -163,8 +163,8 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
       if (isServerBoundaryEnabled(options.serverBoundary) || resolveJsToFun) {
         build.onResolve({ filter: /.*/ }, (args) => {
           assertServerBoundary(
-            "bun-plugin-funscript",
-            "funscriptBunPlugin",
+            "bun-plugin-funkscript",
+            "funkscriptBunPlugin",
             violatesServerBoundary,
             args.path,
             args.importer,
@@ -213,12 +213,12 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
         );
 
         const cacheEnabled =
-          !options.types && process.env.FUNSCRIPT_NO_CACHE !== "1";
+          !options.types && process.env.FUNKSCRIPT_NO_CACHE !== "1";
         let cachePath: string | undefined;
         let cachedTypescript: string | undefined;
         if (cacheEnabled) {
           const cacheKey = createHash("sha256")
-            .update(FUNSCRIPT_VERSION)
+            .update(FUNKSCRIPT_VERSION)
             .update("\0")
             .update(args.path)
             .update("\0")
@@ -228,7 +228,7 @@ export function funscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
             .digest("hex");
           cachePath = path.join(
             cwd,
-            ".funscript",
+            ".funkscript",
             "bun-cache",
             `${cacheKey}.json`,
           );
@@ -318,5 +318,5 @@ type BunGlobal = {
 };
 declare const Bun: BunGlobal | undefined;
 
-export const bunPlugin = funscriptBunPlugin;
-export default funscriptBunPlugin;
+export const bunPlugin = funkscriptBunPlugin;
+export default funkscriptBunPlugin;

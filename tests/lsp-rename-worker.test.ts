@@ -9,12 +9,12 @@ import {
   StreamMessageWriter,
 } from "vscode-languageserver/node";
 // Exercise the packaged JavaScript worker, as used by the actual language server.
-import { FunScriptLspServer } from "../dist/lsp/server.js";
+import { FunkScriptLspServer } from "../dist/lsp/server.js";
 
 describe("rename worker", () => {
   it("keeps the server responsive and discards results after an editor change", async () => {
-    const root = mkdtempSync(join(tmpdir(), "funscript-worker-"));
-    const server = new FunScriptLspServer();
+    const root = mkdtempSync(join(tmpdir(), "funkscript-worker-"));
+    const server = new FunkScriptLspServer();
     try {
       const uri = pathToFileURL(join(root, "lib.fun")).href;
       const app = pathToFileURL(join(root, "app.ts")).href;
@@ -31,7 +31,7 @@ describe("rename worker", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export value = 1\n",
         },
@@ -59,7 +59,7 @@ describe("rename worker", () => {
 
       await server.handleMessage({
         jsonrpc: "2.0",
-        method: "funscript/interopDocument",
+        method: "funkscript/interopDocument",
         params: {
           kind: "upsert",
           textDocument: {
@@ -75,7 +75,7 @@ describe("rename worker", () => {
       const staleInterop = server.handleMessage({ ...request, id: 5 });
       await server.handleMessage({
         jsonrpc: "2.0",
-        method: "funscript/interopDocument",
+        method: "funkscript/interopDocument",
         params: {
           kind: "upsert",
           textDocument: {
@@ -89,7 +89,7 @@ describe("rename worker", () => {
       expect(await staleInterop).toMatchObject({ result: null });
       await server.handleMessage({
         jsonrpc: "2.0",
-        method: "funscript/interopDocument",
+        method: "funkscript/interopDocument",
         params: { kind: "close", uri: app },
       });
 
@@ -110,8 +110,8 @@ describe("rename worker", () => {
   }, 30000);
 
   it("routes editor buffer notifications and rename through the LSP connection", async () => {
-    const root = mkdtempSync(join(tmpdir(), "funscript-worker-protocol-"));
-    const server = new FunScriptLspServer();
+    const root = mkdtempSync(join(tmpdir(), "funkscript-worker-protocol-"));
+    const server = new FunkScriptLspServer();
     const input = new PassThrough();
     const output = new PassThrough();
     const reader = new StreamMessageReader(output);
@@ -147,7 +147,7 @@ describe("rename worker", () => {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "export value = 1\n",
           },
@@ -155,7 +155,7 @@ describe("rename worker", () => {
       });
       await writer.write({
         jsonrpc: "2.0",
-        method: "funscript/interopDocument",
+        method: "funkscript/interopDocument",
         params: {
           kind: "upsert",
           textDocument: {
@@ -186,7 +186,7 @@ describe("rename worker", () => {
       ).toBeUndefined();
       await writer.write({
         jsonrpc: "2.0",
-        method: "funscript/interopDocument",
+        method: "funkscript/interopDocument",
         params: { kind: "close", uri: app },
       });
       await writer.write({

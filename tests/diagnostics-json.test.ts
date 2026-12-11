@@ -29,7 +29,7 @@ function applySuggestedEdit(source: string, edit: SuggestedEdit): string {
 }
 
 describe("JSON-native diagnostics and repair metadata", () => {
-  it("produces clean schemaVersion 1 JSON for valid multi-file FunScript code", async () => {
+  it("produces clean schemaVersion 1 JSON for valid multi-file FunkScript code", async () => {
     const files = {
       "src/math.fun": "export add = (a: Number, b: Number) => a + b",
       "src/main.fun": `
@@ -124,7 +124,7 @@ compute = (x: Number) =>
     expect(fnReport.diagnostics[0].repairHints[0].kind).toBe("explicit-return");
   });
 
-  it("reports one FunScript location without generated TypeScript paths", async () => {
+  it("reports one FunkScript location without generated TypeScript paths", async () => {
     const file = "single-frame-json.fun";
     const source = 'export bad: Number = "not a number"';
     const files = { [file]: source };

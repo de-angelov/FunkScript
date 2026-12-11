@@ -6,7 +6,7 @@ Allow bare pipeline stages to resolve to the appropriate Effect ecosystem module
 
 Examples:
 
-```funscript
+```funkscript
 Effect.succeed(1)
 |> map((value) => value + 1) // Effect.map
 

@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { compileString } from "../src/compiler.js";
 import { format } from "../src/formatter/index.js";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
-import { validateFunScript } from "../src/lsp/server.js";
+import { validateFunkScript } from "../src/lsp/server.js";
 
 function evaluateSchemaModule(tsCode: string): any {
   const cjs = ts.transpileModule(tsCode, {
@@ -560,7 +560,7 @@ export ts schema Nested = NestedUser
   describe("Rejection of Unsupported Types", () => {
     it("reports the nested path and actionable schema diagnostics in the editor and check command", async () => {
       const source = `import type { NestedUnsupported } from "${fixturePath}.js"\nexport ts schema Bad = NestedUnsupported`;
-      const editorDiagnostic = validateFunScript(source, dummyFile)[0];
+      const editorDiagnostic = validateFunkScript(source, dummyFile)[0];
       expect(editorDiagnostic).toMatchObject({
         code: "FS_IMPORTED_SCHEMA",
         range: { start: { line: 1 } },
@@ -842,7 +842,7 @@ export ts schema StringBox = Box<String>
       try {
         await fs.writeFile(
           contractFile,
-          `export type GenericBox<T> = { readonly value: T; readonly note?: string } & { readonly "__funscript_record_contract__"?: true };\n`,
+          `export type GenericBox<T> = { readonly value: T; readonly note?: string } & { readonly "__funkscript_record_contract__"?: true };\n`,
           "utf8",
         );
         const funSource = `

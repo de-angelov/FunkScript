@@ -1,5 +1,5 @@
 import type { CheckOptions } from "../compiler/check.js";
-import type { FunScriptProjectConfig } from "../compiler/project-config.js";
+import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import { cliPolicyFlags, type CliPolicyFlags } from "./policy.js";
 
 type PolicyFlags = Pick<
@@ -9,7 +9,7 @@ type PolicyFlags = Pick<
 
 /** Translate project policy and explicit caller flags into checker options. */
 export function checkOptionsFromPolicy(
-  policy: FunScriptProjectConfig,
+  policy: FunkScriptProjectConfig,
   flags: PolicyFlags,
 ): Omit<CheckOptions, "cwd" | "cache" | "compilerOptions" | "highlightCode"> {
   return {
@@ -43,7 +43,7 @@ export function checkOptionsFromPolicy(
 
 /** Resolve command flags from the argument list or pre-parsed flags supplied by the caller. */
 export function commandCheckOptions(
-  policy: FunScriptProjectConfig,
+  policy: FunkScriptProjectConfig,
   input: readonly string[] | CliPolicyFlags,
 ) {
   return checkOptionsFromPolicy(policy, cliPolicyFlags(input));

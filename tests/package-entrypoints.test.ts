@@ -5,7 +5,7 @@ const resolve = createRequire(import.meta.url).resolve;
 
 describe("package entry points", () => {
   it.each([
-    ["prettier-plugin-funscript", "prettier"],
+    ["prettier-plugin-funkscript", "prettier"],
     ["interop/zod", "zod"],
     ["interop/valibot", "valibot"],
     ["plugins/vite", "vite"],

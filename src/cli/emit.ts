@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { compileString } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
-import type { FunScriptProjectConfig } from "../compiler/project-config.js";
+import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { checkNoTsPaths, readFile, writeFile } from "./io.js";
 import {
@@ -15,7 +15,7 @@ import {
 
 export const emitCommand = (
   args: string[],
-  projectPolicy: FunScriptProjectConfig = {},
+  projectPolicy: FunkScriptProjectConfig = {},
 ) =>
   Effect.gen(function* () {
     const { values, positionals: fileArgs } = parseCommandArgs(

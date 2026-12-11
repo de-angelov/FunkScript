@@ -25,7 +25,7 @@ describe("generic data-schema defaults", () => {
     expect(checked.success, checked.formattedOutput).toBe(true);
 
     const mod = await execute(pageSource, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(
       Schema.decodeUnknownSync(mod.countryPage)({
@@ -101,7 +101,7 @@ export numberBox = Box(Schema.Number)
     expect(checked.success, checked.formattedOutput).toBe(true);
 
     const mod = await execute(source, {
-      scope: { $funscriptSchemaAST: SchemaAST },
+      scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(
       Schema.decodeUnknownSync(mod.numberBox)({

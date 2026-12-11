@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Program } from "../../ast/types.js";
-import { FunScriptError } from "../../errors.js";
+import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 import { resolveFunModule, sourceFileExists } from "./resolution.js";
@@ -107,7 +107,7 @@ export function collectFunSourceGraph(
         source,
       ).parse().body;
     } catch (error) {
-      if (!(error instanceof FunScriptError)) throw error;
+      if (!(error instanceof FunkScriptError)) throw error;
       // The checker reports syntax diagnostics for this source.
       continue;
     }
@@ -134,7 +134,7 @@ export function collectFunSourceGraph(
       if (!options.strict || !specifier.startsWith(".")) continue;
       const candidates = localFunCandidates(file, specifier, exists);
       if (candidates.length > 1) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Ambiguous local import '${specifier}': ${candidates
             .map((candidate) => path.basename(candidate))
             .join(", ")} all exist. Rename one of them.`,
@@ -143,7 +143,7 @@ export function collectFunSourceGraph(
         );
       }
       if (/\.funx?$/.test(specifier)) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Local import '${specifier}' could not be resolved to a FunkScript source.`,
           declaration.span,
           source,

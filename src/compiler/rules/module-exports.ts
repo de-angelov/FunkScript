@@ -7,29 +7,20 @@ export interface RuleModule {
   ast?: Program;
 }
 
-/** Collects the locally declared names a rule cares about in a module. */
-export type NameCollector = (ast: Program | undefined) => Iterable<string>;
+/** Collects the directly exported declarations a rule cares about. */
+type ExportCollector<Value> = (
+  ast: Program | undefined,
+) => Iterable<readonly [string, Value]>;
 
 export interface ModuleIndex {
-  resolve(importer: string, specifier: string): string | undefined;
-  programAt(modulePath: string): Program | undefined;
-  moduleSpecifier(item: { source: { parts: readonly unknown[] } }): string;
-  /** Names exported by a module, following named re-exports transitively. */
-  exportedNames(
-    modulePath: string,
-    collect: NameCollector,
-    cache: Map<string, Set<string>>,
-    visiting?: Set<string>,
-  ): Set<string>;
-  /** Local names imported by a module that match an exported name. */
-  importedNames(
+  importedEntries<Value>(
     ast: Program,
     currentPath: string,
-    collect: NameCollector,
-  ): Set<string>;
+    collect: ExportCollector<Value>,
+  ): Map<string, Value>;
 }
 
-export function moduleSpecifier(item: {
+function moduleSpecifier(item: {
   source: { parts: readonly unknown[] };
 }): string {
   return item.source.parts
@@ -66,62 +57,60 @@ export function createModuleIndex(modules: readonly RuleModule[]): ModuleIndex {
     return target ? path.resolve(target) : undefined;
   };
 
-  const exportedNames = (
+  function exportedEntries<Value>(
     modulePath: string,
-    collect: NameCollector,
-    cache: Map<string, Set<string>>,
+    collect: ExportCollector<Value>,
+    cache: Map<string, Map<string, Value>>,
     visiting: Set<string> = new Set(),
-  ): Set<string> => {
+  ): Map<string, Value> {
     const cached = cache.get(modulePath);
     if (cached) return cached;
-    if (visiting.has(modulePath)) return new Set();
+    if (visiting.has(modulePath)) return new Map();
     visiting.add(modulePath);
 
-    const names = new Set(collect(byModule.get(modulePath)));
+    const entries = new Map(collect(byModule.get(modulePath)));
     for (const item of byModule.get(modulePath)?.body ?? []) {
-      if (item.kind !== "ExportFromDeclaration") continue;
+      if (item.kind !== "ExportFromDeclaration" || item.isTypeOnly) continue;
       const target = resolve(modulePath, moduleSpecifier(item));
       if (!target) continue;
-      const targetNames = exportedNames(target, collect, cache, visiting);
+      const targetEntries = exportedEntries(target, collect, cache, visiting);
       for (const spec of item.specifiers) {
-        if (targetNames.has(spec.imported.name)) names.add(spec.local.name);
+        const value = targetEntries.get(spec.imported.name);
+        if (!spec.isTypeOnly && value !== undefined)
+          entries.set(spec.local.name, value);
       }
     }
 
     visiting.delete(modulePath);
-    cache.set(modulePath, names);
-    return names;
-  };
+    cache.set(modulePath, entries);
+    return entries;
+  }
 
-  const importedNames = (
+  function importedEntries<Value>(
     ast: Program,
     currentPath: string,
-    collect: NameCollector,
-  ): Set<string> => {
-    const names = new Set<string>();
-    const cache = new Map<string, Set<string>>();
+    collect: ExportCollector<Value>,
+  ): Map<string, Value> {
+    const entries = new Map<string, Value>();
+    const cache = new Map<string, Map<string, Value>>();
     for (const item of ast.body) {
-      if (item.kind !== "ImportDeclaration") continue;
+      if (item.kind !== "ImportDeclaration" || item.isTypeOnly) continue;
       const target = resolve(currentPath, moduleSpecifier(item));
       if (!target) continue;
-      const exported = exportedNames(
+      const exported = exportedEntries(
         target,
         collect,
         cache,
         new Set([currentPath]),
       );
       for (const spec of item.specifiers) {
-        if (exported.has(spec.imported.name)) names.add(spec.local.name);
+        const value = exported.get(spec.imported.name);
+        if (!spec.isTypeOnly && value !== undefined)
+          entries.set(spec.local.name, value);
       }
     }
-    return names;
-  };
+    return entries;
+  }
 
-  return {
-    resolve,
-    programAt: (modulePath) => byModule.get(path.resolve(modulePath)),
-    moduleSpecifier,
-    exportedNames,
-    importedNames,
-  };
+  return { importedEntries };
 }

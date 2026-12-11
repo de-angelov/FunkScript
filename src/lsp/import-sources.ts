@@ -4,7 +4,7 @@ import { collectFunSourceGraph } from "../compiler/modules/source-graph.js";
 import { funSourceToTypeScriptFile } from "../compiler/modules/source-files.js";
 import { Emitter } from "../emitter/emitter.js";
 import {
-  FunScriptError,
+  FunkScriptError,
   isExpectedUriError,
   isFileNotFoundError,
 } from "../errors.js";
@@ -58,7 +58,7 @@ export function collectImportSources(
       sources,
     });
   } catch (error) {
-    if (!(error instanceof FunScriptError) && !isFileNotFoundError(error)) {
+    if (!(error instanceof FunkScriptError) && !isFileNotFoundError(error)) {
       throw error;
     }
     graph = [{ file: absolute, source }];
@@ -86,7 +86,7 @@ export function collectImportSources(
         }).emit(),
       );
     } catch (error) {
-      if (!(error instanceof FunScriptError)) throw error;
+      if (!(error instanceof FunkScriptError)) throw error;
     }
   }
 

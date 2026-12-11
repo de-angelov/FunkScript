@@ -1,5 +1,6 @@
 import type {
   SchemaDeclaration,
+  TopLevelDeclaration,
   TypeNode,
   TypeParameter,
 } from "../ast/types.js";
@@ -7,7 +8,7 @@ import {
   RECORD_CONTRACT_BRAND,
   recordContractType,
 } from "../compiler/record-contracts.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { PRIMITIVE_TYPES, emitPropertyKey } from "./types.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import {
@@ -46,7 +47,7 @@ export function emitSchemaDeclaration(
     decl.body.kind !== "RecordSchema" &&
     decl.body.kind !== "StructuralUnionSchema"
   ) {
-    throw new FunScriptError(
+    throw new FunkScriptError(
       "Generic runtime schemas are not supported yet; use a TypeScript type alias",
       decl.span,
     );
@@ -191,7 +192,7 @@ export function emitSchemaDeclaration(
         runtimeSchema = `\n${exp}const ${name} = Schema.TaggedUnion({\n${schemaVariants}\n});\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
       } else if (hasTypeParams && ctx.genericDataSchemas.has(name)) {
         ctx.addEffectImport("Schema");
-        ctx.addEffectImport("SchemaAST as $funscriptSchemaAST");
+        ctx.addEffectImport("SchemaAST as $funkscriptSchemaAST");
         const parameters = decl.typeParams!.map((param) => param.name.name);
         const parameterSet = new Set(parameters);
         const {
@@ -294,7 +295,48 @@ export function emitSchemaDeclaration(
   }
 }
 
-export function collectTypeReferenceNames(
+export function findRecursiveTaggedUnions(
+  items: readonly TopLevelDeclaration[],
+): Set<string> {
+  const recursive = new Set<string>();
+  const taggedUnionDependencies = new Map<string, Set<string>>();
+  for (const item of items) {
+    const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+    if (
+      decl.kind !== "SchemaDeclaration" ||
+      decl.body.kind !== "TaggedUnionSchema"
+    )
+      continue;
+    const dependencies = new Set<string>();
+    for (const variant of decl.body.variants)
+      for (const field of variant.fields)
+        collectTypeReferenceNames(field.typeAnnotation, dependencies);
+    taggedUnionDependencies.set(decl.id.name, dependencies);
+  }
+  const taggedUnionVisitState = new Map<string, "visiting" | "done">();
+  const taggedUnionStack: string[] = [];
+  const visitTaggedUnion = (name: string): void => {
+    const state = taggedUnionVisitState.get(name);
+    if (state === "done") return;
+    if (state === "visiting") {
+      const start = taggedUnionStack.indexOf(name);
+      if (start !== -1)
+        for (const cycleName of taggedUnionStack.slice(start))
+          recursive.add(cycleName);
+      return;
+    }
+    taggedUnionVisitState.set(name, "visiting");
+    taggedUnionStack.push(name);
+    for (const dependency of taggedUnionDependencies.get(name) ?? [])
+      if (taggedUnionDependencies.has(dependency)) visitTaggedUnion(dependency);
+    taggedUnionStack.pop();
+    taggedUnionVisitState.set(name, "done");
+  };
+  for (const name of taggedUnionDependencies.keys()) visitTaggedUnion(name);
+  return recursive;
+}
+
+function collectTypeReferenceNames(
   type: TypeNode | undefined,
   names: Set<string>,
 ): void {

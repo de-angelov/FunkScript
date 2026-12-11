@@ -1,5 +1,5 @@
 import type { TypeNode } from "../ast/types.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { PRIMITIVE_TYPES, emitPropertyKey } from "./types.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import {
@@ -7,14 +7,19 @@ import {
   extractOptionInnerType,
 } from "./schema-utils.js";
 
+export interface SchemaTypeFieldOptions {
+  opaqueUnsupported?: boolean;
+  deferRuntimeReferences?: boolean;
+  onUnsupported?: (type: TypeNode) => never;
+}
+
 export function emitSchemaTypeField(
   ctx: SchemaEmitterContext,
   typeNode: TypeNode,
-  options: {
-    opaqueUnsupported?: boolean;
-    deferRuntimeReferences?: boolean;
-  } = {},
+  options: SchemaTypeFieldOptions = {},
 ): string {
+  const opaque = () =>
+    options.onUnsupported?.(typeNode) ?? emitUnknownSchemaCast(ctx, typeNode);
   const runtimeReference = (expression: string): string =>
     options.deferRuntimeReferences
       ? `Schema.suspend(() => ${expression})`
@@ -24,7 +29,7 @@ export function emitSchemaTypeField(
     typeNode.kind === "TypeQueryNode" ||
     typeNode.kind === "IndexedAccessTypeNode"
   ) {
-    return emitUnknownSchemaCast(ctx, typeNode);
+    return opaque();
   }
   if (typeNode.kind === "ParenthesizedTypeNode") {
     return emitSchemaTypeField(ctx, typeNode.typeNode, options);
@@ -36,8 +41,8 @@ export function emitSchemaTypeField(
     typeNode.kind === "FunctionTypeNode" ||
     typeNode.kind === "EffectTypeNode"
   ) {
-    if (options.opaqueUnsupported) return emitUnknownSchemaCast(ctx, typeNode);
-    throw new FunScriptError(
+    if (options.opaqueUnsupported || options.onUnsupported) return opaque();
+    throw new FunkScriptError(
       "Runtime schema fields cannot validate function or Effect types; use a separate type or an explicit schema",
       typeNode.span,
     );
@@ -71,10 +76,11 @@ export function emitSchemaTypeField(
   }
   if (typeNode.kind === "TypeReferenceNode") {
     const tName = typeNode.name.name;
+    if (options.onUnsupported && ctx.recursiveTaggedUnions.has(tName))
+      return opaque();
     if (ctx.activeSchemaParameters?.has(tName)) return tName;
     if (tName === "SchemaInput" && !ctx.declaredTypeNames.has(tName)) {
-      if (options.opaqueUnsupported)
-        return emitUnknownSchemaCast(ctx, typeNode);
+      if (options.opaqueUnsupported || options.onUnsupported) return opaque();
       throw new Error(
         "SchemaInput is a static input type, not a runtime schema; use the schema itself for validation",
       );
@@ -93,7 +99,7 @@ export function emitSchemaTypeField(
       return `Schema.NullishOr(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
     if (tName === "JSNullish") {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         "JSNullish requires exactly one type argument",
         typeNode.span,
       );
@@ -109,11 +115,11 @@ export function emitSchemaTypeField(
       ctx.options.importedGenericDataSchemas?.get(tName);
     if (genericArity !== undefined) {
       if (typeNode.typeArgs?.length !== genericArity)
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Generic data schema '${tName}' requires ${genericArity} schema argument(s).`,
           typeNode.span,
         );
-      const schemaExpression = `${tName}(${typeNode.typeArgs.map((arg) => emitGenericSchemaArgument(ctx, arg, ctx.options.importedGenericDataSchemas?.has(tName) === true)).join(", ")})`;
+      const schemaExpression = `${tName}(${typeNode.typeArgs.map((arg) => emitGenericSchemaArgument(ctx, arg, ctx.options.importedGenericDataSchemas?.has(tName) === true, options.onUnsupported)).join(", ")})`;
       return ctx.genericDataSchemas.has(tName)
         ? runtimeReference(schemaExpression)
         : schemaExpression;
@@ -123,7 +129,7 @@ export function emitSchemaTypeField(
       return ctx.options.importedSchemas.get(tName)!;
     if (ctx.userImportBindings.has(tName)) {
       if (typeNode.typeArgs?.length)
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Cannot derive a runtime schema for imported generic '${tName}' here. Instantiate its schema factory explicitly.`,
           typeNode.span,
         );
@@ -134,12 +140,13 @@ export function emitSchemaTypeField(
       return emitSchemaTypeField(ctx, contract, options);
     }
     if (typeNode.typeArgs?.length)
-      throw new FunScriptError(
+      throw new FunkScriptError(
         `Cannot derive a runtime schema for generic '${tName}' here. Provide a concrete runtime schema explicitly.`,
         typeNode.span,
       );
-    return emitUnknownSchemaCast(ctx, typeNode);
+    return opaque();
   }
+  if (options.onUnsupported) return options.onUnsupported(typeNode);
   return ctx.emitTypeNode(typeNode);
 }
 
@@ -147,13 +154,15 @@ function emitGenericSchemaArgument(
   ctx: SchemaEmitterContext,
   type: TypeNode,
   verifyImports = false,
+  onUnsupported?: SchemaTypeFieldOptions["onUnsupported"],
 ): string {
-  if (type.kind === "ParenthesizedTypeNode")
-    return emitGenericSchemaArgument(ctx, type.typeNode, verifyImports);
+  const emitArgument = (arg: TypeNode, verify = verifyImports): string =>
+    emitGenericSchemaArgument(ctx, arg, verify, onUnsupported);
+  if (type.kind === "ParenthesizedTypeNode") return emitArgument(type.typeNode);
   if (type.kind === "LiteralTypeNode")
     return `Schema.Literal(${JSON.stringify(type.value)})`;
   if (type.kind === "RecordTypeNode" || type.kind === "UnionTypeNode") {
-    return emitSchemaTypeField(ctx, type);
+    return emitSchemaTypeField(ctx, type, { onUnsupported });
   }
   if (type.kind === "TypeReferenceNode") {
     const name = type.name.name;
@@ -166,16 +175,16 @@ function emitGenericSchemaArgument(
     )
       return emitSchemaTypeField(ctx, type);
     if (name === "Option" && type.typeArgs?.length === 1)
-      return `Schema.Option(${emitGenericSchemaArgument(ctx, type.typeArgs[0], verifyImports)})`;
+      return `Schema.Option(${emitArgument(type.typeArgs[0])})`;
     if (name === "Array" && type.typeArgs?.length === 1)
-      return `Schema.Array(${emitGenericSchemaArgument(ctx, type.typeArgs[0], verifyImports)})`;
+      return `Schema.Array(${emitArgument(type.typeArgs[0])})`;
     if (name === "Record" && type.typeArgs?.length === 2)
-      return `Schema.Record(${emitGenericSchemaArgument(ctx, type.typeArgs[0], verifyImports)}, ${emitGenericSchemaArgument(ctx, type.typeArgs[1], verifyImports)})`;
+      return `Schema.Record(${emitArgument(type.typeArgs[0])}, ${emitArgument(type.typeArgs[1])})`;
     const arity =
       ctx.genericDataSchemas.get(name) ??
       ctx.options.importedGenericDataSchemas?.get(name);
     if (arity !== undefined && type.typeArgs?.length === arity)
-      return `${name}(${type.typeArgs.map((arg) => emitGenericSchemaArgument(ctx, arg, verifyImports || ctx.options.importedGenericDataSchemas?.has(name) === true)).join(", ")})`;
+      return `${name}(${type.typeArgs.map((arg) => emitArgument(arg, verifyImports || ctx.options.importedGenericDataSchemas?.has(name) === true)).join(", ")})`;
     if (
       !type.typeArgs?.length &&
       (ctx.runtimeSchemaNames.has(name) ||
@@ -183,9 +192,10 @@ function emitGenericSchemaArgument(
         (ctx.userImportBindings.has(name) &&
           (!verifyImports || ctx.options.importedDataSchemas?.has(name))))
     )
-      return emitSchemaTypeField(ctx, type);
+      return emitSchemaTypeField(ctx, type, { onUnsupported });
   }
-  throw new FunScriptError(
+  if (onUnsupported) return onUnsupported(type);
+  throw new FunkScriptError(
     "Generic data schema arguments must name a runtime data schema or supported primitive; compile-time contracts and unknown types cannot validate data.",
     type.span,
   );

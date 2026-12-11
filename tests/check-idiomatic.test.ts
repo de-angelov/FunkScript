@@ -4,10 +4,10 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { auditIdiomaticFunScript } from "../src/tooling/idiomatic.js";
+import { auditIdiomaticFunkScript } from "../src/tooling/idiomatic.js";
 import {
   checkIdiomatic,
-  findFunScriptFiles,
+  findFunkScriptFiles,
 } from "../scripts/check-idiomatic.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -86,7 +86,7 @@ describe("Audit Showcase Examples and Restrict Unjustified 'ts { }' Blocks (TASK
       );
 
       // Verify that any ts block in todo-dashboard is restricted strictly to runtime React polyfill
-      const audit = auditIdiomaticFunScript(
+      const audit = auditIdiomaticFunkScript(
         content,
         "examples/todo-dashboard.funx",
       );
@@ -104,7 +104,7 @@ ts {
   }
 }
       `.trim();
-      const res = auditIdiomaticFunScript(code, "test.fun");
+      const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(false);
       expect(res.diagnostics).toHaveLength(1);
       expect(res.diagnostics[0].kind).toBe("non-ambient-function-declaration");
@@ -121,7 +121,7 @@ ts {
   };
 }
       `.trim();
-      const res = auditIdiomaticFunScript(code, "test.fun");
+      const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(false);
       expect(res.diagnostics).toHaveLength(1);
       expect(res.diagnostics[0].kind).toBe("non-ambient-function-definition");
@@ -136,7 +136,7 @@ ts {
   import * as fs from "node:fs/promises";
 }
       `.trim();
-      const res = auditIdiomaticFunScript(code, "test.fun");
+      const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(false);
       expect(res.diagnostics).toHaveLength(1);
       expect(res.diagnostics[0].kind).toBe("import-inside-ts-block");
@@ -150,7 +150,7 @@ ts {
 export helper = ts { () => 42 }
 export legacyShim = ts { function(this: any, x: number) { return this.offset + x; } }
       `.trim();
-      const res = auditIdiomaticFunScript(code, "test.fun");
+      const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(true);
       expect(res.diagnostics).toHaveLength(0);
     });
@@ -168,7 +168,7 @@ ts {
   };
 }
       `.trim();
-      const res = auditIdiomaticFunScript(code, "test.fun");
+      const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(true);
       expect(res.diagnostics).toEqual([]);
     });

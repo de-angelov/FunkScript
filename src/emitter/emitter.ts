@@ -53,7 +53,7 @@ import {
   isRecordContract,
   recordContractType,
 } from "../compiler/record-contracts.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import {
   collectBindingNames,
   emitBindingDeclaration,
@@ -95,11 +95,12 @@ import {
 } from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers } from "./runtime-helpers.js";
 import {
-  collectTypeReferenceNames,
+  findRecursiveTaggedUnions,
   emitSchemaDeclaration,
   emitSchemaTypeField,
 } from "./schemas.js";
 import { genericSchemaParametersAreSupported } from "../compiler/schemas/generic-parameters.js";
+import type { SchemaTypeFieldOptions } from "./schema-type-field.js";
 import {
   emitArrowExpression,
   emitEffectBlockExpression,
@@ -319,6 +320,8 @@ export class Emitter {
     for (const [name, fields] of options.importedNullishSchemas ?? [])
       this.nullishSchemaFields.set(name, new Map(fields));
     for (const [name, variants] of options.importedTaggedUnionVariants ?? []) {
+      if ("recursiveSchema" in variants && variants.recursiveSchema)
+        this.recursiveTaggedUnions.add(name);
       const returnedVariant = (
         variants as ReadonlySet<string> & { returnedVariant?: string }
       ).returnedVariant;
@@ -547,41 +550,8 @@ export class Emitter {
       }
     }
 
-    const taggedUnionDependencies = new Map<string, Set<string>>();
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl.kind !== "SchemaDeclaration" ||
-        decl.body.kind !== "TaggedUnionSchema"
-      )
-        continue;
-      const dependencies = new Set<string>();
-      for (const variant of decl.body.variants)
-        for (const field of variant.fields)
-          collectTypeReferenceNames(field.typeAnnotation, dependencies);
-      taggedUnionDependencies.set(decl.id.name, dependencies);
-    }
-    const taggedUnionVisitState = new Map<string, "visiting" | "done">();
-    const taggedUnionStack: string[] = [];
-    const visitTaggedUnion = (name: string): void => {
-      const state = taggedUnionVisitState.get(name);
-      if (state === "done") return;
-      if (state === "visiting") {
-        const start = taggedUnionStack.indexOf(name);
-        if (start !== -1)
-          for (const cycleName of taggedUnionStack.slice(start))
-            this.recursiveTaggedUnions.add(cycleName);
-        return;
-      }
-      taggedUnionVisitState.set(name, "visiting");
-      taggedUnionStack.push(name);
-      for (const dependency of taggedUnionDependencies.get(name) ?? [])
-        if (taggedUnionDependencies.has(dependency))
-          visitTaggedUnion(dependency);
-      taggedUnionStack.pop();
-      taggedUnionVisitState.set(name, "done");
-    };
-    for (const name of taggedUnionDependencies.keys()) visitTaggedUnion(name);
+    for (const name of findRecursiveTaggedUnions(allItems))
+      this.recursiveTaggedUnions.add(name);
 
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
@@ -720,15 +690,15 @@ export class Emitter {
       header += `import { ${combined.join(", ")} } from "es-toolkit";\n`;
     }
     if (this.needsCheckedRecordDecoder) {
-      const helpers = ["decodeCheckedRecord as $funscriptDecodeCheckedRecord"];
+      const helpers = ["decodeCheckedRecord as $funkscriptDecodeCheckedRecord"];
       if (this.checkedCallbackKinds.has("sync"))
-        helpers.push("checkedSync as $funscriptCheckedSync");
+        helpers.push("checkedSync as $funkscriptCheckedSync");
       if (this.checkedCallbackKinds.has("void"))
-        helpers.push("checkedSyncVoid as $funscriptCheckedSyncVoid");
+        helpers.push("checkedSyncVoid as $funkscriptCheckedSyncVoid");
       if (this.checkedCallbackKinds.has("effect"))
         helpers.push(
-          "checkedEffect as $funscriptCheckedEffect",
-          "type CallbackBoundaryError as $funscriptCallbackBoundaryError",
+          "checkedEffect as $funkscriptCheckedEffect",
+          "type CallbackBoundaryError as $funkscriptCallbackBoundaryError",
         );
       header += `import { ${helpers.join(", ")} } from "funkscript/callback";\n`;
     }
@@ -739,7 +709,7 @@ export class Emitter {
       header += `import { create } from "mutative";\n`;
     }
     if (this.needsJsInterop) {
-      header += `import { jsInterop as __funscriptJs } from "funkscript/js";\n`;
+      header += `import { jsInterop as __funkscriptJs } from "funkscript/js";\n`;
     }
     header += emitRuntimeHelpers({
       referenceEquality: this.needsReferenceEquality,
@@ -770,8 +740,11 @@ export class Emitter {
     return emitSchemaDeclaration(this, decl, isExport);
   }
 
-  public emitSchemaTypeField(typeNode: TypeNode): string {
-    return emitSchemaTypeField(this, typeNode);
+  public emitSchemaTypeField(
+    typeNode: TypeNode,
+    options?: SchemaTypeFieldOptions,
+  ): string {
+    return emitSchemaTypeField(this, typeNode, options);
   }
 
   public emitErrorDeclaration(
@@ -1118,13 +1091,13 @@ export class Emitter {
         )
           return;
         if (currentParamNames.has(node.name)) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Defaulted record field cannot reference its own record parameter '${node.name}'`,
             node.span as Span | undefined,
           );
         }
         if (subsequentParamNames.has(node.name)) {
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `Parameter '${node.name}' cannot be referenced in a default value before its declaration`,
             node.span as Span | undefined,
           );
@@ -1210,7 +1183,7 @@ export class Emitter {
       case "Identifier":
       case "UpperIdentifier":
         if (this.recordContracts.has(expr.name))
-          throw new FunScriptError(
+          throw new FunkScriptError(
             `${expr.name} is a compile-time record contract, not a runtime schema. Validate data separately and use an explicit checked callback boundary for foreign functions.`,
             expr.span,
           );
@@ -1248,12 +1221,12 @@ export class Emitter {
       case "CallExpression":
         return this.emitCallExpression(expr);
       case "ServiceLayerExpression": {
-        this.addEffectImport("Layer as $funscriptServiceLayer");
+        this.addEffectImport("Layer as $funkscriptServiceLayer");
         const method =
           expr.implementation.kind === "RecordExpression"
             ? "succeed"
             : "effect";
-        return `$funscriptServiceLayer.${method}(${this.emitExpression(expr.service)}, ${this.emitExpression(expr.implementation)})`;
+        return `$funkscriptServiceLayer.${method}(${this.emitExpression(expr.service)}, ${this.emitExpression(expr.implementation)})`;
       }
       case "MemberExpression": {
         const prop = expr.property.name;
@@ -1333,11 +1306,11 @@ export class Emitter {
       expr.expression.kind === "FunctionExpression" &&
       expr.expression.params.length === 0
     ) {
-      return `__funscriptJs(${inner}, false)`;
+      return `__funkscriptJs(${inner}, false)`;
     }
     const wrapped =
       expr.expression.kind === "RecordExpression" ? `(${inner})` : inner;
-    return `__funscriptJs(() => ${wrapped}, false)`;
+    return `__funkscriptJs(() => ${wrapped}, false)`;
   }
 
   public emitMemberProperty(expr: MemberExpression): string {
@@ -1352,7 +1325,7 @@ export class Emitter {
             ? "forkChild"
             : undefined;
       if (replacement) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `Effect.${expr.property.name} was removed; use Effect.${replacement} instead.`,
           expr.span,
         );
@@ -1510,7 +1483,7 @@ export class Emitter {
       expr.callee.kind === "Identifier" &&
       (expr.callee.name === "parseInt" || expr.callee.name === "parseFloat")
     ) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         `'${expr.callee.name}()' is banned by the Effect style guide because it produces NaN on invalid input. Use 'Number.parse(s)' instead for total parsing returning Option<number>.`,
         expr.callee.span,
       );
@@ -1522,7 +1495,7 @@ export class Emitter {
       expr.callee.name === "URL" &&
       !this.emitCtx.inTryContext
     ) {
-      throw new FunScriptError(
+      throw new FunkScriptError(
         `'URL(...)' is unsafe because URL constructors throw on malformed input. Guard it with 'js URL(...)', 'Result.try(() => URL(...))', or 'Option.try(() => URL(...))'.`,
         expr.callee.span,
       );
@@ -1566,7 +1539,7 @@ export class Emitter {
         (objName === "Number" || objName === "globalThis") &&
         (prop === "parseInt" || prop === "parseFloat")
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `'${objName}.${prop}()' is banned by the Effect style guide because it produces NaN on invalid input. Use 'Number.parse(s)' instead for total parsing returning Option<number>.`,
           expr.callee.property.span,
         );
@@ -1577,7 +1550,7 @@ export class Emitter {
         prop === "parse" &&
         !this.emitCtx.inTryContext
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `'JSON.parse()' is unsafe because it throws on malformed input. Guard it with 'js JSON.parse(...)', 'Result.try(() => JSON.parse(...))', or use 'Schema.decodeUnknown'.`,
           expr.callee.property.span,
         );
@@ -1587,7 +1560,7 @@ export class Emitter {
         (objName === "Math" || objName === "globalThis") &&
         prop === "random"
       ) {
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `'Math.random()' is banned by the Effect style guide because it is unmanaged and non-deterministic. Use 'Random.next' or 'Random.nextIntBetween' instead.`,
           expr.callee.property.span,
         );
@@ -1600,7 +1573,7 @@ export class Emitter {
         BANNED_OBJECT_STATIC_METHODS.has(prop)
       ) {
         const replacement = BANNED_OBJECT_STATIC_METHODS.get(prop)!;
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `'Object.${prop}()' is banned by the Effect style guide. Use ${replacement} instead.`,
           expr.callee.property.span,
         );
@@ -1622,12 +1595,12 @@ export class Emitter {
           this.isTargetNativeCategory(expr.callee.object, info.category, prop)
         ) {
           if (["push", "pop", "shift", "unshift", "splice"].includes(prop)) {
-            throw new FunScriptError(
+            throw new FunkScriptError(
               `In-place mutation '.${prop}()' is quarantined in FunkScript. Use '${info.replacement}(...)' or pipeline '${info.pipeline}' instead, or isolate mutable edits inside 'mut (draft) => { ... }'.`,
               expr.callee.property.span,
             );
           } else {
-            throw new FunScriptError(
+            throw new FunkScriptError(
               `Native ${info.category} method '.${prop}()' is banned by the Effect style guide. Use '${info.replacement}(...)' or pipeline '${info.pipeline}' instead.`,
               expr.callee.property.span,
             );
@@ -1705,7 +1678,7 @@ export class Emitter {
           const restArgs = expr.args
             .slice(1)
             .map((a) => this.emitExpression(a));
-          const markedFirstArg = `__funscriptDirectCall(${expr.span.start.offset}, ${firstArg})`;
+          const markedFirstArg = `__funkscriptDirectCall(${expr.span.start.offset}, ${firstArg})`;
           return `${fnName}(${[markedFirstArg, ...restArgs].join(", ")})`;
         }
       }
@@ -1732,7 +1705,7 @@ export class Emitter {
       const emittedCallee = this.emitExpression(expr.callee);
       const calleeCode =
         this.options.markCallCallees && !isPipelineStageCall
-          ? `__funscriptCallCallee(${expr.callee.span.end.offset}, ${emittedCallee})`
+          ? `__funkscriptCallCallee(${expr.callee.span.end.offset}, ${emittedCallee})`
           : emittedCallee;
       return `${calleeCode}(${expr.args
         .map((a) => {
@@ -1746,7 +1719,7 @@ export class Emitter {
             return `Option.getOrUndefined(${emitted})`;
           }
           return this.options.markCallArguments
-            ? `__funscriptCallArgument(${a.span.start.offset}, ${emitted})`
+            ? `__funkscriptCallArgument(${a.span.start.offset}, ${emitted})`
             : emitted;
         })
         .join(", ")})`;
@@ -1791,7 +1764,7 @@ export class Emitter {
           const value = this.emitExpression(s);
           const emitted = deferredSource ? `() => (${value})` : value;
           return this.options.markPipelineSources
-            ? `__funscriptPipelineSource(${s.span.start.offset}, ${emitted})`
+            ? `__funkscriptPipelineSource(${s.span.start.offset}, ${emitted})`
             : emitted;
         });
       }
@@ -1955,7 +1928,7 @@ export class Emitter {
       ? emittedStages.map((stage, index) =>
           index === 0
             ? stage
-            : `(__funscriptPipelineValue) => (${stage})(__funscriptPipelineStageInput(${stages[index].span.start.offset}, __funscriptPipelineValue))`,
+            : `(__funkscriptPipelineValue) => (${stage})(__funkscriptPipelineStageInput(${stages[index].span.start.offset}, __funkscriptPipelineValue))`,
         )
       : emittedStages;
     return `pipe(\n  ${checkedStages.join(",\n  ")}\n)`;
@@ -2015,7 +1988,7 @@ export class Emitter {
     }
     const markBoolean = (operand: Expression, emitted: string) =>
       this.options.markBooleanOperands
-        ? `__funscriptBooleanOperand(${operand.span.start.offset}, ${JSON.stringify(expr.operator)}, ${emitted})`
+        ? `__funkscriptBooleanOperand(${operand.span.start.offset}, ${JSON.stringify(expr.operator)}, ${emitted})`
         : emitted;
     switch (expr.operator) {
       case "and":
@@ -2058,7 +2031,7 @@ export class Emitter {
           return `(${left} ${expr.operator} ${right})`;
         }
         const mark = (operand: string, offset: number) =>
-          `__funscriptNumericOperand(${offset}, ${JSON.stringify(expr.operator)}, ${operand})`;
+          `__funkscriptNumericOperand(${offset}, ${JSON.stringify(expr.operator)}, ${operand})`;
         return `(${mark(left, expr.left.span.start.offset)} ${expr.operator} ${mark(right, expr.right.span.start.offset)})`;
       }
       default:
@@ -2162,7 +2135,7 @@ export class Emitter {
               return `...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(keyName)}]: __value.value } : {})(${val})`;
             }
             if (this.options.markCallArguments)
-              val = `__funscriptCallArgument(${valueExpr.span.start.offset}, ${val})`;
+              val = `__funkscriptCallArgument(${valueExpr.span.start.offset}, ${val})`;
             if (valueExpr.kind === "BooleanLiteral") {
               val = `${val} as const`;
             } else if (
@@ -2235,7 +2208,7 @@ export class Emitter {
                       )
                     : undefined;
                 if (patternHasOptionalField(p.name, recFields)) {
-                  name = `$funscriptParam${index}`;
+                  name = `$funkscriptParam${index}`;
                 }
               }
               let typeAnn = "";
@@ -2275,7 +2248,7 @@ export class Emitter {
                 recordDefaults.push(
                   ...emitUnpackedRecordPattern({
                     pat: param.name,
-                    basePath: `$funscriptParam${paramIndex}`,
+                    basePath: `$funkscriptParam${paramIndex}`,
                     fieldsMap: recFields,
                     emitBindingTarget: (target) =>
                       this.emitBindingTarget(target),
@@ -2339,7 +2312,7 @@ export class Emitter {
             const mapped = new Map<string, RecordFieldInfo>();
             fields.forEach((field, fieldIndex) => {
               const binding = field.defaultValue
-                ? `$funscriptField${paramIndex}_${fieldIndex}`
+                ? `$funkscriptField${paramIndex}_${fieldIndex}`
                 : undefined;
               if (field.defaultValue) {
                 const currentParamNames = new Set(
@@ -2355,7 +2328,7 @@ export class Emitter {
                   currentParamNames,
                   subsequentParamNames,
                 );
-                const raw = `$funscriptFieldRaw${paramIndex}_${fieldIndex}`;
+                const raw = `$funkscriptFieldRaw${paramIndex}_${fieldIndex}`;
                 recordDefaults.push(
                   `  const ${raw} = ${paramName}.${field.name.name};`,
                 );

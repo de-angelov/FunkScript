@@ -25,8 +25,8 @@ export function editorProbeFiles(
   files = new Map<string, string>(),
 ): Map<string, string> {
   files.set(file, text);
-  files.set(resolve("__funscript_ts_reset__.d.ts"), TS_RESET_DECLARATION);
-  files.set(resolve("__funscript_type_fest__.d.ts"), TYPE_FEST_DECLARATION);
+  files.set(resolve("__funkscript_ts_reset__.d.ts"), TS_RESET_DECLARATION);
+  files.set(resolve("__funkscript_type_fest__.d.ts"), TYPE_FEST_DECLARATION);
   return files;
 }
 
@@ -39,7 +39,7 @@ export function inspectEditorTypeScript<T>(
 ): T | undefined {
   if (options.jsx)
     files.set(
-      resolve("__funscript_jsx_intrinsics__.d.ts"),
+      resolve("__funkscript_jsx_intrinsics__.d.ts"),
       JSX_INTRINSICS_DECLARATION,
     );
   const includeNodeTypes = [

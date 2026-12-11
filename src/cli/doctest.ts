@@ -44,7 +44,7 @@ export async function runDoctests(
     for (const snippet of snippets) {
       const codeLines = snippet.code.split("\n").length;
       const startLine = nextLine;
-      let bindingName = `__funscript_doctest_${count}`;
+      let bindingName = `__funkscript_doctest_${count}`;
       while (augmented.includes(bindingName)) bindingName += "_";
       augmented += `${bindingName}: Unknown = ${snippet.code}\n`;
       ranges.push({

@@ -3,12 +3,12 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 
 describe("workspace navigation", () => {
   it("includes closed files and prefers unsaved open documents for workspace symbols", () => {
     const dir = mkdtempSync(join(tmpdir(), "funk-workspace-"));
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     try {
       const file = join(dir, "model.fun");
       const uri = pathToFileURL(file).href;
@@ -26,7 +26,7 @@ describe("workspace navigation", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export openSymbol = 1\n",
         },
@@ -48,7 +48,7 @@ describe("workspace navigation", () => {
   it("keeps navigation working with symlinks while rejecting unsafe workspace rename", () => {
     const dir = mkdtempSync(join(tmpdir(), "funk-workspace-"));
     const external = mkdtempSync(join(tmpdir(), "funk-external-"));
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     try {
       const file = join(dir, "main.fun");
       const uri = pathToFileURL(file).href;
@@ -61,7 +61,7 @@ describe("workspace navigation", () => {
         capabilities: {},
       });
       server.onDidOpenHandler({
-        textDocument: { uri, languageId: "funscript", version: 1, text },
+        textDocument: { uri, languageId: "funkscript", version: 1, text },
       });
       const position = { line: 1, character: 9 };
       expect(
@@ -96,7 +96,7 @@ describe("workspace navigation", () => {
 
   it("resolves and renames imports through in-root file aliases without duplicate edits", () => {
     const dir = mkdtempSync(join(tmpdir(), "funk-workspace-"));
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     try {
       const model = join(dir, "model.fun");
       const alias = join(dir, "linked.fun");
@@ -117,7 +117,7 @@ describe("workspace navigation", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri: appUri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: source,
         },
@@ -125,7 +125,7 @@ describe("workspace navigation", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri: aliasUri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 2,
           text: "export value = 2\n",
         },
@@ -160,7 +160,7 @@ describe("workspace navigation", () => {
       server.onDidOpenHandler({
         textDocument: {
           uri: modelUri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 3,
           text: "export value = 3\n",
         },

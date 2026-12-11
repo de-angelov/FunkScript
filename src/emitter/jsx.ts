@@ -67,7 +67,7 @@ export function emitJsxAttribute(
       ctx.addEffectImport("Option");
       return `{...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(name)}]: __value.value } : {})(${value})}`;
     }
-    return `${name}={${ctx.options.markCallArguments ? `__funscriptCallArgument(${expression.span.start.offset}, ${value})` : value}}`;
+    return `${name}={${ctx.options.markCallArguments ? `__funkscriptCallArgument(${expression.span.start.offset}, ${value})` : value}}`;
   }
   return `${name}={${ctx.emitExpression(attr.value)}}`;
 }

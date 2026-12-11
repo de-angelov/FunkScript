@@ -119,7 +119,7 @@ export g = (x: Option<String>) =>
 `;
     const res = Effect.runSync(compileString(src));
     expect(res.typescript).toContain("(x: Option.Option<string>)");
-    expect(res.typescript).not.toContain("$funscriptOptional0");
+    expect(res.typescript).not.toContain("$funkscriptOptional0");
     expect(res.typescript).not.toContain("Option.fromUndefinedOr");
   });
 
@@ -608,7 +608,7 @@ export recordKeys = (r: Object): Array<String> =>
     const cleanString = evaluateTsFunction(res.typescript, "cleanString");
     const recordKeys = evaluateTsFunction(res.typescript, "recordKeys");
 
-    expect(cleanString("  funscript  ")).toBe("FUNSCRIPT");
+    expect(cleanString("  funkscript  ")).toBe("FUNKSCRIPT");
     expect(recordKeys({ a: 1, b: 2 })).toEqual(["a", "b"]);
   });
 
@@ -675,7 +675,7 @@ export safeJsJson = (raw: String) =>
 `;
     const resJs = Effect.runSync(compileString(guardedWithJs));
     expect(resJs.typescript).toContain(
-      '__funscriptJs(() => JSON.parse(raw), "unknown")',
+      '__funkscriptJs(() => JSON.parse(raw), "unknown")',
     );
   });
 
@@ -979,10 +979,10 @@ export createItemFormatted = (id: String, options: { slug: String = id |> toLowe
 `;
     const res = Effect.runSync(compileString(src));
     expect(res.typescript).toContain(
-      "const $funscriptFieldRaw1_0 = options.slug;",
+      "const $funkscriptFieldRaw1_0 = options.slug;",
     );
     expect(res.typescript).toContain(
-      "$funscriptFieldRaw1_0 === undefined ? id : $funscriptFieldRaw1_0",
+      "$funkscriptFieldRaw1_0 === undefined ? id : $funkscriptFieldRaw1_0",
     );
     expect(res.typescript).toContain("String.toLowerCase");
 
@@ -1119,7 +1119,7 @@ export js handleServer = ({ host, port }: ServerConfig) =>
     const res = Effect.runSync(compileString(src));
     expect(res.typescript).toContain("export const { host, port } = cfg;");
     expect(res.typescript).toContain(
-      "export const handleServer = async ($funscriptParam0: ServerConfig) =>",
+      "export const handleServer = async ($funkscriptParam0: ServerConfig) =>",
     );
 
     const host = evaluateTsFunction(res.typescript, "host");

@@ -10,7 +10,7 @@ import {
 import type { Program, Span } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
-import { FunScriptError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
@@ -57,7 +57,7 @@ export function resolveOptionalArguments(
     markCallArguments: true,
     allowAmbiguousPipeline: true,
   }).emit();
-  if (!marked.includes("__funscriptCallArgument("))
+  if (!marked.includes("__funkscriptCallArgument("))
     return {
       arguments: new Set(),
       nullArguments: new Set(),
@@ -84,7 +84,7 @@ export function resolveOptionalArguments(
           src,
         ).parse();
       } catch (error) {
-        if (!(error instanceof FunScriptError)) throw error;
+        if (!(error instanceof FunkScriptError)) throw error;
         continue;
       }
     }
@@ -129,7 +129,7 @@ export function resolveOptionalArguments(
       );
     } catch (error) {
       /* Unresolvable imports are handled by the regular compiler diagnostics. */
-      if (!(error instanceof FunScriptError)) throw error;
+      if (!(error instanceof FunkScriptError)) throw error;
     }
   }
   context.setAuxiliarySources(auxiliary);
@@ -142,8 +142,8 @@ export function resolveOptionalArguments(
       path.join(
         path.dirname(generatedFilename),
         generatedFilename.endsWith(".tsx")
-          ? "__funscript_optional_probe__.tsx"
-          : "__funscript_optional_probe__.ts",
+          ? "__funkscript_optional_probe__.tsx"
+          : "__funkscript_optional_probe__.ts",
       ),
     getAuxiliarySources: () => context.getAuxiliarySources(),
   };
@@ -151,7 +151,7 @@ export function resolveOptionalArguments(
     const checked = withTypeScript7Probe(
       probeSources,
       marked +
-        "\nfunction __funscriptCallArgument<T>(_offset: number, value: T): T { return value; }\n",
+        "\nfunction __funkscriptCallArgument<T>(_offset: number, value: T): T { return value; }\n",
       (sourceFile, checker) => {
         const result = new Set<number>();
         const nullArguments = new Set<number>();
@@ -204,7 +204,7 @@ export function resolveOptionalArguments(
             checker.isTypeAssignableTo(type, target) &&
             !isExplicitOptionSome(value)
           ) {
-            throw new FunScriptError(ambiguousMessage, spans.get(offset));
+            throw new FunkScriptError(ambiguousMessage, spans.get(offset));
           }
           if (!allowUndefinedPayload) {
             const payload = type.getAliasTypeArguments()[0];
@@ -213,7 +213,7 @@ export function resolveOptionalArguments(
                 ? t.getTypes().some(mayContainUndefined)
                 : Boolean(t.flags & TypeFlags.Undefined);
             if (!payload || mayContainUndefined(payload)) {
-              throw new FunScriptError(
+              throw new FunkScriptError(
                 "Cannot automatically forward an Option that may contain undefined: normalize it explicitly or use a presence-preserving boundary",
                 spans.get(offset),
               );
@@ -226,7 +226,7 @@ export function resolveOptionalArguments(
           if (
             ts.isCallExpression(node) &&
             ts.isIdentifier(node.expression) &&
-            node.expression.text === "__funscriptCallArgument" &&
+            node.expression.text === "__funkscriptCallArgument" &&
             ts.isNumericLiteral(node.arguments[0]) &&
             (ts.isPropertyAssignment(node.parent) ||
               ts.isJsxExpression(node.parent))
@@ -248,7 +248,7 @@ export function resolveOptionalArguments(
                 const objectTarget =
                   ts.isCallExpression(wrapper) &&
                   ts.isIdentifier(wrapper.expression) &&
-                  wrapper.expression.text === "__funscriptCallArgument"
+                  wrapper.expression.text === "__funkscriptCallArgument"
                     ? checker.getContextualType(wrapper)
                     : checker.getContextualType(object);
                 const property =
@@ -319,7 +319,7 @@ export function resolveOptionalArguments(
               if (
                 !ts.isCallExpression(argument) ||
                 !ts.isIdentifier(argument.expression) ||
-                argument.expression.text !== "__funscriptCallArgument" ||
+                argument.expression.text !== "__funkscriptCallArgument" ||
                 !ts.isNumericLiteral(argument.arguments[0])
               )
                 return;
@@ -327,10 +327,11 @@ export function resolveOptionalArguments(
                 checker.getResolvedSignature(node)?.getParameters() ?? [];
               const parameter = parameters[index];
               if (!parameter) return;
-              const isFunscriptOptional =
-                parameter.name.startsWith("$funscriptOptional");
+              const isFunkScriptOptional = parameter.name.startsWith(
+                "$funkscriptOptional",
+              );
               const declaredOptional =
-                isFunscriptOptional ||
+                isFunkScriptOptional ||
                 Boolean(parameter.flags & SymbolFlags.Optional) ||
                 Boolean(
                   (

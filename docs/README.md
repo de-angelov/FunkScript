@@ -3,7 +3,7 @@
 ## Current, verified documentation
 
 The published guides and generated references are hosted at
-<https://funscript.denisangelov.xyz>. The site deploys from this repository through the
+<https://funkscript.denisangelov.xyz>. The site deploys from this repository through the
 `Deploy docs site` GitHub Pages workflow; see [CI and release operations](ci-release.md#documentation-site).
 
 Start with the [feature coverage map](feature-coverage.md) to find what FunkScript provides and

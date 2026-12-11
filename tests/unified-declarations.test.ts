@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Effect } from "effect";
+import * as path from "node:path";
+import { Effect, Schema } from "effect";
 import { compileString } from "../src/compiler.js";
 import { format } from "../src/formatter/index.js";
 import { findHover } from "../src/lsp/hover.js";
@@ -8,6 +9,7 @@ import {
   typeCheckSource,
   typeCheckVirtualFiles,
 } from "../src/compiler/check.js";
+import { execute } from "./helpers/index.js";
 
 const compile = (source: string) =>
   Effect.runPromise(compileString(source, "unified.fun"));
@@ -74,6 +76,26 @@ describe("unified declaration shape", () => {
     await expect(
       compile(`service Greeter\n  greet: (name: String) => Effect<String>`),
     ).rejects.toThrow(/use a braced body/);
+  });
+
+  it("requires a comma or newline between declaration fields", async () => {
+    await expect(compile("error E = { a: String b: String }")).rejects.toThrow(
+      /Expected ',' or newline between error fields/,
+    );
+    await expect(
+      compile("service S = { a: () => String b: () => String }"),
+    ).rejects.toThrow(/Expected ',' or newline between service fields/);
+    await expect(compile("service S = {} value = 1")).rejects.toThrow(
+      /Expected newline after service declaration/,
+    );
+
+    await expect(
+      compile(`error E = { a: String, b: String, }
+service S = {
+  a: () => String
+  b: () => String,
+}`),
+    ).resolves.toHaveProperty("typescript");
   });
 
   it("formats the new forms with braces and is idempotent", () => {
@@ -185,6 +207,72 @@ describe("unified declaration shape", () => {
       typeCheckSource(source, "wrapped-generic-error.fun"),
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("rejects recursive tagged unions as generic error constraints", async () => {
+    const tree = "export schema Tree = | Branch(tree: Tree) | Leaf";
+    await expect(
+      compile(`${tree}\nexport error Failed<T extends Tree> = { value: T }`),
+    ).rejects.toThrow(/not a runtime schema-backed type/);
+    const sources = {
+      "src/tree.fun": tree,
+      "src/barrel.fun": 'export { Tree as Alias } from "./tree.fun"',
+      "src/main.fun": `import { Alias } from "./barrel.fun"
+export error Failed<T extends Alias> = { value: T }`,
+    };
+    const virtualSources = new Map(
+      Object.entries(sources).map(([file, source]) => [
+        path.resolve(file),
+        source,
+      ]),
+    );
+    await expect(
+      Effect.runPromise(
+        compileString(sources["src/main.fun"], "src/main.fun", {
+          virtualSources,
+        }),
+      ),
+    ).rejects.toThrow(/not a runtime schema-backed type/);
+    const checked = await Effect.runPromise(typeCheckVirtualFiles(sources));
+    expect(checked.diagnostics).toContainEqual(
+      expect.objectContaining({
+        diagnosticCode: "FS_UNCONSTRAINED_GENERIC_ERROR",
+      }),
+    );
+  });
+
+  it("validates indexed fields using their record constraints", async () => {
+    const source = `export error Payload<T extends { id: Number }> = { ids: Array<T["id"]> }`;
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "generic-error-indexed-field.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const mod = await execute(source);
+    const decode = Schema.decodeUnknownSync(mod.Payload$Class);
+    expect(decode({ _tag: "Payload", ids: [1] })).toMatchObject({ ids: [1] });
+    expect(() => decode({ _tag: "Payload", ids: ["invalid"] })).toThrow();
+    await expect(
+      compile(`schema Item = { id: Number }
+error Payload<T extends Item> = { id: T["id"] }`),
+    ).rejects.toThrow(/not a runtime schema-backed type/);
+  });
+
+  it("preserves native error members and the typed Effect failure channel", async () => {
+    const source = `export error Failed<T extends String> = { value: T }
+export message = Failed({ value: "bad" }).message
+export fail = (): Effect<Number, Failed<String>> =>
+  effect {
+    _ <- Failed({ value: "bad" })
+    => 0
+  }
+export recovered = fail() |> Effect.catchTag("Failed", (failure) => Effect.succeed(failure.value))
+`;
+    const checked = await Effect.runPromise(
+      typeCheckSource(source, "generic-error-yieldable.fun"),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const mod = await execute(source);
+    await expect(Effect.runPromise(mod.recovered)).resolves.toBe("bad");
   });
 
   it("preserves comments inside braced error bodies", () => {
@@ -299,6 +387,20 @@ export main =
     );
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0].message).toContain("AliasedRepo");
+  });
+
+  it("allows Effect tag helpers on generic services", async () => {
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles({
+        "src/repo.fun": `export service Repo<T> = { find: () => Effect<T> }
+export repo = Repo.of({ find: () => Effect.succeed(1) })`,
+        "src/barrel.fun": 'export { Repo as AliasedRepo } from "./repo.fun"',
+        "src/main.fun": `import { AliasedRepo as ImportedRepo } from "./barrel.fun"
+export imported = ImportedRepo.of({ find: () => Effect.succeed(2) })
+export tag = ImportedRepo.pipe((tag) => tag)`,
+      }),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
   });
 
   it("typechecks generic services used across modules", async () => {

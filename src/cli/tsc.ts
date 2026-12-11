@@ -8,7 +8,7 @@ import { API } from "typescript71/sync";
 import { compileString } from "../compiler.js";
 import { formatDiagnostics, typeCheckFiles } from "../compiler/check.js";
 import { mapGeneratedDiagnosticLocation } from "../compiler/diagnostics.js";
-import { FunScriptError, isFileNotFoundError } from "../errors.js";
+import { FunkScriptError, isFileNotFoundError } from "../errors.js";
 import {
   DEFAULT_TYPE_VIEW_DIR,
   TYPE_VIEW_MANIFEST,
@@ -139,7 +139,7 @@ export async function runTsc(
         } catch (error) {
           if (
             !isFileNotFoundError(error) &&
-            !(error instanceof FunScriptError)
+            !(error instanceof FunkScriptError)
           ) {
             throw error;
           }

@@ -4,23 +4,23 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { typeCheckSource } from "../src/compiler/check.js";
 import { toLspDiagnostic } from "../src/lsp/diagnostic-presentation.js";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 import { validateSyntax } from "../src/lsp/validation.js";
 
 function open(
-  server: FunScriptLspServer,
+  server: FunkScriptLspServer,
   uri: string,
   text: string,
   version: number,
 ) {
   server.onDidOpenHandler({
-    textDocument: { uri, text, version, languageId: "funscript" },
+    textDocument: { uri, text, version, languageId: "funkscript" },
   });
 }
 
 describe("diagnostic repair actions", () => {
   it("returns the versioned quick fix through the language-server worker", async () => {
-    const { FunScriptLspServer: BuiltServer } =
+    const { FunkScriptLspServer: BuiltServer } =
       await import("../dist/lsp/server.js");
     const server = new BuiltServer();
     const uri = pathToFileURL(resolve("repair-worker.fun")).href;
@@ -40,7 +40,7 @@ describe("diagnostic repair actions", () => {
           uri,
           text: source,
           version: 3,
-          languageId: "funscript",
+          languageId: "funkscript",
         },
       });
       const diagnostic = published
@@ -91,7 +91,7 @@ describe("diagnostic repair actions", () => {
     }
   }, 20000);
   it("offers a versioned quick fix from a syntax diagnostic and rejects stale or tampered edits", () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = pathToFileURL(resolve("repair-boolean.fun")).href;
     const source = "export allowed = true && false";
     try {
@@ -160,7 +160,7 @@ describe("diagnostic repair actions", () => {
   });
 
   it("keeps Effect-bind hints as guidance when the expression type is not verified", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const file = resolve("repair-effect.fun");
     const uri = pathToFileURL(file).href;
     const source = `import { Effect } from "effect"

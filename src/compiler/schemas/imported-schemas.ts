@@ -25,10 +25,10 @@ import {
   emitTypeParameters,
   type TypeEmitterContext,
 } from "../../emitter/types.js";
-import { FunScriptError } from "../../errors.js";
+import { FunkScriptError } from "../../errors.js";
 import { type TypeScriptCompilationContext } from "../typescript-context.js";
 
-export class ImportedSchemaError extends FunScriptError {
+export class ImportedSchemaError extends FunkScriptError {
   readonly _tag = "ImportedSchemaError";
   readonly code = "FS_IMPORTED_SCHEMA";
   readonly explanation =
@@ -272,7 +272,7 @@ function convertType(
       !checker.isTupleType(type)
     ) {
       recursion.referenced = true;
-      return "Schema.suspend((): Schema.Codec<__FunScript_RecursiveType> => __FunScript_RecursiveSchema)";
+      return "Schema.suspend((): Schema.Codec<__FunkScript_RecursiveType> => __FunkScript_RecursiveSchema)";
     }
     const target =
       path.length > 0 ? formatPath(path) : checker.typeToString(type);
@@ -715,7 +715,7 @@ export function resolveImportedSchemas(
   }
 
   tsSchemas.forEach((entry, idx) => {
-    lines.push(`type __FunScript_Probe_${idx} = ${entry.rhsName};`);
+    lines.push(`type __FunkScript_Probe_${idx} = ${entry.rhsName};`);
   });
 
   const probeCode = lines.join("\n");
@@ -729,7 +729,7 @@ export function resolveImportedSchemas(
         for (const d of diags) {
           const message = d.text;
           for (let i = 0; i < tsSchemas.length; i++) {
-            const probeName = `__FunScript_Probe_${i}`;
+            const probeName = `__FunkScript_Probe_${i}`;
             if (d.pos >= 0) {
               const diagSlice = probeCode.slice(d.pos, d.end);
               if (
@@ -756,7 +756,7 @@ export function resolveImportedSchemas(
       sourceFile.forEachChild((node) => {
         if (
           ts.isTypeAliasDeclaration(node) &&
-          node.name.text.startsWith("__FunScript_Probe_")
+          node.name.text.startsWith("__FunkScript_Probe_")
         ) {
           probeNodes.set(node.name.text, node);
         }
@@ -765,7 +765,7 @@ export function resolveImportedSchemas(
       const result = new Map<string, string>();
 
       tsSchemas.forEach((entry, idx) => {
-        const probeNode = probeNodes.get(`__FunScript_Probe_${idx}`);
+        const probeNode = probeNodes.get(`__FunkScript_Probe_${idx}`);
         if (!probeNode) {
           throw new ImportedSchemaError(
             `Internal error: probe node not found for '${entry.rhsName}'.`,
@@ -786,7 +786,7 @@ export function resolveImportedSchemas(
         result.set(
           entry.decl.id.name,
           recursion.referenced
-            ? `(() => {\n  type __FunScript_DeepReadonly<T> = T extends readonly unknown[] ? { readonly [K in keyof T]: __FunScript_DeepReadonly<T[K]> } : T extends object ? { readonly [K in keyof T]: __FunScript_DeepReadonly<T[K]> | ({} extends Pick<T, K> ? undefined : never) } : T;\n  type __FunScript_RecursiveType = __FunScript_DeepReadonly<${entry.rhsName}>;\n  const __FunScript_RecursiveSchema: Schema.Codec<__FunScript_RecursiveType> = ${schemaExpr};\n  return __FunScript_RecursiveSchema;\n})()`
+            ? `(() => {\n  type __FunkScript_DeepReadonly<T> = T extends readonly unknown[] ? { readonly [K in keyof T]: __FunkScript_DeepReadonly<T[K]> } : T extends object ? { readonly [K in keyof T]: __FunkScript_DeepReadonly<T[K]> | ({} extends Pick<T, K> ? undefined : never) } : T;\n  type __FunkScript_RecursiveType = __FunkScript_DeepReadonly<${entry.rhsName}>;\n  const __FunkScript_RecursiveSchema: Schema.Codec<__FunkScript_RecursiveType> = ${schemaExpr};\n  return __FunkScript_RecursiveSchema;\n})()`
             : schemaExpr,
         );
       });

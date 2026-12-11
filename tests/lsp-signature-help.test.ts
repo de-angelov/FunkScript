@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findSignatureHelp } from "../src/lsp/signature-help.js";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,7 +148,7 @@ describe("signature help", () => {
   });
 
   it("advertises and handles the language-server request", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const capabilities = server.onInitializeHandler({
       capabilities: {},
     }).capabilities;
@@ -160,7 +160,7 @@ describe("signature help", () => {
       "greet = (name: String) => name\nvalue = greet(<cursor>)",
     );
     server.onDidOpenHandler({
-      textDocument: { uri, languageId: "funscript", version: 1, text: source },
+      textDocument: { uri, languageId: "funkscript", version: 1, text: source },
     });
     expect(
       server.onSignatureHelpHandler({ textDocument: { uri }, position })

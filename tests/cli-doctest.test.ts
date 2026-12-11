@@ -31,16 +31,16 @@ afterEach(async () => {
   );
 });
 
-describe("FunScript doctests", () => {
-  it("extracts only documented funscript fences and tracks snippet lines", () => {
+describe("FunkScript doctests", () => {
+  it("extracts only documented funkscript fences and tracks snippet lines", () => {
     const snippets = extractDocTestSnippets(`/// Example:
-/// \`\`\`funscript
+/// \`\`\`funkscript
 /// 1 + 2
 /// \`\`\`
 /// \`\`\`ts
-/// notFunScript()
+/// notFunkScript()
 /// \`\`\`
-// \`\`\`funscript
+// \`\`\`funkscript
 // ignored()
 // \`\`\``);
 
@@ -60,7 +60,7 @@ describe("FunScript doctests", () => {
       file,
       `import { add } from "./math.fun"
 /// Adds two numbers.
-/// \`\`\`funscript
+/// \`\`\`funkscript
 /// add(1, 2)
 /// \`\`\`
 `,
@@ -78,7 +78,7 @@ describe("FunScript doctests", () => {
     await writeFile(
       file,
       `/// This example has an unresolved name.
-/// \`\`\`funscript
+/// \`\`\`funkscript
 /// missing(1)
 /// \`\`\`
 `,
@@ -98,25 +98,25 @@ describe("FunScript doctests", () => {
     );
   });
 
-  it("runs doctests standalone and selects only positional FunScript files", async () => {
+  it("runs doctests standalone and selects only positional FunkScript files", async () => {
     const directory = await createProject();
     await writeFile(
       path.join(directory, "selected.fun"),
-      `/// \`\`\`funscript
+      `/// \`\`\`funkscript
 /// 1 + 2
 /// \`\`\`
 `,
     );
     await writeFile(
       path.join(directory, "unselected.fun"),
-      `/// \`\`\`funscript
+      `/// \`\`\`funkscript
 /// missing(1)
 /// \`\`\`
 `,
     );
     await writeFile(
       path.join(directory, "runner-config.fun"),
-      `/// \`\`\`funscript
+      `/// \`\`\`funkscript
 /// missing(2)
 /// \`\`\`
 `,
@@ -144,7 +144,7 @@ describe("FunScript doctests", () => {
     const directory = await createProject();
     await writeFile(
       path.join(directory, "broken.fun"),
-      `/// \`\`\`funscript
+      `/// \`\`\`funkscript
 /// missing(1)
 /// \`\`\`
 `,

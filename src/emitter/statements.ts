@@ -229,9 +229,9 @@ export function emitParBlockExpression(
       hasDestructuring ||= !isIdentifier;
       let key = isIdentifier
         ? (s.id as Identifier).name
-        : `__funscriptPar${syntheticIndex++}`;
+        : `__funkscriptPar${syntheticIndex++}`;
       while (!isIdentifier && usedNames.includes(key)) {
-        key = `__funscriptPar${syntheticIndex++}`;
+        key = `__funkscriptPar${syntheticIndex++}`;
       }
       const effectVal = emitEffectCall(ctx, s.effect);
       entries.push(
@@ -280,7 +280,7 @@ export function emitParBlockExpression(
       ? `(${emittedReturn})`
       : emittedReturn;
   if (hasDestructuring) {
-    let resultName = "__funscriptParResult";
+    let resultName = "__funkscriptParResult";
     while (usedNames.includes(resultName)) resultName += "_";
     const declarations = bindings
       .map(

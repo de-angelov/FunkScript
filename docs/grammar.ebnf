@@ -85,7 +85,8 @@ error_field          = identifier, ":", type_annotation ;
 
 (* Service declarations *)
 service_declaration  = "service", upper_identifier, [ type_params ], [ string_literal ],
-                       "=", "{", [ INDENT ], [ service_member, { ( "," | NEWLINE ), service_member } ], [ DEDENT ], "}" ;
+                       "=", "{", [ INDENT ], [ service_members ], [ DEDENT ], "}", NEWLINE ;
+service_members      = service_member, { ( "," | NEWLINE ), service_member }, [ "," | NEWLINE ] ;
 service_member       = identifier, ":", function_type ;
 
 (* Binding declarations *)

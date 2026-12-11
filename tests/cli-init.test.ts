@@ -9,7 +9,7 @@ describe("cli/init", () => {
   let tmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funscript-init-test-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "funkscript-init-test-"));
   });
 
   afterEach(async () => {
@@ -69,7 +69,7 @@ describe("cli/init", () => {
         path.join(projectDir, "tsconfig.json"),
         "utf8",
       );
-      expect(tsconfig).toContain(".funscript/types");
+      expect(tsconfig).toContain(".funkscript/types");
 
       const readme = await fs.readFile(
         path.join(projectDir, "README.md"),
@@ -132,7 +132,7 @@ describe("cli/init", () => {
         path.join(projectDir, "vite.config.ts"),
         "utf8",
       );
-      expect(viteConfig).toContain("funscriptPlugin");
+      expect(viteConfig).toContain("funkscriptPlugin");
       expect(viteConfig).toContain("@vitejs/plugin-react");
 
       const appFunx = await fs.readFile(
@@ -156,7 +156,7 @@ describe("cli/init", () => {
         path.join(projectDir, "vite.config.ts"),
         "utf8",
       );
-      expect(viteConfig).toContain("funscriptPlugin");
+      expect(viteConfig).toContain("funkscriptPlugin");
       expect(viteConfig).toContain("vite-plugin-solid");
 
       const appFunx = await fs.readFile(

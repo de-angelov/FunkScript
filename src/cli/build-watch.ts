@@ -7,7 +7,7 @@ import { IncrementalBuildSession } from "../compiler/incremental-build.js";
 import { incrementalDependencyKeys } from "../compiler/incremental-dependencies.js";
 import {
   loadProjectConfig,
-  type FunScriptProjectConfig,
+  type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { collectCliFiles } from "./typecheck.js";
 import { checkOptionsFromPolicy } from "./check-policy.js";
@@ -30,7 +30,7 @@ export interface WatchBuildOptions {
   };
   audit?: (
     targets: string[],
-    policy: FunScriptProjectConfig,
+    policy: FunkScriptProjectConfig,
   ) => Promise<boolean>;
   onOutput?: (filename: string, content: string) => void;
   intervalMs?: number;

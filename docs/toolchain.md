@@ -2,7 +2,7 @@
 
 After cloning the repository, run `sh scripts/toolchain.sh status` on macOS/Linux or
 `./scripts/toolchain.ps1 status` in PowerShell on Windows. The helper supports Node.js
-20+ and npm 10+. For checkout development, it links this checkout's `funscript` executable globally for the current
+20+ and npm 10+. For checkout development, it links this checkout's `funkscript` executable globally for the current
 npm prefix (a published CLI package is also available on npm as `funkscript`). It does not install
 Node.js or npm. Install Node.js 20+ and npm 10+ from [nodejs.org](https://nodejs.org/) first.
 Some example-only development dependencies require Node.js 22.19+; use that version
@@ -41,7 +41,7 @@ Projects can opt in by installing a version of the `funkscript` package that inc
 
 In VS Code, use the TypeScript 7 extension in a trusted workspace and grant permission to run the mapper. The FunkScript extension registers both extensions so TypeScript can discover configured projects when a FunkScript file opens. Configured projects take their mapper settings from `tsconfig.json`. Standalone LSP clients enable external code with `initializationOptions.runExternalCode`. The `--runExternalCode` flag is for the compiler CLI. [TypeScript 7.1 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-rc/) · [Content mapper protocol](https://github.com/microsoft/typescript-go/pull/4712)
 
-Import `./greet.fun` and `./badge.funx` directly for live TypeScript checks. To keep an existing `./greet.js` import, add a forwarding file at `.funscript/types/greet.ts` with `export * from "../../greet.fun";` and set `rootDirs` to `[".", ".funscript/types"]` for that layout. Forward a default export separately when needed. Use a `.tsx` forwarding file for a `.funx` source. Existing generated implementation mirrors can serve saved types, so use a separate overlay directory if a build plugin continues to generate those mirrors.
+Import `./greet.fun` and `./badge.funx` directly for live TypeScript checks. To keep an existing `./greet.js` import, add a forwarding file at `.funkscript/types/greet.ts` with `export * from "../../greet.fun";` and set `rootDirs` to `[".", ".funkscript/types"]` for that layout. Forward a default export separately when needed. Use a `.tsx` forwarding file for a `.funx` source. Existing generated implementation mirrors can serve saved types, so use a separate overlay directory if a build plugin continues to generate those mirrors.
 
 The mapper maps unchanged text for diagnostics and navigation. Diagnostics in rewritten code can be reported at the top of the original file. The FunkScript language server continues to handle source edits such as rename and formatting. The generated type view remains the default because TypeScript versions without content mappers and configured projects without an approved mapper still need it.
 

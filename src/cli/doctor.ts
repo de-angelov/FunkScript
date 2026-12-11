@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { API } from "typescript71/sync";
-import { FUNSCRIPT_VERSION } from "../version.js";
+import { FUNKSCRIPT_VERSION } from "../version.js";
 import { loadProjectConfig } from "../compiler/project-config.js";
 import {
   DEFAULT_TYPE_VIEW_DIR,
@@ -209,7 +209,7 @@ export async function inspectCompilerVersions(
       const settings: unknown = parsed.config;
       const configured =
         typeof settings === "object" && settings !== null
-          ? (settings as Record<string, unknown>)["funscript.serverPath"]
+          ? (settings as Record<string, unknown>)["funkscript.serverPath"]
           : undefined;
       if (typeof configured === "string" && configured.trim()) {
         const missingPath =
@@ -303,7 +303,7 @@ export const doctorCommand = (args: string[]) =>
       ...(yield* Effect.promise(() =>
         inspectCompilerVersions(
           process.cwd(),
-          FUNSCRIPT_VERSION,
+          FUNKSCRIPT_VERSION,
           process.argv[1],
         ),
       )),
@@ -320,9 +320,9 @@ export const doctorCommand = (args: string[]) =>
       add(
         "FunkScript config",
         "pass",
-        existsSync(path.resolve("funscript.config.fun"))
-          ? "funscript.config.fun is valid"
-          : "No funscript.config.fun; defaults are active",
+        existsSync(path.resolve("funkscript.config.fun"))
+          ? "funkscript.config.fun is valid"
+          : "No funkscript.config.fun; defaults are active",
       );
     } catch (error: unknown) {
       add("FunkScript config", "fail", toErrorMessage(error));

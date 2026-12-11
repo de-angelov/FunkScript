@@ -41,7 +41,7 @@ import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
 } from "./catalog.js";
-import { FunScriptError } from "../../errors.js";
+import { FunkScriptError } from "../../errors.js";
 import { isAstNode, walkAst } from "../../ast/walk.js";
 import type { TypeScriptCompilationContext } from "../typescript-context.js";
 import { createTypeScript7Probe } from "../typescript7-probe.js";
@@ -247,9 +247,9 @@ export function inferPipelineCompanions(
   emptyResult.constructorCalls = new Set();
 
   if (
-    !initialMarked.includes("__funscriptPipelineSource(") &&
-    !initialMarked.includes("__funscriptDirectCall(") &&
-    !initialMarked.includes("__funscriptCallCallee(")
+    !initialMarked.includes("__funkscriptPipelineSource(") &&
+    !initialMarked.includes("__funkscriptDirectCall(") &&
+    !initialMarked.includes("__funkscriptCallCallee(")
   ) {
     return emptyResult;
   }
@@ -298,7 +298,7 @@ export function inferPipelineCompanions(
         return namespaces.join("\n");
       },
     );
-    return `declare const decode: any;\nconst __funscriptPipelineSource = <T,>(_id: number, value: T): T => value;\nconst __funscriptPipelineStageInput = <T,>(_id: number, value: T): T => value;\nconst __funscriptDirectCall = <T,>(_id: number, value: T): T => value;\nconst __funscriptCallCallee = <T,>(_id: number, value: T): T => value;\n${checkerMarked}`;
+    return `declare const decode: any;\nconst __funkscriptPipelineSource = <T,>(_id: number, value: T): T => value;\nconst __funkscriptPipelineStageInput = <T,>(_id: number, value: T): T => value;\nconst __funkscriptDirectCall = <T,>(_id: number, value: T): T => value;\nconst __funkscriptCallCallee = <T,>(_id: number, value: T): T => value;\n${checkerMarked}`;
   };
 
   let companions = new Map<number, PipelineCompanionModule>();
@@ -681,25 +681,25 @@ export function inferPipelineCompanions(
       const visitNodes = (node: ts.Node): void => {
         if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
           if (
-            node.expression.text === "__funscriptPipelineSource" &&
+            node.expression.text === "__funkscriptPipelineSource" &&
             node.arguments.length === 2 &&
             ts.isNumericLiteral(node.arguments[0])
           ) {
             pipelineSourceNodes.set(Number(node.arguments[0].text), node);
           } else if (
-            node.expression.text === "__funscriptPipelineStageInput" &&
+            node.expression.text === "__funkscriptPipelineStageInput" &&
             node.arguments.length === 2 &&
             ts.isNumericLiteral(node.arguments[0])
           ) {
             pipelineStageInputNodes.set(Number(node.arguments[0].text), node);
           } else if (
-            node.expression.text === "__funscriptDirectCall" &&
+            node.expression.text === "__funkscriptDirectCall" &&
             node.arguments.length === 2 &&
             ts.isNumericLiteral(node.arguments[0])
           ) {
             directCallNodes.set(Number(node.arguments[0].text), node);
           } else if (
-            node.expression.text === "__funscriptCallCallee" &&
+            node.expression.text === "__funkscriptCallCallee" &&
             node.arguments.length === 2 &&
             ts.isNumericLiteral(node.arguments[0])
           ) {
@@ -1565,7 +1565,7 @@ export function inferPipelineCompanions(
           continue;
         }
         const typeStr = checker.typeToString(argType);
-        throw new FunScriptError(
+        throw new FunkScriptError(
           `comparison '${name}' is only available for supported ordered types (Number, DateTime); this operand has type ${typeStr}. Use Order.isLessThan(...) or an explicit domain Order. See docs/syntax.md#42-equality-and-comparisons.`,
           call.span,
         );

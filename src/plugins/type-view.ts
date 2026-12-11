@@ -15,7 +15,7 @@ import { isFunSourceFile } from "../compiler/modules/source-files.js";
 export interface TypeViewOptions {
   /** Project-relative source directories or files. Defaults to ["app"]. */
   include?: string[];
-  /** Project-relative generated directory. Defaults to ".funscript/types". */
+  /** Project-relative generated directory. Defaults to ".funkscript/types". */
   outDir?: string;
 }
 
@@ -84,7 +84,7 @@ export class TypeView {
     );
     this.manifest = path.join(this.outDir, TYPE_VIEW_MANIFEST);
     this.context = new TypeScriptCompilationContext(
-      path.join(this.root, "__funscript_type_view__.fun"),
+      path.join(this.root, "__funkscript_type_view__.fun"),
     );
     for (const input of this.inputs) {
       if (!this.inside(this.root, input))

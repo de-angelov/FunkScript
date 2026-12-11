@@ -28,7 +28,7 @@ ${contracts
 
 ${contract.description}
 
-\`\`\`funscript
+\`\`\`funkscript
 ${contract.source.trimEnd()}
 \`\`\`
 `,

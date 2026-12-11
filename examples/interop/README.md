@@ -4,7 +4,7 @@
 return type retains discriminated union members. It copies enumerable own string and
 symbol keys; it does not make open object types exact.
 
-```funscript
+```funkscript
 import { omit } from "funkscript/record"
 export buttonProps = omit(props, ["internal"])
 ```
@@ -19,7 +19,7 @@ Effect's `Schema` (`effect/Schema`) and external `zod` schemas.
 - `toZod(schema)`: Converts a FunkScript/Effect schema into a standard Zod schema implementing
   `z.ZodType` (supporting `.safeParse()`, `.parse()`, `.safeParseAsync()`, and `~standard`).
 
-```funscript
+```funkscript
 import { z } from "zod"
 import { fromZod, toZod } from "funkscript/zod"
 

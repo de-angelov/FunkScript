@@ -5,7 +5,7 @@ import path from "node:path";
 import ts from "typescript";
 import { build, createServer } from "vite";
 import { TypeView } from "../src/plugins/type-view.js";
-import { funscriptPlugin } from "../src/plugins/vite.js";
+import { funkscriptPlugin } from "../src/plugins/vite.js";
 
 const roots: string[] = [];
 async function project() {
@@ -46,7 +46,7 @@ describe("Vite type view", () => {
       module: ts.ModuleKind.ESNext,
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       allowArbitraryExtensions: true,
-      rootDirs: [root, path.join(root, ".funscript/types")],
+      rootDirs: [root, path.join(root, ".funkscript/types")],
     };
     const program = ts.createProgram(
       [path.join(root, "app/test.ts"), path.join(root, "app/jsx.d.ts")],
@@ -58,7 +58,7 @@ describe("Vite type view", () => {
     expect(diagnostics.map((d) => d.code)).not.toContain(1192);
     expect(
       await readFile(
-        path.join(root, ".funscript/types/app/route.d.funx.ts"),
+        path.join(root, ".funkscript/types/app/route.d.funx.ts"),
         "utf8",
       ),
     ).toContain("export { default }");
@@ -94,7 +94,7 @@ describe("Vite type view", () => {
       module: ts.ModuleKind.ESNext,
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       allowArbitraryExtensions: true,
-      rootDirs: [root, path.join(root, ".funscript/types")],
+      rootDirs: [root, path.join(root, ".funkscript/types")],
     };
     const program = ts.createProgram([path.join(root, "app/test.ts")], opts);
     expect(
@@ -115,11 +115,11 @@ describe("Vite type view", () => {
     await writeFile(file, "export value = 2");
     await view.update(file);
     expect(
-      await readFile(path.join(root, ".funscript/types/app/data.ts"), "utf8"),
+      await readFile(path.join(root, ".funkscript/types/app/data.ts"), "utf8"),
     ).toContain("value = 2");
     await view.remove(file);
     await expect(
-      readFile(path.join(root, ".funscript/types/app/data.ts"), "utf8"),
+      readFile(path.join(root, ".funkscript/types/app/data.ts"), "utf8"),
     ).rejects.toThrow();
   });
 
@@ -132,7 +132,7 @@ describe("Vite type view", () => {
     await writeFile(file, "export =");
     await expect(view.refresh(file)).rejects.toThrow();
     await expect(
-      readFile(path.join(root, ".funscript/types/app/broken.d.fun.ts"), "utf8"),
+      readFile(path.join(root, ".funkscript/types/app/broken.d.fun.ts"), "utf8"),
     ).rejects.toThrow();
   });
 
@@ -145,7 +145,7 @@ describe("Vite type view", () => {
     await new TypeView(root).generate();
     await expect(
       readFile(
-        path.join(root, ".funscript/types/app/deleted.d.fun.ts"),
+        path.join(root, ".funkscript/types/app/deleted.d.fun.ts"),
         "utf8",
       ),
     ).rejects.toThrow();
@@ -169,7 +169,7 @@ describe("Vite type view", () => {
     await new TypeView(root).generate();
     expect(
       await readFile(
-        path.join(root, ".funscript/types/app/legacy.d.funx.ts"),
+        path.join(root, ".funkscript/types/app/legacy.d.funx.ts"),
         "utf8",
       ),
     ).toContain("export { default }");
@@ -178,13 +178,13 @@ describe("Vite type view", () => {
   it("refreshes the generated view when Vite observes source edits and deletion", async () => {
     const root = await project();
     const file = path.join(root, "app/live.fun");
-    const generated = path.join(root, ".funscript/types/app/live.ts");
+    const generated = path.join(root, ".funkscript/types/app/live.ts");
     await writeFile(file, "export value = 1");
     const server = await createServer({
       configFile: false,
       root,
       logLevel: "silent",
-      plugins: [funscriptPlugin({ types: {} })],
+      plugins: [funkscriptPlugin({ types: {} })],
       server: { watch: { ignored: ["**/*"] } },
     });
     const eventually = async (predicate: () => Promise<boolean>) => {
@@ -226,7 +226,7 @@ describe("Vite type view", () => {
       configFile: false,
       root,
       logLevel: "silent",
-      plugins: [funscriptPlugin({ types: {} })],
+      plugins: [funkscriptPlugin({ types: {} })],
       build: {
         lib: {
           entry: path.join(root, "app/main.fun"),
@@ -242,7 +242,7 @@ describe("Vite type view", () => {
     expect(code && code.type === "chunk" && code.code).not.toContain("999");
     expect(
       await readFile(
-        path.join(root, ".funscript/types/app/main.d.fun.ts"),
+        path.join(root, ".funkscript/types/app/main.d.fun.ts"),
         "utf8",
       ),
     ).toContain('export * from "./main.js"');

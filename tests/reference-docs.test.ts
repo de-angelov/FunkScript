@@ -42,7 +42,7 @@ describe("generated reference documentation", () => {
   });
 
   it("detects stale generated output and reports actionable remediation advice", async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), "funscript-docs-drift-"));
+    const tempDir = await mkdtemp(join(tmpdir(), "funkscript-docs-drift-"));
     try {
       await mkdir(join(tempDir, "docs", "reference"), { recursive: true });
       await cp(
@@ -140,7 +140,7 @@ describe("generated reference documentation", () => {
   });
 
   it("rejects missing generated section markers", async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), "funscript-docs-markers-"));
+    const tempDir = await mkdtemp(join(tmpdir(), "funkscript-docs-markers-"));
     try {
       await mkdir(join(tempDir, "docs"), { recursive: true });
       await cp(

@@ -13,7 +13,7 @@ const execFileAsync = promisify(execFile);
 const binPath = path.resolve(__dirname, "../dist/cli/index.js");
 
 describe("Doc generator tooling", () => {
-  const sampleFunScript = `
+  const sampleFunkScript = `
 /// A user profile model.
 export schema User = {
   id: String
@@ -27,7 +27,7 @@ export service UserService = {
   save: (user: User) => Effect<Void>
 }
 /// Format user display name.
-/// \`\`\`funscript
+/// \`\`\`funkscript
 /// formatUser({ id: "1", name: "Ada", email: "ada@lovelace.org" })
 /// \`\`\`
 export formatUser = (u: User) =>
@@ -38,7 +38,7 @@ export error UserNotFound = { id: String }
 `;
 
   it("extracts schemas, services, functions, and errors from source", () => {
-    const mod = extractModuleDoc(sampleFunScript, "/src/users.fun", "/");
+    const mod = extractModuleDoc(sampleFunkScript, "/src/users.fun", "/");
     expect(mod.moduleName).toBe("src/users");
 
     expect(mod.schemas.length).toBe(1);
@@ -62,7 +62,7 @@ export error UserNotFound = { id: String }
   });
 
   it("renders markdown documentation", () => {
-    const mod = extractModuleDoc(sampleFunScript, "/src/users.fun", "/");
+    const mod = extractModuleDoc(sampleFunkScript, "/src/users.fun", "/");
     const markdown = renderMarkdownDoc({
       title: "Test Project",
       modules: [mod],
@@ -79,7 +79,7 @@ export error UserNotFound = { id: String }
   });
 
   it("renders responsive HTML documentation with search and sidebar", () => {
-    const mod = extractModuleDoc(sampleFunScript, "/src/users.fun", "/");
+    const mod = extractModuleDoc(sampleFunkScript, "/src/users.fun", "/");
     const html = renderHtmlDoc({
       title: "Test Project",
       version: "1.0.0",

@@ -4,14 +4,14 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
 import { createServer } from "vite";
-import { funscriptPlugin } from "../src/plugins/vite.js";
+import { funkscriptPlugin } from "../src/plugins/vite.js";
 import defaultPlugin from "../src/plugins/vite.js";
 import { TypeView } from "../src/plugins/type-view.js";
 
-describe("Vite & Vitest Plugin (vite-plugin-funscript)", () => {
+describe("Vite & Vitest Plugin (vite-plugin-funkscript)", () => {
   it("reuses unchanged generated TypeView files", async () => {
     const root = await fs.mkdtemp(
-      path.join(os.tmpdir(), "funscript-type-view-"),
+      path.join(os.tmpdir(), "funkscript-type-view-"),
     );
     try {
       await fs.mkdir(path.join(root, "app"));
@@ -22,7 +22,7 @@ describe("Vite & Vitest Plugin (vite-plugin-funscript)", () => {
       await new TypeView(root).generate();
       const generated = path.join(
         root,
-        ".funscript",
+        ".funkscript",
         "types",
         "app",
         "main.ts",
@@ -39,28 +39,28 @@ describe("Vite & Vitest Plugin (vite-plugin-funscript)", () => {
     }
   });
 
-  it("exports funscriptPlugin as named and default export", () => {
-    expect(typeof funscriptPlugin).toBe("function");
+  it("exports funkscriptPlugin as named and default export", () => {
+    expect(typeof funkscriptPlugin).toBe("function");
     expect(typeof defaultPlugin).toBe("function");
-    expect(funscriptPlugin).toBe(defaultPlugin);
+    expect(funkscriptPlugin).toBe(defaultPlugin);
   });
 
   it("exports ./vite entry point matching package.json exports", async () => {
     const pkgExport = await import("funkscript/vite");
-    expect(typeof pkgExport.funscriptPlugin).toBe("function");
+    expect(typeof pkgExport.funkscriptPlugin).toBe("function");
     expect(typeof pkgExport.default).toBe("function");
   });
 
   it("creates a plugin with correct name and enforce: 'pre'", () => {
-    const plugin = funscriptPlugin();
-    expect(plugin.name).toBe("vite-plugin-funscript");
+    const plugin = funkscriptPlugin();
+    expect(plugin.name).toBe("vite-plugin-funkscript");
     expect(plugin.enforce).toBe("pre");
     expect(typeof plugin.transform).toBe("function");
   });
 
   describe("File Transformation (transform hook)", () => {
     it("rejects raw TypeScript when noTs is enabled", async () => {
-      const transform = funscriptPlugin({ noTs: true }).transform as Function;
+      const transform = funkscriptPlugin({ noTs: true }).transform as Function;
       await expect(
         transform.call({}, "ts { const x = 1; }", "/src/app.fun"),
       ).rejects.toThrow("TypeScript escapes are disabled by --no-ts");
@@ -70,7 +70,7 @@ describe("Vite & Vitest Plugin (vite-plugin-funscript)", () => {
     });
 
     it("transforms .fun files into valid TypeScript with attached source maps", async () => {
-      const plugin = funscriptPlugin();
+      const plugin = funkscriptPlugin();
       const code = `
 export add = (a: Int, b: Int) => a + b
 export greeting = "hello world"
@@ -109,7 +109,7 @@ export greeting = "hello world"
     });
 
     it("transforms .funx files into valid TSX with standard JSX intact and attached source maps", async () => {
-      const plugin = funscriptPlugin();
+      const plugin = funkscriptPlugin();
       const code = `
 export Button = (props: Props) => <button className="btn">{props.label}</button>
 `.trim();
@@ -137,7 +137,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
     });
 
     it("ignores non-FunkScript files (.ts, .js, .css, etc.)", async () => {
-      const plugin = funscriptPlugin();
+      const plugin = funkscriptPlugin();
       const transformFn = plugin.transform as Function;
 
       const tsResult = await transformFn.call(
@@ -163,7 +163,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
     });
 
     it("handles query strings and hashes in file IDs", async () => {
-      const plugin = funscriptPlugin();
+      const plugin = funkscriptPlugin();
       const code = `export value = 123`;
       const transformFn = plugin.transform as Function;
 
@@ -178,7 +178,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
     });
 
     it("respects sourcemap: false option", async () => {
-      const plugin = funscriptPlugin({ sourcemap: false });
+      const plugin = funkscriptPlugin({ sourcemap: false });
       const code = `export value = 100`;
       const transformFn = plugin.transform as Function;
 
@@ -189,7 +189,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
     });
 
     it("respects custom exclude filter option", async () => {
-      const plugin = funscriptPlugin({
+      const plugin = funkscriptPlugin({
         exclude: [/\/ignored\//, /\.skip\.fun$/],
       });
       const code = `export val = 1`;
@@ -210,7 +210,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
     });
 
     it("respects custom include filter option", async () => {
-      const plugin = funscriptPlugin({
+      const plugin = funkscriptPlugin({
         include: [/\/custom\/.*\.fun$/],
       });
       const code = `export val = 1`;
@@ -228,7 +228,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
     });
 
     it("throws/rejects on FunkScript syntax errors during transform", async () => {
-      const plugin = funscriptPlugin();
+      const plugin = funkscriptPlugin();
       const badCode = `let x = 10`; // Invalid FunkScript syntax
       const transformFn = plugin.transform as Function;
 
@@ -240,7 +240,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
 
   describe("HMR & Hot Update (handleHotUpdate hook)", () => {
     it("returns context modules for .fun and .funx files", () => {
-      const plugin = funscriptPlugin();
+      const plugin = funkscriptPlugin();
       const handleHotUpdate = plugin.handleHotUpdate as Function;
       expect(typeof handleHotUpdate).toBe("function");
 
@@ -267,7 +267,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
 
   describe("Vite Dev Server Integration", () => {
     it("transforms .fun files within Vite dev server transformRequest", async () => {
-      const plugin = funscriptPlugin();
+      const plugin = funkscriptPlugin();
 
       const virtualModules: Record<string, string> = {
         "/src/math.fun": "export double = (n: Int) => n * 2",
@@ -308,7 +308,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
     });
 
     it("prevents server-only modules from being imported into client components when serverBoundary is enabled", async () => {
-      const plugin = funscriptPlugin({
+      const plugin = funkscriptPlugin({
         serverBoundary: {
           allowedImporters: [/\/routes\//],
         },
@@ -324,7 +324,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
           { ssr: false },
         ),
       ).rejects.toThrow(
-        "[vite-plugin-funscript] Server module './database.server.js' cannot be imported into client module '/src/components/UserCard.funx'.",
+        "[vite-plugin-funkscript] Server module './database.server.js' cannot be imported into client module '/src/components/UserCard.funx'.",
       );
 
       // Route modules explicitly permitted in allowedImporters resolve
@@ -339,7 +339,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
 
     it("supports configurable serverBoundary options", async () => {
       // 1. By default serverBoundary is not enabled, so standard resolution applies
-      const defaultPlugin = funscriptPlugin();
+      const defaultPlugin = funkscriptPlugin();
       const defaultResolve = defaultPlugin.resolveId as Function;
       const defaultRes = await defaultResolve.call(
         { resolve: async () => null },
@@ -350,7 +350,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
       expect(defaultRes).toBeNull();
 
       // 2. Strict client app (serverBoundary: true, no allowed bridge routes)
-      const strictPlugin = funscriptPlugin({ serverBoundary: true });
+      const strictPlugin = funkscriptPlugin({ serverBoundary: true });
       const strictResolve = strictPlugin.resolveId as Function;
       await expect(
         strictResolve.call({}, "./db.server.js", "/src/routes/home.funx", {
@@ -361,7 +361,7 @@ export Button = (props: Props) => <button className="btn">{props.label}</button>
       );
 
       // 3. Custom server patterns and custom allowed importers
-      const customPlugin = funscriptPlugin({
+      const customPlugin = funkscriptPlugin({
         serverBoundary: {
           serverPatterns: [/\.backend\./],
           allowedImporters: [/\/server-bridges\//],

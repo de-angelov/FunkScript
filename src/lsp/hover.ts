@@ -288,7 +288,7 @@ function findHoverInTokens(
 
   // Prefer the parsed declaration for local identifiers. This keeps hover
   // available when unrelated code fails type-checking and gives declarations
-  // one consistent FunScript signature instead of a raw TS type.
+  // one consistent FunkScript signature instead of a raw TS type.
   if (
     isOnToken &&
     !isMemberAccess &&

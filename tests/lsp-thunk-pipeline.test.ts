@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { findThunkPipelineCodeActions } from "../src/lsp/thunk-pipeline.js";
-import { FunScriptLspServer } from "../src/lsp/index.js";
+import { FunkScriptLspServer } from "../src/lsp/index.js";
 import { execute, typeCheck } from "./helpers/index.js";
 
 const uri = `file://${process.cwd()}/thunk-action.fun`;
@@ -64,11 +64,11 @@ export result = Effect.sync(() => next() + 1) |> Effect.map((value) => value * 2
   });
 
   it("offers the action through the language server without an existing pipeline", () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     server.onDidOpenHandler({
       textDocument: {
         uri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: "export x = Effect.sync(() => 42)",
       },

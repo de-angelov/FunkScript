@@ -11,7 +11,7 @@ export { TextDocument } from "vscode-languageserver-textdocument";
 export function createTextDocument(
   text: string,
   uri = "inmemory://document",
-  languageId = "funscript",
+  languageId = "funkscript",
   version = 0,
 ): TextDocument {
   return TextDocument.create(uri, languageId, version, text);

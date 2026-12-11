@@ -22,12 +22,12 @@
   ],
   "main": "./dist/extension.bundle.js",
   "activationEvents": [
-    "onLanguage:funscript",
-    "onLanguage:funscriptx",
-    "onCommand:funscript.checkFile",
-    "onCommand:funscript.formatFile",
-    "onCommand:funscript.restartServer",
-    "onCommand:funscript.openGeneratedTs"
+    "onLanguage:funkscript",
+    "onLanguage:funkscriptx",
+    "onCommand:funkscript.checkFile",
+    "onCommand:funkscript.formatFile",
+    "onCommand:funkscript.restartServer",
+    "onCommand:funkscript.openGeneratedTs"
   ],
   "contributes": {
     "themes": [
@@ -39,10 +39,10 @@
     ],
     "languages": [
       {
-        "id": "funscript",
+        "id": "funkscript",
         "aliases": [
           "FunkScript",
-          "funscript"
+          "funkscript"
         ],
         "extensions": [
           ".fun"
@@ -50,10 +50,10 @@
         "configuration": "./language-configuration.json"
       },
       {
-        "id": "funscriptx",
+        "id": "funkscriptx",
         "aliases": [
           "FunkScript JSX",
-          "funscriptx"
+          "funkscriptx"
         ],
         "extensions": [
           ".funx"
@@ -63,34 +63,34 @@
     ],
     "grammars": [
       {
-        "language": "funscript",
+        "language": "funkscript",
         "scopeName": "source.fun",
-        "path": "./syntaxes/funscript.tmLanguage.json"
+        "path": "./syntaxes/funkscript.tmLanguage.json"
       },
       {
-        "language": "funscriptx",
+        "language": "funkscriptx",
         "scopeName": "source.funx",
-        "path": "./syntaxes/funscriptx.tmLanguage.json"
+        "path": "./syntaxes/funkscriptx.tmLanguage.json"
       }
     ],
     "commands": [
       {
-        "command": "funscript.checkFile",
+        "command": "funkscript.checkFile",
         "title": "Check Current File",
         "category": "FunkScript"
       },
       {
-        "command": "funscript.formatFile",
+        "command": "funkscript.formatFile",
         "title": "Format Current File",
         "category": "FunkScript"
       },
       {
-        "command": "funscript.restartServer",
+        "command": "funkscript.restartServer",
         "title": "Restart Language Server",
         "category": "FunkScript"
       },
       {
-        "command": "funscript.openGeneratedTs",
+        "command": "funkscript.openGeneratedTs",
         "title": "Open Generated TypeScript",
         "category": "FunkScript"
       }
@@ -98,41 +98,41 @@
     "menus": {
       "commandPalette": [
         {
-          "command": "funscript.checkFile",
-          "when": "editorLangId == funscript || editorLangId == funscriptx"
+          "command": "funkscript.checkFile",
+          "when": "editorLangId == funkscript || editorLangId == funkscriptx"
         },
         {
-          "command": "funscript.formatFile",
-          "when": "editorLangId == funscript || editorLangId == funscriptx"
+          "command": "funkscript.formatFile",
+          "when": "editorLangId == funkscript || editorLangId == funkscriptx"
         },
         {
-          "command": "funscript.openGeneratedTs",
-          "when": "editorLangId == funscript || editorLangId == funscriptx"
+          "command": "funkscript.openGeneratedTs",
+          "when": "editorLangId == funkscript || editorLangId == funkscriptx"
         },
         {
-          "command": "funscript.restartServer"
+          "command": "funkscript.restartServer"
         }
       ],
       "editor/title": [
         {
-          "command": "funscript.openGeneratedTs",
-          "when": "editorLangId == funscript || editorLangId == funscriptx",
+          "command": "funkscript.openGeneratedTs",
+          "when": "editorLangId == funkscript || editorLangId == funkscriptx",
           "group": "navigation"
         }
       ]
     },
     "snippets": [
       {
-        "language": "funscript",
-        "path": "./snippets/funscript.json"
+        "language": "funkscript",
+        "path": "./snippets/funkscript.json"
       },
       {
-        "language": "funscriptx",
-        "path": "./snippets/funscript.json"
+        "language": "funkscriptx",
+        "path": "./snippets/funkscript.json"
       }
     ],
     "configurationDefaults": {
-      "[funscript]": {
+      "[funkscript]": {
         "editor.inlayHints.enabled": "off",
         "editor.formatOnSave": true,
         "editor.defaultFormatter": "de-angelov.funkscript-vscode",
@@ -140,7 +140,7 @@
           "source.fixAll": "explicit"
         }
       },
-      "[funscriptx]": {
+      "[funkscriptx]": {
         "editor.inlayHints.enabled": "off",
         "editor.formatOnSave": true,
         "editor.defaultFormatter": "de-angelov.funkscript-vscode",
@@ -153,12 +153,12 @@
       "type": "object",
       "title": "FunkScript",
       "properties": {
-        "funscript.serverPath": {
+        "funkscript.serverPath": {
           "type": "string",
           "default": "funkscript",
           "description": "Override the FunkScript executable for the language server and commands. By default, use the workspace installation, then PATH."
         },
-        "funscript.trace.server": {
+        "funkscript.trace.server": {
           "type": "string",
           "enum": [
             "off",

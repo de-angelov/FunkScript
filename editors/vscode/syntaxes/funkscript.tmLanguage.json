@@ -59,46 +59,46 @@
     "jsx-element": {
       "patterns": [
         {
-          "name": "meta.jsx.fragment.funscript",
+          "name": "meta.jsx.fragment.funkscript",
           "begin": "<>",
           "end": "</>",
           "beginCaptures": {
-            "0": { "name": "punctuation.definition.tag.begin.funscript" }
+            "0": { "name": "punctuation.definition.tag.begin.funkscript" }
           },
           "endCaptures": {
-            "0": { "name": "punctuation.definition.tag.end.funscript" }
+            "0": { "name": "punctuation.definition.tag.end.funkscript" }
           },
           "patterns": [
             { "include": "#jsx-element" },
             { "include": "#jsx" },
             { "include": "#jsx-body-expression" },
-            { "name": "meta.jsx.text.funscript", "match": "[^<{]+" }
+            { "name": "meta.jsx.text.funkscript", "match": "[^<{]+" }
           ]
         },
         {
-          "name": "meta.jsx.element.funscript",
+          "name": "meta.jsx.element.funkscript",
           "begin": "(<)([A-Z][a-zA-Z0-9_$.-]*)(?=\\s|/?>)",
           "end": "(</)(\\2)(\\s*>)|(/>)",
           "beginCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.begin.funscript"
+              "name": "punctuation.definition.tag.begin.funkscript"
             },
             "2": {
-              "name": "support.class.component.funscript"
+              "name": "support.class.component.funkscript"
             }
           },
           "endCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.begin.funscript"
+              "name": "punctuation.definition.tag.begin.funkscript"
             },
             "2": {
-              "name": "support.class.component.funscript"
+              "name": "support.class.component.funkscript"
             },
             "3": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             },
             "4": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             }
           },
           "patterns": [
@@ -115,35 +115,35 @@
               "include": "#jsx-body-expression"
             },
             {
-              "name": "meta.jsx.text.funscript",
+              "name": "meta.jsx.text.funkscript",
               "match": "[^<{]+"
             }
           ]
         },
         {
-          "name": "meta.jsx.element.funscript",
+          "name": "meta.jsx.element.funkscript",
           "begin": "(<)([a-z][a-zA-Z0-9_$.-]*)(?=\\s|/?>)",
           "end": "(</)(\\2)(\\s*>)|(/>)",
           "beginCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.begin.funscript"
+              "name": "punctuation.definition.tag.begin.funkscript"
             },
             "2": {
-              "name": "entity.name.tag.funscript"
+              "name": "entity.name.tag.funkscript"
             }
           },
           "endCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.begin.funscript"
+              "name": "punctuation.definition.tag.begin.funkscript"
             },
             "2": {
-              "name": "entity.name.tag.funscript"
+              "name": "entity.name.tag.funkscript"
             },
             "3": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             },
             "4": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             }
           },
           "patterns": [
@@ -160,7 +160,7 @@
               "include": "#jsx-body-expression"
             },
             {
-              "name": "meta.jsx.text.funscript",
+              "name": "meta.jsx.text.funkscript",
               "match": "[^<{]+"
             }
           ]
@@ -170,12 +170,12 @@
     "jsx-multiline-header": {
       "patterns": [
         {
-          "name": "meta.jsx.tag.funscript",
+          "name": "meta.jsx.tag.funkscript",
           "begin": "\\G(?<=\\w)(?=\\s|/?>)",
           "end": "(?=/>)|(>)",
           "endCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             }
           },
           "patterns": [
@@ -189,17 +189,17 @@
     "jsx-body-expression": {
       "patterns": [
         {
-          "name": "meta.jsx.expression.funscript",
+          "name": "meta.jsx.expression.funkscript",
           "begin": "\\{",
           "end": "\\}",
           "beginCaptures": {
             "0": {
-              "name": "punctuation.section.embedded.begin.funscript"
+              "name": "punctuation.section.embedded.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.section.embedded.end.funscript"
+              "name": "punctuation.section.embedded.end.funkscript"
             }
           },
           "patterns": [
@@ -216,22 +216,22 @@
     "generic-function-parameters": {
       "patterns": [
         {
-          "name": "meta.type.parameters.funscript",
+          "name": "meta.type.parameters.funkscript",
           "begin": "(?<==)[ \\t]*(<)(?=[A-Z][a-zA-Z0-9_]*(?:[ \\t]*,[ \\t]*[A-Z][a-zA-Z0-9_]*)*[ \\t]*>[ \\t]*\\()",
           "end": ">",
           "beginCaptures": {
             "1": {
-              "name": "punctuation.definition.typeparameters.begin.funscript"
+              "name": "punctuation.definition.typeparameters.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.typeparameters.end.funscript"
+              "name": "punctuation.definition.typeparameters.end.funkscript"
             }
           },
           "patterns": [
             { "include": "#types" },
-            { "name": "punctuation.separator.funscript", "match": "," }
+            { "name": "punctuation.separator.funkscript", "match": "," }
           ]
         }
       ]
@@ -239,20 +239,20 @@
     "generic-types": {
       "patterns": [
         {
-          "name": "meta.type.generic.funscript",
+          "name": "meta.type.generic.funkscript",
           "begin": "([:=,(|]\\s*)([A-Z][a-zA-Z0-9_]*)(<)(?=[A-Z])",
           "end": ">",
           "beginCaptures": {
             "2": {
-              "name": "entity.name.type.funscript"
+              "name": "entity.name.type.funkscript"
             },
             "3": {
-              "name": "punctuation.definition.typeparameters.begin.funscript"
+              "name": "punctuation.definition.typeparameters.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.typeparameters.end.funscript"
+              "name": "punctuation.definition.typeparameters.end.funkscript"
             }
           },
           "patterns": [
@@ -275,20 +275,20 @@
     "generic-inner": {
       "patterns": [
         {
-          "name": "meta.type.generic.funscript",
+          "name": "meta.type.generic.funkscript",
           "begin": "\\b([A-Z][a-zA-Z0-9_]*)(<)(?=[A-Z])",
           "end": ">",
           "beginCaptures": {
             "1": {
-              "name": "entity.name.type.funscript"
+              "name": "entity.name.type.funkscript"
             },
             "2": {
-              "name": "punctuation.definition.typeparameters.begin.funscript"
+              "name": "punctuation.definition.typeparameters.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.typeparameters.end.funscript"
+              "name": "punctuation.definition.typeparameters.end.funkscript"
             }
           },
           "patterns": [
@@ -311,7 +311,7 @@
     "comments": {
       "patterns": [
         {
-          "name": "comment.line.double-slash.funscript",
+          "name": "comment.line.double-slash.funkscript",
           "match": "//.*$"
         }
       ]
@@ -319,36 +319,36 @@
     "strings": {
       "patterns": [
         {
-          "name": "string.quoted.template.funscript",
+          "name": "string.quoted.template.funkscript",
           "begin": "`",
           "end": "`",
           "beginCaptures": {
             "0": {
-              "name": "punctuation.definition.string.begin.funscript"
+              "name": "punctuation.definition.string.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.string.end.funscript"
+              "name": "punctuation.definition.string.end.funkscript"
             }
           },
           "patterns": [
             {
-              "name": "constant.character.escape.funscript",
+              "name": "constant.character.escape.funkscript",
               "match": "\\\\."
             },
             {
-              "name": "meta.interpolation.funscript",
+              "name": "meta.interpolation.funkscript",
               "begin": "\\$?\\{",
               "end": "\\}",
               "beginCaptures": {
                 "0": {
-                  "name": "punctuation.section.embedded.begin.funscript"
+                  "name": "punctuation.section.embedded.begin.funkscript"
                 }
               },
               "endCaptures": {
                 "0": {
-                  "name": "punctuation.section.embedded.end.funscript"
+                  "name": "punctuation.section.embedded.end.funkscript"
                 }
               },
               "patterns": [
@@ -360,36 +360,36 @@
           ]
         },
         {
-          "name": "string.quoted.double.funscript",
+          "name": "string.quoted.double.funkscript",
           "begin": "\"",
           "end": "\"",
           "beginCaptures": {
             "0": {
-              "name": "punctuation.definition.string.begin.funscript"
+              "name": "punctuation.definition.string.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.string.end.funscript"
+              "name": "punctuation.definition.string.end.funkscript"
             }
           },
           "patterns": [
             {
-              "name": "constant.character.escape.funscript",
+              "name": "constant.character.escape.funkscript",
               "match": "\\\\."
             },
             {
-              "name": "meta.interpolation.funscript",
+              "name": "meta.interpolation.funkscript",
               "begin": "\\{",
               "end": "\\}",
               "beginCaptures": {
                 "0": {
-                  "name": "punctuation.section.embedded.begin.funscript"
+                  "name": "punctuation.section.embedded.begin.funkscript"
                 }
               },
               "endCaptures": {
                 "0": {
-                  "name": "punctuation.section.embedded.end.funscript"
+                  "name": "punctuation.section.embedded.end.funkscript"
                 }
               },
               "patterns": [
@@ -401,22 +401,22 @@
           ]
         },
         {
-          "name": "string.quoted.single.funscript",
+          "name": "string.quoted.single.funkscript",
           "begin": "'",
           "end": "'",
           "beginCaptures": {
             "0": {
-              "name": "punctuation.definition.string.begin.funscript"
+              "name": "punctuation.definition.string.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.string.end.funscript"
+              "name": "punctuation.definition.string.end.funkscript"
             }
           },
           "patterns": [
             {
-              "name": "constant.character.escape.funscript",
+              "name": "constant.character.escape.funkscript",
               "match": "\\\\."
             }
           ]
@@ -426,21 +426,21 @@
     "ts-escape": {
       "patterns": [
         {
-          "name": "meta.ts-escape.funscript",
+          "name": "meta.ts-escape.funkscript",
           "contentName": "meta.embedded.block.typescript",
           "begin": "\\b(ts)\\s*(\\{)",
           "end": "\\}",
           "beginCaptures": {
             "1": {
-              "name": "keyword.other.ts.funscript"
+              "name": "keyword.other.ts.funkscript"
             },
             "2": {
-              "name": "punctuation.section.block.begin.funscript"
+              "name": "punctuation.section.block.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.section.block.end.funscript"
+              "name": "punctuation.section.block.end.funkscript"
             }
           },
           "patterns": [
@@ -465,19 +465,19 @@
     "keywords": {
       "patterns": [
         {
-          "name": "keyword.control.funscript",
+          "name": "keyword.control.funkscript",
           "match": "\\b(effect|match|catch|mut|schema|service|error|export|import|from|when|default)\\b"
         },
         {
-          "name": "keyword.other.funscript",
+          "name": "keyword.other.funkscript",
           "match": "\\b(js|ts)\\b"
         },
         {
-          "name": "keyword.operator.logical.funscript",
+          "name": "keyword.operator.logical.funkscript",
           "match": "\\b(and|or|not)\\b"
         },
         {
-          "name": "invalid.illegal.funscript",
+          "name": "invalid.illegal.funkscript",
           "match": "\\b(fn|let|var|const|function|class|return|throw|try|finally|async|await|switch|case|break|continue|for|while|do|yield|void|typeof|instanceof|new|delete|debugger)\\b"
         }
       ]
@@ -485,7 +485,7 @@
     "booleans": {
       "patterns": [
         {
-          "name": "constant.language.boolean.funscript",
+          "name": "constant.language.boolean.funkscript",
           "match": "\\b(true|false)\\b"
         }
       ]
@@ -493,11 +493,11 @@
     "types": {
       "patterns": [
         {
-          "name": "support.type.primitive.funscript",
+          "name": "support.type.primitive.funkscript",
           "match": "\\b(number|string|boolean|unknown|never|void|any|Record|Array|Effect|Option|Result|JSOptional|JSNullish)\\b"
         },
         {
-          "name": "entity.name.type.funscript",
+          "name": "entity.name.type.funkscript",
           "match": "\\b[A-Z][a-zA-Z0-9_]*\\b"
         }
       ]
@@ -505,19 +505,19 @@
     "pipeline": {
       "patterns": [
         {
-          "name": "keyword.operator.pipeline.funscript",
+          "name": "keyword.operator.pipeline.funkscript",
           "match": "\\|>>?"
         },
         {
-          "name": "keyword.operator.arrow.left.funscript",
+          "name": "keyword.operator.arrow.left.funkscript",
           "match": "<-"
         },
         {
-          "name": "keyword.operator.arrow.right.funscript",
+          "name": "keyword.operator.arrow.right.funkscript",
           "match": "=>"
         },
         {
-          "name": "keyword.operator.typed-hole.funscript",
+          "name": "keyword.operator.typed-hole.funkscript",
           "match": "\\?\\?\\?"
         }
       ]
@@ -525,31 +525,31 @@
     "operators": {
       "patterns": [
         {
-          "name": "keyword.operator.comparison.funscript",
+          "name": "keyword.operator.comparison.funkscript",
           "match": "(#=|#!|@=|@!|<=|>=|<|>)"
         },
         {
-          "name": "keyword.operator.arithmetic.funscript",
+          "name": "keyword.operator.arithmetic.funkscript",
           "match": "(\\+|-|\\*\\*|\\*|/|%)"
         },
         {
-          "name": "keyword.operator.assignment.funscript",
+          "name": "keyword.operator.assignment.funkscript",
           "match": "="
         },
         {
-          "name": "keyword.operator.rest.funscript",
+          "name": "keyword.operator.rest.funkscript",
           "match": "\\.\\.\\."
         },
         {
-          "name": "keyword.operator.nullish.funscript",
+          "name": "keyword.operator.nullish.funkscript",
           "match": "\\?\\?"
         },
         {
-          "name": "keyword.operator.type-union.funscript",
+          "name": "keyword.operator.type-union.funkscript",
           "match": "\\|"
         },
         {
-          "name": "punctuation.separator.funscript",
+          "name": "punctuation.separator.funkscript",
           "match": "[:,.]"
         }
       ]
@@ -557,19 +557,19 @@
     "numbers": {
       "patterns": [
         {
-          "name": "constant.numeric.hex.funscript",
+          "name": "constant.numeric.hex.funkscript",
           "match": "\\b0[xX][0-9a-fA-F]+\\b"
         },
         {
-          "name": "constant.numeric.binary.funscript",
+          "name": "constant.numeric.binary.funkscript",
           "match": "\\b0[bB][01]+\\b"
         },
         {
-          "name": "constant.numeric.octal.funscript",
+          "name": "constant.numeric.octal.funkscript",
           "match": "\\b0[oO][0-7]+\\b"
         },
         {
-          "name": "constant.numeric.decimal.funscript",
+          "name": "constant.numeric.decimal.funkscript",
           "match": "\\b[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?\\b"
         }
       ]
@@ -577,38 +577,38 @@
     "jsx": {
       "patterns": [
         {
-          "name": "meta.jsx.tag.closing.funscript",
+          "name": "meta.jsx.tag.closing.funkscript",
           "begin": "(</)([a-zA-Z0-9_$.-]+)",
           "end": ">",
           "beginCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.begin.funscript"
+              "name": "punctuation.definition.tag.begin.funkscript"
             },
             "2": {
-              "name": "entity.name.tag.funscript"
+              "name": "entity.name.tag.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             }
           }
         },
         {
-          "name": "meta.jsx.tag.funscript",
+          "name": "meta.jsx.tag.funkscript",
           "begin": "(<)([A-Z][a-zA-Z0-9_$.-]*)",
           "end": "(/?>)",
           "beginCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.begin.funscript"
+              "name": "punctuation.definition.tag.begin.funkscript"
             },
             "2": {
-              "name": "support.class.component.funscript"
+              "name": "support.class.component.funkscript"
             }
           },
           "endCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             }
           },
           "patterns": [
@@ -618,20 +618,20 @@
           ]
         },
         {
-          "name": "meta.jsx.tag.funscript",
+          "name": "meta.jsx.tag.funkscript",
           "begin": "(<)([a-z][a-zA-Z0-9_$.-]*)",
           "end": "(/?>)",
           "beginCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.begin.funscript"
+              "name": "punctuation.definition.tag.begin.funkscript"
             },
             "2": {
-              "name": "entity.name.tag.funscript"
+              "name": "entity.name.tag.funkscript"
             }
           },
           "endCaptures": {
             "1": {
-              "name": "punctuation.definition.tag.end.funscript"
+              "name": "punctuation.definition.tag.end.funkscript"
             }
           },
           "patterns": [
@@ -645,28 +645,28 @@
     "jsx-attributes": {
       "patterns": [
         {
-          "name": "entity.other.attribute-name.funscript",
+          "name": "entity.other.attribute-name.funkscript",
           "match": "\\b[a-zA-Z_][a-zA-Z0-9_:.-]*\\b"
         },
         {
-          "name": "keyword.operator.assignment.jsx.funscript",
+          "name": "keyword.operator.assignment.jsx.funkscript",
           "match": "="
         },
         {
           "include": "#strings"
         },
         {
-          "name": "meta.jsx.expression.funscript",
+          "name": "meta.jsx.expression.funkscript",
           "begin": "\\{",
           "end": "\\}",
           "beginCaptures": {
             "0": {
-              "name": "punctuation.section.embedded.begin.funscript"
+              "name": "punctuation.section.embedded.begin.funkscript"
             }
           },
           "endCaptures": {
             "0": {
-              "name": "punctuation.section.embedded.end.funscript"
+              "name": "punctuation.section.embedded.end.funkscript"
             }
           },
           "patterns": [
@@ -683,11 +683,11 @@
     "functions": {
       "patterns": [
         {
-          "name": "entity.name.function.funscript",
+          "name": "entity.name.function.funkscript",
           "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*=\\s*\\([^\\n]*\\)\\s*=>)"
         },
         {
-          "name": "entity.name.function.call.funscript",
+          "name": "entity.name.function.call.funkscript",
           "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*\\()"
         }
       ]
@@ -695,7 +695,7 @@
     "identifiers": {
       "patterns": [
         {
-          "name": "variable.other.funscript",
+          "name": "variable.other.funkscript",
           "match": "\\b[a-z_][a-zA-Z0-9_]*\\b"
         }
       ]

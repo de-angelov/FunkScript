@@ -88,10 +88,10 @@ export rt = ManagedRuntime.make(Layer.empty)
     }
   });
 
-  it("supports entry array in funscript.config.fun and rejects invalid entry configs", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-entry-config-"));
+  it("supports entry array in funkscript.config.fun and rejects invalid entry configs", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-entry-config-"));
     try {
-      const configPath = path.join(dir, "funscript.config.fun");
+      const configPath = path.join(dir, "funkscript.config.fun");
       writeFileSync(
         configPath,
         'export config = { entry: ["src/cli.fun", "src/worker.fun"] }\n',
@@ -115,11 +115,11 @@ export rt = ManagedRuntime.make(Layer.empty)
     }
   });
 
-  it("enforces explicit entry list in funscript.config.fun without auto-exempting unrelated main.fun or export main", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-entry-explicit-"));
+  it("enforces explicit entry list in funkscript.config.fun without auto-exempting unrelated main.fun or export main", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-entry-explicit-"));
     try {
       writeFileSync(
-        path.join(dir, "funscript.config.fun"),
+        path.join(dir, "funkscript.config.fun"),
         'export config = { entry: ["src/cli.fun"] }\n',
       );
 
@@ -163,26 +163,8 @@ export main = Effect.runPromise(Effect.succeed(2))
     }
   });
 
-  it("ignores legacy funscript.json when funscript.config.fun defines no entry", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-json-entry-"));
-    try {
-      writeFileSync(
-        path.join(dir, "funscript.json"),
-        JSON.stringify({ entry: ["src/job.fun"] }),
-      );
-
-      const astWithMain = parseAst("export main = 1");
-      expect(
-        isEntryModule("src/job.fun", parseAst("export value = 1"), dir),
-      ).toBe(false);
-      expect(isEntryModule("src/main.fun", astWithMain, dir)).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it("tightens default auto-exemption against unexported main bindings and nested main.fun", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-default-entry-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-default-entry-"));
     try {
       mkdirSync(path.join(dir, "src"), { recursive: true });
       mkdirSync(path.join(dir, "lib"), { recursive: true });

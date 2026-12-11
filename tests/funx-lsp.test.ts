@@ -269,7 +269,7 @@ describe(".funx LSP Completion, Definition, and Hover", () => {
   });
 
   describe("JSX expression container completions", () => {
-    it("provides normal FunScript expression, dot, and deferred pipeline completions inside { ... }", () => {
+    it("provides normal FunkScript expression, dot, and deferred pipeline completions inside { ... }", () => {
       const source = [
         "schema User = {",
         "  displayName: String",

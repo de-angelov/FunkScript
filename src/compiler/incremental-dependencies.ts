@@ -6,7 +6,7 @@ import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { walkAst } from "../ast/walk.js";
 import {
-  FunScriptError,
+  FunkScriptError,
   isFileNotFoundError,
   isModuleNotFoundError,
 } from "../errors.js";
@@ -159,7 +159,7 @@ export function incrementalDependencyKeys(
         dependencies.push(target);
       }
     } catch (error) {
-      if (!(error instanceof FunScriptError)) throw error;
+      if (!(error instanceof FunkScriptError)) throw error;
       safe = false;
     }
     if (environment) packages.push(environment);

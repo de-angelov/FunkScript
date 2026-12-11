@@ -4,13 +4,13 @@
 below do not define current language or CLI behavior; see [`docs/reference/cli.md`](reference/cli.md)
 and [`docs/tooling.md`](tooling.md) for the current contract.
 
-**Reviewed:** `/root/funscript` at commit `348d686` (package `0.2.3`), 2026-11-22 (status updated for `0.2.7`).
+**Reviewed:** `/root/funkscript` at commit `348d686` (package `0.2.3`), 2026-11-22 (status updated for `0.2.7`).
 
 **Scope:** Project workflow, CLI, formatter, diagnostics, LSP, documentation generation,
 incremental builds, and developer onboarding. Language semantics and runtime behavior are out of
 scope except where they affect tooling.
 
-**Secondary checkout:** `/root/funscript-pipeline` is a shallow clone at `887868a`, five commits
+**Secondary checkout:** `/root/funkscript-pipeline` is a shallow clone at `887868a`, five commits
 behind the main checkout, with an uncommitted `src/tooling/pipeline-style.ts`. It is not a separate
 project. If it is intentional, convert it to a Git worktree; otherwise remove it to avoid reviewing
 or building stale code.
@@ -50,14 +50,14 @@ The most urgent fixes are not new language features. They are:
 - **LSP:** diagnostics, hover, completion, signature help (`src/lsp/signature-help.ts`), inlay hints (`src/lsp/inlay-hints.ts`), definition, references, prepare-rename, rename, document/workspace symbols, formatting, and code actions (including pipeline-style conversion and `Convert to deferred pipeline (|>>)`).
 - **Formatter:** canonical printer plus a Prettier plugin; format-on-save defaults in the VS Code
   extension.
-- **Project policies:** `funscript.config.fun` supports `noTs`, `noGlobalThis`,
+- **Project policies:** `funkscript.config.fun` supports `noTs`, `noGlobalThis`,
   `barePipelines`, `noDeepDestructure`, `effectOnly`, and formatter width/indent settings.
 - **Incremental builds:** `funkscript build --watch` uses an `IncrementalBuildSession`, package
   fingerprints, and dependency keys.
 - **Verification:** conformance/golden fixtures, example-app builds, language-contract tests,
   generated reference docs, a CI gate, and a packed-consumer smoke test.
 - **Real consumers:** `country-rank2` uses the Vite plugin and `funkscript tsc` in a React Router
-  app; `slopboss2` uses `funkscript check`, `funkscript build`, and `funscript.json` entry modules.
+  app; `slopboss2` uses `funkscript check`, `funkscript build`, and JSON entry-module configuration.
 
 This foundation is better than most young languages have. The recommendations below are about
 finishing the toolchain, not repairing the compiler.
@@ -76,9 +76,9 @@ finishing the toolchain, not repairing the compiler.
 funkscript build src/main.fun --outDir out
 # ✓ Built out/main.ts
 
-# run copies only the entry file into .funscript-cache.
+# run copies only the entry file into .funkscript-cache.
 funkscript run src/main.fun
-# ERR_MODULE_NOT_FOUND ... .funscript-cache/lib.js
+# ERR_MODULE_NOT_FOUND ... .funkscript-cache/lib.js
 ```
 
 **Why it matters.** A project tool must compile the project graph. `gleam build` and `mix compile`
@@ -132,7 +132,7 @@ stdout/next-to-source command. If backward compatibility matters, add `--outDir 
 
 ```sh
 funkscript --version
-# funkscript 0.1.0        # package.json was 0.2.3 (0.2.7 now reads FUNSCRIPT_VERSION from src/version.ts)
+# funkscript 0.1.0        # package.json was 0.2.3 (0.2.7 now reads FUNKSCRIPT_VERSION from src/version.ts)
 
 funkscript help fmt
 # printed global help, not fmt help (now dispatches command help from CLI_COMMANDS)
@@ -143,7 +143,7 @@ funkscript check file.fun --json
 
 In `0.2.3`, hardcoded `0.1.0` appeared in `src/cli/index.ts`, `src/cli/repl.ts`, and `src/lsp/server.ts`.
 Flag parsing was ad hoc. `0.2.7` centralizes `CLI_COMMANDS` and `validateCliArgs` in `src/cli/commands.ts`
-and reads `FUNSCRIPT_VERSION` from `src/version.ts`.
+and reads `FUNKSCRIPT_VERSION` from `src/version.ts`.
 
 **Why it matters.** A toolchain should have one source of truth for its version, help text, and
 flags. Elixir/Mix and Gleam expose a typed command surface; FunkScript should too.
@@ -160,11 +160,11 @@ flags. Elixir/Mix and Gleam expose a typed command surface; FunkScript should to
 
 **Evidence.** There are two config surfaces:
 
-- `funscript.config.fun` for policies and formatting (`src/compiler/project-config.ts`).
-- `funscript.json` for `entry` modules (`src/compiler/check.ts`).
+- `funkscript.config.fun` for policies and formatting (`src/compiler/project-config.ts`).
+- A JSON project file for `entry` modules (`src/compiler/check.ts`).
 
 `docs/tooling.md` documents only the first. It also states that `tsc`, the REPL, and the language
-server do not load project policy. Consumer `slopboss2` already uses `funscript.json` for entry
+server do not load project policy. Consumer `slopboss2` already uses JSON to configure entry
 modules.
 
 **Why it matters.** The editor, CLI, and CI can disagree about `noTs`/`effectOnly`, which undermines
@@ -172,15 +172,14 @@ the "same errors everywhere" guarantee that Elixir/Gleam users expect.
 
 **Recommendation.**
 
-- Merge `entry` into `funscript.config.fun` (or support both through one validated schema and
-  deprecate `funscript.json`).
+- Merge `entry` into `funkscript.config.fun` and retire the JSON project file.
 - Load the config from every entry point: `check`, `build`, `emit`, `run`, `tsc`, the REPL, and the
   LSP.
 - Add project metadata needed by the toolchain: `source`, `outDir`, `entry`, `test`, `docs`,
   `include`, `exclude`.
 - Validate a FunkScript compiler version range at startup, analogous to `gleam.toml`'s compiler
   requirement or `mix.exs`'s Elixir requirement.
-- Reload config when `funscript.config.fun` changes in the editor.
+- Reload config when `funkscript.config.fun` changes in the editor.
 
 ### 6. Diagnostics are rich but not CI-native
 
@@ -213,7 +212,7 @@ treat compiler warnings as first-class and make them actionable in CI.
 
 - `funkscript new <name>` with templates for an app, a library, and a CLI.
 - Generate a normal project: `package.json`, `tsconfig.json` (strict), `vite.config.ts` with the
-  FunkScript plugin, `funscript.config.fun`, `src/main.fun`, `tests/main.test.fun`, `.gitignore`,
+  FunkScript plugin, `funkscript.config.fun`, `src/main.fun`, `tests/main.test.fun`, `.gitignore`,
   README, and a CI workflow.
 - Include a passing test and a `main` that works with `funkscript run`/`funkscript dev`.
 - `funkscript init` adds the same integration to an existing project without overwriting files;
@@ -222,13 +221,13 @@ treat compiler warnings as first-class and make them actionable in CI.
 ### 8. Test story (partially implemented)
 
 `funkscript test` wraps Vitest or Bun. The standalone `funkscript test --doctest` mode checks fenced
-`funscript` expressions in `///` comments and exits without starting either test runner. Positional
+`funkscript` expressions in `///` comments and exits without starting either test runner. Positional
 `.fun`/`.funx` arguments limit doctest discovery; without them it scans the project. Each expression
 is checked as a generated binding in its documented file's import and declaration context.
 
 **Recommendation.**
 
-- Continue improving `*.test.fun` and `*.test.funx` discovery and publish a `funscript/vitest`
+- Continue improving `*.test.fun` and `*.test.funx` discovery and publish a `funkscript/vitest`
   preset so projects can run Vitest directly.
 - Pass through Vitest flags: `--run`, `--watch`, `--coverage`, `--update`, filters.
 - Typecheck tests by default; `--no-check` skips.
@@ -256,9 +255,9 @@ is checked as a generated binding in its documented file's import and declaratio
 
 - `funkscript doctor` checks Node/package-manager versions, `type: module`, Effect/TypeScript
   versions, tsconfig strictness and module resolution, Vite plugin registration, config validity,
-  duplicate `.fun`/`.funx` stems, stale `.funscript/types`, and missing dependencies.
+  duplicate `.fun`/`.funx` stems, stale `.funkscript/types`, and missing dependencies.
 - Support `--json` for automation and exit non-zero on errors.
-- `funkscript clean` removes `.funscript`, `.funscript-cache`, and configured build output. Never
+- `funkscript clean` removes `.funkscript`, `.funkscript-cache`, and configured build output. Never
   delete source.
 
 ### 11. `dev`, `preview`, and `add` are not implemented (`build` uses Bun/esbuild)
@@ -283,7 +282,7 @@ code action (`src/lsp/thunk-pipeline.ts`) have shipped. Remaining candidates:
   remove unused import, organize imports.
 - Folding ranges, selection ranges, document highlights, and semantic tokens.
 - Incremental text sync instead of full-document sync.
-- Config reload when `funscript.config.fun` changes.
+- Config reload when `funkscript.config.fun` changes.
 - `workspace/executeCommand` for editor commands such as check-file and format-file.
 
 ### 13. User-facing documentation generation _(`funkscript doc` shipped by `0.2.7`)_
@@ -344,7 +343,7 @@ users use `funkscript check`. These are two paths that can disagree.
 | Docs      | `mix docs` / ExDoc                    | `gleam docs build`          | `funkscript docs` from `///`                  |
 | REPL      | `iex -S mix`                          | Gleam REPL                  | project-aware `repl` with `:doc` and `:type`  |
 | Lint/fix  | Credo, `mix xref`, Dialyzer           | `gleam fix`                 | `funkscript lint`/`fix`, `--explain`          |
-| Config    | `mix.exs`, `.formatter.exs`           | `gleam.toml`                | one `funscript.config.fun`, loaded everywhere |
+| Config    | `mix.exs`, `.formatter.exs`           | `gleam.toml`                | one `funkscript.config.fun`, loaded everywhere |
 | Deps      | Hex, `mix deps`                       | `gleam add`, `gleam deps`   | delegate to npm; `doctor` validates           |
 | Release   | `mix release`                         | `gleam export`              | Vite/`build --target node`, package check     |
 
@@ -387,7 +386,7 @@ users use `funkscript check`. These are two paths that can disagree.
 
 ## Appendix: consumer observations
 
-- `slopboss2` uses `funscript.json` for `entry` modules and a custom purity script. Its build
+- `slopboss2` uses JSON to configure `entry` modules and a custom purity script. Its build
   lists three files explicitly and flattens them into `dist/`, which cannot represent its
   `src/cli` + `src/orchestrator` imports. This is a concrete case for graph-aware builds and
   preserved output paths.

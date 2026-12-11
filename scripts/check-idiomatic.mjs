@@ -3,9 +3,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { auditIdiomaticFunScript } from "../dist/tooling/idiomatic.js";
+import { auditIdiomaticFunkScript } from "../dist/tooling/idiomatic.js";
 
-export async function findFunScriptFiles(dir) {
+export async function findFunkScriptFiles(dir) {
   let entries;
   try {
     entries = await fs.readdir(dir, { withFileTypes: true });
@@ -17,7 +17,7 @@ export async function findFunScriptFiles(dir) {
     entries.map(async (entry) => {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        return findFunScriptFiles(full);
+        return findFunkScriptFiles(full);
       }
       if (entry.isFile() && (full.endsWith(".fun") || full.endsWith(".funx"))) {
         return [full];
@@ -36,7 +36,7 @@ export async function checkIdiomatic(targetFiles = [], options = {}) {
     const candidateDirs = ["examples", "programs"].map((d) =>
       path.resolve(rootDir, d),
     );
-    const nested = await Promise.all(candidateDirs.map(findFunScriptFiles));
+    const nested = await Promise.all(candidateDirs.map(findFunkScriptFiles));
     files = nested
       .flat()
       .filter((f) => !f.endsWith("sqlite-repository.fun"))
@@ -71,7 +71,7 @@ export async function checkIdiomatic(targetFiles = [], options = {}) {
       continue;
     }
 
-    const audit = auditIdiomaticFunScript(content, rel);
+    const audit = auditIdiomaticFunkScript(content, rel);
     if (!audit.success) {
       totalViolations += audit.diagnostics.length;
     }

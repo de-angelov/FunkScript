@@ -1,5 +1,5 @@
 import type { Readable, Writable } from "node:stream";
-import { FunScriptLspServer } from "./server.js";
+import { FunkScriptLspServer } from "./server.js";
 
 export * from "./definition.js";
 export * from "./docs.js";
@@ -49,8 +49,8 @@ export interface StartLspServerOptions {
 
 export function startLspServer(
   options: StartLspServerOptions = {},
-): FunScriptLspServer {
-  const server = new FunScriptLspServer();
+): FunkScriptLspServer {
+  const server = new FunkScriptLspServer();
   const reader = options.reader ?? process.stdin;
   const writer = options.writer ?? process.stdout;
   server.listen(reader, writer);

@@ -240,10 +240,10 @@ export function emitSomeRecordUnpack(
     context.addEffectImport?.("Option");
     const cast = "";
     const lines: string[] = [
-      `const { value: $funscriptSomeInner } = $matched${cast};`,
+      `const { value: $funkscriptSomeInner } = $matched${cast};`,
       ...emitUnpackedRecordPattern({
         pat,
-        basePath: "$funscriptSomeInner",
+        basePath: "$funkscriptSomeInner",
         fieldsMap: payloadFields,
         emitBindingTarget: (target) => context.emitBindingTarget(target),
         addEffectImport: (name) => context.addEffectImport?.(name),

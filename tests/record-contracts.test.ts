@@ -82,8 +82,8 @@ describe("named compile-time record contracts", () => {
     const { decode } = await execute(source, {
       filename: "action.fun",
       scope: {
-        $funscriptCheckedSync: checkedSync,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     const fn = (value: string) => value.toUpperCase();
@@ -104,10 +104,10 @@ describe("named compile-time record contracts", () => {
     const { decode } = await execute(source, {
       filename: "props.funx",
       scope: {
-        $funscriptCheckedSync: checkedSync,
-        $funscriptCheckedSyncVoid: checkedSyncVoid,
-        $funscriptCheckedEffect: checkedEffect,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptCheckedEffect: checkedEffect,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     const missing = decode({ onClick: () => {}, onVote: () => {} });
@@ -158,21 +158,21 @@ export decode = (input: Unknown) => RankingOrderControlsPropsDecodeChecked(input
     expect(checked.success, checked.formattedOutput).toBe(true);
     const compiled = await compile(source, "ranking.funx");
     expect(compiled.typescript).toContain(
-      "checkedSyncVoid as $funscriptCheckedSyncVoid",
+      "checkedSyncVoid as $funkscriptCheckedSyncVoid",
     );
     expect(compiled.typescript).not.toContain(
-      "checkedSync as $funscriptCheckedSync",
+      "checkedSync as $funkscriptCheckedSync",
     );
     expect(compiled.typescript).not.toContain(
-      "checkedEffect as $funscriptCheckedEffect",
+      "checkedEffect as $funkscriptCheckedEffect",
     );
     const { decode, LowestFirst } = await execute(source, {
       filename: "ranking.funx",
       scope: {
-        $funscriptCheckedSync: checkedSync,
-        $funscriptCheckedSyncVoid: checkedSyncVoid,
-        $funscriptCheckedEffect: checkedEffect,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptCheckedEffect: checkedEffect,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     let seen: unknown;
@@ -202,8 +202,8 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
     const { decode, Select, Resize, Clear } = await execute(source, {
       filename: "payload.fun",
       scope: {
-        $funscriptCheckedSyncVoid: checkedSyncVoid,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     const event = Select("BG");
@@ -249,8 +249,8 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
     const { decode, Selected } = await execute(source, {
       filename: "nested.fun",
       scope: {
-        $funscriptCheckedSyncVoid: checkedSyncVoid,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     const country = { code: "BG", likes: 2 };
@@ -289,8 +289,8 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
     const { decode, Selected } = await execute(source, {
       filename: "nested-effect.fun",
       scope: {
-        $funscriptCheckedEffect: checkedEffect,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedEffect: checkedEffect,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     const country = { code: "BG" };
@@ -319,8 +319,8 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
     const { decode, Selected } = await execute(source, {
       filename: "event-effect.fun",
       scope: {
-        $funscriptCheckedEffect: checkedEffect,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedEffect: checkedEffect,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     const event = Selected("BG");
@@ -375,10 +375,10 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
         filename: path.join(root, "props.fun"),
         scope: {
           Nation: Schema.Struct({ code: Schema.String, likes: Schema.Number }),
-          $funscriptCheckedSync: checkedSync,
-          $funscriptCheckedSyncVoid: checkedSyncVoid,
-          $funscriptCheckedEffect: checkedEffect,
-          $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+          $funkscriptCheckedSync: checkedSync,
+          $funkscriptCheckedSyncVoid: checkedSyncVoid,
+          $funkscriptCheckedEffect: checkedEffect,
+          $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
         },
       });
       let seen: unknown;
@@ -441,8 +441,8 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
         filename: path.join(root, "events.fun"),
         scope: {
           Nation: Schema.Struct({ code: Schema.String, likes: Schema.Number }),
-          $funscriptCheckedSyncVoid: checkedSyncVoid,
-          $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+          $funkscriptCheckedSyncVoid: checkedSyncVoid,
+          $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
         },
       });
       const data = { code: "BG", likes: 2 };
@@ -491,7 +491,7 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
       "schema Action = { run: (value: String) => String }\nexport ActionDecodeChecked = (value: String) => value",
       "action.fun",
     );
-    expect(owned.typescript).not.toContain("$funscriptDecodeCheckedRecord");
+    expect(owned.typescript).not.toContain("$funkscriptDecodeCheckedRecord");
     const unsupported = await compile(
       "schema Service = { run: Option<(value: String) => Effect<String, String>> }",
       "service.fun",
@@ -530,9 +530,9 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
     const { decode } = await execute(source, {
       filename: "handler.fun",
       scope: {
-        $funscriptCheckedSync: checkedSync,
-        $funscriptCheckedEffect: checkedEffect,
-        $funscriptDecodeCheckedRecord: decodeCheckedRecord,
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptCheckedEffect: checkedEffect,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
       },
     });
     let calls = 0;
@@ -567,7 +567,7 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
       "worker.fun",
     );
     expect(output.typescript).toContain(
-      "string | $funscriptCallbackBoundaryError, boolean",
+      "string | $funkscriptCallbackBoundaryError, boolean",
     );
   });
 
@@ -633,7 +633,7 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
       const emitted = ts.transpileDeclaration(compiled.typescript, {
         compilerOptions: { declaration: true, emitDeclarationOnly: true },
       });
-      expect(emitted.outputText).toContain("$funscriptRecordContract");
+      expect(emitted.outputText).toContain("$funkscriptRecordContract");
       await writeFile(
         path.join(modules, "props-pkg/package.json"),
         '{"name":"props-pkg","types":"index.d.ts"}',
@@ -697,7 +697,7 @@ export renderTable = (props: { columns: Array<{ width: Option<Number> }>, title:
       const emitted = ts.transpileDeclaration(compiled.typescript, {
         compilerOptions: { declaration: true, emitDeclarationOnly: true },
       });
-      expect(emitted.outputText).toContain("$funscriptRecordContract");
+      expect(emitted.outputText).toContain("$funkscriptRecordContract");
 
       await writeFile(
         path.join(modules, "complex-pkg/package.json"),

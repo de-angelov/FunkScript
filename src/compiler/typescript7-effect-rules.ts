@@ -188,7 +188,7 @@ export function checkTypeScript7EffectRules(
   const visit = (node: ts7.Node): void => {
     if (
       ts7.isFunctionDeclaration(node) &&
-      (node.name?.text === "__funscriptJs" ||
+      (node.name?.text === "__funkscriptJs" ||
         node.name?.text === "fromNullishOrElse" ||
         node.name?.text === "fromNullishOr" ||
         node.name?.text === "optionTry")
@@ -280,7 +280,7 @@ export function checkTypeScript7EffectRules(
       const isInterop =
         ts7.isCallExpression(expression) &&
         ts7.isIdentifier(expression.expression) &&
-        expression.expression.text === "__funscriptJs";
+        expression.expression.text === "__funkscriptJs";
       if (
         !isInterop &&
         checker.getTypeAtLocation(expression).flags & TypeFlags.Any
@@ -348,7 +348,7 @@ export function checkTypeScript7EffectRules(
         node.parent &&
         ts7.isCallExpression(node.parent) &&
         ts7.isIdentifier(node.parent.expression) &&
-        node.parent.expression.text === "__funscriptJs"
+        node.parent.expression.text === "__funkscriptJs"
       ) &&
       !isNodeInTsEscape(node.body)
     ) {

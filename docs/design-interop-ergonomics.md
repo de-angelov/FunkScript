@@ -24,7 +24,7 @@ in some cases; it must not be described as universally unsupported.
 
 Desired call-site shape, assuming matching compatible contracts:
 
-```funscript
+```funkscript
 export loadTopLikedRouteData = (options: TopLikedOptions) =>
   mapped = countryReader.readTopLikedCountries(options) |> Effect.map(wrapTopLikedCountries)
   => Effect.runPromise(mapped)
@@ -66,7 +66,7 @@ a targeted diagnostic and a migration plan, not a silent semantic shift.
 the error; `app/countries/redis-totals.server.fun` handles failure with a fallback.
 An ergonomic candidate for the connection part uses the existing `js` boundary:
 
-```funscript
+```funkscript
 connectClient = (config: RedisConfig) =>
   effect {
     client <- Effect.try(() => options.clientFactory(config))
@@ -80,7 +80,7 @@ is incorrect. Connection failures must still map to the application's declared e
 A successful connection does not validate data subsequently read from Redis. For a
 value expected to conform to a domain schema, the intended flow is explicitly:
 
-```funscript
+```funkscript
 raw <- js client.get(key)
 value <- Schema.decodeUnknownEffect(VoteTotals)(raw)
 ```
@@ -106,7 +106,7 @@ not require them merely to call and validate a foreign API.
 `schema`, but its callback field makes it a compile-time contract with no decoder.
 The nearby `TopDisliked` props are an inline optional record. A proposed explicit form:
 
-```funscript
+```funkscript
 export contract RankingOrderControlsProps = {
   order?: RankingOrder
   currentOrder?: RankingOrder

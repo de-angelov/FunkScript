@@ -16,7 +16,7 @@ describe("CLI watch builds", () => {
     const cwd = mkdtempSync(path.join(tmpdir(), "fun-watch-cli-"));
     mkdirSync(path.join(cwd, "src"));
     writeFileSync(
-      path.join(cwd, "funscript.config.fun"),
+      path.join(cwd, "funkscript.config.fun"),
       "export config = { noTs: true }\n",
     );
     const input = path.join(cwd, "src", "a.fun");

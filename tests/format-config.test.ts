@@ -8,12 +8,12 @@ import {
   loadProjectConfig,
   loadFormatConfigForFile,
 } from "../src/compiler/project-config.js";
-import { FunScriptLspServer } from "../src/lsp/server.js";
+import { FunkScriptLspServer } from "../src/lsp/server.js";
 
 describe("formatter project settings", () => {
   it("validates settings and finds the closest project from a nested document", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "fun-format-"));
-    const file = path.join(dir, "funscript.config.fun");
+    const file = path.join(dir, "funkscript.config.fun");
     const nested = path.join(dir, "src");
     mkdirSync(nested);
     writeFileSync(
@@ -62,15 +62,15 @@ describe("formatter project settings", () => {
   it("applies project settings in the editor ahead of the client tab size", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "fun format lsp-"));
     writeFileSync(
-      path.join(dir, "funscript.config.fun"),
+      path.join(dir, "funkscript.config.fun"),
       "export config = { format: { indentSize: 4, lineWidth: 40 } }",
     );
     const uri = pathToFileURL(path.join(dir, "a.fun")).href;
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     server.onDidOpenHandler({
       textDocument: {
         uri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: 'items = ["aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc"]\n',
       },
@@ -84,12 +84,12 @@ describe("formatter project settings", () => {
 
   it("formats untitled documents without resolving a filesystem path", () => {
     const uri = "untitled:Untitled-1.fun";
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     try {
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "value=1\n",
         },

@@ -3,10 +3,10 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { build } from "esbuild";
-import { funscriptEsbuildPlugin } from "../src/plugins/esbuild.js";
+import { funkscriptEsbuildPlugin } from "../src/plugins/esbuild.js";
 import defaultPlugin from "../src/plugins/esbuild.js";
 
-describe("ESBuild Plugin (funscript-esbuild)", () => {
+describe("ESBuild Plugin (funkscript-esbuild)", () => {
   it("honors direct FunkScript paths when a JavaScript companion exists", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "esbuild-direct-"));
     try {
@@ -24,7 +24,7 @@ describe("ESBuild Plugin (funscript-esbuild)", () => {
         bundle: true,
         format: "esm",
         write: false,
-        plugins: [funscriptEsbuildPlugin({ cwd: dir })],
+        plugins: [funkscriptEsbuildPlugin({ cwd: dir })],
       });
       expect(result.outputFiles[0].text).toContain("42");
       expect(result.outputFiles[0].text).not.toContain("99");
@@ -32,15 +32,15 @@ describe("ESBuild Plugin (funscript-esbuild)", () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
-  it("exports funscriptEsbuildPlugin as named and default export", () => {
-    expect(typeof funscriptEsbuildPlugin).toBe("function");
+  it("exports funkscriptEsbuildPlugin as named and default export", () => {
+    expect(typeof funkscriptEsbuildPlugin).toBe("function");
     expect(typeof defaultPlugin).toBe("function");
-    expect(funscriptEsbuildPlugin).toBe(defaultPlugin);
+    expect(funkscriptEsbuildPlugin).toBe(defaultPlugin);
   });
 
   it("creates a plugin with correct name and setup hook", () => {
-    const plugin = funscriptEsbuildPlugin();
-    expect(plugin.name).toBe("funscript-esbuild");
+    const plugin = funkscriptEsbuildPlugin();
+    expect(plugin.name).toBe("funkscript-esbuild");
     expect(typeof plugin.setup).toBe("function");
   });
 
@@ -62,7 +62,7 @@ describe("ESBuild Plugin (funscript-esbuild)", () => {
       outfile: outFile,
       bundle: true,
       format: "esm",
-      plugins: [funscriptEsbuildPlugin({ cwd: tempDir })],
+      plugins: [funkscriptEsbuildPlugin({ cwd: tempDir })],
       write: true,
     });
 
@@ -94,7 +94,7 @@ describe("ESBuild Plugin (funscript-esbuild)", () => {
       outfile: outFile,
       bundle: true,
       format: "esm",
-      plugins: [funscriptEsbuildPlugin({ cwd: tempDir })],
+      plugins: [funkscriptEsbuildPlugin({ cwd: tempDir })],
       write: true,
     });
 
@@ -132,7 +132,7 @@ describe("ESBuild Plugin (funscript-esbuild)", () => {
         bundle: true,
         format: "esm",
         plugins: [
-          funscriptEsbuildPlugin({
+          funkscriptEsbuildPlugin({
             cwd: tempDir,
             serverBoundary: { enabled: true },
           }),
@@ -150,7 +150,7 @@ describe("ESBuild Plugin (funscript-esbuild)", () => {
 
   it("generates and updates TypeView when types option is provided", async () => {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "esbuild-types-"));
-    const typesDir = path.join(tempDir, ".funscript", "types");
+    const typesDir = path.join(tempDir, ".funkscript", "types");
     const appDir = path.join(tempDir, "app");
     await fs.mkdir(appDir, { recursive: true });
 
@@ -164,8 +164,8 @@ describe("ESBuild Plugin (funscript-esbuild)", () => {
     const origCwd = process.cwd();
     try {
       process.chdir(tempDir);
-      const plugin = funscriptEsbuildPlugin({
-        types: { include: ["app"], outDir: ".funscript/types" },
+      const plugin = funkscriptEsbuildPlugin({
+        types: { include: ["app"], outDir: ".funkscript/types" },
       });
 
       await build({

@@ -75,7 +75,7 @@ export function nativeArrayMemberHover(
 ): Hover | null {
   const arrayType = arrayTypeForHover(declaration);
   if (!arrayType) return null;
-  const owner = "__funscript_hover_array";
+  const owner = "__funkscript_hover_array";
   const probe = `declare const ${owner}: ${arrayType};\n${owner}.${memberToken.value};`;
   const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
   const native = hoverSymbolTypeScript7(

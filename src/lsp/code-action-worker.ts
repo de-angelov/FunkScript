@@ -3,9 +3,9 @@ import type {
   CodeActionParams,
   TextDocumentItem,
 } from "vscode-languageserver/node";
-import { FunScriptLspServer } from "./server.js";
+import { FunkScriptLspServer } from "./server.js";
 
-const server = new FunScriptLspServer();
+const server = new FunkScriptLspServer();
 parentPort?.on(
   "message",
   ({

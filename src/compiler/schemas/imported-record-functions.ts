@@ -11,9 +11,10 @@ import type {
   TypeParameter,
   TypeReferenceNode,
 } from "../../ast/types.js";
-import { FunScriptError, isFileNotFoundError } from "../../errors.js";
+import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
+import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
 import { isRecordContract, recordContractType } from "../record-contracts.js";
 import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
 import { resolveFunModule, sourceFileExists } from "../modules/resolution.js";
@@ -32,6 +33,7 @@ export function resolveImportedRecordFunctions(
 ): Map<string, ReadonlySet<number>> {
   const result = new Map<string, ReadonlySet<number>>();
   const programs = new Map<string, Program | undefined>();
+  const recursiveTaggedUnions = new WeakMap<Program, Set<string>>();
   const read = (file: string): string | undefined => {
     const normalized = path.resolve(file);
     if (virtualSources?.has(normalized)) return virtualSources.get(normalized);
@@ -70,7 +72,7 @@ export function resolveImportedRecordFunctions(
         ).parse();
       } catch (error) {
         /* Reject invalid dependencies. */
-        if (!(error instanceof FunScriptError)) throw error;
+        if (!(error instanceof FunkScriptError)) throw error;
       }
     }
     programs.set(file, program);
@@ -191,6 +193,7 @@ export function resolveImportedRecordFunctions(
         schemaName: string;
         sourceFile: string;
         returnedVariant?: string;
+        recursiveSchema?: boolean;
       })
     | undefined => {
     const key = `${file}\0tagged\0${name}`;
@@ -290,6 +293,11 @@ export function resolveImportedRecordFunctions(
     }
     if (candidate.declaration.body.kind !== "TaggedUnionSchema")
       return undefined;
+    let recursive = recursiveTaggedUnions.get(program);
+    if (!recursive) {
+      recursive = findRecursiveTaggedUnions(program.body);
+      recursiveTaggedUnions.set(program, recursive);
+    }
     return Object.assign(
       new Set(
         candidate.declaration.body.variants.map((variant) => variant.name.name),
@@ -298,6 +306,8 @@ export function resolveImportedRecordFunctions(
         typeParameters: candidate.declaration.typeParams ?? [],
         schemaName: candidate.declaration.id.name,
         sourceFile: file,
+        recursiveSchema:
+          name === candidate.declaration.id.name && recursive.has(name),
       },
     );
   };
@@ -907,6 +917,8 @@ export function resolveImportedRecordFunctions(
         new Set(),
       );
       if (taggedVariants) {
+        if (taggedVariants.recursiveSchema)
+          importedTaggedUnionVariants?.set(spec.local.name, taggedVariants);
         let localName = spec.local.name;
         if (spec.imported.name !== taggedVariants.schemaName) {
           let relative = path

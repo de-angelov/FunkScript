@@ -68,7 +68,7 @@ chain of `if`s. TypeScript may not notice; the bug ships.
 
 **The FunkScript path:**
 
-```funscript
+```funkscript
 export schema Shape =
   | Circle(radius: Number)
   | Rect(width: Number, height: Number)
@@ -113,7 +113,7 @@ Effect.gen(function* () {
 
 **The FunkScript path:**
 
-```funscript
+```funkscript
 effect {
   user <- findUser(id)
   _ <- Console.log("loaded")
@@ -125,7 +125,7 @@ effect {
 A bare expression is only allowed when explicitly returned with `=>`. A non-final bare expression
 is a **syntax error**, not a silent no-op:
 
-```funscript
+```funkscript
 effect {
   user <- findUser(id)
   Console.log("loaded")      # error: non-final bare expression
@@ -160,9 +160,10 @@ Tests become order-dependent, and production wiring is invisible.
 
 **The FunkScript path:**
 
-```funscript
-export service UserRepo
+```funkscript
+export service UserRepo = {
   find: (id: String) => Effect<User, NotFound>
+}
 
 export findUser = (id: String) =>
   effect {
@@ -200,8 +201,8 @@ see it in the signature, `catch` is easy to forget, and the error channel is a l
 
 **The FunkScript path:**
 
-```funscript
-export error NotFound(id: String)
+```funkscript
+export error NotFound = { id: String }
 
 export findUser = (id: String) =>
   effect {
@@ -243,7 +244,7 @@ mutable variable captured across a closure or fiber.
 
 **The FunkScript path:**
 
-```funscript
+```funkscript
 export schema Counter = {
   id: String
   count: NonNegativeInt
@@ -300,7 +301,7 @@ degrades to `any` at boundaries.
 **and** their inferred static TypeScript types (`typeof Name.Type`), while non-data schemas
 pass through to `tsc`.
 
-```funscript
+```funkscript
 export schema User = {
   id: UUID
   name: NonEmptyString |> Schema.trimmed
@@ -346,7 +347,7 @@ everything.
 product. `funkscript emit` gives you the `.ts` files. Deleting FunkScript and keeping the output is
 a supported exit.
 
-```funscript
+```funkscript
 names =
   users
   |> Array.map((u) => u.name)
@@ -385,8 +386,8 @@ and `add` delegated directly to Vite, npm/pnpm, or Bun):
 funkscript init      scaffold a project (alias: new)
 funkscript build     check + emit dist/ (or --target bun / --engine auto|bun|esbuild)
 funkscript test      Vitest or Bun (--engine vitest|bun), discovers *.test.fun
-funkscript check     parse + resolve + tsc + project policy checks (funscript.config.fun)
-funkscript fmt       canonical formatter (optional indentSize / lineWidth in funscript.config.fun)
+funkscript check     parse + resolve + tsc + project policy checks (funkscript.config.fun)
+funkscript fmt       canonical formatter (optional indentSize / lineWidth in funkscript.config.fun)
 funkscript run       compile and execute a script (--engine auto|bun|esbuild)
 ```
 
@@ -416,7 +417,7 @@ bugs cannot be replayed.
 
 **The FunkScript path:** time and randomness are Effect services, like every other input.
 
-```funscript
+```funkscript
 import { Clock, DateTime, Effect, Random } from "effect"
 
 export isExpired = (token: Token) =>
@@ -428,7 +429,7 @@ export rollDice =
   Random.nextIntBetween(1, 7)
 ```
 
-```funscript
+```funkscript
 # token.test.fun — the clock is controlled; no real waiting
 import { expect, it } from "@effect/vitest"
 import { Effect, TestClock } from "effect"
@@ -474,7 +475,7 @@ layers and services are silently ignored, and `runSync` crashes on any async ste
 **The FunkScript path:** library code only _describes_ effects. Running happens once, at the
 edge, in an **entry module**:
 
-```funscript
+```funkscript
 # src/main.fun — the entry module
 import { Effect, Layer } from "effect"
 import { program } from "./app.fun"
@@ -493,12 +494,12 @@ do not write the run call at all.
 **The mechanism:** `Effect.runPromise`, `runSync`, `runFork`, `runCallback`,
 `runPromiseExit`, `runSyncExit`, `Runtime.run*`, and `ManagedRuntime` (`ManagedRuntime.make` / `ManagedRuntime.*`) are only allowed in
 entry modules: root `main.fun` / `main.funx` or modules exporting `main` (when no explicit `entry` list is configured), or
-modules listed in `"entry"` in `funscript.config.fun`. Framework adapters
+modules listed in `"entry"` in `funkscript.config.fun`. Framework adapters
 that genuinely need to cross into Promise-land (an HTTP framework handler, a CLI library
 callback) are added to `entry` explicitly, so every runtime boundary is listed in one place
 (setting an explicit `entry` list disables implicit root `main.fun` / `export main` exemptions).
 Other project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
-`maxDestructureDepth`, `effectOnly`) are also configured in `funscript.config.fun`.
+`maxDestructureDepth`, `effectOnly`) are also configured in `funkscript.config.fun`.
 Tests use `it.effect` or `funkscript test` and never call `run*`.
 
 **The feedback:**
@@ -507,12 +508,12 @@ Tests use `it.effect` or `funkscript test` and never call `run*`.
 src/users.fun:18:5  error  `Effect.runPromise` outside an entry module
   running here drops typed errors, interruption, and the caller's layers
   try: return the Effect and let the caller compose it
-  (or add this file to "entry" in funscript.config.fun if it is a runtime boundary)
+  (or add this file to "entry" in funkscript.config.fun if it is a runtime boundary)
 ```
 
 **The escape hatch:** the `entry` list. It is config, it is reviewed, and it is short.
 
-**Enforced by:** `funkscript check` + `funscript.config.fun`.
+**Enforced by:** `funkscript check` + `funkscript.config.fun`.
 
 ---
 
@@ -524,7 +525,7 @@ to override in a test without mutating global state, and easy to log by accident
 
 **The FunkScript path:** configuration is a typed, validated Effect `Config`:
 
-```funscript
+```funkscript
 import { Config, Console, Effect, LogLevel, Schema } from "effect"
 
 export schema Port = Int |> Schema.between(1, 65535)
@@ -579,7 +580,7 @@ to provide. Branded types become meaningless if anyone can mint one with `as`.
 **The FunkScript path:** every data-shape `schema` is also its own **constructor**. Values
 are either constructed (and validated) or decoded — never asserted:
 
-```funscript
+```funkscript
 export schema UserId = UUID |> Schema.brand("UserId")
 export schema User = {
   id: UserId
@@ -629,7 +630,7 @@ does not stop the others.
 **The FunkScript path:** concurrency is **structured**. The common cases need no fork at all,
 and the fork you do write is owned by a scope:
 
-```funscript
+```funkscript
 # Parallel, bounded, fail-fast: the first failure interrupts the other in-flight fetches
 users <- ids |> Effect.forEach(fetchUser, { concurrency: 8 })
 
@@ -687,7 +688,7 @@ point math produces `0.1 + 0.2 #= 0.3` bugs.
 **The FunkScript path:** native operators are reserved for values TypeScript can prove are
 numbers. Every other ordering is explicit through Effect's `Order` API:
 
-```funscript
+```funkscript
 # Numbers
 isValid = score >= 0
 
@@ -724,7 +725,7 @@ is mutable and timezone-dependent; `Map`/`Set` compare by reference, not value e
 - `DateTimeUtc` replaces `Date`;
 - `ReadonlyArray`, `HashMap`, `HashSet` replace mutable JS collections.
 
-```funscript
+```funkscript
 export schema Order = {
   id: UUID
   amount: Decimal
@@ -772,7 +773,7 @@ or Decimal for exact math; invalid external input fails schema decoding.
 | Unvalidated brand/cast             | `"1" as UUID`, `input as User`              | schema constructors `UUID("1")` + `Schema.decodeUnknown`                               | parser + compile-time literal check     |
 | Leaked goroutine / fire-and-forget | detached promises, goroutines without `ctx` | `Effect.forEach`/`all` with `concurrency`, `forkScoped`; `forkDetach` flagged          | Effect supervision + `funkscript check` |
 | Bad formatting                     | Prettier/ESLint/config drift                | one canonical formatter                                                                | `funkscript fmt --check`                |
-| Vite/Vitest/Bun setup drift        | per-project config                          | `funkscript init` + `funkscript build/test` + `funscript.config.fun`                   | CLI                                     |
+| Vite/Vitest/Bun setup drift        | per-project config                          | `funkscript init` + `funkscript build/test` + `funkscript.config.fun`                   | CLI                                     |
 | Unreadable generated code          | macros/IR                                   | readable TypeScript + `funkscript emit`                                                | golden tests                            |
 | Runtime lock-in                    | custom runtime                              | no runtime                                                                             | design                                  |
 
@@ -805,7 +806,7 @@ A language is not just its grammar. The toolchain decides what is easy.
      `crypto.randomUUID` (use `Clock` / `DateTime` / `Random`);
    - environment globals: `process.env`, `import.meta.env`, `Deno.env`, `Bun.env` (use
      `Config`);
-   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside entry modules (root `main.fun`/`main.funx` or `export main` by default, or `entry` in `funscript.config.fun`);
+   - `Effect.run*` / `Runtime.run*` / `ManagedRuntime` outside entry modules (root `main.fun`/`main.funx` or `export main` by default, or `entry` in `funkscript.config.fun`);
    - `Effect.forkDetach` outside `entry` modules (error) and `concurrency: "unbounded"`
      (warning);
    - unreachable match arms (`FS_UNREACHABLE_MATCH_ARM` warning);
@@ -827,7 +828,7 @@ fails. That is the Go-like contract: the compiler is the first reviewer.
 _(Note: `funkscript dev` is not implemented as a CLI wrapper; run `vite` or `bun` directly with the FunkScript plugin.)_
 
 - Starts Vite (`funkscript/vite`), Bun (`funkscript/bun`, `funkscript/bun/preload`), or esbuild (`funkscript/esbuild`) with the FunkScript plugin.
-- Compiles `.fun`/`.funx` on demand with source maps and policy enforcement from `funscript.config.fun`.
+- Compiles `.fun`/`.funx` on demand with source maps and policy enforcement from `funkscript.config.fun`.
 - `funkscript build --watch` runs an incremental typecheck and emit loop.
 - Formats on save through the LSP.
 
@@ -842,7 +843,7 @@ The goal is that the local loop catches the same mistakes as CI.
 
 A test file looks like normal FunkScript:
 
-```funscript
+```funkscript
 import { expect, test } from "vitest"
 import { Circle, area } from "../src/shapes.fun"
 
@@ -853,7 +854,7 @@ test("area of a circle", () =>
 
 ### 3.4 `funkscript fmt` removes the argument
 
-- Minimal configuration (`indentSize` and `lineWidth` in `funscript.config.fun`).
+- Minimal configuration (`indentSize` and `lineWidth` in `funkscript.config.fun`).
 - One canonical style.
 - `--check` in CI.
 - Editor format-on-save through the LSP.
@@ -869,7 +870,7 @@ my-app/
   package.json
   tsconfig.json          # strict, ES2022, bundler resolution
   vite.config.ts         # funkscript/vite plugin (for Vite templates)
-  funscript.config.fun   # project policies and formatting
+  funkscript.config.fun   # project policies and formatting
   src/
     main.fun
   tests/
@@ -909,7 +910,7 @@ A pit of success is not a prison. These are the deliberate exits:
 | ---------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------- |
 | `_` match arm                            | opt out of exhaustiveness                                                | search for wildcard arms                |
 | raw TypeScript (backticks)               | anything TypeScript can do, including `new`, classes, `any`, `Promise`   | search for backticks                    |
-| `entry` modules & `funscript.config.fun` | `Effect.run*` / `ManagedRuntime` at a runtime boundary; project policies | review `entry` / `funscript.config.fun` |
+| `entry` modules & `funkscript.config.fun` | `Effect.run*` / `ManagedRuntime` at a runtime boundary; project policies | review `entry` / `funkscript.config.fun` |
 | `Effect.die`                             | defects outside the typed error channel                                  | search for `die`                        |
 | `Effect.tryPromise`                      | Promise interop at a boundary                                            | search for `tryPromise`                 |
 | `vite.config.ts`                         | custom build behavior                                                    | normal code review                      |

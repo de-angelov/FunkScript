@@ -25,7 +25,7 @@ checked(2); // 3; the foreign callback received "2"
 
 The same entry point is usable from FunkScript:
 
-```funscript
+```funkscript
 import { Schema } from "effect"
 import { checkedSync } from "funkscript/callback"
 
@@ -103,7 +103,7 @@ data schemas, or local tagged unions with primitive or verified record payloads,
 primitives or `Void`, the compiler generates
 an explicit `NameDecodeChecked` function alongside the existing trusted type:
 
-```funscript
+```funkscript
 schema Action = {
   label: String
   run: (value: String) => String

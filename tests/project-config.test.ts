@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { funscriptPlugin } from "../src/plugins/vite.js";
+import { funkscriptPlugin } from "../src/plugins/vite.js";
 import { compileString } from "../src/compiler.js";
 import {
   loadProjectConfig,
@@ -16,9 +16,9 @@ import {
 
 describe("FunkScript project policy", () => {
   it("loads a static FunkScript record and rejects dynamic or unknown options", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-config-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-config-"));
     expect(loadProjectConfig(dir)).toEqual({});
-    const file = path.join(dir, "funscript.config.fun");
+    const file = path.join(dir, "funkscript.config.fun");
     writeFileSync(
       file,
       'export config = { noTs: true, noGlobalThis: true, barePipelines: true, noDeepDestructure: true, maxDestructureDepth: 2, effectOnly: ["src/domain"], allowHoles: true }',
@@ -123,12 +123,12 @@ describe("FunkScript project policy", () => {
   });
 
   it("loads folder policy from the Vite project root", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "funscript-vite-policy-"));
+    const root = mkdtempSync(path.join(tmpdir(), "funkscript-vite-policy-"));
     writeFileSync(
-      path.join(root, "funscript.config.fun"),
+      path.join(root, "funkscript.config.fun"),
       'export config = { noGlobalThis: ["app/domain"] }',
     );
-    const plugin = funscriptPlugin();
+    const plugin = funkscriptPlugin();
     await (plugin.config as Function).call({}, { root, resolve: {} }, {});
     const transform = plugin.transform as Function;
     await expect(

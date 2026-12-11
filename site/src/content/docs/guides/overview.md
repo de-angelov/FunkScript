@@ -15,7 +15,7 @@ code is ordinary TypeScript that still uses Effect, Vite, Vitest, and npm/pnpm/B
 
 **Status:** experimental compiler and tooling under active development.
 
-```funscript
+```funkscript
 export schema Shape =
   | Circle(radius: Number)
   | Rect(width: Number, height: Number)
@@ -53,7 +53,7 @@ and portable.
 - Use the language server for diagnostics, hover, definition, references, rename, completion,
   signature help, code actions, formatting, and inlay hints.
 - Enforce project policies such as `noTs`, `effectOnly`, and `barePipelines` with
-  `funscript.config.fun`.
+  `funkscript.config.fun`.
 - Embed high-performance WebAssembly kernels written in AssemblyScript with typed call, `.effect`,
   `.raw`, and `.scoped` companions.
 
@@ -125,15 +125,15 @@ app imports `.fun` modules:
 
 ```ts
 import { defineConfig } from "vite";
-import { funscript } from "funkscript/vite";
+import { funkscriptPlugin } from "funkscript/vite";
 
 export default defineConfig({
-  plugins: [funscript()],
+  plugins: [funkscriptPlugin()],
 });
 ```
 
 For framework tooling that runs outside Vite, enable `types: { include: ["app"] }` in the plugin and
-add the generated `.funscript/types` directory to your `rootDirs`; see the tooling guide for details.
+add the generated `.funkscript/types` directory to your `rootDirs`; see the tooling guide for details.
 
 ### Next steps
 

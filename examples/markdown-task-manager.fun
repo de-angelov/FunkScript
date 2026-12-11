@@ -166,7 +166,7 @@ export main =
     m6 = completeTask(m5, 2)
 
     // 3. Serialize and save to disk
-    filePath = ".funscript-cache/tasks-dogfood.md"
+    filePath = ".funkscript-cache/tasks-dogfood.md"
     _ <- saveTasks(filePath, m6)
 
     // 4. Read back and verify output

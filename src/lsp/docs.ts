@@ -829,12 +829,12 @@ for (const [
  */
 export function formatDocToMarkdown(item: DocItem): string {
   const parts: string[] = [];
-  parts.push("```funscript\n" + item.signature + "\n```");
+  parts.push("```funkscript\n" + item.signature + "\n```");
   parts.push("***");
   parts.push(`**${item.name}** (\`${item.category}\`) — ${item.summary}`);
   if (item.description) parts.push(item.description);
   if (item.snippet)
-    parts.push("### Example\n```funscript\n" + item.snippet + "\n```");
+    parts.push("### Example\n```funkscript\n" + item.snippet + "\n```");
   if (item.seeAlso && item.seeAlso.length > 0) {
     parts.push(
       `**See also:** ${item.seeAlso.map((s) => "`" + s + "`").join(", ")}`,

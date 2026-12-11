@@ -11,10 +11,10 @@ const run = (cwd: string, args: string[]) =>
 describe("project configuration CLI", () => {
   it("builds with noDeepDestructure configured and enforces the policy", () => {
     const dir = mkdtempSync(
-      path.join(tmpdir(), "funscript-destructure-policy-"),
+      path.join(tmpdir(), "funkscript-destructure-policy-"),
     );
     writeFileSync(
-      path.join(dir, "funscript.config.fun"),
+      path.join(dir, "funkscript.config.fun"),
       "export config = { noDeepDestructure: true }",
     );
     mkdirSync(path.join(dir, "src"));
@@ -38,9 +38,9 @@ describe("project configuration CLI", () => {
   });
 
   it("applies noTs and noGlobalThis without command-line flags", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-policy-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-policy-"));
     writeFileSync(
-      path.join(dir, "funscript.config.fun"),
+      path.join(dir, "funkscript.config.fun"),
       "export config = { noTs: true, noGlobalThis: true }",
     );
     const file = path.join(dir, "main.fun");
@@ -65,7 +65,7 @@ describe("project configuration CLI", () => {
     );
 
     writeFileSync(
-      path.join(dir, "funscript.config.fun"),
+      path.join(dir, "funkscript.config.fun"),
       "export config = { barePipelines: true }",
     );
     writeFileSync(
@@ -80,9 +80,9 @@ describe("project configuration CLI", () => {
   });
 
   it("applies Effect-only rules within configured directories", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-effect-policy-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-effect-policy-"));
     writeFileSync(
-      path.join(dir, "funscript.config.fun"),
+      path.join(dir, "funkscript.config.fun"),
       'export config = { effectOnly: ["src/domain"] }',
     );
     mkdirSync(path.join(dir, "src/domain"), { recursive: true });
@@ -139,9 +139,9 @@ describe("project configuration CLI", () => {
   });
 
   it("scopes noTs and noGlobalThis to selected folders", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-folder-policy-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-folder-policy-"));
     writeFileSync(
-      path.join(dir, "funscript.config.fun"),
+      path.join(dir, "funkscript.config.fun"),
       'export config = { noTs: ["src/domain"], noGlobalThis: ["src/domain"] }',
     );
     mkdirSync(path.join(dir, "src/domain"), { recursive: true });
@@ -170,9 +170,9 @@ describe("project configuration CLI", () => {
   });
 
   it("fails closed on malformed policy", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "funscript-policy-invalid-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-policy-invalid-"));
     writeFileSync(
-      path.join(dir, "funscript.config.fun"),
+      path.join(dir, "funkscript.config.fun"),
       "export config = { noTS: true }",
     );
     writeFileSync(path.join(dir, "main.fun"), "export value = 1");

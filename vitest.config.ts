@@ -1,8 +1,8 @@
 import { defineConfig, configDefaults } from "vitest/config";
-import { funscriptPlugin } from "./dist/plugins/vite.js";
+import { funkscriptPlugin } from "./dist/plugins/vite.js";
 
 export default defineConfig({
-  plugins: [funscriptPlugin()],
+  plugins: [funkscriptPlugin()],
   test: {
     globals: true,
     // Integration tests spawn compilers and language servers; keep CI runners
@@ -19,7 +19,7 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       "slopboss/workspaces/**",
-      "funscript-board/**",
+      "*-board/**",
     ],
   },
 });

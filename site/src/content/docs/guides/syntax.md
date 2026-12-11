@@ -20,7 +20,7 @@ labeled in the full reference at `docs/syntax.md` in the repository, and the
 - Source files use the `.fun` extension (or `.funx` for JSX) and compile as one module per file.
 - Indentation is significant. A block must be indented more than its parent, and statements in a
   block must align. Tabs advance to four-column stops; the width is not fixed at two spaces. The
-  formatter uses two spaces by default (`indentSize` in `funscript.config.fun` changes it).
+  formatter uses two spaces by default (`indentSize` in `funkscript.config.fun` changes it).
 - Blocks are opened by `=>`, `match`, `effect`, `schema`, `service`, and similar constructs.
 - Comments are `// line comments` only.
 - There are **no semicolons**; newlines separate statements.
@@ -35,7 +35,7 @@ labeled in the full reference at `docs/syntax.md` in the repository, and the
 
 Bindings are immutable by default and compile to `const`.
 
-```funscript
+```funkscript
 name = "Ada"
 age = 36
 user = { name, age }
@@ -45,7 +45,7 @@ count: Number = 0
 
 Destructuring works in bindings, parameters, and patterns:
 
-```funscript
+```funkscript
 { name, age } = user
 [first, ...tail] = items
 ```
@@ -54,7 +54,7 @@ Mutation is explicit and local. `mut` declares a mutable local binding; field an
 updates become copy-on-write Mutative updates, so the original value is never mutated in
 place.
 
-```funscript
+```funkscript
 accumulate = (user: User, delta: Number) =>
   mut total = 0
   total = total + delta
@@ -71,7 +71,7 @@ concurrent state uses `Effect.Ref`, `SynchronizedRef`, or `Queue` instead.
 Functions are lambdas assigned with `=`. Parameters require parentheses, and a block body
 must end with an explicit `=> value` return.
 
-```funscript
+```funkscript
 add = (a: Number, b: Number) => a + b
 
 answer = () => 42
@@ -90,7 +90,7 @@ greet = (name: String) =>
 
 `|>` is the pipeline operator and follows Effect's data-last convention.
 
-```funscript
+```funkscript
 names =
   users
   |> Array.filter((u) => u.active)
@@ -108,7 +108,7 @@ names =
 
 ## Records, arrays, and updates
 
-```funscript
+```funkscript
 user = {
   name: "Ada"
   age: 36
@@ -124,7 +124,7 @@ records and arrays are deeply `readonly` at rest.
 Update immutable data with a spread. Nested dot-paths lower to a Mutative copy-on-write
 update.
 
-```funscript
+```funkscript
 older = { ...user, age: user.age + 1 }
 
 relocated = {
@@ -136,7 +136,7 @@ relocated = {
 
 For multi-step or conditional transforms, use a `mut` draft or the pipeline form:
 
-```funscript
+```funkscript
 nextUser =
   user
   |> mut (draft) =>
@@ -152,7 +152,7 @@ modules for pure transforms and `Effect.forEach` for effectful iteration.
 `match` is the only branching construct. With no scrutinee, it matches boolean conditions;
 with a scrutinee, it performs structural pattern matching.
 
-```funscript
+```funkscript
 label =
   match
     | n > 0 => "positive"
@@ -160,7 +160,7 @@ label =
     | _ => "negative"
 ```
 
-```funscript
+```funkscript
 export schema Shape =
   | Circle(radius: Number)
   | Rect(width: Number, height: Number)
@@ -184,7 +184,7 @@ export area = (shape: Shape) =>
 One `schema` keyword covers data shapes, tagged unions, and compile-time aliases. A
 data-shape schema generates both a runtime Effect `Schema` and a static TypeScript type.
 
-```funscript
+```funkscript
 export schema User = {
   id: UUID
   name: NonEmptyString
@@ -196,7 +196,7 @@ export schema User = {
 
 Tagged unions declare variants with `| Variant(...)`:
 
-```funscript
+```funkscript
 export schema Shape =
   | Circle(radius: Number)
   | Rect(width: Number, height: Number)
@@ -215,7 +215,7 @@ decode to `None`. Keep defaults pure and immutable because they run on every dec
 Schema names are also validating constructors. Literal arguments are checked at compile
 time; use `Schema.decodeUnknown(Name)` for untrusted input.
 
-```funscript
+```funkscript
 id = UUID("0b9e6c1e-5f6a-4c6e-9a43-0c2f3b1d9e7a")
 ada = User({
   id
@@ -226,9 +226,9 @@ ada = User({
 
 Typed errors use `error` and lower to `Schema.TaggedError`:
 
-```funscript
-export error NotFound(id: UUID)
-export error ValidationFailed(field: String, message: NonEmptyString)
+```funkscript
+export error NotFound = { id: String }
+export error ValidationFailed = { field: String, message: String }
 ```
 
 A record schema containing functions or Effects is a compile-time contract, not a runtime
@@ -240,7 +240,7 @@ Effect is the only effect model. An `effect` block sequences work with `<-` and 
 `=> value`. Blocks are scoped by default; use `effect (unscoped)` for resource constructors
 that must attach finalizers to the caller's scope.
 
-```funscript
+```funkscript
 export getUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
@@ -254,16 +254,17 @@ export getUser = (id: String) =>
 - `effect` blocks automatically track the union of possible errors and required services.
 - Recoverable failures are typed values handled with `Effect.catchTag`, `catch`, `retry`,
   `timeout`, and friends. There is no `try`, `catch`, `throw`, `async`, or `await`.
-- Library code describes effects. Only entry modules listed in `funscript.json` run them.
+- Library code describes effects. Entry modules run them and can be configured in `funkscript.config.fun`.
 
 ## Services and layers
 
 Services are the only dependency-injection mechanism. Implement them with standard Effect
 `Layer` constructors.
 
-```funscript
-export service Greeter
+```funkscript
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 
 export GreeterLive =
   Layer.succeed(Greeter, {
@@ -279,7 +280,7 @@ and tracks it in the requirements channel.
 
 Modules use ESM syntax only. Top-level declarations are private unless exported.
 
-```funscript
+```funkscript
 import { Effect, Console } from "effect"
 import { UserRepo } from "./services/user-repo.fun"
 import type { Lookup } from "./types.fun"

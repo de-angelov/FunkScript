@@ -5,10 +5,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
-  FunScriptLspServer,
+  FunkScriptLspServer,
   StreamMessageReader,
   StreamMessageWriter,
-  validateFunScript,
+  validateFunkScript,
   DiagnosticSeverity,
   ErrorCodes,
   TextDocumentSyncKind,
@@ -203,12 +203,12 @@ export service Greeter = {
     expect(effectText).not.toContain("Array.ReadonlyArray");
   });
   it("returns the resolved pipeline signature through the language server", async () => {
-    const server = new FunScriptLspServer();
+    const server = new FunkScriptLspServer();
     const uri = `file://${process.cwd()}/pipeline.fun`;
     server.onDidOpenHandler({
       textDocument: {
         uri,
-        languageId: "funscript",
+        languageId: "funkscript",
         version: 1,
         text: 'export names =\n  ["Ada", "Grace"]\n  |> map((name) => name)',
       },
@@ -258,11 +258,11 @@ export service Greeter = {
 
   describe("Completion", () => {
     it("offers explicit companion alternatives for ambiguous bare pipeline stages", () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       server.onDidOpenHandler({
         textDocument: {
           uri: "file:///project/pipeline.fun",
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "value |> ma",
         },
@@ -275,7 +275,7 @@ export service Greeter = {
       expect(items.map((item) => item.label)).toContain("Option.map");
     });
     it("returns local, Effect, JSX and imported workspace symbols for partial source", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -285,7 +285,7 @@ export service Greeter = {
       server.onDidOpenHandler({
         textDocument: {
           uri: "file:///project/math.fun",
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export add = (a) => a\nexport schema User = { name: string }",
         },
@@ -293,7 +293,7 @@ export service Greeter = {
       server.onDidOpenHandler({
         textDocument: {
           uri: "file:///project/app.funx",
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: 'import { add } from "./math.fun"\nlocalValue = 1\nadd\n',
         },
@@ -326,11 +326,11 @@ export service Greeter = {
     });
 
     it("offers JSX tags only in JSX context and excludes later local bindings", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       server.onDidOpenHandler({
         textDocument: {
           uri: "file:///project/view.funx",
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "shown = true\n<d\nlater = 1",
         },
@@ -351,7 +351,7 @@ export service Greeter = {
     });
 
     it("provides schema fields and Effect methods after member access", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -361,7 +361,7 @@ export service Greeter = {
       server.onDidOpenHandler({
         textDocument: {
           uri: "file:///project/main.fun",
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "schema User = {\n  name: string\n  age: number\n}\nUser.",
         },
@@ -383,7 +383,7 @@ export service Greeter = {
     });
 
     it("escapes regex metacharacters in member names and imported file basenames", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 10,
@@ -393,7 +393,7 @@ export service Greeter = {
       server.onDidOpenHandler({
         textDocument: {
           uri: "file:///project/my.utils+v1.fun",
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export helper = 42\n",
         },
@@ -401,7 +401,7 @@ export service Greeter = {
       server.onDidOpenHandler({
         textDocument: {
           uri: "file:///project/main.fun",
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: [
             'import { helper } from "./my.utils+v1"',
@@ -434,12 +434,12 @@ export service Greeter = {
     });
 
     it("provides deferred constructor completions after |>> and unique bare operations after |>", () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       const uri = "file:///pipeline.fun";
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "a = 1 |>> \nb = 1 |>> tr\nc = unknownInput |> ",
         },
@@ -480,7 +480,7 @@ export service Greeter = {
   });
   describe("Lifecycle Handling", () => {
     it("returns capabilities and serverInfo on initialize request", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       const initReq: RequestMessage = {
         jsonrpc: "2.0",
         id: 1,
@@ -523,7 +523,7 @@ export service Greeter = {
           },
         },
         serverInfo: {
-          name: "funscript-lsp",
+          name: "funkscript-lsp",
           version: JSON.parse(
             readFileSync(new URL("../package.json", import.meta.url), "utf8"),
           ).version,
@@ -532,7 +532,7 @@ export service Greeter = {
     });
 
     it("accepts initialized notification", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -554,7 +554,7 @@ export service Greeter = {
     });
 
     it("rejects requests before initialize with ServerNotInitialized error", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       const req: RequestMessage = {
         jsonrpc: "2.0",
         id: 10,
@@ -568,7 +568,7 @@ export service Greeter = {
     });
 
     it("handles shutdown request and responds with null", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -587,7 +587,7 @@ export service Greeter = {
     });
 
     it("rejects subsequent requests after shutdown with InvalidRequest error", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -607,7 +607,7 @@ export service Greeter = {
     });
 
     it("emits exit with code 0 if preceded by shutdown", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -624,7 +624,7 @@ export service Greeter = {
     });
 
     it("emits exit with code 1 if shutdown was not called", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -640,7 +640,7 @@ export service Greeter = {
     });
 
     it("returns workspace symbols for workspace/symbol", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -659,12 +659,12 @@ export service Greeter = {
     });
 
     it("offers a deterministic whole-document formatter code action", () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       const uri = "file:///example.fun";
       server.onDidOpenHandler({
         textDocument: {
           uri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "value=1",
         },
@@ -687,7 +687,7 @@ export service Greeter = {
 
   describe("Document Synchronization & Diagnostic Reporting", () => {
     it("publishes empty diagnostics for clean valid FunkScript documents on didOpen", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -704,7 +704,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///workspace/valid.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: 'export greeting = "hello"\nexport add = (a: Number, b: Number) => a + b\n',
           },
@@ -718,7 +718,7 @@ export service Greeter = {
     });
 
     it("reports 0 diagnostics for optional properties and function parameters", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -733,7 +733,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///workspace/optional.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: [
               'ts { type RankingOrder = "asc" | "desc"; }',
@@ -749,7 +749,7 @@ export service Greeter = {
     });
 
     it("reports diagnostic for banned let keyword with exact line and column range", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -766,7 +766,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///workspace/error-let.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "let x = 10\n",
           },
@@ -777,7 +777,7 @@ export service Greeter = {
       const diagnostics = diagEvents[0].diagnostics;
       expect(diagnostics).toHaveLength(1);
       expect(diagnostics[0].severity).toBe(DiagnosticSeverity.Error);
-      expect(diagnostics[0].source).toBe("funscript");
+      expect(diagnostics[0].source).toBe("funkscript");
       expect(diagnostics[0].message).toContain("FunkScript has no 'let'");
       expect(diagnostics[0].range).toEqual({
         start: { line: 0, character: 0 },
@@ -786,7 +786,7 @@ export service Greeter = {
     });
 
     it("reports diagnostic on second line for banned operator with accurate range", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -804,7 +804,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///workspace/error-op.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: code,
           },
@@ -821,7 +821,7 @@ export service Greeter = {
     });
 
     it("reports an actionable diagnostic for ambiguous indentation", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -838,7 +838,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///workspace/error-indent.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "f = () =>\n  when true\n      x = 1\n     y = 2\n  => 0\n",
           },
@@ -853,7 +853,7 @@ export service Greeter = {
     });
 
     it("reports parser syntax errors with token positions", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -870,7 +870,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///workspace/error-parser.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "schema User\n",
           },
@@ -884,7 +884,7 @@ export service Greeter = {
     });
 
     it("updates diagnostics on textDocument/didChange (clearing errors when fixed)", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -904,7 +904,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "let a = 1\n",
           },
@@ -931,7 +931,7 @@ export service Greeter = {
     });
 
     it("clears diagnostics and untracks document on textDocument/didClose", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -950,7 +950,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "let invalid = 1\n",
           },
@@ -973,7 +973,7 @@ export service Greeter = {
     });
 
     it("tracks multiple open documents simultaneously", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -987,7 +987,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///doc1.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "x = 1\n",
           },
@@ -1000,7 +1000,7 @@ export service Greeter = {
         params: {
           textDocument: {
             uri: "file:///doc2.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "y = 2\n",
           },
@@ -1015,11 +1015,11 @@ export service Greeter = {
     it("accepts type-guard calls in boolean expressions without false diagnostics", () => {
       const source = `export check = (value: Unknown) => Array.isArray(value) and (value.length > 0)`;
       expect(
-        validateFunScript(source, `file://${process.cwd()}/type-guard.fun`),
+        validateFunkScript(source, `file://${process.cwd()}/type-guard.fun`),
       ).toEqual([]);
     });
 
-    it("validates FunkScript effect block errors using validateFunScript helper", () => {
+    it("validates FunkScript effect block errors using validateFunkScript helper", () => {
       const invalidEffectCode = `
 getUser = () =>
   effect {
@@ -1027,7 +1027,7 @@ getUser = () =>
   }
 `.trim();
 
-      const diagnostics = validateFunScript(
+      const diagnostics = validateFunkScript(
         invalidEffectCode,
         "file:///test.fun",
       );
@@ -1054,14 +1054,14 @@ calculate = (x: Number) =>
   temp
 `.trim();
 
-      const diagnostics = validateFunScript(
+      const diagnostics = validateFunkScript(
         invalidFunctionCode,
         "file:///test.fun",
       );
       expect(diagnostics).toHaveLength(1);
       const diag = diagnostics[0];
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
-      expect(diag.source).toBe("funscript");
+      expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
         "Function block must end with an explicit '=> returnValue'",
       );
@@ -1081,7 +1081,7 @@ calculate = (x: Number) =>
     });
 
     it("reports a missing brace at the end of an effect expression", () => {
-      const diagnostics = validateFunScript(
+      const diagnostics = validateFunkScript(
         "result = effect {\n  user <- fetchUser()",
         "file:///test.fun",
       );
@@ -1094,11 +1094,11 @@ calculate = (x: Number) =>
     it("reports diagnostic for rejected nonnumeric comparisons with actionable explanation and location", () => {
       const code =
         "export valid = (left: String, right: String) => left < right";
-      const diagnostics = validateFunScript(code, "file:///test.fun");
+      const diagnostics = validateFunkScript(code, "file:///test.fun");
       expect(diagnostics).toHaveLength(1);
       const diag = diagnostics[0];
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
-      expect(diag.source).toBe("funscript");
+      expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
         "< is only available for numbers; this operand has type string.",
       );
@@ -1117,7 +1117,7 @@ calculate = (x: Number) =>
 
   describe("Document Formatting (textDocument/formatting)", () => {
     it("formats unformatted documents and returns a TextEdit replacing the whole document range", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1134,7 +1134,7 @@ calculate = (x: Number) =>
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1165,7 +1165,7 @@ calculate = (x: Number) =>
     });
 
     it("formats functions and schemas conforming to FunkScript formatting rules", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1190,7 +1190,7 @@ export greet = (user: User) =>
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1215,7 +1215,7 @@ export greet = (user: User) =>
     });
 
     it("respects tabSize formatting option", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1236,7 +1236,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1262,7 +1262,7 @@ export schema Config = {
     });
 
     it("returns null when formatting an unknown or unopened document", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1284,7 +1284,7 @@ export schema Config = {
     });
 
     it("returns null when formatting document with syntax errors", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1299,7 +1299,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "let invalid = 123\n",
           },
@@ -1320,7 +1320,7 @@ export schema Config = {
     });
 
     it("matches CLI formatting for .funx documents and accepts unchanged partial ranges", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1335,7 +1335,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscriptx",
+            languageId: "funkscriptx",
             version: 1,
             text: source,
           },
@@ -1366,7 +1366,7 @@ export schema Config = {
     });
 
     it("returns empty array for empty documents", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1381,7 +1381,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "   \n\n  ",
           },
@@ -1402,7 +1402,7 @@ export schema Config = {
     });
 
     it("formats modified document after textDocument/didChange", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1417,7 +1417,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "x = 1\n",
           },
@@ -1450,14 +1450,14 @@ export schema Config = {
 
   describe("Go to Definition (textDocument/definition)", () => {
     it("navigates and renames through named re-exports", () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       const library = "file:///project/country.fun";
       const barrel = "file:///project/barrel.fun";
       const app = "file:///project/app.fun";
       server.onDidOpenHandler({
         textDocument: {
           uri: library,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export value = 1\n",
         },
@@ -1465,7 +1465,7 @@ export schema Config = {
       server.onDidOpenHandler({
         textDocument: {
           uri: barrel,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: 'export { value as amount } from "./country.js"\n',
         },
@@ -1473,7 +1473,7 @@ export schema Config = {
       server.onDidOpenHandler({
         textDocument: {
           uri: app,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: 'import { amount } from "./barrel.js"\nresult = amount\n',
         },
@@ -1496,13 +1496,13 @@ export schema Config = {
     });
 
     it("resolves imported workspace exports and supports outline and rename requests", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       const libraryUri = "file:///project/math.fun";
       const appUri = "file:///project/app.fun";
       server.onDidOpenHandler({
         textDocument: {
           uri: libraryUri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: "export add = (a, b) => a + b\n",
         },
@@ -1510,7 +1510,7 @@ export schema Config = {
       server.onDidOpenHandler({
         textDocument: {
           uri: appUri,
-          languageId: "funscript",
+          languageId: "funkscript",
           version: 1,
           text: 'import { add } from "./math.fun"\nresult = add(1, 2)\n',
         },
@@ -1571,7 +1571,7 @@ export schema Config = {
     });
 
     it("returns null when document is not open", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1594,7 +1594,7 @@ export schema Config = {
     });
 
     it("returns null for empty documents", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1609,7 +1609,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "   \n\n  ",
           },
@@ -1630,7 +1630,7 @@ export schema Config = {
     });
 
     it("returns null when cursor is on whitespace or non-identifier token", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1645,7 +1645,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "x = 42 + 10\n",
           },
@@ -1672,7 +1672,7 @@ export schema Config = {
     });
 
     it("returns null for undefined / unresolved identifiers", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1687,7 +1687,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "y = unknownVariable + 1\n",
           },
@@ -1708,7 +1708,7 @@ export schema Config = {
     });
 
     it("resolves function calls to top-level function declaration range", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1728,7 +1728,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1756,7 +1756,7 @@ export schema Config = {
     });
 
     it("resolves function definition when cursor is directly on declaration identifier", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1773,7 +1773,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1801,7 +1801,7 @@ export schema Config = {
     });
 
     it("resolves exported function declarations including the export statement range", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1821,7 +1821,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1849,7 +1849,7 @@ export schema Config = {
     });
 
     it("resolves variable usages to top-level variable declaration range", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1866,7 +1866,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1894,7 +1894,7 @@ export schema Config = {
     });
 
     it("resolves function parameters inside function body", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1911,7 +1911,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1940,7 +1940,7 @@ export schema Config = {
     });
 
     it("resolves local variable bindings inside block statements", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -1961,7 +1961,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -1990,7 +1990,7 @@ export schema Config = {
     });
 
     it("resolves type references to schema declaration range", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2013,7 +2013,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2041,7 +2041,7 @@ export schema Config = {
     });
 
     it("resolves tagged union variant constructors to their variant declaration", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2063,7 +2063,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2091,7 +2091,7 @@ export schema Config = {
     });
 
     it("resolves error declarations and service declarations", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2102,8 +2102,9 @@ export schema Config = {
       const uri = "file:///services.fun";
       const source = [
         "error NotFound = { id: String }",
-        "service OrderService",
+        "service OrderService = {",
         "  getOrder: (id: String) => Effect<Order, NotFound>",
+        "}",
         "result = OrderService",
       ].join("\n");
 
@@ -2113,7 +2114,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2134,29 +2135,29 @@ export schema Config = {
       expect(errRes.error).toBeUndefined();
       expect((errRes.result as Location).range).toEqual({
         start: { line: 0, character: 0 },
-        end: { line: 1, character: 0 },
+        end: { line: 0, character: source.split("\n")[0].length },
       });
 
-      // Cursor on 'OrderService' on line 3, character 12
+      // Cursor on 'OrderService' in the binding.
       const svcRes = (await server.handleMessage({
         jsonrpc: "2.0",
         id: 29,
         method: "textDocument/definition",
         params: {
           textDocument: { uri },
-          position: { line: 3, character: 12 },
+          position: { line: 4, character: 12 },
         },
       })) as ResponseMessage;
 
       expect(svcRes.error).toBeUndefined();
       expect((svcRes.result as Location).range).toEqual({
         start: { line: 1, character: 0 },
-        end: { line: 3, character: 0 },
+        end: { line: 3, character: 1 },
       });
     });
 
     it("resolves effect-bound variables inside effect block expressions", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2179,7 +2180,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2208,7 +2209,7 @@ export schema Config = {
     });
 
     it("resolves pattern variables inside match expression arms", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2230,7 +2231,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2258,7 +2259,7 @@ export schema Config = {
     });
 
     it("resolves draft parameters inside mut block expressions", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2281,7 +2282,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2309,7 +2310,7 @@ export schema Config = {
     });
 
     it("resolves imported specifiers to the import declaration", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2329,7 +2330,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2357,7 +2358,7 @@ export schema Config = {
     });
 
     it("updates definitions after document changes via textDocument/didChange", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2372,7 +2373,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "foo = 10\nbar = foo\n",
           },
@@ -2408,7 +2409,7 @@ export schema Config = {
     });
 
     it("returns LocationLink array when client capability linkSupport is enabled", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2433,7 +2434,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: source,
           },
@@ -2471,7 +2472,7 @@ export schema Config = {
     });
 
     it("resolves go-to-definition for non-first branches of an OrPattern", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 21,
@@ -2491,7 +2492,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
       const response = (await server.handleMessage({
@@ -2516,7 +2517,7 @@ export schema Config = {
 
   describe("Hover Provider (textDocument/hover)", () => {
     it("shows imported TypeScript schema structure and Effect representation", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2532,7 +2533,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
       const response = (await server.handleMessage({
@@ -2548,7 +2549,7 @@ export schema Config = {
     });
 
     it("simplifies complex inferred record types cleanly on LSP hover", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2568,7 +2569,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
       const response = (await server.handleMessage({
@@ -2585,7 +2586,7 @@ export schema Config = {
     });
 
     it("shows optional properties in imported TypeScript schema hover", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2601,7 +2602,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
       const response = (await server.handleMessage({
@@ -2617,7 +2618,7 @@ export schema Config = {
     });
 
     it("returns null when document is not open", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2640,7 +2641,7 @@ export schema Config = {
     });
 
     it("returns null for empty documents", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2655,7 +2656,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "   \n  ",
           },
@@ -2676,7 +2677,7 @@ export schema Config = {
     });
 
     it("returns null on whitespace and shows the type of a user identifier", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2691,7 +2692,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri,
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "myCustomVar = 123\n",
           },
@@ -2726,7 +2727,7 @@ export schema Config = {
     });
 
     it("returns rich Markdown hover documentation for language keywords (service, effect, match, mut)", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2736,16 +2737,16 @@ export schema Config = {
 
       const uri = "file:///keywords.fun";
       const text = [
-        "export service UserRepo",
+        "export service UserRepo = {",
         "  find: (id: String) => Effect<User, NotFound>",
-        "",
+        "}",
         "getUser = (id: String) =>",
         "  effect {",
         "    mut count = 0",
         "    user <- UserRepo.find(id)",
         "    => match user",
         "      | Some(u) => u",
-        "      | None => fail(NotFound(id))",
+        "      | None => fail(NotFound({ id }))",
         "  }",
       ].join("\n");
 
@@ -2753,7 +2754,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -2776,7 +2777,7 @@ export schema Config = {
         }),
       );
       expect((serviceHover.contents as any).value).toContain("Context.Service");
-      expect((serviceHover.contents as any).value).toContain("```funscript");
+      expect((serviceHover.contents as any).value).toContain("```funkscript");
       expect(serviceHover.range).toBeDefined();
 
       // 2. Hover on 'effect'
@@ -2833,7 +2834,7 @@ export schema Config = {
     });
 
     it("returns rich Markdown hover documentation for interop keywords (js, ts)", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2858,7 +2859,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -2894,7 +2895,7 @@ export schema Config = {
     });
 
     it("returns rich Markdown hover documentation for primitives and built-in types", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2910,7 +2911,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -2944,7 +2945,7 @@ export schema Config = {
     });
 
     it("returns rich Markdown hover documentation for syntax operators (<- , |> , => , ???)", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -2969,7 +2970,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -3027,7 +3028,7 @@ export schema Config = {
     });
 
     it("returns rich Markdown hover documentation for Effect methods and Layer methods", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -3045,7 +3046,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -3095,7 +3096,7 @@ export schema Config = {
     });
 
     it("returns helpful disallowed keyword explanation when hovering over banned keywords", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -3110,7 +3111,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -3132,7 +3133,7 @@ export schema Config = {
     });
 
     it("resiliently provides hover documentation even in files with parse errors", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 1,
@@ -3147,7 +3148,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -3167,7 +3168,7 @@ export schema Config = {
     });
 
     it("disambiguates hover by position when a symbol name appears multiple times", async () => {
-      const server = new FunScriptLspServer();
+      const server = new FunkScriptLspServer();
       await server.handleMessage({
         jsonrpc: "2.0",
         id: 81,
@@ -3194,7 +3195,7 @@ export schema Config = {
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
-          textDocument: { uri, languageId: "funscript", version: 1, text },
+          textDocument: { uri, languageId: "funkscript", version: 1, text },
         },
       });
 
@@ -3350,7 +3351,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri: "file:///test.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "let bad = true\n",
           },
@@ -3384,7 +3385,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri: "file:///fmt-stdio.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: 'x =    42\ny = "hi"\n',
           },
@@ -3424,7 +3425,7 @@ export schema Config = {
         params: {
           textDocument: {
             uri: "file:///def-stdio.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
             text: "val = 42\nres = val + 1\n",
           },
@@ -3464,9 +3465,9 @@ export schema Config = {
         params: {
           textDocument: {
             uri: "file:///hover-stdio.fun",
-            languageId: "funscript",
+            languageId: "funkscript",
             version: 1,
-            text: "service UserService\n",
+            text: "service UserService = {}\n",
           },
         },
       } as any);

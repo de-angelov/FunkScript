@@ -18,7 +18,7 @@ FunkScript is currently version `0.1.x`. During pre-1.0 development:
 
 - The language syntax, typechecker, compiler, and standard library bindings evolve rapidly.
 - Backwards compatibility guarantees apply to verified and documented language features within minor releases, but breaking changes may be introduced across minor versions (e.g. `0.1.0` to `0.2.0`) to correct design defects, improve type safety, or synchronize with the Effect ecosystem.
-- No historical shims, legacy-syntax edition flags, or multi-release transitional wrappers are maintained for obsolete constructs. Active CLI and `funscript.config.fun` flags (`--no-ts`, `--no-global-this`, `--bare-pipelines`, `--no-deep-destructure`, and `effectOnly`) enforce stricter project dialect restrictions rather than backwards-compatibility modes.
+- No historical shims, legacy-syntax edition flags, or multi-release transitional wrappers are maintained for obsolete constructs. Active CLI and `funkscript.config.fun` flags (`--no-ts`, `--no-global-this`, `--bare-pipelines`, `--no-deep-destructure`, and `effectOnly`) enforce stricter project dialect restrictions rather than backwards-compatibility modes.
 
 ### The Strict Zero-Alias Invariant
 
@@ -51,7 +51,7 @@ When upstream Effect renames, restructures, or deprecates module exports:
 
 Effect v4 renamed `catchAll` to `catch`. In FunkScript:
 
-```funscript
+```funkscript
 # Obsolete alias (rejected):
 export recover = task |> catchAll((err) => Effect.succeed("fallback"))
 
@@ -63,7 +63,7 @@ export recover = task |> catch((err) => Effect.succeed("fallback"))
 
 Effect v4 uses `forkChild` for spawning managed child fibers:
 
-```funscript
+```funkscript
 # Obsolete Effect alias (rejected):
 export spawned = effect {
   fiber <- task |> fork
@@ -88,7 +88,7 @@ When language syntax, grammar, or AST semantics evolve:
 1. **Static Rejection:** Deprecated syntax is rejected at parse time or during semantic validation.
 2. **Actionable Diagnostics:** Error messages must cite the canonical replacement and highlight the exact source span.
 3. **No Silent Semantic Shifts:** The compiler never silently converts legacy syntax into new syntax if runtime semantics could diverge or mask developer intent.
-4. **No Automated CLI Codemods (TASK-104 & TASK-166):** Unattended CLI migration commands (such as `funscript migrate`) have been formally declined to avoid silent semantic corruption. Codebases rely strictly on immediate, actionable compiler diagnostics to guide developers during manual updates.
+4. **No Automated CLI Codemods (TASK-104 & TASK-166):** Unattended CLI migration commands (such as `funkscript migrate`) have been formally declined to avoid silent semantic corruption. Codebases rely strictly on immediate, actionable compiler diagnostics to guide developers during manual updates.
 
 ### Major Implemented Syntax Rules and Protocols
 
@@ -96,7 +96,7 @@ When language syntax, grammar, or AST semantics evolve:
 
 Multi-statement function blocks and `effect` blocks require an explicit `=> value` return, with one targeted parser exemption in multi-statement function bodies: trailing bare expressions without `=>` are rejected by the parser **unless** the final expression in a multi-statement function block is a `MatchExpression` (`match ...`) or an `EffectBlockExpression` (`effect { ... }` / `effect.unscoped { ... }`). `effect` blocks always require an explicit `=> returnValue` with no trailing-expression exemption:
 
-```funscript
+```funkscript
 # Outdated syntax (rejected: ParseError - Function block must end with an explicit '=> returnValue'):
 sum = (a: Number, b: Number) => {
   a + b
@@ -122,7 +122,7 @@ _Note:_ Single-expression lambda bodies (`(a, b) => a + b`) and single-statement
 
 The relational operators `<`, `<=`, `>`, and `>=` are strictly restricted to proven numeric operands. Applying relational operators to strings, records, or domain types is statically rejected:
 
-```funscript
+```funkscript
 # Invalid (rejected: Operator '<' cannot be applied to types 'string' and 'string'):
 isEarlier = (a: String, b: String) => a < b
 
@@ -135,7 +135,7 @@ isEarlier = (a: String, b: String) => Order.lessThan(String.Order)(a, b)
 
 Value equality uses `#=` and `#!` (compiling to `Equal.equals`). Reference identity uses `@=` and is restricted to non-primitive reference types:
 
-```funscript
+```funkscript
 # Invalid (rejected: Reference identity '@=' cannot be used with primitive values):
 isSame = (a: Number, b: Number) => a @= b
 
@@ -161,7 +161,7 @@ FunkScript pipelines (`value |> stage(...)`) allow bare stage names to resolve t
 
 For example, when the receiver is a proven array:
 
-```funscript
+```funkscript
 # Source:
 export incremented = [1, 2, 3] |> map((x) => x + 1)
 
@@ -191,7 +191,7 @@ When a bare stage matches multiple candidate modules in [`PIPELINE_COMPANION_CAT
 
 In the function below, `data` has an unannotated/unproven parameter type:
 
-```funscript
+```funkscript
 # Ambiguous bare call without a proven receiver type:
 export process = (data) => data |> map((x) => x + 1)
 ```
@@ -208,14 +208,14 @@ Developers resolve ambiguity by providing explicit companion qualification or ty
 
 **Approach A: Explicit Companion Call (Recommended)**
 
-```funscript
+```funkscript
 export processArray = (data) => data |> Array.map((x) => x + 1)
 export processOption = (data) => data |> Option.map((x) => x + 1)
 ```
 
 **Approach B: Proven Receiver Type via Type Annotation or Local Binding**
 
-```funscript
+```funkscript
 export processArray = (data: Array<Number>) => data |> map((x) => x + 1)
 
 export processOption = () => {

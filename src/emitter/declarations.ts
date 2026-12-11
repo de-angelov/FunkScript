@@ -20,6 +20,8 @@ import type {
 import { emitAssemblyScript } from "./assemblyscript.js";
 import { renderExportFrom, renderImport } from "./imports.js";
 import type { RecordFieldInfo } from "./match.js";
+import type { SchemaTypeFieldOptions } from "./schema-type-field.js";
+import { GenericErrorSchemaError } from "../errors.js";
 
 export interface DeclarationEmitterContext {
   emitExpression(expr: Expression): string;
@@ -30,7 +32,10 @@ export interface DeclarationEmitterContext {
     typeParams?: TypeParameter[],
     forArrowExpression?: boolean,
   ): string;
-  emitSchemaTypeField(typeNode: TypeNode): string;
+  emitSchemaTypeField(
+    typeNode: TypeNode,
+    options?: SchemaTypeFieldOptions,
+  ): string;
   emitBindingTarget(target: BindingTarget | Pattern): string;
   emitSchemaDeclaration(decl: SchemaDeclaration, isExport: boolean): string;
   emitWhenStatement(stmt: WhenStatement): string;
@@ -228,15 +233,29 @@ function substituteTypeParameters(
         ...type,
         typeNode: substituteTypeParameters(type.typeNode, constraints),
       };
-    case "IndexedAccessTypeNode":
+    case "IndexedAccessTypeNode": {
+      const objectType = substituteTypeParameters(type.objectType, constraints);
+      const indexType = substituteTypeParameters(type.indexType, constraints);
+      const record = unwrapParenthesizedType(objectType);
+      const key = unwrapParenthesizedType(indexType);
+      if (record.kind === "RecordTypeNode" && key.kind === "LiteralTypeNode") {
+        const field = record.fields.find(({ name }) => name.name === key.value);
+        if (field) return field.typeAnnotation;
+      }
       return {
         ...type,
-        objectType: substituteTypeParameters(type.objectType, constraints),
-        indexType: substituteTypeParameters(type.indexType, constraints),
+        objectType,
+        indexType,
       };
+    }
     default:
       return type;
   }
+}
+
+function unwrapParenthesizedType(type: TypeNode): TypeNode {
+  while (type.kind === "ParenthesizedTypeNode") type = type.typeNode;
+  return type;
 }
 
 /**
@@ -247,15 +266,18 @@ function substituteTypeParameters(
 function genericFieldSchema(
   ctx: DeclarationEmitterContext,
   fieldType: TypeNode,
-  typeParams: TypeParameter[],
+  constraints: ReadonlyMap<string, TypeNode>,
 ): string {
-  const constraints = new Map<string, TypeNode>();
-  for (const param of typeParams) {
-    if (!param.constraint) return "Schema.Unknown";
-    constraints.set(param.name.name, param.constraint);
-  }
   return ctx.emitSchemaTypeField(
     substituteTypeParameters(fieldType, constraints),
+    {
+      onUnsupported(type) {
+        throw new GenericErrorSchemaError(
+          `'${ctx.emitTypeNode(type)}' is not a runtime schema-backed type for this generic error field.`,
+          fieldType.span,
+        );
+      },
+    },
   );
 }
 
@@ -270,8 +292,19 @@ export function emitErrorDeclaration(
 
   if (decl.typeParams?.length) {
     const className = `${name}$Class`;
-    const paramNames = new Set(decl.typeParams.map((p) => p.name.name));
-    const typeArgs = decl.typeParams.map((p) => p.name.name).join(", ");
+    const yieldableErrorType = `${name}$YieldableError`;
+    const constraints = new Map<string, TypeNode>();
+    for (const param of decl.typeParams) {
+      if (!param.constraint) {
+        throw new GenericErrorSchemaError(
+          `Generic error '${name}' has unconstrained type parameter '${param.name.name}'.`,
+          param.span,
+        );
+      }
+      constraints.set(param.name.name, param.constraint);
+    }
+    const paramNames = new Set(constraints.keys());
+    const typeArgs = [...paramNames].join(", ");
     const declaredParams = ctx.emitTypeParameters(decl.typeParams);
     const arrowParams = ctx.emitTypeParameters(decl.typeParams, true);
     const constructorArgs = decl.fields
@@ -282,7 +315,7 @@ export function emitErrorDeclaration(
     const classFields = decl.fields
       .map((f) => {
         const schema = typeMentionsNames(f.typeAnnotation, paramNames)
-          ? genericFieldSchema(ctx, f.typeAnnotation, decl.typeParams!)
+          ? genericFieldSchema(ctx, f.typeAnnotation, constraints)
           : ctx.emitSchemaTypeField(f.typeAnnotation);
         return `  ${f.name.name}: ${schema}`;
       })
@@ -298,7 +331,7 @@ export function emitErrorDeclaration(
       ? `{\n  readonly _tag: "${name}";\n${interfaceFields}\n}`
       : `{ readonly _tag: "${name}" }`;
     const argsBody = constructorArgs ? `{ ${constructorArgs} }` : "{}";
-    return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\n${exp}interface ${name}${declaredParams} ${interfaceBody}\n${exp}const ${name} = ${arrowParams} (args: ${argsBody}): ${name}<${typeArgs}> => new ${className}(args) as unknown as ${name}<${typeArgs}>;`;
+    return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\ntype ${yieldableErrorType} = import("effect/Cause").YieldableError;\n${exp}interface ${name}${declaredParams} extends ${yieldableErrorType} ${interfaceBody}\n${exp}const ${name} = ${arrowParams} (args: ${argsBody}): ${name}<${typeArgs}> => new ${className}(args) as unknown as ${name}<${typeArgs}>;`;
   }
 
   const fields = decl.fields
@@ -431,11 +464,11 @@ export function emitUnpackedRecordPattern(options: {
       }
       const elemOpt = `Option.flatMap(${optRef}, ($v) => Option.fromNullishOr($v[${i}]))`;
       if (el.kind === "RecordPattern") {
-        const subOpt = `$funscriptOpt${syntheticDestructureId++}`;
+        const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
         lines.push(`${indent}const ${subOpt} = ${elemOpt};`);
         unpackOptionalRecord(el, subOpt, undefined);
       } else if (el.kind === "ArrayPattern") {
-        const subOpt = `$funscriptOpt${syntheticDestructureId++}`;
+        const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
         lines.push(`${indent}const ${subOpt} = ${elemOpt};`);
         unpackOptionalArray(el, subOpt);
       } else {
@@ -457,7 +490,7 @@ export function emitUnpackedRecordPattern(options: {
     if (restField) {
       const nonRest = recPat.fields.filter((f) => !f.isRest);
       lines.push(
-        `${indent}${exp}${keyword} ${restField.key.name} = Option.map(${optRef}, ({ ${nonRest.map((f) => `${f.key.name}: _${f.key.name}`).join(", ")}, ...$funscriptRest }) => $funscriptRest);`,
+        `${indent}${exp}${keyword} ${restField.key.name} = Option.map(${optRef}, ({ ${nonRest.map((f) => `${f.key.name}: _${f.key.name}`).join(", ")}, ...$funkscriptRest }) => $funkscriptRest);`,
       );
     }
     for (const f of recPat.fields) {
@@ -474,11 +507,11 @@ export function emitUnpackedRecordPattern(options: {
         ? `Option.flatMap(${optRef}, ($v) => Option.fromNullishOr($v.${f.key.name}))`
         : `Option.map(${optRef}, ($v) => $v.${f.key.name})`;
       if (f.pattern?.kind === "RecordPattern") {
-        const subOpt = `$funscriptOpt${syntheticDestructureId++}`;
+        const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
         lines.push(`${indent}const ${subOpt} = ${mappedOpt};`);
         unpackOptionalRecord(f.pattern, subOpt, info?.fields);
       } else if (f.pattern?.kind === "ArrayPattern") {
-        const subOpt = `$funscriptOpt${syntheticDestructureId++}`;
+        const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
         lines.push(`${indent}const ${subOpt} = ${mappedOpt};`);
         unpackOptionalArray(f.pattern, subOpt);
       } else {
@@ -498,7 +531,7 @@ export function emitUnpackedRecordPattern(options: {
     const restField = recPat.fields.find((f) => f.isRest);
     if (restField) {
       const nonRest = recPat.fields.filter((f) => !f.isRest);
-      const restTemp = `$funscriptRest${syntheticDestructureId++}`;
+      const restTemp = `$funkscriptRest${syntheticDestructureId++}`;
       lines.push(
         `${indent}const { ${nonRest.map((f) => `${f.key.name}: _${f.key.name}`).join(", ")}, ...${restTemp} } = ${currentPath};`,
       );
@@ -519,7 +552,7 @@ export function emitUnpackedRecordPattern(options: {
       const fieldPath = `${currentPath}.${f.key.name}`;
       if (f.pattern?.kind === "RecordPattern") {
         if (isOpt) {
-          const optTemp = `$funscriptOpt${syntheticDestructureId++}`;
+          const optTemp = `$funkscriptOpt${syntheticDestructureId++}`;
           addEffectImport("Option");
           lines.push(
             `${indent}const ${optTemp} = Option.fromNullishOr(${fieldPath});`,
@@ -530,7 +563,7 @@ export function emitUnpackedRecordPattern(options: {
         }
       } else if (f.pattern?.kind === "ArrayPattern") {
         if (isOpt) {
-          const optTemp = `$funscriptOpt${syntheticDestructureId++}`;
+          const optTemp = `$funkscriptOpt${syntheticDestructureId++}`;
           addEffectImport("Option");
           lines.push(
             `${indent}const ${optTemp} = Option.fromNullishOr(${fieldPath});`,
@@ -774,7 +807,7 @@ export function emitBindingDeclaration(
     if (canUseDirectInit) {
       sourceRef = (decl.init as Identifier).name;
     } else {
-      sourceRef = `$funscriptDestructure${syntheticDestructureId++}`;
+      sourceRef = `$funkscriptDestructure${syntheticDestructureId++}`;
       initStatement = `const ${sourceRef}${typeAnn} = ${initExpr};\n`;
     }
 
@@ -807,14 +840,14 @@ export function emitBindingDeclaration(
             ];
           }
           if (p.name.kind === "RecordPattern") {
-            const rawParam = `$funscriptParam${index}`;
+            const rawParam = `$funkscriptParam${index}`;
             if (!p.typeAnnotation) {
               return [
                 `  const ${ctx.emitBindingTarget(p.name)} = ${rawParam};`,
               ];
             }
             const typeAnn = p.typeAnnotation;
-            const decodedVar = `$funscriptDecoded${index}`;
+            const decodedVar = `$funkscriptDecoded${index}`;
             const decodeStmt = `  const ${decodedVar} = ${emitParamSchemaDecode(ctx, typeAnn, rawParam)};`;
             const { fields: recFields } = resolveRecordFieldsForType(
               ctx,
@@ -840,8 +873,8 @@ export function emitBindingDeclaration(
           if (patternHasOptionalField(p.name, recFields)) {
             ctx.addEffectImport("Option");
             const sourceRef = p.typeAnnotation
-              ? `$funscriptDecoded${index}`
-              : `$funscriptParam${index}`;
+              ? `$funkscriptDecoded${index}`
+              : `$funkscriptParam${index}`;
             return emitUnpackedRecordPattern({
               pat: p.name,
               basePath: sourceRef,
@@ -872,7 +905,7 @@ export function emitBindingDeclaration(
           const rest = p.isRest ? "..." : "";
           let name = ctx.emitBindingTarget(p.name);
           if (p.name.kind === "RecordPattern") {
-            name = `$funscriptParam${index}`;
+            name = `$funkscriptParam${index}`;
           }
           const t = p.typeAnnotation
             ? `: ${ctx.emitTypeNode(p.typeAnnotation)}`
@@ -899,10 +932,10 @@ export function emitBindingDeclaration(
             const mapped = new Map<string, RecordFieldInfo>();
             p.typeAnnotation.fields.forEach((field, fieldIndex) => {
               const binding = field.defaultValue
-                ? `$funscriptField${paramIndex}_${fieldIndex}`
+                ? `$funkscriptField${paramIndex}_${fieldIndex}`
                 : undefined;
               if (field.defaultValue) {
-                const raw = `$funscriptFieldRaw${paramIndex}_${fieldIndex}`;
+                const raw = `$funkscriptFieldRaw${paramIndex}_${fieldIndex}`;
                 recordDefaults.push(
                   `  const ${raw} = ${paramName}.${field.name.name};`,
                 );

@@ -11,7 +11,7 @@ import {
   renderLanguageContracts,
 } from "./language-contracts.mjs";
 
-export const findFunScriptFiles = async (directory) => {
+export const findFunkScriptFiles = async (directory) => {
   let entries;
   try {
     entries = await readdir(directory, { withFileTypes: true });
@@ -22,7 +22,7 @@ export const findFunScriptFiles = async (directory) => {
   const nested = await Promise.all(
     entries.map(async (entry) => {
       const file = join(directory, entry.name);
-      if (entry.isDirectory()) return findFunScriptFiles(file);
+      if (entry.isDirectory()) return findFunkScriptFiles(file);
       return entry.isFile() && (file.endsWith(".fun") || file.endsWith(".funx"))
         ? [file]
         : [];
@@ -48,13 +48,13 @@ ${entries
 
 ${item.summary}
 
-\`\`\`funscript
+\`\`\`funkscript
 ${item.signature}
 \`\`\`
 
 ${item.description}
 
-${PARSED_DOC_EXAMPLES.includes(item.name) ? `### Syntax-checked example\n\n\`\`\`funscript\n${item.snippet}\n\`\`\`\n` : ""}
+${PARSED_DOC_EXAMPLES.includes(item.name) ? `### Syntax-checked example\n\n\`\`\`funkscript\n${item.snippet}\n\`\`\`\n` : ""}
 ${item.seeAlso?.length ? `\nSee also: ${item.seeAlso.map((name) => `\`${name}\``).join(", ")}.` : ""}`,
   )
   .join("\n\n")}
@@ -111,7 +111,7 @@ export const generateReferenceDocs = async ({
   const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
   const { contracts } = await loadLanguageContracts(root);
 
-  const exampleFiles = (await findFunScriptFiles(resolve(root, "examples")))
+  const exampleFiles = (await findFunkScriptFiles(resolve(root, "examples")))
     .filter(
       (file) =>
         !relative(root, file)

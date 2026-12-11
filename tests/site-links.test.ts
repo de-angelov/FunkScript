@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkSiteLinks } from "../scripts/check-site-links.mjs";
 
-const makeDist = () => mkdtemp(join(tmpdir(), "funscript-site-links-"));
+const makeDist = () => mkdtemp(join(tmpdir(), "funkscript-site-links-"));
 
 describe("site link checker", () => {
   it("accepts existing pages and anchors", async () => {

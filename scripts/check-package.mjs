@@ -13,12 +13,16 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const temp = mkdtempSync(join(tmpdir(), "funscript-package-"));
+const temp = mkdtempSync(join(tmpdir(), "funkscript-package-"));
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const run = (command, args, cwd = temp) =>
   execFileSync(command, args, { cwd, stdio: "inherit" });
 try {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  if (Object.keys(manifest.bin).join() !== manifest.name)
+    throw new Error(
+      `The package must install a single '${manifest.name}' command`,
+    );
   const packed = JSON.parse(
     execFileSync(
       npm,
@@ -74,9 +78,7 @@ try {
     "--help",
   ]);
   if (process.platform !== "win32") {
-    for (const bin of ["funkscript", "funscript"]) {
-      run(join(temp, "node_modules", ".bin", bin), ["--version"]);
-    }
+    run(join(temp, "node_modules", ".bin", manifest.name), ["--version"]);
   }
   writeFileSync(
     join(temp, "interop.fun"),

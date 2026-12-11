@@ -100,7 +100,7 @@ export function toDiagnostic(
       end: { line: endLine, character: endChar },
     },
     severity: DiagnosticSeverity.Error,
-    source: "funscript",
+    source: "funkscript",
     code: diagnosticCode ?? code,
     message: rawMessage,
     ...(error instanceof ImportedSchemaError && error.related
@@ -182,7 +182,7 @@ export function validateSyntax(
   }
 }
 
-export function validateFunScript(
+export function validateFunkScript(
   source: string,
   uri: string = "<anonymous>",
   documentVersion?: number,

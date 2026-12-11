@@ -108,7 +108,7 @@ describe("CLI parseArgs helpers", () => {
     });
   });
 
-  it("uses only positional FunScript files as doctest filters", () => {
+  it("uses only positional FunkScript files as doctest filters", () => {
     expect(
       parseTestArgs([
         "--doctest",

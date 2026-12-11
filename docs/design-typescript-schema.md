@@ -46,7 +46,7 @@ untrusted values.
 
 ### A. Explicit import-time schema binding
 
-```funscript
+```funkscript
 import type { User as UserType } from "./model"
 schema User = from TypeScript<UserType>
 ```
@@ -57,7 +57,7 @@ work, and `TypeScript<T>` is illustrative syntax rather than supported syntax.
 
 ### B. Derive at the import site
 
-```funscript
+```funkscript
 import { schemaOf } from "funkscript/typescript"
 import type { User } from "./model"
 UserSchema = schemaOf<User>()
@@ -70,7 +70,7 @@ erased type at runtime.
 
 ### C. Explicit field mapping
 
-```funscript
+```funkscript
 schema User = {
   id: UUID
   name: NonEmptyString
@@ -149,7 +149,7 @@ defined.
 
 - **Approved Syntax (Declaration Modifier `ts schema`):**
   Uses `ts` as a declaration modifier directly in front of `schema`, aligning with FunkScript's existing `js` declaration modifier (`export js greet = ...`):
-  ```funscript
+  ```funkscript
   import type { User as UserType } from "./model"
 
   ts schema User = UserType

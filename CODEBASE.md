@@ -1,10 +1,10 @@
 # FunkScript Codebase Guide (for hand editing)
 
-This document is a practical map of the `funscript` repository so you can navigate and edit the
+This document is a practical map of the `funkscript` repository so you can navigate and edit the
 compiler, tooling, and tests by hand. It complements (does not replace) `docs/syntax.md`
 (language contract) and `docs/README.md` (documentation map).
 
-Repository root: `/home/dangelov/projects/funscript` (main branch `main`).
+The primary branch is `main`.
 
 ---
 
@@ -46,14 +46,14 @@ entry-module checks are in `src/compiler/entry-rules.ts`.
 ## 2. Repository layout
 
 ```
-funscript/
+funkscript/
   package.json            scripts, exports, deps
   tsconfig.json           src -> dist (NodeNext, strict)
   vitest.config.ts
   src/
     index.ts              public package exports
     ast/types.ts          AST node interfaces (631 lines)
-    errors.ts             FunScriptError base
+    errors.ts             FunkScriptError base
     compiler.ts           compileString / checkString orchestrators
     compiler/             semantic passes + TS context
     lexer/                tokenizer (indentation, JSX)
@@ -199,9 +199,9 @@ Cross-module analysis uses `options.virtualSources: Map<absPath, source>` and `s
 | File                                   | Role                                                                                                                                                                                                                                                               |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `typescript-context.ts`                | Reuses a ts.CompilerHost/Program across passes for one file.                                                                                                                                                                                                       |
-| `numeric-comparisons.ts`               | Marks `__funscriptNumericOperand(...)` wrappers, checks via tsc that both operands are numbers; throws `NumericComparisonError` with span.                                                                                                                         |
-| `pipelines/companions.ts`              | Marks `__funscriptPipelineSource` and `__funscriptDirectCall` markers, runs tsc to infer types across stages, resolves companion modules and abstract functions (chaining inferred stage types), and resolves typed comparisons (`lessThan`, `greaterThan`, etc.). |
-| `js-interop-nullability.ts`            | Resolves awaited TS type of `__funscriptJs` calls to set nullable flag.                                                                                                                                                                                            |
+| `numeric-comparisons.ts`               | Marks `__funkscriptNumericOperand(...)` wrappers, checks via tsc that both operands are numbers; throws `NumericComparisonError` with span.                                                                                                                         |
+| `pipelines/companions.ts`              | Marks `__funkscriptPipelineSource` and `__funkscriptDirectCall` markers, runs tsc to infer types across stages, resolves companion modules and abstract functions (chaining inferred stage types), and resolves typed comparisons (`lessThan`, `greaterThan`, etc.). |
+| `js-interop-nullability.ts`            | Resolves awaited TS type of `__funkscriptJs` calls to set nullable flag.                                                                                                                                                                                            |
 | `schemas/imported-schemas.ts`          | Resolves `schema X = from ts<T>` from imported TS types.                                                                                                                                                                                                           |
 | `schemas/imported-record-functions.ts` | Tracks functions with optional-record params across modules.                                                                                                                                                                                                       |
 | `package-record-contracts.ts`          | Resolves record contracts from package `.d.ts`.                                                                                                                                                                                                                    |
@@ -250,7 +250,7 @@ The formatter must be updated for any new AST node or it will crash on round-tri
 
 ## 11. LSP (`src/lsp/`)
 
-- `server.ts`: `FunScriptLspServer`, diagnostics, formatting, completions, hover, definition.
+- `server.ts`: `FunkScriptLspServer`, diagnostics, formatting, completions, hover, definition.
 - `docs.ts`: `DOC_CATALOG` (hover docs) — generated into `docs/reference/language.md`.
 - `completion.ts`, `hover.ts`, `definition.ts`, `navigation.ts`.
 - `index.ts`: exports `startLspServer`.
@@ -277,17 +277,17 @@ Commands: `build`, `emit`, `check`, `tsc`, `run`, `test`, `init` (`new`), `repl`
 
 - `vite.ts`: Vite transform plugin for `.fun`/`.funx`.
 - `bun.ts`: Bun loader plugin for `.fun`/`.funx`.
-- `bun-preload.ts`: Bun preload script registering `funscriptBunPlugin` (and `bun:test` globals when available).
+- `bun-preload.ts`: Bun preload script registering `funkscriptBunPlugin` (and `bun:test` globals when available).
 - `esbuild.ts`: esbuild plugin for `.fun`/`.funx`.
 - `server-boundary.ts`: shared server/client module boundary enforcement for bundler plugins.
-- `type-view.ts`: generates `.funscript/types` and maps generated TS diagnostics back to FunkScript for `funkscript tsc`.
+- `type-view.ts`: generates `.funkscript/types` and maps generated TS diagnostics back to FunkScript for `funkscript tsc`.
 
 ---
 
 ## 14. Tooling (`src/tooling/`)
 
 - `doc.ts`: API documentation generator backing `funkscript doc`.
-- `idiomatic.ts`: `auditIdiomaticFunScript` used by `funkscript check --idiomatic` and `scripts/check-idiomatic.mjs`.
+- `idiomatic.ts`: `auditIdiomaticFunkScript` used by `funkscript check --idiomatic` and `scripts/check-idiomatic.mjs`.
 - `pipeline-style.ts`: pipeline stage conversion backing `funkscript pipeline-style`.
 
 ---

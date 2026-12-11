@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/de-angelov/FunkScript/main/funscript.png" alt="FunkScript's purple chameleon mascot wearing sunglasses" width="480">
+  <img src="https://raw.githubusercontent.com/de-angelov/FunkScript/main/funkscript.png" alt="FunkScript's purple chameleon mascot wearing sunglasses" width="480">
 </p>
 
 <h1 align="center">FunkScript</h1>
@@ -33,7 +33,7 @@ The exact command surface is generated from the implementation in the [CLI refer
 
 ## Why FunkScript?
 
-```funscript
+```funkscript
 export schema Shape =
   | Circle(radius: Number)
   | Rect(width: Number, height: Number)
@@ -49,8 +49,8 @@ The output remains readable and debuggable. JavaScript interop uses a small shar
 `funkscript/js` runtime adapter, so projects using that feature need the FunkScript package
 available at runtime.
 
-The package is named `funkscript`. Existing `funscript.config.fun` and VS Code
-settings continue to use their original names for backwards compatibility.
+The package and CLI are named `funkscript`. Projects use `funkscript.config.fun`
+and the VS Code settings use the `funkscript.` prefix.
 
 ## What works today
 
@@ -67,7 +67,7 @@ In brief:
   with four templates, `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `tsc`,
   `clean`, and `version`.
 - **Build and editor integrations:** Vite, Bun, and esbuild plugins; Bun executable builds; watch
-  builds; project policies in `funscript.config.fun`; the generated TypeScript type view; and the
+  builds; project policies in `funkscript.config.fun`; the generated TypeScript type view; and the
   VS Code extension.
 - **Language server:** diagnostics, hover, go to definition, references, rename, symbols,
   completion, signature help, code actions, document and range formatting, folding, selection
@@ -96,7 +96,7 @@ Install FunkScript in a project:
 npm install -D funkscript
 ```
 
-Or install it globally for the `funkscript` / `funscript` commands:
+For a global `funkscript` command, run this from any directory.
 
 ```sh
 npm install -g funkscript
@@ -204,7 +204,7 @@ tests/            Compiler, CLI, formatter, LSP, and integration coverage
 
 ## Documentation
 
-- [Hosted documentation](https://funscript.denisangelov.xyz) — the Astro/Starlight site for guides and generated references.
+- [Hosted documentation](https://funkscript.denisangelov.xyz) — the Astro/Starlight site for guides and generated references.
 - [Feature coverage map](docs/feature-coverage.md) — every feature, its status (shipped, partial, planned), and its source.
 - [CLI reference](docs/reference/cli.md) — generated from the command catalogue.
 - [Package entry points](docs/reference/api.md) — generated from `package.json` exports.
@@ -220,7 +220,7 @@ tests/            Compiler, CLI, formatter, LSP, and integration coverage
 
 A top-level `as { ... }` block embeds high-performance WebAssembly routines written in [AssemblyScript](https://www.assemblyscript.org/). Exported functions are compiled to WebAssembly at FunkScript compile time and exposed locally as typed TypeScript functions:
 
-```funscript
+```funkscript
 as { export function square(value: f64): f64 { return value * value; } }
 
 export result = square(12)

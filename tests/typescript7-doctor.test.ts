@@ -12,7 +12,7 @@ it("reads VS Code JSONC settings and warns on invalid settings", async () => {
     const settings = join(root, ".vscode/settings.json");
     await writeFile(
       settings,
-      '{\n// Workspace override\n"funscript.serverPath": "relative//server",\n}',
+      '{\n// Workspace override\n"funkscript.serverPath": "relative//server",\n}',
     );
     const valid = await inspectCompilerVersions(root, "1.0.0");
     expect(
@@ -21,7 +21,7 @@ it("reads VS Code JSONC settings and warns on invalid settings", async () => {
       status: "warning",
       message: expect.stringContaining("relative//server"),
     });
-    await writeFile(settings, '{"funscript.serverPath": ');
+    await writeFile(settings, '{"funkscript.serverPath": ');
     const invalid = await inspectCompilerVersions(root, "1.0.0");
     expect(
       invalid.find((check) => check.name === "VS Code server setting"),
