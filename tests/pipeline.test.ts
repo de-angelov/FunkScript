@@ -240,6 +240,30 @@ export result = 15 |> clamp(0, 10)
     const compileOnly = (code: string) =>
       Effect.runPromise(compileString(code, "strict-pipeline.fun"));
 
+    it.each(["Array.map", "map"])(
+      "preserves contextual callback types through %s",
+      async (outerMap) => {
+        const source = `export result = [[1]] |> ${outerMap}((row) => row |> map((n) => n + 1))`;
+        const checked = await Effect.runPromise(
+          typeCheckSource(source, "contextual-pipeline.fun"),
+        );
+        expect(checked.success, checked.formattedOutput).toBe(true);
+
+        const invalid = await Effect.runPromise(
+          typeCheckSource(
+            source.replace("n + 1", "n.toUpperCase()"),
+            "contextual-pipeline.fun",
+          ),
+        );
+        expect(invalid.diagnostics).toContainEqual(
+          expect.objectContaining({
+            code: 2339,
+            message: expect.stringContaining("'number'"),
+          }),
+        );
+      },
+    );
+
     describe("Struct (pick / omit)", () => {
       it("resolves pick and omit for proven record literals, typed records, Record<K, V>, and unwrapped Option records", async () => {
         const literalCode = `

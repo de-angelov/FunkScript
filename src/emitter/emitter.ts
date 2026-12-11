@@ -1928,7 +1928,7 @@ export class Emitter {
       ? emittedStages.map((stage, index) =>
           index === 0
             ? stage
-            : `(__funkscriptPipelineValue) => (${stage})(__funkscriptPipelineStageInput(${stages[index].span.start.offset}, __funkscriptPipelineValue))`,
+            : `__funkscriptPipelineStage(${stages[index].span.start.offset}, ${stage})`,
         )
       : emittedStages;
     return `pipe(\n  ${checkedStages.join(",\n  ")}\n)`;

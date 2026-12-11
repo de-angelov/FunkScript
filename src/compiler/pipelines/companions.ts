@@ -298,7 +298,12 @@ export function inferPipelineCompanions(
         return namespaces.join("\n");
       },
     );
-    return `declare const decode: any;\nconst __funkscriptPipelineSource = <T,>(_id: number, value: T): T => value;\nconst __funkscriptPipelineStageInput = <T,>(_id: number, value: T): T => value;\nconst __funkscriptDirectCall = <T,>(_id: number, value: T): T => value;\nconst __funkscriptCallCallee = <T,>(_id: number, value: T): T => value;\n${checkerMarked}`;
+    return `declare const decode: any;
+const __funkscriptPipelineSource = <T,>(_id: number, value: T): T => value;
+const __funkscriptPipelineStage = <A, B>(_id: number, stage: (value: A) => B): (value: A) => B => stage;
+const __funkscriptDirectCall = <T,>(_id: number, value: T): T => value;
+const __funkscriptCallCallee = <T,>(_id: number, value: T): T => value;
+${checkerMarked}`;
   };
 
   let companions = new Map<number, PipelineCompanionModule>();
@@ -314,7 +319,7 @@ export function inferPipelineCompanions(
   let checkedResult:
     { sourceFile: ts.SourceFile; checker: Checker } | undefined;
   const pipelineSourceNodes = new Map<number, ts.CallExpression>();
-  const pipelineStageInputNodes = new Map<number, ts.CallExpression>();
+  const pipelineStageNodes = new Map<number, ts.CallExpression>();
   const directCallNodes = new Map<number, ts.CallExpression>();
   const callCalleeNodes = new Map<number, ts.CallExpression>();
   const pipelineBindingNames = new Map<
@@ -509,7 +514,7 @@ export function inferPipelineCompanions(
       constructorCalls = new Set<number>();
       bindingCompanions.clear();
       pipelineSourceNodes.clear();
-      pipelineStageInputNodes.clear();
+      pipelineStageNodes.clear();
       directCallNodes.clear();
       callCalleeNodes.clear();
 
@@ -687,11 +692,11 @@ export function inferPipelineCompanions(
           ) {
             pipelineSourceNodes.set(Number(node.arguments[0].text), node);
           } else if (
-            node.expression.text === "__funkscriptPipelineStageInput" &&
+            node.expression.text === "__funkscriptPipelineStage" &&
             node.arguments.length === 2 &&
             ts.isNumericLiteral(node.arguments[0])
           ) {
-            pipelineStageInputNodes.set(Number(node.arguments[0].text), node);
+            pipelineStageNodes.set(Number(node.arguments[0].text), node);
           } else if (
             node.expression.text === "__funkscriptDirectCall" &&
             node.arguments.length === 2 &&
@@ -789,23 +794,26 @@ export function inferPipelineCompanions(
         for (let i = 1; i < stages.length; i++) {
           try {
             const stage = stages[i];
-            const stageInputNode = pipelineStageInputNodes.get(
-              stage.span.start.offset,
-            );
-            if (stageInputNode) {
-              const stageInputType = checker.getTypeAtLocation(
-                stageInputNode.arguments[1],
-              );
-              // The wrapper used to expose the stage input to TypeScript can lose
-              // the concrete type at the first pipe boundary (Effect.pipe's
-              // overloads may infer `any`). Preserve the type we already tracked
-              // from the pipeline source or preceding stage in that case.
-              currentCompanion =
-                companionForType(stageInputType) ?? currentCompanion;
-              currentType =
-                stageInputType.flags & (TypeFlags.Any | TypeFlags.Unknown)
-                  ? currentType
-                  : stageInputType;
+            const stageNode = pipelineStageNodes.get(stage.span.start.offset);
+            if (stageNode) {
+              // Keep the stage in pipe's contextual position so data-last calls
+              // can infer their callback parameters from the preceding value.
+              const stageInput = checker
+                .getContextualType(stageNode)
+                ?.getCallSignatures()[0]
+                ?.getParameters()[0];
+              if (stageInput) {
+                const stageInputType = checker.getTypeOfSymbolAtLocation(
+                  stageInput,
+                  stageNode,
+                );
+                currentCompanion =
+                  companionForType(stageInputType) ?? currentCompanion;
+                if (
+                  !(stageInputType.flags & (TypeFlags.Any | TypeFlags.Unknown))
+                )
+                  currentType = stageInputType;
+              }
               stageInputCompanions.set(
                 stage.span.start.offset,
                 currentCompanion ?? "Unknown",
