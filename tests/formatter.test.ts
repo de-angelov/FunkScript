@@ -369,16 +369,17 @@ schema Pair = from ts<FirstType, SecondType>
 
   it("formats error declarations and service declarations", () => {
     const unformatted = `
-export error NotFound(id: String)
-export error Empty
+export error NotFound = { id: String }
+export error Empty = {}
 
-export service Greeter "greeter-v1"
+export service Greeter "greeter-v1" = {
     greet: (name: String) => Effect<String>
     farewell: (name: String) => Effect<Void, NotFound>
+}
 `.trim();
     const formatted = format(unformatted);
     expect(formatted).toBe(
-      `export error NotFound(id: String)\nexport error Empty\n\nexport service Greeter "greeter-v1"\n  greet: (name: String) => Effect<String>\n  farewell: (name: String) => Effect<Void, NotFound>\n`,
+      `export error NotFound = {\n  id: String\n}\nexport error Empty = {}\n\nexport service Greeter "greeter-v1" = {\n  greet: (name: String) => Effect<String>\n  farewell: (name: String) => Effect<Void, NotFound>\n}\n`,
     );
     expect(format(formatted)).toBe(formatted);
   });

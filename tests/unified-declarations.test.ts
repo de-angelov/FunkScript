@@ -12,9 +12,13 @@ import {
 const compile = (source: string) =>
   Effect.runPromise(compileString(source, "unified.fun"));
 
-function hoverAt(source: string, word: string): string {
-  const match = new RegExp(`\\b${word}\\b`).exec(source);
-  if (!match) throw new Error(`missing ${word}`);
+function hoverAt(source: string, word: string, occurrence = 0): string {
+  const pattern = new RegExp(`\\b${word}\\b`, "g");
+  let match: RegExpExecArray | null = null;
+  for (let index = 0; index <= occurrence; index++) {
+    match = pattern.exec(source);
+    if (!match) throw new Error(`missing ${word} #${occurrence}`);
+  }
   const before = source.slice(0, match.index);
   const line = before.split("\n").length - 1;
   const character = match.index - before.lastIndexOf("\n") - 1;
@@ -47,10 +51,10 @@ describe("unified declaration shape", () => {
     expect(fields).toEqual(["a", "b", "c"]);
   });
 
-  it("compiles `error Name = { ... }` to the same tagged error as the legacy form", async () => {
-    const newForm = await compile(`error UserNotFound = {\n  id: Number\n}`);
-    const legacy = await compile(`error UserNotFound(id: Number)`);
-    expect(newForm.typescript).toBe(legacy.typescript);
+  it("compiles multi-line and single-line error bodies identically", async () => {
+    const multiline = await compile(`error UserNotFound = {\n  id: Number\n}`);
+    const inline = await compile(`error UserNotFound = { id: Number }`);
+    expect(multiline.typescript).toBe(inline.typescript);
   });
 
   it("compiles `service Name [tag] = { ... }` to a Context.Service", async () => {
@@ -63,13 +67,13 @@ describe("unified declaration shape", () => {
     expect(result.typescript).toContain(`("custom/greeter") {}`);
   });
 
-  it("keeps legacy forms formatting as before", () => {
-    const source = `export error NotFound(id: String)\n\nexport service Greeter "greeter-v1"\n  greet: (name: String) => Effect<String>\n`;
-    expect(format(source)).toBe(source);
-  });
-
-  it("keeps bare legacy errors bare", () => {
-    expect(format("export error Empty\n")).toBe("export error Empty\n");
+  it("rejects the legacy error and service bodies", async () => {
+    await expect(compile(`error NotFound(id: String)`)).rejects.toThrow(
+      /use a braced body/,
+    );
+    await expect(
+      compile(`service Greeter\n  greet: (name: String) => Effect<String>`),
+    ).rejects.toThrow(/use a braced body/);
   });
 
   it("formats the new forms with braces and is idempotent", () => {
@@ -97,10 +101,15 @@ describe("unified declaration shape", () => {
     );
   });
 
-  it("hovers legacy declarations with their original syntax", () => {
-    const source = `export error NotFound(id: String)\n\nexport service Greeter\n  greet: (name: String) => Effect<String>`;
-    expect(hoverAt(source, "NotFound")).toContain("export error NotFound(");
-    expect(hoverAt(source, "Greeter")).toContain("export service Greeter\n");
+  it("resolves unannotated layer parameters from the service contract", () => {
+    const source = `export service Greeter = {\n  greet: (who: String) => Effect<String>\n}\n\nexport Live = Greeter {\n  greet: (who) => Effect.succeed(who)\n}`;
+    expect(hoverAt(source, "who", 1)).toContain("who: String");
+  });
+
+  it("hovers declarations with the canonical braced syntax", () => {
+    const source = `export error NotFound = { id: String }\n\nexport service Greeter = {\n  greet: (name: String) => Effect<String>\n}`;
+    expect(hoverAt(source, "NotFound")).toContain("export error NotFound = {");
+    expect(hoverAt(source, "Greeter")).toContain("export service Greeter = {");
   });
 
   it("emits generic errors as a schema class plus a typed constructor", async () => {
@@ -305,15 +314,15 @@ export main =
     ).toBe(true);
   });
 
-  it("keeps legacy forms working with type parameters", async () => {
-    const source = `export service Repo<T> "custom/repo"\n  find: (id: String) => Effect<T>\n\nexport error Box<T extends String>(value: T)\n`;
+  it("supports type parameters on the canonical braced form", async () => {
+    const source = `export service Repo<T> "custom/repo" = {\n  find: (id: String) => Effect<T>\n}\n\nexport error Box<T extends String> = {\n  value: T\n}\n`;
     const result = await compile(source);
     expect(result.typescript).toContain("interface Repo$Shape<T>");
     expect(result.typescript).toContain('("custom/repo") {}');
     expect(result.typescript).toContain("interface Box<T extends string>");
     expect(format(source)).toBe(source);
     const checked = await Effect.runPromise(
-      typeCheckSource(source, "legacy-generics.fun"),
+      typeCheckSource(source, "generic-forms.fun"),
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
   });

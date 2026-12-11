@@ -394,15 +394,45 @@ function findServiceMemberParameterAtPosition(
   posLine: number,
   posCol: number,
 ): Parameter | null {
+  const declarations = new Map<string, ServiceDeclaration>();
   for (const top of program.body) {
     const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
     if (decl.kind !== "ServiceDeclaration") continue;
+    declarations.set(decl.id.name, decl);
     for (const member of decl.members)
       for (const parameter of member.typeAnnotation.params)
         if (isPositionInSpan(posLine, posCol, parameter.name.span))
           return parameter;
   }
-  return null;
+
+  // An unannotated implementation parameter takes its type from the service
+  // contract. Resolve it from the AST so hover does not depend on TypeScript
+  // inferring through the layer expression.
+  let fromContract: Parameter | null = null;
+  walkAst(program, (node) => {
+    if (fromContract || node.kind !== "ServiceLayerExpression") return;
+    if (node.implementation.kind !== "RecordExpression") return;
+    const service = declarations.get(formatServiceName(node.service));
+    if (!service) return;
+    for (const entry of node.implementation.entries) {
+      if (entry.kind !== "FieldEntry" || !entry.key.name) continue;
+      const implementation = entry.value;
+      if (implementation.kind !== "FunctionExpression") continue;
+      const parameterIndex = implementation.params.findIndex((parameter) =>
+        isPositionInSpan(posLine, posCol, parameter.name.span),
+      );
+      if (parameterIndex < 0) continue;
+      const member = service.members.find(
+        (item) => item.name.name === entry.key.name,
+      );
+      const declared = member?.typeAnnotation.params[parameterIndex];
+      if (declared?.typeAnnotation) {
+        fromContract = declared;
+        return false;
+      }
+    }
+  });
+  return fromContract;
 }
 
 export function formatRecordMemberHover(

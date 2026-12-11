@@ -27,7 +27,10 @@ export schema ApiResponse =
   | ServerError(statusCode: Number, message: String)
 
 // Effect TaggedError representation
-export error GithubApiError(statusCode: Number, message: String)
+export error GithubApiError = {
+  statusCode: Number
+  message: String
+}
 
 export schema RateLimitInfo = {
   resetTime: Number

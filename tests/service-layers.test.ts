@@ -4,8 +4,9 @@ import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
 import { execute, typeCheck } from "./helpers/index.js";
 
-const greeter = `export service Greeter
+const greeter = `export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 `;
 
 describe("service layer expressions", () => {
@@ -63,16 +64,16 @@ export shadow = (greeting: Number) => greeting {}`,
     expect(result.success).toBe(false);
     expect(result.diagnostics[0]).toMatchObject({
       file: "missing-service-member.fun",
-      line: 4,
+      line: 5,
     });
     expect(result.diagnostics[0]?.message).toContain("greet");
   });
 
   it("keeps acquired resources alive for the lifetime of the layer", async () => {
     const source = `import { Effect, Ref } from "effect"
-export service Session
+export service Session = {
   isOpen: (label: String) => Effect<Boolean>
-
+}
 export main = effect {
   state <- Ref.make(false)
   live = Session {

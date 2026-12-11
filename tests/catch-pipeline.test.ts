@@ -4,8 +4,8 @@ import { execute, typeCheck, expectCompileError } from "./helpers/index.js";
 import { format } from "../src/formatter/index.js";
 
 const source = `import { Effect } from "effect"
-error Missing(message: String)
-error Offline(message: String)
+error Missing = { message: String }
+error Offline = { message: String }
 export recover = (value: Effect<String, Missing | Offline>) =>
   value
   |> catch
@@ -15,7 +15,7 @@ export recover = (value: Effect<String, Missing | Offline>) =>
 describe("catch pipeline", () => {
   it("allows catch inside a match arm", async () => {
     const nested = `import { Effect, Option } from "effect"
-error Missing(message: String)
+error Missing = { message: String }
 export recover = (opt: Option<Effect<String, Missing>>) =>
   match opt
     | None => Effect.succeed("none")
@@ -106,8 +106,8 @@ ts {
 
   it("supports standalone catch (eff) and catch eff with Tag(_) and OrPattern tags", async () => {
     const standalone = `import { Effect } from "effect"
-error Missing(message: String)
-error Offline(message: String)
+error Missing = { message: String }
+error Offline = { message: String }
 export recoverParen = (value: Effect<String, Missing | Offline>) =>
   catch (value)
     | Missing(cause) => Effect.succeed(cause.message)

@@ -369,7 +369,7 @@ export ts schema Users = Array<UserType>
 
   describe("Error Declarations", () => {
     it("parses ErrorDeclaration with fields", () => {
-      const ast = parse(`error NotFound(id: String, code: Number)`);
+      const ast = parse(`error NotFound = { id: String, code: Number }`);
       const err = ast.body[0] as ErrorDeclaration;
 
       expect(err.kind).toBe("ErrorDeclaration");
@@ -380,21 +380,28 @@ export ts schema Users = Array<UserType>
     });
 
     it("parses ErrorDeclaration without fields", () => {
-      const ast = parse(`error Unauthorized`);
+      const ast = parse(`error Unauthorized = {}`);
       const err = ast.body[0] as ErrorDeclaration;
 
       expect(err.kind).toBe("ErrorDeclaration");
       expect(err.id.name).toBe("Unauthorized");
       expect(err.fields.length).toBe(0);
     });
+
+    it("rejects the legacy parenthesized form with canonical guidance", () => {
+      expect(() => parse(`error NotFound(id: String)`)).toThrow(
+        /error' declarations use a braced body.*error Name = \{ field: Type \}/s,
+      );
+    });
   });
 
   describe("Service Declarations", () => {
     it("parses ServiceDeclaration with members and default tag", () => {
       const ast = parse(`
-service UserRepo
+service UserRepo = {
   find: (id: String) => Effect<User, NotFound>
   save: (user: User) => Effect<Void>
+}
 `);
       const svc = ast.body[0] as ServiceDeclaration;
 
@@ -404,14 +411,15 @@ service UserRepo
       expect(svc.members.length).toBe(2);
 
       expect(svc.members[0].name.name).toBe("find");
-      expect(svc.members[0].signature.kind).toBe("FunctionTypeNode");
+      expect(svc.members[0].typeAnnotation.kind).toBe("FunctionTypeNode");
       expect(svc.members[1].name.name).toBe("save");
     });
 
     it("parses ServiceDeclaration with custom tag string", () => {
       const ast = parse(`
-service PaymentGateway "custom/payment/gateway"
+service PaymentGateway "custom/payment/gateway" = {
   charge: (amount: Number) => Effect<Receipt, PaymentFailed>
+}
 `);
       const svc = ast.body[0] as ServiceDeclaration;
 
@@ -423,6 +431,12 @@ service PaymentGateway "custom/payment/gateway"
       });
       expect(svc.members.length).toBe(1);
       expect(svc.members[0].name.name).toBe("charge");
+    });
+
+    it("rejects the legacy indented form with canonical guidance", () => {
+      expect(() =>
+        parse(`service UserRepo\n  find: (id: String) => Effect<User>`),
+      ).toThrow(/service' declarations use a braced body/);
     });
   });
 
@@ -1098,7 +1112,7 @@ increment = (value) =>
       expect(() => parse(`schema Opt = | Some(val?: Number)`)).toThrowError(
         /Optional '\?' variant field syntax is disabled in FunkScript/,
       );
-      expect(() => parse(`error Bad(code?: Number)`)).toThrowError(
+      expect(() => parse(`error Bad = { code?: Number }`)).toThrowError(
         /Optional '\?' error field syntax is disabled in FunkScript/,
       );
     });

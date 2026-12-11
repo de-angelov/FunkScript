@@ -22,10 +22,10 @@ export schema User = {
 }
 
 /// Service managing user entities.
-export service UserService
+export service UserService = {
   get: (id: String) => Effect<User>
   save: (user: User) => Effect<Void>
-
+}
 /// Format user display name.
 /// \`\`\`funscript
 /// formatUser({ id: "1", name: "Ada", email: "ada@lovelace.org" })
@@ -34,7 +34,7 @@ export formatUser = (u: User) =>
   => "{u.name} <{u.email}>"
 
 /// Recoverable error when user is absent.
-export error UserNotFound(id: String)
+export error UserNotFound = { id: String }
 `;
 
   it("extracts schemas, services, functions, and errors from source", () => {

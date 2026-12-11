@@ -6,7 +6,9 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { createServer } from "node:http"
 
-export error ValidationError(message: String)
+export error ValidationError = {
+  message: String
+}
 
 schema Credentials = {
   username: String |> Schema.check(Schema.isMinLength(1))

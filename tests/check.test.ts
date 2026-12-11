@@ -1766,7 +1766,7 @@ export handle = (tier: DeliveryTier) =>
       const result = await Effect.runPromise(
         typeCheckSource(
           `
-export error Boom(message: String)
+export error Boom = { message: String }
 
 export foo = (x: Number) => Effect.fail(Boom({ message: "x" }))
 

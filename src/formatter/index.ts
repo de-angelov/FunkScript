@@ -437,13 +437,6 @@ export class Formatter {
 
   private formatErrorDeclaration(decl: ErrorDeclaration): string {
     const typeParams = this.formatTypeParameters(decl.typeParams);
-    if (decl.legacySyntax) {
-      const fields =
-        decl.fields.length > 0
-          ? `(${decl.fields.map((f) => `${f.name.name}: ${this.formatType(f.typeAnnotation)}`).join(", ")})`
-          : "";
-      return `error ${decl.id.name}${typeParams}${fields}`;
-    }
     if (decl.fields.length === 0) {
       return `error ${decl.id.name}${typeParams} = {}`;
     }
@@ -478,9 +471,6 @@ export class Formatter {
         return `${leading}${memberIndent}${m.name.name}: ${this.formatType(m.typeAnnotation)}${trailing}`;
       })
       .join("\n");
-    if (decl.legacySyntax) {
-      return `service ${decl.id.name}${typeParams}${tag}\n${members}`;
-    }
     if (decl.members.length === 0) {
       return `service ${decl.id.name}${typeParams}${tag} = {}`;
     }

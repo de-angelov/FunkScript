@@ -61,8 +61,9 @@ export program = effect {
         `
 import { Effect } from "effect"
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 `.trim(),
       );
       const consumerPath = path.join(dir, "consumer.fun");

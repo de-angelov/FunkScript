@@ -2,8 +2,9 @@
 
 import { Console, Effect } from "effect"
 
-export service Greeter
+export service Greeter = {
   greet: (name: String) => Effect<String>
+}
 
 export GreeterLive = Greeter {
   greet: (name) => Effect.succeed("Hello, {name}!")

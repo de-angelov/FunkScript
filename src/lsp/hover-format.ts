@@ -460,12 +460,6 @@ function formatErrorSignature(
 ): string {
   const prefix = isExported ? "export " : "";
   const typeParams = formatDeclarationTypeParams(decl.typeParams);
-  if (decl.legacySyntax) {
-    const fields = decl.fields
-      .map((f) => `${f.name.name}: ${formatTypeNode(f.typeAnnotation)}`)
-      .join(", ");
-    return `${prefix}error ${decl.id.name}${typeParams}${fields ? `(${fields})` : ""}`;
-  }
   if (decl.fields.length === 0) {
     return `${prefix}error ${decl.id.name}${typeParams} = {}`;
   }
@@ -482,15 +476,6 @@ function formatServiceSignature(
   const prefix = isExported ? "export " : "";
   const typeParams = formatDeclarationTypeParams(decl.typeParams);
   const tag = decl.customTag ? ` ${decl.customTag.raw}` : "";
-  if (decl.legacySyntax) {
-    if (decl.members.length === 0) {
-      return `${prefix}service ${decl.id.name}${typeParams}${tag}`;
-    }
-    const members = decl.members
-      .map((m) => `  ${formatServiceMemberSignature(m)}`)
-      .join("\n");
-    return `${prefix}service ${decl.id.name}${typeParams}${tag}\n${members}`;
-  }
   if (decl.members.length === 0) {
     return `${prefix}service ${decl.id.name}${typeParams}${tag} = {}`;
   }

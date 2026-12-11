@@ -5,8 +5,9 @@
 - `schema`, `error`, and `service` now share one declaration shape:
   `keyword Name [<T>] [tag] = body`. Error and service declarations accept a
   braced body (`error NotFound = { id: Number }`,
-  `service Greeter = { greet: ... }`); the legacy `error Name(...)` and indented
-  `service Name` forms still compile and are preserved by the formatter. Type
+  `service Greeter = { greet: ... }`). The legacy `error Name(...)` and indented
+  `service Name` bodies were removed under the Strict Zero-Alias policy and now
+  fail with a diagnostic that shows the canonical form. Type
   parameters work on all three: generic errors emit a typed constructor and
   interface, and generic services emit a shape interface plus a typed alias for
   parameter annotations. Generic error type parameters must be constrained to a

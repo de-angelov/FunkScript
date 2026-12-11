@@ -1,4 +1,4 @@
-export error Boom(message: String)
+export error Boom = { message: String }
 
 export failWithBoom = () => Effect.fail(Boom({ message: "failure" }))
 

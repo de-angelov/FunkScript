@@ -34,7 +34,7 @@ export makeBox = (v: String) => Box(v)`;
   });
 
   it("does not emit new for ordinary functions or FunkScript error constructors", async () => {
-    const code = `error Boom(message: String)
+    const code = `error Boom = { message: String }
 helper = (x: Number) => x + 1
 export run = () =>
   err = Boom({ message: "fail" })

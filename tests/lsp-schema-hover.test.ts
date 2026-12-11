@@ -13,11 +13,11 @@ function hoverName(source: string, name: string): string {
 
 describe("data schema and contract hover", () => {
   it("shows a union schema instead of any", () => {
-    const source = `export error ValidationError(message: String)
-export error UsernameTaken(message: String)
-export error InvalidCredentials(message: String)
-export error DatabaseError(message: String)
-export error CryptoError(message: String)
+    const source = `export error ValidationError = { message: String }
+export error UsernameTaken = { message: String }
+export error InvalidCredentials = { message: String }
+export error DatabaseError = { message: String }
+export error CryptoError = { message: String }
 export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | DatabaseError | CryptoError`;
     const hover = hoverName(source, "AppError");
     expect(hover).toContain("ValidationError");

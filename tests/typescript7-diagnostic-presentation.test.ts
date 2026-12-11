@@ -89,7 +89,7 @@ it("presents every diagnostic in the catalog", async () => {
 
 it("keeps imported error names readable in Effect diagnostics", async () => {
   const files = {
-    "src/__ts7_errors__/errors.fun": "export error Boom(message: String)",
+    "src/__ts7_errors__/errors.fun": "export error Boom = { message: String }",
     "src/__ts7_errors__/use.fun": `import { Effect } from "effect"
 import { Boom as Failure } from "./errors.fun"
 export failWithBoom = () => Effect.fail(Failure({ message: "failure" }))
@@ -107,7 +107,7 @@ export operation = (): Effect<Number, Never, Never> => failWithBoom()`,
 it("keeps the original type error if success and error channels both differ", async () => {
   const file = "src/__ts7_errors__/mixed.fun";
   const source = `import { Effect } from "effect"
-export error Boom(message: String)
+export error Boom = { message: String }
 export failWithBoom = (): Effect<String, Boom, Never> => Effect.fail(Boom({ message: "failure" }))
 export operation = (): Effect<Number, Never, Never> => failWithBoom()`;
   const diagnostics = await checkTypeScript7({ [file]: source });

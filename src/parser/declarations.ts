@@ -388,9 +388,8 @@ interface DeclarationHeader {
 
 /**
  * Shared header for `schema`, `error`, and `service`:
- * `keyword Name[<T>] ["tag"] =`. The `=` is required for `schema` and optional
- * for the other two so the legacy `error Name(...)` and indented `service Name`
- * forms keep parsing.
+ * `keyword Name[<T>] ["tag"] =`. Callers that need a custom diagnostic for a
+ * missing `=` pass `requireEquals: false` and validate `hasEquals` themselves.
  */
 function parseDeclarationHeader(
   ctx: DeclarationParserContext,
@@ -727,26 +726,26 @@ function parseErrorField(ctx: DeclarationParserContext): ErrorField {
   };
 }
 
-function parseErrorFields(
-  ctx: DeclarationParserContext,
-  braced: boolean,
-): ErrorField[] {
+function parseErrorFields(ctx: DeclarationParserContext): ErrorField[] {
   const fields: ErrorField[] = [];
-  const close = braced ? TokenType.RBRACE : TokenType.RPAREN;
 
   ctx.skipNewlines();
-  if (braced) ctx.match(TokenType.INDENT);
+  ctx.match(TokenType.INDENT);
 
-  while (!ctx.check(close) && !ctx.check(TokenType.DEDENT) && !ctx.isAtEnd()) {
+  while (
+    !ctx.check(TokenType.RBRACE) &&
+    !ctx.check(TokenType.DEDENT) &&
+    !ctx.isAtEnd()
+  ) {
     ctx.skipNewlines();
-    if (ctx.check(close) || ctx.check(TokenType.DEDENT)) break;
+    if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
     fields.push(parseErrorField(ctx));
+    ctx.match(TokenType.COMMA);
     ctx.skipNewlines();
-    if (!braced && !ctx.match(TokenType.COMMA)) break;
   }
 
-  if (braced) ctx.match(TokenType.DEDENT);
-  ctx.consume(close, `Expected '${braced ? "}" : ")"}' after error fields`);
+  ctx.match(TokenType.DEDENT);
+  ctx.consume(TokenType.RBRACE, "Expected '}' after error fields");
   return fields;
 }
 
@@ -754,23 +753,25 @@ export function parseErrorDeclaration(
   ctx: DeclarationParserContext,
 ): ErrorDeclaration {
   const header = parseDeclarationHeader(ctx, TokenType.ERROR);
-  let fields: ErrorField[] = [];
-  const legacySyntax = !header.hasEquals;
 
-  if (header.hasEquals) {
-    ctx.skipNewlines();
-    if (!ctx.check(TokenType.LBRACE)) {
-      throw new ParseError(
-        "Expected '{' after '=' in error declaration",
-        ctx.peek().span,
-      );
-    }
-    ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
-    fields = parseErrorFields(ctx, true);
-  } else if (ctx.check(TokenType.LPAREN)) {
-    ctx.consume(TokenType.LPAREN, "Expected '(' after error name");
-    fields = parseErrorFields(ctx, false);
+  if (!header.hasEquals) {
+    throw new ParseError(
+      ctx.check(TokenType.LPAREN)
+        ? "'error' declarations use a braced body. Write 'error Name = { field: Type }'."
+        : "Expected '=' after error name",
+      ctx.peek().span,
+    );
   }
+
+  ctx.skipNewlines();
+  if (!ctx.check(TokenType.LBRACE)) {
+    throw new ParseError(
+      "Expected '{' after '=' in error declaration",
+      ctx.peek().span,
+    );
+  }
+  ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
+  const fields = parseErrorFields(ctx);
 
   ctx.consumeNewlineOrEof("Expected newline after error declaration");
 
@@ -779,7 +780,6 @@ export function parseErrorDeclaration(
     id: header.id,
     typeParams: header.typeParams,
     fields,
-    ...(legacySyntax ? { legacySyntax: true } : {}),
     span: { start: header.start, end: ctx.previous().span.end },
   };
 }
@@ -809,45 +809,38 @@ export function parseServiceDeclaration(
   const header = parseDeclarationHeader(ctx, TokenType.SERVICE, {
     customTag: true,
   });
-  const members: ServiceMember[] = [];
-  let legacySyntax = false;
 
-  if (header.hasEquals) {
-    ctx.skipNewlines();
-    if (!ctx.check(TokenType.LBRACE)) {
-      throw new ParseError(
-        "Expected '{' after '=' in service declaration",
-        ctx.peek().span,
-      );
-    }
-    ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
-    ctx.skipNewlines();
-    ctx.match(TokenType.INDENT);
-    while (
-      !ctx.check(TokenType.RBRACE) &&
-      !ctx.check(TokenType.DEDENT) &&
-      !ctx.isAtEnd()
-    ) {
-      ctx.skipNewlines();
-      if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
-      members.push(parseServiceMember(ctx));
-      ctx.skipNewlines();
-      ctx.match(TokenType.COMMA);
-    }
-    ctx.match(TokenType.DEDENT);
-    ctx.consume(TokenType.RBRACE, "Expected '}' after service members");
-  } else {
-    legacySyntax = true;
-    ctx.consume(TokenType.NEWLINE, "Expected newline before service members");
-    ctx.consume(TokenType.INDENT, "Expected indent before service members");
-    while (!ctx.check(TokenType.DEDENT) && !ctx.isAtEnd()) {
-      ctx.skipNewlines();
-      if (ctx.check(TokenType.DEDENT)) break;
-      members.push(parseServiceMember(ctx));
-      ctx.skipNewlines();
-    }
-    ctx.consume(TokenType.DEDENT, "Expected unindent after service members");
+  if (!header.hasEquals) {
+    throw new ParseError(
+      "'service' declarations use a braced body. Write 'service Name = { method: (...) => Effect<...> }'.",
+      ctx.peek().span,
+    );
   }
+
+  ctx.skipNewlines();
+  if (!ctx.check(TokenType.LBRACE)) {
+    throw new ParseError(
+      "Expected '{' after '=' in service declaration",
+      ctx.peek().span,
+    );
+  }
+  ctx.consume(TokenType.LBRACE, "Expected '{' after '='");
+  const members: ServiceMember[] = [];
+  ctx.skipNewlines();
+  ctx.match(TokenType.INDENT);
+  while (
+    !ctx.check(TokenType.RBRACE) &&
+    !ctx.check(TokenType.DEDENT) &&
+    !ctx.isAtEnd()
+  ) {
+    ctx.skipNewlines();
+    if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
+    members.push(parseServiceMember(ctx));
+    ctx.skipNewlines();
+    ctx.match(TokenType.COMMA);
+  }
+  ctx.match(TokenType.DEDENT);
+  ctx.consume(TokenType.RBRACE, "Expected '}' after service members");
 
   return {
     kind: "ServiceDeclaration",
@@ -855,7 +848,6 @@ export function parseServiceDeclaration(
     typeParams: header.typeParams,
     customTag: header.customTag,
     members,
-    ...(legacySyntax ? { legacySyntax: true } : {}),
     span: { start: header.start, end: ctx.previous().span.end },
   };
 }

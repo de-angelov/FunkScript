@@ -176,8 +176,6 @@ export interface ErrorDeclaration extends NodeBase {
   id: UpperIdentifier;
   typeParams?: TypeParameter[];
   fields: ErrorField[];
-  /** Set for the legacy `error Name(fields)` form so the formatter preserves it. */
-  legacySyntax?: boolean;
 }
 
 /**
@@ -201,8 +199,6 @@ export interface ServiceDeclaration extends NodeBase {
   typeParams?: TypeParameter[];
   customTag?: StringLiteral;
   members: ServiceMember[];
-  /** Set for the legacy `service Name` + indented members form. */
-  legacySyntax?: boolean;
 }
 
 export interface ServiceMember extends DeclaredField {

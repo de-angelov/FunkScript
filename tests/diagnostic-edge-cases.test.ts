@@ -20,7 +20,7 @@ describe("diagnostic edge cases", () => {
   });
   it("reports an error-channel mismatch when the success type contains nested generics", async () => {
     const source = `import { Effect, Option } from "effect"
-export error Boom(message: String)
+export error Boom = { message: String }
 export failWithBoom = () => Effect.fail(Boom({ message: "failure" }))
 export operation = (): Effect<Option<Option<String>>, Never, Never> => failWithBoom()`;
     const result = await Effect.runPromise(
@@ -33,7 +33,7 @@ export operation = (): Effect<Option<Option<String>>, Never, Never> => failWithB
   });
   it("retains the original type error when both success and error channels differ", async () => {
     const source = `import { Effect } from "effect"
-export error Boom(message: String)
+export error Boom = { message: String }
 export failWithBoom = (): Effect<String, Boom, Never> => Effect.fail(Boom({ message: "failure" }))
 export operation = (): Effect<Number, Never, Never> => failWithBoom()`;
     const result = await Effect.runPromise(
@@ -59,7 +59,7 @@ export operation = (): Effect<Number, Never, Never> => failWithBoom()`;
       ["Boom as Failure", "Failure"],
     ]) {
       const files = {
-        "src/diagnostic-errors.fun": "export error Boom(message: String)",
+        "src/diagnostic-errors.fun": "export error Boom = { message: String }",
         "src/diagnostic-use.fun": `import { Effect } from "effect"
 import { ${specifier} } from "./diagnostic-errors.fun"
 export failWithBoom = () => Effect.fail(${name}({ message: "failure" }))

@@ -1569,9 +1569,10 @@ export service Greeter = { greet: (name: String) => Effect<String> }
 export service Greeter "custom/tag" = { greet: (name: String) => Effect<String> }
 ```
 
-The legacy forms `error Name(fields)` and `service Name` followed by an indented
-member list are still accepted and are preserved by the formatter. All three also
-accept type parameters:
+The parenthesized `error Name(fields)` and indented `service Name` forms were
+removed under the Strict Zero-Alias policy; the parser rejects them with the
+canonical form in the diagnostic. All three declarations also accept type
+parameters:
 
 ```funscript
 export error Box<T extends String> = { value: T }

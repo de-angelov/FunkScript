@@ -8,7 +8,9 @@ import { SqlClient } from "effect/sql"
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
 import { NodeRuntime } from "@effect/platform-node"
 
-export error DbFailure(message: String)
+export error DbFailure = {
+  message: String
+}
 
 schema Row = {
   id: Int

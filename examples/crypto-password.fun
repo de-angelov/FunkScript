@@ -6,7 +6,9 @@ import { Digest, Kdf, SecureRandom } from "effect/crypto"
 import { NodeCrypto } from "@effect/platform-node"
 import { Hex } from "effect/encoding"
 
-export error CryptoFailure(message: String)
+export error CryptoFailure = {
+  message: String
+}
 
 export schema HashedPassword = String |> Schema.brand("HashedPassword")
 
@@ -20,9 +22,10 @@ decodeHex = (value: String) =>
   |> getSuccess
   |> getOrElse(() => Uint8Array.of())
 
-export service PasswordHasher
+export service PasswordHasher = {
   hash: (password: String) => Effect<HashedPassword, CryptoFailure>
   verify: (password: String, stored: HashedPassword) => Effect<Boolean, CryptoFailure>
+}
 
 PasswordHasherLive = Layer.effect(PasswordHasher, effect {
   kdf <- Kdf.Kdf
