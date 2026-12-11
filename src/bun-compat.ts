@@ -10,6 +10,7 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { getBunPluginRuntime, isBunRuntime } from "./bun-env.js";
 
 /**
  * TypeScript 7's synchronous API client reads `stdout._handle.fd` and
@@ -34,11 +35,7 @@ interface CompatStream {
   destroy(): void;
 }
 
-const isBun =
-  typeof Bun !== "undefined" ||
-  Boolean((process.versions as { bun?: string }).bun);
-
-if (isBun && process.platform !== "win32") installBunCompat();
+if (isBunRuntime() && process.platform !== "win32") installBunCompat();
 
 function installBunCompat(): void {
   const require = createRequire(import.meta.url);
@@ -171,21 +168,6 @@ function safeClose(fd: number | undefined): void {
   }
 }
 
-interface BunPluginRuntime {
-  plugin?(plugin: {
-    name: string;
-    setup(build: {
-      onLoad(
-        args: { filter: RegExp },
-        callback: (args: { path: string }) => {
-          contents: string;
-          loader?: string;
-        },
-      ): void;
-    }): void;
-  }): void;
-}
-
 const SYNC_CHANNEL_IMPORT =
   /import\s*\{\s*spawn\s*,?\s*\}\s*from\s*["']node:child_process["'];?/;
 
@@ -202,8 +184,8 @@ export function rewriteTs7SyncChannelSpawn(source: string): string {
 }
 
 function installSyncChannelRewrite(): void {
-  const runtime = (globalThis as { Bun?: BunPluginRuntime }).Bun;
-  if (typeof runtime?.plugin !== "function") return;
+  const runtime = getBunPluginRuntime();
+  if (!runtime?.plugin) return;
   runtime.plugin({
     name: "funkscript-ts7-bun-compat",
     setup(build) {

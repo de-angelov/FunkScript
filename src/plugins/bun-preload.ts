@@ -1,4 +1,5 @@
 import "../bun-compat.js";
+import { getBunPluginRuntime } from "../bun-env.js";
 
 process.env.FUNSCRIPT_BUN_PRELOADED = "1";
 
@@ -7,12 +8,9 @@ process.env.FUNSCRIPT_BUN_PRELOADED = "1";
 // place before Bun loads the sync channel module.
 const { funscriptBunPlugin } = await import("./bun.js");
 
-type BunGlobal = {
-  plugin: (plugin: unknown) => void;
-};
-declare const Bun: BunGlobal | undefined;
-if (typeof Bun !== "undefined" && typeof Bun.plugin === "function") {
-  Bun.plugin(funscriptBunPlugin());
+const bunRuntime = getBunPluginRuntime();
+if (bunRuntime?.plugin) {
+  bunRuntime.plugin(funscriptBunPlugin());
   try {
     const bunTest = (await import("bun:test")) as unknown as Record<
       string,
