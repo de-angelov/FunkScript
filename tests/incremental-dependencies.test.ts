@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import {
   mkdirSync,
@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { incrementalDependencyKeys } from "../src/compiler/incremental-dependencies.js";
+import * as packages from "../src/compiler/package-fingerprint.js";
 import {
   createTypeCheckCache,
   typeCheckVirtualFiles,
@@ -80,6 +81,26 @@ describe("incremental dependency invalidation", () => {
       '{"extends":"./other.json"}',
     );
     expect(incrementalDependencyKeys(files, cwd).get(file)).toBeUndefined();
+  });
+
+  it("skips package scans for files whose compilation cannot be reused", () => {
+    const cwd = process.cwd();
+    const files = snapshot(cwd, {
+      "fingerprint-test-component.funx":
+        'import { Effect } from "effect"\nexport value = Effect.succeed(1)',
+      "fingerprint-test-untracked.fun":
+        'import { Effect } from "effect"\nimport { other } from "./untracked.ts"\nexport value = Effect.succeed(other)',
+    });
+    const fingerprint = vi.spyOn(packages, "packageFingerprint");
+    try {
+      expect([...incrementalDependencyKeys(files, cwd).values()]).toEqual([
+        undefined,
+        undefined,
+      ]);
+      expect(fingerprint).not.toHaveBeenCalled();
+    } finally {
+      fingerprint.mockRestore();
+    }
   });
 
   it("tracks declared transitive package dependencies", () => {

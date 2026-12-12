@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { DeclarationReferenceCache } from "../src/compiler/declaration-reference-cache.js";
 import { packageFingerprint } from "../src/compiler/package-fingerprint.js";
 
 it("keeps declaration dependency detection conservative with TypeScript 7", () => {
@@ -33,6 +34,40 @@ it("keeps declaration dependency detection conservative with TypeScript 7", () =
       writeFileSync(declaration, reference);
       expect(fingerprint(), reference).toBeUndefined();
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("reuses declaration analysis across cache instances and recovers from malformed data", () => {
+  const root = mkdtempSync(
+    path.join(tmpdir(), "funkscript-declaration-cache-"),
+  );
+  const file = path.join(root, "references.json");
+  const parse = vi.fn(() => ["./dependency.js"]);
+  try {
+    const first = new DeclarationReferenceCache(file);
+    expect(first.getOrParse("first-content", parse)).toEqual([
+      "./dependency.js",
+    ]);
+    first.flush();
+
+    const reopened = new DeclarationReferenceCache(file);
+    expect(reopened.getOrParse("first-content", parse)).toEqual([
+      "./dependency.js",
+    ]);
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(reopened.getOrParse("changed-content", parse)).toEqual([
+      "./dependency.js",
+    ]);
+    expect(parse).toHaveBeenCalledTimes(2);
+
+    writeFileSync(file, "invalid JSON");
+    const recovered = new DeclarationReferenceCache(file);
+    expect(recovered.getOrParse("first-content", parse)).toEqual([
+      "./dependency.js",
+    ]);
+    expect(parse).toHaveBeenCalledTimes(3);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

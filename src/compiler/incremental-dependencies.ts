@@ -73,17 +73,22 @@ export function incrementalDependencyKeys(
   for (const [filename, source] of sources) {
     const dependencies: string[] = [];
     const packages: string[] = [];
-    const environment = environmentFor(filename);
-    let safe = !filename.endsWith(".funx") && environment !== undefined;
-    let usesImplicitEffect = false;
+    const environment = filename.endsWith(".funx")
+      ? undefined
+      : environmentFor(filename);
+    let safe = environment !== undefined;
+    if (!safe) {
+      graph.set(filename, { dependencies, packages, safe });
+      continue;
+    }
     try {
       const ast = new Parser(
         new Lexer(source, filename).tokenize(),
         filename,
         source,
       ).parse();
+      const specifiers = new Set<string>();
       walkAst(ast, (node) => {
-        const kind = typeof node.kind === "string" ? node.kind : "";
         if (
           [
             "TsEscapeDeclaration",
@@ -91,9 +96,11 @@ export function incrementalDependencyKeys(
             "TsEscapeTypeNode",
             "AsDeclaration",
             "JsExpression",
-          ].includes(kind)
-        )
+          ].includes(node.kind)
+        ) {
           safe = false;
+          return false;
+        }
         if (
           [
             "PipelineExpression",
@@ -102,24 +109,14 @@ export function incrementalDependencyKeys(
             "ErrorDeclaration",
             "ServiceDeclaration",
             "EffectBlockExpression",
-          ].includes(kind)
+          ].includes(node.kind)
         )
-          usesImplicitEffect = true;
+          specifiers.add("effect");
       });
-      if (usesImplicitEffect) {
-        try {
-          const key = `effect\0${createRequire(filename).resolve("effect")}`;
-          if (!packageKeys.has(key))
-            packageKeys.set(key, packageFingerprint("effect", filename));
-          const fingerprint = packageKeys.get(key);
-          if (!fingerprint) safe = false;
-          else packages.push(fingerprint);
-        } catch (error) {
-          if (!isModuleNotFoundError(error)) throw error;
-          safe = false;
-        }
-      }
+      // Resolve local edges first. A file with an untracked dependency has no
+      // reusable compilation, so scanning its installed packages would be wasted.
       for (const item of ast.body) {
+        if (!safe) break;
         if (
           item.kind !== "ImportDeclaration" &&
           item.kind !== "ExportFromDeclaration"
@@ -130,23 +127,11 @@ export function incrementalDependencyKeys(
           item.source.parts[0].kind !== "StringRawPart"
         ) {
           safe = false;
-          continue;
+          break;
         }
         const specifier = item.source.parts[0].value;
         if (!specifier.startsWith(".")) {
-          let key: string;
-          try {
-            key = `${specifier}\0${createRequire(filename).resolve(specifier)}`;
-          } catch (error) {
-            if (!isModuleNotFoundError(error)) throw error;
-            safe = false;
-            continue;
-          }
-          if (!packageKeys.has(key))
-            packageKeys.set(key, packageFingerprint(specifier, filename));
-          const fingerprint = packageKeys.get(key);
-          if (!fingerprint) safe = false;
-          else packages.push(fingerprint);
+          specifiers.add(specifier);
           continue;
         }
         const target = resolveFunModule(filename, specifier, exists, {
@@ -154,9 +139,30 @@ export function incrementalDependencyKeys(
         });
         if (!target || !sources.has(target)) {
           safe = false;
-          continue;
+          break;
         }
         dependencies.push(target);
+      }
+      if (safe) {
+        const require = createRequire(filename);
+        for (const specifier of specifiers) {
+          let key: string;
+          try {
+            key = `${specifier}\0${require.resolve(specifier)}`;
+          } catch (error) {
+            if (!isModuleNotFoundError(error)) throw error;
+            safe = false;
+            break;
+          }
+          if (!packageKeys.has(key))
+            packageKeys.set(key, packageFingerprint(specifier, filename));
+          const fingerprint = packageKeys.get(key);
+          if (!fingerprint) {
+            safe = false;
+            break;
+          }
+          packages.push(fingerprint);
+        }
       }
     } catch (error) {
       if (!(error instanceof FunkScriptError)) throw error;

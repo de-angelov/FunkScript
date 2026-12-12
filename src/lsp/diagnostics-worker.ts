@@ -80,13 +80,8 @@ parentPort?.on("message", (request: Request) => {
     }
     // Include local imported modules so exported services, schemas, and other
     // cross-file types resolve exactly as they do in `funkscript check`.
-    for (const doc of request.documents) {
-      const filename = filenames.get(doc.uri);
-      if (!filename) continue;
-      const root = loadProjectConfigForFile(filename).root;
-      const group = groups.get(root);
-      if (!group) continue;
-      for (const entry of collectFunSourceGraph([filename], {
+    for (const [root, group] of groups) {
+      for (const entry of collectFunSourceGraph(Object.keys(group.files), {
         cwd: root,
         sources: documentSources,
       })) {

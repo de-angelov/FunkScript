@@ -10,13 +10,15 @@ import {
   type ModuleResolver,
 } from "typescript71/sync";
 import { isModuleNotFoundError } from "../errors.js";
+import { DeclarationReferenceCache } from "./declaration-reference-cache.js";
 
 class UncacheablePackageError extends Error {}
 
 const fileHashes = new Map<
   string,
-  { stamp: string; hash: string; references: string[] }
+  { stamp: string; hash: string; references: readonly string[] }
 >();
+let referenceCache: DeclarationReferenceCache | undefined;
 const builtins = new Set(
   builtinModules.flatMap((name) => [name, `node:${name}`]),
 );
@@ -177,21 +179,24 @@ export function packageFingerprint(
         const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
         let cached = fileHashes.get(file);
         if (!cached || cached.stamp !== stamp) {
-          const references: string[] = [];
           const isScript = /\.(?:js|mjs|cjs|jsx)$/.test(file);
           const content = isScript ? undefined : fs.readFileSync(file);
-          if (/\.(?:ts|mts|cts|tsx)$/.test(file) && content) {
-            references.push(
-              ...declarationReferences(file, content.toString("utf8")),
-            );
+          const digest = content
+            ? createHash("sha256").update(content).digest("hex")
+            : stamp;
+          let references: readonly string[] = [];
+          if (content && /\.(?:ts|mts|cts|tsx)$/.test(file)) {
+            const text = content.toString("utf8");
+            // All module specifiers and triple-slash file references have quotes.
+            if (/["'`]/.test(text)) {
+              referenceCache ??= new DeclarationReferenceCache();
+              references = referenceCache.getOrParse(
+                `${path.basename(file)}\0${digest}`,
+                () => declarationReferences(file, text),
+              );
+            }
           }
-          cached = {
-            stamp,
-            hash: content
-              ? createHash("sha256").update(content).digest("hex")
-              : stamp,
-            references,
-          };
+          cached = { stamp, hash: digest, references };
           if (fileHashes.size >= 20000) fileHashes.clear();
           fileHashes.set(file, cached);
         }
@@ -278,5 +283,7 @@ export function packageFingerprint(
       throw error;
     }
     return undefined;
+  } finally {
+    referenceCache?.flush();
   }
 }
