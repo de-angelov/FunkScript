@@ -93,7 +93,7 @@ import {
   ES_TOOLKIT_METHODS,
   PipelineResolver,
 } from "../compiler/pipelines/resolution.js";
-import { emitRuntimeHelpers } from "./runtime-helpers.js";
+import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
 import {
   findRecursiveTaggedUnions,
   emitSchemaDeclaration,
@@ -711,12 +711,17 @@ export class Emitter {
     if (this.needsJsInterop) {
       header += `import { jsInterop as __funkscriptJs } from "funkscript/js";\n`;
     }
-    header += emitRuntimeHelpers({
-      referenceEquality: this.needsReferenceEquality,
-      decodeUnknown: this.needsDecodeUnknown,
+    const runtimeHelpers = runtimeHelperImports({
       fromNullishOrElse: this.needsFromNullishOrElse,
       fromNullishOr: this.needsFromNullishOr,
       optionTry: this.needsOptionTry,
+    });
+    if (runtimeHelpers.length > 0) {
+      header += `import { ${runtimeHelpers.join(", ")} } from "funkscript/runtime";\n`;
+    }
+    header += emitRuntimeHelpers({
+      referenceEquality: this.needsReferenceEquality,
+      decodeUnknown: this.needsDecodeUnknown,
     });
 
     if (header.length > 0) {
@@ -1266,7 +1271,6 @@ export class Emitter {
           return raw;
         }
         this.needsFromNullishOr = true;
-        this.effectImports.add("Option");
         return `fromNullishOr(${raw})`;
       }
       case "RecordExpression":
@@ -1403,7 +1407,6 @@ export class Emitter {
     } else {
       this.needsFromNullishOr = true;
     }
-    this.effectImports.add("Option");
     if (!args) return name;
     return `${name}(${args.map((a) => this.emitExpression(a)).join(", ")})`;
   }
@@ -1509,7 +1512,6 @@ export class Emitter {
       expr.callee.property.name === "try"
     ) {
       this.needsOptionTry = true;
-      this.effectImports.add("Option");
       const emittedArgs = expr.args.map((a) => this.emitTryArgument(a));
       return `optionTry(${emittedArgs.join(", ")})`;
     }

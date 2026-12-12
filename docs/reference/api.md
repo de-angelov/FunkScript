@@ -18,3 +18,4 @@ Package: `funkscript` 0.2.22.
 | `funkscript/test` | `./dist/testing/index.js` |
 | `funkscript/callback` | `./dist/interop/callback.js` |
 | `funkscript/js` | `./dist/interop/js.js` |
+| `funkscript/runtime` | `./dist/interop/runtime.js` |

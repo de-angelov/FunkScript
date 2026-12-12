@@ -2,9 +2,6 @@
 export interface RuntimeHelperOptions {
   referenceEquality: boolean;
   decodeUnknown: boolean;
-  fromNullishOrElse: boolean;
-  fromNullishOr: boolean;
-  optionTry: boolean;
 }
 
 export function emitRuntimeHelpers(options: RuntimeHelperOptions): string {
@@ -15,17 +12,18 @@ export function emitRuntimeHelpers(options: RuntimeHelperOptions): string {
   if (options.decodeUnknown) {
     header += `declare module "effect" {\n  namespace Schema {\n    export const decodeUnknown: typeof Schema.decodeUnknownEffect;\n  }\n}\n`;
   }
-  if (options.fromNullishOrElse) {
-    header += `function fromNullishOrElse<A, B>(value: A | null | undefined, onNone: B): NonNullable<A> | B;\n`;
-    header += `function fromNullishOrElse<B>(onNone: B): <A>(value: A | null | undefined) => NonNullable<A> | B;\n`;
-    header += `function fromNullishOrElse(...args: unknown[]): unknown {\n  if (args.length === 1) { const onNone = args[0]; return (value: unknown) => fromNullishOrElse(value, onNone); }\n  const [value, onNone] = args;\n  const unwrapped = Option.isOption(value) ? Option.getOrElse(value, () => onNone) : value;\n  return unwrapped ?? onNone;\n}\n`;
-  }
-  if (options.fromNullishOr) {
-    header += `function fromNullishOr<A>(value: A): 0 extends (1 & A) ? Option.Option<A> : Option.Option<NonNullable<A>> {\n  return Option.fromNullishOr(value) as any;\n}\n`;
-  }
-  if (options.optionTry) {
-    header += `function optionTry<A>(thunk: () => A): Option.Option<NonNullable<A>> {\n  try {\n    return Option.fromNullishOr(thunk()) as any;\n  } catch {\n    return Option.none();\n  }\n}\n`;
-  }
-
   return header;
+}
+
+/** Import specifiers for helpers that live in the `funkscript/runtime` module. */
+export function runtimeHelperImports(options: {
+  fromNullishOrElse: boolean;
+  fromNullishOr: boolean;
+  optionTry: boolean;
+}): string[] {
+  const names: string[] = [];
+  if (options.fromNullishOrElse) names.push("fromNullishOrElse");
+  if (options.fromNullishOr) names.push("fromNullishOr");
+  if (options.optionTry) names.push("optionTry");
+  return names.sort();
 }

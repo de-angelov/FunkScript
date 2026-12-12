@@ -34,7 +34,8 @@
     "./esbuild": "./dist/plugins/esbuild.js",
     "./test": "./dist/testing/index.js",
     "./callback": "./dist/interop/callback.js",
-    "./js": "./dist/interop/js.js"
+    "./js": "./dist/interop/js.js",
+    "./runtime": "./dist/interop/runtime.js"
   },
   "scripts": {
     "build": "node ./node_modules/typescript71/bin/tsc && node -e \"import('node:fs').then((fs) => fs.chmodSync('dist/cli/index.js', 0o755))\" && npm --prefix editors/vscode run build",

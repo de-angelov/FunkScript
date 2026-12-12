@@ -964,7 +964,9 @@ export runThrow = effect {
     expect(res.typescript).toContain(
       "__funkscriptJs(() => syncNullable(), true)",
     );
-    expect(res.typescript).toContain("__funkscriptJs(() => syncThrow(), false)");
+    expect(res.typescript).toContain(
+      "__funkscriptJs(() => syncThrow(), false)",
+    );
 
     const checked = await Effect.runPromise(
       typeCheckSource(code, "sync-interop.fun"),
@@ -1436,7 +1438,10 @@ export error UserNotFound = { id: String, code: Number }
         `export class UserNotFound$Class extends Schema.TaggedError<UserNotFound$Class>()("UserNotFound", {\n  id: Schema.String,\n  code: Schema.Number\n}) {}`,
       );
       expect(res.typescript).toContain(
-        `export const UserNotFound = (function(args: ConstructorParameters<typeof UserNotFound$Class>[0]): UserNotFound { return new UserNotFound$Class(args); }) as { (args: ConstructorParameters<typeof UserNotFound$Class>[0]): UserNotFound; new (args: ConstructorParameters<typeof UserNotFound$Class>[0]): UserNotFound };`,
+        "type UserNotFound$Args = ConstructorParameters<typeof UserNotFound$Class>[0];",
+      );
+      expect(res.typescript).toContain(
+        "export const UserNotFound = function (args: UserNotFound$Args): UserNotFound {",
       );
 
       const { UserNotFound } = evalTypescript(res.typescript).exports;
@@ -1461,7 +1466,7 @@ export service PaymentGateway "custom/payment/gateway" = {
       );
       expect(res.typescript).toContain(`}>()("custom/payment/gateway") {}`);
       expect(res.typescript).toContain(
-        `readonly charge: (amount: number) => Effect.Effect<Receipt, PaymentFailed, never>;`,
+        `readonly charge: (amount: number) => Effect.Effect<Receipt, PaymentFailed>;`,
       );
     });
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Generated modules import `fromNullishOr`, `fromNullishOrElse`, and `optionTry`
+  from the new `funkscript/runtime` entry point instead of inlining a copy of each
+  helper into every file.
 - Emitted TypeScript is closer to the source: `Effect<A>` omits unused `never`
   channels, runtime helpers reference `Option.Option` instead of inline
   `import()` types, error constructors use a named argument type with a readable

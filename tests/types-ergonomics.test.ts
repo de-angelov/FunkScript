@@ -234,7 +234,22 @@ export run = (arr: Array<Number>, i: Number) =>
     const res = Effect.runSync(compileString(src));
     expect(res.typescript).toContain("fromNullishOr(arr[0])");
     expect(res.typescript).toContain("fromNullishOr(arr[i])");
-    expect(res.typescript).toContain('import { Option } from "effect";');
+    expect(res.typescript).toContain('from "funkscript/runtime";');
+  });
+
+  it("imports runtime helpers instead of inlining them", () => {
+    const src = `
+export run = (arr: Array<Number>, i: Number) =>
+  first = arr[0]
+  dyn = arr[i]
+  => [first, dyn]
+`;
+    const res = Effect.runSync(compileString(src));
+    expect(res.typescript).toContain(
+      'import { fromNullishOr } from "funkscript/runtime";',
+    );
+    expect(res.typescript).not.toContain("function fromNullishOr<A>");
+    expect(res.typescript).not.toContain('import("effect/Option")');
   });
 
   it("preserves raw property indexing for string literal keys and mutable assignment targets", () => {
@@ -420,7 +435,7 @@ export doNothing = (): Void =>
       "export const logMessage = (msg: string): void =>",
     );
     expect(res.typescript).toContain(
-      "export type Task = Effect.Effect<void, Error, never>;",
+      "export type Task = Effect.Effect<void, Error>;",
     );
     expect(res.typescript).toContain("export const doNothing = (): void =>");
     expect(res.typescript).not.toContain("return Void;");
