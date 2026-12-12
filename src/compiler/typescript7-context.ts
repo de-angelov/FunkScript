@@ -12,6 +12,7 @@ import {
   type Program,
   type RawCompilerOptions,
   type Snapshot,
+  type StaticModuleResolution,
   type SyntheticProjectId,
 } from "typescript71/sync";
 import { isFunSourceFile } from "./modules/source-files.js";
@@ -24,6 +25,7 @@ export class TypeScript7Context {
   private readonly ownsApi: boolean;
   private defaultResolver?: ModuleResolver;
   private resolver?: ModuleResolver;
+  private updateResolutions?: Map<string, StaticModuleResolution | undefined>;
   private readonly fileExists: (file: string) => boolean;
   private readonly cwd: string;
   private readonly options: RawCompilerOptions;
@@ -138,32 +140,47 @@ export class TypeScript7Context {
       return undefined;
     this.resolver ??= this.api.createModuleResolver(this.options, {
       resolveModuleName: (name, directory, mode, options) => {
+        const cache = this.updateResolutions;
+        const snapshot = options.snapshot;
+        const key = JSON.stringify([
+          typeof snapshot === "number" ? snapshot : snapshot?.id,
+          directory,
+          mode,
+          name,
+        ]);
+        if (cache?.has(key)) return cache.get(key);
         const regular = this.getDefaultResolver().resolveModuleName(
           name,
           directory,
           mode,
           options,
         ).resolvedModule;
-        if (regular)
-          return {
+        let result: StaticModuleResolution | undefined;
+        if (regular) {
+          result = {
             resolvedFileName: regular.resolvedFileName,
             packageId: regular.packageId,
           };
-        const source = resolveFunModule(
-          path.join(directory, "__funkscript_importer__.ts"),
-          name,
-          (file) =>
-            isFunSourceFile(file)
-              ? this.files.has(file + (file.endsWith(".funx") ? ".tsx" : ".ts"))
-              : this.fileExists(file),
-          { directories: true },
-        );
-        return source
-          ? {
+        } else {
+          const source = resolveFunModule(
+            path.join(directory, "__funkscript_importer__.ts"),
+            name,
+            (file) =>
+              isFunSourceFile(file)
+                ? this.files.has(
+                    file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
+                  )
+                : this.fileExists(file),
+            { directories: true },
+          );
+          if (source)
+            result = {
               resolvedFileName:
                 source + (source.endsWith(".funx") ? ".tsx" : ".ts"),
-            }
-          : undefined;
+            };
+        }
+        cache?.set(key, result);
+        return result;
       },
     });
     return { moduleResolver: this.resolver };
@@ -194,6 +211,9 @@ export class TypeScript7Context {
     this.files = new Map(
       [...files].map(([file, text]) => [path.resolve(this.cwd, file), text]),
     );
+    // The native checker can ask for the same package repeatedly while
+    // building a snapshot. Reuse answers only for this virtual filesystem update.
+    this.updateResolutions = new Map();
     try {
       const roots = [...this.files.keys()];
       if (this.snapshot && this.programId !== undefined) {
@@ -248,6 +268,8 @@ export class TypeScript7Context {
     } catch (error) {
       this.files = previousFiles;
       throw error;
+    } finally {
+      this.updateResolutions = undefined;
     }
   }
 

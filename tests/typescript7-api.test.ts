@@ -90,6 +90,47 @@ it("keeps real TypeScript imports ahead of virtual FunkScript imports", () => {
   }
 });
 
+it("keeps import and require resolutions separate within one snapshot", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "funkscript-ts7-modes-"));
+  const packageDir = path.join(root, "node_modules", "mode-fixture");
+  const main = path.join(root, "main.fun.ts");
+  mkdirSync(packageDir, { recursive: true });
+  writeFileSync(
+    path.join(packageDir, "package.json"),
+    JSON.stringify({
+      name: "mode-fixture",
+      exports: { import: "./esm.d.mts", require: "./cjs.d.cts" },
+    }),
+  );
+  writeFileSync(
+    path.join(packageDir, "esm.d.mts"),
+    'export type Value = "esm";',
+  );
+  writeFileSync(
+    path.join(packageDir, "cjs.d.cts"),
+    'export type Value = "cjs";',
+  );
+
+  const context = new TypeScript7Context({ cwd: root });
+  try {
+    const program = context.update(
+      new Map([
+        [
+          main,
+          `import type { Value as Esm } from "mode-fixture" with { "resolution-mode": "import" };
+import type { Value as Cjs } from "mode-fixture" with { "resolution-mode": "require" };
+export const esm: Esm = "esm";
+export const cjs: Cjs = "cjs";`,
+        ],
+      ]),
+    );
+    expect(program.getSemanticDiagnostics(main)).toEqual([]);
+  } finally {
+    context.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it("uses the requested project tsconfig and supports explicit compiler overrides", () => {
   const cwd = mkdtempSync(path.join(process.cwd(), ".tmp-ts7-config-"));
   const file = path.join(cwd, "main.fun.ts");

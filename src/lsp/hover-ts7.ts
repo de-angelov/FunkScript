@@ -206,7 +206,11 @@ export function hoverSymbolTypeScript7(
     inspectEditorTypeScript(
       file,
       files,
-      { jsx: file.endsWith(".tsx"), nodeImportsFrom: text },
+      {
+        jsx: file.endsWith(".tsx"),
+        nodeImportsFrom: text,
+        reuseNativeProcess: true,
+      },
       (sourceFile, checker) => {
         const selected = selectSymbolMatch(
           sourceFile,

@@ -27,18 +27,37 @@ export function editorProbeFiles(
   return files;
 }
 
+// Keep the native process warm between interactive requests. Each request
+// still creates and disposes its own project snapshot.
+let editorNative: { cwd: string; api: API } | undefined;
+
+function reusableEditorApi(): API {
+  const cwd = process.cwd();
+  if (editorNative?.cwd !== cwd) {
+    const previous = editorNative;
+    editorNative = undefined;
+    previous?.api.close();
+    editorNative = { cwd, api: new API({ cwd }) };
+  }
+  return editorNative.api;
+}
+
 /** Inspect one generated file while its native program and checker are alive. */
 export function inspectEditorTypeScript<T>(
   file: string,
   files: Map<string, string>,
-  options: { jsx: boolean; nodeImportsFrom?: string },
+  options: {
+    jsx: boolean;
+    nodeImportsFrom?: string;
+    reuseNativeProcess?: boolean;
+  },
   inspect: (sourceFile: SourceFile, checker: Checker, api: API) => T,
 ): T | undefined {
   syncJsxProbeIntrinsic(files, options.jsx);
   const includeNodeTypes = [
     ...(options.nodeImportsFrom ?? "").matchAll(/\bfrom\s*["']([^"']+)["']/g),
   ].some((match) => nodeModules.has(match[1]));
-  const api = new API();
+  const api = options.reuseNativeProcess ? reusableEditorApi() : new API();
   try {
     const snapshot = api.createSnapshot({
       fileSystem: createFileSystemLayer([...files]),
@@ -65,7 +84,17 @@ export function inspectEditorTypeScript<T>(
     } finally {
       snapshot.dispose();
     }
+  } catch (error) {
+    if (options.reuseNativeProcess) {
+      editorNative = undefined;
+      try {
+        api.close();
+      } catch {
+        // Preserve the request's failure if the native process has already exited.
+      }
+    }
+    throw error;
   } finally {
-    api.close();
+    if (!options.reuseNativeProcess) api.close();
   }
 }
