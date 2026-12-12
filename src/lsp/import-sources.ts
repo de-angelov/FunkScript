@@ -82,7 +82,6 @@ export function collectImportSources(
         virtualFile,
         new Emitter(ast, undefined, {
           allowAmbiguousPipeline: true,
-          isJsx: entry.file.endsWith(".funx"),
         }).emit(),
       );
     } catch (error) {

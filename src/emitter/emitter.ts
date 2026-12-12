@@ -173,8 +173,6 @@ export interface EmitterOptions {
   importedDataSchemas?: ReadonlySet<string>;
   importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>;
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>;
-  /** Whether the output is `.tsx`; generic arrows need a comma there. */
-  isJsx?: boolean;
   context?: import("../compiler/typescript-context.js").TypeScriptCompilationContext;
   modularEffectImports?: boolean;
   preserveFunImports?: boolean;

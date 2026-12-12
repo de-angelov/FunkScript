@@ -17,7 +17,6 @@ export interface JsxEmitterContext {
     forwardNullProperties?: ReadonlySet<number>;
     forwardOptionalProperties?: ReadonlySet<number>;
     markCallArguments?: boolean;
-    isJsx?: boolean;
   };
   addEffectImport(name: string): void;
 }

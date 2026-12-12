@@ -725,7 +725,6 @@ export const compileString = (
             importedDataSchemas,
             importedNullishSchemas,
             importedTaggedUnionVariants,
-            isJsx: filename.endsWith(".funx"),
             modularEffectImports: options?.modularEffectImports,
             preserveFunImports: options?.preserveFunImports,
             context,

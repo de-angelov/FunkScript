@@ -195,7 +195,7 @@ it("resolves virtual directory indexes in an existing directory", () => {
 
 it("updates and closes a TypeScript 7 virtual project", () => {
   const root = path.resolve("__typescript7_context_project__");
-  const main = path.join(root, "main.fun.ts");
+  const main = path.join(root, "main.ts");
   const values = path.join(root, "values.fun.ts");
   const source =
     'import { value } from "./values.js"; export const result: string = value;';

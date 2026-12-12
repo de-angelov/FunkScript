@@ -124,7 +124,6 @@ export function resolveOptionalArguments(
         file.replace(/\.funx?$/, file.endsWith(".funx") ? ".tsx" : ".ts"),
         new Emitter(imported, undefined, {
           allowAmbiguousPipeline: true,
-          isJsx: file.endsWith(".funx"),
         }).emit(),
       );
     } catch (error) {

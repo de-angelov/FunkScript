@@ -22,8 +22,9 @@ import { isBunRuntime } from "../bun-env.js";
 export class TypeScript7Context {
   private readonly api: API;
   private readonly ownsApi: boolean;
-  private readonly defaultResolver: ModuleResolver;
-  private readonly resolver: ModuleResolver;
+  private defaultResolver?: ModuleResolver;
+  private resolver?: ModuleResolver;
+  private readonly fileExists: (file: string) => boolean;
   private readonly cwd: string;
   private readonly options: RawCompilerOptions;
   private snapshot?: Snapshot;
@@ -53,12 +54,12 @@ export class TypeScript7Context {
     }
     this.ownsApi = !settings.api;
     this.api = settings.api ?? new API({ cwd: hostCwd });
-    const fileExists = settings.fileExists ?? sourceFileExists;
+    this.fileExists = settings.fileExists ?? sourceFileExists;
     let directory = this.cwd;
     let configPath: string | undefined;
-    for (;;) {
+    while (settings.useProjectConfig !== false) {
       const candidate = path.join(directory, "tsconfig.json");
-      if (fileExists(candidate)) {
+      if (this.fileExists(candidate)) {
         configPath = candidate;
         break;
       }
@@ -67,10 +68,9 @@ export class TypeScript7Context {
       directory = parent;
     }
     try {
-      const config =
-        settings.useProjectConfig !== false && configPath
-          ? this.api.parseConfigFile(configPath)
-          : undefined;
+      const config = configPath
+        ? this.api.parseConfigFile(configPath)
+        : undefined;
       // The shared native process can have a different working directory.
       // Resolve explicit paths against the project before creating the program.
       const overrides = { ...settings.compilerOptions };
@@ -115,59 +115,66 @@ export class TypeScript7Context {
       if (this.ownsApi) this.api.close();
       throw error;
     }
-    try {
-      this.defaultResolver = this.api.createModuleResolver(this.options);
-    } catch (error) {
-      if (this.ownsApi) this.api.close();
-      throw error;
-    }
-    try {
-      this.resolver = this.api.createModuleResolver(this.options, {
-        resolveModuleName: (name, directory, mode, options) => {
-          const regular = this.defaultResolver.resolveModuleName(
-            name,
-            directory,
-            mode,
-            options,
-          ).resolvedModule;
-          if (regular)
-            return {
-              resolvedFileName: regular.resolvedFileName,
-              packageId: regular.packageId,
-            };
-          const source = resolveFunModule(
-            path.join(directory, "__funkscript_importer__.ts"),
-            name,
-            (file) =>
-              isFunSourceFile(file)
-                ? this.files.has(
-                    file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
-                  )
-                : fileExists(file),
-            { directories: true },
-          );
-          return source
-            ? {
-                resolvedFileName:
-                  source + (source.endsWith(".funx") ? ".tsx" : ".ts"),
-              }
-            : undefined;
-        },
-      });
-    } catch (error) {
-      try {
-        this.defaultResolver.dispose();
-      } finally {
-        if (this.ownsApi) this.api.close();
-      }
-      throw error;
-    }
+  }
+
+  private getDefaultResolver(): ModuleResolver {
+    if (this.closed) throw new Error("TypeScript 7 context is closed");
+    return (this.defaultResolver ??= this.api.createModuleResolver(
+      this.options,
+    ));
+  }
+
+  private getProgramOptions(
+    roots: string[],
+  ): { moduleResolver: ModuleResolver } | undefined {
+    // Only the distinct virtual .fun.ts/.funx.ts paths require a custom
+    // resolver. With ordinary TS paths, resolve imports within the native host
+    // without calling back into JavaScript for each dependency.
+    if (
+      !roots.some(
+        (file) => file.endsWith(".fun.ts") || file.endsWith(".funx.tsx"),
+      )
+    )
+      return undefined;
+    this.resolver ??= this.api.createModuleResolver(this.options, {
+      resolveModuleName: (name, directory, mode, options) => {
+        const regular = this.getDefaultResolver().resolveModuleName(
+          name,
+          directory,
+          mode,
+          options,
+        ).resolvedModule;
+        if (regular)
+          return {
+            resolvedFileName: regular.resolvedFileName,
+            packageId: regular.packageId,
+          };
+        const source = resolveFunModule(
+          path.join(directory, "__funkscript_importer__.ts"),
+          name,
+          (file) =>
+            isFunSourceFile(file)
+              ? this.files.has(file + (file.endsWith(".funx") ? ".tsx" : ".ts"))
+              : this.fileExists(file),
+          { directories: true },
+        );
+        return source
+          ? {
+              resolvedFileName:
+                source + (source.endsWith(".funx") ? ".tsx" : ".ts"),
+            }
+          : undefined;
+      },
+    });
+    return { moduleResolver: this.resolver };
   }
 
   hasHostModule(specifier: string, importer: string): boolean {
     return (
-      this.defaultResolver.resolveModuleName(specifier, path.dirname(importer))
-        .resolvedModule !== undefined
+      this.getDefaultResolver().resolveModuleName(
+        specifier,
+        path.dirname(importer),
+      ).resolvedModule !== undefined
     );
   }
 
@@ -188,12 +195,12 @@ export class TypeScript7Context {
       [...files].map(([file, text]) => [path.resolve(this.cwd, file), text]),
     );
     try {
+      const roots = [...this.files.keys()];
       if (this.snapshot && this.programId !== undefined) {
         const previous = this.snapshot;
         const removedPaths = [...previousFiles.keys()].filter(
           (file) => !this.files.has(file),
         );
-        const roots = [...this.files.keys()];
         const sortedRoots = [...roots].sort();
         const sortedPreviousRoots = [...previousFiles.keys()].sort();
         const rootsChanged =
@@ -210,7 +217,7 @@ export class TypeScript7Context {
                     id: this.programId,
                     rootFiles: roots,
                     compilerOptions: this.options,
-                    options: { moduleResolver: this.resolver },
+                    options: this.getProgramOptions(roots),
                   },
                 ],
               }
@@ -229,9 +236,9 @@ export class TypeScript7Context {
         fileSystem: createFileSystemLayer([...this.files]),
         createPrograms: [
           {
-            rootFiles: [...this.files.keys()],
+            rootFiles: roots,
             compilerOptions: this.options,
-            options: { moduleResolver: this.resolver },
+            options: this.getProgramOptions(roots),
           },
         ],
       });
@@ -251,10 +258,10 @@ export class TypeScript7Context {
       this.snapshot?.dispose();
     } finally {
       try {
-        this.resolver.dispose();
+        this.resolver?.dispose();
       } finally {
         try {
-          this.defaultResolver.dispose();
+          this.defaultResolver?.dispose();
         } finally {
           if (this.ownsApi) this.api.close();
         }

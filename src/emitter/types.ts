@@ -120,9 +120,6 @@ export interface TypeEmitterContext {
   declaredTypeNames: Set<string>;
   recordContracts: { has(name: string): boolean };
   isUserBinding(name: string): boolean;
-  options: {
-    isJsx?: boolean;
-  };
   addEffectImport(name: string): void;
 }
 
@@ -137,12 +134,9 @@ export function emitTypeParameters(
       ? `${param.name.name} extends ${ctx.emitTypeNode(param.constraint)}`
       : param.name.name,
   );
-  // Only a single unconstrained parameter is ambiguous with JSX syntax.
+  // Vite parses both .fun and .funx output as TSX.
   const needsTsxComma =
-    forArrowExpression &&
-    ctx.options.isJsx &&
-    typeParams.length === 1 &&
-    typeParams.every((param) => !param.constraint);
+    forArrowExpression && typeParams.length === 1 && !typeParams[0].constraint;
   return `<${params.join(", ")}${needsTsxComma ? "," : ""}>`;
 }
 

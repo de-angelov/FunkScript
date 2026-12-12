@@ -633,7 +633,6 @@ export function resolveImportedSchemas(
     declaredTypeNames: new Set(),
     recordContracts: { has: () => false },
     isUserBinding: (name) => importedLocals.has(name),
-    options: {},
     addEffectImport: (name) => effectImports.add(name),
   };
   const renderProbeRef = (ref: TypeReferenceNode): string =>

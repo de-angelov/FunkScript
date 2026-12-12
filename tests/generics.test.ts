@@ -695,15 +695,18 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
     );
   });
 
-  it("keeps generic arrows valid in funx output", async () => {
-    const result = await compile(
-      "export identity = <A>(value: A) => value",
-      "generic.funx",
-    );
-    expect(result.typescript).toContain(
-      "export const identity = <A,>(value: A) => value;",
-    );
-  });
+  it.each(["generic.fun", "generic.funx"])(
+    "keeps generic arrows valid as TSX for %s",
+    async (file) => {
+      const result = await compile(
+        "export identity = <A>(value: A) => value",
+        file,
+      );
+      expect(result.typescript).toContain(
+        "export const identity = <A,>(value: A) => value;",
+      );
+    },
+  );
 
   it("distinguishes generic components from JSX in funx files", async () => {
     const source =
