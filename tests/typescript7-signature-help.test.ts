@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { signatureHelpTypeScript7 } from "../src/lsp/signature-help-ts7.js";
+import { inspectEditorTypeScript } from "../src/lsp/typescript7-probe.js";
 
 const marker = "__signature_marker__";
 const file = path.resolve("__ts7_signature__.ts");
@@ -39,6 +40,53 @@ const value = choose(${marker});`;
       ]),
     );
     expect(help?.signatures[0].label).toContain("count: number");
+  });
+
+  it("uses updated virtual documents across repeated requests", () => {
+    const dependency = path.resolve("__ts7_signature_updated_dependency__.ts");
+    const source = `import { current } from "./__ts7_signature_updated_dependency__.js";
+declare const ${marker}: any;
+const value = current(${marker});`;
+    const request = (dependencySource: string) =>
+      signatureHelpTypeScript7(
+        file,
+        source,
+        marker,
+        0,
+        new Map([[dependency, dependencySource]]),
+      );
+
+    const first = request("export const current = (value: string) => value;");
+    const updated = request(
+      "export const current = (count: number, enabled: boolean) => enabled;",
+    );
+
+    expect(first?.signatures[0].label).toContain("value: string");
+    expect(updated?.signatures[0].label).toContain("count: number");
+    expect(updated?.signatures[0].label).toContain("enabled: boolean");
+    expect(updated?.signatures[0].label).not.toContain("value: string");
+  });
+
+  it("recreates the native process after a failed inspection", () => {
+    const files = new Map([[file, "const value = 1;"]]);
+    expect(() =>
+      inspectEditorTypeScript(
+        file,
+        files,
+        { jsx: false, reuseNativeProcess: true },
+        () => {
+          throw new Error("inspection failed");
+        },
+      ),
+    ).toThrow("inspection failed");
+
+    const source = `declare const ${marker}: any;
+declare function choose(value: number): number;
+const value = choose(${marker});`;
+    expect(
+      signatureHelpTypeScript7(file, source, marker, 0, new Map())
+        ?.signatures[0].label,
+    ).toContain("value: number");
   });
 
   it("keeps per-overload documentation separate", () => {
