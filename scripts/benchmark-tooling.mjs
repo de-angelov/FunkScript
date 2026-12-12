@@ -263,7 +263,9 @@ async function benchmarkLspDiagnostics(rootDir, warmupCount, sampleCount) {
       },
       (diagnostics) => {
         const result = diagnostics.find((item) => item.uri === docUri);
-        const hasError = result?.diagnostics.some((item) => item.code === 2345);
+        const hasError = result?.diagnostics.some(
+          (item) => item.code === "TS2345",
+        );
         if (result?.version !== version || hasError !== invalid) {
           throw new Error(
             `Missing expected semantic diagnostics for document version ${version}`,
@@ -355,7 +357,7 @@ async function benchmarkLspProject(rootDir, warmupCount, sampleCount) {
           if (
             result?.version !== version ||
             (expected
-              ? errors?.length !== 1 || errors[0].code !== 2322
+              ? errors?.length !== 1 || errors[0].code !== "TS2322"
               : errors?.length !== 0)
           ) {
             throw new Error(

@@ -497,7 +497,11 @@ export service Greeter = {
       expect((response as ResponseMessage).id).toBe(1);
       expect((response as ResponseMessage).result).toEqual({
         capabilities: {
-          textDocumentSync: TextDocumentSyncKind.Full,
+          textDocumentSync: {
+            openClose: true,
+            change: TextDocumentSyncKind.Full,
+            save: true,
+          },
           documentFormattingProvider: true,
           documentRangeFormattingProvider: true,
           definitionProvider: true,
@@ -3337,9 +3341,11 @@ export schema Config = {
       );
 
       const initRes = responses.find((r) => r.id === 1);
-      expect(initRes.result.capabilities.textDocumentSync).toBe(
-        TextDocumentSyncKind.Full,
-      );
+      expect(initRes.result.capabilities.textDocumentSync).toEqual({
+        openClose: true,
+        change: TextDocumentSyncKind.Full,
+        save: true,
+      });
       expect(initRes.result.capabilities.documentFormattingProvider).toBe(true);
       expect(initRes.result.capabilities.definitionProvider).toBe(true);
       expect(initRes.result.capabilities.hoverProvider).toBe(true);

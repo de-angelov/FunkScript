@@ -1,7 +1,5 @@
 import { workspaceSnapshot, isExpectedFsAccessError } from "./workspace.js";
 import { EventEmitter } from "node:events";
-import * as Effect from "effect/Effect";
-import type * as Fiber from "effect/Fiber";
 import { existsSync, watch as watchDirectory, type FSWatcher } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Readable, Writable } from "node:stream";
@@ -35,6 +33,7 @@ import {
   type DidChangeTextDocumentParams,
   type DidCloseTextDocumentParams,
   type DidOpenTextDocumentParams,
+  type DidSaveTextDocumentParams,
   type DocumentFormattingParams,
   type DocumentHighlight,
   type DocumentHighlightParams,
@@ -112,6 +111,10 @@ import {
 import { validateFunkScript, validateSyntax } from "./validation.js";
 export { toDiagnostic, validateFunkScript } from "./validation.js";
 
+const DIAGNOSTIC_EDIT_DELAY_MS = 75;
+const DIAGNOSTIC_EDIT_BURST_WINDOW_MS = 200;
+const DIAGNOSTIC_SETTLE_DELAY_MS = 250;
+
 type InteropDocumentNotification =
   | { kind: "upsert"; textDocument: TextDocumentItem }
   | { kind: "close"; uri: string };
@@ -182,7 +185,8 @@ export class FunkScriptLspServer extends EventEmitter {
     }
   >();
   private connection: Connection | null = null;
-  private diagnosticDebounceFiber: Fiber.Fiber<void, never> | undefined;
+  private diagnosticTimer?: ReturnType<typeof setTimeout>;
+  private lastDiagnosticEditAt = Number.NEGATIVE_INFINITY;
   private diagnosticRevision = 0;
   private diagnosticWorker?: Worker;
   private diagnosticBusy = false;
@@ -232,6 +236,9 @@ export class FunkScriptLspServer extends EventEmitter {
     });
     connection.onDidChangeTextDocument((params) => {
       this.onDidChangeHandler(params);
+    });
+    connection.onDidSaveTextDocument((params) => {
+      this.onDidSaveHandler(params);
     });
     connection.onDidCloseTextDocument((params) => {
       this.onDidCloseHandler(params);
@@ -302,7 +309,11 @@ export class FunkScriptLspServer extends EventEmitter {
     this.syncProjectConfigWatchers();
     return {
       capabilities: {
-        textDocumentSync: TextDocumentSyncKind.Full,
+        textDocumentSync: {
+          openClose: true,
+          change: TextDocumentSyncKind.Full,
+          save: true,
+        },
         documentFormattingProvider: true,
         documentRangeFormattingProvider: true,
         definitionProvider: true,
@@ -350,7 +361,7 @@ export class FunkScriptLspServer extends EventEmitter {
     if (params?.textDocument) {
       this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
-      this.updateDocument(params.textDocument);
+      this.updateDocument(params.textDocument, "immediate");
     }
   }
 
@@ -370,11 +381,18 @@ export class FunkScriptLspServer extends EventEmitter {
         version: updatedVersion,
         text: newText,
       };
-      this.updateDocument(updatedDoc);
+      this.updateDocument(updatedDoc, "edit");
     }
   }
 
-  private updateDocument(document: TextDocumentItem): void {
+  public onDidSaveHandler(params: DidSaveTextDocumentParams): void {
+    if (this.resolveDocument(params)) this.scheduleTypeDiagnostics();
+  }
+
+  private updateDocument(
+    document: TextDocumentItem,
+    reason: "edit" | "immediate",
+  ): void {
     this.documents.set(document.uri, document);
     this.syncProjectConfigWatchers();
     const diagnostics = validateSyntax(
@@ -385,7 +403,7 @@ export class FunkScriptLspServer extends EventEmitter {
     if (diagnostics.length) this.syntaxErrors.add(document.uri);
     else this.syntaxErrors.delete(document.uri);
     this.publishDiagnostics(document.uri, document.version, diagnostics);
-    this.scheduleTypeDiagnostics();
+    this.scheduleTypeDiagnostics(reason);
   }
 
   public onDidCloseHandler(params: DidCloseTextDocumentParams): void {
@@ -1360,6 +1378,11 @@ export class FunkScriptLspServer extends EventEmitter {
       return;
     }
 
+    if (notif.method === "textDocument/didSave") {
+      this.onDidSaveHandler(notif.params as DidSaveTextDocumentParams);
+      return;
+    }
+
     if (notif.method === "textDocument/didClose") {
       this.onDidCloseHandler(notif.params as DidCloseTextDocumentParams);
       return;
@@ -1378,22 +1401,33 @@ export class FunkScriptLspServer extends EventEmitter {
       : new URL(`../../dist/lsp/${filename}`, import.meta.url);
   }
 
-  private scheduleTypeDiagnostics(): void {
+  private scheduleTypeDiagnostics(
+    reason: "edit" | "config" | "immediate" = "immediate",
+  ): void {
+    let delay = reason === "config" ? DIAGNOSTIC_SETTLE_DELAY_MS : 0;
+    if (reason === "edit") {
+      const now = performance.now();
+      const editInFlight =
+        this.diagnosticTimer !== undefined || this.diagnosticBusy;
+      const isBurst =
+        editInFlight &&
+        now - this.lastDiagnosticEditAt < DIAGNOSTIC_EDIT_BURST_WINDOW_MS;
+      delay = isBurst ? DIAGNOSTIC_SETTLE_DELAY_MS : DIAGNOSTIC_EDIT_DELAY_MS;
+      this.lastDiagnosticEditAt = now;
+    }
+
     const revision = ++this.diagnosticRevision;
-    this.diagnosticDebounceFiber?.interruptUnsafe();
-    this.diagnosticDebounceFiber = Effect.runFork(
-      Effect.sleep("250 millis").pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            this.diagnosticDebounceFiber = undefined;
-            const request = { revision, documents: this.getDocuments() };
-            if (!request.documents.length && !this.diagnosticWorker) return;
-            if (this.diagnosticBusy) this.queuedDiagnostics = request;
-            else this.dispatchDiagnostics(request);
-          }),
-        ),
-      ),
-    );
+    clearTimeout(this.diagnosticTimer);
+    this.queuedDiagnostics = undefined;
+    // Even immediate checks run on the next turn so documents opened together
+    // are sent to the worker in one request.
+    this.diagnosticTimer = setTimeout(() => {
+      this.diagnosticTimer = undefined;
+      const request = { revision, documents: this.getDocuments() };
+      if (!request.documents.length && !this.diagnosticWorker) return;
+      if (this.diagnosticBusy) this.queuedDiagnostics = request;
+      else this.dispatchDiagnostics(request);
+    }, delay);
   }
 
   private dispatchDiagnostics(request: {
@@ -1489,8 +1523,9 @@ export class FunkScriptLspServer extends EventEmitter {
   }
 
   private stopDiagnosticWorker(): void {
-    this.diagnosticDebounceFiber?.interruptUnsafe();
-    this.diagnosticDebounceFiber = undefined;
+    clearTimeout(this.diagnosticTimer);
+    this.diagnosticTimer = undefined;
+    this.lastDiagnosticEditAt = Number.NEGATIVE_INFINITY;
     this.diagnosticRevision++;
     this.diagnosticBusy = false;
     this.queuedDiagnostics = undefined;
@@ -1550,7 +1585,7 @@ export class FunkScriptLspServer extends EventEmitter {
       try {
         const watcher = watchDirectory(directory, (_event, filename) => {
           if (filename?.toString() === "funkscript.config.fun")
-            this.scheduleTypeDiagnostics();
+            this.scheduleTypeDiagnostics("config");
         });
         watcher.on("error", () => {
           watcher.close();

@@ -5,6 +5,62 @@ import { FunkScriptLspServer } from "../dist/lsp/server.js";
 import type { DiagnosticTiming } from "../src/lsp/diagnostics-worker.js";
 
 describe("diagnostic worker", () => {
+  it("checks opens and saves promptly, and coalesces bursts of edits", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const server = new FunkScriptLspServer();
+    const uri = "untitled:diagnostic-scheduling.fun";
+    const dispatch = vi
+      .spyOn(server as any, "dispatchDiagnostics")
+      .mockImplementation(() => {});
+    const edit = (version: number) => {
+      server.onDidChangeHandler({
+        textDocument: { uri, version },
+        contentChanges: [{ text: `export value = ${version}` }],
+      });
+    };
+    const dispatchedVersions = () =>
+      dispatch.mock.calls.map(([request]) => request.documents[0].version);
+
+    try {
+      server.onDidOpenHandler({
+        textDocument: {
+          uri,
+          languageId: "funkscript",
+          version: 1,
+          text: "export value = 1",
+        },
+      });
+      expect(dispatchedVersions()).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(dispatchedVersions()).toEqual([1]);
+
+      edit(2);
+      vi.advanceTimersByTime(74);
+      expect(dispatchedVersions()).toEqual([1]);
+      vi.advanceTimersByTime(1);
+      expect(dispatchedVersions()).toEqual([1, 2]);
+
+      edit(3);
+      vi.advanceTimersByTime(50);
+      edit(4);
+      vi.advanceTimersByTime(249);
+      expect(dispatchedVersions()).toEqual([1, 2]);
+      vi.advanceTimersByTime(1);
+      expect(dispatchedVersions()).toEqual([1, 2, 4]);
+
+      edit(5);
+      server.onDidSaveHandler({ textDocument: { uri } });
+      vi.advanceTimersByTime(1);
+      expect(dispatchedVersions()).toEqual([1, 2, 4, 5]);
+      vi.advanceTimersByTime(250);
+      expect(dispatchedVersions()).toEqual([1, 2, 4, 5]);
+    } finally {
+      server.dispose();
+      dispatch.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("publishes semantic diagnostics asynchronously and clears them after an edit", async () => {
     const server = new FunkScriptLspServer();
     const uri = pathToFileURL(resolve("worker-comparison.fun")).href;
