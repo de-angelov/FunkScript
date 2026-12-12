@@ -66,7 +66,7 @@ export schema Signature = (items: Array<String>, value: Option<Number>, lookup: 
     expect(typescript).toContain("Option.Option<number>");
     expect(typescript).toContain("Record.ReadonlyRecord<string, boolean>");
     expect(typescript).toContain("Duration.Duration");
-    expect(typescript).toContain("Effect.Effect<void, never, never>");
+    expect(typescript).toContain("Effect.Effect<void, never>");
   });
 
   it("validates values using native primitive and nested container schemas", async () => {

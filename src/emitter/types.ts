@@ -137,9 +137,11 @@ export function emitTypeParameters(
       ? `${param.name.name} extends ${ctx.emitTypeNode(param.constraint)}`
       : param.name.name,
   );
+  // Only a single unconstrained parameter is ambiguous with JSX syntax.
   const needsTsxComma =
     forArrowExpression &&
-    (ctx.options.isJsx || typeParams.length === 1) &&
+    ctx.options.isJsx &&
+    typeParams.length === 1 &&
     typeParams.every((param) => !param.constraint);
   return `<${params.join(", ")}${needsTsxComma ? "," : ""}>`;
 }
@@ -255,12 +257,14 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
     }
     case "EffectTypeNode": {
       ctx.addEffectImport("Effect");
-      const succ = ctx.emitTypeNode(node.success);
-      const err = node.error ? ctx.emitTypeNode(node.error) : "never";
-      const req = node.requirements
-        ? ctx.emitTypeNode(node.requirements)
-        : "never";
-      return `Effect.Effect<${succ}, ${err}, ${req}>`;
+      // Effect<A, E = never, R = never>; omit trailing channels the source
+      // did not name so emitted signatures match what the author wrote.
+      const args = [ctx.emitTypeNode(node.success)];
+      if (node.error || node.requirements) {
+        args.push(node.error ? ctx.emitTypeNode(node.error) : "never");
+      }
+      if (node.requirements) args.push(ctx.emitTypeNode(node.requirements));
+      return `Effect.Effect<${args.join(", ")}>`;
     }
     case "RecordTypeNode": {
       const fields = node.fields

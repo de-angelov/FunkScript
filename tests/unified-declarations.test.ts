@@ -143,7 +143,7 @@ service S = {
     expect(result.typescript).toContain("value: Schema.String");
     expect(result.typescript).toContain("label: Schema.String");
     expect(result.typescript).toContain("interface Box<T extends string>");
-    expect(result.typescript).toContain("const Box = <T extends string> (");
+    expect(result.typescript).toContain("const Box = <T extends string>(");
     const checked = await Effect.runPromise(
       typeCheckSource(source, "generic-error.fun"),
     );

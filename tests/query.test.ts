@@ -93,7 +93,7 @@ greetingPrefix = "Hello"
     expect(greeter!.kind).toBe("service");
     expect(greeter!.exported).toBe(true);
     expect(greeter!.type).toContain("greet: (name: string) =>");
-    expect(greeter!.type).toContain("Effect<string, never, never>");
+    expect(greeter!.type).toContain("Effect<string>");
 
     const prefix = byName.get("greetingPrefix");
     expect(prefix).toBeDefined();

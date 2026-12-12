@@ -331,7 +331,7 @@ export function emitErrorDeclaration(
       ? `{\n  readonly _tag: "${name}";\n${interfaceFields}\n}`
       : `{ readonly _tag: "${name}" }`;
     const argsBody = constructorArgs ? `{ ${constructorArgs} }` : "{}";
-    return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\ntype ${yieldableErrorType} = import("effect/Cause").YieldableError;\n${exp}interface ${name}${declaredParams} extends ${yieldableErrorType} ${interfaceBody}\n${exp}const ${name} = ${arrowParams} (args: ${argsBody}): ${name}<${typeArgs}> => new ${className}(args) as unknown as ${name}<${typeArgs}>;`;
+    return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\ntype ${yieldableErrorType} = import("effect/Cause").YieldableError;\n${exp}interface ${name}${declaredParams} extends ${yieldableErrorType} ${interfaceBody}\n${exp}const ${name} = ${arrowParams}(args: ${argsBody}): ${name}<${typeArgs}> => new ${className}(args) as unknown as ${name}<${typeArgs}>;`;
   }
 
   const fields = decl.fields
@@ -341,8 +341,9 @@ export function emitErrorDeclaration(
     .join(",\n");
 
   const className = `${name}$Class`;
+  const argsType = `${name}$Args`;
   const classBody = fields ? `{\n${fields}\n}` : "{}";
-  return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\n${exp}type ${name} = InstanceType<typeof ${className}>;\n${exp}const ${name} = (function(args: ConstructorParameters<typeof ${className}>[0]): ${name} { return new ${className}(args); }) as { (args: ConstructorParameters<typeof ${className}>[0]): ${name}; new (args: ConstructorParameters<typeof ${className}>[0]): ${name} };`;
+  return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\n${exp}type ${name} = InstanceType<typeof ${className}>;\ntype ${argsType} = ConstructorParameters<typeof ${className}>[0];\n${exp}const ${name} = function (args: ${argsType}): ${name} {\n  return new ${className}(args);\n} as {\n  (args: ${argsType}): ${name};\n  new (args: ${argsType}): ${name};\n};`;
 }
 
 export function emitServiceDeclaration(

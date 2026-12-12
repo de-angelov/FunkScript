@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Emitted TypeScript is closer to the source: `Effect<A>` omits unused `never`
+  channels, runtime helpers reference `Option.Option` instead of inline
+  `import()` types, error constructors use a named argument type with a readable
+  signature, and generic arrows no longer carry a stray TSX comma outside `.tsx`.
 - Language server hover and inlay hints reuse compile results while a document and
   its imports are unchanged, and one module index now serves all source-level
   compiler rules per check run.
