@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import type { Program } from "../ast/types.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { walkAst } from "../ast/walk.js";
@@ -21,6 +22,7 @@ import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
 export function incrementalDependencyKeys(
   sources: ReadonlyMap<string, string>,
   cwd: string,
+  parsedSources?: ReadonlyMap<string, { source: string; ast: Program }>,
 ): Map<string, string | undefined> {
   const graph = new Map<
     string,
@@ -82,11 +84,15 @@ export function incrementalDependencyKeys(
       continue;
     }
     try {
-      const ast = new Parser(
-        new Lexer(source, filename).tokenize(),
-        filename,
-        source,
-      ).parse();
+      const cached = parsedSources?.get(filename);
+      const ast =
+        cached?.source === source
+          ? cached.ast
+          : new Parser(
+              new Lexer(source, filename).tokenize(),
+              filename,
+              source,
+            ).parse();
       const specifiers = new Set<string>();
       walkAst(ast, (node) => {
         if (

@@ -37,7 +37,16 @@ export async function prepareCheckSources(
   const previous = cache ? new Map(cache) : undefined;
   const next: NonNullable<typeof cache> = new Map();
   const dependencyStart = timing ? performance.now() : 0;
-  const dependencies = cache && incrementalDependencyKeys(virtualSources, cwd);
+  const parsedSources = previous
+    ? new Map<string, { source: string; ast: Program }>()
+    : undefined;
+  for (const [file, entry] of previous ?? []) {
+    const ast = entry.compiled.ast;
+    if (parsedSources && ast && virtualSources.get(file) === entry.source)
+      parsedSources.set(file, { source: entry.source, ast });
+  }
+  const dependencies =
+    cache && incrementalDependencyKeys(virtualSources, cwd, parsedSources);
   if (timing) timing.dependencyMs = performance.now() - dependencyStart;
   const session = options?.typeScriptSession;
   const sources = new Map<string, CheckSource>();

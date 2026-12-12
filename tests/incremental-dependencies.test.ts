@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { incrementalDependencyKeys } from "../src/compiler/incremental-dependencies.js";
+import { Parser } from "../src/parser/parser.js";
 import * as packages from "../src/compiler/package-fingerprint.js";
 import {
   createTypeCheckCache,
@@ -269,6 +270,26 @@ describe("incremental dependency invalidation", () => {
     expect(cache.compiledFiles.get(path.join(cwd, "b.fun"))).not.toBe(beforeB);
     expect(cache.compiledFiles.get(path.join(cwd, "d.fun"))).toBe(beforeD);
   }, 60000);
+
+  it("reuses cached ASTs while deriving dependency keys for unchanged files", async () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "fun-deps-parsed-cache-"));
+    const cache = createTypeCheckCache();
+    const files = {
+      "a.fun": "export a = 1",
+      "b.fun": 'import { a } from "./a.js"\nexport b = a',
+    };
+    await Effect.runPromise(typeCheckVirtualFiles(files, { cwd, cache }));
+    const parse = vi.spyOn(Parser.prototype, "parse");
+    try {
+      await Effect.runPromise(typeCheckVirtualFiles(files, { cwd, cache }));
+      // collectFunSourceGraph still parses the two sources; dependency-key
+      // analysis should reuse the cached compiler ASTs instead of parsing again.
+      expect(parse).toHaveBeenCalledTimes(2);
+    } finally {
+      parse.mockRestore();
+    }
+  }, 60000);
+
   it("reuses matching policy checks without reusing a permissive result under a strict policy", async () => {
     const cwd = mkdtempSync(path.join(tmpdir(), "fun-policy-cache-"));
     const cache = createTypeCheckCache();
