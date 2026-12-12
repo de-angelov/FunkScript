@@ -236,6 +236,8 @@ BENCHMARK_REVISION=7f3eff9 node scripts/benchmark-lsp-interactive.mjs \
 
 The runner opens the selected file in memory, waits for initial diagnostics, then reports first-request time and warmed distributions while idle and during a diagnostic check. It does not edit the consumer project. These are in-process language-server handler timings; they exclude JSON-RPC transport and editor rendering. Run the same command at both revisions on the same host for a before/after comparison.
 
+The runner rejects unknown, duplicate, or incomplete options and invalid iteration counts. Initial diagnostics and each handler request have a two-minute timeout; collecting overlap samples is bounded to ten minutes. A timeout fails the run rather than emitting partial timing data. Server cleanup runs on initialization and measurement failures as well as successful runs.
+
 The editor shares one optional-argument probe across every file that recompiles in a pass. A stable synthetic root in the source directory keeps the native file set stable, so only the root contents change between files. Auxiliary sources are limited to the reachable import graph. Probes load DOM declarations and the project's `@types/node` only when the generated source needs them, so browser-only and Node-only probes do not pay for each other's ambient types. The editor session still provides disk invalidation and keeps the probe in a separate native project from final diagnostics. The same workload measured the following medians.
 
 | Warm edit         | Optional arguments baseline (ms) | Optional arguments current (ms) | End-to-end baseline (ms) | End-to-end current (ms) |
