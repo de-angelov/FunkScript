@@ -66,6 +66,27 @@ export function funkscriptPlugin(
   const context = new TypeScriptCompilationContext(
     path.resolve("__funkscript_vite__.fun"),
   );
+  async function compile(code: string, filename: string) {
+    const result = await Effect.runPromise(
+      compileString(code, filename, {
+        ...resolvePluginCompileOptions(
+          options,
+          projectPolicy,
+          policyRoot,
+          filename,
+        ),
+        context,
+      }),
+    );
+    return { code: result.typescript, map: result.sourcemap ?? result.map };
+  }
+
+  type CachedTransform = {
+    source: string;
+    output: ReturnType<typeof compile>;
+  };
+  let buildTransforms: Map<string, CachedTransform> | undefined;
+
   return {
     name: "vite-plugin-funkscript",
     enforce: "pre",
@@ -100,6 +121,21 @@ export function funkscriptPlugin(
           loader: "tsx",
         },
       };
+    },
+
+    configResolved(config) {
+      buildTransforms =
+        config.command === "build" && !config.build.watch
+          ? new Map()
+          : undefined;
+    },
+
+    buildStart() {
+      buildTransforms?.clear();
+    },
+
+    closeBundle() {
+      buildTransforms?.clear();
     },
 
     async resolveId(source, importer, resolveOptions) {
@@ -174,28 +210,30 @@ export function funkscriptPlugin(
         projectPolicy = loadProjectConfig(policyRoot);
         policyLoaded = true;
       }
-      const res = await Effect.runPromise(
-        compileString(code, cleanId, {
-          ...resolvePluginCompileOptions(
-            options,
-            projectPolicy,
-            policyRoot,
-            cleanId,
-          ),
-          context,
-        }),
-      );
-
-      const rawMap = res.sourcemap ?? res.map;
+      // Route frameworks can load the same source with multiple query IDs.
+      // Only share exact source matches within a single non-watch build.
+      const cached = buildTransforms?.get(cleanId);
+      const entry =
+        cached?.source === code
+          ? cached
+          : { source: code, output: compile(code, cleanId) };
+      if (buildTransforms && entry !== cached)
+        buildTransforms.set(cleanId, entry);
+      const result = await entry.output.catch((error: unknown) => {
+        if (buildTransforms?.get(cleanId) === entry)
+          buildTransforms.delete(cleanId);
+        throw error;
+      });
+      const rawMap = result.map;
       return {
-        code: res.typescript,
+        code: result.code,
         map: rawMap
           ? {
               version: rawMap.version,
               file: rawMap.file,
-              sources: rawMap.sources,
+              sources: [...rawMap.sources],
               sourcesContent: rawMap.sourcesContent?.map((s) => s ?? ""),
-              names: rawMap.names,
+              names: [...rawMap.names],
               mappings: rawMap.mappings,
             }
           : null,

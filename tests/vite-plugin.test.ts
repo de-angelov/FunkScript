@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -7,6 +7,7 @@ import { createServer } from "vite";
 import { funkscriptPlugin } from "../src/plugins/vite.js";
 import defaultPlugin from "../src/plugins/vite.js";
 import { TypeView } from "../src/plugins/type-view.js";
+import * as compiler from "../src/compiler.js";
 
 describe("Vite & Vitest Plugin (vite-plugin-funkscript)", () => {
   it("reuses unchanged generated TypeView files", async () => {
@@ -59,6 +60,40 @@ describe("Vite & Vitest Plugin (vite-plugin-funkscript)", () => {
   });
 
   describe("File Transformation (transform hook)", () => {
+    it("reuses exact source across query IDs only within a non-watch build", async () => {
+      const plugin = funkscriptPlugin();
+      const resolved = plugin.configResolved as Function;
+      const start = plugin.buildStart as Function;
+      const transform = plugin.transform as Function;
+      const compile = vi.spyOn(compiler, "compileString");
+      try {
+        resolved({ command: "build", build: {} });
+        start();
+        const [client, server] = await Promise.all([
+          transform("export value = 1", "/src/route.fun?client"),
+          transform("export value = 1", "/src/route.fun?server"),
+        ]);
+        expect(client).toEqual(server);
+        expect(client.map.sources).not.toBe(server.map.sources);
+        expect(compile).toHaveBeenCalledTimes(1);
+
+        const changed = await transform("export value = 2", "/src/route.fun");
+        expect(changed.code).toContain("value = 2");
+        expect(compile).toHaveBeenCalledTimes(2);
+        start();
+        await transform("export value = 2", "/src/route.fun");
+        expect(compile).toHaveBeenCalledTimes(3);
+
+        resolved({ command: "build", build: { watch: {} } });
+        start();
+        await transform("export value = 2", "/src/route.fun?client");
+        await transform("export value = 2", "/src/route.fun?server");
+        expect(compile).toHaveBeenCalledTimes(5);
+      } finally {
+        compile.mockRestore();
+      }
+    });
+
     it("rejects raw TypeScript when noTs is enabled", async () => {
       const transform = funkscriptPlugin({ noTs: true }).transform as Function;
       await expect(

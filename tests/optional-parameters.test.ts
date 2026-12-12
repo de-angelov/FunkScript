@@ -16,6 +16,19 @@ import {
 import { TypeScript7CheckSession } from "../src/compiler/typescript7-check-session.js";
 
 describe("optional and defaulted parameters", () => {
+  it("skips the forwarding probe when every argument and field is a primitive literal", async () => {
+    const optionalArgumentContext = vi.fn(() => {
+      throw new Error("Primitive literals do not need a forwarding probe");
+    });
+    const output = await compile(
+      'export read = (name: String, _enabled: Boolean) => name\nexport value = read("test", true)\nexport record = { count: 1 }',
+      "literals.fun",
+      { optionalArgumentContext },
+    );
+    expect(output.typescript).toContain('read("test", true)');
+    expect(optionalArgumentContext).not.toHaveBeenCalled();
+  });
+
   it("refreshes optional forwarding in a reused probe after an unsaved signature change", async () => {
     const cwd = process.cwd();
     const cache = createTypeCheckCache();

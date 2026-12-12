@@ -7,7 +7,7 @@ import {
   type Symbol as TypeScriptSymbol,
   type Type,
 } from "typescript71/sync";
-import type { Program, Span } from "../ast/types.js";
+import type { Expression, Program, Span } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
 import { FunkScriptError } from "../errors.js";
@@ -19,6 +19,21 @@ import {
   type TypeScriptProbeContext,
 } from "./typescript7-probe.js";
 import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
+
+const noForwarding = {
+  arguments: new Set<number>(),
+  nullArguments: new Set<number>(),
+  properties: new Set<number>(),
+  nullProperties: new Set<number>(),
+};
+
+function couldBeOption(value: Expression): boolean {
+  return (
+    value.kind !== "StringLiteral" &&
+    value.kind !== "NumberLiteral" &&
+    value.kind !== "BooleanLiteral"
+  );
+}
 
 /** Determine optional argument conversions from types, never from runtime shape. */
 export function resolveOptionalArguments(
@@ -35,40 +50,45 @@ export function resolveOptionalArguments(
   nullProperties: ReadonlySet<number>;
 } {
   const spans = new Map<number, Span>();
+  const candidates = new Set<number>();
+  const addCandidate = (value: Expression) => {
+    if (couldBeOption(value)) candidates.add(value.span.start.offset);
+  };
   walkAst(ast, (node) => {
     const span = "span" in node ? node.span : undefined;
     if (span?.start) spans.set(span.start.offset, span);
     if (node.kind === "CallExpression") {
       for (const arg of node.args) {
         spans.set(arg.span.start.offset, arg.span);
+        addCandidate(arg);
       }
+    } else if (node.kind === "FieldEntry") {
+      addCandidate(node.value);
+    } else if (node.kind === "ShorthandEntry") {
+      addCandidate(node.key);
+    } else if (
+      node.kind === "JSXAttribute" &&
+      node.value?.kind === "JSXExpressionContainer"
+    ) {
+      addCandidate(node.value.expression);
     }
   });
-  if (!spans.size)
-    return {
-      arguments: new Set(),
-      nullArguments: new Set(),
-      properties: new Set(),
-      nullProperties: new Set(),
-    };
+  // Primitive literals cannot carry the Option brand. Keep their markers in
+  // mixed probes so the checker sees the same generic and contextual types.
+  if (!candidates.size) return noForwarding;
   const marked = new Emitter(ast, undefined, {
     ...options,
     preserveFunImports: false,
     markCallArguments: true,
     allowAmbiguousPipeline: true,
   }).emit();
-  if (!marked.includes("__funkscriptCallArgument("))
-    return {
-      arguments: new Set(),
-      nullArguments: new Set(),
-      properties: new Set(),
-      nullProperties: new Set(),
-    };
+  if (!marked.includes("__funkscriptCallArgument(")) return noForwarding;
   const auxiliary = new Map<string, string>();
   const known = new Map(virtualSources ?? []);
   // Resolve transitive relative imports when compiling a single on-disk file.
   const queue = [filename];
   const visited = new Set<string>([path.resolve(filename)]);
+  const importedAsts = new Map<string, Program>();
   while (queue.length > 0) {
     const currentFile = queue.shift()!;
     let currentAst: Program;
@@ -83,6 +103,7 @@ export function resolveOptionalArguments(
           currentFile,
           src,
         ).parse();
+        importedAsts.set(currentFile, currentAst);
       } catch (error) {
         if (!(error instanceof FunkScriptError)) throw error;
         continue;
@@ -109,17 +130,8 @@ export function resolveOptionalArguments(
       }
     }
   }
-  for (const file of visited) {
-    if (path.resolve(file) === path.resolve(filename) || !/\.funx?$/.test(file))
-      continue;
-    const source = known.get(file);
-    if (!source) continue;
+  for (const [file, imported] of importedAsts) {
     try {
-      const imported = new Parser(
-        new Lexer(source, file).tokenize(),
-        file,
-        source,
-      ).parse();
       auxiliary.set(
         file.replace(/\.funx?$/, file.endsWith(".funx") ? ".tsx" : ".ts"),
         new Emitter(imported, undefined, {
@@ -191,11 +203,15 @@ export function resolveOptionalArguments(
           ambiguousMessage: string,
           allowUndefinedPayload: boolean,
         ): "none" | "null" | "optional" => {
-          if (!target || targetAcceptsOption(target)) return "none";
+          if (!target) return "none";
           const includesUndefined =
             declaredOptional || hasTypeFlag(target, TypeFlags.Undefined);
           const includesNull = hasTypeFlag(target, TypeFlags.Null);
-          if (!includesUndefined && !includesNull) return "none";
+          if (
+            (!includesUndefined && !includesNull) ||
+            targetAcceptsOption(target)
+          )
+            return "none";
           const type = checker.getTypeAtLocation(value);
           if (!checker.getPropertyOfType(type, "~effect/Option")) return "none";
           const offset = Number(offsetNode.text);
@@ -227,6 +243,7 @@ export function resolveOptionalArguments(
             ts.isIdentifier(node.expression) &&
             node.expression.text === "__funkscriptCallArgument" &&
             ts.isNumericLiteral(node.arguments[0]) &&
+            candidates.has(Number(node.arguments[0].text)) &&
             (ts.isPropertyAssignment(node.parent) ||
               ts.isJsxExpression(node.parent))
           ) {
@@ -319,7 +336,8 @@ export function resolveOptionalArguments(
                 !ts.isCallExpression(argument) ||
                 !ts.isIdentifier(argument.expression) ||
                 argument.expression.text !== "__funkscriptCallArgument" ||
-                !ts.isNumericLiteral(argument.arguments[0])
+                !ts.isNumericLiteral(argument.arguments[0]) ||
+                !candidates.has(Number(argument.arguments[0].text))
               )
                 return;
               parameters ??=
@@ -364,14 +382,7 @@ export function resolveOptionalArguments(
       },
       getProbeContext,
     );
-    return (
-      checked ?? {
-        arguments: new Set(),
-        nullArguments: new Set(),
-        properties: new Set(),
-        nullProperties: new Set(),
-      }
-    );
+    return checked ?? noForwarding;
   } finally {
     context.setAuxiliarySources(new Map());
   }
