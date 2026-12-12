@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Language server hover and inlay hints reuse compile results while a document and
+  its imports are unchanged, and one module index now serves all source-level
+  compiler rules per check run.
+- The Vitest worker cap is configurable with `FS_TEST_WORKERS` and defaults to 4
+  outside CI, so suites that spawn the native TypeScript 7 compiler no longer
+  exhaust memory on development machines.
+- A guard test keeps examples and fixtures on the canonical braced `error`/`service`
+  declarations removed under the Strict Zero-Alias policy.
+
 - The CLI, editor integration, project configuration, and public plugin
   identifiers now use the FunkScript spelling throughout. The package installs
   a single `funkscript` command. Projects upgrading should use

@@ -50,7 +50,7 @@ import {
   collectImportSources,
   sourcesFromDocuments,
 } from "./import-sources.js";
-import { getParsedDocument } from "./parsed-documents.js";
+import { compilationSignature, getParsedDocument } from "./parsed-documents.js";
 import type { ParsedDocumentCache } from "./parsed-documents.js";
 
 export function findMemberHover(
@@ -181,6 +181,7 @@ export function symbolHover(
   token: Token,
   companion?: string,
   documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
 ): Hover | null {
   if (
     token.type !== TokenType.IDENTIFIER &&
@@ -195,13 +196,18 @@ export function symbolHover(
       sourcesFromDocuments(documents),
     );
     const context = new TypeScriptCompilationContext(filename);
-    const result = Effect.runSync(
-      compileString(source, filename, {
-        context,
-        sourcemap: false,
-        virtualSources,
-      }),
-    );
+    const signature = compilationSignature(source, virtualSources);
+    const cached = cache?.getCompiled(uri, signature);
+    const result =
+      cached ??
+      Effect.runSync(
+        compileString(source, filename, {
+          context,
+          sourcemap: false,
+          virtualSources,
+        }),
+      );
+    if (!cached) cache?.setCompiled(uri, signature, result);
     context.setAuxiliarySources(auxiliary);
     return symbolHoverFromResult(source, token, context, result, companion);
   } catch (error) {

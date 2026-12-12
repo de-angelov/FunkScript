@@ -1,7 +1,11 @@
 import * as path from "node:path";
 import type { Program, ServiceDeclaration } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
-import { createModuleIndex, type RuleModule } from "./module-exports.js";
+import {
+  createModuleIndex,
+  type ModuleIndex,
+  type RuleModule,
+} from "./module-exports.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 export type GenericServiceCheckModule = RuleModule;
@@ -31,8 +35,9 @@ export function checkGenericServiceCalls(
   addAstDiag: RuleDiagnostic,
   modules: readonly GenericServiceCheckModule[] = [],
   funPath = "",
+  sharedIndex?: ModuleIndex,
 ): void {
-  const index = createModuleIndex(modules);
+  const index = sharedIndex ?? createModuleIndex(modules);
   const genericServices = declaredGenericServices(ast);
   if (funPath) {
     for (const [name, service] of index.importedEntries(

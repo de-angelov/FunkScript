@@ -13,6 +13,7 @@ import { checkTypeScript7ResourceScope } from "./typescript7-resource-rules.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
 import { checkGenericServiceCalls } from "./rules/generic-service-calls.js";
 import { checkGenericErrorConstraints } from "./rules/generic-error-constraints.js";
+import { createModuleIndex } from "./rules/module-exports.js";
 import { checkIdentifierScripts } from "./rules/identifier-scripts.js";
 import { checkDuplicateServiceTags } from "./rules/service-tags.js";
 import { checkControlFlowRules } from "./rules/control-flow.js";
@@ -312,6 +313,8 @@ export async function checkTypeScript7(
       file: funPath,
       ast,
     }));
+    // One module index serves every source-level rule in this check run.
+    const ruleModuleIndex = createModuleIndex(modules);
     for (const [virtualPath, source] of sources) {
       const reported = new Set<string>();
       const report: RuleDiagnostic = (
@@ -338,8 +341,20 @@ export async function checkTypeScript7(
         );
       };
       checkModuleScopeRefs(source.ast, report);
-      checkGenericServiceCalls(source.ast, report, modules, source.funPath);
-      checkGenericErrorConstraints(source.ast, report, modules, source.funPath);
+      checkGenericServiceCalls(
+        source.ast,
+        report,
+        modules,
+        source.funPath,
+        ruleModuleIndex,
+      );
+      checkGenericErrorConstraints(
+        source.ast,
+        report,
+        modules,
+        source.funPath,
+        ruleModuleIndex,
+      );
       checkIdentifierScripts(source.ast, report);
       const checkAstSafety = createAstSafetyRule(
         source.ast,

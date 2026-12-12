@@ -44,7 +44,11 @@ import {
   collectImportSources,
   sourcesFromDocuments,
 } from "./import-sources.js";
-import { getParsedDocument, ParsedDocumentCache } from "./parsed-documents.js";
+import {
+  compilationSignature,
+  getParsedDocument,
+  ParsedDocumentCache,
+} from "./parsed-documents.js";
 import {
   createTextDocument,
   lineTextAt,
@@ -206,7 +210,14 @@ function findHoverInTokens(
     }
 
     if (!skipSymbol && posCol < token.span.end.column) {
-      const tsHover = symbolHover(source, uri, token, undefined, documents);
+      const tsHover = symbolHover(
+        source,
+        uri,
+        token,
+        undefined,
+        documents,
+        cache,
+      );
       if (tsHover) return tsHover;
     }
 
@@ -249,7 +260,14 @@ function findHoverInTokens(
             const resolved = `${resolution.module}.${resolution.method}`;
             const typedHover = skipSymbol
               ? null
-              : symbolHover(source, uri, token, resolution.module, documents);
+              : symbolHover(
+                  source,
+                  uri,
+                  token,
+                  resolution.module,
+                  documents,
+                  cache,
+                );
             const typedDetails = typedHover?.contents;
             return {
               contents: {
@@ -311,7 +329,14 @@ function findHoverInTokens(
   // identifiers/member accesses named `map`, `filter`, `fail`, `record`, `error`,
   // etc. show their inferred TS type instead of static Effect docs.
   if (!skipSymbol && posCol < token.span.end.column) {
-    const tsHover = symbolHover(source, uri, token, undefined, documents);
+    const tsHover = symbolHover(
+      source,
+      uri,
+      token,
+      undefined,
+      documents,
+      cache,
+    );
     if (tsHover) return tsHover;
   }
 
@@ -688,7 +713,7 @@ export async function findHoverAsync(
 ): Promise<Hover | null> {
   const resolvedCache = cache ?? new ParsedDocumentCache();
   if (!/\bas[ \t]*\{/.test(source))
-    return findHover(source, uri, position, false, documents, resolvedCache);
+    return findHover(source, uri, position, false, documents, cache);
   const immediate = findHover(
     source,
     uri,
@@ -719,13 +744,18 @@ export async function findHoverAsync(
       sourcesFromDocuments(documents),
     );
     const context = new TypeScriptCompilationContext(filename);
-    const result = await Effect.runPromise(
-      compileString(source, filename, {
-        context,
-        sourcemap: false,
-        virtualSources,
-      }),
-    );
+    const signature = compilationSignature(source, virtualSources);
+    const cached = resolvedCache.getCompiled(uri, signature);
+    const result =
+      cached ??
+      (await Effect.runPromise(
+        compileString(source, filename, {
+          context,
+          sourcemap: false,
+          virtualSources,
+        }),
+      ));
+    if (!cached) resolvedCache.setCompiled(uri, signature, result);
     context.setAuxiliarySources(auxiliary);
     return symbolHoverFromResult(source, token, context, result);
   } catch (error) {

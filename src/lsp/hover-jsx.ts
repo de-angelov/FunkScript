@@ -483,7 +483,7 @@ export function findJsxTagHover(
   }
 
   if (!skipSymbol && posCol < token.span.end.column) {
-    return symbolHover(source, uri, token, undefined, documents);
+    return symbolHover(source, uri, token, undefined, documents, cache);
   }
   return null;
 }

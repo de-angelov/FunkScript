@@ -2,6 +2,9 @@ node_modules/
 dist/
 .funkscript-cache/
 .funkscript/bun-cache/
+# Older tooling used the pre-rename directory spelling.
+.funscript-cache/
+.funscript/
 *.tsbuildinfo
 .DS_Store
 slopboss/workspaces/

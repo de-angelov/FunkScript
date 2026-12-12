@@ -4,7 +4,11 @@ import { walkAst } from "../../ast/walk.js";
 import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
 import { isRecordContract } from "../record-contracts.js";
 import { genericSchemaParametersAreSupported } from "../schemas/generic-parameters.js";
-import { createModuleIndex, type RuleModule } from "./module-exports.js";
+import {
+  createModuleIndex,
+  type ModuleIndex,
+  type RuleModule,
+} from "./module-exports.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 export type GenericErrorCheckModule = RuleModule;
@@ -62,8 +66,9 @@ export function checkGenericErrorConstraints(
   addAstDiag: RuleDiagnostic,
   modules: readonly GenericErrorCheckModule[] = [],
   funPath = "",
+  sharedIndex?: ModuleIndex,
 ): void {
-  const index = createModuleIndex(modules);
+  const index = sharedIndex ?? createModuleIndex(modules);
   const localSchemas = dataSchemas(ast);
   const importedSchemas = funPath
     ? index.importedEntries(ast, path.resolve(funPath), (module) =>

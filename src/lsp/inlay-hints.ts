@@ -25,6 +25,7 @@ import {
   sourcesFromDocuments,
 } from "./import-sources.js";
 import {
+  compilationSignature,
   getParsedDocument,
   type ParsedDocumentCache,
 } from "./parsed-documents.js";
@@ -110,16 +111,23 @@ export function findInlayHints(
     sourcesFromDocuments(documents),
   );
   const context = new TypeScriptCompilationContext(filename);
+  const signature = compilationSignature(source, virtualSources);
   let generated: string;
   try {
-    const result = Effect.runSync(
-      compileString(source, filename, {
-        context,
-        sourcemap: false,
-        virtualSources,
-      }),
-    );
-    generated = result.typescript;
+    const cached = cache?.getCompiled(uri, signature);
+    if (cached) {
+      generated = cached.typescript;
+    } else {
+      const result = Effect.runSync(
+        compileString(source, filename, {
+          context,
+          sourcemap: false,
+          virtualSources,
+        }),
+      );
+      cache?.setCompiled(uri, signature, result);
+      generated = result.typescript;
+    }
   } catch (error) {
     if (!isExpectedSyntaxError(error)) throw error;
     return [];

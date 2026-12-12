@@ -1,4 +1,5 @@
 import type { Program } from "../ast/types.js";
+import type { CompileResult } from "../compiler.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
@@ -51,9 +52,37 @@ function parseNavigationDocument(doc: NavigationDocument): ParsedDocument {
   };
 }
 
+function hashText(text: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * Content signature for a compilation unit: the source plus every virtual
+ * dependency. Cached compile results are only reused while this matches.
+ */
+export function compilationSignature(
+  source: string,
+  virtualSources: ReadonlyMap<string, string>,
+): string {
+  const dependencies = [...virtualSources]
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([file, text]) => `${file}#${text.length}#${hashText(text)}`)
+    .join("|");
+  return `${source.length}#${hashText(source)}|${dependencies}`;
+}
+
 /** Reuse lexing and parsing only when the full source text is identical. */
 export class ParsedDocumentCache {
   private readonly entries = new Map<string, ParsedDocument>();
+  private readonly compiled = new Map<
+    string,
+    { signature: string; result: CompileResult }
+  >();
 
   get(doc: NavigationDocument): ParsedDocument {
     const existing = this.entries.get(doc.uri);
@@ -63,14 +92,27 @@ export class ParsedDocumentCache {
     return parsed;
   }
 
+  /** Reuse a compile result while the source and its dependencies are unchanged. */
+  getCompiled(uri: string, signature: string): CompileResult | undefined {
+    const entry = this.compiled.get(uri);
+    return entry?.signature === signature ? entry.result : undefined;
+  }
+
+  setCompiled(uri: string, signature: string, result: CompileResult): void {
+    this.compiled.set(uri, { signature, result });
+  }
+
   retain(docs: NavigationDocument[]): void {
     const keep = new Set(docs.map((doc) => doc.uri));
     for (const uri of this.entries.keys())
       if (!keep.has(uri)) this.entries.delete(uri);
+    for (const uri of this.compiled.keys())
+      if (!keep.has(uri)) this.compiled.delete(uri);
   }
 
   clear(): void {
     this.entries.clear();
+    this.compiled.clear();
   }
 }
 
