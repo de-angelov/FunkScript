@@ -44,3 +44,29 @@ export function optionTry<A>(thunk: () => A): Option.Option<NonNullable<A>> {
     return Option.none();
   }
 }
+
+/**
+ * Applies component-prop defaults the way React does: a default fills in only
+ * when the supplied value is `undefined`. `null`, `false`, `0`, and `""` are
+ * kept as explicit values.
+ */
+export function withDefaults<D extends object>(
+  defaults: D,
+): <P extends object>(props: P) => P & D;
+export function withDefaults<D extends object, P extends object>(
+  defaults: D,
+  props: P,
+): P & D;
+export function withDefaults(
+  defaults: Record<string, unknown>,
+  props?: Record<string, unknown>,
+): unknown {
+  const apply = (input: Record<string, unknown>): Record<string, unknown> => {
+    const merged = { ...input };
+    for (const key of Object.keys(defaults)) {
+      if (merged[key] === undefined) merged[key] = defaults[key];
+    }
+    return merged;
+  };
+  return props === undefined ? apply : apply(props);
+}

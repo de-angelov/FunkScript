@@ -599,6 +599,19 @@ export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnkn
 does not. Encoding the decoded value with Effect Schema produces ordinary optional
 JavaScript properties again. Optional schema fields cannot also have a default.
 
+Schema defaults apply during **decoding** only. A `.funx` component that receives
+props typed as `SchemaInput<Props>` is not decoded by React, so a defaulted prop is
+`undefined` unless the caller supplies it. Apply component defaults with the
+runtime helper (a default fills in only when the value is `undefined`):
+
+```funkscript
+import { withDefaults } from "funkscript/runtime"
+
+export Card = withDefaults({ includeSprite: true })((props: SchemaInput<CardProps>) =>
+  ...
+)
+```
+
 A schema union can also describe JavaScript literals or structural variants without
 adding a `_tag` property:
 
