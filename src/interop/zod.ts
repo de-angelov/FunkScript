@@ -105,7 +105,7 @@ export function fromZod<T extends z.ZodTypeAny>(
       try {
         const parsed = zodSchema.safeParse(input);
         if (parsed.success) {
-          return Effect.succeed(parsed.data as z.output<T>);
+          return Effect.succeed(parsed.data);
         }
         return Effect.fail(
           convertZodErrorToIssue(ast, parsed.error, input, options),
@@ -130,7 +130,7 @@ export function fromZod<T extends z.ZodTypeAny>(
         }).pipe(
           Effect.flatMap((parsed) => {
             if (parsed.success) {
-              return Effect.succeed(parsed.data as z.output<T>);
+              return Effect.succeed(parsed.data);
             }
             return Effect.fail(
               convertZodErrorToIssue(ast, parsed.error, input, options),
@@ -163,7 +163,7 @@ export function fromZod<T extends z.ZodTypeAny>(
  */
 export function toZod<A, I = unknown>(
   schema: Schema.Schema<A> | Schema.Codec<A, I>,
-): z.ZodType<A, z.ZodTypeDef, I> {
+): z.ZodType<A, I> {
   return z.unknown().transform((val, ctx) => {
     try {
       const res = Schema.decodeUnknownResult(schema as Schema.Codec<A, I>)(
@@ -204,7 +204,7 @@ export function toZod<A, I = unknown>(
         },
       );
     }
-  }) as unknown as z.ZodType<A, z.ZodTypeDef, I>;
+  }) as unknown as z.ZodType<A, I>;
 }
 
 /**

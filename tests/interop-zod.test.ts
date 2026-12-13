@@ -104,7 +104,7 @@ describe("Zod and @effect/schema bidirectional interop", () => {
       const settings = Settings({ theme: "dark" });
       expect(settings).toEqual({ theme: "dark", notifications: true });
 
-      expect(() => Settings({ theme: "neon" })).toThrow("Invalid enum value");
+      expect(() => Settings({ theme: "neon" })).toThrow("Invalid option");
     });
 
     it("works with Schema.is type guards", () => {
