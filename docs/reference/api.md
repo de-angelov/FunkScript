@@ -2,7 +2,7 @@
 
 # Package entry points
 
-Package: `funkscript` 0.2.23.
+Package: `funkscript` 0.2.24.
 
 | Import | Implementation |
 | --- | --- |
