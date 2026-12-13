@@ -226,6 +226,7 @@ export function packageFingerprint(
                 "Declaration references untracked files",
               );
           } else {
+            if (builtins.has(reference)) continue;
             const dependency = reference.startsWith("@")
               ? reference.split("/").slice(0, 2).join("/")
               : reference.split("/")[0];

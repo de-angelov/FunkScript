@@ -39,6 +39,15 @@ it("keeps declaration dependency detection conservative with TypeScript 7", () =
   }
 });
 
+it("fingerprints Effect declarations that reference Node builtins", () => {
+  const manifest = path.resolve("package.json");
+  const first = packageFingerprint("effect", manifest);
+  const second = packageFingerprint("effect", manifest);
+
+  expect(first).toBeDefined();
+  expect(second).toBe(first);
+});
+
 it("reuses declaration analysis across cache instances and recovers from malformed data", () => {
   const root = mkdtempSync(
     path.join(tmpdir(), "funkscript-declaration-cache-"),

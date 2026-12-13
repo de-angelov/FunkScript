@@ -68,7 +68,7 @@ dist/
               check: "funkscript check",
             },
             dependencies: {
-              effect: "^4.1.2",
+              effect: "^4.2.1",
               funkscript: `^${FUNKSCRIPT_VERSION}`,
             },
             devDependencies: {
@@ -140,7 +140,7 @@ bun run build    # bundle an executable for Bun
               fmt: "funkscript fmt src",
             },
             dependencies: {
-              effect: "^4.1.2",
+              effect: "^4.2.1",
               funkscript: `^${FUNKSCRIPT_VERSION}`,
               react: "^19.0.0",
               "react-dom": "^19.0.0",
@@ -259,7 +259,7 @@ npm run build   # build production bundle
               fmt: "funkscript fmt src",
             },
             dependencies: {
-              effect: "^4.1.2",
+              effect: "^4.2.1",
               funkscript: `^${FUNKSCRIPT_VERSION}`,
               "solid-js": "^1.9.3",
             },
@@ -381,7 +381,7 @@ npm run build   # build production bundle
               check: "funkscript check",
             },
             dependencies: {
-              effect: "^4.1.2",
+              effect: "^4.2.1",
               funkscript: `^${FUNKSCRIPT_VERSION}`,
             },
             devDependencies: {

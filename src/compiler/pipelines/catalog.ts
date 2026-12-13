@@ -7,7 +7,7 @@
  * accepts the piped value as `self`. Constructors and exports without that
  * shape are absent.
  */
-export const EFFECT_PIPELINE_CATALOG_VERSION = "4.1.2";
+export const EFFECT_PIPELINE_CATALOG_VERSION = "4.2.1";
 
 export type PipelineCompanionModule =
   | "Array"

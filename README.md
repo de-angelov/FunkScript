@@ -24,7 +24,7 @@ matching, and immutable updates less ceremonial.
 ## Generated project facts
 
 - Package: `funkscript` `0.2.23`
-- Runtime: Effect `^4.1.2`
+- Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
 - Runnable checked examples: 27
 
