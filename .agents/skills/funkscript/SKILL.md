@@ -40,26 +40,54 @@ Follow this loop instead of guessing types or scraping prose logs:
    funkscript run src/main.fun
    ```
 
+## Railway-Oriented Programming and Pipelines
+
+- Prefer `|>` for a linear flow of transformations. Read the stages in execution order and keep a named binding when it explains a domain concept or is used more than once.
+- Use `|>>` when the next stage takes a thunk. For example, `commitSearch() |>> sync` builds an Effect that invokes `commitSearch` when run. Use `|>` for later stages that take the Effect value itself.
+- Keep expected failures in `Result<A, E>` for synchronous work or `Effect<A, E, R>` for workflows that need effects or services. Use `Option<A>` for absence when the caller needs no error detail.
+- Use `map` for a pure success transformation and `flatMap` when the next stage returns a `Result` or `Effect` of its own. A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `Effect.catchTag` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
+- Use an `effect { ... }` block when later steps need several earlier values. Keep effects composed until the runtime boundary. For cancellable work started by a React effect, `Effect.runCallback` returns the function React can call during cleanup.
+
+```funkscript
+import { Effect } from "effect"
+
+export error EmptyName = {
+  input: String
+}
+
+validateName = (input: String): Effect<String, EmptyName> =>
+  name = input |> trim
+  => match name
+    | "" => Effect.fail(EmptyName({ input }))
+    | _ => Effect.succeed(name)
+
+displayName = (input: String) =>
+  Effect.succeed(input)
+  |> flatMap(validateName)
+  |> map((name) => "Hello, " + name)
+  |> catchTag("EmptyName", (_) => Effect.succeed("Hello, guest"))
+```
+
 ## Canonical Surface Cheat Sheet
 
-| Job            | FunkScript Way                                           | Notes                                                    |
-| -------------- | -------------------------------------------------------- | -------------------------------------------------------- |
-| Binding        | `x = 1` / `x: Number = 1`                                | Immutable by default                                     |
-| Function       | `add = (a: Number, b: Number) => a + b`                  | Block bodies close with `=> expr`                        |
-| Pipeline       | `xs \|> Array.map((x) => x * 2)`                         | `\|>` eager, `\|>>` deferred                             |
-| Schema / Union | `export schema User = { id: String }`                    | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`     |
-| TS Schema      | `ts schema Name = ImportedTsType`                        | Wrap external TS types cleanly                           |
-| Error          | `export error NotFound = { id: String }`                 | Recoverable error in Effect `E` channel                  |
-| Service / DI   | `export service Repo = { ... }` + `Layer.succeed`        | Provide with `\|> Effect.provide(RepoLive)`              |
-| Effect block   | `effect { u <- Repo.find(id); => u }`                    | Discard side effects explicitly: `_ <- Console.log(...)` |
-| Match          | `match x \| Some(v) => v \| None => 0`                   | Omit `\| _ =>` for compile-time exhaustiveness           |
-| Guard          | `\| Circle(r) when r <= 0 => 0`                          | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"` |
-| Local draft    | `mut d = user` / `u \|> mut (d) => d.name = "Ada"`       | Shallow record update: `{ ...u, name: "Ada" }`           |
-| Absence        | `Option<String>` (`Option.some`, `Option.none()`)        | Never use `null` or `undefined`                          |
-| Equality       | `#=` / `#!` (value), `@=` / `@!` (reference)             | Never use `==`, `===`, `!=`, `!==`                       |
-| Booleans       | `and`, `or`, `not`                                       | Never use `&&`, `\|\|`, `!`                              |
-| Typed hole     | `???` or `??? "todo"`                                    | Query expected type via `funkscript query --json`        |
-| JSX (`.funx`)  | `<Card title={t} {...rest}>{body}</Card>`                | Fragments `<>...</>`                                     |
+| Job            | FunkScript Way                                     | Notes                                                    |
+| -------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| Binding        | `x = 1` / `x: Number = 1`                          | Immutable by default                                     |
+| Function       | `add = (a: Number, b: Number) => a + b`            | Block bodies close with `=> expr`                        |
+| Pipeline       | `xs \|> Array.map((x) => x * 2)`                   | `\|>` eager, `\|>>` deferred                             |
+| Schema / Union | `export schema User = { id: String }`              | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`     |
+| TS Schema      | `ts schema Name = ImportedTsType`                  | Wrap external TS types cleanly                           |
+| Error          | `export error NotFound = { id: String }`           | Recoverable error in Effect `E` channel                  |
+| Service / DI   | `export service Repo = { ... }` + `Layer.succeed`  | Provide with `\|> Effect.provide(RepoLive)`              |
+| Effect block   | `effect { u <- Repo.find(id); => u }`              | Discard side effects explicitly: `_ <- Console.log(...)` |
+| Match          | `match x \| Some(v) => v \| None => 0`             | Omit `\| _ =>` for compile-time exhaustiveness           |
+| Guard          | `\| Circle(r) when r <= 0 => 0`                    | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"` |
+| Local draft    | `mut d = user` / `u \|> mut (d) => d.name = "Ada"` | Shallow record update: `{ ...u, name: "Ada" }`           |
+| Absence        | `Option<String>` (`Option.some`, `Option.none()`)  | Never use `null` or `undefined`                          |
+| Equality       | `#=` / `#!` (value), `@=` / `@!` (reference)       | Never use `==`, `===`, `!=`, `!==`                       |
+| Booleans       | `and`, `or`, `not`                                 | Never use `&&`, `\|\|`, `!`                              |
+| Typed hole     | `???` or `??? "todo"`                              | Query expected type via `funkscript query --json`        |
+| JSX (`.funx`)  | `<Card title={t} {...rest}>{body}</Card>`          | Fragments `<>...</>`                                     |
 
 ## Micro-Patterns (Testing & JS Interop)
 
