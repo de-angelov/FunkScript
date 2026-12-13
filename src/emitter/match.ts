@@ -370,9 +370,9 @@ export class MatchEmitter {
                 guardFn = `() => ${this.context.emitExpression(arm.guard)}`;
               }
             }
-            code += `\n  .with(${pat}, ${guardFn}, ${body})`;
+            code += `\n  .with(${pat}, ${guardFn}, ${indentContinuation(body, 2)})`;
           } else {
-            code += `\n  .with(${pat}, ${body})`;
+            code += `\n  .with(${pat}, ${indentContinuation(body, 2)})`;
           }
         }
       } finally {

@@ -2006,7 +2006,10 @@ export class Emitter {
             : `(__funkscriptPipelineValue) => __funkscriptPipelineStage(${stages[index].span.start.offset}, ${stage}, __funkscriptPipelineValue)`,
         )
       : emittedStages;
-    return `pipe(\n  ${checkedStages.join(",\n  ")}\n)`;
+    const formattedStages = checkedStages.map((stage) =>
+      indentContinuation(stage, 2),
+    );
+    return `pipe(\n  ${formattedStages.join(",\n  ")}\n)`;
   }
 
   private canEmitGenericTaggedUnion(decl: SchemaDeclaration): boolean {
@@ -2180,58 +2183,57 @@ export class Emitter {
         "ok",
         "state",
       ]);
-      const entries = expr.entries
-        .map((e) => {
-          if (e.kind === "SpreadEntry")
-            return `...${this.emitExpression(e.argument)}`;
-          if (e.kind === "FieldEntry" || e.kind === "ShorthandEntry") {
-            const keyName = e.key.name;
-            const valueExpr = e.kind === "FieldEntry" ? e.value : e.key;
-            let val: string;
-            if (isTryRecord && keyName === "try") {
-              val = this.emitInTryContext(valueExpr);
-            } else {
-              val = this.emitExpression(valueExpr);
-            }
-            if (
-              this.options.forwardNullProperties?.has(
-                valueExpr.span.start.offset,
-              )
-            ) {
-              this.effectImports.add("Option");
-              return `[${JSON.stringify(keyName)}]: Option.getOrNull(${val})`;
-            }
-            if (
-              this.options.forwardOptionalProperties?.has(
-                valueExpr.span.start.offset,
-              )
-            ) {
-              this.effectImports.add("Option");
-              return `...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(keyName)}]: __value.value } : {})(${val})`;
-            }
-            if (this.options.markCallArguments)
-              val = `__funkscriptCallArgument(${valueExpr.span.start.offset}, ${val})`;
-            if (valueExpr.kind === "BooleanLiteral") {
-              val = `${val} as const`;
-            } else if (
-              (valueExpr.kind === "StringLiteral" ||
-                valueExpr.kind === "NumberLiteral") &&
-              DISCRIMINANT_RECORD_KEYS.has(keyName)
-            ) {
-              val = `${val} as const`;
-            }
-            if (
-              e.kind === "ShorthandEntry" &&
-              !this.options.markCallArguments
-            ) {
-              return keyName;
-            }
-            return `${emitPropertyKey(keyName)}: ${val}`;
+      const entryTexts = expr.entries.map((e) => {
+        if (e.kind === "SpreadEntry")
+          return `...${this.emitExpression(e.argument)}`;
+        if (e.kind === "FieldEntry" || e.kind === "ShorthandEntry") {
+          const keyName = e.key.name;
+          const valueExpr = e.kind === "FieldEntry" ? e.value : e.key;
+          let val: string;
+          if (isTryRecord && keyName === "try") {
+            val = this.emitInTryContext(valueExpr);
+          } else {
+            val = this.emitExpression(valueExpr);
           }
-          return "";
-        })
-        .join(", ");
-      return `{ ${entries} }`;
+          if (
+            this.options.forwardNullProperties?.has(valueExpr.span.start.offset)
+          ) {
+            this.effectImports.add("Option");
+            return `[${JSON.stringify(keyName)}]: Option.getOrNull(${val})`;
+          }
+          if (
+            this.options.forwardOptionalProperties?.has(
+              valueExpr.span.start.offset,
+            )
+          ) {
+            this.effectImports.add("Option");
+            return `...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(keyName)}]: __value.value } : {})(${val})`;
+          }
+          if (this.options.markCallArguments)
+            val = `__funkscriptCallArgument(${valueExpr.span.start.offset}, ${val})`;
+          if (valueExpr.kind === "BooleanLiteral") {
+            val = `${val} as const`;
+          } else if (
+            (valueExpr.kind === "StringLiteral" ||
+              valueExpr.kind === "NumberLiteral") &&
+            DISCRIMINANT_RECORD_KEYS.has(keyName)
+          ) {
+            val = `${val} as const`;
+          }
+          if (e.kind === "ShorthandEntry" && !this.options.markCallArguments) {
+            return keyName;
+          }
+          return `${emitPropertyKey(keyName)}: ${val}`;
+        }
+        return "";
+      });
+      if (!entryTexts.some((entry) => entry.includes("\n"))) {
+        return `{ ${entryTexts.join(", ")} }`;
+      }
+      const body = entryTexts
+        .map((entry) => `  ${indentContinuation(entry, 2)}`)
+        .join(",\n");
+      return `{\n${body}\n}`;
     });
   }
 
@@ -2599,7 +2601,7 @@ export class Emitter {
   public emitFunctionBody(body: FunctionBody): string {
     if (body.kind === "BlockStatement") {
       const stmts = body.statements
-        .map((s) => "  " + this.emitStatement(s))
+        .map((s) => indentContinuation(this.emitStatement(s), 2))
         .join("\n");
       const isUnit =
         body.finalExpression &&
@@ -2624,10 +2626,7 @@ export class Emitter {
   }
 
   private indentReturnedExpression(expr: Expression): string {
-    const emitted = this.emitExpression(expr);
-    return expr.kind === "PipelineExpression" || expr.kind === "MatchExpression"
-      ? indentContinuation(emitted, 2)
-      : emitted;
+    return indentContinuation(this.emitExpression(expr), 2);
   }
 
   public emitArrowExpression(expr: Expression): string {

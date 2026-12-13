@@ -1151,8 +1151,8 @@ export conditionalBlock = (enabled: Boolean) =>
 `.trim();
 
     const res = await Effect.runPromise(compileString(code));
-    expect(res.typescript).toContain(
-      `if (enabled) {\n  const selected = "inside";\n}`,
+    expect(res.typescript).toMatch(
+      /if \(enabled\) \{\s+const selected = "inside";\s+\}/,
     );
     expect(res.typescript).toContain(`return "done";`);
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Emitted TypeScript keeps nested constructs readable: multiline record literals
+  use one entry per line, and pipeline, match, and statement continuations are
+  indented relative to their statement. String, template, and JSX text contents
+  are preserved.
 - Defaulted props in a `.funx` component whose parameter is `SchemaInput<Props>`
   for a local record schema are lowered to defaulted field reads, matching React's
   `undefined` semantics. Field reads emit directly instead of rebuilding the props

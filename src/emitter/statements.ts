@@ -16,6 +16,7 @@ import type {
   WhenStatement,
 } from "../ast/types.js";
 import { EFFECT_BUILTIN_MODULES } from "./types.js";
+import { indentContinuation } from "./indent.js";
 
 export interface StatementEmitterContext {
   emitExpression(expr: Expression): string;
@@ -166,13 +167,13 @@ export function emitEffectBlockExpression(
   const statements = expr.body
     .map((s) => {
       if (s.kind === "EffectBindStatement") {
-        return `    const ${ctx.emitBindingTarget(s.id)} = yield* ${emitEffectCall(ctx, s.effect)};`;
+        return `    const ${ctx.emitBindingTarget(s.id)} = yield* ${indentContinuation(emitEffectCall(ctx, s.effect), 4)};`;
       }
       if (s.kind === "EffectDiscardStatement") {
-        return `    yield* ${emitEffectCall(ctx, s.effect)};`;
+        return `    yield* ${indentContinuation(emitEffectCall(ctx, s.effect), 4)};`;
       }
       if (s.kind === "BindingDeclaration") {
-        return `    ${ctx.emitBindingDeclaration(s)}`;
+        return indentContinuation(`    ${ctx.emitBindingDeclaration(s)}`, 4);
       }
       if (s.kind === "AssignmentStatement") {
         const target =
@@ -181,10 +182,10 @@ export function emitEffectBlockExpression(
             : s.target.kind === "IndexExpression"
               ? emitIndexTarget(ctx, s.target)
               : s.target.path.map((p) => p.name).join(".");
-        return `    ${target} = ${ctx.emitExpression(s.value)};`;
+        return `    ${target} = ${indentContinuation(ctx.emitExpression(s.value), 4)};`;
       }
       if (s.kind === "WhenStatement") {
-        return `    ${emitWhenStatement(ctx, s, true)}`;
+        return indentContinuation(`    ${emitWhenStatement(ctx, s, true)}`, 4);
       }
       return "";
     })
@@ -196,7 +197,7 @@ export function emitEffectBlockExpression(
     expr.finalExpression.name === "Void";
   const ret = isUnit
     ? `    return;`
-    : `    return ${ctx.emitExpression(expr.finalExpression)};`;
+    : `    return ${indentContinuation(ctx.emitExpression(expr.finalExpression), 4)};`;
   const gen = `Effect.gen(function* () {\n${statements}\n${ret}\n  })`;
   if (expr.unscoped) {
     return gen;
