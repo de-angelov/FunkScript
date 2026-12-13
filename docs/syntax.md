@@ -601,16 +601,23 @@ JavaScript properties again. Optional schema fields cannot also have a default.
 
 Schema defaults apply during **decoding** only. A `.funx` component that receives
 props typed as `SchemaInput<Props>` is not decoded by React, so a defaulted prop is
-`undefined` unless the caller supplies it. Apply component defaults with the
-runtime helper (a default fills in only when the value is `undefined`):
+`undefined` unless the caller supplies it. `withDefaults` returns the props with
+defaults filled in; a default applies only when the value is `undefined`, so
+`false`, `0`, `""`, and `null` are kept:
 
 ```funkscript
 import { withDefaults } from "funkscript/runtime"
 
-export Card = withDefaults({ includeSprite: true })((props: SchemaInput<CardProps>) =>
-  ...
-)
+export Card = (props: SchemaInput<CardProps>) =>
+  resolved = withDefaults({ includeSprite: true })(props)
+  sprite = match resolved.includeSprite
+    | true => <Sprite />
+    | false => <></>
+  => <article>{sprite}...</article>
 ```
+
+Apply it inside the component so it works for JSX, `React.createElement`, spreads,
+and non-FunkScript callers alike.
 
 A schema union can also describe JavaScript literals or structural variants without
 adding a `_tag` property:
