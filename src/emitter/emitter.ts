@@ -311,6 +311,7 @@ export class Emitter {
   /** Local record-schema fields, used to lower defaulted component props. */
   private readonly schemaRecordFields = new Map<string, RecordFieldSchema[]>();
   private jsxSyntaxCache: boolean | undefined;
+  private serviceLayerNameCache: string | undefined;
   public checkedTaggedSchemas = new Map<string, TaggedUnionSchema>();
   public recursiveTaggedUnions = new Set<string>();
   public variantFields = new Map<string, string[]>();
@@ -368,6 +369,22 @@ export class Emitter {
 
   public addEffectImport(name: string): void {
     this.effectImports.add(name);
+  }
+
+  /** Use `Layer` unless a user binding or import already owns that name. */
+  private serviceLayerName(): string {
+    if (this.serviceLayerNameCache) return this.serviceLayerNameCache;
+    const conflicted =
+      this.declaredTypeNames.has("Layer") ||
+      this.bindings.has("Layer") ||
+      (this.userImportBindings.has("Layer") &&
+        !this.userEffectBindings.has("Layer"));
+    const name = conflicted ? "$funkscriptServiceLayer" : "Layer";
+    this.serviceLayerNameCache = name;
+    this.addEffectImport(
+      conflicted ? "Layer as $funkscriptServiceLayer" : "Layer",
+    );
+    return name;
   }
 
   constructor(
@@ -1301,12 +1318,12 @@ export class Emitter {
       case "CallExpression":
         return this.emitCallExpression(expr);
       case "ServiceLayerExpression": {
-        this.addEffectImport("Layer as $funkscriptServiceLayer");
+        const layer = this.serviceLayerName();
         const method =
           expr.implementation.kind === "RecordExpression"
             ? "succeed"
             : "effect";
-        return `$funkscriptServiceLayer.${method}(${this.emitExpression(expr.service)}, ${this.emitExpression(expr.implementation)})`;
+        return `${layer}.${method}(${this.emitExpression(expr.service)}, ${this.emitExpression(expr.implementation)})`;
       }
       case "MemberExpression": {
         const prop = expr.property.name;

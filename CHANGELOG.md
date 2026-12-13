@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Service layers use the plain `Layer` import unless a user binding or import
+  already owns that name, in which case the `$funscriptServiceLayer` alias is kept.
 - Generated default bindings use readable names (`props$className`,
   `props$className$raw`), binary expressions add parentheses only where
   precedence or associativity requires them, and `as const` is omitted when an
