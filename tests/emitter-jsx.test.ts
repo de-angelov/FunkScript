@@ -471,6 +471,8 @@ export Card = (props: SchemaInput<CardProps>) =>
       );
       expect(tsx).toContain('=== undefined ? "" :');
       expect(tsx).toContain("=== undefined ? true :");
+      // Field reads use the binding or the plain prop; the base object is not rebuilt.
+      expect(tsx).toContain("{props.title}");
 
       const check = await Effect.runPromise(
         typeCheckVirtualFiles({ "card.funx": code }),

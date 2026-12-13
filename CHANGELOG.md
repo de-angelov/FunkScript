@@ -4,8 +4,8 @@
 
 - Defaulted props in a `.funx` component whose parameter is `SchemaInput<Props>`
   for a local record schema are lowered to defaulted field reads, matching React's
-  `undefined` semantics. `withDefaults` remains for forwarded props and imported
-  props schemas.
+  `undefined` semantics. Field reads emit directly instead of rebuilding the props
+  object. `withDefaults` remains for forwarded props and imported props schemas.
 - Generated modules import `fromNullishOr`, `fromNullishOrElse`, and `optionTry`
   from the new `funkscript/runtime` entry point instead of inlining a copy of each
   helper into every file.

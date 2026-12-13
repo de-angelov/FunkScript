@@ -204,6 +204,8 @@ interface EmitContext {
   readonly pendingTryThunk: boolean;
   readonly pendingTryRecord: boolean;
   readonly activeSchemaParameters?: ReadonlySet<string>;
+  /** Property access already applies field defaults; do not rebuild the base object. */
+  readonly suppressRecordDefaults?: boolean;
 }
 
 const JSON_CODECS: Record<string, string> = {
@@ -1264,13 +1266,15 @@ export class Emitter {
         ) {
           this.effectImports.add(expr.name);
         }
-        const fields = this.recordFields(expr.name);
-        if (fields) {
-          const defaults = [...fields.entries()].filter(
-            ([_, info]) => info.defaultBinding,
-          );
-          if (defaults.length > 0) {
-            return `({ ...${expr.name}, ${defaults.map(([key, info]) => `${key}: ${info.defaultBinding}`).join(", ")} })`;
+        if (!this.emitCtx.suppressRecordDefaults) {
+          const fields = this.recordFields(expr.name);
+          if (fields) {
+            const defaults = [...fields.entries()].filter(
+              ([_, info]) => info.defaultBinding,
+            );
+            if (defaults.length > 0) {
+              return `({ ...${expr.name}, ${defaults.map(([key, info]) => `${key}: ${info.defaultBinding}`).join(", ")} })`;
+            }
           }
         }
         return expr.name;
@@ -1311,9 +1315,13 @@ export class Emitter {
           else if (prop === "encodeJsonSync") combinator = "Schema.encodeSync";
           return `${combinator}(Schema.fromJsonString(${schema}))`;
         }
-        const raw = `${this.emitExpression(expr.object)}.${this.emitMemberProperty(expr)}`;
         const field = this.recordField(expr);
         if (field?.defaultBinding) return field.defaultBinding;
+        const object = this.withEmitContext(
+          { suppressRecordDefaults: true },
+          () => this.emitExpression(expr.object),
+        );
+        const raw = `${object}.${this.emitMemberProperty(expr)}`;
         if (field?.optional) {
           this.effectImports.add("Option");
           return `Option.fromNullishOr(${raw})`;
@@ -1321,9 +1329,13 @@ export class Emitter {
         return raw;
       }
       case "IndexExpression": {
-        const raw = `${this.emitExpression(expr.object)}[${this.emitExpression(expr.index)}]`;
         const field = this.recordField(expr);
         if (field?.defaultBinding) return field.defaultBinding;
+        const object = this.withEmitContext(
+          { suppressRecordDefaults: true },
+          () => this.emitExpression(expr.object),
+        );
+        const raw = `${object}[${this.emitExpression(expr.index)}]`;
         if (field?.optional) {
           this.effectImports.add("Option");
           return `Option.fromNullishOr(${raw})`;
