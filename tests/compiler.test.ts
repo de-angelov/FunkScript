@@ -51,7 +51,7 @@ export nextAge = age + 1
     const res = await compile(code);
     expect(res.typescript).toContain(`export const name = "Ada";`);
     expect(res.typescript).toContain(`export const age = 36;`);
-    expect(res.typescript).toContain(`export const nextAge = (age + 1);`);
+    expect(res.typescript).toContain(`export const nextAge = age + 1;`);
   });
 
   it("preserves numeric separators while evaluating their numeric value", async () => {
@@ -68,7 +68,7 @@ export nextAge = age + 1
 
   it("emits native ordering operators for number comparisons", async () => {
     const result = await compile("export valid = 5 >= 3 and 2 < 4");
-    expect(result.typescript).toContain("((5 >= 3) && (2 < 4))");
+    expect(result.typescript).toContain("5 >= 3 && 2 < 4");
   });
 
   it("rejects native ordering operators for strings with an Effect Order diagnostic and doc link", async () => {
@@ -132,7 +132,7 @@ export nextAge = age + 1
     const result = await Effect.runPromise(
       compileString("export valid = 1 < 2", "comparison.funx"),
     );
-    expect(result.typescript).toContain("(1 < 2)");
+    expect(result.typescript).toContain("1 < 2");
     await expect(
       Effect.runPromise(
         compileString('export invalid = "a" < "b"', "comparison.funx"),
@@ -156,7 +156,7 @@ export result = effect {
       "__funkscriptJs(() => nativeValue(), true)",
     );
     expect(result.typescript).toContain("Array.filter");
-    expect(result.typescript).toContain("(n > 0)");
+    expect(result.typescript).toContain("n > 0");
   });
 
   it("compiles lambdas and pipelines", async () => {
@@ -168,7 +168,7 @@ export res = 5 |> add(10, _)
     const res = await Effect.runPromise(compileString(code));
     expect(res.typescript).toContain(`import { pipe } from "effect";`);
     expect(res.typescript).toContain(
-      `export const add = (a: number, b: number) => (a + b);`,
+      `export const add = (a: number, b: number) => a + b;`,
     );
     expect(res.typescript).toContain(`(__p) => add(10, __p)`);
   });
@@ -248,7 +248,7 @@ export layer = Layer.empty |> fresh
   it("resolves Stream stages from a proven Stream source", async () => {
     const source = `export values = Stream.succeed(1) |> map((value) => value + 1) |> flatMap((value) => Stream.succeed(value))`;
     const result = await Effect.runPromise(compileString(source));
-    expect(result.typescript).toContain("Stream.map((value) => (value + 1))");
+    expect(result.typescript).toContain("Stream.map((value) => value + 1)");
     expect(result.typescript).toContain(
       "Stream.flatMap((value) => Stream.succeed(value))",
     );
@@ -279,9 +279,9 @@ export transformed =
 `.trim();
 
     const res = await Effect.runPromise(compileString(code));
-    expect(res.typescript).toContain(`Effect.map((value) => (value + 1))`);
+    expect(res.typescript).toContain(`Effect.map((value) => value + 1)`);
     expect(res.typescript).toContain(
-      `Effect.flatMap((value) => Effect.succeed((value * 2)))`,
+      `Effect.flatMap((value) => Effect.succeed(value * 2))`,
     );
     expect(res.typescript).toContain(`Effect.as("done")`);
     expect(res.typescript).toContain(`Effect.timeout("1 second")`);
@@ -296,7 +296,7 @@ export transformed =
     const res = await Effect.runPromise(
       compileString(`export values = [1, 2] |> map((value) => value + 1)`),
     );
-    expect(res.typescript).toContain(`Array.map((value) => (value + 1))`);
+    expect(res.typescript).toContain(`Array.map((value) => value + 1)`);
   });
 
   it("proves companion modules through local pipeline bindings", async () => {
@@ -308,7 +308,7 @@ export mapped = value |> map((item) => item + 1)
 `.trim(),
       ),
     );
-    expect(res.typescript).toContain(`Option.map((item) => (item + 1))`);
+    expect(res.typescript).toContain(`Option.map((item) => item + 1)`);
     const checked = await Effect.runPromise(
       typeCheckSource(
         `
@@ -327,7 +327,7 @@ export mapped = value |> map((item) => item + 1)
     const result = await Effect.runPromise(
       compileString(source, "function-result.fun"),
     );
-    expect(result.typescript).toContain("Option.map((item) => (item + 1))");
+    expect(result.typescript).toContain("Option.map((item) => item + 1)");
   });
 
   it("uses TypeScript inference for an imported pipeline source", async () => {
@@ -336,7 +336,7 @@ export mapped = value |> map((item) => item + 1)
     const result = await Effect.runPromise(
       compileString(source, "tests/imported-pipeline.fun"),
     );
-    expect(result.typescript).toContain("Option.map((item) => (item + 1))");
+    expect(result.typescript).toContain("Option.map((item) => item + 1)");
   });
 
   it("reports an actionable diagnostic for an unproven ambiguous bare operation", async () => {
@@ -360,16 +360,16 @@ export resChained = 5 |> (_ + 1) |> (_ * 2)
 
     const res = await compile(code);
     expect(res.typescript).toContain(`import { pipe } from "effect";`);
-    expect(res.typescript).toContain(`pipe(\n  5,\n  (__p) => (__p + 1)\n)`);
+    expect(res.typescript).toContain(`pipe(\n  5,\n  (__p) => __p + 1\n)`);
     expect(res.typescript).toContain(
       `pipe(\n  user,\n  (__p) => __p.profile.name\n)`,
     );
     expect(res.typescript).toContain(`pipe(\n  true,\n  (__p) => (!__p)\n)`);
     expect(res.typescript).toContain(
-      `pipe(\n  7,\n  (__p) => ((__p === 7) && (__p !== 0))\n)`,
+      `pipe(\n  7,\n  (__p) => __p === 7 && __p !== 0\n)`,
     );
     expect(res.typescript).toContain(
-      `pipe(\n  5,\n  (__p) => (__p + 1),\n  (__p) => (__p * 2)\n)`,
+      `pipe(\n  5,\n  (__p) => __p + 1,\n  (__p) => __p * 2\n)`,
     );
 
     const evaluated = evalTypescript(res.typescript, {
@@ -751,7 +751,7 @@ export runPromiseTest = fetchUser("123") |> runPromise
       `id = Schema.decodeUnknownSync(Schema.String)(id);`,
     );
     expect(res.typescript).toContain(
-      `const res = yield* __funkscriptJs(() => fetch(("https://api.com/users/" + id)), false);`,
+      `const res = yield* __funkscriptJs(() => fetch("https://api.com/users/" + id), false);`,
     );
     expect(res.typescript).toContain(
       `const payload = yield* __funkscriptJs(() => res.json(), "unknown");`,
@@ -1224,7 +1224,7 @@ export sum = par {
 `.trim();
     const resMapped = await Effect.runPromise(compileString(parMappedCode));
     expect(resMapped.typescript).toContain(
-      `Effect.map(Effect.all({\n      a: getA(),\n      b: getB()\n    }, { concurrency: "inherit" }), ({ a, b }) => (a + b))`,
+      `Effect.map(Effect.all({\n      a: getA(),\n      b: getB()\n    }, { concurrency: "inherit" }), ({ a, b }) => a + b)`,
     );
   });
 
@@ -1422,7 +1422,7 @@ export check = (flag: Boolean) =>
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(`(() => {`);
       expect(res.typescript).toContain(`const step1 = 1;`);
-      expect(res.typescript).toContain(`return (step1 + 10);`);
+      expect(res.typescript).toContain(`return step1 + 10;`);
     });
   });
 

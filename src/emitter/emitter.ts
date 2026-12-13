@@ -206,6 +206,8 @@ interface EmitContext {
   readonly activeSchemaParameters?: ReadonlySet<string>;
   /** Property access already applies field defaults; do not rebuild the base object. */
   readonly suppressRecordDefaults?: boolean;
+  /** The record initializes an annotated binding, so literal types are contextual. */
+  readonly contextualRecord?: boolean;
 }
 
 const JSON_CODECS: Record<string, string> = {
@@ -1190,6 +1192,14 @@ export class Emitter {
     return emitBindingDeclaration(this, decl, isExport);
   }
 
+  public emitBindingValue(expr: Expression, contextual: boolean): string {
+    return contextual
+      ? this.withEmitContext({ contextualRecord: true }, () =>
+          this.emitExpression(expr),
+        )
+      : this.emitExpression(expr);
+  }
+
   public emitBindingTarget(target: BindingTarget | Pattern): string {
     if (target.kind === "Identifier" || target.kind === "UpperIdentifier") {
       return target.name;
@@ -1321,7 +1331,12 @@ export class Emitter {
           { suppressRecordDefaults: true },
           () => this.emitExpression(expr.object),
         );
-        const raw = `${object}.${this.emitMemberProperty(expr)}`;
+        const objectText =
+          expr.object.kind === "BinaryExpression" ||
+          expr.object.kind === "UnaryExpression"
+            ? `(${object})`
+            : object;
+        const raw = `${objectText}.${this.emitMemberProperty(expr)}`;
         if (field?.optional) {
           this.effectImports.add("Option");
           return `Option.fromNullishOr(${raw})`;
@@ -1335,7 +1350,12 @@ export class Emitter {
           { suppressRecordDefaults: true },
           () => this.emitExpression(expr.object),
         );
-        const raw = `${object}[${this.emitExpression(expr.index)}]`;
+        const objectText =
+          expr.object.kind === "BinaryExpression" ||
+          expr.object.kind === "UnaryExpression"
+            ? `(${object})`
+            : object;
+        const raw = `${objectText}[${this.emitExpression(expr.index)}]`;
         if (field?.optional) {
           this.effectImports.add("Option");
           return `Option.fromNullishOr(${raw})`;
@@ -2046,33 +2066,62 @@ export class Emitter {
   }
 
   private emitBinaryExpression(expr: BinaryExpression): string {
-    const emitOperand = (operand: Expression) => {
-      const emitted = this.emitExpression(operand);
-      return operand.kind === "FunctionExpression" ? `(${emitted})` : emitted;
+    const precedence = (operator: string): number => {
+      switch (operator) {
+        case "or":
+          return 2;
+        case "and":
+          return 3;
+        case "#=":
+        case "#!":
+        case "@=":
+        case "@!":
+          return 4;
+        case "<":
+        case "<=":
+        case ">":
+        case ">=":
+          return 5;
+        case "+":
+        case "-":
+          return 6;
+        case "*":
+        case "/":
+        case "%":
+          return 7;
+        default:
+          return 6;
+      }
     };
-    let left = emitOperand(expr.left);
-    const right = emitOperand(expr.right);
-    // A left-nested addition already has JavaScript's default grouping. Keep
-    // right-nested additions parenthesized: strings and floating point values
-    // make reassociation observable.
-    if (
-      expr.operator === "+" &&
-      expr.left.kind === "BinaryExpression" &&
-      expr.left.operator === "+" &&
-      left.startsWith("(") &&
-      left.endsWith(")")
-    ) {
-      left = left.slice(1, -1);
-    }
+    const parentPrecedence = precedence(expr.operator);
+    const emitOperand = (
+      operand: Expression,
+      side: "left" | "right",
+      parenthesize: boolean,
+    ): string => {
+      let emitted = this.emitExpression(operand);
+      if (operand.kind === "FunctionExpression") emitted = `(${emitted})`;
+      if (parenthesize && operand.kind === "BinaryExpression") {
+        const childPrecedence = precedence(operand.operator);
+        if (
+          childPrecedence < parentPrecedence ||
+          (childPrecedence === parentPrecedence && side === "right")
+        ) {
+          emitted = `(${emitted})`;
+        }
+      }
+      return emitted;
+    };
     const markBoolean = (operand: Expression, emitted: string) =>
       this.options.markBooleanOperands
         ? `__funkscriptBooleanOperand(${operand.span.start.offset}, ${JSON.stringify(expr.operator)}, ${emitted})`
         : emitted;
+    // Calls and primitive equality do not need grouping; operators do.
     switch (expr.operator) {
       case "and":
-        return `(${markBoolean(expr.left, left)} && ${markBoolean(expr.right, right)})`;
+        return `${markBoolean(expr.left, emitOperand(expr.left, "left", true))} && ${markBoolean(expr.right, emitOperand(expr.right, "right", true))}`;
       case "or":
-        return `(${markBoolean(expr.left, left)} || ${markBoolean(expr.right, right)})`;
+        return `${markBoolean(expr.left, emitOperand(expr.left, "left", true))} || ${markBoolean(expr.right, emitOperand(expr.right, "right", true))}`;
       case "@=":
         if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
           throw new Error(
@@ -2080,7 +2129,7 @@ export class Emitter {
           );
         }
         this.needsReferenceEquality = true;
-        return `referenceEquals(${left}, ${right})`;
+        return `referenceEquals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)})`;
       case "@!":
         if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
           throw new Error(
@@ -2088,37 +2137,43 @@ export class Emitter {
           );
         }
         this.needsReferenceEquality = true;
-        return `(!referenceEquals(${left}, ${right}))`;
+        return `(!referenceEquals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)}))`;
       case "#=":
         if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
-          return `(${left} === ${right})`;
+          return `${emitOperand(expr.left, "left", true)} === ${emitOperand(expr.right, "right", true)}`;
         }
         this.effectImports.add("Equal");
-        return `Equal.equals(${left}, ${right})`;
+        return `Equal.equals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)})`;
       case "#!":
         if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
-          return `(${left} !== ${right})`;
+          return `${emitOperand(expr.left, "left", true)} !== ${emitOperand(expr.right, "right", true)}`;
         }
         this.effectImports.add("Equal");
-        return `(!Equal.equals(${left}, ${right}))`;
+        return `(!Equal.equals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)}))`;
       case "<":
       case "<=":
       case ">":
       case ">=": {
+        const left = emitOperand(expr.left, "left", true);
+        const right = emitOperand(expr.right, "right", true);
         if (!this.options.markNumericComparisonOperands) {
-          return `(${left} ${expr.operator} ${right})`;
+          return `${left} ${expr.operator} ${right}`;
         }
         const mark = (operand: string, offset: number) =>
           `__funkscriptNumericOperand(${offset}, ${JSON.stringify(expr.operator)}, ${operand})`;
-        return `(${mark(left, expr.left.span.start.offset)} ${expr.operator} ${mark(right, expr.right.span.start.offset)})`;
+        return `${mark(left, expr.left.span.start.offset)} ${expr.operator} ${mark(right, expr.right.span.start.offset)}`;
       }
-      default:
-        return `(${left} ${expr.operator} ${right})`;
+      default: {
+        const left = emitOperand(expr.left, "left", true);
+        const right = emitOperand(expr.right, "right", true);
+        return `${left} ${expr.operator} ${right}`;
+      }
     }
   }
 
   private emitUnaryExpression(expr: UnaryExpression): string {
-    const arg = this.emitExpression(expr.argument);
+    let arg = this.emitExpression(expr.argument);
+    if (expr.argument.kind === "BinaryExpression") arg = `(${arg})`;
     if (expr.operator === "not") return `(!${arg})`;
     return `(-${arg})`;
   }
@@ -2211,12 +2266,12 @@ export class Emitter {
           }
           if (this.options.markCallArguments)
             val = `__funkscriptCallArgument(${valueExpr.span.start.offset}, ${val})`;
-          if (valueExpr.kind === "BooleanLiteral") {
-            val = `${val} as const`;
-          } else if (
-            (valueExpr.kind === "StringLiteral" ||
-              valueExpr.kind === "NumberLiteral") &&
-            DISCRIMINANT_RECORD_KEYS.has(keyName)
+          if (
+            (valueExpr.kind === "BooleanLiteral" ||
+              ((valueExpr.kind === "StringLiteral" ||
+                valueExpr.kind === "NumberLiteral") &&
+                DISCRIMINANT_RECORD_KEYS.has(keyName))) &&
+            !this.emitCtx.contextualRecord
           ) {
             val = `${val} as const`;
           }
@@ -2257,6 +2312,7 @@ export class Emitter {
           inTryContext: isTryThunk,
           inPipelineStage: false,
           currentPlaceholderParam: null,
+          contextualRecord: false,
         },
         () => {
           for (const p of expr.params) {
@@ -2388,9 +2444,9 @@ export class Emitter {
               return;
             }
             const mapped = new Map<string, RecordFieldInfo>();
-            fields.forEach((field, fieldIndex) => {
+            fields.forEach((field) => {
               const binding = field.defaultValue
-                ? `$funkscriptField${paramIndex}_${fieldIndex}`
+                ? `${paramName}$${field.name.name}`
                 : undefined;
               if (field.defaultValue) {
                 const currentParamNames = new Set(
@@ -2406,7 +2462,7 @@ export class Emitter {
                   currentParamNames,
                   subsequentParamNames,
                 );
-                const raw = `$funkscriptFieldRaw${paramIndex}_${fieldIndex}`;
+                const raw = `${paramName}$${field.name.name}$raw`;
                 recordDefaults.push(
                   `  const ${raw} = ${paramName}.${field.name.name};`,
                 );
@@ -2601,7 +2657,7 @@ export class Emitter {
   public emitFunctionBody(body: FunctionBody): string {
     if (body.kind === "BlockStatement") {
       const stmts = body.statements
-        .map((s) => indentContinuation(this.emitStatement(s), 2))
+        .map((s) => indentContinuation(`  ${this.emitStatement(s)}`, 2))
         .join("\n");
       const isUnit =
         body.finalExpression &&

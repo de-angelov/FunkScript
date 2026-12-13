@@ -454,8 +454,8 @@ export half = (a: Number): Number => a / 2
 export totalDivide = (a: Number, b: Number) => Number.divide(a, b)
 `;
     const res = Effect.runSync(compileString(src));
-    expect(res.typescript).toContain("(a / b)");
-    expect(res.typescript).toContain("(a / 2)");
+    expect(res.typescript).toContain("a / b");
+    expect(res.typescript).toContain("a / 2");
     expect(res.typescript).toContain("Number.divide(a, b)");
 
     const divide = evaluateTsFunction(res.typescript, "divide");
@@ -993,11 +993,9 @@ export createItemFormatted = (id: String, options: { slug: String = id |> toLowe
   [id, options.slug]
 `;
     const res = Effect.runSync(compileString(src));
+    expect(res.typescript).toContain("const options$slug$raw = options.slug;");
     expect(res.typescript).toContain(
-      "const $funkscriptFieldRaw1_0 = options.slug;",
-    );
-    expect(res.typescript).toContain(
-      "$funkscriptFieldRaw1_0 === undefined ? id : $funkscriptFieldRaw1_0",
+      "options$slug$raw === undefined ? id : options$slug$raw",
     );
     expect(res.typescript).toContain("String.toLowerCase");
 

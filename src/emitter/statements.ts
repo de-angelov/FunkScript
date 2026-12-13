@@ -73,7 +73,10 @@ export function emitStatement(
       return "return;";
     }
     const arg = ctx.emitExpression(stmt.argument);
-    if (arg.startsWith("(") && arg.endsWith(")")) {
+    if (
+      stmt.argument.kind === "BinaryExpression" ||
+      (arg.startsWith("(") && arg.endsWith(")"))
+    ) {
       return `return ${arg};`;
     }
     return `return (${arg});`;

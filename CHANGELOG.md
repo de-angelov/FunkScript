@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Generated default bindings use readable names (`props$className`,
+  `props$className$raw`), binary expressions add parentheses only where
+  precedence or associativity requires them, and `as const` is omitted when an
+  annotated binding already supplies the literal type.
 - Emitted TypeScript keeps nested constructs readable: multiline record literals
   use one entry per line, and pipeline, match, and statement continuations are
   indented relative to their statement. String, template, and JSX text contents

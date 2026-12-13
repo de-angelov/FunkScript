@@ -25,6 +25,7 @@ import { GenericErrorSchemaError } from "../errors.js";
 
 export interface DeclarationEmitterContext {
   emitExpression(expr: Expression): string;
+  emitBindingValue(expr: Expression, contextual: boolean): string;
   emitNamedEffectFunction(expr: FunctionExpression, name: string): string;
   emitStatement(stmt: Statement): string;
   emitTypeNode(typeNode: TypeNode): string;
@@ -803,7 +804,7 @@ export function emitBindingDeclaration(
     let initStatement = "";
     const initExpr = decl.isJs
       ? `Effect.runPromise(${ctx.emitExpression(decl.init)})`
-      : ctx.emitExpression(decl.init);
+      : ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));
 
     if (canUseDirectInit) {
       sourceRef = (decl.init as Identifier).name;
@@ -931,12 +932,12 @@ export function emitBindingDeclaration(
           paramScopeEntries.push([paramName, false]);
           if (p.typeAnnotation?.kind === "RecordTypeNode") {
             const mapped = new Map<string, RecordFieldInfo>();
-            p.typeAnnotation.fields.forEach((field, fieldIndex) => {
+            p.typeAnnotation.fields.forEach((field) => {
               const binding = field.defaultValue
-                ? `$funkscriptField${paramIndex}_${fieldIndex}`
+                ? `${paramName}$${field.name.name}`
                 : undefined;
               if (field.defaultValue) {
-                const raw = `$funkscriptFieldRaw${paramIndex}_${fieldIndex}`;
+                const raw = `${paramName}$${field.name.name}$raw`;
                 recordDefaults.push(
                   `  const ${raw} = ${paramName}.${field.name.name};`,
                 );
@@ -1100,7 +1101,7 @@ export function emitBindingDeclaration(
     ctx.addEffectImport("Effect");
     initExpr = ctx.emitNamedEffectFunction(decl.init, bindingName);
   } else {
-    initExpr = ctx.emitExpression(decl.init);
+    initExpr = ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));
   }
   return `${exp}${keyword} ${target}${typeAnn} = ${initExpr};`;
 }

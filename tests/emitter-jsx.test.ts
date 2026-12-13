@@ -134,7 +134,7 @@ describe("TSX Emitter for JSX AST Nodes", () => {
         await compileFunx(
           'export Target = (props: { label: String }) => <div />\nexport Wrapper = (props: { label: String = "x" }) => <Target {...props} />',
         ),
-      ).toContain("<Target {...({ ...props, label: $funkscriptField0_0 })} />");
+      ).toContain("<Target {...({ ...props, label: props$label })} />");
     });
 
     it("checks JSX forwarding across FunkScript modules", async () => {
@@ -168,7 +168,7 @@ describe("TSX Emitter for JSX AST Nodes", () => {
         emitJsxExpr(
           "<button count={x + 1} onClick={handleClick}>Submit</button>",
         ),
-      ).toBe("<button count={(x + 1)} onClick={handleClick}>Submit</button>");
+      ).toBe("<button count={x + 1} onClick={handleClick}>Submit</button>");
     });
 
     it("emits hyphenated and colon-prefixed attribute names", () => {
@@ -206,7 +206,7 @@ describe("TSX Emitter for JSX AST Nodes", () => {
 
     it("emits conditional binary expression inside expression container", () => {
       expect(emitJsxExpr("<div>{isActive and <span>Active</span>}</div>")).toBe(
-        "<div>{(isActive && <span>Active</span>)}</div>",
+        "<div>{isActive && <span>Active</span>}</div>",
       );
     });
 
@@ -463,11 +463,9 @@ export Card = (props: SchemaInput<CardProps>) =>
   </div>`;
 
       const tsx = await compileFunx(code);
+      expect(tsx).toMatch(/const props\$className\$raw = props\.className;/);
       expect(tsx).toMatch(
-        /const \$funkscriptFieldRaw0_\d+ = props\.className;/,
-      );
-      expect(tsx).toMatch(
-        /const \$funkscriptFieldRaw0_\d+ = props\.includeSprite;/,
+        /const props\$includeSprite\$raw = props\.includeSprite;/,
       );
       expect(tsx).toContain('=== undefined ? "" :');
       expect(tsx).toContain("=== undefined ? true :");
@@ -489,7 +487,7 @@ export f = (props: SchemaInput<P>) => props.a`;
       const typescript = await Effect.runPromise(
         compileString(code, "plain.fun"),
       );
-      expect(typescript.typescript).not.toContain("$funkscriptFieldRaw");
+      expect(typescript.typescript).not.toContain("$raw = props.");
     });
   });
 });
