@@ -449,5 +449,45 @@ export list = <ul>
       );
       expect(check.success).toBe(true);
     });
+
+    it("lowers defaulted schema props into component field reads", async () => {
+      const code = `export schema CardProps = {
+  title: String
+  className: String = ""
+  includeSprite: Boolean = true
+}
+
+export Card = (props: SchemaInput<CardProps>) =>
+  <div className={props.className} data-show={props.includeSprite}>
+    {props.title}
+  </div>`;
+
+      const tsx = await compileFunx(code);
+      expect(tsx).toMatch(
+        /const \$funkscriptFieldRaw0_\d+ = props\.className;/,
+      );
+      expect(tsx).toMatch(
+        /const \$funkscriptFieldRaw0_\d+ = props\.includeSprite;/,
+      );
+      expect(tsx).toContain('=== undefined ? "" :');
+      expect(tsx).toContain("=== undefined ? true :");
+
+      const check = await Effect.runPromise(
+        typeCheckVirtualFiles({ "card.funx": code }),
+      );
+      expect(check.success, check.formattedOutput).toBe(true);
+    });
+
+    it("leaves schema props untouched outside .funx files", async () => {
+      const code = `export schema P = {
+  a: String = ""
+}
+
+export f = (props: SchemaInput<P>) => props.a`;
+      const typescript = await Effect.runPromise(
+        compileString(code, "plain.fun"),
+      );
+      expect(typescript.typescript).not.toContain("$funkscriptFieldRaw");
+    });
   });
 });

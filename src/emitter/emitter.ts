@@ -1,5 +1,6 @@
 import { emitTaggedMatch } from "./tagged-match.js";
 import { collectLocalBindings } from "./local-bindings.js";
+import { walkAst } from "../ast/walk.js";
 import * as ts from "typescript71/ast";
 import { TypeFlags } from "typescript71/sync";
 import { withTypeScript7Probe } from "../compiler/typescript7-probe.js";
@@ -32,6 +33,7 @@ import {
   type PipelineExpression,
   type Program,
   type RecordExpression,
+  type RecordFieldSchema,
   type RecordPattern,
   type RecordTypeField,
   type SchemaDeclaration,
@@ -211,6 +213,22 @@ const JSON_CODECS: Record<string, string> = {
   encodeJsonSync: "Schema.encodeSync",
 };
 
+function programContainsJsx(program: Program): boolean {
+  let found = false;
+  walkAst(program, (node) => {
+    if (found) return false;
+    if (
+      node.kind === "JSXElement" ||
+      node.kind === "JSXSelfClosingElement" ||
+      node.kind === "JSXExpressionContainer"
+    ) {
+      found = true;
+      return false;
+    }
+  });
+  return found;
+}
+
 export class Emitter {
   private readonly nativeCategories = new Map<
     string,
@@ -286,6 +304,9 @@ export class Emitter {
   public needsCheckedRecordDecoder = false;
   public checkedCallbackKinds = new Set<"sync" | "void" | "effect">();
   public identityRecordSchemas = new Set<string>();
+  /** Local record-schema fields, used to lower defaulted component props. */
+  private readonly schemaRecordFields = new Map<string, RecordFieldSchema[]>();
+  private jsxSyntaxCache: boolean | undefined;
   public checkedTaggedSchemas = new Map<string, TaggedUnionSchema>();
   public recursiveTaggedUnions = new Set<string>();
   public variantFields = new Map<string, string[]>();
@@ -300,6 +321,45 @@ export class Emitter {
     name: string,
   ): import("../ast/types.js").RecordTypeNode | undefined {
     return this.recordContracts.get(name);
+  }
+
+  /**
+   * In `.funx` files, a parameter typed as a local record schema (directly or
+   * through `SchemaInput<Name>`) is a component's props. Synthesize the record
+   * field list so the existing default-lowering applies to field reads.
+   * Schema defaults are otherwise decode-time only, and React never decodes.
+   */
+  private hasJsxSyntax(): boolean {
+    this.jsxSyntaxCache ??= this.program
+      ? programContainsJsx(this.program)
+      : false;
+    return this.jsxSyntaxCache;
+  }
+
+  private propsRecordType(type: TypeNode | undefined): TypeNode | undefined {
+    if (!this.hasJsxSyntax()) return undefined;
+    let inner = type;
+    if (
+      inner?.kind === "TypeReferenceNode" &&
+      inner.name.name === "SchemaInput" &&
+      inner.typeArgs?.length === 1
+    ) {
+      inner = inner.typeArgs[0];
+    }
+    if (inner?.kind !== "TypeReferenceNode") return undefined;
+    const fields = this.schemaRecordFields.get(inner.name.name);
+    if (!fields?.some((field) => field.defaultValue)) return undefined;
+    return {
+      kind: "RecordTypeNode",
+      fields: fields.map((field) => ({
+        kind: "RecordTypeField",
+        name: field.name,
+        typeAnnotation: field.typeAnnotation,
+        defaultValue: field.defaultValue,
+        span: field.span,
+      })),
+      span: inner.span,
+    };
   }
 
   public addEffectImport(name: string): void {
@@ -554,6 +614,9 @@ export class Emitter {
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (decl.kind === "SchemaDeclaration") {
+        if (decl.body.kind === "RecordSchema") {
+          this.schemaRecordFields.set(decl.id.name, decl.body.fields);
+        }
         if (
           decl.body.kind === "RecordSchema" &&
           staticTypeNames.has(decl.id.name)
@@ -2269,10 +2332,11 @@ export class Emitter {
               records.set(paramName, undefined);
               return;
             }
-            const recordType =
+            let recordType: TypeNode | undefined =
               declared?.kind === "TypeReferenceNode"
                 ? this.getRecordTypeNode(declared.name.name)
                 : declared;
+            recordType ??= this.propsRecordType(declared);
             if (recordType?.kind !== "RecordTypeNode") {
               records.set(paramName, undefined);
               return;

@@ -599,25 +599,38 @@ export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnkn
 does not. Encoding the decoded value with Effect Schema produces ordinary optional
 JavaScript properties again. Optional schema fields cannot also have a default.
 
-Schema defaults apply during **decoding** only. A `.funx` component that receives
-props typed as `SchemaInput<Props>` is not decoded by React, so a defaulted prop is
-`undefined` unless the caller supplies it. `withDefaults` returns the props with
-defaults filled in; a default applies only when the value is `undefined`, so
-`false`, `0`, `""`, and `null` are kept:
+Schema defaults apply during **decoding** for data. React never decodes props, so
+in a `.funx` component whose parameter is `SchemaInput<Props>` for a **local record
+schema**, the compiler lowers each defaulted prop to a defaulted field read:
+
+```funscript
+export schema CardProps = {
+  title: String
+  includeSprite: Boolean = true
+}
+
+export Card = (props: SchemaInput<CardProps>) =>
+  sprite = match props.includeSprite
+    | true => <Sprite />
+    | false => <></>
+  => <article>{sprite}{props.title}</article>
+```
+
+The default applies when the prop is `undefined`; `false`, `0`, `""`, and `null`
+are kept as explicit values. This works for JSX, `React.createElement`, and
+non-FunkScript callers.
+
+When a component forwards `props` as a whole (for example `{...props}`) or its props
+schema is imported rather than declared locally, use `withDefaults` from
+`funkscript/runtime` to fill the object:
 
 ```funkscript
 import { withDefaults } from "funkscript/runtime"
 
 export Card = (props: SchemaInput<CardProps>) =>
   resolved = withDefaults({ includeSprite: true })(props)
-  sprite = match resolved.includeSprite
-    | true => <Sprite />
-    | false => <></>
-  => <article>{sprite}...</article>
+  => <Sprite show={resolved.includeSprite} />
 ```
-
-Apply it inside the component so it works for JSX, `React.createElement`, spreads,
-and non-FunkScript callers alike.
 
 A schema union can also describe JavaScript literals or structural variants without
 adding a `_tag` property:
