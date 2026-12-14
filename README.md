@@ -23,7 +23,7 @@ matching, and immutable updates less ceremonial.
 <!-- GENERATED: project-facts -->
 ## Generated project facts
 
-- Package: `funkscript` `0.2.24`
+- Package: `funkscript` `0.2.25`
 - Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
 - Runnable checked examples: 27
