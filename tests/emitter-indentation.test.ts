@@ -45,7 +45,9 @@ export left = () => (10000000000000000 + -10000000000000000) + 1
 export right = () => 10000000000000000 + (-10000000000000000 + 1)
 `;
     const { typescript } = await compile(source);
-    expect(typescript).toContain('("Hello " + name + "!")');
+    expect(typescript).toContain(
+      'export const concat = (name: string) => "Hello " + name + "!";',
+    );
     const output = await execute(source);
     expect(output.concat("Ada")).toBe("Hello Ada!");
     expect(output.left()).toBe(1);

@@ -93,7 +93,7 @@ export inlineCalc = (x: Number) => x + 1
         compileString(source, "valid-fn.fun"),
       );
       expect(result.typescript).toContain("return (temp);");
-      expect(result.typescript).toContain("(x + 1)");
+      expect(result.typescript).toContain("temp = x + 1;");
     });
   });
 
@@ -171,7 +171,7 @@ export compute = effect {
       const result = await Effect.runPromise(
         compileString(source, "valid-effect.fun"),
       );
-      expect(result.typescript).toContain("return (x * 2);");
+      expect(result.typescript).toContain("return x * 2;");
     });
   });
 

@@ -164,7 +164,7 @@ export runTask = effect {
         );
         expect(result.typescript).toContain("const step1 = yield* init();");
         expect(result.typescript).toContain("yield* notify(step1);");
-        expect(result.typescript).toContain("const total = (step1 + 42);");
+        expect(result.typescript).toContain("const total = step1 + 42;");
         expect(result.typescript).toContain("return total;");
       });
 
@@ -374,10 +374,10 @@ export program = effect {
         const result = await Effect.runPromise(
           compileString(source, "compare.fun"),
         );
-        expect(result.typescript).toContain("(a < b)");
-        expect(result.typescript).toContain("(a <= b)");
-        expect(result.typescript).toContain("(a > b)");
-        expect(result.typescript).toContain("(a >= b)");
+        expect(result.typescript).toContain("a < b");
+        expect(result.typescript).toContain("a <= b");
+        expect(result.typescript).toContain("a > b");
+        expect(result.typescript).toContain("a >= b");
       });
 
       it("emits native comparison operators in funx source", async () => {
@@ -385,7 +385,7 @@ export program = effect {
         const result = await Effect.runPromise(
           compileString(source, "range.funx"),
         );
-        expect(result.typescript).toContain("(10 < 20)");
+        expect(result.typescript).toContain("10 < 20");
       });
     });
 
@@ -415,7 +415,7 @@ export program = effect {
         const result = await Effect.runPromise(
           compileString(source, "valid-compare.fun"),
         );
-        expect(result.typescript).toContain("(1 < 2)");
+        expect(result.typescript).toContain("1 < 2");
       });
 
       it("accepts valid typed Number parameter comparisons without diagnostics", async () => {
@@ -423,7 +423,7 @@ export program = effect {
         const result = await Effect.runPromise(
           compileString(source, "positive.fun"),
         );
-        expect(result.typescript).toContain("(n > 0)");
+        expect(result.typescript).toContain("n > 0");
       });
 
       it("rejects string literal operands with '<' and suggests Order.isLessThan(String.Order)", async () => {

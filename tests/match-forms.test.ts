@@ -431,9 +431,11 @@ export getVal = (opt: Option) =>
       expect(res.typescript).toContain(
         'import { match, P } from "ts-pattern";',
       );
-      expect(res.typescript).toContain("pipe(\n  opt,\n  (($v) => match($v)");
       expect(res.typescript).toContain(
-        '.with({ _tag: "Some" }, ({ value: v }) => (v * 10))',
+        "pipe(\n    opt,\n    (($v) => match($v)",
+      );
+      expect(res.typescript).toContain(
+        '.with({ _tag: "Some" }, ({ value: v }) => v * 10)',
       );
       expect(res.typescript).toContain('.with({ _tag: "None" },');
       expect(res.typescript).toContain(".exhaustive()");
@@ -792,7 +794,7 @@ export classify = (event: Event) =>
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(
-        '.with({ type: "checkout.session.completed" }, (event) => (event.data.object.amount_total > 1000), (event) => "vip")',
+        '.with({ type: "checkout.session.completed" }, (event) => event.data.object.amount_total > 1000, (event) => "vip")',
       );
       expect(res.typescript).toContain(
         '.with({ type: "checkout.session.completed" }, (event) => "standard")',

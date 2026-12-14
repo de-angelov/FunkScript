@@ -19,7 +19,7 @@ describe("Reusable Compiler Test Harness", () => {
     it("compiles FunkScript code without manual Effect runner boilerplate", async () => {
       const res = await compile("export a = 10\nexport b = a + 5");
       expect(res.typescript).toContain("export const a = 10;");
-      expect(res.typescript).toContain("export const b = (a + 5);");
+      expect(res.typescript).toContain("export const b = a + 5;");
     });
 
     it("captures compilation failures cleanly", async () => {

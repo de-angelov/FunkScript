@@ -116,7 +116,7 @@ export greeting = "hello world"
 
       expect(result).toBeDefined();
       expect(result.code).toContain(
-        "export const add = (a: Int, b: Int) => (a + b);",
+        "export const add = (a: Int, b: Int) => a + b;",
       );
       expect(result.code).toContain('export const greeting = "hello world";');
 

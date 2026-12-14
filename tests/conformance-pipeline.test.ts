@@ -53,7 +53,7 @@ describe("type-directed pipeline resolution conformance", () => {
     expect(
       result.typescript,
       `Emitted code for ${fixturePath} missing Array.map call`,
-    ).toContain("Array.map((item) => (item + 1))");
+    ).toContain("Array.map((item) => item + 1)");
 
     // Execute emitted behavior to verify runtime semantics
     const { pipe, Array: EffectArray } = await import("effect");

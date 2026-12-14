@@ -59,7 +59,7 @@ export add = (a: Number, b: Number) => Number
       expect(res.typescript).toContain(
         "export const add = (a: number, b: number): number => {",
       );
-      expect(res.typescript).toContain("return (a + b);");
+      expect(res.typescript).toContain("return a + b;");
     });
 
     it("supports '=>' for function return types with expression body", async () => {
@@ -69,7 +69,7 @@ export multiply = (a: Number, b: Number) => Number => a * b
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(
-        "export const multiply = (a: number, b: number): number => (a * b);",
+        "export const multiply = (a: number, b: number): number => a * b;",
       );
     });
 
@@ -82,11 +82,11 @@ export combine = (a: Number, b: Number) => a + b
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(
-        "export const square = (x: number) => (x * x);",
+        "export const square = (x: number) => x * x;",
       );
       expect(res.typescript).toContain("export const getVal = () => 42;");
       expect(res.typescript).toContain(
-        "export const combine = (a: number, b: number) => (a + b);",
+        "export const combine = (a: number, b: number) => a + b;",
       );
     });
 
@@ -120,7 +120,7 @@ export compute = (x: Number) => Number
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      expect(res.typescript).toContain("return (r * 10);");
+      expect(res.typescript).toContain("return r * 10;");
     });
   });
 
@@ -149,8 +149,8 @@ export divide = (a: Number, b: Number) => Number
       const res = await Effect.runPromise(
         compileString(code, "test.fun", { allowEarlyReturns: true }),
       );
-      expect(res.typescript).toContain("if ((b === 0)) return 0;");
-      expect(res.typescript).toContain("return (a / b);");
+      expect(res.typescript).toContain("if (b === 0) return 0;");
+      expect(res.typescript).toContain("return a / b;");
     });
 
     it("Early return 'when (...) =>' is rejected outside function context even with allowEarlyReturns", async () => {
@@ -181,8 +181,8 @@ export test = (x: Number) => Number
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      expect(res.typescript).toContain("if ((x === 10)) {");
-      expect(res.typescript).toContain("result = (x * 2);");
+      expect(res.typescript).toContain("if (x === 10) {");
+      expect(res.typescript).toContain("result = x * 2;");
       expect(res.typescript).toContain("return (result);");
     });
 
@@ -196,7 +196,7 @@ export testIndented = (x: Number) => Number
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      expect(res.typescript).toContain("if ((x === 5)) {");
+      expect(res.typescript).toContain("if (x === 5) {");
       expect(res.typescript).toContain("result = 100;");
       expect(res.typescript).toContain("return (result);");
     });
@@ -261,10 +261,10 @@ export checkIdentNum = (n: Number) => n #= 0
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      expect(res.typescript).toContain("(1 === 2)");
-      expect(res.typescript).toContain('("hello" === "world")');
-      expect(res.typescript).toContain("(true === false)");
-      expect(res.typescript).toContain("(n === 0)");
+      expect(res.typescript).toContain("1 === 2");
+      expect(res.typescript).toContain('"hello" === "world"');
+      expect(res.typescript).toContain("true === false");
+      expect(res.typescript).toContain("n === 0");
     });
 
     it("lowers reference identity '@=' and '@!' through a reference-only helper", async () => {
@@ -348,7 +348,9 @@ export compute = (x) =>
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(`import { pipe } from "effect";`);
-      expect(res.typescript).toContain(`pipe(\n  x,\n  (__p) => (__p + 1)\n)`);
+      expect(res.typescript).toContain(
+        `pipe(\n    x,\n    (__p) => __p + 1\n  )`,
+      );
 
       const fn = new Function(
         "pipe",
@@ -367,7 +369,7 @@ export getName = (user) =>
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(
-        `pipe(\n  user,\n  (__p) => __p.profile.name\n)`,
+        `pipe(\n    user,\n    (__p) => __p.profile.name\n  )`,
       );
 
       const fn = new Function(
@@ -387,9 +389,7 @@ export checkInRange = (x) =>
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(`(__p) => (!(__p === 0))`);
-      expect(res.typescript).toContain(
-        `(__p) => ((__p !== 0) && (__p !== 100))`,
-      );
+      expect(res.typescript).toContain(`(__p) => __p !== 0 && __p !== 100`);
 
       const getFns = new Function(
         "pipe",

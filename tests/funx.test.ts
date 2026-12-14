@@ -49,7 +49,7 @@ export add = (a: Number, b: Number) => a + b
       const res = await Effect.runPromise(compileString(code, "src/math.fun"));
       expect(res.targetExtension).toBe(".ts");
       expect(res.typescript).toContain(
-        "export const add = (a: number, b: number) => (a + b);",
+        "export const add = (a: number, b: number) => a + b;",
       );
     });
   });
@@ -366,7 +366,7 @@ export multiply = (a: Number, b: Number) => a * b
 
       const tsContent = await fs.readFile(expectedTsFile, "utf-8");
       expect(tsContent).toContain(
-        "export const multiply = (a: number, b: number) => (a * b);",
+        "export const multiply = (a: number, b: number) => a * b;",
       );
     });
 
@@ -433,7 +433,7 @@ export Header = () => <header><h1>FunkScript</h1></header>
         "utf-8",
       );
       expect(utilsContent).toContain(
-        "export const double = (x: number) => (x * 2);",
+        "export const double = (x: number) => x * 2;",
       );
     });
   });
