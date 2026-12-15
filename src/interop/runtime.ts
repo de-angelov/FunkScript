@@ -46,6 +46,22 @@ export function optionTry<A>(thunk: () => A): Option.Option<NonNullable<A>> {
 }
 
 /**
+ * Fills in a fallback only when a value is `undefined`. Unlike `??`, `null`
+ * stays a supplied value, matching schema default decoding.
+ */
+export function withDefault<A>(
+  value: A | undefined,
+  fallback: NonNullable<A>,
+): NonNullable<A>;
+export function withDefault<A, B>(
+  value: A | undefined,
+  fallback: B,
+): NonNullable<A> | B;
+export function withDefault(value: unknown, fallback: unknown): unknown {
+  return value === undefined ? fallback : value;
+}
+
+/**
  * Applies component-prop defaults the way React does: a default fills in only
  * when the supplied value is `undefined`. `null`, `false`, `0`, and `""` are
  * kept as explicit values.

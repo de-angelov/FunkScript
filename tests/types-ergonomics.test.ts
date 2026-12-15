@@ -993,9 +993,8 @@ export createItemFormatted = (id: String, options: { slug: String = id |> toLowe
   [id, options.slug]
 `;
     const res = Effect.runSync(compileString(src));
-    expect(res.typescript).toContain("const options$slug$raw = options.slug;");
     expect(res.typescript).toContain(
-      "options$slug$raw === undefined ? id : options$slug$raw",
+      "const options$slug = withDefault(options.slug, id);",
     );
     expect(res.typescript).toContain("String.toLowerCase");
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Defaulted record fields lower to `withDefault(value, fallback)` from
+  `funkscript/runtime` instead of a temporary binding, unary operators omit
+  redundant parentheses, and generator bodies use two-space indentation with
+  aligned closing braces.
 - Service layers use the plain `Layer` import unless a user binding or import
   already owns that name, in which case the `$funscriptServiceLayer` alias is kept.
 - Generated default bindings use readable names (`props$className`,

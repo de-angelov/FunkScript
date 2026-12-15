@@ -26,6 +26,7 @@ import { GenericErrorSchemaError } from "../errors.js";
 export interface DeclarationEmitterContext {
   emitExpression(expr: Expression): string;
   emitBindingValue(expr: Expression, contextual: boolean): string;
+  requireWithDefault(): void;
   emitNamedEffectFunction(expr: FunctionExpression, name: string): string;
   emitStatement(stmt: Statement): string;
   emitTypeNode(typeNode: TypeNode): string;
@@ -937,12 +938,9 @@ export function emitBindingDeclaration(
                 ? `${paramName}$${field.name.name}`
                 : undefined;
               if (field.defaultValue) {
-                const raw = `${paramName}$${field.name.name}$raw`;
+                ctx.requireWithDefault();
                 recordDefaults.push(
-                  `  const ${raw} = ${paramName}.${field.name.name};`,
-                );
-                recordDefaults.push(
-                  `  const ${binding} = ${raw} === undefined ? ${ctx.emitExpression(field.defaultValue)} : ${raw};`,
+                  `  const ${binding} = withDefault(${paramName}.${field.name.name}, ${ctx.emitExpression(field.defaultValue)});`,
                 );
               }
               const children =

@@ -463,12 +463,14 @@ export Card = (props: SchemaInput<CardProps>) =>
   </div>`;
 
       const tsx = await compileFunx(code);
-      expect(tsx).toMatch(/const props\$className\$raw = props\.className;/);
       expect(tsx).toMatch(
-        /const props\$includeSprite\$raw = props\.includeSprite;/,
+        /const props\$className = withDefault\(props\.className, ""\);/,
       );
-      expect(tsx).toContain('=== undefined ? "" :');
-      expect(tsx).toContain("=== undefined ? true :");
+      expect(tsx).toMatch(
+        /const props\$includeSprite = withDefault\(props\.includeSprite, true\);/,
+      );
+      expect(tsx).toContain('withDefault(props.className, "")');
+      expect(tsx).toContain("withDefault(props.includeSprite, true)");
       // Field reads use the binding or the plain prop; the base object is not rebuilt.
       expect(tsx).toContain("{props.title}");
 
@@ -487,7 +489,7 @@ export f = (props: SchemaInput<P>) => props.a`;
       const typescript = await Effect.runPromise(
         compileString(code, "plain.fun"),
       );
-      expect(typescript.typescript).not.toContain("$raw = props.");
+      expect(typescript.typescript).not.toContain("withDefault");
     });
   });
 });

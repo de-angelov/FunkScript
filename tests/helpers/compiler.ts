@@ -21,6 +21,7 @@ import {
   fromNullishOr,
   fromNullishOrElse,
   optionTry,
+  withDefault,
 } from "../../src/interop/runtime.js";
 import ts from "typescript";
 import * as fs from "node:fs";
@@ -208,6 +209,7 @@ export function getDefaultRuntimeScope(): Record<string, any> {
     fromNullishOr,
     fromNullishOrElse,
     optionTry,
+    withDefault,
   };
 }
 

@@ -20,10 +20,12 @@ export function runtimeHelperImports(options: {
   fromNullishOrElse: boolean;
   fromNullishOr: boolean;
   optionTry: boolean;
+  withDefault: boolean;
 }): string[] {
   const names: string[] = [];
   if (options.fromNullishOrElse) names.push("fromNullishOrElse");
   if (options.fromNullishOr) names.push("fromNullishOr");
   if (options.optionTry) names.push("optionTry");
+  if (options.withDefault) names.push("withDefault");
   return names.sort();
 }

@@ -4,6 +4,7 @@ import {
   fromNullishOr,
   fromNullishOrElse,
   optionTry,
+  withDefault,
   withDefaults,
 } from "../src/interop/runtime.js";
 
@@ -43,6 +44,14 @@ describe("funkscript/runtime helpers", () => {
       size: "sm",
       tone: "like",
     });
+  });
+
+  it("fills undefined values but keeps null and other falsey values", () => {
+    expect(withDefault(undefined, "fallback")).toBe("fallback");
+    expect(withDefault(false, true)).toBe(false);
+    expect(withDefault(0, 5)).toBe(0);
+    expect(withDefault("", "x")).toBe("");
+    expect(withDefault(null, "fallback")).toBeNull();
   });
 
   it("still exposes the Option helpers", () => {

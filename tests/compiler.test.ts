@@ -364,7 +364,7 @@ export resChained = 5 |> (_ + 1) |> (_ * 2)
     expect(res.typescript).toContain(
       `pipe(\n  user,\n  (__p) => __p.profile.name\n)`,
     );
-    expect(res.typescript).toContain(`pipe(\n  true,\n  (__p) => (!__p)\n)`);
+    expect(res.typescript).toContain(`pipe(\n  true,\n  (__p) => !__p\n)`);
     expect(res.typescript).toContain(
       `pipe(\n  7,\n  (__p) => __p === 7 && __p !== 0\n)`,
     );
@@ -1354,7 +1354,7 @@ export describeShape = (shape: Shape) =>
         `const [w, h] = Object.values(__match0);`,
       );
       expect(res.typescript).toContain(`.with({ _tag: "Point" }, () => 0)`);
-      expect(res.typescript).toContain(`.otherwise(() => (-1))`);
+      expect(res.typescript).toContain(`.otherwise(() => -1)`);
     });
 
     it("compiles exhaustive pattern matching without otherwise arm", async () => {

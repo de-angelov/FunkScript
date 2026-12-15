@@ -388,7 +388,7 @@ export checkInRange = (x) =>
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      expect(res.typescript).toContain(`(__p) => (!(__p === 0))`);
+      expect(res.typescript).toContain(`(__p) => !(__p === 0)`);
       expect(res.typescript).toContain(`(__p) => __p !== 0 && __p !== 100`);
 
       const getFns = new Function(

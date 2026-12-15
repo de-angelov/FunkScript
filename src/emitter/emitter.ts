@@ -261,6 +261,7 @@ export class Emitter {
   private needsFromNullishOrElse = false;
   private needsFromNullishOr = false;
   private needsOptionTry = false;
+  private needsWithDefault = false;
   public primitiveIdentifiers = new Set<string>();
   private placeholderCounter = 0;
   public bindings = new Map<string, BindingDeclaration>();
@@ -369,6 +370,10 @@ export class Emitter {
 
   public addEffectImport(name: string): void {
     this.effectImports.add(name);
+  }
+
+  public requireWithDefault(): void {
+    this.needsWithDefault = true;
   }
 
   /** Use `Layer` unless a user binding or import already owns that name. */
@@ -797,6 +802,7 @@ export class Emitter {
       fromNullishOrElse: this.needsFromNullishOrElse,
       fromNullishOr: this.needsFromNullishOr,
       optionTry: this.needsOptionTry,
+      withDefault: this.needsWithDefault,
     });
     if (runtimeHelpers.length > 0) {
       header += `import { ${runtimeHelpers.join(", ")} } from "funkscript/runtime";\n`;
@@ -2190,9 +2196,13 @@ export class Emitter {
 
   private emitUnaryExpression(expr: UnaryExpression): string {
     let arg = this.emitExpression(expr.argument);
-    if (expr.argument.kind === "BinaryExpression") arg = `(${arg})`;
-    if (expr.operator === "not") return `(!${arg})`;
-    return `(-${arg})`;
+    if (
+      expr.argument.kind === "BinaryExpression" ||
+      (expr.operator === "-" && expr.argument.kind === "UnaryExpression")
+    ) {
+      arg = `(${arg})`;
+    }
+    return `${expr.operator === "not" ? "!" : "-"}${arg}`;
   }
 
   private emitInTryContext(arg: Expression): string {
@@ -2479,12 +2489,9 @@ export class Emitter {
                   currentParamNames,
                   subsequentParamNames,
                 );
-                const raw = `${paramName}$${field.name.name}$raw`;
+                this.needsWithDefault = true;
                 recordDefaults.push(
-                  `  const ${raw} = ${paramName}.${field.name.name};`,
-                );
-                recordDefaults.push(
-                  `  const ${binding} = ${raw} === undefined ? ${this.emitExpression(field.defaultValue)} : ${raw};`,
+                  `  const ${binding} = withDefault(${paramName}.${field.name.name}, ${this.emitExpression(field.defaultValue)});`,
                 );
               }
               const children = nestedFields(field.typeAnnotation);
