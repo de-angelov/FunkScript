@@ -230,7 +230,7 @@ export main = effect {
       const tsLines = res.typescript.split("\n");
 
       const mainLine = tsLines.findIndex((l) =>
-        l.includes("export const main = Effect.scoped(Effect.gen"),
+        l.includes("export const main = Effect.gen"),
       );
       expect(mainLine).toBeGreaterThanOrEqual(0);
 
