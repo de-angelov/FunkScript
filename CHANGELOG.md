@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The generated agent skill now spells out pipeline-first design, when to use
+  bare versus qualified companion stages, and keeping one runtime boundary per
+  handler.
 - Defaulted record fields lower to `withDefault(value, fallback)` from
   `funkscript/runtime` instead of a temporary binding, unary operators omit
   redundant parentheses, and generator bodies use two-space indentation with
