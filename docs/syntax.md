@@ -600,8 +600,8 @@ does not. Encoding the decoded value with Effect Schema produces ordinary option
 JavaScript properties again. Optional schema fields cannot also have a default.
 
 Schema defaults apply during **decoding** for data. React never decodes props, so
-in a `.funx` component whose parameter is `SchemaInput<Props>` for a **local record
-schema**, the compiler lowers each defaulted prop to a defaulted field read:
+in a `.funx` component whose parameter is `SchemaInput<Props>` for a **local or
+imported record schema**, the compiler lowers each defaulted prop to a defaulted field read:
 
 ```funscript
 export schema CardProps = {
@@ -620,9 +620,8 @@ The default applies when the prop is `undefined`; `false`, `0`, `""`, and `null`
 are kept as explicit values. This works for JSX, `React.createElement`, and
 non-FunkScript callers.
 
-When a component forwards `props` as a whole (for example `{...props}`) or its props
-schema is imported rather than declared locally, use `withDefaults` from
-`funkscript/runtime` to fill the object:
+When a component forwards `props` as a whole (for example `{...props}`), use
+`withDefaults` from `funkscript/runtime` to fill the object:
 
 ```funkscript
 import { withDefaults } from "funkscript/runtime"
@@ -651,6 +650,62 @@ These declarations emit Effect schemas and derive their static types. Decoding i
 explicit and checks the input; the resulting values retain their JavaScript shape.
 Optional fields in structural members decode to `Option`, as in record schemas.
 Literal and structural members cannot be mixed with tagged constructors in one union.
+
+#### Boundary decoding recipe (untrusted input)
+
+Treat every external value — `Request.json()`, `formData()`, storage payloads,
+query parameters, or third-party callbacks — as `Unknown`. Decode it once at the
+edge and keep everything downstream typed:
+
+1. **Describe the raw payload** with a schema whose optional keys are
+   `Option<Unknown>`, so absent keys decode to `Option.none()` instead of failing.
+2. **Decode the raw shape** with `Schema.decodeUnknownOption(Payload)(input)` (or an
+   Effect decoder when a schema failure belongs in the `Effect` error channel).
+   For form fields, lift `form.get(key)` with `Option.fromNullishOr` and decode each
+   value with `Schema.decodeUnknownOption(Schema.String)`.
+3. **Normalize into a domain record** with a pure function. Handle aliases and
+   missing values there using `Option.flatMap`/`Option.getOrElse`; do not use `??`,
+   casts, `Reflect`, or repeated decodes.
+4. **Validate invariants** in a pure function returning a typed tagged result or a
+   named `error`, then perform effects only with the normalized value. Keep the
+   `Unknown` out of domain functions and services.
+
+```funkscript
+import { Effect, Option, Schema } from "effect"
+
+export schema UpdatePayload = {
+  name: Option<Unknown>
+  nickname: Option<Unknown>
+}
+
+export schema ProfileUpdate = {
+  name: String
+  nickname: Option<String>
+}
+
+decodeText = (value: Option<Unknown>): Option<String> =>
+  Option.flatMap(value, (raw) => Schema.decodeUnknownOption(Schema.String)(raw))
+
+export decodeProfileUpdate = (input: Unknown): Option<ProfileUpdate> =>
+  Option.flatMap(
+    Schema.decodeUnknownOption(UpdatePayload)(input),
+    (payload) =>
+      Option.map(decodeText(payload.name), (name) =>
+        ({ name: name, nickname: decodeText(payload.nickname) })
+      )
+  )
+
+export readProfileUpdate = (request: Request): Effect<Option<ProfileUpdate>> =>
+  Effect.map(Effect.option(Effect.tryPromise(() => request.json())), (body) =>
+    match body
+      | Some(value) => decodeProfileUpdate(value)
+      | None => Option.none()
+  )
+```
+
+`readProfileUpdate` never throws or casts: a malformed body becomes `Option.none()`,
+and the decoded domain value carries real `String`/`Option<String>` fields.
+
 Record schemas containing a function or Effect type instead declare a **compile-time
 record contract**. They describe ordinary JavaScript objects and do not provide a
 runtime schema, `FromUnknown` decoder, or `SchemaInput` type. Some contracts also

@@ -14,6 +14,8 @@ import { walkAst } from "./ast/walk.js";
 import { collectImportedSchemaFacts } from "./compiler/schemas/analysis.js";
 import { resolveImportedSchemas } from "./compiler/schemas/imported-schemas.js";
 import { applyJsInteropNullability } from "./compiler/js-interop-nullability.js";
+import { applyEffectScopeElision } from "./compiler/effect-scope.js";
+import { applyEffectFnFlattening } from "./compiler/effect-fn-flatten.js";
 import { validateBooleanOperators } from "./compiler/boolean-operators.js";
 import { validateNumericComparisons } from "./compiler/numeric-comparisons.js";
 import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
@@ -643,6 +645,7 @@ export const compileString = (
             importedDataSchemas,
             importedNullishSchemas,
             importedTaggedUnionVariants,
+            importedSchemaFields,
             importedRecordFunctions,
           } = collectImportedSchemaFacts(
             ast,
@@ -725,6 +728,7 @@ export const compileString = (
             importedDataSchemas,
             importedNullishSchemas,
             importedTaggedUnionVariants,
+            importedSchemaFields,
             modularEffectImports: options?.modularEffectImports,
             preserveFunImports: options?.preserveFunImports,
             context,
@@ -750,7 +754,13 @@ export const compileString = (
           emitterOptions.forwardNullProperties =
             optionalResolutions.nullProperties;
           const emitter = new Emitter(ast, undefined, emitterOptions);
-          const emitted = applyJsInteropNullability(emitter.emit(), context);
+          const emitted = applyEffectFnFlattening(
+            applyEffectScopeElision(
+              applyJsInteropNullability(emitter.emit(), context),
+              context,
+            ),
+            context,
+          );
           const shebang = source.startsWith("#!")
             ? source.includes("\n")
               ? source.slice(0, source.indexOf("\n") + 1)

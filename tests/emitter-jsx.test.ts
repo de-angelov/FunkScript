@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 import { Emitter } from "../src/emitter/emitter.js";
+import * as path from "node:path";
 import { compileString } from "../src/compiler.js";
 import {
   typeCheckSource,
@@ -448,6 +449,28 @@ export list = <ul>
         typeCheckVirtualFiles({ "view.funx": code }),
       );
       expect(check.success).toBe(true);
+    });
+
+    it("lowers defaults from imported props schemas", async () => {
+      const root = path.resolve("tests/fixtures/imported-props");
+      const propsPath = path.join(root, "card-props.fun");
+      const cardPath = path.join(root, "card.funx");
+      const propsSource = `export schema CardProps = {
+  title: String
+  includeSprite: Boolean = true
+}`;
+      const cardSource = `import { CardProps } from "./card-props.fun"
+
+export Card = (props: SchemaInput<CardProps>) =>
+  <div data-show={props.includeSprite}>{props.title}</div>`;
+      const res = await Effect.runPromise(
+        compileString(cardSource, cardPath, {
+          virtualSources: new Map([[propsPath, propsSource]]),
+        }),
+      );
+      expect(res.typescript).toContain(
+        "withDefault(props.includeSprite, true)",
+      );
     });
 
     it("lowers defaulted schema props into component field reads", async () => {

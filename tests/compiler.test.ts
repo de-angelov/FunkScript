@@ -115,17 +115,30 @@ export nextAge = age + 1
     expect(result.typescript).toContain("Array.map");
   });
 
-  it("rejects ambiguous pipeline stages on mixed unions", async () => {
+  it("resolves bare pipeline stages on ReadonlyArray annotations", async () => {
+    const source =
+      "export result = (numbers: ReadonlyArray<Number>) => numbers |> map((x) => x + 1)";
+    const result = await Effect.runPromise(
+      compileString(source, "readonly-array.fun"),
+    );
+    expect(result.typescript).toContain("Array.map");
+  });
+
+  it("rejects ambiguous pipeline stages on mixed unions with receiver hints", async () => {
     const source =
       "ts { declare const value: ReadonlyArray<number> | string }\nexport result = value |> map((x) => x)";
     await expect(
       Effect.runPromise(compileString(source, "union.fun")),
-    ).rejects.toThrow("map is ambiguous");
+    ).rejects.toThrow(
+      "map is ambiguous for this pipeline; the receiver type string | readonly number[] matches Array. Write Array.map(...) explicitly or narrow the receiver.",
+    );
     const optional =
       "ts { declare const value: import('effect').Option.Option<number> | undefined }\nexport result = value |> map((x) => x)";
     await expect(
       Effect.runPromise(compileString(optional, "optional-union.fun")),
-    ).rejects.toThrow("map is ambiguous");
+    ).rejects.toThrow(
+      "matches Option. Write Option.map(...) explicitly or narrow the receiver (or lift nullable JS values with fromNullishOr(...) first).",
+    );
   });
 
   it("enforces numeric ordering in funx files", async () => {
@@ -345,7 +358,7 @@ export mapped = value |> map((item) => item + 1)
         compileString(`export apply = (value) => value |> map((item) => item)`),
       ),
     ).rejects.toThrow(
-      "map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)",
+      "map is ambiguous for this pipeline; the receiver type does not prove a companion. Type or decode the receiver, or write a qualified stage such as Array.map(...), Effect.map(...), or Option.map(...).",
     );
   });
 
@@ -1168,7 +1181,7 @@ export early = (skip: Boolean) =>
     );
   });
 
-  it("compiles effect blocks scoped by default and unscoped with escape hatch", async () => {
+  it("scopes effect blocks only when they can require a Scope", async () => {
     const scopedCode = `
 export run = effect {
   x <- Effect.succeed(10)
@@ -1176,7 +1189,17 @@ export run = effect {
 }
 `.trim();
     const resScoped = await Effect.runPromise(compileString(scopedCode));
-    expect(resScoped.typescript).toContain(
+    expect(resScoped.typescript).not.toContain(`Effect.scoped(`);
+    expect(resScoped.typescript).toContain(`Effect.gen(function* () {`);
+
+    const resourceCode = `
+export runResource = effect {
+  handle <- Effect.acquireRelease(Effect.succeed(10), (_) => Effect.void)
+  => handle
+}
+`.trim();
+    const resResource = await Effect.runPromise(compileString(resourceCode));
+    expect(resResource.typescript).toContain(
       `Effect.scoped(Effect.gen(function* () {`,
     );
 
@@ -1189,6 +1212,57 @@ export run = effect (unscoped) {
     const resUnscoped = await Effect.runPromise(compileString(unscopedCode));
     expect(resUnscoped.typescript).not.toContain(`Effect.scoped(`);
     expect(resUnscoped.typescript).toContain(`Effect.gen(function* () {`);
+  });
+
+  it("elides nested Effect.scoped wrappers without disturbing following declarations", async () => {
+    const code = `
+export repo = effect {
+  x <- Effect.succeed(0)
+  => {
+    get: () => effect {
+      value <- Effect.succeed(x)
+      => value
+    }
+  }
+}
+
+export after = (x: Number) => x + 1
+`.trim();
+    const res = await Effect.runPromise(compileString(code));
+    expect(res.typescript).not.toContain("Effect.scoped(");
+    expect(res.typescript).toContain(
+      "export const after = (x: number) => x + 1;",
+    );
+  });
+
+  it("flattens scope-free Effect.fn generators", async () => {
+    const code = `
+export load = (id: String) =>
+  effect {
+    value <- Effect.succeed(id)
+    => value
+  }
+`.trim();
+    const res = await Effect.runPromise(compileString(code));
+    expect(res.typescript).toContain(
+      `Effect.fn("load")(function* (id: string) {`,
+    );
+    expect(res.typescript).not.toContain("return Effect.gen(");
+  });
+
+  it("keeps scoped effect functions wrapped around their generator", async () => {
+    const code = `
+export withResource = (id: String) =>
+  effect {
+    handle <- Effect.acquireRelease(Effect.succeed(id), (_) => Effect.void)
+    => handle
+  }
+`.trim();
+    const res = await Effect.runPromise(compileString(code));
+    expect(res.typescript).toContain(
+      `Effect.fn("withResource")((id: string) => {`,
+    );
+    expect(res.typescript).toContain("Effect.scoped(Effect.gen(function* () {");
   });
 
   it("compiles structured concurrency par blocks with inherit and custom concurrency", async () => {

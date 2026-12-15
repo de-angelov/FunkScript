@@ -34,6 +34,7 @@ import {
   NUMBER_COMPANION_METHODS,
   STRING_COMPANION_METHODS,
   STRUCT_COMPANION_METHODS,
+  ambiguousPipelineStageMessage,
 } from "./resolution.js";
 import {
   COMPANION_IMPORT_SOURCE,
@@ -590,7 +591,11 @@ ${checkerMarked}`;
         if (/^Schema(?:<|$)/.test(printed) || isSchemaType(type))
           return "Schema";
         if (type.flags & (TypeFlags.Any | TypeFlags.Unknown)) return undefined;
-        if (checker.isArrayType(type) || checker.isTupleType(type))
+        if (
+          checker.isArrayType(type) ||
+          checker.isTupleType(type) ||
+          /^(?:Readonly)?Array(?:<|$)/.test(printed)
+        )
           return "Array";
         if (type.flags & TypeFlags.NumberLike) return "Number";
         if (type.flags & TypeFlags.StringLike) return "String";
@@ -677,7 +682,11 @@ ${checkerMarked}`;
             type.getTypes().every((member) => isRecordOrStructType(member))
           );
         }
-        if (checker.isArrayType(type) || checker.isTupleType(type))
+        if (
+          checker.isArrayType(type) ||
+          checker.isTupleType(type) ||
+          /^(?:Readonly)?Array(?:<|$)/.test(checker.typeToString(type))
+        )
           return false;
         if (type.getCallSignatures().length > 0) return false;
         return Boolean(type.flags & TypeFlags.Object);
@@ -1363,7 +1372,10 @@ ${checkerMarked}`;
                 if (
                   currentCompanion === "Array" ||
                   checker.isArrayType(currentType) ||
-                  checker.isTupleType(currentType)
+                  checker.isTupleType(currentType) ||
+                  /^(?:Readonly)?Array(?:<|$)/.test(
+                    checker.typeToString(currentType),
+                  )
                 ) {
                   stageInputCompanions.set(stage.span.start.offset, "Array");
                   currentCompanion = "Number";
@@ -1472,11 +1484,34 @@ ${checkerMarked}`;
               const candidates = pipelineCompanionCandidates(fnName);
               if (candidates.length > 1) {
                 if (tolerateUnresolvedStages) continue;
-                const optionHint = candidates.includes("Option")
-                  ? " (or lift nullable JS values with fromNullishOr(...) first)"
-                  : "";
+                const receiverIsProven =
+                  (currentType.flags &
+                    (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.Never)) ===
+                  0;
+                const receiverType = receiverIsProven
+                  ? checker.typeToString(currentType)
+                  : undefined;
+                const members = currentType.isUnionType()
+                  ? currentType.getTypes()
+                  : [currentType];
+                const matched = receiverIsProven
+                  ? candidates.filter((candidate) =>
+                      members.some(
+                        (member) => companionForType(member) === candidate,
+                      ),
+                    )
+                  : [];
+                const nullable =
+                  receiverIsProven &&
+                  /(?:^|[|&(\s])(?:null|undefined)(?:$|[|&)\s])/.test(
+                    receiverType ?? "",
+                  );
                 throw new PipelineResolutionError(
-                  `${fnName} is ambiguous for this pipeline; write ${candidates.map((m) => `${m}.${fnName}(...)`).join(" or ")}${optionHint}`,
+                  ambiguousPipelineStageMessage(fnName, candidates, {
+                    receiverType,
+                    matched,
+                    nullable,
+                  }),
                   stage.span,
                 );
               } else if (candidates.length === 1) {

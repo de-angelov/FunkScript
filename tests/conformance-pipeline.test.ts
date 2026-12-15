@@ -96,7 +96,7 @@ describe("type-directed pipeline resolution conformance", () => {
       thrownError.message,
       `Diagnostic message for fixture ${fixturePath} must contain actionable suggestion`,
     ).toContain(
-      "map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)",
+      "map is ambiguous for this pipeline; the receiver type does not prove a companion. Type or decode the receiver, or write a qualified stage such as Array.map(...), Effect.map(...), or Option.map(...).",
     );
   }, 60000);
 

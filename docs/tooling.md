@@ -99,7 +99,7 @@ documentation from TypeScript dependencies. Add consecutive `///` lines
 immediately before a top-level binding to include its FunkScript documentation:
 
 ```funkscript
-/// Greet someone by name.
+// / Greet someone by name.
 export greet = (name: String) => "Hello, {name}!"
 ```
 
@@ -259,7 +259,7 @@ FunkScript disallows heuristic guessing, fallback priority, or companion precede
 
 ```funkscript
 # Ambiguous bare call without a proven receiver type (rejected at compile time):
-# Error: map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)
+# Error: map is ambiguous for this pipeline; the receiver type does not prove a companion. Type or decode the receiver, or write a qualified stage such as Array.map(...), Effect.map(...), or Option.map(...).
 export process = (data) => data |> map((x) => x + 1)
 
 # Canonical disambiguated call with explicit companion qualification:

@@ -1,4 +1,9 @@
-import type { Program, RecordTypeNode, TypeNode } from "../../ast/types.js";
+import type {
+  Program,
+  RecordFieldSchema,
+  RecordTypeNode,
+  TypeNode,
+} from "../../ast/types.js";
 import { resolvePackageRecordContracts } from "../package-record-contracts.js";
 import type { TypeScriptCompilationContext } from "../typescript-context.js";
 import { resolveImportedRecordFunctions } from "./imported-record-functions.js";
@@ -16,6 +21,7 @@ export function collectImportedSchemaFacts(
   const importedDataSchemas = new Set<string>();
   const importedNullishSchemas = new Map<string, Map<string, TypeNode>>();
   const importedTaggedUnionVariants = new Map<string, Set<string>>();
+  const importedSchemaFields = new Map<string, RecordFieldSchema[]>();
   const importedRecordFunctions = resolveImportedRecordFunctions(
     ast,
     filename,
@@ -26,6 +32,7 @@ export function collectImportedSchemaFacts(
     importedDataSchemas,
     importedNullishSchemas,
     importedTaggedUnionVariants,
+    importedSchemaFields,
   );
   for (const [name, contract] of resolvePackageRecordContracts(
     ast,
@@ -40,6 +47,7 @@ export function collectImportedSchemaFacts(
     importedDataSchemas,
     importedNullishSchemas,
     importedTaggedUnionVariants,
+    importedSchemaFields,
     importedRecordFunctions,
   };
 }

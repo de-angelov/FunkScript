@@ -173,6 +173,7 @@ export interface EmitterOptions {
   importedIdentitySchemas?: ReadonlySet<string>;
   importedGenericDataSchemas?: ReadonlyMap<string, number>;
   importedDataSchemas?: ReadonlySet<string>;
+  importedSchemaFields?: ReadonlyMap<string, ReadonlyArray<RecordFieldSchema>>;
   importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>;
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>;
   context?: import("../compiler/typescript-context.js").TypeScriptCompilationContext;
@@ -330,9 +331,9 @@ export class Emitter {
   }
 
   /**
-   * In `.funx` files, a parameter typed as a local record schema (directly or
-   * through `SchemaInput<Name>`) is a component's props. Synthesize the record
-   * field list so the existing default-lowering applies to field reads.
+   * In `.funx` files, a parameter typed as a local or imported record schema
+   * (directly or through `SchemaInput<Name>`) is a component's props. Synthesize
+   * the record field list so the existing default-lowering applies to field reads.
    * Schema defaults are otherwise decode-time only, and React never decodes.
    */
   private hasJsxSyntax(): boolean {
@@ -403,6 +404,8 @@ export class Emitter {
       this.recordContracts.set(name, contract);
     for (const [name, fields] of options.importedNullishSchemas ?? [])
       this.nullishSchemaFields.set(name, new Map(fields));
+    for (const [name, fields] of options.importedSchemaFields ?? [])
+      this.schemaRecordFields.set(name, [...fields]);
     for (const [name, variants] of options.importedTaggedUnionVariants ?? []) {
       if ("recursiveSchema" in variants && variants.recursiveSchema)
         this.recursiveTaggedUnions.add(name);

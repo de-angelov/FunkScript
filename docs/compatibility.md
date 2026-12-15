@@ -182,7 +182,15 @@ FunkScript strictly rejects priority fallback, default companion weighting, and 
 When a bare stage matches multiple candidate modules in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts) and the receiver cannot be proven to a single companion, the compiler throws a `PipelineResolutionError`:
 
 ```
-<name> is ambiguous for this pipeline; write <Module1>.<name>(...) or <Module2>.<name>(...)
+<name> is ambiguous for this pipeline; the receiver type does not prove a companion. Type or decode the receiver, or write a qualified stage such as <Module1>.<name>(...), <Module2>.<name>(...), or <Module3>.<name>(...).
+```
+
+When the receiver's type is known but still spans multiple possible companions (for
+example a nullable `Option` or another union), the diagnostic names the companions
+the receiver matches instead, for example:
+
+```
+map is ambiguous for this pipeline; the receiver type Option<number> | undefined matches Option. Write Option.map(...) explicitly or narrow the receiver (or lift nullable JS values with fromNullishOr(...) first).
 ```
 
 ### Code Examples: Pipeline Ambiguity
@@ -199,7 +207,7 @@ export process = (data) => data |> map((x) => x + 1)
 **Compiler Diagnostic:**
 
 ```
-PipelineResolutionError: map is ambiguous for this pipeline; write Array.map(...) or Option.map(...) or Result.map(...) or Chunk.map(...) or Effect.map(...) or Schedule.map(...) or Stream.map(...)
+PipelineResolutionError: map is ambiguous for this pipeline; the receiver type does not prove a companion. Type or decode the receiver, or write a qualified stage such as Array.map(...), Effect.map(...), or Option.map(...).
 ```
 
 #### Disambiguation Approaches

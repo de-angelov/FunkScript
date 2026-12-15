@@ -114,6 +114,70 @@ function bareStageName(stage: Expression): string | undefined {
   return undefined;
 }
 
+const AMBIGUITY_EXAMPLE_ORDER = [
+  "Array",
+  "Effect",
+  "Option",
+  "Result",
+  "Stream",
+  "Layer",
+  "Chunk",
+  "Schedule",
+  "Record",
+  "HashMap",
+  "HashSet",
+  "Config",
+  "Cause",
+  "Exit",
+];
+
+function ambiguousExampleList(
+  name: string,
+  candidates: readonly string[],
+): string {
+  const ordered = [
+    ...AMBIGUITY_EXAMPLE_ORDER.filter((module) => candidates.includes(module)),
+    ...candidates.filter((module) => !AMBIGUITY_EXAMPLE_ORDER.includes(module)),
+  ].slice(0, 3);
+  const written = ordered.map((module) => `${module}.${name}(...)`);
+  if (written.length <= 1) return written.join("");
+  if (written.length === 2) return `${written[0]} or ${written[1]}`;
+  return `${written[0]}, ${written[1]}, or ${written[2]}`;
+}
+
+export interface AmbiguousPipelineHints {
+  receiverType?: string;
+  matched?: readonly string[];
+  nullable?: boolean;
+}
+
+export function ambiguousPipelineStageMessage(
+  name: string,
+  candidates: readonly string[],
+  hints: AmbiguousPipelineHints = {},
+): string {
+  const matched = (hints.matched ?? []).filter((module) =>
+    candidates.includes(module),
+  );
+  if (matched.length > 0) {
+    const receiver = hints.receiverType
+      ? `the receiver type ${hints.receiverType} matches ${matched.join(" or ")}`
+      : `the receiver matches ${matched.join(" or ")}`;
+    const lift =
+      hints.nullable && matched.includes("Option")
+        ? " (or lift nullable JS values with fromNullishOr(...) first)"
+        : "";
+    const qualified = matched
+      .map((module) => `${module}.${name}(...)`)
+      .join(" or ");
+    return `${name} is ambiguous for this pipeline; ${receiver}. Write ${qualified} explicitly or narrow the receiver${lift}.`;
+  }
+  const receiver = hints.receiverType
+    ? `the receiver type ${hints.receiverType} does not match a unique companion`
+    : "the receiver type does not prove a companion";
+  return `${name} is ambiguous for this pipeline; ${receiver}. Type or decode the receiver, or write a qualified stage such as ${ambiguousExampleList(name, candidates)}.`;
+}
+
 export class PipelineResolutionError extends Error {
   constructor(
     message: string,
@@ -231,6 +295,7 @@ export class PipelineResolver {
           return "Function";
         if (binding.typeAnnotation.kind === "TypeReferenceNode") {
           const module = binding.typeAnnotation.name.name;
+          if (module === "ReadonlyArray") return "Array";
           if (isKnownCompanionModule(module)) return module;
         }
       }
@@ -830,7 +895,7 @@ export class PipelineResolver {
     const candidates = pipelineCompanionCandidates(name);
     if (candidates.length > 1) {
       throw new PipelineResolutionError(
-        `${name} is ambiguous for this pipeline; write ${candidates.map((module) => `${module}.${name}(...)`).join(" or ")}`,
+        ambiguousPipelineStageMessage(name, candidates),
         stage.span,
       );
     }

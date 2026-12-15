@@ -113,6 +113,46 @@ loadName = (id: String) => effect {
 }
 ```
 
+## Boundary Decoding Recipe
+
+Decode untrusted input once at the edge and pass typed values inward:
+
+1. Model the raw payload as a schema with `Option<Unknown>` fields for keys that may be absent.
+2. Decode the raw shape with `Schema.decodeUnknownOption(Payload)(input)` (or an Effect decoder when failure belongs in the error channel). For JSON bodies, wrap `Effect.tryPromise(() => request.json())` in `Effect.option`; for `FormData`, lift `form.get(key)` with `Option.fromNullishOr` and decode each value with `Schema.decodeUnknownOption`.
+3. Normalize aliases and missing values in a pure function returning a typed domain record; never use `??`, casts, or `Reflect`.
+4. Validate invariants in a pure function returning a typed tagged result or named `error`, then perform effects only with the decoded value. Do not re-decode the same payload downstream.
+
+```funkscript
+import { Effect, Option, Schema } from "effect"
+
+export schema UpdatePayload = {
+  name: Option<Unknown>
+  nickname: Option<Unknown>
+}
+
+export schema ProfileUpdate = {
+  name: String
+  nickname: Option<String>
+}
+
+decodeText = (value: Option<Unknown>): Option<String> =>
+  Option.flatMap(value, (raw) => Schema.decodeUnknownOption(Schema.String)(raw))
+
+export decodeProfileUpdate = (input: Unknown): Option<ProfileUpdate> =>
+  Option.flatMap(Schema.decodeUnknownOption(UpdatePayload)(input), (payload) =>
+    Option.map(decodeText(payload.name), (name) =>
+      { name: name, nickname: decodeText(payload.nickname) }
+    )
+  )
+
+export readProfileUpdate = (request: Request): Effect<Option<ProfileUpdate>> =>
+  Effect.map(Effect.option(Effect.tryPromise(() => request.json())), (body) =>
+    match body
+      | Some(value) => decodeProfileUpdate(value)
+      | None => Option.none()
+  )
+```
+
 ## Banned JS/TS Habits (Do Not Emit)
 
 - **Bindings & mutation:** `let`, `var`, `const`, `++`, `--`, top-level `mut`.

@@ -6,6 +6,7 @@ import type {
   FunctionExpression,
   ImportDeclaration,
   Program,
+  RecordFieldSchema,
   RecordTypeNode,
   TypeNode,
   TypeParameter,
@@ -30,6 +31,7 @@ export function resolveImportedRecordFunctions(
   importedDataSchemas?: Set<string>,
   importedNullishSchemas?: Map<string, Map<string, TypeNode>>,
   importedTaggedUnionVariants?: Map<string, Set<string>>,
+  importedSchemaFields?: Map<string, RecordFieldSchema[]>,
 ): Map<string, ReadonlySet<number>> {
   const result = new Map<string, ReadonlySet<number>>();
   const programs = new Map<string, Program | undefined>();
@@ -875,6 +877,54 @@ export function resolveImportedRecordFunctions(
     return entry ? resolveLocal(program, file, name, next) : undefined;
   };
 
+  const resolveRecordSchemaExport = (
+    file: string,
+    name: string,
+    seen: Set<string>,
+  ): import("../../ast/types.js").SchemaDeclaration | undefined => {
+    const key = `${file}\0record-schema\0${name}`;
+    if (seen.has(key)) return undefined;
+    const program = programAt(file);
+    if (!program) return undefined;
+    const next = new Set(seen).add(key);
+    const candidates: Array<
+      | {
+          kind: "schema";
+          declaration: import("../../ast/types.js").SchemaDeclaration;
+        }
+      | {
+          kind: "reexport";
+          declaration: ExportFromDeclaration;
+          spec: import("../../ast/types.js").ImportSpecifier;
+        }
+    > = [];
+    for (const item of program.body) {
+      if (
+        item.kind === "ExportDeclaration" &&
+        item.declaration.kind === "SchemaDeclaration" &&
+        item.declaration.id.name === name
+      )
+        candidates.push({ kind: "schema", declaration: item.declaration });
+      else if (item.kind === "ExportFromDeclaration")
+        for (const spec of item.specifiers)
+          if (spec.local.name === name)
+            candidates.push({ kind: "reexport", declaration: item, spec });
+    }
+    if (candidates.length !== 1) return undefined;
+    const candidate = candidates[0];
+    if (candidate.kind === "schema") return candidate.declaration;
+    if (candidate.declaration.isTypeOnly || candidate.spec.isTypeOnly)
+      return resolveRecordSchemaExport(
+        targetOf(candidate.declaration, file) ?? "",
+        candidate.spec.imported.name,
+        next,
+      );
+    const target = targetOf(candidate.declaration, file);
+    return target
+      ? resolveRecordSchemaExport(target, candidate.spec.imported.name, next)
+      : undefined;
+  };
+
   for (const item of ast.body) {
     if (item.kind !== "ImportDeclaration") continue;
     const target = targetOf(item, filename);
@@ -947,6 +997,16 @@ export function resolveImportedRecordFunctions(
           importedTaggedUnionVariants?.set(localName, taggedVariants);
         }
       }
+      const recordSchema = resolveRecordSchemaExport(
+        target,
+        spec.imported.name,
+        new Set(),
+      );
+      if (
+        recordSchema?.body.kind === "RecordSchema" &&
+        !recordSchema.typeParams?.length
+      )
+        importedSchemaFields?.set(spec.local.name, recordSchema.body.fields);
       if (item.isTypeOnly || spec.isTypeOnly) continue;
       if (resolveDataExport(target, spec.imported.name, new Set()))
         importedDataSchemas?.add(spec.local.name);

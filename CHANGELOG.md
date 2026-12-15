@@ -4,7 +4,19 @@
 
 - The generated agent skill now spells out pipeline-first design, when to use
   bare versus qualified companion stages, and keeping one runtime boundary per
-  handler.
+  handler. It also documents a boundary-decoding recipe: model raw payloads with
+  `Option<Unknown>` fields, decode once with `Schema.decodeUnknownOption`,
+  normalize and validate purely, then perform effects on typed values.
+- Bare pipeline stages resolve `ReadonlyArray` receivers to the `Array`
+  companion, and ambiguity diagnostics are concise and receiver-aware: they
+  point out when a known receiver type matches specific companions, suggest
+  common qualified examples for unproven receivers, and keep the nullable-lift
+  hint only when the receiver can be nullish.
+- Scope-free effect blocks emit `Effect.gen` without a redundant `Effect.scoped`
+  wrapper, and effect-returning functions whose body becomes scope-free flatten
+  to `Effect.fn("name")(function* (...) { ... })`. Effects that require a
+  `Scope` stay wrapped, and nested scopes elide without disturbing surrounding
+  declarations.
 - Defaulted record fields lower to `withDefault(value, fallback)` from
   `funkscript/runtime` instead of a temporary binding, unary operators omit
   redundant parentheses, and generator bodies use two-space indentation with
@@ -20,9 +32,9 @@
   indented relative to their statement. String, template, and JSX text contents
   are preserved.
 - Defaulted props in a `.funx` component whose parameter is `SchemaInput<Props>`
-  for a local record schema are lowered to defaulted field reads, matching React's
-  `undefined` semantics. Field reads emit directly instead of rebuilding the props
-  object. `withDefaults` remains for forwarded props and imported props schemas.
+  for a local or imported record schema are lowered to defaulted field reads,
+  matching React's `undefined` semantics. Field reads emit directly instead of
+  rebuilding the props object. `withDefaults` remains for forwarded props.
 - Generated modules import `fromNullishOr`, `fromNullishOrElse`, and `optionTry`
   from the new `funkscript/runtime` entry point instead of inlining a copy of each
   helper into every file.
