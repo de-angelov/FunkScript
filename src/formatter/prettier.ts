@@ -1,6 +1,7 @@
 import type { Parser, Plugin, Printer, SupportLanguage } from "prettier";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser as FunkScriptParser } from "../parser/parser.js";
+import { loadFormatConfigForFile } from "../compiler/project-config.js";
 import { format, type FormatOptions } from "./index.js";
 
 export const languages: SupportLanguage[] = [
@@ -41,13 +42,16 @@ export const printers: Record<string, Printer> = {
       options: { tabWidth?: number; filepath?: string } = {},
     ) => {
       const node = path.node;
+      const filename = options?.filepath;
+      const projectFormat = filename
+        ? loadFormatConfigForFile(filename)
+        : undefined;
       const formatOptions: FormatOptions = {
-        indentSize: options?.tabWidth ?? 2,
+        ...projectFormat,
+        indentSize: options?.tabWidth ?? projectFormat?.indentSize ?? 2,
+        filename,
       };
-      return format(node.text, {
-        ...formatOptions,
-        filename: options?.filepath,
-      });
+      return format(node.text, formatOptions);
     },
   },
 };

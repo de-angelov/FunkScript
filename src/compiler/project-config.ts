@@ -5,7 +5,11 @@ import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 
 export interface FunkScriptProjectConfig {
-  format?: { indentSize?: number; lineWidth?: number };
+  format?: {
+    indentSize?: number;
+    lineWidth?: number;
+    pipelineStyle?: "bare" | "qualified";
+  };
   entry?: string[];
   noTs?: boolean | string[];
   noGlobalThis?: boolean | string[];
@@ -100,9 +104,33 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         for (const field of entry.value.entries) {
           if (
             field.kind !== "FieldEntry" ||
-            !["indentSize", "lineWidth"].includes(field.key.name)
+            !["indentSize", "lineWidth", "pipelineStyle"].includes(
+              field.key.name,
+            )
           )
-            throw new Error("format accepts only indentSize and lineWidth");
+            throw new Error(
+              "format accepts only indentSize, lineWidth, and pipelineStyle",
+            );
+          if (field.key.name === "pipelineStyle") {
+            if (
+              field.value.kind !== "StringLiteral" ||
+              field.value.parts.some((part) => part.kind !== "StringRawPart")
+            )
+              throw new Error(
+                "format.pipelineStyle must be 'bare' or 'qualified'",
+              );
+            const value = field.value.parts
+              .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
+              .join("");
+            if (value !== "bare" && value !== "qualified")
+              throw new Error(
+                "format.pipelineStyle must be 'bare' or 'qualified'",
+              );
+            if (format.pipelineStyle !== undefined)
+              throw new Error("duplicate format field 'pipelineStyle'");
+            format.pipelineStyle = value;
+            continue;
+          }
           const key = field.key.name as "indentSize" | "lineWidth";
           if (format[key] !== undefined)
             throw new Error(`duplicate format field '${key}'`);

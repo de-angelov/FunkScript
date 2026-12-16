@@ -4,6 +4,7 @@ import {
   type Position,
   type Range,
 } from "vscode-languageserver/node";
+import type { TypeNode } from "../ast/types.js";
 import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
@@ -26,6 +27,8 @@ import {
   collectSchemaMembersFromText,
   collectServiceMembersFromText,
   escapeRegExp,
+  formatCompletionType,
+  tryParse,
 } from "./completion-text.js";
 import type { IndexedDocument } from "./completion-types.js";
 import { DOC_CATALOG, getAllDocKeywords } from "./docs.js";
@@ -95,6 +98,63 @@ const DEFERRED_PIPELINE_CONSTRUCTORS: ReadonlyArray<{
       "Lazily computes an error value and fails on the Effect error channel (`Effect<never, E>`).",
   },
 ];
+
+function isZeroArgumentFunctionType(type: TypeNode): boolean {
+  if (type.kind === "ParenthesizedTypeNode")
+    return isZeroArgumentFunctionType(type.typeNode);
+  return type.kind === "FunctionTypeNode" && type.params.length === 0;
+}
+
+function thunkTakingFunctions(
+  text: string,
+  uri: string,
+  cache: ParsedDocumentCache,
+  exportedName?: string,
+): Array<{ name: string; detail: string }> {
+  const ast = tryParse(text, uri, cache);
+  if (ast) {
+    const candidates: Array<{ name: string; detail: string }> = [];
+    for (const top of ast.body) {
+      const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
+      if (
+        decl.kind !== "BindingDeclaration" ||
+        decl.id.kind !== "Identifier" ||
+        (exportedName && decl.id.name !== exportedName) ||
+        decl.init.kind !== "FunctionExpression"
+      )
+        continue;
+      const parameter = decl.init.params[0];
+      if (
+        decl.init.params.length !== 1 ||
+        !parameter?.typeAnnotation ||
+        !isZeroArgumentFunctionType(parameter.typeAnnotation)
+      )
+        continue;
+      candidates.push({
+        name: decl.id.name,
+        detail: `${decl.id.name}(${parameter.name.kind === "Identifier" ? parameter.name.name : "thunk"}: ${formatCompletionType(parameter.typeAnnotation)})`,
+      });
+    }
+    return candidates;
+  }
+
+  // TypeScript declaration and source files can still provide useful thunk
+  // signatures even though they are not FunkScript syntax.
+  const candidates: Array<{ name: string; detail: string }> = [];
+  const patterns = [
+    /\bexport\s+(?:declare\s+)?function\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*\(\s*[\p{ID_Start}_$][\p{ID_Continue}$]*\s*:\s*\(\s*\)\s*=>/gu,
+    /\bexport\s+(?:declare\s+)?const\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*:\s*\(\s*[\p{ID_Start}_$][\p{ID_Continue}$]*\s*:\s*\(\s*\)\s*=>/gu,
+    /\bexport\s+const\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*=\s*\(\s*[\p{ID_Start}_$][\p{ID_Continue}$]*\s*:\s*\(\s*\)\s*=>/gu,
+  ];
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const name = match[1];
+      if (!exportedName || name === exportedName)
+        candidates.push({ name, detail: `${name}(thunk: () => …)` });
+    }
+  }
+  return candidates;
+}
 
 function makeItemAdder(
   prefix: string,
@@ -432,6 +492,53 @@ export function complete(
           textEdit: { range, newText: label },
           sortText: `0-${label.toLowerCase()}`,
         });
+      }
+      const thunkFunctions = new Map<string, string>();
+      for (const candidate of thunkTakingFunctions(source, uri, parsedCache))
+        thunkFunctions.set(candidate.name, candidate.detail);
+      for (const [localName, imported] of collectImportedSymbols(
+        source,
+        uri,
+        documents,
+      )) {
+        const exported = thunkTakingFunctions(
+          imported.doc.text,
+          imported.doc.uri,
+          parsedCache,
+          imported.exportedName,
+        )[0];
+        if (exported)
+          thunkFunctions.set(
+            localName,
+            `${localName} (from ${imported.modulePath}) — ${exported.detail}`,
+          );
+      }
+      for (const [namespace, imported] of collectNamespaceImports(
+        source,
+        uri,
+        documents,
+      )) {
+        for (const exported of thunkTakingFunctions(
+          imported.doc.text,
+          imported.doc.uri,
+          parsedCache,
+        )) {
+          const label = `${namespace}.${exported.name}`;
+          thunkFunctions.set(
+            label,
+            `${label} (from ${imported.modulePath}) — ${exported.detail}`,
+          );
+        }
+      }
+      for (const [name, detail] of thunkFunctions) {
+        if (name.startsWith("Effect.")) continue;
+        add(
+          name,
+          CompletionItemKind.Function,
+          detail,
+          "Accepts a zero-argument thunk, so it can be used after |>>.",
+          "0-",
+        );
       }
     }
     if (pipelineContext) {

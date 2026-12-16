@@ -14,10 +14,25 @@ export type PipelineStyle = "bare" | "qualified";
 type Edit = {
   start: number;
   end: number;
+  stageEnd: number;
   text: string;
   module: string;
   method: string;
 };
+
+export interface SkippedPipelineStage {
+  start: number;
+  end: number;
+  stage: string;
+  reason: string;
+}
+
+export interface PipelineStyleResult {
+  text: string;
+  changed: number;
+  skipped: number;
+  skippedStages: SkippedPipelineStage[];
+}
 
 const DEFERRED_CONSTRUCTORS = new Set([
   "sync",
@@ -55,8 +70,9 @@ export function convertPipelineStyle(
   style: PipelineStyle,
   range?: { start: number; end: number },
   compilationContext?: TypeScriptCompilationContext,
-): { text: string; changed: number; skipped: number } {
-  if (!source.includes("|>")) return { text: source, changed: 0, skipped: 0 };
+): PipelineStyleResult {
+  if (!source.includes("|>"))
+    return { text: source, changed: 0, skipped: 0, skippedStages: [] };
   // Most editor requests target a single stage. Avoid type checking the
   // document for the opposite style, or for a selection without a stage.
   const parsed = new Parser(
@@ -99,7 +115,8 @@ export function convertPipelineStyle(
     }
   };
   scan(parsed);
-  if (!hasCandidate) return { text: source, changed: 0, skipped: 0 };
+  if (!hasCandidate)
+    return { text: source, changed: 0, skipped: 0, skippedStages: [] };
   const context =
     compilationContext ?? new TypeScriptCompilationContext(filename);
   const compiled = Effect.runSync(
@@ -115,6 +132,7 @@ export function convertPipelineStyle(
       ? compiled.barePipelineStageResolutions
       : compiled.pipelineStageResolutions;
   const edits: Edit[] = [];
+  const skippedStages: SkippedPipelineStage[] = [];
   let candidateCount = 0;
   const visit = (node: unknown): void => {
     if (!node || typeof node !== "object") return;
@@ -142,24 +160,31 @@ export function convertPipelineStyle(
           edits.push({
             start,
             end: target.property.span.start.offset,
+            stageEnd,
             text: "",
             module,
             method,
           });
         }
-        if (
-          PIPELINE_COMPANION_CATALOG[module]?.includes(method) &&
-          !(method in KEYWORDS) &&
-          !(method in BANNED_KEYWORDS)
-        ) {
+        if (PIPELINE_COMPANION_CATALOG[module]?.includes(method)) {
           candidateCount++;
-          edits.push({
-            start,
-            end: target.property.span.start.offset,
-            text: "",
-            module,
-            method,
-          });
+          if (method in KEYWORDS || method in BANNED_KEYWORDS) {
+            skippedStages.push({
+              start,
+              end: stageEnd,
+              stage: source.slice(start, stageEnd),
+              reason: `“${method}” is reserved and cannot be used as a bare stage.`,
+            });
+          } else {
+            edits.push({
+              start,
+              end: target.property.span.start.offset,
+              stageEnd,
+              text: "",
+              module,
+              method,
+            });
+          }
         }
       } else if (
         selected &&
@@ -173,19 +198,32 @@ export function convertPipelineStyle(
           : pipelineCompanionCandidates(target.name);
         if (possibleModules.length > 0) candidateCount++;
         const resolution = resolutions.get(stage.span.start.offset);
+        const resolvedDeferredConstructor =
+          deferredEffectConstructor &&
+          resolution?.module === "Effect" &&
+          resolution.method === target.name;
         if (
           resolution &&
           resolution.method === target.name &&
-          PIPELINE_COMPANION_CATALOG[
-            resolution.module as keyof typeof PIPELINE_COMPANION_CATALOG
-          ]?.includes(target.name)
+          (resolvedDeferredConstructor ||
+            PIPELINE_COMPANION_CATALOG[
+              resolution.module as keyof typeof PIPELINE_COMPANION_CATALOG
+            ]?.includes(target.name))
         ) {
           edits.push({
             start,
             end: start,
+            stageEnd,
             text: `${resolution.module}.`,
             module: resolution.module,
             method: target.name,
+          });
+        } else if (possibleModules.length > 0) {
+          skippedStages.push({
+            start,
+            end: stageEnd,
+            stage: source.slice(start, stageEnd),
+            reason: `No unique companion was inferred; possible modules: ${possibleModules.join(", ")}.`,
           });
         }
       }
@@ -222,22 +260,51 @@ export function convertPipelineStyle(
       );
   const safeEdits: Edit[] = [];
   if (edits.length > 0) {
+    let originalOutput: string | undefined;
     try {
-      const originalOutput = emit(source);
-      if (emit(applyEdits(source, edits)) === originalOutput) {
+      originalOutput = emit(source);
+    } catch {
+      for (const edit of edits) {
+        skippedStages.push({
+          start: edit.start,
+          end: edit.stageEnd,
+          stage: source.slice(edit.start, edit.stageEnd),
+          reason: "The original file could not be compiled for comparison.",
+        });
+      }
+    }
+    if (originalOutput !== undefined) {
+      let allSafe = false;
+      try {
+        allSafe = emit(applyEdits(source, edits)) === originalOutput;
+      } catch {
+        // Check each stage separately below to isolate incompatible rewrites.
+      }
+      if (allSafe) {
         safeEdits.push(...edits);
       } else {
         for (const edit of edits) {
           try {
-            if (emit(applyEdits(source, [edit])) === originalOutput)
+            if (emit(applyEdits(source, [edit])) === originalOutput) {
               safeEdits.push(edit);
+            } else {
+              skippedStages.push({
+                start: edit.start,
+                end: edit.stageEnd,
+                stage: source.slice(edit.start, edit.stageEnd),
+                reason: "The rewrite changes the emitted TypeScript.",
+              });
+            }
           } catch {
-            // A candidate that does not compile with the same meaning is skipped.
+            skippedStages.push({
+              start: edit.start,
+              end: edit.stageEnd,
+              stage: source.slice(edit.start, edit.stageEnd),
+              reason: "The rewritten stage does not compile.",
+            });
           }
         }
       }
-    } catch {
-      // If the original cannot be emitted, safety cannot be established.
     }
   }
   let result = source;
@@ -248,5 +315,6 @@ export function convertPipelineStyle(
     text: result,
     changed: safeEdits.length,
     skipped: candidateCount - safeEdits.length,
+    skippedStages,
   };
 }

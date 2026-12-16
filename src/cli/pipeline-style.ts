@@ -33,10 +33,6 @@ export const pipelineStyleCommand = (args: string[]) =>
             catch: (error: unknown) => new Error(toErrorMessage(error)),
           })
         : [target];
-      const compilationContext =
-        files.length > 0
-          ? new TypeScriptCompilationContext(path.resolve(files[0]))
-          : undefined;
       for (const file of files) {
         try {
           const source = yield* readFile(file);
@@ -45,12 +41,20 @@ export const pipelineStyleCommand = (args: string[]) =>
             path.resolve(file),
             style,
             undefined,
-            compilationContext,
+            new TypeScriptCompilationContext(path.resolve(file)),
           );
           if (result.changed) yield* writeFile(file, result.text);
           yield* Console.log(
             `${file}: ${result.changed} converted, ${result.skipped} skipped`,
           );
+          for (const skipped of result.skippedStages) {
+            const before = source.slice(0, skipped.start);
+            const line = before.split("\n").length;
+            const column = skipped.start - before.lastIndexOf("\n");
+            yield* Console.log(
+              `  ${line}:${column} ${skipped.stage.replace(/\s+/gu, " ")} — ${skipped.reason}`,
+            );
+          }
         } catch (error: unknown) {
           process.exitCode = 1;
           yield* Console.error(`${file}: ${toErrorMessage(error)}`);

@@ -60,6 +60,7 @@ const RESERVED_IDENTIFIERS = new Set<string>([
 export interface FormatOptions {
   indentSize?: number;
   lineWidth?: number;
+  pipelineStyle?: "bare" | "qualified";
   filename?: string;
 }
 
@@ -1445,7 +1446,11 @@ export function format(source: string, options?: FormatOptions): string {
   // formatting itself must remain available while editing.
   let input = source;
   try {
-    input = convertPipelineStyle(source, filename, "bare").text;
+    input = convertPipelineStyle(
+      source,
+      filename,
+      options?.pipelineStyle ?? "bare",
+    ).text;
   } catch {
     // Preserve the original stage whenever its resolution cannot be proven.
   }

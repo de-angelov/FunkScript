@@ -116,7 +116,7 @@ document, type information may be unavailable.
 Typing `|>` or `|>>` triggers pipeline completions:
 
 - After `|>`, when the input type is known, the server suggests bare operations from the resolved `effect` or `effect/http` companion module with their signatures and descriptions; when unknown, it suggests unambiguous bare stages and `Module.operation` disambiguations.
-- After `|>>`, the server suggests the six deferred Effect constructors (`sync`, `try`, `promise`, `tryPromise`, `suspend`, `failSync`).
+- After `|>>`, the server suggests the six deferred Effect constructors (`sync`, `try`, `promise`, `tryPromise`, `suspend`, `failSync`) and visible or imported functions with an explicit zero-argument thunk parameter.
 
 ## Minimal command-line project
 
@@ -353,6 +353,7 @@ Add `funkscript.config.fun` to the project root (the working directory for CLI a
 
 ```funkscript
 export config = {
+  format: { pipelineStyle: "bare", lineWidth: 100 }
   noTs: ["app/domain", "app/services"]
   noGlobalThis: ["app/domain", "app/services"]
   barePipelines: ["app/domain", "app/services"]
@@ -372,9 +373,9 @@ These are source-level discipline checks, not a proof of purity or a security bo
 
 ### Pipeline style conversion
 
-The default formatter shortens qualified `|>` and `|>>` stages when the compiler can prove the bare stage preserves their meaning. It retains ambiguous, shadowed, reserved, or unresolvable names. When analysis cannot run, formatting still proceeds without shortening those stages.
+The default formatter shortens qualified `|>` and `|>>` stages when the compiler can prove the bare stage preserves their meaning. Set `format.pipelineStyle` to `"qualified"` to keep inferred module prefixes, or to `"bare"` to request concise stages. The formatter retains ambiguous, shadowed, reserved, or unresolvable names. When analysis cannot run, formatting still proceeds without changing those stages.
 
-Use `funkscript pipeline-style bare src/` to shorten eligible companion stages in files or directories, or `funkscript pipeline-style qualified src/` to make inferred companion stages explicit. The command reports converted and skipped stages per file. The language server also offers **Use bare pipeline stages** and **Qualify pipeline stages** as refactoring actions for the stage at the cursor or stages in a selection. The conversion checks generated TypeScript and leaves ambiguous, shadowed, or otherwise behavior-changing stages untouched. Files that cannot compile are reported and left unchanged. A later format can shorten a safely resolved stage again.
+Use `funkscript pipeline-style bare src/` to shorten eligible companion stages in files or directories, or `funkscript pipeline-style qualified src/` to make inferred companion stages explicit. The command reports each skipped candidate with its source location and reason. The language server also offers **Use bare pipeline stages** and **Qualify pipeline stages** as refactoring actions for the stage at the cursor or stages in a selection. The conversion checks generated TypeScript and leaves ambiguous, shadowed, or otherwise behavior-changing stages untouched. Files that cannot compile are reported and left unchanged.
 
 The language server also offers **Convert to deferred pipeline (|>>)** on a
 single-expression, zero-argument thunk passed to a directly named function or a
