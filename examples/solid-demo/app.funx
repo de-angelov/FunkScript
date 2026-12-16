@@ -47,7 +47,7 @@ App = () =>
   visible = createMemo(() => visibleTodos(todos(), filter()))
   remaining = createMemo(() =>
     todos()
-    |> Array.filter((todo) => not todo.completed)
+    |> filter((todo) => not todo.completed)
     |> length
   )
   addTodo = () =>
@@ -78,7 +78,7 @@ App = () =>
           | false => todo
       )
     )
-  removeTodo = (id: Number) => setTodos((current) => current |> Array.filter((todo) => todo.id #! id))
+  removeTodo = (id: Number) => setTodos((current) => current |> filter((todo) => todo.id #! id))
   todoRow = (todo: Todo) =>
     <li>
       <label>

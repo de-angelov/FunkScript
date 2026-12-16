@@ -20,7 +20,7 @@ type Edit = {
   method: string;
 };
 
-export interface SkippedPipelineStage {
+interface SkippedPipelineStage {
   start: number;
   end: number;
   stage: string;
