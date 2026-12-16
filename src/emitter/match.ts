@@ -47,6 +47,7 @@ export class MatchEmitter {
     expr: MatchExpression,
     pipelineScrutineeType?: TypeNode,
     pipelineSource?: Expression,
+    pipelineScrutineeCompanion?: string,
   ): string {
     if (expr.isCatch) {
       return this.emitCatchExpression(expr);
@@ -81,6 +82,20 @@ export class MatchEmitter {
       expr.scrutinee && !expr.isPipeline
         ? this.context.getTypeNodeForExpression?.(expr.scrutinee)
         : pipelineScrutineeType;
+    const typeName = (type: TypeNode | undefined): string | undefined => {
+      if (type?.kind === "EffectTypeNode") return "Effect";
+      if (type?.kind === "TypeReferenceNode") return type.name.name;
+      if (type?.kind === "QualifiedTypeReferenceNode") {
+        return type.parts[type.parts.length - 1]?.name;
+      }
+      return undefined;
+    };
+    if (
+      typeName(scrutineeType) === "Effect" ||
+      pipelineScrutineeCompanion === "Effect"
+    ) {
+      return this.emitEffectMatch(expr);
+    }
     if (
       scrutineeType?.kind === "TypeReferenceNode" &&
       scrutineeType.name.name === "JSNullish"
@@ -393,6 +408,57 @@ export class MatchEmitter {
     }
 
     return code;
+  }
+
+  private emitEffectMatch(expr: MatchExpression): string {
+    const handlers = new Map<string, MatchArm>();
+    for (const arm of expr.arms) {
+      const pattern = arm.pattern;
+      if (
+        arm.guard ||
+        pattern.kind !== "ConstructorPattern" ||
+        (pattern.constructorName.name !== "Failure" &&
+          pattern.constructorName.name !== "Success") ||
+        pattern.args.length > 1 ||
+        (pattern.args.length === 1 &&
+          pattern.args[0].kind !== "VariablePattern" &&
+          pattern.args[0].kind !== "WildcardPattern") ||
+        handlers.has(pattern.constructorName.name)
+      ) {
+        throw new FunkScriptError(
+          "Effect match requires one Failure(error) and one Success(value) arm; each binding may be omitted or written as '_' and guards are not supported",
+          arm.span,
+        );
+      }
+      handlers.set(pattern.constructorName.name, arm);
+    }
+    if (handlers.size !== 2) {
+      throw new FunkScriptError(
+        "Effect match requires one Failure(error) and one Success(value) arm",
+        expr.span,
+      );
+    }
+
+    this.context.addEffectImport?.("Effect");
+    const handler = (
+      tag: "Failure" | "Success",
+      key: "onFailure" | "onSuccess",
+    ) => {
+      const arm = handlers.get(tag)!;
+      const pat = arm.pattern as ConstructorPattern;
+      const arg = pat.args[0];
+      const binding = arg?.kind === "VariablePattern" ? arg.name.name : "";
+      const body = this.context.emitFunctionBody(arm.body);
+      return `${key}: (${binding}) => {\n${body}\n}`;
+    };
+    const options = `{
+${handler("Failure", "onFailure")},
+${handler("Success", "onSuccess")}
+}`;
+    if (expr.isPipeline || !expr.scrutinee) {
+      return `(__effectInput) => Effect.match(__effectInput, ${options})`;
+    }
+    return `Effect.match(${this.context.emitExpression(expr.scrutinee)}, ${options})`;
   }
 
   private emitArmHandler(

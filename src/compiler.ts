@@ -729,6 +729,7 @@ export const compileString = (
           const importedSchemas = resolveImportedSchemas(ast, context);
           const emitterOptions: EmitterOptions = {
             pipelineCompanions,
+            pipelineStageInputCompanions: stageInputCompanions,
             stageResolutions,
             directCallResolutions,
             constructorCalls,

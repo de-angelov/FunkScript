@@ -2464,6 +2464,26 @@ export findUser = (id: String) =>
   |> catchTag("NotFound", (e) => Effect.succeed({ id: e.id, name: "anonymous" }))
 ```
 
+### Matching an Effect result
+
+Use the ordinary `match` syntax with `Failure(error)` and `Success(value)` arms when an
+Effect should produce a plain value for either outcome:
+
+```funkscript
+operation = (id: String) =>
+  UserRepo.find(id)
+  |> match
+    | Failure(error) => { kind: "missing", error }
+    | Success(user) => { kind: "found", user }
+```
+
+For a statically known `Effect<A, E, R>`, this compiles to `Effect.match` and keeps the
+Effect's requirements. Both arms must be present exactly once; their bindings may be omitted
+or written as `_`, and guards are not supported. The same form works as `match operationEffect`.
+It is type-directed, so `Success` and `Failure` matches on `Result` and other tagged unions
+keep their ordinary matching behavior. When either handler should return another Effect, use
+`Effect.matchEffect` explicitly.
+
 #### Automatic error union tracking
 
 When sequencing multiple effectful operations with different error types inside an `effect` block,

@@ -139,6 +139,8 @@ export interface StageResolution {
 export interface EmitterOptions {
   /** TypeScript-directed companion facts keyed by the pipeline source offset. */
   pipelineCompanions?: ReadonlyMap<number, PipelineCompanionModule>;
+  /** Inferred input companion for each pipeline stage offset. */
+  pipelineStageInputCompanions?: ReadonlyMap<number, string>;
   /** Stage resolutions keyed by pipeline stage offset. */
   stageResolutions?: ReadonlyMap<number, StageResolution>;
   /** Direct call resolutions keyed by call expression offset. */
@@ -2038,6 +2040,7 @@ export class Emitter {
             s,
             this.getTypeNodeForExpression(stages[0]),
             stages[0],
+            this.options.pipelineStageInputCompanions?.get(s.span.start.offset),
           );
         }
 
@@ -2732,6 +2735,7 @@ export class Emitter {
     expr: MatchExpression,
     pipelineScrutineeType?: TypeNode,
     pipelineSource?: Expression,
+    pipelineScrutineeCompanion?: string,
   ): string {
     return new MatchEmitter({
       emitExpression: (expression) => this.emitExpression(expression),
@@ -2873,7 +2877,12 @@ export class Emitter {
         this.parameterScopes.pop();
         this.recordScopes.pop();
       },
-    }).emitMatchExpression(expr, pipelineScrutineeType, pipelineSource);
+    }).emitMatchExpression(
+      expr,
+      pipelineScrutineeType,
+      pipelineSource,
+      pipelineScrutineeCompanion,
+    );
   }
 
   public emitEffectBlockExpression(expr: EffectBlockExpression): string {
