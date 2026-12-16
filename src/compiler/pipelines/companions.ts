@@ -551,6 +551,7 @@ ${checkerMarked}`;
       companionForType = (type: Type): string | undefined => {
         if (type.getAliasSymbol()?.name === "Option") return "Option";
         if (type.getAliasSymbol()?.name === "Result") return "Result";
+        if (type.getAliasSymbol()?.name === "Effect") return "Effect";
         if (type.isUnionType()) {
           const tag = checker.getPropertyOfType(type, "_tag");
           if (tag) {
@@ -584,7 +585,9 @@ ${checkerMarked}`;
         if (/^Option(?:<|$)/.test(printed)) return "Option";
         if (/^Result(?:<|$)/.test(printed)) return "Result";
         if (/^Chunk(?:<|$)/.test(printed)) return "Chunk";
-        if (/^Effect(?:<|$)/.test(printed)) return "Effect";
+        // Effect v4 APIs may print the aliased type as `Effect.Effect<...>`
+        // when the namespace import is preserved by the probe.
+        if (/^(?:Effect\.)?Effect(?:<|$)/.test(printed)) return "Effect";
         if (/^Schedule(?:<|$)/.test(printed)) return "Schedule";
         if (/^Layer(?:<|$)/.test(printed)) return "Layer";
         if (/^Stream(?:<|$)/.test(printed)) return "Stream";

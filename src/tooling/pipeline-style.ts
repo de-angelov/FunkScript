@@ -115,7 +115,6 @@ export function convertPipelineStyle(
       ? compiled.barePipelineStageResolutions
       : compiled.pipelineStageResolutions;
   const edits: Edit[] = [];
-  const deferredEdits: Edit[] = [];
   let candidateCount = 0;
   const visit = (node: unknown): void => {
     if (!node || typeof node !== "object") return;
@@ -140,7 +139,7 @@ export function convertPipelineStyle(
         const method = target.property.name;
         if (isDeferredConstructor(node)) {
           candidateCount++;
-          deferredEdits.push({
+          edits.push({
             start,
             end: target.property.span.start.offset,
             text: "",
@@ -148,16 +147,12 @@ export function convertPipelineStyle(
             method,
           });
         }
-        if (PIPELINE_COMPANION_CATALOG[module]?.includes(method))
-          candidateCount++;
-        const resolution = resolutions.get(stage.span.start.offset);
         if (
           PIPELINE_COMPANION_CATALOG[module]?.includes(method) &&
           !(method in KEYWORDS) &&
-          !(method in BANNED_KEYWORDS) &&
-          resolution?.module === module &&
-          resolution.method === method
+          !(method in BANNED_KEYWORDS)
         ) {
+          candidateCount++;
           edits.push({
             start,
             end: target.property.span.start.offset,
@@ -171,7 +166,11 @@ export function convertPipelineStyle(
         style === "qualified" &&
         target.kind === "Identifier"
       ) {
-        const possibleModules = pipelineCompanionCandidates(target.name);
+        const deferredEffectConstructor =
+          node.deferred === true && DEFERRED_CONSTRUCTORS.has(target.name);
+        const possibleModules = deferredEffectConstructor
+          ? ["Effect"]
+          : pipelineCompanionCandidates(target.name);
         if (possibleModules.length > 0) candidateCount++;
         const resolution = resolutions.get(stage.span.start.offset);
         if (
@@ -198,50 +197,56 @@ export function convertPipelineStyle(
     }
   };
   visit(parsed);
-  // Constructors are not in the data-last companion catalog. Compare complete
-  // generated programs so shadowed names or changed overloads cannot be rewritten.
-  if (style === "bare" && deferredEdits.length) {
-    const emit = (text: string): string =>
-      Effect.runSync(
-        compileString(text, filename, {
-          context: new TypeScriptCompilationContext(filename),
-          sourcePath: filename,
-          sourcemap: false,
-        }),
-      ).typescript;
-    const original = emit(source);
-    const allDeferred = [...deferredEdits]
+  // Type analysis can miss a companion when imported FunkScript types are
+  // incomplete. Use its resolutions to discover candidates, then compare the
+  // complete generated TypeScript before accepting any rewrite. This applies
+  // equally to ordinary and deferred (|>>) pipeline stages.
+  const emit = (text: string): string => {
+    const emitContext = new TypeScriptCompilationContext(filename);
+    emitContext.setAuxiliarySources(context.getAuxiliarySources());
+    return Effect.runSync(
+      compileString(text, filename, {
+        context: emitContext,
+        sourcePath: filename,
+        sourcemap: false,
+      }),
+    ).typescript;
+  };
+  const applyEdits = (input: string, candidates: readonly Edit[]) =>
+    [...candidates]
       .sort((a, b) => b.start - a.start)
       .reduce(
-        (text, edit) => text.slice(0, edit.start) + text.slice(edit.end),
-        source,
+        (text, edit) =>
+          text.slice(0, edit.start) + edit.text + text.slice(edit.end),
+        input,
       );
-    let allSafe = false;
+  const safeEdits: Edit[] = [];
+  if (edits.length > 0) {
     try {
-      allSafe = emit(allDeferred) === original;
-    } catch {
-      // Check candidates separately below.
-    }
-    if (allSafe) {
-      edits.push(...deferredEdits);
-    } else {
-      for (const edit of deferredEdits) {
-        const candidate = source.slice(0, edit.start) + source.slice(edit.end);
-        try {
-          if (emit(candidate) === original) edits.push(edit);
-        } catch {
-          // A candidate that cannot be compiled is not safe to rewrite.
+      const originalOutput = emit(source);
+      if (emit(applyEdits(source, edits)) === originalOutput) {
+        safeEdits.push(...edits);
+      } else {
+        for (const edit of edits) {
+          try {
+            if (emit(applyEdits(source, [edit])) === originalOutput)
+              safeEdits.push(edit);
+          } catch {
+            // A candidate that does not compile with the same meaning is skipped.
+          }
         }
       }
+    } catch {
+      // If the original cannot be emitted, safety cannot be established.
     }
   }
   let result = source;
-  for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+  for (const edit of [...safeEdits].sort((a, b) => b.start - a.start)) {
     result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
   }
   return {
     text: result,
-    changed: edits.length,
-    skipped: candidateCount - edits.length,
+    changed: safeEdits.length,
+    skipped: candidateCount - safeEdits.length,
   };
 }

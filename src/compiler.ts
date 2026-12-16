@@ -20,6 +20,7 @@ import { validateBooleanOperators } from "./compiler/boolean-operators.js";
 import { validateNumericComparisons } from "./compiler/numeric-comparisons.js";
 import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
 import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
+import { collectProbeImportSources } from "./compiler/modules/probe-sources.js";
 import { isPathPolicyEnabled } from "./compiler/project-config.js";
 import { generateSourceMap } from "./compiler/source-map.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
@@ -636,6 +637,17 @@ export const compileString = (
             options?.context ??
             new TypeScriptCompilationContext(options?.sourcePath ?? filename);
           context.setFilename(options?.sourcePath ?? filename);
+          const probeSources = collectProbeImportSources(
+            options?.sourcePath ?? filename,
+            source,
+            options?.virtualSources,
+          );
+          const auxiliarySources = new Map([
+            ...probeSources.auxiliary,
+            ...context.getAuxiliarySources(),
+          ]);
+          context.setAuxiliarySources(auxiliarySources);
+          const virtualSources = probeSources.virtualSources;
           const passTiming = options?.passTiming;
           const schemaFactsStart = passTiming ? performance.now() : 0;
           const {
@@ -651,7 +663,7 @@ export const compileString = (
             ast,
             options?.sourcePath ?? filename,
             context,
-            options?.virtualSources,
+            virtualSources,
           );
           if (passTiming)
             passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
@@ -739,7 +751,7 @@ export const compileString = (
             context,
             emitterOptions,
             options?.sourcePath ?? filename,
-            options?.virtualSources,
+            virtualSources,
             options?.optionalArgumentContext,
           );
           if (passTiming)
