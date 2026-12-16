@@ -641,6 +641,7 @@ export const compileString = (
             options?.sourcePath ?? filename,
             source,
             options?.virtualSources,
+            ast,
           );
           const auxiliarySources = new Map([
             ...probeSources.auxiliary,

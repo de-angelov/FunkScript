@@ -431,6 +431,23 @@ export class Emitter {
     const allItems = (contextProgram ?? program)?.body ?? [];
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+      if (decl.kind !== "SchemaDeclaration") continue;
+      walkAst(decl, (node) => {
+        if (
+          node.kind === "TypeReferenceNode" &&
+          node.typeArgs?.length &&
+          options.importedRecordContracts?.has(node.name.name) &&
+          !options.importedGenericDataSchemas?.has(node.name.name)
+        ) {
+          throw new FunkScriptError(
+            `Cannot derive a runtime schema for imported generic '${node.name.name}' here. Instantiate its schema factory explicitly.`,
+            node.span,
+          );
+        }
+      });
+    }
+    for (const item of allItems) {
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (item.kind === "ImportDeclaration") {
         for (const spec of item.specifiers) {
           if (

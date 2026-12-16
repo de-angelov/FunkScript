@@ -1,6 +1,7 @@
 import { dirname, resolve } from "node:path";
 import { collectFunSourceGraph } from "./source-graph.js";
 import { funSourceToTypeScriptFile } from "./source-files.js";
+import type { Program } from "../../ast/types.js";
 import { Emitter } from "../../emitter/emitter.js";
 import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
@@ -16,6 +17,7 @@ export function collectProbeImportSources(
   filename: string,
   source: string,
   openSources: ReadonlyMap<string, string> = new Map(),
+  parsedProgram?: Program,
 ): ProbeImportSources {
   const absolute = resolve(filename);
   const sources = new Map(openSources);
@@ -26,6 +28,9 @@ export function collectProbeImportSources(
     graph = collectFunSourceGraph([absolute], {
       cwd: dirname(absolute),
       sources,
+      parsedPrograms: parsedProgram
+        ? new Map([[absolute, parsedProgram]])
+        : undefined,
     });
   } catch (error) {
     if (!(error instanceof FunkScriptError) && !isFileNotFoundError(error))

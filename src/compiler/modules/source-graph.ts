@@ -19,6 +19,8 @@ export interface FunSourceGraphOptions {
    * writing them to disk.
    */
   sources?: ReadonlyMap<string, string>;
+  /** Parsed buffers to reuse instead of lexing and parsing them again. */
+  parsedPrograms?: ReadonlyMap<string, Program>;
   /**
    * Reject explicit missing `.fun`/`.funx` imports and ambiguous local
    * FunkScript candidates. Unresolved `.js` imports are left to TypeScript so
@@ -100,16 +102,21 @@ export function collectFunSourceGraph(
     graph.push({ file, source });
 
     let body: Program["body"];
-    try {
-      body = new Parser(
-        new Lexer(source, file).tokenize(),
-        file,
-        source,
-      ).parse().body;
-    } catch (error) {
-      if (!(error instanceof FunkScriptError)) throw error;
-      // The checker reports syntax diagnostics for this source.
-      continue;
+    const parsedProgram = options.parsedPrograms?.get(file);
+    if (parsedProgram) {
+      body = parsedProgram.body;
+    } else {
+      try {
+        body = new Parser(
+          new Lexer(source, file).tokenize(),
+          file,
+          source,
+        ).parse().body;
+      } catch (error) {
+        if (!(error instanceof FunkScriptError)) throw error;
+        // The checker reports syntax diagnostics for this source.
+        continue;
+      }
     }
 
     for (const declaration of body) {
