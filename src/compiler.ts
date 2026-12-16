@@ -659,6 +659,7 @@ export const compileString = (
             importedNullishSchemas,
             importedTaggedUnionVariants,
             importedSchemaFields,
+            importedGenericContracts,
             importedRecordFunctions,
           } = collectImportedSchemaFacts(
             ast,
@@ -743,6 +744,8 @@ export const compileString = (
             importedNullishSchemas,
             importedTaggedUnionVariants,
             importedSchemaFields,
+            importedGenericContracts,
+            validateImportedGenericSchemas: true,
             modularEffectImports: options?.modularEffectImports,
             preserveFunImports: options?.preserveFunImports,
             context,

@@ -174,6 +174,10 @@ export interface EmitterOptions {
   /** Direct imported data schemas verified to have an identity encoding. */
   importedIdentitySchemas?: ReadonlySet<string>;
   importedGenericDataSchemas?: ReadonlyMap<string, number>;
+  /** Imported generic record contracts are valid type-only schemas. */
+  importedGenericContracts?: ReadonlySet<string>;
+  /** Run imported generic schema validation in the final emitter pass. */
+  validateImportedGenericSchemas?: boolean;
   importedDataSchemas?: ReadonlySet<string>;
   importedSchemaFields?: ReadonlyMap<string, ReadonlyArray<RecordFieldSchema>>;
   importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>;
@@ -434,10 +438,12 @@ export class Emitter {
       if (decl.kind !== "SchemaDeclaration") continue;
       walkAst(decl, (node) => {
         if (
+          options.validateImportedGenericSchemas &&
           node.kind === "TypeReferenceNode" &&
           node.typeArgs?.length &&
           options.importedRecordContracts?.has(node.name.name) &&
-          !options.importedGenericDataSchemas?.has(node.name.name)
+          !options.importedGenericDataSchemas?.has(node.name.name) &&
+          !options.importedGenericContracts?.has(node.name.name)
         ) {
           throw new FunkScriptError(
             `Cannot derive a runtime schema for imported generic '${node.name.name}' here. Instantiate its schema factory explicitly.`,
