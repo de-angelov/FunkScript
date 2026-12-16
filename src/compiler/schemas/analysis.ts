@@ -20,6 +20,7 @@ export function collectImportedSchemaFacts(
   const importedGenericDataSchemas = new Map<string, number>();
   const importedDataSchemas = new Set<string>();
   const importedNullishSchemas = new Map<string, Map<string, TypeNode>>();
+  const importedGenericContracts = new Set<string>();
   const importedTaggedUnionVariants = new Map<string, Set<string>>();
   const importedSchemaFields = new Map<string, RecordFieldSchema[]>();
   const importedRecordFunctions = resolveImportedRecordFunctions(
@@ -33,6 +34,7 @@ export function collectImportedSchemaFacts(
     importedNullishSchemas,
     importedTaggedUnionVariants,
     importedSchemaFields,
+    importedGenericContracts,
   );
   for (const [name, contract] of resolvePackageRecordContracts(
     ast,
@@ -48,6 +50,7 @@ export function collectImportedSchemaFacts(
     importedNullishSchemas,
     importedTaggedUnionVariants,
     importedSchemaFields,
+    importedGenericContracts,
     importedRecordFunctions,
   };
 }

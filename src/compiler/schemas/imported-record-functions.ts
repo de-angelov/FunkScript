@@ -32,6 +32,7 @@ export function resolveImportedRecordFunctions(
   importedNullishSchemas?: Map<string, Map<string, TypeNode>>,
   importedTaggedUnionVariants?: Map<string, Set<string>>,
   importedSchemaFields?: Map<string, RecordFieldSchema[]>,
+  importedGenericContracts?: Set<string>,
 ): Map<string, ReadonlySet<number>> {
   const result = new Map<string, ReadonlySet<number>>();
   const programs = new Map<string, Program | undefined>();
@@ -1002,6 +1003,12 @@ export function resolveImportedRecordFunctions(
         spec.imported.name,
         new Set(),
       );
+      if (
+        recordSchema?.body.kind === "RecordSchema" &&
+        recordSchema.typeParams?.length &&
+        isRecordContract(recordSchema.body)
+      )
+        importedGenericContracts?.add(spec.local.name);
       if (
         recordSchema?.body.kind === "RecordSchema" &&
         !recordSchema.typeParams?.length
