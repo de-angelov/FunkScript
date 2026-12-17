@@ -12,6 +12,8 @@ This page is generated from [`docs/reference/language.md`](https://github.com/de
 
 This catalogue is the same metadata used by Language Server hover help. For runnable
 programs, use the [validated example inventory](/reference/examples/) and [behavior-tested language examples](/reference/tested-examples/).
+Where useful, entries also link related constructs in other languages. These are
+comparisons to help readers transfer familiar concepts, not claims of identical semantics.
 
 ## `???` (typed hole)
 
@@ -134,10 +136,11 @@ Extracts the success value from an Effect within an `effect` block, short-circui
 ### Syntax-checked example
 
 ```funkscript
-getName = effect {
-  user <- UserRepo.find(id)
-  => user.name
-}
+getName =
+  effect {
+    user <- UserRepo.find(id)
+    => user.name
+  }
 ```
 
 See also: `effect`, `Effect`.
@@ -232,7 +235,7 @@ Untrusted dictionaries and payloads can be safely decoded directly using `payloa
 formatted = (items: Array<Number>) =>
   items
   |> Array.filter((x) => x > 0)
-  |> Array.map((x) => x * 2)
+  |> map((x) => x * 2)
 
 transformed =
   Effect.succeed(1)
@@ -243,6 +246,24 @@ voted =
   rawPayload
   |> decode(VotePayload)
 ```
+
+### Similar constructs in other languages
+
+#### [F#](https://learn.microsoft.com/en-us/dotnet/fsharp/language-reference/functions/#pipelines)
+
+```fsharp
+value |> function1 |> function2
+```
+
+F# uses `|>` for left-to-right function application. FunkScript shares that data-flow reading and extends the right-hand stage with partial-argument and companion-operation resolution rules.
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map)
+
+```typescript
+value.map(...).filter(...)
+```
+
+Method chains commonly express sequential transformations in JavaScript and TypeScript. FunkScript's pipeline applies named functions from left to right and can chain Effect operations as well as pure functions.
 
 See also: `pipe`, `Effect.map`, `Effect.timeout`.
 
@@ -260,7 +281,9 @@ Wraps the expression and earlier pipeline stages in a zero-argument function. Us
 
 ```funkscript
 readConfig = (path: String) =>
-  readFile(path) |>> try |> orDie
+  readFile(path)
+  |>> try
+  |> orDie
 
 buildPage = () =>
   makePage() |>> sync
@@ -312,9 +335,7 @@ See also: `Chunk`, `Record`, `mut`.
 Declares an embedded WebAssembly kernel compiled with AssemblyScript.
 
 ```funkscript
-as {
-  export function name(args...): Type { ... }
-}
+as { export function name(args...): Type { ... } }
 ```
 
 Embeds high-performance numeric WebAssembly routines directly in FunkScript using AssemblyScript.
@@ -332,7 +353,7 @@ Features:
 
 ```funkscript
 as {
-  export function square(value: f64): f64 {
+export function square(value: f64): f64 {
     return value * value;
   }
 }
@@ -394,6 +415,7 @@ Attaches a nominal brand to a schema for type-safe distinct identifiers without 
 
 ```funkscript
 schema UserId = String |> Brand("UserId")
+
 schema PositiveInt = Int |> Brand("Positive")
 ```
 
@@ -420,6 +442,24 @@ recoverUser = (id: String) =>
     | NotFound(cause) => Effect.succeed(anonymous(cause.id))
     | Timeout(_) | Offline(_) => Effect.succeed(guest)
 ```
+
+### Similar constructs in other languages
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch)
+
+```typescript
+try { ... } catch (error) { ... }
+```
+
+JavaScript catch handles thrown values from a try block. FunkScript `catch` handles selected typed failures in an Effect's error channel; unmatched typed errors continue downstream, while defects and interruptions are not caught.
+
+#### [Rust](https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html)
+
+```rust
+match operation() { Ok(value) => ..., Err(error) => ... }
+```
+
+Rust represents recoverable failure with `Result` and handles it through matching or propagation. FunkScript likewise makes typed failures explicit, but recovery operates on Effect values and can preserve the remaining error and service channels.
 
 See also: `effect`, `error`, `match`.
 
@@ -472,10 +512,11 @@ Effect's modern date-time module replacing JavaScript's mutable `Date`.
 ### Syntax-checked example
 
 ```funkscript
-currentTime = effect {
-  now <- DateTime.now
-  => now
-}
+currentTime =
+  effect {
+    now <- DateTime.now
+    => now
+  }
 ```
 
 See also: `Duration`.
@@ -542,6 +583,24 @@ getUserProfile = (id: String) => effect {
 }
 ```
 
+### Similar constructs in other languages
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function)
+
+```typescript
+const user = await findUser(id);
+```
+
+`async`/`await` sequences Promise work. FunkScript's `effect` block sequences Effect values and preserves typed failure and service requirement channels; the block compiles to Effect generator syntax.
+
+#### [Rust](https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html)
+
+```rust
+let user = find_user(id)?;
+```
+
+Rust's `?` propagates a Result error from a function. It is a useful error-flow comparison, but does not itself provide Effect's runtime, concurrency, or service environment.
+
 See also: `Effect`, `service`, `fail`, `<-`.
 
 ## `Effect`
@@ -583,13 +642,14 @@ Gathers multiple effects into a single Effect that collects all success values i
 ### Syntax-checked example
 
 ```funkscript
-loadAll = effect {
-  combined <- Effect.all([
-    UserRepo.find("1"),
-    OrderRepo.find("100"),
-  ], { concurrency: "unbounded" })
-  => combined
-}
+loadAll =
+  effect {
+    combined <- Effect.all([
+      UserRepo.find("1"),
+      OrderRepo.find("100")
+    ], { concurrency: "unbounded" })
+    => combined
+  }
 ```
 
 See also: `Effect.forEach`.
@@ -609,7 +669,7 @@ Versatile combinator that chains an Effect or a pure function after another Effe
 ```funkscript
 action =
   Effect.succeed(10)
-  |> Effect.andThen((n) => n * 2)
+  |> andThen((n) => n * 2)
 ```
 
 See also: `Effect.map`, `Effect.flatMap`.
@@ -710,7 +770,7 @@ Replaces imperative loops for effectful iteration. Can run sequentially or concu
 ```funkscript
 loadUsers = (userIds: Array<String>) => effect {
   results <- Effect.forEach(userIds, (id) => UserRepo.find(id), {
-    concurrency: 5,
+    concurrency: 5
   })
   => results
 }
@@ -775,7 +835,7 @@ Applies the mapping function `f` to the successful result of `self` without alte
 ```funkscript
 lengthEffect =
   Effect.succeed("hello")
-  |> Effect.map((s) => s.length)
+  |> map((s) => s.length)
 ```
 
 See also: `Effect.flatMap`, `Effect.andThen`.
@@ -988,8 +1048,12 @@ Because errors are typed values rather than unchecked runtime exceptions, they a
 ### Syntax-checked example
 
 ```funkscript
-export error NotFound = { id: String }
-export error Unauthorized = { reason: String }
+export error NotFound = {
+  id: String
+}
+export error Unauthorized = {
+  reason: String
+}
 
 lookup = (id: String) =>
   Effect.fail(NotFound({ id }))
@@ -1015,8 +1079,15 @@ Exposes module members to other files. Supports both named exports (`export name
 
 ```funkscript
 export greet = (name: String) => "Hello, {name}!"
-export schema User = { id: String, name: String }
-export error ValidationError = { message: String }
+
+export schema User = {
+  id: String
+  name: String
+}
+
+export error ValidationError = {
+  message: String
+}
 export default greet
 ```
 
@@ -1317,7 +1388,7 @@ Supplies a pre-constructed service implementation directly without asynchronous 
 ```funkscript
 export GreeterLive =
   Layer.succeed(Greeter, {
-    greet: (name) => Effect.succeed("Hello " + name),
+    greet: (name) => Effect.succeed("Hello " + name)
   })
 ```
 
@@ -1398,6 +1469,32 @@ describe = (shape: Shape) =>
     | Rect(w, h) => "Rectangle of " + w + "x" + h
 ```
 
+### Similar constructs in other languages
+
+#### [Rust](https://doc.rust-lang.org/book/ch06-02-match.html)
+
+```rust
+match shape { Shape::Circle(r) => ..., Shape::Rect(w, h) => ... }
+```
+
+Both are value-producing pattern matches and can require exhaustive cases. FunkScript adds ts-pattern-based record and array patterns, `when` guards, and subjectless boolean branches.
+
+#### [Kotlin](https://kotlinlang.org/docs/control-flow.html)
+
+```kotlin
+when (shape) { is Circle -> ...; is Rect -> ... }
+```
+
+Kotlin `when` can be an expression and is exhaustive for suitable sealed or enum subjects. FunkScript uses one `match` form for value patterns and boolean conditions, with compiler diagnostics for non-exhaustive patterns.
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)
+
+```typescript
+switch (shape.kind) { case 'circle': ... }
+```
+
+A discriminated-union `switch` narrows TypeScript types. Exhaustiveness is commonly made explicit with a `never` check; FunkScript's `match` checks supported patterns as part of compilation.
+
 See also: `variant`, `when`, `schema`.
 
 ## `mut`
@@ -1422,9 +1519,28 @@ Rules:
 
 ```funkscript
 addItems = (list: Array<String>, item: String) =>
-  list |> mut (draft) =>
+  list
+  |> mut (draft) =>
     draft.push(item)
 ```
+
+### Similar constructs in other languages
+
+#### [Rust](https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html)
+
+```rust
+let mut draft = value; draft.field = next;
+```
+
+Rust `mut` permits mutation through a mutable binding under ownership and borrowing rules. FunkScript `mut` uses an isolated copy-on-write draft and produces the updated value rather than mutating shared input in place.
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax)
+
+```typescript
+const next = { ...value, field: nextField };
+```
+
+JavaScript object spread creates a shallow copy. FunkScript record updates support nested paths and lower deep updates to Mutative structural sharing.
 
 See also: `record`, `|>`.
 
@@ -1538,6 +1654,24 @@ findUser = (id: String): Option<User> =>
     | _ => Option.none()
 ```
 
+### Similar constructs in other languages
+
+#### [Rust](https://doc.rust-lang.org/std/option/enum.Option.html)
+
+```rust
+Option<User> = Some(user) | None
+```
+
+Rust's standard `Option<T>` has the same present-or-absent shape. FunkScript uses Effect `Option` values and provides explicit adapters for JavaScript nullish values at interop boundaries.
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html)
+
+```typescript
+User | undefined;
+```
+
+A TypeScript union can represent absence but does not provide the `Some`/`None` constructors or pattern-matching shape. FunkScript keeps domain absence distinct from raw `null` and `undefined` values.
+
 See also: `Some`, `None`, `Result`.
 
 ## `or`
@@ -1553,7 +1687,10 @@ Evaluates to `true` if either `Boolean` operand is `true`. Short-circuits if the
 ### Syntax-checked example
 
 ```funkscript
-schema User = { isAdmin: Boolean, isOwner: Boolean }
+schema User = {
+  isAdmin: Boolean
+  isOwner: Boolean
+}
 
 canProceed = (user: User) =>
   user.isAdmin or user.isOwner
@@ -1585,6 +1722,16 @@ export fetchBoth = (id: String) => par {
 }
 ```
 
+### Similar constructs in other languages
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all)
+
+```typescript
+const [user, orders] = await Promise.all([fetchUser(), fetchOrders()]);
+```
+
+`Promise.all` starts Promise work together and waits for all results. FunkScript `par` uses Effect structured concurrency, inherits the surrounding concurrency limit by default, and returns a typed Effect.
+
 See also: `effect`, `Effect.all`.
 
 ## `pipe`
@@ -1600,11 +1747,7 @@ Utility function for data-first function composition. In FunkScript, the `|>` pi
 ### Syntax-checked example
 
 ```funkscript
-res = pipe(
-  5,
-  (n) => n * 2,
-  (n) => n + 1
-)
+res = pipe(5, (n) => n * 2, (n) => n + 1)
 ```
 
 See also: `|>`.
@@ -1669,12 +1812,13 @@ Effect's primitive for shared, concurrent state across fibers. All read and writ
 ### Syntax-checked example
 
 ```funkscript
-incrementCounter = effect {
-  counterRef <- Ref.make(0)
-  _ <- Ref.update(counterRef, (n) => n + 1)
-  current <- Ref.get(counterRef)
-  => current
-}
+incrementCounter =
+  effect {
+    counterRef <- Ref.make(0)
+    _ <- Ref.update(counterRef, (n) => n + 1)
+    current <- Ref.get(counterRef)
+    => current
+  }
 ```
 
 See also: `effect`, `Effect`.
@@ -1713,7 +1857,7 @@ Configures delays, intervals, exponential backoffs, and iteration bounds for `re
 ### Syntax-checked example
 
 ```funkscript
-policy = Schedule.exponential(Duration.millis(100)) |> Schedule.upTo({ times: 5 })
+policy = Schedule.exponential(Duration.millis(100)) |> upTo({ times: 5 })
 ```
 
 See also: `Effect.retry`, `Effect.repeat`, `Duration`.
@@ -1744,6 +1888,24 @@ parseOrder = (raw: Unknown) =>
   raw |> decode(Order)
 ```
 
+### Similar constructs in other languages
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html)
+
+```typescript
+type User = { id: string; name: string };
+```
+
+A TypeScript type or interface describes values to the compiler but does not validate untrusted data at runtime. FunkScript data schemas also produce Effect Schema decoders for explicit runtime validation, subject to the documented partial-feature limits.
+
+#### [Rust](https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html)
+
+```rust
+enum Shape { Circle(f64), Rect { width: f64, height: f64 } }
+```
+
+Rust enums and structs define algebraic data shapes at compile time. FunkScript tagged variants provide a similar modeling shape and can additionally emit runtime Effect Schema support for supported declarations.
+
 See also: `record`, `variant`, `error`, `SchemaInput`.
 
 ## `SchemaInput`
@@ -1759,7 +1921,10 @@ Describes values before schema decoding. Defaulted schema fields can be omitted 
 ### Syntax-checked example
 
 ```funkscript
-schema Props = { name: String = "guest" }
+schema Props = {
+  name: String = "guest"
+}
+
 export show = (props: SchemaInput<Props>) => props
 ```
 
@@ -1770,7 +1935,9 @@ See also: `schema`, `Option`.
 Declares a dependency-injected service interface.
 
 ```funkscript
-service ServiceName = { methodName: (param: Type) => Effect<Success, Error> }
+service ServiceName = {
+  methodName: (param: Type) => Effect<Success, Error>
+}
 ```
 
 Defines a service contract that compiles to an Effect `Context.Service` tag. Generic services (`service Repo<T> = { ... }`) also emit a `Repo<T>` shape type for typed parameters and `Repo.Service` for the untyped shape. Direct calls such as `Repo.find(...)` are rejected: bind the service and pass it to a typed helper.
@@ -1790,6 +1957,26 @@ export UserRepoLive = UserRepo {
   save: (user) => Effect.void
 }
 ```
+
+### Similar constructs in other languages
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/objects.html)
+
+```typescript
+interface UserRepo {
+  find(id: string): Promise<User>;
+}
+```
+
+An interface describes the service shape. FunkScript's `service` also creates an Effect Context tag, and implementations are assembled with Layers so requirements are tracked in the Effect environment.
+
+#### [Rust](https://doc.rust-lang.org/book/ch10-02-traits.html)
+
+```rust
+trait UserRepo { fn find(&self, id: Id) -> Result<User, Error>; }
+```
+
+A Rust trait is a useful shape-level comparison. FunkScript services are runtime Effect dependencies, provided through Context and Layer rather than Rust trait dispatch or ownership.
 
 See also: `Layer`, `Context`, `effect`, `Effect`, `js`.
 
@@ -1881,7 +2068,10 @@ Top type representing values whose type is not statically known (e.g. from exter
 ### Syntax-checked example
 
 ```funkscript
-export schema User = { id: String, name: String }
+export schema User = {
+  id: String
+  name: String
+}
 
 parsePayload = (raw: Unknown) =>
   raw |> decode(User)

@@ -3,7 +3,11 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeGeneratedOutputs } from "./generated-outputs.mjs";
 import { renderCliReference } from "../dist/cli/commands.js";
-import { DOC_CATALOG, PARSED_DOC_EXAMPLES } from "../dist/lsp/docs.js";
+import {
+  DOC_CATALOG,
+  PARSED_DOC_EXAMPLES,
+  formatLanguageComparisonsMarkdown,
+} from "../dist/lsp/docs.js";
 import { DIAGNOSTIC_CATALOG } from "../dist/compiler/diagnostic-catalog.js";
 import { KEYWORDS } from "../dist/lexer/tokens.js";
 import {
@@ -41,6 +45,8 @@ export const renderLanguageReference = () => {
 
 This catalogue is the same metadata used by Language Server hover help. For runnable
 programs, use the [validated example inventory](examples.md) and [behavior-tested language examples](tested-examples.md).
+Where useful, entries also link related constructs in other languages. These are
+comparisons to help readers transfer familiar concepts, not claims of identical semantics.
 
 ${entries
   .map(
@@ -55,6 +61,7 @@ ${item.signature}
 ${item.description}
 
 ${PARSED_DOC_EXAMPLES.includes(item.name) ? `### Syntax-checked example\n\n\`\`\`funkscript\n${item.snippet}\n\`\`\`\n` : ""}
+${formatLanguageComparisonsMarkdown(item.comparisons)}
 ${item.seeAlso?.length ? `\nSee also: ${item.seeAlso.map((name) => `\`${name}\``).join(", ")}.` : ""}`,
   )
   .join("\n\n")}

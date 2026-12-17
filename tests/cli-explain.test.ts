@@ -45,6 +45,32 @@ describe("funkscript explain CLI", () => {
     expect(stdout).toContain("See also:");
   });
 
+  it("includes linked language comparisons in human-readable and JSON output", async () => {
+    const { stdout } = await execFileAsync("node", [
+      binPath,
+      "explain",
+      "match",
+    ]);
+    expect(stdout).toContain("Similar constructs in other languages:");
+    expect(stdout).toContain("Rust: match shape");
+    expect(stdout).toContain(
+      "https://doc.rust-lang.org/book/ch06-02-match.html",
+    );
+
+    const { stdout: json } = await execFileAsync("node", [
+      binPath,
+      "explain",
+      "match",
+      "--json",
+    ]);
+    expect(JSON.parse(json).comparisons).toContainEqual(
+      expect.objectContaining({
+        language: "Rust",
+        url: expect.stringContaining("rust-lang.org"),
+      }),
+    );
+  });
+
   it("explains schema variant constructor", async () => {
     const { stdout } = await execFileAsync("node", [
       binPath,

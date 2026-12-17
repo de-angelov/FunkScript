@@ -156,6 +156,15 @@ export const explainCommand = (args: string[]) =>
     if (item.snippet) {
       lines.push(`Example:\n  ${item.snippet.split("\n").join("\n  ")}\n`);
     }
+    if (item.comparisons?.length) {
+      lines.push("Similar constructs in other languages:");
+      for (const comparison of item.comparisons) {
+        lines.push(
+          `  ${comparison.language}: ${comparison.syntax}\n    ${comparison.explanation}\n    Reference: ${comparison.url}`,
+        );
+      }
+      lines.push("");
+    }
     if (item.seeAlso && item.seeAlso.length > 0) {
       lines.push(`See also: ${item.seeAlso.join(", ")}\n`);
     }

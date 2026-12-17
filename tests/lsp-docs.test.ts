@@ -324,6 +324,15 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
           "### Example\n```funkscript\n" + item.snippet + "\n```",
         );
 
+        if (item.comparisons?.length) {
+          expect(md).toContain("### Similar constructs in other languages");
+          for (const comparison of item.comparisons) {
+            expect(md).toContain(`[${comparison.language}](${comparison.url})`);
+            expect(md).toContain(comparison.syntax);
+            expect(md).toContain(comparison.explanation);
+          }
+        }
+
         for (const ref of item.seeAlso ?? []) {
           expect(
             ["number", "string", "boolean", "never"].includes(ref),

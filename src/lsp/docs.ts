@@ -14,6 +14,14 @@ export interface DocItem {
   snippet: string;
   seeAlso?: string[];
   aliases?: string[];
+  comparisons?: LanguageComparison[];
+}
+
+export interface LanguageComparison {
+  language: string;
+  syntax: string;
+  explanation: string;
+  url: string;
 }
 
 type DocDef = [
@@ -24,6 +32,7 @@ type DocDef = [
   snippet: string,
   seeAlso?: string[],
   aliases?: string[],
+  comparisons?: LanguageComparison[],
 ];
 
 /** Shared language catalogue used by LSP hover and generated reference docs. */
@@ -35,6 +44,24 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Defines a service contract that compiles to an Effect `Context.Service` tag. Generic services (`service Repo<T> = { ... }`) also emit a `Repo<T>` shape type for typed parameters and `Repo.Service` for the untyped shape. Direct calls such as `Repo.find(...)` are rejected: bind the service and pass it to a typed helper.\n\nCalls to service methods (such as `UserRepo.find(id)`) inside `effect` blocks automatically resolve the service from Context and track its dependency in the Effect `R` channel. Use `Service { ... }` for a ready implementation or `Service { effect { ... } }` for construction that needs to run an Effect in the layer's scope.",
     'export service UserRepo = {\n  find: (id: String) => Effect<User, NotFound>\n  save: (user: User) => Effect<Void>\n}\n\nexport UserRepoLive = UserRepo {\n  find: (id) => Effect.succeed({ id, name: "Ada" })\n  save: (user) => Effect.void\n}',
     ["Layer", "Context", "effect", "Effect", "js"],
+    undefined,
+    [
+      {
+        language: "TypeScript",
+        syntax: "interface UserRepo { find(id: string): Promise<User> }",
+        explanation:
+          "An interface describes the service shape. FunkScript's `service` also creates an Effect Context tag, and implementations are assembled with Layers so requirements are tracked in the Effect environment.",
+        url: "https://www.typescriptlang.org/docs/handbook/2/objects.html",
+      },
+      {
+        language: "Rust",
+        syntax:
+          "trait UserRepo { fn find(&self, id: Id) -> Result<User, Error>; }",
+        explanation:
+          "A Rust trait is a useful shape-level comparison. FunkScript services are runtime Effect dependencies, provided through Context and Layer rather than Rust trait dispatch or ownership.",
+        url: "https://doc.rust-lang.org/book/ch10-02-traits.html",
+      },
+    ],
   ],
   record: [
     "keyword",
@@ -59,6 +86,23 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Delimits an Effect workflow that compiles to `Effect.gen(function* () { ... })`. Named effect bindings are automatically wrapped in `Effect.fn(name)` for tracing. Bind effects with `<-`, discard results with `_ <-`, and finish with `=> value`. Early exits and errors use typed Effect operations; unhandled error-channel mismatches are reported as FS_UNHANDLED_ERROR.",
     'getUserProfile = (id: String) => effect {\n  user <- UserRepo.find(id)\n  _ <- Console.log("Found: " + user.name)\n  => user.name\n}',
     ["Effect", "service", "fail", "<-"],
+    undefined,
+    [
+      {
+        language: "JavaScript / TypeScript",
+        syntax: "const user = await findUser(id)",
+        explanation:
+          "`async`/`await` sequences Promise work. FunkScript's `effect` block sequences Effect values and preserves typed failure and service requirement channels; the block compiles to Effect generator syntax.",
+        url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function",
+      },
+      {
+        language: "Rust",
+        syntax: "let user = find_user(id)?;",
+        explanation:
+          "Rust's `?` propagates a Result error from a function. It is a useful error-flow comparison, but does not itself provide Effect's runtime, concurrency, or service environment.",
+        url: "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html",
+      },
+    ],
   ],
   match: [
     "keyword",
@@ -67,6 +111,31 @@ export const DOC_MAP: Record<string, DocDef> = {
     "`match` is the sole branching construct in FunkScript, replacing `if`, `else`, and `switch`.\n\nFeatures:\n- Exhaustive structural pattern matching on tagged variants, literals, records, and arrays (via `ts-pattern`).\n- Compile-time exhaustiveness checking when the wildcard `_` arm is omitted.\n- Subjectless boolean branching (`match | condition => expr | _ => default`).\n- Pattern guards via `when` and or-patterns via `| A | B =>`.",
     'schema Shape =\n  | Circle(radius: Number)\n  | Rect(width: Number, height: Number)\n\ndescribe = (shape: Shape) =>\n  match shape\n    | Circle(r) when r <= 0 => "Degenerate circle"\n    | Circle(r) => "Circle with radius " + r\n    | Rect(w, h) => "Rectangle of " + w + "x" + h',
     ["variant", "when", "schema"],
+    undefined,
+    [
+      {
+        language: "Rust",
+        syntax:
+          "match shape { Shape::Circle(r) => ..., Shape::Rect(w, h) => ... }",
+        explanation:
+          "Both are value-producing pattern matches and can require exhaustive cases. FunkScript adds ts-pattern-based record and array patterns, `when` guards, and subjectless boolean branches.",
+        url: "https://doc.rust-lang.org/book/ch06-02-match.html",
+      },
+      {
+        language: "Kotlin",
+        syntax: "when (shape) { is Circle -> ...; is Rect -> ... }",
+        explanation:
+          "Kotlin `when` can be an expression and is exhaustive for suitable sealed or enum subjects. FunkScript uses one `match` form for value patterns and boolean conditions, with compiler diagnostics for non-exhaustive patterns.",
+        url: "https://kotlinlang.org/docs/control-flow.html",
+      },
+      {
+        language: "TypeScript",
+        syntax: "switch (shape.kind) { case 'circle': ... }",
+        explanation:
+          "A discriminated-union `switch` narrows TypeScript types. Exhaustiveness is commonly made explicit with a `never` check; FunkScript's `match` checks supported patterns as part of compilation.",
+        url: "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      },
+    ],
   ],
   catch: [
     "keyword",
@@ -75,6 +144,23 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Handles typed failures by tag (including `|` or-patterns of tags). The optional binding (or `_`) is the whole error; unmatched failures propagate. Each arm returns an Effect. Defects and interruptions are not caught.",
     "recoverUser = (id: String) =>\n  loadUser(id)\n  |> catch\n    | NotFound(cause) => Effect.succeed(anonymous(cause.id))\n    | Timeout(_) | Offline(_) => Effect.succeed(guest)",
     ["effect", "error", "match"],
+    undefined,
+    [
+      {
+        language: "JavaScript / TypeScript",
+        syntax: "try { ... } catch (error) { ... }",
+        explanation:
+          "JavaScript catch handles thrown values from a try block. FunkScript `catch` handles selected typed failures in an Effect's error channel; unmatched typed errors continue downstream, while defects and interruptions are not caught.",
+        url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch",
+      },
+      {
+        language: "Rust",
+        syntax: "match operation() { Ok(value) => ..., Err(error) => ... }",
+        explanation:
+          "Rust represents recoverable failure with `Result` and handles it through matching or propagation. FunkScript likewise makes typed failures explicit, but recovery operates on Effect values and can preserve the remaining error and service channels.",
+        url: "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html",
+      },
+    ],
   ],
   mut: [
     "keyword",
@@ -83,6 +169,23 @@ export const DOC_MAP: Record<string, DocDef> = {
     "FunkScript bindings and data structures are immutable by default. The `mut` keyword enables explicit, controlled copy-on-write mutation backed by Mutative's `create(...)`.\n\nRules:\n- Local reassignments are only permitted on `mut` bindings.\n- Pipeline drafts (`|> mut (draft) => ...`) create isolated draft scopes.\n- Top-level `mut` and closure-captured mutable mutation across fibers are prohibited.",
     "addItems = (list: Array<String>, item: String) =>\n  list |> mut (draft) =>\n    draft.push(item)",
     ["record", "|>"],
+    undefined,
+    [
+      {
+        language: "Rust",
+        syntax: "let mut draft = value; draft.field = next;",
+        explanation:
+          "Rust `mut` permits mutation through a mutable binding under ownership and borrowing rules. FunkScript `mut` uses an isolated copy-on-write draft and produces the updated value rather than mutating shared input in place.",
+        url: "https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html",
+      },
+      {
+        language: "JavaScript / TypeScript",
+        syntax: "const next = { ...value, field: nextField }",
+        explanation:
+          "JavaScript object spread creates a shallow copy. FunkScript record updates support nested paths and lower deep updates to Mutative structural sharing.",
+        url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax",
+      },
+    ],
   ],
   fail: [
     "keyword",
@@ -100,6 +203,23 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Declares data models backed by Effect Schema and `Data.TaggedEnum`.\n\nData schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter; field defaults are applied during decoding. A monomorphic tagged union produces a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; a non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter. Recursive and constrained tagged unions are type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.",
     "export schema Order = {\n  id: String\n  note: Option<String>\n}\n\nparseOrder = (raw: Unknown) =>\n  raw |> decode(Order)",
     ["record", "variant", "error", "SchemaInput"],
+    undefined,
+    [
+      {
+        language: "TypeScript",
+        syntax: "type User = { id: string; name: string }",
+        explanation:
+          "A TypeScript type or interface describes values to the compiler but does not validate untrusted data at runtime. FunkScript data schemas also produce Effect Schema decoders for explicit runtime validation, subject to the documented partial-feature limits.",
+        url: "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+      },
+      {
+        language: "Rust",
+        syntax: "enum Shape { Circle(f64), Rect { width: f64, height: f64 } }",
+        explanation:
+          "Rust enums and structs define algebraic data shapes at compile time. FunkScript tagged variants provide a similar modeling shape and can additionally emit runtime Effect Schema support for supported declarations.",
+        url: "https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html",
+      },
+    ],
   ],
   error: [
     "keyword",
@@ -172,6 +292,17 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Delimits a structured concurrency block that runs all bound tasks in parallel. Defaults to `concurrency: 'inherit'`, allowing it to automatically participate in outer concurrency pools. Compiles to `Effect.all(..., { concurrency })`.",
     "export fetchBoth = (id: String) => par {\n  user <- fetchUser(id)\n  orders <- fetchOrders(id)\n  => { user, orders }\n}",
     ["effect", "Effect.all"],
+    undefined,
+    [
+      {
+        language: "JavaScript / TypeScript",
+        syntax:
+          "const [user, orders] = await Promise.all([fetchUser(), fetchOrders()])",
+        explanation:
+          "`Promise.all` starts Promise work together and waits for all results. FunkScript `par` uses Effect structured concurrency, inherits the surrounding concurrency limit by default, and returns a typed Effect.",
+        url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all",
+      },
+    ],
   ],
   "#=": [
     "operator",
@@ -412,6 +543,23 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Domain absence can be represented with Effect `Option<A>`, containing `Some(value)` or `None`. At JavaScript boundaries, `JSOptional<A>` and `JSNullish<A>` represent raw nullish values; convert explicitly when an Option is needed.",
     'findUser = (id: String): Option<User> =>\n  match id\n    | "1" => Option.some({ id: "1", name: "Ada" })\n    | _ => Option.none()',
     ["Some", "None", "Result"],
+    undefined,
+    [
+      {
+        language: "Rust",
+        syntax: "Option<User> = Some(user) | None",
+        explanation:
+          "Rust's standard `Option<T>` has the same present-or-absent shape. FunkScript uses Effect `Option` values and provides explicit adapters for JavaScript nullish values at interop boundaries.",
+        url: "https://doc.rust-lang.org/std/option/enum.Option.html",
+      },
+      {
+        language: "TypeScript",
+        syntax: "User | undefined",
+        explanation:
+          "A TypeScript union can represent absence but does not provide the `Some`/`None` constructors or pattern-matching shape. FunkScript keeps domain absence distinct from raw `null` and `undefined` values.",
+        url: "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+      },
+    ],
   ],
   Some: [
     "primitive",
@@ -767,6 +915,23 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Passes the value of the left expression into the right expression: `value |> f` means `f(value)`, `value |> f(a)` means `f(a)(value)`, and `_` selects an explicit argument slot (`value |> f(_, b)` means `f(value, b)`). Compiles to `pipe(...)` or direct function invocation. Bare companion operations resolve only when the source proves a companion module. If multiple companions expose the name and the source is unproven, compilation reports the explicit namespaces to choose from.\n\nUntrusted dictionaries and payloads can be safely decoded directly using `payload |> decode(TargetSchema)`.",
     'formatted = (items: Array<Number>) =>\n  items\n  |> Array.filter((x) => x > 0)\n  |> Array.map((x) => x * 2)\n\ntransformed =\n  Effect.succeed(1)\n  |> map((value) => value + 1)\n  |> timeout("1 second")\n\nvoted =\n  rawPayload\n  |> decode(VotePayload)',
     ["pipe", "Effect.map", "Effect.timeout"],
+    undefined,
+    [
+      {
+        language: "F#",
+        syntax: "value |> function1 |> function2",
+        explanation:
+          "F# uses `|>` for left-to-right function application. FunkScript shares that data-flow reading and extends the right-hand stage with partial-argument and companion-operation resolution rules.",
+        url: "https://learn.microsoft.com/en-us/dotnet/fsharp/language-reference/functions/#pipelines",
+      },
+      {
+        language: "JavaScript / TypeScript",
+        syntax: "value.map(...).filter(...)",
+        explanation:
+          "Method chains commonly express sequential transformations in JavaScript and TypeScript. FunkScript's pipeline applies named functions from left to right and can chain Effect operations as well as pure functions.",
+        url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+      },
+    ],
   ],
   "|>>": [
     "operator",
@@ -810,7 +975,16 @@ export const DOC_CATALOG: Record<string, DocItem> = {};
 
 for (const [
   name,
-  [category, signature, summary, description, snippet, seeAlso, aliases],
+  [
+    category,
+    signature,
+    summary,
+    description,
+    snippet,
+    seeAlso,
+    aliases,
+    comparisons,
+  ],
 ] of Object.entries(DOC_MAP)) {
   DOC_CATALOG[name] = {
     name,
@@ -821,7 +995,28 @@ for (const [
     snippet,
     ...(seeAlso ? { seeAlso } : {}),
     ...(aliases ? { aliases } : {}),
+    ...(comparisons ? { comparisons } : {}),
   };
+}
+
+const comparisonLanguageIds: Record<string, string> = {
+  "JavaScript / TypeScript": "typescript",
+  TypeScript: "typescript",
+  Rust: "rust",
+  Kotlin: "kotlin",
+  "F#": "fsharp",
+};
+
+export function formatLanguageComparisonsMarkdown(
+  comparisons: LanguageComparison[] | undefined,
+): string {
+  if (!comparisons?.length) return "";
+  return `### Similar constructs in other languages\n\n${comparisons
+    .map(
+      (item) =>
+        `#### [${item.language}](${item.url})\n\n\`\`\`${comparisonLanguageIds[item.language] ?? "text"}\n${item.syntax}\n\`\`\`\n\n${item.explanation}`,
+    )
+    .join("\n\n")}`;
 }
 
 /**
@@ -835,6 +1030,8 @@ export function formatDocToMarkdown(item: DocItem): string {
   if (item.description) parts.push(item.description);
   if (item.snippet)
     parts.push("### Example\n```funkscript\n" + item.snippet + "\n```");
+  const comparisons = formatLanguageComparisonsMarkdown(item.comparisons);
+  if (comparisons) parts.push(comparisons);
   if (item.seeAlso && item.seeAlso.length > 0) {
     parts.push(
       `**See also:** ${item.seeAlso.map((s) => "`" + s + "`").join(", ")}`,

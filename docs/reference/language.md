@@ -4,6 +4,8 @@
 
 This catalogue is the same metadata used by Language Server hover help. For runnable
 programs, use the [validated example inventory](examples.md) and [behavior-tested language examples](tested-examples.md).
+Where useful, entries also link related constructs in other languages. These are
+comparisons to help readers transfer familiar concepts, not claims of identical semantics.
 
 ## `???`
 
@@ -20,6 +22,7 @@ A hole placeholder that satisfies any type at compile time but raises a diagnost
 ```funkscript
 todoImplementation = (input: String): Result<String, String> => ??? "implement parser"
 ```
+
 
 
 See also: `Never`.
@@ -41,6 +44,7 @@ differentInstances = first @! second
 ```
 
 
+
 See also: `@=`, `#=`, `#!`.
 
 ## `@=`
@@ -58,6 +62,7 @@ Checks whether two reference-like values are the same reference. Use `#=` to com
 ```funkscript
 sameInstance = first @= second
 ```
+
 
 
 See also: `@!`, `#=`, `#!`.
@@ -79,6 +84,7 @@ differentName = user.name #! expectedName
 ```
 
 
+
 See also: `#=`, `@=`, `@!`.
 
 ## `#=`
@@ -98,6 +104,7 @@ sameName = user.name #= expectedName
 ```
 
 
+
 See also: `#!`, `@=`, `@!`.
 
 ## `<`
@@ -115,6 +122,7 @@ Native ordering operators are available only when both operands are proven numbe
 ```funkscript
 isBefore = (start: Number, end: Number) => start < end
 ```
+
 
 
 See also: `Order.isLessThan`, `String.Order`.
@@ -139,6 +147,7 @@ getName = effect {
 ```
 
 
+
 See also: `effect`, `Effect`.
 
 ## `<=`
@@ -156,6 +165,7 @@ Native ordering operators are available only when both operands are proven numbe
 ```funkscript
 isWithinLimit = (count: Number, limit: Number) => count <= limit
 ```
+
 
 
 See also: `Order.isLessThanOrEqualTo`, `String.Order`.
@@ -177,6 +187,7 @@ add = (a: Number, b: Number): Number => a + b
 ```
 
 
+
 See also: `effect`.
 
 ## `>`
@@ -196,6 +207,7 @@ isPositive = (balance: Number) => balance > 0
 ```
 
 
+
 See also: `Order.isGreaterThan`, `String.Order`.
 
 ## `>=`
@@ -213,6 +225,7 @@ Native ordering operators are available only when both operands are proven numbe
 ```funkscript
 isEligible = (age: Number) => age >= 18
 ```
+
 
 
 See also: `Order.isGreaterThanOrEqualTo`, `String.Order`.
@@ -247,6 +260,23 @@ voted =
   |> decode(VotePayload)
 ```
 
+### Similar constructs in other languages
+
+#### [F#](https://learn.microsoft.com/en-us/dotnet/fsharp/language-reference/functions/#pipelines)
+
+```fsharp
+value |> function1 |> function2
+```
+
+F# uses `|>` for left-to-right function application. FunkScript shares that data-flow reading and extends the right-hand stage with partial-argument and companion-operation resolution rules.
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map)
+
+```typescript
+value.map(...).filter(...)
+```
+
+Method chains commonly express sequential transformations in JavaScript and TypeScript. FunkScript's pipeline applies named functions from left to right and can chain Effect operations as well as pure functions.
 
 See also: `pipe`, `Effect.map`, `Effect.timeout`.
 
@@ -274,6 +304,7 @@ choose = (primary: Option<Number>, findBackup: () => Option<Number>) =>
 ```
 
 
+
 See also: `|>`, `Effect.sync`, `Option.orElse`.
 
 ## `and`
@@ -293,6 +324,7 @@ isValid = (n: Number) => n >= 0 and n <= 100
 ```
 
 
+
 See also: `or`, `not`.
 
 ## `Array`
@@ -310,6 +342,7 @@ Standard sequence collection. In FunkScript, Arrays are deeply immutable unless 
 ```funkscript
 numbers: Array<Number> = [1, 2, 3, 4, 5]
 ```
+
 
 
 See also: `Chunk`, `Record`, `mut`.
@@ -347,6 +380,7 @@ export squareNumber = (value: Number) => square(value)
 ```
 
 
+
 See also: `effect`, `js`, `ts`.
 
 ## `between`
@@ -368,6 +402,7 @@ inRange = (score: Number) => score |> between(1, 100)
 ```
 
 
+
 See also: `lessThan`, `greaterThan`.
 
 ## `Boolean`
@@ -385,6 +420,7 @@ Represents logical truth values (`true` or `false`).
 ```funkscript
 ready: Boolean = true
 ```
+
 
 
 See also: `true`, `false`, `and`, `or`, `not`.
@@ -405,6 +441,7 @@ Attaches a nominal brand to a schema for type-safe distinct identifiers without 
 schema UserId = String |> Brand("UserId")
 schema PositiveInt = Int |> Brand("Positive")
 ```
+
 
 
 See also: `schema`, `Int`, `String`.
@@ -431,6 +468,23 @@ recoverUser = (id: String) =>
     | Timeout(_) | Offline(_) => Effect.succeed(guest)
 ```
 
+### Similar constructs in other languages
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch)
+
+```typescript
+try { ... } catch (error) { ... }
+```
+
+JavaScript catch handles thrown values from a try block. FunkScript `catch` handles selected typed failures in an Effect's error channel; unmatched typed errors continue downstream, while defects and interruptions are not caught.
+
+#### [Rust](https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html)
+
+```rust
+match operation() { Ok(value) => ..., Err(error) => ... }
+```
+
+Rust represents recoverable failure with `Result` and handles it through matching or propagation. FunkScript likewise makes typed failures explicit, but recovery operates on Effect values and can preserve the remaining error and service channels.
 
 See also: `effect`, `error`, `match`.
 
@@ -451,6 +505,7 @@ items = Chunk.make(1, 2, 3)
 ```
 
 
+
 See also: `Array`.
 
 ## `Context`
@@ -468,6 +523,7 @@ Represents the dependency environment `R` in `Effect<A, E, R>`, populated with `
 ```funkscript
 context = Context.empty()
 ```
+
 
 
 See also: `service`, `Layer`.
@@ -492,6 +548,7 @@ currentTime = effect {
 ```
 
 
+
 See also: `Duration`.
 
 ## `default`
@@ -513,6 +570,7 @@ export default () => <div />
 ```
 
 
+
 See also: `export`, `import`.
 
 ## `Duration`
@@ -530,6 +588,7 @@ Effect's type representing a time duration, constructed with `Duration.millis`, 
 ```funkscript
 waitFiveSec = Effect.sleep(Duration.seconds(5))
 ```
+
 
 
 See also: `Schedule`, `DateTime`.
@@ -558,6 +617,23 @@ getUserProfile = (id: String) => effect {
 }
 ```
 
+### Similar constructs in other languages
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function)
+
+```typescript
+const user = await findUser(id)
+```
+
+`async`/`await` sequences Promise work. FunkScript's `effect` block sequences Effect values and preserves typed failure and service requirement channels; the block compiles to Effect generator syntax.
+
+#### [Rust](https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html)
+
+```rust
+let user = find_user(id)?;
+```
+
+Rust's `?` propagates a Result error from a function. It is a useful error-flow comparison, but does not itself provide Effect's runtime, concurrency, or service environment.
 
 See also: `Effect`, `service`, `fail`, `<-`.
 
@@ -585,6 +661,7 @@ export schema UserFlow = Effect<User, NotFound, UserRepo>
 ```
 
 
+
 See also: `service`, `effect`, `Layer`, `Context`.
 
 ## `Effect.all`
@@ -610,6 +687,7 @@ loadAll = effect {
 ```
 
 
+
 See also: `Effect.forEach`.
 
 ## `Effect.andThen`
@@ -631,6 +709,7 @@ action =
 ```
 
 
+
 See also: `Effect.map`, `Effect.flatMap`.
 
 ## `Effect.catch`
@@ -650,6 +729,7 @@ safeQuery =
   riskyQuery
   |> Effect.catch((err) => Effect.succeed(defaultFallback))
 ```
+
 
 
 See also: `Effect.catchTag`, `fail`.
@@ -675,6 +755,7 @@ workflow = (id: String) =>
 ```
 
 
+
 See also: `error`, `Effect.catch`.
 
 ## `Effect.die`
@@ -693,6 +774,7 @@ Terminates the current fiber with an uncatchable defect (system bug or assertion
 fatalDefect = (reason: String) =>
   Effect.die(reason)
 ```
+
 
 
 See also: `Effect.orDie`, `fail`.
@@ -714,6 +796,7 @@ step =
   UserRepo.find(id)
   |> Effect.flatMap((user) => EmailService.sendWelcome(user))
 ```
+
 
 
 See also: `Effect.map`, `Effect.andThen`.
@@ -740,6 +823,7 @@ loadUsers = (userIds: Array<String>) => effect {
 ```
 
 
+
 See also: `Effect.all`.
 
 ## `Effect.forkChild`
@@ -760,6 +844,7 @@ startBackground = (backgroundTask: Effect<Void>) => effect {
   => fiber
 }
 ```
+
 
 
 See also: `Effect.forkScoped`.
@@ -784,6 +869,7 @@ startScoped = (longLivedService: Effect<Void>) => effect {
 ```
 
 
+
 See also: `Effect.forkChild`, `Effect.scoped`.
 
 ## `Effect.map`
@@ -805,6 +891,7 @@ lengthEffect =
 ```
 
 
+
 See also: `Effect.flatMap`, `Effect.andThen`.
 
 ## `Effect.orDie`
@@ -822,6 +909,7 @@ Converts recoverable errors in the `E` channel into defects, asserting that the 
 ```funkscript
 safeVal = riskyOp |> Effect.orDie
 ```
+
 
 
 See also: `Effect.die`.
@@ -843,6 +931,7 @@ Repeatedly executes an Effect as long as the Schedule allows. Can be called dire
 ```funkscript
 pollStatus = checkHealth |> Effect.repeat(Schedule.spaced(Duration.seconds(10)))
 ```
+
 
 
 See also: `Schedule`, `Effect.retry`.
@@ -868,6 +957,7 @@ fetchWithRetry =
 ```
 
 
+
 See also: `Schedule`, `Effect.repeat`.
 
 ## `Effect.runPromise`
@@ -888,6 +978,7 @@ runMain = (mainProgram: Effect<Void>) =>
 ```
 
 
+
 See also: `Effect.runSync`.
 
 ## `Effect.runSync`
@@ -905,6 +996,7 @@ Executes an Effect synchronously. Throws if the Effect contains asynchronous fib
 ```funkscript
 result = Effect.runSync(pureCalculation)
 ```
+
 
 
 See also: `Effect.runPromise`.
@@ -927,6 +1019,7 @@ runScoped = (useTemporaryResource: Effect<Void, Never, Scope>) =>
 ```
 
 
+
 See also: `Effect.forkScoped`, `Layer.scoped`.
 
 ## `Effect.succeed`
@@ -946,6 +1039,7 @@ pureValue = Effect.succeed(42)
 ```
 
 
+
 See also: `Effect.fail`, `Effect.sync`.
 
 ## `Effect.sync`
@@ -963,6 +1057,7 @@ Defers execution of a synchronous function until the Effect is run, capturing an
 ```funkscript
 computeValue = Effect.sync(() => 42)
 ```
+
 
 
 See also: `Effect.succeed`, `Effect.tryPromise`.
@@ -986,6 +1081,7 @@ safeFetch = slowRequest |> Effect.timeout(Duration.seconds(3))
 ```
 
 
+
 See also: `Duration`.
 
 ## `Effect.tryPromise`
@@ -1006,6 +1102,7 @@ Safely converts external Promise calls into FunkScript Effects. Single-thunk cal
 fetchData = (url: String) =>
   Effect.tryPromise(() => loadRemote(url))
 ```
+
 
 
 See also: `Effect`, `effect`.
@@ -1031,6 +1128,7 @@ export error Unauthorized = { reason: String }
 lookup = (id: String) =>
   Effect.fail(NotFound({ id }))
 ```
+
 
 
 See also: `fail`, `schema`, `Effect.catchTag`.
@@ -1059,6 +1157,7 @@ export default greet
 ```
 
 
+
 See also: `import`, `default`, `error`.
 
 ## `fail`
@@ -1085,6 +1184,7 @@ findAccount = (id: String) =>
 ```
 
 
+
 See also: `effect`, `error`, `Effect.succeed`, `Effect.catchTag`.
 
 ## `false`
@@ -1104,6 +1204,7 @@ isDone: Boolean = false
 ```
 
 
+
 See also: `true`, `Boolean`.
 
 ## `from`
@@ -1121,6 +1222,7 @@ Specifies the source file path or npm package name for `import` and `export { ..
 ```funkscript
 import { Effect } from "effect"
 ```
+
 
 
 See also: `import`, `export`.
@@ -1144,6 +1246,7 @@ isAbove = (score: Number, minScore: Number) => score |> greaterThan(minScore)
 ```
 
 
+
 See also: `lessThan`, `lessThanOrEqualTo`, `greaterThanOrEqualTo`, `between`.
 
 ## `greaterThanOrEqualTo`
@@ -1165,6 +1268,7 @@ isPassed = (score: Number, passingScore: Number) => score |> greaterThanOrEqualT
 ```
 
 
+
 See also: `lessThan`, `lessThanOrEqualTo`, `greaterThan`, `between`.
 
 ## `HashMap`
@@ -1182,6 +1286,7 @@ Efficient immutable hash map with structural hashing and equality.
 ```funkscript
 map = HashMap.make(["key", 42])
 ```
+
 
 
 See also: `Record`, `HashSet`.
@@ -1203,6 +1308,7 @@ set = HashSet.make(1, 2, 3)
 ```
 
 
+
 See also: `HashMap`.
 
 ## `import`
@@ -1222,6 +1328,7 @@ import { Effect, Console, pipe } from "effect"
 ```
 
 
+
 See also: `export`, `from`.
 
 ## `Int`
@@ -1239,6 +1346,7 @@ A refined numeric schema that validates numbers to be whole integers without fra
 ```funkscript
 schema Age = Int |> Schema.between(0, 120)
 ```
+
 
 
 See also: `Number`, `schema`.
@@ -1266,6 +1374,7 @@ fetchData = (url: String) => effect {
 ```
 
 
+
 See also: `ts`, `effect`, `export`.
 
 ## `JSNullish`
@@ -1289,6 +1398,7 @@ show = (value: JSNullish<String>) =>
 ```
 
 
+
 See also: `Option`, `Result`.
 
 ## `Layer`
@@ -1308,6 +1418,7 @@ export AppLive =
   UserRepoLive
   |> Layer.provide(DatabaseLive)
 ```
+
 
 
 See also: `service`, `Layer.succeed`, `Layer.effect`.
@@ -1333,6 +1444,7 @@ export DbLive =
 ```
 
 
+
 See also: `Layer`, `Layer.succeed`, `service`.
 
 ## `Layer.scoped`
@@ -1351,6 +1463,7 @@ Binds the constructed service to a `Scope` so it is automatically torn down when
 export PoolLive =
   Layer.scoped(ConnectionPool, acquirePool)
 ```
+
 
 
 See also: `Layer`, `Layer.effect`, `Effect.scoped`.
@@ -1375,6 +1488,7 @@ export GreeterLive =
 ```
 
 
+
 See also: `Layer`, `Layer.effect`, `service`.
 
 ## `lessThan`
@@ -1397,6 +1511,7 @@ isDirect = (score: Number, deadline: Number) => lessThan(score, deadline)
 ```
 
 
+
 See also: `lessThanOrEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `between`.
 
 ## `lessThanOrEqualTo`
@@ -1416,6 +1531,7 @@ Resolves unqualified comparison against the static type of the operand, lowering
 ```funkscript
 isOk = (score: Number, maxScore: Number) => score |> lessThanOrEqualTo(maxScore)
 ```
+
 
 
 See also: `lessThan`, `greaterThan`, `greaterThanOrEqualTo`, `between`.
@@ -1453,6 +1569,31 @@ describe = (shape: Shape) =>
     | Rect(w, h) => "Rectangle of " + w + "x" + h
 ```
 
+### Similar constructs in other languages
+
+#### [Rust](https://doc.rust-lang.org/book/ch06-02-match.html)
+
+```rust
+match shape { Shape::Circle(r) => ..., Shape::Rect(w, h) => ... }
+```
+
+Both are value-producing pattern matches and can require exhaustive cases. FunkScript adds ts-pattern-based record and array patterns, `when` guards, and subjectless boolean branches.
+
+#### [Kotlin](https://kotlinlang.org/docs/control-flow.html)
+
+```kotlin
+when (shape) { is Circle -> ...; is Rect -> ... }
+```
+
+Kotlin `when` can be an expression and is exhaustive for suitable sealed or enum subjects. FunkScript uses one `match` form for value patterns and boolean conditions, with compiler diagnostics for non-exhaustive patterns.
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)
+
+```typescript
+switch (shape.kind) { case 'circle': ... }
+```
+
+A discriminated-union `switch` narrows TypeScript types. Exhaustiveness is commonly made explicit with a `never` check; FunkScript's `match` checks supported patterns as part of compilation.
 
 See also: `variant`, `when`, `schema`.
 
@@ -1481,6 +1622,23 @@ addItems = (list: Array<String>, item: String) =>
     draft.push(item)
 ```
 
+### Similar constructs in other languages
+
+#### [Rust](https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html)
+
+```rust
+let mut draft = value; draft.field = next;
+```
+
+Rust `mut` permits mutation through a mutable binding under ownership and borrowing rules. FunkScript `mut` uses an isolated copy-on-write draft and produces the updated value rather than mutating shared input in place.
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax)
+
+```typescript
+const next = { ...value, field: nextField }
+```
+
+JavaScript object spread creates a shallow copy. FunkScript record updates support nested paths and lower deep updates to Mutative structural sharing.
 
 See also: `record`, `|>`.
 
@@ -1499,6 +1657,7 @@ Uninhabited type used for functions that never return, effects that cannot fail 
 ```funkscript
 unreachable = (x: Never): Never => x
 ```
+
 
 
 See also: `Unknown`, `Void`.
@@ -1520,6 +1679,7 @@ emptyVal = Option.none()
 ```
 
 
+
 See also: `Option`, `Some`.
 
 ## `NonEmptyString`
@@ -1537,6 +1697,7 @@ Guarantees at compile and run time that a string contains at least one character
 ```funkscript
 schema Username = NonEmptyString
 ```
+
 
 
 See also: `String`, `schema`.
@@ -1558,6 +1719,7 @@ isEmpty = (list: Array<String>) => not (list.length > 0)
 ```
 
 
+
 See also: `and`, `or`.
 
 ## `Number`
@@ -1576,6 +1738,7 @@ Represents all numbers in FunkScript, including floating-point values and intege
 count: Number = 42
 ratio: Number = 3.14159
 ```
+
 
 
 See also: `Int`, `String`, `Boolean`.
@@ -1599,6 +1762,23 @@ findUser = (id: String): Option<User> =>
     | _ => Option.none()
 ```
 
+### Similar constructs in other languages
+
+#### [Rust](https://doc.rust-lang.org/std/option/enum.Option.html)
+
+```rust
+Option<User> = Some(user) | None
+```
+
+Rust's standard `Option<T>` has the same present-or-absent shape. FunkScript uses Effect `Option` values and provides explicit adapters for JavaScript nullish values at interop boundaries.
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html)
+
+```typescript
+User | undefined
+```
+
+A TypeScript union can represent absence but does not provide the `Some`/`None` constructors or pattern-matching shape. FunkScript keeps domain absence distinct from raw `null` and `undefined` values.
 
 See also: `Some`, `None`, `Result`.
 
@@ -1620,6 +1800,7 @@ schema User = { isAdmin: Boolean, isOwner: Boolean }
 canProceed = (user: User) =>
   user.isAdmin or user.isOwner
 ```
+
 
 
 See also: `and`, `not`.
@@ -1648,6 +1829,15 @@ export fetchBoth = (id: String) => par {
 }
 ```
 
+### Similar constructs in other languages
+
+#### [JavaScript / TypeScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all)
+
+```typescript
+const [user, orders] = await Promise.all([fetchUser(), fetchOrders()])
+```
+
+`Promise.all` starts Promise work together and waits for all results. FunkScript `par` uses Effect structured concurrency, inherits the surrounding concurrency limit by default, and returns a typed Effect.
 
 See also: `effect`, `Effect.all`.
 
@@ -1670,6 +1860,7 @@ res = pipe(
   (n) => n + 1
 )
 ```
+
 
 
 See also: `|>`.
@@ -1702,6 +1893,7 @@ updateCity = (user: User, newCity: String) =>
 ```
 
 
+
 See also: `schema`, `mut`, `variant`.
 
 ## `Record`
@@ -1719,6 +1911,7 @@ Key-value dictionary mapping string keys to values of type `V`.
 ```funkscript
 scores: Record<String, Number> = { alice: 100, bob: 95 }
 ```
+
 
 
 See also: `HashMap`, `record`, `Array`.
@@ -1745,6 +1938,7 @@ incrementCounter = effect {
 ```
 
 
+
 See also: `effect`, `Effect`.
 
 ## `Result`
@@ -1767,6 +1961,7 @@ divide = (a: Number, b: Number): Result<Number, String> =>
 ```
 
 
+
 See also: `Option`, `Effect`.
 
 ## `Schedule`
@@ -1784,6 +1979,7 @@ Configures delays, intervals, exponential backoffs, and iteration bounds for `re
 ```funkscript
 policy = Schedule.exponential(Duration.millis(100)) |> Schedule.upTo({ times: 5 })
 ```
+
 
 
 See also: `Effect.retry`, `Effect.repeat`, `Duration`.
@@ -1814,6 +2010,23 @@ parseOrder = (raw: Unknown) =>
   raw |> decode(Order)
 ```
 
+### Similar constructs in other languages
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html)
+
+```typescript
+type User = { id: string; name: string }
+```
+
+A TypeScript type or interface describes values to the compiler but does not validate untrusted data at runtime. FunkScript data schemas also produce Effect Schema decoders for explicit runtime validation, subject to the documented partial-feature limits.
+
+#### [Rust](https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html)
+
+```rust
+enum Shape { Circle(f64), Rect { width: f64, height: f64 } }
+```
+
+Rust enums and structs define algebraic data shapes at compile time. FunkScript tagged variants provide a similar modeling shape and can additionally emit runtime Effect Schema support for supported declarations.
 
 See also: `record`, `variant`, `error`, `SchemaInput`.
 
@@ -1833,6 +2046,7 @@ Describes values before schema decoding. Defaulted schema fields can be omitted 
 schema Props = { name: String = "guest" }
 export show = (props: SchemaInput<Props>) => props
 ```
+
 
 
 See also: `schema`, `Option`.
@@ -1863,6 +2077,23 @@ export UserRepoLive = UserRepo {
 }
 ```
 
+### Similar constructs in other languages
+
+#### [TypeScript](https://www.typescriptlang.org/docs/handbook/2/objects.html)
+
+```typescript
+interface UserRepo { find(id: string): Promise<User> }
+```
+
+An interface describes the service shape. FunkScript's `service` also creates an Effect Context tag, and implementations are assembled with Layers so requirements are tracked in the Effect environment.
+
+#### [Rust](https://doc.rust-lang.org/book/ch10-02-traits.html)
+
+```rust
+trait UserRepo { fn find(&self, id: Id) -> Result<User, Error>; }
+```
+
+A Rust trait is a useful shape-level comparison. FunkScript services are runtime Effect dependencies, provided through Context and Layer rather than Rust trait dispatch or ownership.
 
 See also: `Layer`, `Context`, `effect`, `Effect`, `js`.
 
@@ -1881,6 +2112,7 @@ Represents the presence of a value in an `Option` container.
 ```funkscript
 hasName = Option.some("Ada")
 ```
+
 
 
 See also: `Option`, `None`.
@@ -1902,6 +2134,7 @@ greeting: String = "Hello, FunkScript!"
 ```
 
 
+
 See also: `NonEmptyString`, `Number`, `Boolean`.
 
 ## `true`
@@ -1919,6 +2152,7 @@ The primitive boolean value representing true.
 ```funkscript
 isEnabled: Boolean = true
 ```
+
 
 
 See also: `false`, `Boolean`.
@@ -1943,6 +2177,7 @@ schema Options = {
 ```
 
 
+
 See also: `js`, `schema`.
 
 ## `Unknown`
@@ -1965,6 +2200,7 @@ parsePayload = (raw: Unknown) =>
 ```
 
 
+
 See also: `Never`, `schema`.
 
 ## `UUID`
@@ -1982,6 +2218,7 @@ Validates and types canonical UUID strings (such as `123e4567-e89b-12d3-a456-426
 ```funkscript
 userId: UUID = UUID("550e8400-e29b-41d4-a716-446655440000")
 ```
+
 
 
 See also: `String`, `schema`.
@@ -2014,6 +2251,7 @@ area = (s: Shape) =>
 ```
 
 
+
 See also: `schema`, `match`, `error`.
 
 ## `Void`
@@ -2034,6 +2272,7 @@ logInfo = (msg: String): Effect<Void> => effect {
   => Void
 }
 ```
+
 
 
 See also: `Unknown`, `Never`, `effect`.
@@ -2057,6 +2296,7 @@ categorizeAge = (age: Number) =>
     | a when a < 20 => "teen"
     | _ => "adult"
 ```
+
 
 
 See also: `match`.
