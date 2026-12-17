@@ -161,10 +161,10 @@ changes to documented language behavior and public APIs require a major release;
 additions may ship in minor releases. Effect upstream changes do not override
 that rule automatically.
 
-Remaining Phase 1 work: review the generated declaration surface for accidental
-or unsafe exports and settle exact toolchain versions. The current CI evidence
-does not validate the full ranges declared in package manifests, and the
-TypeScript compiler API is still beta.
+Remaining Phase 1 work: verify that generated declarations match the documented
+public API and settle exact toolchain versions. The current CI evidence does not
+validate the full ranges declared in package manifests, and the TypeScript
+compiler API is still beta.
 
 ### Phase 2 — Close the documentation and scope gaps
 
@@ -203,7 +203,8 @@ non-goals.
       example, negative/diagnostic coverage where relevant, and generated reference
       coverage using the existing checklist.
 - [ ] Verify package exports and declaration files for the documented public API;
-      mark internal paths as unsupported.
+      confirm the documented root and subpath exports are present and internal
+      source modules are not exposed as package entry points.
 - [ ] Check CLI behavior and exit codes for the commands promised stable.
 - [ ] Validate interop boundaries and emitted JavaScript/TypeScript against the
       supported runtime/dependency matrix.

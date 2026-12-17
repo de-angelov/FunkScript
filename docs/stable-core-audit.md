@@ -9,17 +9,17 @@ TypeScript/AssemblyScript boundaries. It does not try to replace TypeScript's
 general-purpose runtime or offer a second ecosystem of classes, loops, exceptions,
 and package management.
 
-The **1.0 compatibility promise is broader than it needs to be**, mainly because
-the package root exports compiler implementation details and the current plan
-would freeze all of them alongside every integration and every CLI command. I
-recommend keeping the implemented language features, including `.funx` and
-AssemblyScript, while narrowing which low-level APIs receive a semver guarantee.
+The package root exposes a broad compiler and tooling API. The project decision
+is to keep that shape and support the implemented, exposed API in 1.0. The work
+is to document the exports and their roles, then verify the published
+declarations match that documentation. This audit does not recommend removing
+working exports.
 
 This is a static repository audit. No tests were run in this limited environment.
 
 ## Findings
 
-### High: the package root exposes implementation-level compiler APIs
+### Root API: broad surface to document and verify
 
 [`src/index.ts`](../src/index.ts) uses `export *` for AST types, compiler,
 checking, diagnostics, escape audits, incremental-build internals, queries,
@@ -29,18 +29,15 @@ types, parser classes, token enums, and other low-level symbols through those
 barrels. The generated [package API reference](reference/api.md) lists import
 paths but does not tell users which names are supported.
 
-The current 1.0 plan would make every named root export public. That turns
-implementation refactors—especially compiler pass structure, AST representation,
-and the TypeScript compiler API—into major-version concerns without evidence
-that those names are intended as an extension API.
+The 1.0 plan makes every named root export public. This is a deliberate broad
+compiler/tooling API, alongside the CLI-first application workflow. The
+[Public API guide](public-api.md) now explains the main root API areas and
+package subpaths. The remaining check is that built declarations and examples
+match the guide.
 
-**Recommendation:** before 1.0, define a small documented compiler API (for
-example, `compileString`, `checkString`, `format`, their result/error types, and
-stable diagnostic structures). Keep parser, AST, emitter, token, TypeScript
-context, cache, timing, and LSP implementation APIs out of the root stability
-contract. Remove them from the root or place them behind explicitly experimental
-subpaths. Keep generated-code runtime helpers such as `funkscript/runtime` and
-`funkscript/js` stable because emitted projects depend on them.
+**Action:** retain the current exports, document their supported roles and
+limits, and verify declarations and package contents for each release. Internal
+source modules that are not package exports remain implementation details.
 
 ### Medium: the 1.0 API surface mixes core and optional integrations
 
@@ -51,11 +48,9 @@ example, compiler runtime helpers affect generated applications; a Prettier
 plugin and a testing proxy are optional tools. The `funkscript/valibot` adapter
 and checked callback adapters also have documented partial support.
 
-**Recommendation:** preserve and support the implemented integrations, but state
-their guarantees per entry point. Keep runtime-required imports stable; mark
-optional integrations as stable only after their version ranges and behavior are
-documented. A partial adapter can be supported at its documented boundary
-without promising unimplemented schema features.
+**Action:** preserve the implemented integrations and state their guarantees per
+entry point. A partial adapter is supported at its documented boundary without
+promising unimplemented schema features.
 
 ### Medium: the CLI catalogue is larger than the language workflow
 
@@ -108,9 +103,8 @@ project does not intend to maintain a matrix for all of them.
    private generated names are not API.
 3. **User workflow:** core CLI authoring, build, check, run, test, and format
    behavior; other commands receive explicit stable/experimental status.
-4. **Package API:** a documented compiler API plus the runtime and integration
-   entry points that generated programs or supported workflows require. Do not
-   automatically freeze every symbol reachable from the current root barrel.
+4. **Package API:** keep and document the current compiler root API plus runtime
+   and integration entry points; verify their declaration surface before 1.0.
 5. **Compatibility gate:** stable compiler API dependency and verified runtime
    and peer-dependency ranges.
 
