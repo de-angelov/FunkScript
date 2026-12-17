@@ -266,4 +266,4 @@ The Language Server Protocol (LSP) implementation supports developers when encou
 - [Language Syntax Guide](syntax.md) — Authoritative reference for implemented language syntax and rules.
 - [Tooling Guide](tooling.md) — CLI commands, package scripts, and migration decisions.
 - [Language Catalogue](reference/language.md) — Generated reference for hover documentation.
-- [Design Survey: Compatibility Policy Options](design-compatibility-policy.md) — Historical survey leading to the TASK-102 decision.
+- [Design Survey: Compatibility Policy Options](archive/design-compatibility-policy.md) — Historical survey leading to the TASK-102 decision.

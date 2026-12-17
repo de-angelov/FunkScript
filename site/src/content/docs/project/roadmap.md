@@ -4,7 +4,7 @@ description: Status of FunkScript capabilities that are partial, planned, or del
 ---
 
 The [feature map](/reference/features/) is the complete status inventory. This page summarizes the
-work that is not fully shipped. The repository's `docs/proposal.md` and `docs/pit-of-success.md`
+work that is not fully shipped. The repository's archived `docs/archive/language-proposal.md` and `docs/pit-of-success.md`
 record design history; they are not implementation contracts.
 
 See the repository's [FunkScript 1.0 readiness plan](https://github.com/de-angelov/FunkScript/blob/main/docs/roadmap-1.0.md)

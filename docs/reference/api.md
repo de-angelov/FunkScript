@@ -4,6 +4,8 @@
 
 Package: `funkscript` 0.2.27.
 
+See the [public API guide](../public-api.md) for supported usage and stability guarantees.
+
 | Import | Implementation |
 | --- | --- |
 | `funkscript` | `./dist/index.js` |

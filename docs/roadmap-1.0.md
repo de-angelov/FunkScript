@@ -11,6 +11,8 @@ sources, schemas and tagged unions, pattern matching, typed pipeline companion
 resolution, Effect blocks and services, immutable updates, TypeScript interop,
 CLI and LSP tooling, build plugins, and a VS Code extension. The [feature coverage
 map](feature-coverage.md) is the source of truth for individual feature status.
+See the [stable-core audit](stable-core-audit.md) for the review of feature scope
+versus the package API and 1.0 compatibility promise.
 
 The project is still explicitly experimental. The npm package is `0.2.27` and the
 VS Code extension is `0.1.22`. The release workflow verified and published both

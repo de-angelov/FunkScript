@@ -67,7 +67,7 @@ Simple synchronous and Effect-returning contracts now ship an explicit
 [`NameDecodeChecked` decoder](#generated-checked-decoder-for-simple-contracts). Changing the
 default contract representation itself or supporting generic, Promise, or mixed contracts
 still requires a separate design affecting identity, error types, and existing React callers;
-see [the design exercise](design-interop-ergonomics.md).
+see [the archived design exercise](archive/design-interop-ergonomics.md).
 
 For an untrusted object containing both ordinary data and required callbacks,
 `decodeCheckedRecord` combines a data decoder with explicit callback adapters:

@@ -20,7 +20,8 @@ language rules.
 - [Feature coverage map](feature-coverage.md) — categorized inventory of language, tooling, LSP, integration, and planned features.
 - [CLI reference](reference/cli.md) — generated from `src/cli/commands.ts`.
 - [Diagnostic code reference](reference/diagnostics.md) — stable codes, classifications, and explanations.
-- [Package API](reference/api.md) — generated from `package.json` exports.
+- [Public API guide](public-api.md) — supported package entry points and stability guarantees.
+- [Package entry point index](reference/api.md) — generated from `package.json` exports.
 - [Checked foreign callbacks](callback-boundaries.md) — explicit runtime boundary adapters and their limits.
 - [Valibot interoperability](interop-valibot.md) — supported directions, schema subset, and async limitation.
 - [Language syntax guide](syntax.md) — authoritative guide to implemented syntax, with clearly marked planned material.
@@ -31,6 +32,7 @@ language rules.
 - [CI and release operations](ci-release.md) — operational workflow.
 - [Tooling](tooling.md) and [toolchain](toolchain.md) — supported integration guidance.
 - [Language compatibility policy](compatibility.md) — pre-1.0 breaking-change policy and the planned semver contract for 1.x.
+- [Stable-core audit](stable-core-audit.md) — review of language scope, package API breadth, and release risks.
 - [Package entry point migration](package-entrypoint-migration.md) — replacements for removed duplicate import paths.
 
 ## Authoritative sources and drift maintenance
@@ -64,21 +66,18 @@ To prevent documentation drift, documentation facts are categorized into generat
 4. Run `npm run docs:check` to verify that generated documentation matches current code before committing.
 5. Automated test suites (`tests/reference-docs.test.ts`, `tests/cli-help.test.ts`, `tests/lsp-docs.test.ts`) assert keyword counts, companion module names, and package scripts.
 
-## Proposals and historical reference
+## Historical and contributor reference
 
 The remaining documents record design exploration, audits, or earlier language proposals. They
 are useful context, but they are not the current implementation contract and their code fragments
-are not validated as runnable examples. When they disagree with the current documentation, the
-current verified documentation wins.
+are not validated as runnable examples. Superseded proposals and decision briefs are collected in
+the [archive](archive/README.md). When a historical document disagrees with current documentation,
+the current verified documentation wins.
 
-- [Interop ergonomics design exercise](design-interop-ergonomics.md) — candidate language changes grounded in Country Rank 2.
 - [Tooling review](tooling-review.md) — snapshot of the project toolchain with prioritized recommendations; not an implementation contract.
-- [Language proposal](proposal.md) — original design proposal; its Planned sections are candidates, not contracts.
 - [Pit of success](pit-of-success.md) — design rationale and guardrail catalogue; implemented guardrails are cross-checked against [syntax.md](syntax.md) and [feature-coverage.md](feature-coverage.md).
 - [Rejected syntax](rejected-syntax.md) — rejected alternatives and their replacements.
 - [Pipeline auto-resolution plan](pipeline-auto-resolution-plan.md) — plan for resolving more bare pipeline stages.
-- [Optional arguments](optional-arguments.md), [performance baseline](performance-baseline.md), and [review architecture proposal](review-architecture-proposal.md) — design notes and measurements.
-- [Design: compatibility policy](design-compatibility-policy.md) and [design: explicit-return migration](design-explicit-return-migration.md) — decision records behind [compatibility.md](compatibility.md) and [tooling.md](tooling.md#explicit-return-migration-decision).
+- [Optional arguments](optional-arguments.md) and [performance baseline](performance-baseline.md) — design notes and measurements.
 - [Language feature checklist](language-feature-checklist.md) — contributor checklist for syntax changes; [grammar.ebnf](grammar.ebnf) — formal grammar sketch that [syntax.md](syntax.md) appendix A summarizes.
-- `DOGFOODING.md`, `llm-first-audit.md`, `cleanup-review-report.md`, `design-effect-comparison-functions.md`, `ast-spec.md`, and `prototypes/` — audits, experiments, and historical notes.
-- [TypeScript schema conversion decision survey](design-typescript-schema.md) — historical decision brief preceding the implemented imported TypeScript schemas in [syntax.md](syntax.md) §8.4.
+- `DOGFOODING.md`, `llm-first-audit.md`, `cleanup-review-report.md`, `ast-spec.md`, and `prototypes/` — audits, experiments, and historical notes.

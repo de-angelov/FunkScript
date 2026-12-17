@@ -1,7 +1,7 @@
 # Survey: converting imported TypeScript types to Effect schemas
 
 This historical survey predates implementation. For current behavior, see
-[TypeScript schema derivation](syntax.md#1207-unified-schema-schema-structs-tagged-unions-and-aliases).
+[TypeScript schema derivation](../syntax.md#1207-unified-schema-schema-structs-tagged-unions-and-aliases).
 Root-recursive records now use lazy schemas; cycles that do not return to the
 imported root record still produce a diagnostic.
 
@@ -151,7 +151,7 @@ defined.
   Uses `ts` as a declaration modifier directly in front of `schema`, aligning with FunkScript's existing `js` declaration modifier (`export js greet = ...`):
   ```funkscript
   import type { User as UserType } from "./model"
-
+  
   ts schema User = UserType
   export ts schema User = UserType
   ```

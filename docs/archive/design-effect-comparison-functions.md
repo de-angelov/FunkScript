@@ -2,7 +2,7 @@
 
 > Historical proposal. The current language permits `<`, `<=`, `>`, and `>=` for
 > proven numbers and uses Effect v4 names and explicit orders for other values.
-> See [the language syntax](syntax.md#comparisons). Examples below are not current API guidance.
+> See [the language syntax](../syntax.md#comparisons). Examples below are not current API guidance.
 
 ## Recommendation
 

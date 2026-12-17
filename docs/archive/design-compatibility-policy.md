@@ -11,9 +11,9 @@ This document surveys compatibility policy options for FunkScript. As the langua
 ### Boundary and Scope
 
 - **In Scope:**
-  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](../src/compiler/pipelines/catalog.ts#L50-L60) and [syntax.md](../docs/syntax.md#L663-L667).
-  - Auditing historical and documented breaking syntax changes in [syntax.md](../docs/syntax.md#L533-L560) and [tooling.md](../docs/tooling.md#L1-L60).
-  - Auditing ambiguous pipeline diagnostics in [emitter.ts](../src/emitter/emitter.ts#L748-L764) and [pipeline-companions.ts](../src/compiler/pipelines/companions.ts#L8-L75).
+  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](../../src/compiler/pipelines/catalog.ts#L50-L60) and [syntax.md](../../docs/syntax.md#L663-L667).
+  - Auditing historical and documented breaking syntax changes in [syntax.md](../../docs/syntax.md#L533-L560) and [tooling.md](../../docs/tooling.md#L1-L60).
+  - Auditing ambiguous pipeline diagnostics in [emitter.ts](../../src/emitter/emitter.ts#L748-L764) and [pipeline-companions.ts](../../src/compiler/pipelines/companions.ts#L8-L75).
   - Presenting concrete, actionable policy options across alias removal, breaking syntax, and newly ambiguous operations.
   - Analyzing versioning strategies, notice periods, and migration tooling tradeoffs.
   - Providing representative code examples and comparative evaluation criteria.
@@ -31,7 +31,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 ### 1. Current Effect Compatibility Aliases
 
 - **Compiler Pipeline Catalog:**
-  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../src/compiler/pipelines/catalog.ts#L50-L54), FunkScript retains historical spellings where Effect v4 introduced renames:
+  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../../src/compiler/pipelines/catalog.ts#L50-L54), FunkScript retains historical spellings where Effect v4 introduced renames:
   ```ts
   export const EFFECT_PIPELINE_COMPATIBILITY_ALIASES: Readonly<
     Record<string, string>
@@ -39,30 +39,30 @@ An audit of the current compiler, documentation, and test suite identifies the t
     catchAll: "catch",
   };
   ```
-  In [`pipelineCompanionCandidates`](../src/compiler/pipelines/catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](../src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
+  In [`pipelineCompanionCandidates`](../../src/compiler/pipelines/catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](../../src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
 - **Authoritative Syntax Contract:**
-  Section 4.2 of [syntax.md](../docs/syntax.md#L663-L667) explicitly defines the status of these aliases:
+  Section 4.2 of [syntax.md](../../docs/syntax.md#L663-L667) explicitly defines the status of these aliases:
   > _"Effect companion names follow the installed Effect API. Existing Effect pipeline compatibility aliases are retained explicitly in the compiler's catalog; they are exceptions for compatibility, not a general naming convention for new operations."_
 - **Historical Precedent for Alias Removal:**
   Commit `e603284` removed legacy `Number` comparison aliases (such as `greaterThan` in favor of `isGreaterThan`, and `lessThan` in favor of `isLessThan`) across examples, documentation, and tests, synchronizing FunkScript with Effect's public exports and reinforcing native comparison operators.
 - **Blessed Type Aliases:**
-  Section 12.1 of [syntax.md](../docs/syntax.md#L1935-L1970) blesses standard Effect type aliases (`Effect`, `Option`, `Either`, `Layer`, `Stream`, `Array`, `Queue`, `Fiber`, `Deferred`, `PubSub`, `Ref`, `Scope`) which auto-inject imports and map to their canonical TypeScript representations.
+  Section 12.1 of [syntax.md](../../docs/syntax.md#L1935-L1970) blesses standard Effect type aliases (`Effect`, `Option`, `Either`, `Layer`, `Stream`, `Array`, `Queue`, `Fiber`, `Deferred`, `PubSub`, `Ref`, `Scope`) which auto-inject imports and map to their canonical TypeScript representations.
 
 ### 2. Documented Breaking Syntax Changes
 
 - **Explicit Return Invariant:**
-  Commit `7ec6982` eliminated implicit final expression returns. Function blocks and effect blocks require explicit `=> value` returns ([syntax.md#L533-L560](../docs/syntax.md#L533-L560), [syntax.md#L1530-L1580](../docs/syntax.md#L1530-L1580)). Bare trailing expressions in blocks are rejected by the parser.
+  Commit `7ec6982` eliminated implicit final expression returns. Function blocks and effect blocks require explicit `=> value` returns ([syntax.md#L533-L560](../../docs/syntax.md#L533-L560), [syntax.md#L1530-L1580](../../docs/syntax.md#L1530-L1580)). Bare trailing expressions in blocks are rejected by the parser.
 - **Relational Comparisons Restricted to Numbers:**
-  The operators `<`, `<=`, `>`, and `>=` are restricted strictly to proven numbers via TypeScript compilation checks ([syntax.md#L625-L662](../docs/syntax.md#L625-L662), [language-change-journey.md](../docs/language-change-journey.md#L1-L40)). String and domain comparisons must use explicit Effect orders (e.g. `String.Order`, `DateTime.greaterThan`), preventing JavaScript-style type coercion bugs.
+  The operators `<`, `<=`, `>`, and `>=` are restricted strictly to proven numbers via TypeScript compilation checks ([syntax.md#L625-L662](../../docs/syntax.md#L625-L662), [language-change-journey.md](../../docs/language-change-journey.md#L1-L40)). String and domain comparisons must use explicit Effect orders (e.g. `String.Order`, `DateTime.greaterThan`), preventing JavaScript-style type coercion bugs.
 - **Prohibited Control Flow and Operators:**
-  FunkScript explicitly rejects traditional imperative constructs (`for`, `while`, `do`, `break`, `continue`, `return`, `if/else`, ternary `? :`) and legacy symbol booleans (`&&`, `||`, `!`) in favor of `match`, `when`, and `and`/`or`/`not` ([syntax.md#L125-L135](../docs/syntax.md#L125-L135)).
+  FunkScript explicitly rejects traditional imperative constructs (`for`, `while`, `do`, `break`, `continue`, `return`, `if/else`, ternary `? :`) and legacy symbol booleans (`&&`, `||`, `!`) in favor of `match`, `when`, and `and`/`or`/`not` ([syntax.md#L125-L135](../../docs/syntax.md#L125-L135)).
 
 ### 3. Pipeline Companion Resolution and Ambiguity Diagnostics
 
 - **Type-Directed Resolution Without Priority Fallback:**
-  Pipeline stage companion inference in [`inferPipelineCompanions`](../src/compiler/pipelines/companions.ts#L8-L75) uses TypeScript's type checker on provisional emitted code to determine the receiver type.
+  Pipeline stage companion inference in [`inferPipelineCompanions`](../../src/compiler/pipelines/companions.ts#L8-L75) uses TypeScript's type checker on provisional emitted code to determine the receiver type.
 - **Strict Ambiguity Diagnostic:**
-  When a bare stage cannot be proven to belong to a specific companion and multiple candidate modules offer that operation name (e.g., `map` present in `Array`, `Effect`, `Option`, `Result`, and `Chunk`), [`assertPipelineStageIsNotAmbiguous`](../src/emitter/emitter.ts#L748-L764) raises a compile-time `PipelineResolutionError`:
+  When a bare stage cannot be proven to belong to a specific companion and multiple candidate modules offer that operation name (e.g., `map` present in `Array`, `Effect`, `Option`, `Result`, and `Chunk`), [`assertPipelineStageIsNotAmbiguous`](../../src/emitter/emitter.ts#L748-L764) raises a compile-time `PipelineResolutionError`:
   ```text
   map is ambiguous for this pipeline; write Array.map(...) or Option.map(...)
   ```
@@ -70,7 +70,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 
 ### 4. Tooling and CLI Context
 
-- As documented in [tooling.md](../docs/tooling.md#L1-L60), the CLI exposes a minimal, composable command surface (`check`, `fmt`, `run`, `build`). It does not currently provide automated migration commands (`migrate`), project scaffolding (`new`), or configuration-driven transformation hooks.
+- As documented in [tooling.md](../../docs/tooling.md#L1-L60), the CLI exposes a minimal, composable command surface (`check`, `fmt`, `run`, `build`). It does not currently provide automated migration commands (`migrate`), project scaffolding (`new`), or configuration-driven transformation hooks.
 
 ---
 
@@ -92,7 +92,7 @@ When upstream Effect renames or deprecates an API (as occurred with `catchAll` -
 
 ### Option 1A: Upstream Lockstep (Zero Retention)
 
-Under this policy, FunkScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../src/compiler/pipelines/catalog.ts#L50-L54).
+Under this policy, FunkScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../../src/compiler/pipelines/catalog.ts#L50-L54).
 
 - **Workflow:**
   1. Upgrade `effect` in `package.json`.
@@ -216,13 +216,13 @@ Allow repositories to specify a language edition (e.g. `"edition": "2026"`) or f
   - Newer editions enable strict invariants (e.g. mandatory explicit returns everywhere, stricter schema coercions), while older editions preserve legacy parsing.
 - **Tradeoffs:**
   - _Advantages:_ Decouples compiler toolchain upgrades from code refactoring; permits gradual multi-package migration within monorepos.
-  - _Disadvantages:_ Heavy complexity burden on the parser, AST, and documentation; fragments the FunkScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](../docs/pit-of-success.md#L368-L400).
+  - _Disadvantages:_ Heavy complexity burden on the parser, AST, and documentation; fragments the FunkScript community into distinct dialects; contradicts the "one way to write logic" philosophy described in [pit-of-success.md](../../docs/pit-of-success.md#L368-L400).
 
 ---
 
 ## Area 3: Newly Ambiguous Pipeline Operations Policy Options
 
-FunkScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](../src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](../src/emitter/emitter.ts#L748-L764).
+FunkScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](../../src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](../../src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](../../src/emitter/emitter.ts#L748-L764).
 
 Crucially, **expanding the catalog** (for example, adding `Stream`, `Schedule`, or `Layer` operations, or upstream Effect adding new methods) can turn previously unambiguous bare calls into ambiguous compile errors.
 
@@ -256,11 +256,11 @@ Maintain the existing core language invariant: **ambiguous pipeline operations a
 
 ### Option 3B: Catalog Expansion Gating and Collision Impact Audits
 
-Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
+Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](../../src/compiler/pipelines/catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
 
 - **Workflow:**
   1. Maintain an automated test checking cross-module method name overlap in the catalog.
-  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](../src/compiler/pipelines/catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
+  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](../../src/compiler/pipelines/catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
   3. Release notes explicitly list newly ambiguous operations and migration paths.
 - **Tradeoffs:**
   - _Advantages:_ Protects developers from sudden compile failures on routine compiler upgrades; maintains rigorous oversight of the companion catalog.
@@ -291,7 +291,7 @@ Under this concept, a source file or block could declare a fallback companion (e
 
 - **Tradeoffs and Analysis:**
   - _Advantages:_ Reduces qualification noise in files dominated by a single data type.
-  - _Disadvantages:_ **Directly violates core FunkScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](../docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
+  - _Disadvantages:_ **Directly violates core FunkScript design decisions.** Introducing file-level fallback creates invisible precedence order, makes code fragile when refactored across files, and undermines the explicit guarantees described in [pit-of-success.md](../../docs/pit-of-success.md#L64-L100). This option is documented here to illustrate its structural drawbacks.
 
 ---
 

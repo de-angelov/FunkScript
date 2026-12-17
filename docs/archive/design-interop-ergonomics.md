@@ -1,10 +1,10 @@
 # Interop ergonomics: Country Rank 2 design exercise
 
 **Status: proposal, not implemented language syntax or a compatibility promise.**
-(Update: `NameDecodeChecked(input)` has since shipped for simple synchronous and Effect-returning callback contracts; see [callback-boundaries.md](callback-boundaries.md#generated-checked-decoder-for-simple-contracts).)
+(Update: `NameDecodeChecked(input)` has since shipped for simple synchronous and Effect-returning callback contracts; see [callback-boundaries.md](../callback-boundaries.md#generated-checked-decoder-for-simple-contracts).)
 Examples below describe a possible target. The current compiler contract remains
-[syntax.md](syntax.md); current optional-argument behavior is in
-[optional-arguments.md](optional-arguments.md). The examples are based on
+[syntax.md](../syntax.md); current optional-argument behavior is in
+[optional-arguments.md](../optional-arguments.md). The examples are based on
 `de-angelov/country-rank2` at `e98d74b` and FunkScript at `58416b1`.
 
 ## Goal and boundary
@@ -26,7 +26,9 @@ Desired call-site shape, assuming matching compatible contracts:
 
 ```funkscript
 export loadTopLikedRouteData = (options: TopLikedOptions) =>
-  mapped = countryReader.readTopLikedCountries(options) |> Effect.map(wrapTopLikedCountries)
+  mapped =
+    countryReader.readTopLikedCountries(options)
+    |> Effect.map(wrapTopLikedCountries)
   => Effect.runPromise(mapped)
 ```
 
@@ -72,7 +74,8 @@ connectClient = (config: RedisConfig) =>
     client <- Effect.try(() => options.clientFactory(config))
     _ <- js client.connect()
     => client
-  } |> Effect.mapError(toConnectionError)
+  }
+  |> mapError(toConnectionError)
 ```
 
 This is a proposed app simplification to verify, not evidence that the existing adapter
@@ -154,7 +157,7 @@ indefinite alias is proposed.
 The user subsequently proposed runtime guarantees for callbacks at untrusted edges.
 This supersedes the assumption above that callbacks must always be separated into a
 `contract`; the declaration syntax and migration decision remain open. The executable
-[prototype](prototypes/callback-boundary.mjs) explores one direction: a foreign
+[prototype](../prototypes/callback-boundary.mjs) explores one direction: a foreign
 callback receives an encoded value and returns an encoded value; FunkScript callers
 use decoded values. Run it from the repository root with:
 
@@ -192,7 +195,7 @@ produce type-only contracts, and must not silently change their runtime represen
 
 ## Dogfooding: vote callback with current compiler
 
-[`examples/fixtures/vote-callback-boundary.fun`](../examples/fixtures/vote-callback-boundary.fun)
+[`examples/fixtures/vote-callback-boundary.fun`](../../examples/fixtures/vote-callback-boundary.fun)
 models Country Rank 2's vote request and totals with one schema per data shape. A
 statically typed foreign Effect callback returns an untrusted result; `checkedEffect`
 encodes the request, invokes the callback lazily and decodes its result. The example
@@ -216,4 +219,4 @@ caller decide whether to preserve or transform them. Runtime `VoteHandler` gener
 identity, synchronous callback error semantics and migration of existing contracts remain
 unimplemented for general contracts, although `NameDecodeChecked` has shipped for simple
 synchronous and Effect-returning callback contracts (see
-[callback-boundaries.md](callback-boundaries.md#generated-checked-decoder-for-simple-contracts)).
+[callback-boundaries.md](../callback-boundaries.md#generated-checked-decoder-for-simple-contracts)).

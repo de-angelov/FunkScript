@@ -2,8 +2,8 @@
 
 > **Historical design context:** This proposal records design exploration and earlier roadmap
 > ideas. Its unlabeled examples are not verified as runnable, and this document does not define
-> the current language contract. See the [documentation map](README.md) for current, verified
-> documentation, including [syntax](syntax.md) and the [generated language catalogue](reference/language.md).
+> the current language contract. See the [documentation map](../README.md) for current, verified
+> documentation, including [syntax](../syntax.md) and the [generated language catalogue](../reference/language.md).
 
 **Draft 0.1 · October 2026**
 
@@ -18,12 +18,12 @@
 **Standard library:** Effect TS (there is no separate FunkScript standard library)
 **Type checker:** TypeScript 5.6+
 
-**Companion documents:** [syntax.md](syntax.md) · [pit-of-success.md](pit-of-success.md) ·
-[tooling.md](tooling.md) · [rejected-syntax.md](rejected-syntax.md)
+**Companion documents:** [syntax.md](../syntax.md) · [pit-of-success.md](../pit-of-success.md) ·
+[tooling.md](../tooling.md) · [rejected-syntax.md](../rejected-syntax.md)
 
 **Status:** Mixed: current behavior and design rationale are labeled **Implemented**;
 future work is labeled **Planned**. This document is not the accepted-syntax reference:
-use [syntax.md](syntax.md) for syntax supported by the current compiler. Compatibility
+use [syntax.md](../syntax.md) for syntax supported by the current compiler. Compatibility
 forms are identified as such in that reference.
 
 ---
@@ -41,12 +41,12 @@ Foreign values still require runtime validation: `export js` validates annotated
 parameters, schema constructors validate their inputs, and HTTP/CLI/file/database
 adapters decode `Unknown` with `Schema.decodeUnknown`, `Schema.decodeUnknownEither`,
 or `Schema.decodeUnknownSync`. Static aliases and raw `ts` types do not create
-validators. See [syntax.md](syntax.md#123-static-guarantees-and-runtime-boundaries)
-and [tooling.md](tooling.md).
+validators. See [syntax.md](../syntax.md#123-static-guarantees-and-runtime-boundaries)
+and [tooling.md](../tooling.md).
 
 Sections labeled **Planned** describe tooling or integrations that are not part of the
 current implementation. Unlabeled language examples describe the current design contract;
-check [syntax.md](syntax.md) for the implemented forms.
+check [syntax.md](../syntax.md) for the implemented forms.
 
 ## 1. The itch
 
@@ -361,7 +361,7 @@ The obvious way to write a program should be the safe way. In FunkScript that me
 
 These are not just language rules; they are enforced by the grammar, the emitter, and
 `funkscript check`. The full argument, including where the guardrails stop, is in
-[pit-of-success.md](pit-of-success.md).
+[pit-of-success.md](../pit-of-success.md).
 
 ### 4.11 The narrow gate
 
@@ -388,7 +388,7 @@ That means:
 - **One safe absence story:** `Option`, not `null` or `undefined`; `Unknown` + `Schema`,
   not `any`.
 
-The rejection table is in [rejected-syntax.md](rejected-syntax.md). The compiler is the
+The rejection table is in [rejected-syntax.md](../rejected-syntax.md). The compiler is the
 style guide; there is no lint configuration that can add a second dialect.
 
 ---
@@ -484,7 +484,7 @@ interop obvious.
 
 ```funkscript
 sum = add(1, 2)
-trimmed = name |> String.trim()
+trimmed = name |> trim()
 ```
 
 Pipelines flow left to right:
@@ -493,8 +493,8 @@ Pipelines flow left to right:
 names =
   users
   |> Array.filter((u) => u.active)
-  |> Array.map((u) => u.name)
-  |> Array.join(", ")
+  |> map((u) => u.name)
+  |> join(", ")
 ```
 
 ```ts
@@ -557,8 +557,8 @@ numbers = [1, 2, 3, 4]
 
 squares =
   numbers
-  |> Array.filter((n) => n > 0)
-  |> Array.map((n) => n * n)
+  |> filter((n) => n > 0)
+  |> map((n) => n * n)
 ```
 
 ```ts
@@ -1232,7 +1232,7 @@ Concurrency deserves a note: Effect **fibers are goroutines** (green threads), `
 channel, `Effect.race` is `select`, and `Effect.forEach(xs, f, { concurrency: n })` is a
 worker pool / `errgroup` — but structured: a fiber is owned by its parent or a `Scope`,
 interruption replaces `context.Context`, and a failing worker cancels its siblings. That is
-why FunkScript adds no `go`, `chan`, or `select` syntax (see [syntax.md §9.8](syntax.md)).
+why FunkScript adds no `go`, `chan`, or `select` syntax (see [syntax.md §9.8](../syntax.md)).
 
 > Check optional package compatibility against the project's installed Effect version.
 > These integrations do not introduce a separate FunkScript runtime.
@@ -1361,7 +1361,7 @@ funkscript build
 ```
 
 One command, one default per concern, no configuration until a project genuinely needs
-it. The full design is in [tooling.md](tooling.md); this section is the summary.
+it. The full design is in [tooling.md](../tooling.md); this section is the summary.
 
 ### 7.1 Commands
 
@@ -1536,12 +1536,12 @@ tests/
 
 Published names use the `@funkscript/*` scope because the npm name `funkscript` is taken:
 
-| Package                      | Purpose                                          |
-| ---------------------------- | ------------------------------------------------ |
+| Package                       | Purpose                                          |
+| ----------------------------- | ------------------------------------------------ |
 | `@funkscript/compiler`        | lexer, parser, resolver, surface checks, emitter |
-| `@funkscript/vite`           | Vite plugin                                      |
+| `@funkscript/vite`            | Vite plugin                                      |
 | `@funkscript/formatter`       | canonical formatter                              |
-| `@funkscript/cli`             | the `funkscript` binary                           |
+| `@funkscript/cli`             | the `funkscript` binary                          |
 | `@funkscript/language-server` | LSP                                              |
 | `@funkscript/vscode`          | VS Code extension                                |
 

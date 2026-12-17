@@ -334,18 +334,18 @@ users use `funkscript check`. These are two paths that can disagree.
 
 ## Practices to copy from Elixir and Gleam
 
-| Concern   | Elixir / Mix                          | Gleam                       | FunkScript recommendation                     |
-| --------- | ------------------------------------- | --------------------------- | --------------------------------------------- |
-| Scaffold  | `mix new`                             | `gleam new`                 | `funkscript new` and `init`                   |
-| Format    | `mix format --check-formatted`, stdin | project-wide `gleam format` | project-wide `fmt`, `--stdin`, `--diff`       |
-| Test      | `mix test`, `doctest`                 | `gleam test`                | `funkscript test` plus doctests               |
-| Typecheck | `mix compile --warnings-as-errors`    | compiler warnings           | `check --warnings-as-errors`, JSON/SARIF      |
-| Docs      | `mix docs` / ExDoc                    | `gleam docs build`          | `funkscript docs` from `///`                  |
-| REPL      | `iex -S mix`                          | Gleam REPL                  | project-aware `repl` with `:doc` and `:type`  |
-| Lint/fix  | Credo, `mix xref`, Dialyzer           | `gleam fix`                 | `funkscript lint`/`fix`, `--explain`          |
+| Concern   | Elixir / Mix                          | Gleam                       | FunkScript recommendation                      |
+| --------- | ------------------------------------- | --------------------------- | ---------------------------------------------- |
+| Scaffold  | `mix new`                             | `gleam new`                 | `funkscript new` and `init`                    |
+| Format    | `mix format --check-formatted`, stdin | project-wide `gleam format` | project-wide `fmt`, `--stdin`, `--diff`        |
+| Test      | `mix test`, `doctest`                 | `gleam test`                | `funkscript test` plus doctests                |
+| Typecheck | `mix compile --warnings-as-errors`    | compiler warnings           | `check --warnings-as-errors`, JSON/SARIF       |
+| Docs      | `mix docs` / ExDoc                    | `gleam docs build`          | `funkscript docs` from `///`                   |
+| REPL      | `iex -S mix`                          | Gleam REPL                  | project-aware `repl` with `:doc` and `:type`   |
+| Lint/fix  | Credo, `mix xref`, Dialyzer           | `gleam fix`                 | `funkscript lint`/`fix`, `--explain`           |
 | Config    | `mix.exs`, `.formatter.exs`           | `gleam.toml`                | one `funkscript.config.fun`, loaded everywhere |
-| Deps      | Hex, `mix deps`                       | `gleam add`, `gleam deps`   | delegate to npm; `doctor` validates           |
-| Release   | `mix release`                         | `gleam export`              | Vite/`build --target node`, package check     |
+| Deps      | Hex, `mix deps`                       | `gleam add`, `gleam deps`   | delegate to npm; `doctor` validates            |
+| Release   | `mix release`                         | `gleam export`              | Vite/`build --target node`, package check      |
 
 ### What not to copy
 
@@ -399,7 +399,7 @@ users use `funkscript check`. These are two paths that can disagree.
 ## Related documents
 
 - [`pit-of-success.md`](pit-of-success.md) §3 — the intended Go-like developer experience.
-- [`proposal.md`](proposal.md) §7 — the original tooling design and defaults.
+- [Archived language proposal](archive/language-proposal.md) §7 — the original tooling design and defaults.
 - [`tooling.md`](tooling.md) — current CLI usage and policies.
 - [`toolchain.md`](toolchain.md) — optional developer toolchain helper and benchmarks.
 - [`syntax.md`](syntax.md) — authoritative language reference and diagnostics table.

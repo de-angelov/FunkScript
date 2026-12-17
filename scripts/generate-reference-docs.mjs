@@ -149,6 +149,8 @@ ${exampleRows.replaceAll("../../", "")}
 
 Package: \`${pkg.name}\` ${pkg.version}.
 
+See the [public API guide](../public-api.md) for supported usage and stability guarantees.
+
 | Import | Implementation |
 | --- | --- |
 ${Object.entries(pkg.exports)
