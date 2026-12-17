@@ -77,6 +77,23 @@ try {
     join(temp, "node_modules", manifest.name, "dist", "cli", "index.js"),
     "--help",
   ]);
+  writeFileSync(
+    join(temp, "api-consumer.ts"),
+    readFileSync(join(root, "tests/fixtures/public-api-consumer.ts"), "utf8"),
+  );
+  run(process.execPath, [
+    join(temp, "node_modules", "typescript71", "bin", "tsc"),
+    "--noEmit",
+    "--strict",
+    "--skipLibCheck",
+    "--target",
+    "ES2022",
+    "--module",
+    "NodeNext",
+    "--moduleResolution",
+    "NodeNext",
+    "api-consumer.ts",
+  ]);
   if (process.platform !== "win32") {
     run(join(temp, "node_modules", ".bin", manifest.name), ["--version"]);
   }

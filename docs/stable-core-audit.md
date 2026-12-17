@@ -15,7 +15,9 @@ is to document the exports and their roles, then verify the published
 declarations match that documentation. This audit does not recommend removing
 working exports.
 
-This is a static repository audit. No tests were run in this limited environment.
+This is a static contract and coverage audit. The focused typegen CLI and
+TypeView suites pass locally; the full CI workflow passed before the latest
+path-safety test was added. The full suite was not rerun locally.
 
 ## Findings
 
@@ -39,6 +41,13 @@ match the guide.
 limits, and verify declarations and package contents for each release. Internal
 source modules that are not package exports remain implementation details.
 
+`tests/public-api-types.test.ts` compiles a consumer against representative root
+exports and every package subpath. The API guide groups main root exports by
+purpose rather than enumerating every name; the declaration graph itself remains
+the exact contract. `scripts/check-package.mjs` now also compiles that consumer
+against the installed tarball. The focused workspace declaration test passes;
+the tarball check is awaiting the next CI run.
+
 ### Medium: the 1.0 API surface mixes core and optional integrations
 
 `package.json` exposes 13 entry points: the root plus Prettier, record, Zod,
@@ -52,19 +61,16 @@ and checked callback adapters also have documented partial support.
 entry point. A partial adapter is supported at its documented boundary without
 promising unimplemented schema features.
 
-### Medium: the CLI catalogue is larger than the language workflow
+### CLI: verify the full documented command surface
 
-The CLI has 18 commands, including `build`, `emit`, `check`, `run`, `test`, and
-`fmt`, plus `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`,
-`clean`, `tsc`, and setup/help commands. The current roadmap makes all documented
-commands and flags stable, including partial watch behavior and experimental
-type-view machinery.
+The CLI has 19 commands, including `typegen`. The 1.0 decision is to support
+implemented and documented commands and flags, with partial behavior bounded by
+the CLI reference and feature map. Focused command suites cover most workflows;
+`tests/cli-typegen.test.ts` now covers the type-view generator.
 
-**Recommendation:** make the normal authoring/build/check/test/format workflow
-the stable CLI contract. Treat introspection and integration commands as
-separately versioned or experimental until their outputs and options are
-documented as APIs. Avoid freezing internal flags merely because they currently
-appear in help output.
+**Remaining audit:** compare each command's documented arguments and exit
+behavior with focused tests. `docs/feature-coverage.md` now includes `typegen`;
+the generated CLI reference remains sourced from `src/cli/commands.ts`.
 
 ### Low: language breadth is a testing burden, not a syntax-design problem
 
@@ -74,6 +80,16 @@ underlying Effect API used through pipelines rather than new FunkScript syntax.
 The feature map clearly identifies the implemented limits for generic schemas,
 recursive tagged unions, callback checks, framework type views, and watch mode.
 Those limits can remain in 1.0 if diagnostics and documentation stay accurate.
+
+The static pass found no concrete behavior mismatch in parser, type inference,
+pipeline/effect resolution, schemas, source maps, formatting, or diagnostics.
+Existing focused suites cover these areas, but a complete feature-to-test review
+has not been finished.
+
+TypeView validates that inputs and output stay within the project and that its
+output does not overlap source inputs. Focused cases now cover relative and
+absolute source paths outside the project, output paths outside the project, and
+output overlap with source inputs.
 
 **Recommendation:** freeze the accepted syntax and documented semantics; do not
 add more syntax or broaden partial implementations as a 1.0 requirement. Preserve
@@ -101,8 +117,8 @@ project does not intend to maintain a matrix for all of them.
 2. **Generated program contract:** emitted output preserves documented behavior,
    imports, runtime interop, and source-map attribution. Exact formatting and
    private generated names are not API.
-3. **User workflow:** core CLI authoring, build, check, run, test, and format
-   behavior; other commands receive explicit stable/experimental status.
+3. **User workflow:** all implemented and documented CLI commands, including
+   tooling and introspection commands, within their documented boundaries.
 4. **Package API:** keep and document the current compiler root API plus runtime
    and integration entry points; verify their declaration surface before 1.0.
 5. **Compatibility gate:** stable compiler API dependency and verified runtime

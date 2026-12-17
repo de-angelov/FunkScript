@@ -132,7 +132,10 @@ describe("Vite type view", () => {
     await writeFile(file, "export =");
     await expect(view.refresh(file)).rejects.toThrow();
     await expect(
-      readFile(path.join(root, ".funkscript/types/app/broken.d.fun.ts"), "utf8"),
+      readFile(
+        path.join(root, ".funkscript/types/app/broken.d.fun.ts"),
+        "utf8",
+      ),
     ).rejects.toThrow();
   });
 
@@ -158,6 +161,24 @@ describe("Vite type view", () => {
     await expect(new TypeView(root).generate()).rejects.toThrow(
       "cannot represent both",
     );
+  });
+
+  it("rejects source and output paths that escape or overlap the project", async () => {
+    const root = await project();
+    const outside = path.resolve(root, "../outside-fun-type-view");
+
+    expect(
+      () => new TypeView(root, { include: ["../outside-fun-type-view"] }),
+    ).toThrow("input must be inside project root");
+    expect(() => new TypeView(root, { include: [outside] })).toThrow(
+      "input must be inside project root",
+    );
+    expect(
+      () => new TypeView(root, { include: ["app"], outDir: "app/generated" }),
+    ).toThrow("output must be a separate directory inside the project root");
+    expect(
+      () => new TypeView(root, { include: ["app"], outDir: ".." }),
+    ).toThrow("output must be a separate directory inside the project root");
   });
 
   it("detects default exports inside legacy TypeScript blocks", async () => {

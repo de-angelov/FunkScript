@@ -56,8 +56,8 @@ as part of the current root surface; their roles are summarized here:
 | Formatting               | `format`, `checkFormat`, `FormatOptions`, `Formatter`, `Comment`                                                                                   | Format source or build formatting integrations.                                                                                       |
 | Namespaced integrations  | `lsp`, `prettierPlugin`, `zodInterop`, `bunPlugin`, `vitePlugin`, `doc`                                                                            | Use the integration APIs from the root namespace exports. Dedicated package subpaths are available for the integrations listed below. |
 
-The generated declaration files starting at `dist/index.d.ts` are the exact
-named-export contract for a release. This guide groups those exports by
+The generated declaration graph starting at `dist/index.d.ts` is the exact
+named-export contract for a release. This guide groups the root exports by
 purpose; the generated [entry point index](reference/api.md) lists package paths.
 
 ## Package subpaths
