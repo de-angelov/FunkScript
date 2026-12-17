@@ -19,7 +19,8 @@ There are three ways to use FunkScript:
   uses the public `funkscript/vite` plugin and `funkscript tsc` in its typecheck
   workflow. Its project scripts also import `TypeView` and `Lexer` through
   `node_modules/funkscript/dist/...`; those are internal file paths, not
-  supported package entry points.
+  supported package entry points. `funkscript typegen` replaces its direct
+  `TypeView` import; the custom `Lexer` script remains a project-specific lint.
 - **JavaScript and TypeScript tools:** import from `funkscript` to compile,
   check, format, inspect, or incrementally build FunkScript from another tool.
 - **Editor integrations:** use the exported `lsp` namespace or run the CLI's

@@ -38,6 +38,7 @@ import { applyProjectPolicyFlags } from "./policy.js";
 import { startRepl } from "./repl.js";
 import { runCommand } from "./run.js";
 import { testCommand } from "./test.js";
+import { typegenCommand } from "./typegen.js";
 import { runTsc } from "./tsc.js";
 import { checkCliFiles } from "./typecheck.js";
 
@@ -207,6 +208,8 @@ const program = Effect.gen(function* () {
       process.exitCode = code;
       return;
     }
+    case "typegen":
+      return yield* typegenCommand(commandArgs);
     case "lsp":
       return yield* lspCommand(commandArgs);
     case "pipeline-style":

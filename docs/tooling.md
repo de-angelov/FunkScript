@@ -184,6 +184,28 @@ Use distinct output directories for configurations with different source sets. T
 is generated and must not contain hand-edited files. A `.fun` and `.funx` with the same
 stem in the source set are rejected because their JavaScript-style import is ambiguous.
 
+When framework type generation runs without starting Vite, generate the view explicitly
+with the CLI before the framework's generator and TypeScript check:
+
+```sh
+funkscript typegen app
+react-router typegen
+funkscript tsc
+```
+
+`funkscript typegen` defaults to scanning `app/` and writing `.funkscript/types/`;
+pass more files or directories as positionals to change the source set. Use
+`--outDir <dir>` to select a different output directory and include that directory in
+`rootDirs`. This is useful in project scripts, for example:
+
+```json
+{
+  "scripts": {
+    "typecheck": "funkscript typegen app && react-router typegen && funkscript tsc"
+  }
+}
+```
+
 A React Router route can use the actual `.funx` path in its route configuration. Keep
 server-only dependencies referenced only by server route exports so React Router can
 remove them from the client bundle. TypeScript diagnostics in the generated view can

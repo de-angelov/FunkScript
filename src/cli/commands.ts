@@ -66,6 +66,17 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     examples: ["funkscript tsc --noEmit"],
   },
   {
+    name: "typegen",
+    usage: "typegen [files or directories...] [--outDir <dir>]",
+    description:
+      "Generate TypeScript views of FunkScript files for TypeScript and framework tooling outside Vite; defaults to app/ and .funkscript/types/.",
+    examples: [
+      "funkscript typegen",
+      "funkscript typegen app",
+      "funkscript typegen app tests --outDir .cache/fun-types",
+    ],
+  },
+  {
     name: "run",
     usage:
       "run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]",

@@ -53,6 +53,9 @@ export const COMMAND_PARSE_OPTIONS = {
     engine: { type: "string" },
     fast: { type: "boolean" },
   },
+  typegen: {
+    outDir: { type: "string" },
+  },
   test: {
     doctest: { type: "boolean" },
     watch: { type: "boolean" },

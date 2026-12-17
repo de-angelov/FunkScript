@@ -66,6 +66,26 @@ Run the project's TypeScript compiler and map type-view diagnostics to FunkScrip
 funkscript tsc --noEmit
 ```
 
+### `funkscript typegen`
+
+```text
+funkscript typegen [files or directories...] [--outDir <dir>]
+```
+
+Generate TypeScript views of FunkScript files for TypeScript and framework tooling outside Vite; defaults to app/ and .funkscript/types/.
+
+```sh
+funkscript typegen
+```
+
+```sh
+funkscript typegen app
+```
+
+```sh
+funkscript typegen app tests --outDir .cache/fun-types
+```
+
 ### `funkscript run`
 
 ```text
