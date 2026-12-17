@@ -9,29 +9,50 @@ or partial behavior is called out at its boundary in the relevant guide.
 
 ## Compiler and language tooling
 
-Import from `funkscript` for programmatic compiler and editor tooling. The main
-high-level functions are:
+There are three ways to use FunkScript:
+
+- **Applications:** write `.fun`/`.funx` files and use the `funkscript` CLI to
+  check, build, run, test, and format them. The
+  [FunkScript user-login application](https://github.com/de-angelov/FunkScript-user-login)
+  follows this path; it uses the CLI and does not import the JavaScript API.
+- **JavaScript and TypeScript tools:** import from `funkscript` to compile,
+  check, format, inspect, or incrementally build FunkScript from another tool.
+- **Editor integrations:** use the exported `lsp` namespace or run the CLI's
+  language-server command.
+
+The root's high-level compiler functions are:
 
 - `compileString(source, filename?, options?)` returns an Effect that produces
   a `CompileResult` or fails with `CompilerError`. The result includes emitted
   TypeScript, target extension, source and AST, pipeline-resolution metadata,
   and optional source maps.
 - `typeCheckSource(source, filename?, options?)`,
-  `typeCheckFiles(filePaths, options?)`, and `typeCheckVirtualFiles(files,
-options?)` return Effects containing a `TypeCheckResult` and structured
+  `typeCheckFiles(filePaths, options?)`, and
+  `typeCheckVirtualFiles(files, options?)` return Effects containing a
+  `TypeCheckResult` and structured
   diagnostics. FunkScript diagnostic identifiers are carried in
   `diagnosticCode`; TypeScript's numeric `code` is upstream metadata.
 - `format(source, options?)` returns formatted source synchronously. Its
   `pipelineStyle` option selects `bare` or `qualified` output when resolution is
   available. `checkFormat` also reports whether the original input is formatted.
 
-The root additionally re-exports types and APIs from the AST, parser, lexer,
-emitter, diagnostics, incremental build and query tooling, error handling,
-Prettier and Zod adapters, LSP, Vite and Bun plugins, and documentation tooling.
-Those exports are public while present in the root entry point. Prefer the
-dedicated subpath below for integrations; it provides a clearer dependency
-boundary. The package index shows implementation paths, not a complete list of
-all named exports.
+The root also exposes lower-level compiler and tooling APIs. They are supported
+as part of the current root surface; their roles are summarized here:
+
+| Area                     | Main exports                                                                                                                                       | Use                                                                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Source model             | `Program`, `Statement`, `Expression`, `TypeNode`, AST node and pattern types                                                                       | Inspect or transform parsed FunkScript syntax.                                                                                        |
+| Parsing and lexing       | `Parser`, `ParseError`, `Lexer`, `LexerError`, `Token`, `TokenType`, `KEYWORDS`, `BANNED_KEYWORDS`                                                 | Build parser, syntax tooling, or source-inspection integrations.                                                                      |
+| Compilation and emission | `compileString`, `checkString`, `CompileOptions`, `CompileResult`, `CompilerError`, `Emitter`, `EmitterOptions`, `SourceMap`                       | Compile source or work with emitted TypeScript and maps.                                                                              |
+| Type checking            | `typeCheckSource`, `typeCheckFiles`, `typeCheckVirtualFiles`, `CheckOptions`, `TypeCheckResult`, `TypeCheckDiagnostic`, `createTypeCheckCache`     | Check one source, files, or an in-memory project and consume structured diagnostics.                                                  |
+| Incremental analysis     | `IncrementalBuildSession`, `queryFiles`, `queryVirtualFiles`, `QueryOptions`, `auditEscapeHatches`, related result types                           | Power watch/editor tooling, symbol queries, and escape-hatch audits.                                                                  |
+| Diagnostics and errors   | `FunDiagnosticCode`, `diagnosticFields`, repair-hint and diagnostic helpers, `FunkScriptError`, `CompilerError`, `safeCodeFrame`, `toErrorMessage` | Present, classify, or serialize compiler and checker errors.                                                                          |
+| Formatting               | `format`, `checkFormat`, `FormatOptions`, `Formatter`, `Comment`                                                                                   | Format source or build formatting integrations.                                                                                       |
+| Namespaced integrations  | `lsp`, `prettierPlugin`, `zodInterop`, `bunPlugin`, `vitePlugin`, `doc`                                                                            | Use the integration APIs from the root namespace exports. Dedicated package subpaths are available for the integrations listed below. |
+
+The generated declaration files starting at `dist/index.d.ts` are the exact
+named-export contract for a release. This guide groups those exports by
+purpose; the generated [entry point index](reference/api.md) lists package paths.
 
 ## Package subpaths
 
