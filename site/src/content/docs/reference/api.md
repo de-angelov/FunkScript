@@ -9,6 +9,8 @@ This page is generated from [`docs/reference/api.md`](https://github.com/de-ange
 
 Package: `funkscript`.
 
+See the [public API guide](https://github.com/de-angelov/FunkScript/blob/main/docs/public-api.md) for supported usage and stability guarantees.
+
 | Import                   | Implementation                  |
 | ------------------------ | ------------------------------- |
 | `funkscript`             | `./dist/index.js`               |
