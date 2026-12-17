@@ -8,7 +8,7 @@ import {
   splitPassthroughArgs,
   tryParseCommandArgs,
 } from "../src/cli/args.js";
-import { validateCliArgs } from "../src/cli/commands.js";
+import { CLI_COMMANDS, validateCliArgs } from "../src/cli/commands.js";
 import { applyProjectPolicyFlags } from "../src/cli/policy.js";
 
 describe("CLI parseArgs helpers", () => {
@@ -61,6 +61,15 @@ describe("CLI parseArgs helpers", () => {
     expect(validateCliArgs("query", ["--symbol="])).toBe(
       "Option '--symbol' requires a value.",
     );
+  });
+
+  it("rejects unknown options consistently across parsed commands", () => {
+    for (const { name } of CLI_COMMANDS) {
+      if (name === "help" || name === "tsc") continue;
+      expect(validateCliArgs(name, ["--funkscript-contract-invalid"])).toBe(
+        `Unknown option '--funkscript-contract-invalid' for '${name}'. Run 'funkscript ${name} --help' for usage.`,
+      );
+    }
   });
 
   it("parses test arguments while preserving forwarded flags and positionals", () => {

@@ -44,9 +44,11 @@ source modules that are not package exports remain implementation details.
 `tests/public-api-types.test.ts` compiles a consumer against representative root
 exports and every package subpath. The API guide groups main root exports by
 purpose rather than enumerating every name; the declaration graph itself remains
-the exact contract. `scripts/check-package.mjs` now also compiles that consumer
-against the installed tarball. The focused workspace declaration test passes;
-the tarball check is awaiting the next CI run.
+the exact contract. `tests/public-api-surface.test.ts` snapshots exported names
+for every package entry point to flag accidental removals or renames. These
+checks do not snapshot complete signatures, so intentional type changes still
+need consumer tests and release review. `scripts/check-package.mjs` also compiles
+the consumer against the installed tarball.
 
 ### Medium: the 1.0 API surface mixes core and optional integrations
 
@@ -69,8 +71,12 @@ the CLI reference and feature map. Focused command suites cover most workflows;
 `tests/cli-typegen.test.ts` now covers the type-view generator.
 
 **Remaining audit:** compare each command's documented arguments and exit
-behavior with focused tests. `docs/feature-coverage.md` now includes `typegen`;
-the generated CLI reference remains sourced from `src/cli/commands.ts`.
+behavior with focused tests. `tests/cli-args.test.ts` checks unknown-option
+diagnostics across parsed commands, while `tests/cli-command-contract.test.ts`
+checks process exit status and diagnostics across representative dispatch paths.
+Command-specific workflows remain in their focused suites. `docs/feature-coverage.md`
+now includes `typegen`; the generated CLI reference remains sourced from
+`src/cli/commands.ts`.
 
 ### Low: language breadth is a testing burden, not a syntax-design problem
 
