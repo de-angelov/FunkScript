@@ -22,6 +22,7 @@ language rules.
 - [Diagnostic code reference](reference/diagnostics.md) — stable codes, classifications, and explanations.
 - [Package API](reference/api.md) — generated from `package.json` exports.
 - [Checked foreign callbacks](callback-boundaries.md) — explicit runtime boundary adapters and their limits.
+- [Valibot interoperability](interop-valibot.md) — supported directions, schema subset, and async limitation.
 - [Language syntax guide](syntax.md) — authoritative guide to implemented syntax, with clearly marked planned material.
 - [Numeric comparison contributor walkthrough](language-change-journey.md) — implementation guide for contributors; `syntax.md` remains the authoritative language reference.
 - [Language catalogue](reference/language.md) — generated from the LSP documentation source and used for editor hover help.
@@ -29,7 +30,7 @@ language rules.
 - [Tested language examples](reference/tested-examples.md) — generated from tested compiler contract snippets.
 - [CI and release operations](ci-release.md) — operational workflow.
 - [Tooling](tooling.md) and [toolchain](toolchain.md) — supported integration guidance.
-- [Language compatibility policy](compatibility.md) — adopted Strict Zero-Alias compatibility policy for Effect aliases, breaking syntax, and pipeline ambiguity.
+- [Language compatibility policy](compatibility.md) — pre-1.0 breaking-change policy and the planned semver contract for 1.x.
 - [Package entry point migration](package-entrypoint-migration.md) — replacements for removed duplicate import paths.
 
 ## Authoritative sources and drift maintenance
@@ -50,8 +51,8 @@ To prevent documentation drift, documentation facts are categorized into generat
 | Repository scripts (`docs/tooling.md#package-scripts-in-this-repository`)                 | Code-asserted | `package.json` (`scripts`)                                         | `tests/reference-docs.test.ts`                                                 |
 | Feature coverage (`docs/feature-coverage.md`)                                             | Manual        | Source files and docs linked from each row                         | Manual review; verify links against `src/` when features change                |
 | Language semantics & grammar (`docs/syntax.md`)                                           | Manual        | Verified compiler tests in `tests/`                                | Manual review / test suite                                                     |
-| Compatibility & deprecation policy (`docs/compatibility.md`)                              | Manual        | Human project decisions (TASK-102, TASK-104)                       | Manual review / Strict Zero-Alias invariant                                    |
-| Explicit-return migration decision (`docs/tooling.md#explicit-return-migration-decision`) | Manual        | Human project decisions (TASK-104, TASK-166)                       | Manual review / Strict Zero-Alias invariant                                    |
+| Compatibility & deprecation policy (`docs/compatibility.md`)                              | Manual        | Human project decisions recorded in the 1.0 readiness plan          | Manual review against the published semver contract                            |
+| Explicit-return migration decision (`docs/tooling.md#explicit-return-migration-decision`) | Manual        | Human project decisions (TASK-104, TASK-166)                       | Manual review against the documented non-goal                                  |
 | Toolchain helper instructions (`docs/toolchain.md`)                                       | Manual        | `scripts/toolchain.{sh,ps1}`                                       | Tested in `tests/toolchain.test.ts`                                            |
 | Benchmark baseline numbers (`docs/toolchain.md`)                                          | Manual        | Reference host runs (`AMD Ryzen AI 7 350`)                         | Host-dependent informational baselines                                         |
 

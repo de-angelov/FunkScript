@@ -198,8 +198,8 @@ Canonical pipeline style puts each stage on its own line:
 names =
   users
   |> Array.filter((u) => u.active)
-  |> Array.map((u) => u.name)
-  |> Array.join(", ")
+  |> map((u) => u.name)
+  |> join(", ")
 ```
 
 ### Raw TypeScript
@@ -283,7 +283,7 @@ export schema Program = Effect<Void, Never, UserRepo | Logger>
 export identity = <A>(value: A): A => value
 
 export mapOption = <A, B>(value: Option<A>, f: (a: A) => B): Option<B> =>
-  value |> Option.map(f)
+  value |> map(f)
 ```
 
 - Records are structural and deeply `readonly`.
@@ -300,8 +300,8 @@ FunkScript has no `null` or `undefined` values. Optional data is `Option<A>`:
 ```funkscript
 export findName = (users: Array<User>, id: String): Option<String> =>
   users
-  |> Array.findFirst((user) => user.id #= id)
-  |> Option.map((user) => user.name)
+  |> findFirst((user) => user.id #= id)
+  |> map((user) => user.name)
 ```
 
 `Result<A, E>` is used when a pure operation returns either a value or a typed failure. Inside
@@ -394,7 +394,7 @@ answer = () => 42
 identity = <A>(value: A): A => value
 
 greet = (name: String) =>
-  trimmed = name |> String.trim
+  trimmed = name |> trim
   => "Hello, {trimmed}!"
 ```
 
@@ -552,8 +552,8 @@ and tagged-union variants. There is also no ternary operator and no `if` / `else
 names =
   users
   |> Array.filter((u) => u.active)
-  |> Array.map((u) => u.name)
-  |> Array.join(", ")
+  |> map((u) => u.name)
+  |> join(", ")
 ```
 
 Semantics:
@@ -654,8 +654,9 @@ user = {
 }
 
 numbers = [1, 2, 3]
+
 matrix = [
-  [1, 2]
+  [1, 2],
   [3, 4]
 ]
 ```
@@ -918,7 +919,7 @@ export schema Country = {
 }
 
 export countryPageSchema = Page(Country)
-export names = (page: Page<Country>) => page.items |> Array.map((country) => country.name)
+export names = (page: Page<Country>) => page.items |> map((country) => country.name)
 ```
 
 Defaults, recursive generic declarations, and generic tagged-union decoders are not supported.
@@ -967,8 +968,13 @@ export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnkn
 Typed errors are declared with `error` and lower to `Schema.TaggedError`:
 
 ```funkscript
-export error NotFound = { id: String }
-export error ValidationFailed = { field: String, message: String }
+export error NotFound = {
+  id: String
+}
+export error ValidationFailed = {
+  field: String
+  message: String
+}
 export error Boom = {}
 ```
 
@@ -994,7 +1000,7 @@ export findUser = (id: String) =>
     user <- UserRepo.find(id)
     => user
   }
-  |> Effect.catchTag("NotFound", (e) =>
+  |> catchTag("NotFound", (e) =>
     Effect.succeed({ id: e.id, name: "anonymous" })
   )
 ```
@@ -1319,7 +1325,7 @@ export loadProfile = (id: String) =>
     profile <- js fetchProfile(id)
     => profile
   }
-  |> Effect.catchTag("JsInteropError", (e) =>
+  |> catchTag("JsInteropError", (e) =>
     Effect.fail(ProfileUnavailable(e.message))
   )
 ```
@@ -1406,7 +1412,7 @@ or package format.
 | `funkscript doc`            | Generate HTML, Markdown, or JSON documentation from source             |
 | `funkscript doctor`         | Check Node version, module mode, config, and generated type views      |
 | `funkscript query`          | Inspect resolved types, `Effect<A, E, R>` channels, and escape hatches |
-| `funkscript clean`          | Remove `dist/` and `.funkscript/` generated output                      |
+| `funkscript clean`          | Remove `dist/` and `.funkscript/` generated output                     |
 | `funkscript tsc`            | Run `tsc` and map type-view diagnostics back to FunkScript sources     |
 | `funkscript pipeline-style` | Convert stages between bare and qualified pipeline style               |
 | `funkscript version`        | Display the version; aliases `-v` and `--version`                      |
@@ -1530,8 +1536,12 @@ export schema Order = {
   status: "open" | "paid" = "open"
 }
 
-export error OrderNotFound = { id: String }
-export error PaymentDeclined = { reason: String }
+export error OrderNotFound = {
+  id: String
+}
+export error PaymentDeclined = {
+  reason: String
+}
 
 export service Orders = {
   find: (id: String) => Effect<Order, OrderNotFound>
@@ -1549,8 +1559,8 @@ export label = (order: Order) =>
 
 export total = (order: Order) =>
   order.items
-  |> Array.map((item) => item.price * item.quantity)
-  |> Array.reduce(0, (sum, lineTotal) => sum + lineTotal)
+  |> map((item) => item.price * item.quantity)
+  |> reduce(0, (sum, lineTotal) => sum + lineTotal)
 
 export payOrder = (id: String) =>
   effect {
@@ -1588,21 +1598,21 @@ export main =
     _ <- Console.log("{order.id}: {label(order)} — {total(order)}")
     => order
   }
-  |> Effect.provide(OrdersLive)
-  |> Effect.provide(PaymentsLive)
+  |> provide(OrdersLive)
+  |> provide(PaymentsLive)
 ```
 
 ## Compatibility and status
 
-FunkScript is an experimental compiler and toolchain under active development. The language,
-typechecker, compiler, and standard-library bindings evolve quickly. Documented features are
-stable within a minor release, but breaking changes may land across minor versions.
+FunkScript is pre-1.0 and its language, typechecker, compiler, and standard-library bindings may
+change incompatibly before 1.0. The 1.0 scope includes implemented and exposed features within
+their documented limits. After 1.0, documented language behavior and public APIs follow semver:
+breaking changes require a major version, and additions may ship in minor versions.
 
-The project follows a **Strict Zero-Alias Policy**: obsolete constructs, historical shims, and
-ambiguous heuristics are rejected immediately rather than carried through long deprecation
-windows or hidden behind edition flags. When upstream Effect renames an export, FunkScript adopts
-the new name and drops the old one. Update code using the compiler's diagnostic; there is no
-automatic migration codemod.
+Before 1.0, obsolete constructs, historical shims, and ambiguous heuristics may be removed
+immediately rather than carried through long deprecation windows or hidden behind edition flags.
+After 1.0, upstream Effect changes do not bypass FunkScript's semver policy. Update code using
+compiler diagnostics; the project does not provide an automatic migration codemod.
 
 Pre-1.0 guarantees:
 
@@ -1622,6 +1632,6 @@ Pre-1.0 guarantees:
 
 - [Syntax](/guides/syntax/) — a concise tour of canonical syntax.
 - [Tooling](/guides/tooling/) — CLI, formatter, LSP, Vite, and project workflows.
-- [Compatibility](/guides/compatibility/) — the Strict Zero-Alias policy and migration rules.
+- [Compatibility](/guides/compatibility/) — pre-1.0 breaking changes and the 1.x semver policy.
 - The repository's `docs/syntax.md`, `docs/tooling.md`, `grammar.ebnf`, and `docs/reference/`
   contain the full language, tooling, grammar, and generated API references.

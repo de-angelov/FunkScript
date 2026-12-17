@@ -43,6 +43,10 @@ export default defineConfig({
             { label: "Pipelines", slug: "guides/pipelines" },
             { label: "Tooling", slug: "guides/tooling" },
             { label: "Compatibility", slug: "guides/compatibility" },
+            {
+              label: "Valibot Interoperability",
+              slug: "guides/interop-valibot",
+            },
           ],
         },
         {

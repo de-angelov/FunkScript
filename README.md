@@ -19,6 +19,8 @@ It keeps their semantics and emitted code visible, while making effects, schemas
 matching, and immutable updates less ceremonial.
 
 **Status:** experimental compiler and tooling under active development.
+See the [1.0 readiness plan](docs/roadmap-1.0.md) for the stable-surface contract,
+remaining work, and release gates.
 
 <!-- GENERATED: project-facts -->
 ## Generated project facts

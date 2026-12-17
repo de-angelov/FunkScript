@@ -1,6 +1,6 @@
 ---
 title: Syntax
-description: A concise tour of canonical FunkScript syntax — bindings, functions, pipelines, match, schemas, effects, and services.
+description: A concise tour of canonical FunkScript syntax — bindings, functions, JSX, pipelines, match, schemas, effects, and services.
 ---
 
 FunkScript is a small, Effect-first language that compiles to TypeScript targeting Effect,
@@ -77,7 +77,7 @@ add = (a: Number, b: Number) => a + b
 answer = () => 42
 
 greet = (name: String) =>
-  trimmed = name |> String.trim()
+  trimmed = name |> trim()
   => "Hello, {trimmed}!"
 ```
 
@@ -85,6 +85,27 @@ greet = (name: String) =>
 - Generic parameters precede the parameter list: `<A>(value: A) => ...`.
 - An explicit return type goes before an indented body: `(x: Number): Number =>\n  ...`.
 - Calls always require parentheses: `add(1, 2)`. There is no implicit call syntax.
+
+## JSX in `.funx`
+
+`.funx` files accept JSX and compile to TSX for the host project's configured
+runtime. `.fun` files do not enable JSX. Attributes accept literals, expressions,
+and spreads; component props are checked by TypeScript against the generated TSX.
+
+```funkscript
+export Greeting = (props: { name: String }) =>
+  <section className="greeting">
+    <h1>Hello, {props.name}</h1>
+  </section>
+
+export EmptyState = () => <></>
+```
+
+FunkScript does not bundle React or choose a JSX runtime. Optional-record spreads
+are limited to verified component contracts and create the usual JavaScript props
+object; they do not preserve record identity. Narrow or decode `Unknown` values
+before using them as known props. See the [authoritative syntax reference](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md)
+for detailed rules.
 
 ## Pipelines
 
@@ -94,8 +115,8 @@ greet = (name: String) =>
 names =
   users
   |> Array.filter((u) => u.active)
-  |> Array.map((u) => u.name)
-  |> Array.join(", ")
+  |> map((u) => u.name)
+  |> join(", ")
 ```
 
 - `value |> f` means `f(value)`.
@@ -217,6 +238,7 @@ time; use `Schema.decodeUnknown(Name)` for untrusted input.
 
 ```funkscript
 id = UUID("0b9e6c1e-5f6a-4c6e-9a43-0c2f3b1d9e7a")
+
 ada = User({
   id
   name: "Ada"
@@ -227,8 +249,13 @@ ada = User({
 Typed errors use `error` and lower to `Schema.TaggedError`:
 
 ```funkscript
-export error NotFound = { id: String }
-export error ValidationFailed = { field: String, message: String }
+export error NotFound = {
+  id: String
+}
+export error ValidationFailed = {
+  field: String
+  message: String
+}
 ```
 
 A record schema containing functions or Effects is a compile-time contract, not a runtime

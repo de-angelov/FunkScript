@@ -6,23 +6,30 @@ This document defines FunkScript's compatibility policy across three key evoluti
 2. **Breaking language and syntax changes** and deprecation lifecycle.
 3. **Type-directed pipeline companion resolution** and ambiguity diagnostics without priority fallback.
 
-Under the human-approved project policy ([TASK-102](tooling.md#language-compatibility-policy)), FunkScript adopts a **Strict Zero-Alias Policy**. Because FunkScript is in active early development with zero external production consumers, obsolete constructs, historical shims, and ambiguous heuristics are rejected immediately rather than maintained across long deprecation windows or hidden behind edition flags.
+FunkScript is pre-1.0 and has no existing users whose compatibility must be preserved. Before 1.0, the project may make breaking changes to correct inconsistencies, remove obsolete constructs, or define a coherent public API. The 1.0 release is intended to support all implemented and exposed features, including features documented as partial within their stated limits. After 1.0, the semver policy below applies to documented language behavior and public APIs.
 
 ---
 
 ## 1. Core Compatibility Guarantees and Project Status
 
-### Pre-1.0 Development Status
+### Pre-1.0 and 1.x Compatibility Status
 
-FunkScript is currently version `0.1.x`. During pre-1.0 development:
+FunkScript is currently pre-1.0 (the package version is maintained in `package.json`). Before 1.0:
 
 - The language syntax, typechecker, compiler, and standard library bindings evolve rapidly.
-- Backwards compatibility guarantees apply to verified and documented language features within minor releases, but breaking changes may be introduced across minor versions (e.g. `0.1.0` to `0.2.0`) to correct design defects, improve type safety, or synchronize with the Effect ecosystem.
+- Breaking changes may be introduced in any pre-1.0 release to correct design defects, improve type safety, and establish the 1.0 contract. Release notes should identify user-visible changes.
 - No historical shims, legacy-syntax edition flags, or multi-release transitional wrappers are maintained for obsolete constructs. Active CLI and `funkscript.config.fun` flags (`--no-ts`, `--no-global-this`, `--bare-pipelines`, `--no-deep-destructure`, and `effectOnly`) enforce stricter project dialect restrictions rather than backwards-compatibility modes.
+
+Starting with 1.0:
+
+- Documented language semantics and documented public package APIs follow semver. Breaking changes require a major version; additive features may be released in a minor version.
+- Bug fixes may change behavior only when correcting behavior that contradicts the documented contract. Such corrections must be called out in release notes when they may affect users.
+- Deprecated public APIs should have a transition period where practical. The project may remove an API without a transition when retaining it is unsafe or technically impractical, and must explain that decision in release notes.
+- The supported feature set includes implemented and exposed behavior, including AssemblyScript integration and partial features within their documented boundaries. Planned and unimplemented features are not part of the 1.0 contract.
 
 ### The Strict Zero-Alias Invariant
 
-The Strict Zero-Alias invariant guarantees that:
+Before 1.0, the Strict Zero-Alias invariant means that:
 
 - **No legacy alias accumulation:** FunkScript does not retain parallel naming schemes or multiple syntactic ways to express the same underlying construct.
 - **Immediate upstream alignment:** Public module member names match the installed Effect v4 ecosystem exports directly.
@@ -37,13 +44,13 @@ The Strict Zero-Alias invariant guarantees that:
 
 FunkScript is built natively on the Effect ecosystem (targeting Effect v4+). Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`.
 
-### Deprecation Lifecycle for Effect Aliases
+### Effect Upstream Changes
 
-When upstream Effect renames, restructures, or deprecates module exports:
+Before 1.0, FunkScript may adopt upstream Effect names immediately and remove obsolete aliases. After 1.0, when upstream Effect renames, restructures, or deprecates exports:
 
-1. **Immediate Canonical Adoption:** FunkScript adopts the new canonical export name in compiler companion catalogs and documentation.
-2. **Zero Retention Windows:** Obsolete Effect aliases are not retained behind deprecation warnings or long grace periods. They are removed immediately.
-3. **Canonical names:** Use Effect v4 names; historical aliases are rejected.
+1. **Compatibility review:** The project decides whether the upstream change is a bug fix, additive improvement, or breaking change under FunkScript's published contract.
+2. **Semver applies:** A change that breaks documented FunkScript behavior requires a major release. A compatibility alias or deprecation period may be used where practical.
+3. **Document the decision:** Release notes and the compatibility guide identify the canonical spelling and any transition path.
 
 ### Code Examples: Effect Aliases
 
@@ -245,7 +252,7 @@ The Language Server Protocol (LSP) implementation supports developers when encou
 
 | Domain                   | Policy                 | Compiler / Tooling Behavior                                                                                                                                                 | Developer Action                                                                      |
 | ------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Effect Aliases**       | Strict Zero-Alias      | Immediate removal; synchronized with upstream Effect v4 public exports.                                                                                                     | Use canonical Effect v4 operation names.                                              |
+| **Effect Aliases**       | Semver after 1.0       | Pre-1.0 aliases may be removed immediately; after 1.0, breaking changes follow the published semver policy.                                                                 | Use documented canonical Effect v4 operation names.                                   |
 | **Breaking Syntax**      | Static Rejection       | Parse/compile error citing canonical syntax; zero codemod rewrite risk.                                                                                                     | Update syntax manually using compiler diagnostic guidance.                            |
 | **Pipeline Resolution**  | Type-Directed          | Resolved via receiver type inference using TypeScript compilation context.                                                                                                  | Write idiomatic pipelines with typed inputs or local bindings.                        |
 | **Pipeline Ambiguity**   | Zero Priority Fallback | `PipelineResolutionError` listing all candidate companions; no guessing.                                                                                                    | Explicitly qualify bare stages (e.g. `Array.map`) or annotate receiver.               |

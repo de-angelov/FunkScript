@@ -7,6 +7,9 @@ The [feature map](/reference/features/) is the complete status inventory. This p
 work that is not fully shipped. The repository's `docs/proposal.md` and `docs/pit-of-success.md`
 record design history; they are not implementation contracts.
 
+See the repository's [FunkScript 1.0 readiness plan](https://github.com/de-angelov/FunkScript/blob/main/docs/roadmap-1.0.md)
+for the stable-surface contract and release gates.
+
 ## Partial
 
 These capabilities work, with a documented limit or an incomplete exposure:
@@ -19,11 +22,12 @@ These capabilities work, with a documented limit or an incomplete exposure:
   test suite; there is no coverage-guided fuzzer yet.
 - **Checked callback adapters (`funkscript/callback`):** only a narrow subset of callback-bearing
   records gets generated checks.
-- **Valibot adapter (`funkscript/valibot`):** exported, with no user guide yet.
-- **Server/client boundary (`serverBoundary`):** available in the plugins, not yet documented in depth.
+- **Valibot adapter (`funkscript/valibot`):** supported Effect AST conversion is partial; the
+  synchronous validation direction and unsupported schema nodes are documented in the
+  [Valibot guide](/guides/interop-valibot/).
+- **Framework type views:** framework route/type-view behavior is opt-in and framework-specific
+  behavior is outside FunkScript's test suite.
 - **Watch builds:** reject `--sourcemap`, `--bin`, and `--no-check`.
-- **Framework integration:** route configuration and type views work, but framework behavior is outside
-  FunkScript's own tests.
 - **Effect tests:** the `@effect/vitest` pattern is documented, but it depends on the project's packages.
 
 ## Planned

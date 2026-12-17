@@ -1,30 +1,32 @@
 ---
 title: Compatibility
-description: FunkScript's Strict Zero-Alias compatibility policy, pre-1.0 guarantees, breaking syntax rules, pipeline ambiguity diagnostics, and how to migrate.
+description: FunkScript's pre-1.0 and 1.x compatibility policy, breaking syntax rules, pipeline ambiguity diagnostics, and how to migrate.
 ---
 
-FunkScript follows a **Strict Zero-Alias Policy**. Because the project is in active pre-1.0 development (`0.1.x`) with no external production consumers, obsolete constructs, historical shims, and ambiguous heuristics are rejected immediately instead of being carried through long deprecation windows or hidden behind edition flags.
+FunkScript is pre-1.0 and has no existing users whose compatibility must be preserved. Before 1.0, breaking changes may be made to correct inconsistencies, remove obsolete constructs, or define the public API. The 1.0 release is intended to support all implemented and exposed features, including partial features within their documented limits. After 1.0, documented language behavior and public APIs follow semver.
 
 ## Policy at a glance
 
-| Area                 | Policy                 | What the compiler does                                      | What you do                                              |
-| -------------------- | ---------------------- | ----------------------------------------------------------- | -------------------------------------------------------- |
-| Effect aliases       | Strict zero-alias      | Removes obsolete aliases; tracks upstream Effect v4 exports | Use canonical Effect v4 names                            |
-| Breaking syntax      | Static rejection       | Parse/compile error citing canonical syntax                 | Update code manually using the diagnostic                |
-| Pipeline resolution  | Type-directed          | Resolves bare stages from the receiver's inferred type      | Type your pipeline inputs or bind them locally           |
-| Pipeline ambiguity   | Zero priority fallback | `PipelineResolutionError` listing every candidate companion | Qualify the stage (`Array.map`) or annotate the receiver |
-| Relational operators | Number-only            | Rejects non-numeric comparisons                             | Use Effect `Order` for strings and domain types          |
-| Explicit returns     | Explicit invariant     | Rejects trailing bare expressions in blocks                 | End multi-statement blocks with `=> value`               |
+| Area                 | Policy                 | What the compiler does                                        | What you do                                              |
+| -------------------- | ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------- |
+| Effect aliases       | Semver after 1.0       | Pre-1.0 aliases may be removed; post-1.0 breaks follow semver | Use documented canonical Effect v4 names                 |
+| Breaking syntax      | Static rejection       | Parse/compile error citing canonical syntax                   | Update code manually using the diagnostic                |
+| Pipeline resolution  | Type-directed          | Resolves bare stages from the receiver's inferred type        | Type your pipeline inputs or bind them locally           |
+| Pipeline ambiguity   | Zero priority fallback | `PipelineResolutionError` listing every candidate companion   | Qualify the stage (`Array.map`) or annotate the receiver |
+| Relational operators | Number-only            | Rejects non-numeric comparisons                               | Use Effect `Order` for strings and domain types          |
+| Explicit returns     | Explicit invariant     | Rejects trailing bare expressions in blocks                   | End multi-statement blocks with `=> value`               |
 
-## Pre-1.0 guarantees
+## Pre-1.0 and 1.x compatibility
 
 - Language syntax, the typechecker, the compiler, and standard library bindings evolve rapidly.
-- Documented language features are stable within a minor release, but breaking changes may land **across** minor versions (for example `0.1.0` to `0.2.0`) to fix design defects, improve type safety, or sync with Effect.
+- Before 1.0, breaking changes may land in any release to fix design defects, improve type safety, and establish the 1.0 contract. Release notes should identify user-visible changes.
 - No transitional wrappers, compatibility flags, or multi-release shims are maintained for obsolete constructs.
+- From 1.0, breaking changes to documented behavior or public APIs require a major version. Additions may ship in minor versions; deprecations should provide a transition period where practical.
+- Implemented and exposed features, including AssemblyScript integration and partial features within documented limits, are in 1.0 scope. Planned and unimplemented features are not.
 
 ## Effect aliases
 
-Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`. When upstream Effect renames an export, FunkScript adopts the new name immediately and drops the old one without a grace period.
+Companion modules (`Array`, `Chunk`, `Duration`, `Effect`, `Layer`, `Option`, `Result`, `Schedule`, `Schema`, `Stream`, `String`, `Struct`) are imported directly from `"effect"`. Before 1.0, FunkScript may adopt upstream names immediately. After 1.0, changes to documented FunkScript behavior follow the semver policy, even when they originate upstream.
 
 ```funkscript
 # Obsolete (rejected)

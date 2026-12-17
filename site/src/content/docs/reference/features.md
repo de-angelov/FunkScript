@@ -78,36 +78,36 @@ The repository version of this map, with source file links, is
 
 ## Pattern matching
 
-| Feature                                  | Status  | Notes                                                                      |
-| ---------------------------------------- | ------- | -------------------------------------------------------------------------- |
-| Value and structural `match`             | Shipped | Expression-valued; replaces `switch`.                                      |
-| Subjectless `match` for boolean branches | Shipped | Replaces `if`/`else`; `\| _ =>` is the fallback.                           |
-| Or-patterns (`\| A \| B =>`)             | Shipped | Several patterns share one arm.                                            |
-| Exhaustiveness checks                    | Shipped | Missing finite-union cases are diagnosed; the LSP can fill missing arms.   |
-| Raw JavaScript `null` and `undefined`    | Shipped | Matched distinctly.                                                        |
+| Feature                                  | Status  | Notes                                                                       |
+| ---------------------------------------- | ------- | --------------------------------------------------------------------------- |
+| Value and structural `match`             | Shipped | Expression-valued; replaces `switch`.                                       |
+| Subjectless `match` for boolean branches | Shipped | Replaces `if`/`else`; `\| _ =>` is the fallback.                            |
+| Or-patterns (`\| A \| B =>`)             | Shipped | Several patterns share one arm.                                             |
+| Exhaustiveness checks                    | Shipped | Missing finite-union cases are diagnosed; the LSP can fill missing arms.    |
+| Raw JavaScript `null` and `undefined`    | Shipped | Matched distinctly.                                                         |
 | `when` guards                            | Shipped | The early-return form needs `allowEarlyReturns` in `funkscript.config.fun`. |
 
 ## JSX (`.funx`)
 
-| Feature                                   | Status  | Notes                                                                                       |
-| ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------- |
-| `.funx` compiles to TSX                   | Shipped | Typed component props and attribute spreads.                                                |
-| React and Solid starters                  | Shipped | `init --template vite-react` and `init --template vite-solid`.                              |
-| Framework route and type-view integration | Partial | Opt-in type views for tools outside Vite. Framework behavior is outside FunkScript's tests. |
-| Consolidated JSX syntax section           | Partial | JSX rules are spread across the syntax reference.                                           |
+| Feature                                   | Status  | Notes                                                                                                    |
+| ----------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| `.funx` compiles to TSX                   | Shipped | Typed component props and attribute spreads.                                                             |
+| React and Solid starters                  | Shipped | `init --template vite-react` and `init --template vite-solid`.                                           |
+| Framework route and type-view integration | Partial | Opt-in type views for tools outside Vite. Framework behavior is outside FunkScript's tests.              |
+| JSX syntax guide                          | Shipped | `.funx` source, TSX emission, expressions, fragments, component props, and spread limits are documented. |
 
 ## Interop
 
-| Feature                                     | Status  | Notes                                                                                    |
-| ------------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
-| `js` operator for Promises and native calls | Shipped | Failures are `JsInteropError`. Needs the `funkscript/js` runtime adapter at runtime.     |
-| `ts { ... }` escapes and TypeScript types   | Shipped | Explicit boundary; `--no-ts` audits it away.                                             |
-| `as { ... }` AssemblyScript kernels         | Shipped | Compiles to WebAssembly with typed companions `.effect`, `.raw`, and `.scoped`; SIMD on. |
-| `funkscript/zod`                            | Shipped | `fromZod` and `toZod`.                                                                   |
-| `funkscript/record`                         | Shipped | `omit`, `optionalProperty`, and `propertyPresence`.                                      |
-| `funkscript/callback`                       | Partial | Checked adapters for explicit callback boundaries; only a narrow subset is generated.    |
-| `funkscript/valibot`                        | Partial | Adapters are exported; no user guide yet.                                                |
-| `funkscript/prettier`                       | Shipped | Prettier plugin for FunkScript sources.                                                  |
+| Feature                                     | Status  | Notes                                                                                               |
+| ------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `js` operator for Promises and native calls | Shipped | Failures are `JsInteropError`. Needs the `funkscript/js` runtime adapter at runtime.                |
+| `ts { ... }` escapes and TypeScript types   | Shipped | Explicit boundary; `--no-ts` audits it away.                                                        |
+| `as { ... }` AssemblyScript kernels         | Shipped | Compiles to WebAssembly with typed companions `.effect`, `.raw`, and `.scoped`; SIMD on.            |
+| `funkscript/zod`                            | Shipped | `fromZod` and `toZod`.                                                                              |
+| `funkscript/record`                         | Shipped | `omit`, `optionalProperty`, and `propertyPresence`.                                                 |
+| `funkscript/callback`                       | Partial | Checked adapters for explicit callback boundaries; only a narrow subset is generated.               |
+| `funkscript/valibot`                        | Partial | Effect-to-Valibot supports a documented AST subset; Valibot-to-Effect wraps synchronous validation. |
+| `funkscript/prettier`                       | Shipped | Prettier plugin for FunkScript sources.                                                             |
 
 ## CLI
 
@@ -128,7 +128,7 @@ The repository version of this map, with source file links, is
 | `doc`                   | Shipped  | HTML, Markdown, or JSON API docs.                                                                                               |
 | `query`                 | Shipped  | Resolved types, `Effect<A, E, R>` channels, typed holes, and escapes.                                                           |
 | `pipeline-style`        | Shipped  | Converts pipeline stages to bare or qualified form.                                                                             |
-| `clean`                 | Shipped  | Removes `dist/` and `.funkscript/`.                                                                                              |
+| `clean`                 | Shipped  | Removes `dist/` and `.funkscript/`.                                                                                             |
 | `version`               | Shipped  | Also `-v` and `--version`.                                                                                                      |
 | `dev`, `preview`, `add` | Non-goal | Use Vite, your framework, and your package manager.                                                                             |
 
@@ -154,14 +154,14 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 
 ## Build and editor integrations
 
-| Integration                               | Status  | Notes                                                                                                   |
-| ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| Vite plugin (`funkscript/vite`)           | Shipped | In-memory compile in dev and build; policy options, `types`, and `serverBoundary`.                      |
-| Generated type view                       | Shipped | Opt-in `.funkscript/types` for framework tools; see [Tooling](/guides/tooling/).                         |
-| Bun plugin (`funkscript/bun`)             | Shipped | Shares the policy options; `funkscript/bun/preload` is the preload entry.                               |
-| esbuild plugin (`funkscript/esbuild`)     | Shipped | Shares the policy options and resolves `.js` imports to `.fun`/`.funx` companions.                      |
-| Server/client boundary (`serverBoundary`) | Partial | Keeps `*.server` modules out of client bundles. Available in the plugins; not yet documented in depth.  |
-| VS Code extension                         | Shipped | Check, format, restart the server, and open generated TypeScript. In the repository's `editors/vscode`. |
+| Integration                               | Status  | Notes                                                                                                     |
+| ----------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| Vite plugin (`funkscript/vite`)           | Shipped | In-memory compile in dev and build; policy options, `types`, and `serverBoundary`.                        |
+| Generated type view                       | Shipped | Opt-in `.funkscript/types` for framework tools; see [Tooling](/guides/tooling/).                          |
+| Bun plugin (`funkscript/bun`)             | Shipped | Shares the policy options; `funkscript/bun/preload` is the preload entry.                                 |
+| esbuild plugin (`funkscript/esbuild`)     | Shipped | Shares the policy options and resolves `.js` imports to `.fun`/`.funx` companions.                        |
+| Server/client boundary (`serverBoundary`) | Shipped | Compile-time guard in Vite, Bun, and esbuild with configurable patterns; not a runtime security boundary. |
+| VS Code extension                         | Shipped | Check, format, restart the server, and open generated TypeScript. In the repository's `editors/vscode`.   |
 
 ## Formatting
 
@@ -173,13 +173,13 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 
 ## Testing and documentation
 
-| Feature                            | Status  | Notes                                                                               |
-| ---------------------------------- | ------- | ----------------------------------------------------------------------------------- |
-| `funkscript/test` helpers          | Shipped | `describe`, `it`, `test`, `expect`, and lifecycle hooks over Vitest or Bun.         |
-| Effect tests with `@effect/vitest` | Partial | Documented pattern; requires `@effect/vitest` in the project.                       |
+| Feature                            | Status  | Notes                                                                                |
+| ---------------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `funkscript/test` helpers          | Shipped | `describe`, `it`, `test`, `expect`, and lifecycle hooks over Vitest or Bun.          |
+| Effect tests with `@effect/vitest` | Partial | Documented pattern; requires `@effect/vitest` in the project.                        |
 | Doctests (runnable `///` examples) | Shipped | `funkscript test --doctest` checks documented `funkscript` fences in module context. |
-| Fuzzing of lexer and parser        | Partial | Deterministic random and truncated-input harness; no coverage-guided fuzzer.        |
-| `doc` and `explain`                | Shipped | API docs from source; offline language reference.                                   |
+| Fuzzing of lexer and parser        | Partial | Deterministic random and truncated-input harness; no coverage-guided fuzzer.         |
+| `doc` and `explain`                | Shipped | API docs from source; offline language reference.                                    |
 
 ## Configuration
 

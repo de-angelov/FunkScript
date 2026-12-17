@@ -792,6 +792,31 @@ whose first parameter declares optional record fields; records with field defaul
 and unknown component targets remain restricted. React constructs its usual props
 object, so a JSX spread does not preserve the original record's identity.
 
+### 3.1.2 JSX in `.funx` files
+
+JSX is accepted in `.funx` files and emitted as TSX for the project's configured
+JSX runtime. It is not enabled in `.fun` files. Use uppercase names for component
+values and lowercase names for intrinsic elements, following the TSX conventions
+of the host framework. Attributes may be literals, expressions in braces, or
+spreads; child expressions use braces as in TSX.
+
+```funkscript
+export Greeting = (props: { name: String }) =>
+  <section className="greeting">
+    <h1>Hello, {props.name}</h1>
+  </section>
+
+export EmptyState = () => <></>
+```
+
+The TypeScript checker validates component props against the types available to
+the generated TSX. FunkScript does not bundle React or choose a framework's JSX
+runtime; configure the TypeScript project and runtime as required by the host
+framework. JSX record spreads follow the optional-record rules above: forwarding
+is limited to verified component contracts, and a spread creates the normal
+JavaScript props object rather than preserving record identity. Unknown values
+must be narrowed or decoded before they can be used as known props.
+
 ### 3.2 Calls and methods
 
 Calls require parentheses:

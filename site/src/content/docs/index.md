@@ -19,5 +19,5 @@ are not accepted by the compiler or exposed by the CLI today.
 - [Pipelines](/guides/pipelines/) — data-last pipelines, `catch`, and deferred thunk pipelines.
 - [Tooling](/guides/tooling/) — the CLI, formatter, language server, test runner, and build plugins.
 - [Feature map](/reference/features/) — every feature by category, with its status.
-- [Compatibility](/guides/compatibility/) — the Strict Zero-Alias policy and migration rules.
+- [Compatibility](/guides/compatibility/) — pre-1.0 breaking changes and the 1.x semver policy.
 - [Roadmap](/project/roadmap/) — shipped, partial, planned, and non-goal capabilities.

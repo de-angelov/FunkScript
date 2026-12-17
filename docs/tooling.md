@@ -219,7 +219,7 @@ site dependencies, builds the Astro site, and verifies every internal link and a
 
 ## Language compatibility policy
 
-Under the human-approved language compatibility policy (TASK-102), FunkScript adopts a **Strict Zero-Alias Policy**. Because FunkScript is in early active development with zero external production consumers, obsolete constructs and historical shims are removed immediately rather than maintained across deprecation windows or hidden behind edition flags. See [Language and ecosystem compatibility policy](compatibility.md) for the full policy specification.
+Before 1.0, FunkScript may remove obsolete constructs and historical shims immediately rather than maintaining them across deprecation windows or hiding them behind edition flags. After 1.0, breaking changes to documented behavior follow the semver policy. See [Language and ecosystem compatibility policy](compatibility.md) for the full policy specification.
 
 The policy governs three key evolutionary areas:
 
@@ -272,11 +272,11 @@ Under the human-approved decision for TASK-104 and TASK-166, FunkScript has **de
 
 ### Decision rationale and compatibility policy
 
-In alignment with FunkScript's [Strict Zero-Alias compatibility policy](#language-compatibility-policy):
+In alignment with FunkScript's [pre-1.0 compatibility policy](compatibility.md):
 
-- FunkScript is in early active development with zero external production consumers.
+- FunkScript may make breaking changes before 1.0 to establish its public language and API contract.
 - No automated CLI command (such as `funkscript migrate`) performs automatic silent rewrites on build.
-- Historical migration shims and legacy return AST properties have been retired in accordance with the Strict Zero-Alias Policy.
+- Historical migration shims and legacy return AST properties have been retired; this remains a documented non-goal for 1.0.
 - Codebases rely strictly on immediate, actionable compiler diagnostics (`ParseError: Function block must end with an explicit '=> returnValue'` and `ParseError: Effect block must end with an explicit '=> returnValue'`) to guide developers during manual updates.
 
 ### Ambiguous cases and safety risks
