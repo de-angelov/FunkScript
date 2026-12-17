@@ -18,10 +18,11 @@ import { getBunPluginRuntime, isBunRuntime } from "./bun-env.js";
  * Node-specific pipe handles, so under Bun we hand the API process a pair of
  * FIFOs and give the client compatible fd handles instead.
  *
- * This module must be imported before `typescript71` so the patched `spawn`
- * is in place when the client starts its native process. Bun snapshots ESM
- * named imports, so the patch also installs a tiny Bun loader for the sync
- * channel that swaps its `spawn` import for the shim.
+ * This module must be imported before `typescript71` so its builtin
+ * `child_process.spawn` is patched before the client starts its native process.
+ * Older TypeScript 7 builds captured `spawn` as an ESM named import, so the
+ * loader rewrite remains for those builds; 7.1.2 retrieves the builtin at
+ * runtime and observes the patched method directly.
  */
 
 interface CompatHandle {
@@ -57,11 +58,8 @@ function installBunCompat(): void {
 
   nodeChildProcess.spawn = patchedSpawn as typeof nodeChildProcess.spawn;
 
-  // Bun snapshots ESM named imports from builtins, so replacing
-  // `child_process.spawn` alone never reaches a module that already wrote
-  // `import { spawn } from "node:child_process"`. TypeScript 7's sync client
-  // does exactly that, so expose the shim and rewrite that one import while
-  // Bun loads it.
+  // Expose the shim for older TypeScript 7 builds that captured a named
+  // builtin import before the property was patched.
   (globalThis as Record<string, unknown>).__funkscriptBunSpawn = patchedSpawn;
   installSyncChannelRewrite();
 
