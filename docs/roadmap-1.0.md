@@ -217,14 +217,15 @@ and compiler output, types, diagnostics, or package contents.
 Existing focused coverage provides a starting point for the audit; this is a file
 inventory, not a claim that the suites have been rerun for 1.0:
 
-| Area                                       | Existing focused coverage                                                                                                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Language contracts, lexer, and parser      | `tests/language-contracts.test.ts`, `tests/lexer.test.ts`, `tests/parser.test.ts`, `tests/lexer-jsx.test.ts`, `tests/parser-jsx.test.ts`, `tests/conformance-pipeline.test.ts` |
-| Pipelines and effects                      | `tests/pipeline.test.ts`, `tests/pipeline-catalog.test.ts`, `tests/thunk-pipeline.test.ts`, `tests/lsp-thunk-pipeline.test.ts`, `tests/catch-pipeline.test.ts`                 |
-| Schemas and imports                        | `tests/schema.test.ts`, `tests/generic-schema-defaults.test.ts`, `tests/generic-tagged-schemas.test.ts`, `tests/imported-schemas.test.ts`, `tests/reexport-schema.test.ts`     |
-| Source maps and formatting                 | `tests/sourcemap.test.ts`, `tests/formatter.test.ts`, `tests/funx-formatter.test.ts`, `tests/formatter-bare-pipelines.test.ts`                                                 |
-| Diagnostics and package surface            | `tests/diagnostic-catalog.test.ts`, `tests/diagnostics-json.test.ts`, `tests/package-entrypoints.test.ts`, `tests/real-package-interop.test.ts`                                |
-| AssemblyScript and foreign schema adapters | `tests/assemblyscript.test.ts`, `tests/interop-zod.test.ts`, `tests/valibot-interop.test.ts`, `tests/interop-record-algebra.test.ts`                                           |
+| Area                                        | Existing focused coverage                                                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Language contracts, lexer, and parser       | `tests/language-contracts.test.ts`, `tests/lexer.test.ts`, `tests/parser.test.ts`, `tests/lexer-jsx.test.ts`, `tests/parser-jsx.test.ts`, `tests/conformance-pipeline.test.ts` |
+| Pipelines and effects                       | `tests/pipeline.test.ts`, `tests/pipeline-catalog.test.ts`, `tests/thunk-pipeline.test.ts`, `tests/lsp-thunk-pipeline.test.ts`, `tests/catch-pipeline.test.ts`                 |
+| Schemas and imports                         | `tests/schema.test.ts`, `tests/generic-schema-defaults.test.ts`, `tests/generic-tagged-schemas.test.ts`, `tests/imported-schemas.test.ts`, `tests/reexport-schema.test.ts`     |
+| Source maps and formatting                  | `tests/sourcemap.test.ts`, `tests/formatter.test.ts`, `tests/funx-formatter.test.ts`, `tests/formatter-bare-pipelines.test.ts`                                                 |
+| Diagnostics and package surface             | `tests/diagnostic-catalog.test.ts`, `tests/diagnostics-json.test.ts`, `tests/package-entrypoints.test.ts`, `tests/real-package-interop.test.ts`                                |
+| CLI type views and mapped TypeScript checks | `tests/cli-typegen.test.ts`, `tests/vite-type-view.test.ts`, `tests/tsc-mapping.test.ts`                                                                                       |
+| AssemblyScript and foreign schema adapters  | `tests/assemblyscript.test.ts`, `tests/interop-zod.test.ts`, `tests/valibot-interop.test.ts`, `tests/interop-record-algebra.test.ts`                                           |
 
 The focused suites must be reviewed against the final stable-surface inventory;
 presence alone does not prove complete coverage. Do not rerun the resource-heavy
