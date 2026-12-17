@@ -15,6 +15,11 @@ There are three ways to use FunkScript:
   check, build, run, test, and format them. The
   [FunkScript user-login application](https://github.com/de-angelov/FunkScript-user-login)
   follows this path; it uses the CLI and does not import the JavaScript API.
+- **Framework integrations:** [Country Rank 2](https://github.com/de-angelov/country-rank2)
+  uses the public `funkscript/vite` plugin and `funkscript tsc` in its typecheck
+  workflow. Its project scripts also import `TypeView` and `Lexer` through
+  `node_modules/funkscript/dist/...`; those are internal file paths, not
+  supported package entry points.
 - **JavaScript and TypeScript tools:** import from `funkscript` to compile,
   check, format, inspect, or incrementally build FunkScript from another tool.
 - **Editor integrations:** use the exported `lsp` namespace or run the CLI's
@@ -65,10 +70,10 @@ purpose; the generated [entry point index](reference/api.md) lists package paths
 | `funkscript/zod`         | Zod/Effect Schema conversion and decoding helpers. See the [interop guide](syntax.md#84-imported-typescript-schemas).                                                                               |
 | `funkscript/valibot`     | Valibot and Effect Schema conversion for the documented supported subset. See [Valibot interoperability](interop-valibot.md).                                                                       |
 | `funkscript/prettier`    | Prettier plugin for FunkScript files.                                                                                                                                                               |
-| `funkscript/vite`        | Vite plugin, configured with `funkscriptPlugin`.                                                                                                                                                    |
-| `funkscript/bun`         | Bun plugin, configured with `funkscriptBunPlugin` (also `bunPlugin` and default export).                                                                                                            |
+| `funkscript/vite`        | Vite plugin, configured with `funkscriptPlugin`; supports optional type-view generation through its `types` option.                                                                                 |
+| `funkscript/bun`         | Bun plugin, configured with `funkscriptBunPlugin` (also `bunPlugin` and default export); also exports `TypeView` and its options.                                                                   |
 | `funkscript/bun/preload` | Side-effect preload that installs Bun integration and test globals.                                                                                                                                 |
-| `funkscript/esbuild`     | esbuild plugin, configured with `funkscriptEsbuildPlugin`.                                                                                                                                          |
+| `funkscript/esbuild`     | esbuild plugin, configured with `funkscriptEsbuildPlugin`; also exports `TypeView` and its options.                                                                                                 |
 | `funkscript/test`        | Test API proxies such as `describe`, `it`, `test`, `expect`, hooks, and `vi`; uses the active test runner's globals when available.                                                                 |
 
 Integration options and peer dependency requirements are documented in the
