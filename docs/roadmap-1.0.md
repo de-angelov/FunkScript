@@ -140,15 +140,15 @@ Bun. VS Code declares `^1.91.0`. These declarations are broader than the
 versions actually covered by CI, so they are not yet evidence that every
 version in each range is compatible.
 
-TypeScript is a release blocker. Production code currently imports the
-`typescript71` `7.1.0-beta` API, while repository development also depends on
-TypeScript `^5.9.3`; there is no version matrix. TypeScript 7.1 has reached
-release candidate, but has not yet reached stable as of this plan
-([official RC announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-rc/)).
-Before 1.0, replace the beta dependency with a stable supported compiler API,
-choose the minimum consumer TypeScript version, and add CI coverage for the
-published support range. Until then, do not claim a stable TypeScript support
-matrix.
+TypeScript 7.1.2 is now the stable npm release, and production code has moved
+from the 7.1 beta alias to that version. The focused TypeScript 7 API and cached
+check tests pass on it; TypeScript 7.1 also no longer exposes the internal
+`pathsBasePath` option, so explicit path mappings are rooted before they enter
+the public API. The repository separately uses TypeScript `^5.9.3` for parts of
+its test tooling, and CI still has no TypeScript compatibility matrix. Before
+1.0, decide which TypeScript versions FunkScript promises to support and test
+that published range. Do not claim a wider support matrix until those checks
+exist.
 
 #### Decisions recorded
 

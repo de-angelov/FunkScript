@@ -4,6 +4,7 @@ dist
 .funkscript-cache
 site/.astro
 docs/reference
+site/src/content/docs/reference
 README.md
 docs/syntax.md
 # Most fixtures preserve exact or intentionally invalid source text.

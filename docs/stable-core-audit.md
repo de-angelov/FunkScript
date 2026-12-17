@@ -102,18 +102,17 @@ add more syntax or broaden partial implementations as a 1.0 requirement. Preserv
 AssemblyScript as a supported integration per the project decision, with its own
 tested compatibility range.
 
-### Release blocker: TypeScript compiler API and dependency support
+### Compatibility gap: compiler and dependency support
 
-The compiler imports TypeScript 7.1 beta APIs, while the repository separately
-uses TypeScript 5.9 and CI has no version matrix. Vite and AssemblyScript also
-have declared ranges wider than the versions exercised by the current CI lockfile.
-This makes dependency compatibility an independent release gate, not just a
-TypeScript upgrade task.
+The compiler now uses the stable TypeScript 7.1.2 API. Repository tests also use
+TypeScript 5.9, and CI has no compatibility matrix for either compiler path.
+Vite and AssemblyScript have declared ranges wider than the versions exercised
+by the current CI lockfile. Compatibility evidence remains a release gate
+separate from making the compiler's current TypeScript API stable.
 
-**Recommendation:** move the compiler to a stable TypeScript API before 1.0 and
-test the minimum/maximum versions that FunkScript will claim to support. Do the
-same for optional integrations that remain stable. Reduce declared ranges if the
-project does not intend to maintain a matrix for all of them.
+**Recommendation:** choose and test the TypeScript and peer-dependency versions
+that FunkScript will claim to support. Reduce declared ranges if the project does
+not intend to maintain a matrix for all of them.
 
 ## Proposed stable-core boundary
 

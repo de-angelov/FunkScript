@@ -27,9 +27,11 @@ Inspect the complete helper before running it: `sed -n '1,240p' scripts/toolchai
 or `Get-Content scripts/toolchain.ps1`. All commands are repository-owned; nothing is
 downloaded or executed remotely.
 
-## Experimental TypeScript 7.1 content mapper
+## Optional TypeScript 7.1 content mapper
 
-Projects can opt in by installing a version of the `funkscript` package that includes the mapper and adding this top-level entry to `tsconfig.json`.
+FunkScript's content mapper targets the stable TypeScript 7.1 API. The mapper
+integration remains opt-in; add this top-level entry to `tsconfig.json` in a
+project configured for TypeScript 7.1.
 
 ```json
 {
@@ -39,7 +41,7 @@ Projects can opt in by installing a version of the `funkscript` package that inc
 }
 ```
 
-In VS Code, use the TypeScript 7 extension in a trusted workspace and grant permission to run the mapper. The FunkScript extension registers both extensions so TypeScript can discover configured projects when a FunkScript file opens. Configured projects take their mapper settings from `tsconfig.json`. Standalone LSP clients enable external code with `initializationOptions.runExternalCode`. The `--runExternalCode` flag is for the compiler CLI. [TypeScript 7.1 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-rc/) · [Content mapper protocol](https://github.com/microsoft/typescript-go/pull/4712)
+In VS Code, use the TypeScript 7 extension in a trusted workspace and grant permission to run the mapper. The FunkScript extension registers both extensions so TypeScript can discover configured projects when a FunkScript file opens. Configured projects take their mapper settings from `tsconfig.json`. Standalone LSP clients enable external code with `initializationOptions.runExternalCode`. The `--runExternalCode` flag is for the compiler CLI. [TypeScript 7.1 package](https://www.npmjs.com/package/typescript/v/7.1.2) · [TypeScript 7.1 API announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-rc/) · [Content mapper protocol](https://github.com/microsoft/typescript-go/pull/4712)
 
 Import `./greet.fun` and `./badge.funx` directly for live TypeScript checks. To keep an existing `./greet.js` import, add a forwarding file at `.funkscript/types/greet.ts` with `export * from "../../greet.fun";` and set `rootDirs` to `[".", ".funkscript/types"]` for that layout. Forward a default export separately when needed. Use a `.tsx` forwarding file for a `.funx` source. Existing generated implementation mirrors can serve saved types, so use a separate overlay directory if a build plugin continues to generate those mirrors.
 

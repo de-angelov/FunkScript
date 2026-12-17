@@ -24,7 +24,7 @@ describe("TypeScript toolchain health", () => {
       const compiler = join(root, "compiler");
       const project = join(root, "project");
       await mkdir(project, { recursive: true });
-      await installManifest(compiler, "typescript71", "7.1.0-beta");
+      await installManifest(compiler, "typescript71", "7.1.2");
       await installManifest(project, "typescript", "5.9.3");
       const checks = await inspectTypeScriptToolchains(
         project,
@@ -34,9 +34,7 @@ describe("TypeScript toolchain health", () => {
         checks.find((check) => check.name === "Compiler TypeScript toolchains"),
       ).toMatchObject({
         status: "pass",
-        message: expect.stringMatching(
-          /Native compiler: TypeScript 7\.1\.0-beta/,
-        ),
+        message: expect.stringMatching(/Native compiler: TypeScript 7\.1\.2/),
       });
       expect(
         checks.find((check) => check.name === "Project TypeScript version"),
@@ -80,8 +78,8 @@ describe("TypeScript toolchain health", () => {
       const compiler = join(root, "compiler");
       const project = join(root, "project");
       await mkdir(project, { recursive: true });
-      await installManifest(compiler, "typescript71", "7.1.0-beta");
-      await installManifest(project, "typescript", "7.1.0-beta");
+      await installManifest(compiler, "typescript71", "7.1.2");
+      await installManifest(project, "typescript", "7.1.2");
       const checks = await inspectTypeScriptToolchains(
         project,
         join(compiler, "dist/doctor.js"),

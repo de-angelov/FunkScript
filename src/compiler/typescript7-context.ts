@@ -90,10 +90,19 @@ export class TypeScript7Context {
         if (values)
           overrides[key] = values.map((value) => path.resolve(this.cwd, value));
       }
-      if (overrides.paths || overrides.pathsBasePath !== undefined) {
-        overrides.pathsBasePath = path.resolve(
-          this.cwd,
-          overrides.pathsBasePath ?? ".",
+      if (overrides.paths) {
+        // TypeScript 7.1 no longer exposes the internal `pathsBasePath` option.
+        // Root explicit mappings before passing raw options to its public API.
+        const pathsBase = overrides.baseUrl
+          ? path.resolve(this.cwd, overrides.baseUrl)
+          : overrides.configFilePath
+            ? path.dirname(path.resolve(this.cwd, overrides.configFilePath))
+            : this.cwd;
+        overrides.paths = Object.fromEntries(
+          Object.entries(overrides.paths).map(([pattern, targets]) => [
+            pattern,
+            targets.map((target) => path.resolve(pathsBase, target)),
+          ]),
         );
       }
       this.options = {

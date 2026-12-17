@@ -136,11 +136,10 @@ Extracts the success value from an Effect within an `effect` block, short-circui
 ### Syntax-checked example
 
 ```funkscript
-getName =
-  effect {
-    user <- UserRepo.find(id)
-    => user.name
-  }
+getName = effect {
+  user <- UserRepo.find(id)
+  => user.name
+}
 ```
 
 See also: `effect`, `Effect`.
@@ -235,7 +234,7 @@ Untrusted dictionaries and payloads can be safely decoded directly using `payloa
 formatted = (items: Array<Number>) =>
   items
   |> Array.filter((x) => x > 0)
-  |> map((x) => x * 2)
+  |> Array.map((x) => x * 2)
 
 transformed =
   Effect.succeed(1)
@@ -281,9 +280,7 @@ Wraps the expression and earlier pipeline stages in a zero-argument function. Us
 
 ```funkscript
 readConfig = (path: String) =>
-  readFile(path)
-  |>> try
-  |> orDie
+  readFile(path) |>> try |> orDie
 
 buildPage = () =>
   makePage() |>> sync
@@ -335,7 +332,9 @@ See also: `Chunk`, `Record`, `mut`.
 Declares an embedded WebAssembly kernel compiled with AssemblyScript.
 
 ```funkscript
-as { export function name(args...): Type { ... } }
+as {
+  export function name(args...): Type { ... }
+}
 ```
 
 Embeds high-performance numeric WebAssembly routines directly in FunkScript using AssemblyScript.
@@ -353,7 +352,7 @@ Features:
 
 ```funkscript
 as {
-export function square(value: f64): f64 {
+  export function square(value: f64): f64 {
     return value * value;
   }
 }
@@ -415,7 +414,6 @@ Attaches a nominal brand to a schema for type-safe distinct identifiers without 
 
 ```funkscript
 schema UserId = String |> Brand("UserId")
-
 schema PositiveInt = Int |> Brand("Positive")
 ```
 
@@ -512,11 +510,10 @@ Effect's modern date-time module replacing JavaScript's mutable `Date`.
 ### Syntax-checked example
 
 ```funkscript
-currentTime =
-  effect {
-    now <- DateTime.now
-    => now
-  }
+currentTime = effect {
+  now <- DateTime.now
+  => now
+}
 ```
 
 See also: `Duration`.
@@ -642,14 +639,13 @@ Gathers multiple effects into a single Effect that collects all success values i
 ### Syntax-checked example
 
 ```funkscript
-loadAll =
-  effect {
-    combined <- Effect.all([
-      UserRepo.find("1"),
-      OrderRepo.find("100")
-    ], { concurrency: "unbounded" })
-    => combined
-  }
+loadAll = effect {
+  combined <- Effect.all([
+    UserRepo.find("1"),
+    OrderRepo.find("100"),
+  ], { concurrency: "unbounded" })
+  => combined
+}
 ```
 
 See also: `Effect.forEach`.
@@ -669,7 +665,7 @@ Versatile combinator that chains an Effect or a pure function after another Effe
 ```funkscript
 action =
   Effect.succeed(10)
-  |> andThen((n) => n * 2)
+  |> Effect.andThen((n) => n * 2)
 ```
 
 See also: `Effect.map`, `Effect.flatMap`.
@@ -770,7 +766,7 @@ Replaces imperative loops for effectful iteration. Can run sequentially or concu
 ```funkscript
 loadUsers = (userIds: Array<String>) => effect {
   results <- Effect.forEach(userIds, (id) => UserRepo.find(id), {
-    concurrency: 5
+    concurrency: 5,
   })
   => results
 }
@@ -835,7 +831,7 @@ Applies the mapping function `f` to the successful result of `self` without alte
 ```funkscript
 lengthEffect =
   Effect.succeed("hello")
-  |> map((s) => s.length)
+  |> Effect.map((s) => s.length)
 ```
 
 See also: `Effect.flatMap`, `Effect.andThen`.
@@ -1048,12 +1044,8 @@ Because errors are typed values rather than unchecked runtime exceptions, they a
 ### Syntax-checked example
 
 ```funkscript
-export error NotFound = {
-  id: String
-}
-export error Unauthorized = {
-  reason: String
-}
+export error NotFound = { id: String }
+export error Unauthorized = { reason: String }
 
 lookup = (id: String) =>
   Effect.fail(NotFound({ id }))
@@ -1079,15 +1071,8 @@ Exposes module members to other files. Supports both named exports (`export name
 
 ```funkscript
 export greet = (name: String) => "Hello, {name}!"
-
-export schema User = {
-  id: String
-  name: String
-}
-
-export error ValidationError = {
-  message: String
-}
+export schema User = { id: String, name: String }
+export error ValidationError = { message: String }
 export default greet
 ```
 
@@ -1388,7 +1373,7 @@ Supplies a pre-constructed service implementation directly without asynchronous 
 ```funkscript
 export GreeterLive =
   Layer.succeed(Greeter, {
-    greet: (name) => Effect.succeed("Hello " + name)
+    greet: (name) => Effect.succeed("Hello " + name),
   })
 ```
 
@@ -1519,8 +1504,7 @@ Rules:
 
 ```funkscript
 addItems = (list: Array<String>, item: String) =>
-  list
-  |> mut (draft) =>
+  list |> mut (draft) =>
     draft.push(item)
 ```
 
@@ -1687,10 +1671,7 @@ Evaluates to `true` if either `Boolean` operand is `true`. Short-circuits if the
 ### Syntax-checked example
 
 ```funkscript
-schema User = {
-  isAdmin: Boolean
-  isOwner: Boolean
-}
+schema User = { isAdmin: Boolean, isOwner: Boolean }
 
 canProceed = (user: User) =>
   user.isAdmin or user.isOwner
@@ -1747,7 +1728,11 @@ Utility function for data-first function composition. In FunkScript, the `|>` pi
 ### Syntax-checked example
 
 ```funkscript
-res = pipe(5, (n) => n * 2, (n) => n + 1)
+res = pipe(
+  5,
+  (n) => n * 2,
+  (n) => n + 1
+)
 ```
 
 See also: `|>`.
@@ -1812,13 +1797,12 @@ Effect's primitive for shared, concurrent state across fibers. All read and writ
 ### Syntax-checked example
 
 ```funkscript
-incrementCounter =
-  effect {
-    counterRef <- Ref.make(0)
-    _ <- Ref.update(counterRef, (n) => n + 1)
-    current <- Ref.get(counterRef)
-    => current
-  }
+incrementCounter = effect {
+  counterRef <- Ref.make(0)
+  _ <- Ref.update(counterRef, (n) => n + 1)
+  current <- Ref.get(counterRef)
+  => current
+}
 ```
 
 See also: `effect`, `Effect`.
@@ -1857,7 +1841,7 @@ Configures delays, intervals, exponential backoffs, and iteration bounds for `re
 ### Syntax-checked example
 
 ```funkscript
-policy = Schedule.exponential(Duration.millis(100)) |> upTo({ times: 5 })
+policy = Schedule.exponential(Duration.millis(100)) |> Schedule.upTo({ times: 5 })
 ```
 
 See also: `Effect.retry`, `Effect.repeat`, `Duration`.
@@ -1921,10 +1905,7 @@ Describes values before schema decoding. Defaulted schema fields can be omitted 
 ### Syntax-checked example
 
 ```funkscript
-schema Props = {
-  name: String = "guest"
-}
-
+schema Props = { name: String = "guest" }
 export show = (props: SchemaInput<Props>) => props
 ```
 
@@ -1935,9 +1916,7 @@ See also: `schema`, `Option`.
 Declares a dependency-injected service interface.
 
 ```funkscript
-service ServiceName = {
-  methodName: (param: Type) => Effect<Success, Error>
-}
+service ServiceName = { methodName: (param: Type) => Effect<Success, Error> }
 ```
 
 Defines a service contract that compiles to an Effect `Context.Service` tag. Generic services (`service Repo<T> = { ... }`) also emit a `Repo<T>` shape type for typed parameters and `Repo.Service` for the untyped shape. Direct calls such as `Repo.find(...)` are rejected: bind the service and pass it to a typed helper.
@@ -2068,10 +2047,7 @@ Top type representing values whose type is not statically known (e.g. from exter
 ### Syntax-checked example
 
 ```funkscript
-export schema User = {
-  id: String
-  name: String
-}
+export schema User = { id: String, name: String }
 
 parsePayload = (raw: Unknown) =>
   raw |> decode(User)
