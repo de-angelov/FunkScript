@@ -26,27 +26,26 @@ export function findTokenAtPosition(
   posLine: number,
   posCol: number,
 ): { token: Token; index: number } | null {
-  const lineTokens: { token: Token; index: number }[] = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (t.span.start.line === posLine) {
-      lineTokens.push({ token: t, index: i });
-    }
+  // Lexer output is ordered by source position, so find this line's range
+  // without scanning and allocating an intermediate list for the whole file.
+  let low = 0;
+  let high = tokens.length;
+  while (low < high) {
+    const middle = low + ((high - low) >>> 1);
+    if (tokens[middle].span.start.line < posLine) low = middle + 1;
+    else high = middle;
   }
-  if (lineTokens.length === 0) return null;
-
-  for (const entry of lineTokens) {
-    if (
-      posCol >= entry.token.span.start.column &&
-      posCol < entry.token.span.end.column
-    ) {
-      return entry;
-    }
+  const first = low;
+  for (let index = first; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.span.start.line !== posLine) break;
+    if (posCol >= token.span.start.column && posCol < token.span.end.column)
+      return { token, index };
   }
-  for (const entry of lineTokens) {
-    if (posCol === entry.token.span.end.column) {
-      return entry;
-    }
+  for (let index = first; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.span.start.line !== posLine) break;
+    if (posCol === token.span.end.column) return { token, index };
   }
   return null;
 }
