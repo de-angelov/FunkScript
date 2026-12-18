@@ -232,12 +232,22 @@ proprietary project layout or package format.
 
 ## Package scripts in this repository
 
-The repository's own scripts are defined in `package.json`: `build`, `check`, `typecheck`, `typecheck:ts7`, `benchmark`, `test`,
+The repository's own scripts are defined in `package.json`: `build`, `check`, `typecheck`, `typecheck:ts7`, `benchmark`, `benchmark:signature-help`, `test`,
 `test:fast`, `test:unit`, `test:examples`, `test:init`, `test:bun`, `test:watch`, `fmt`, `fmt:check`, `fmt:ts`, `fmt:ts:check`, `lint`, `lint:fix`, `prettier:check`, `docs:generate`,
 `docs:check`, `site:check`, `check:idiomatic`, `knip`, `package:check`, `verify`, `pr:check`, and `prepare`. They are repository scripts,
 not additional `funkscript` CLI commands. `test:init` exercises generated projects and is also run by `test:examples`.
 `test:bun` runs the Bun executable smoke test plus the Bun loader and in-process run regressions. `site:check` installs the
 site dependencies, builds the Astro site, and verifies every internal link and anchor.
+
+`benchmark:signature-help` measures signature help against an application project. Build first, then pass the project root;
+optional `--file` and `--marker` values select a source file and cursor marker. Add `--force-recompile true` to measure
+compiler cache misses as well as the default warm edit path:
+
+```sh
+npm run build
+npm run benchmark:signature-help -- --project /path/to/project
+npm run benchmark:signature-help -- --project /path/to/project --file src/page.funx --marker useMemo( --force-recompile true
+```
 
 ## Language compatibility policy
 
