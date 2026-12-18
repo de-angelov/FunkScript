@@ -1,5 +1,6 @@
 import type { Program } from "../ast/types.js";
 import type { CompileResult } from "../compiler.js";
+import type { ImportSources } from "./import-sources.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
@@ -83,6 +84,14 @@ export class ParsedDocumentCache {
     string,
     { signature: string; result: CompileResult }
   >();
+  private readonly imports = new Map<
+    string,
+    {
+      signature: string;
+      result: ImportSources;
+      diskInputs: ReadonlyMap<string, string>;
+    }
+  >();
 
   get(doc: NavigationDocument): ParsedDocument {
     const existing = this.entries.get(doc.uri);
@@ -102,17 +111,44 @@ export class ParsedDocumentCache {
     this.compiled.set(uri, { signature, result });
   }
 
+  getImportSources(
+    uri: string,
+    signature: string,
+    diskInputStamp: (file: string) => string | undefined,
+  ): ImportSources | undefined {
+    const entry = this.imports.get(uri);
+    if (!entry || entry.signature !== signature) return undefined;
+    for (const [file, stamp] of entry.diskInputs)
+      if (diskInputStamp(file) !== stamp) {
+        this.imports.delete(uri);
+        return undefined;
+      }
+    return entry.result;
+  }
+
+  setImportSources(
+    uri: string,
+    signature: string,
+    result: ImportSources,
+    diskInputs: ReadonlyMap<string, string>,
+  ): void {
+    this.imports.set(uri, { signature, result, diskInputs });
+  }
+
   retain(docs: NavigationDocument[]): void {
     const keep = new Set(docs.map((doc) => doc.uri));
     for (const uri of this.entries.keys())
       if (!keep.has(uri)) this.entries.delete(uri);
     for (const uri of this.compiled.keys())
       if (!keep.has(uri)) this.compiled.delete(uri);
+    for (const uri of this.imports.keys())
+      if (!keep.has(uri)) this.imports.delete(uri);
   }
 
   clear(): void {
     this.entries.clear();
     this.compiled.clear();
+    this.imports.clear();
   }
 }
 

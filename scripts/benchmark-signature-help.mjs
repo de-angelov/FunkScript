@@ -14,6 +14,7 @@ function parseArguments(args) {
     ["--marker", "useMemo("],
     ["--warmup", "1"],
     ["--iterations", "5"],
+    ["--force-recompile", "false"],
   ]);
   for (let index = 0; index < args.length; index++) {
     const option = args[index];
@@ -25,6 +26,9 @@ function parseArguments(args) {
   }
   const project = resolve(options.get("--project") ?? "");
   if (!options.get("--project")) throw new Error("Pass --project <path>");
+  const forceRecompile = options.get("--force-recompile");
+  if (forceRecompile !== "true" && forceRecompile !== "false")
+    throw new Error("--force-recompile must be true or false");
   const integer = (name, minimum) => {
     const value = options.get(name);
     if (!/^\d+$/.test(value) || Number(value) < minimum)
@@ -37,6 +41,7 @@ function parseArguments(args) {
     marker: options.get("--marker"),
     warmups: integer("--warmup", 0),
     iterations: integer("--iterations", 1),
+    forceRecompile: forceRecompile === "true",
   };
 }
 
@@ -74,6 +79,7 @@ process.chdir(options.project);
 const cache = new ParsedDocumentCache();
 let currentSource = source;
 let alternateArgument = false;
+let alternateRecompile = false;
 const documents = () => [{ uri, text: currentSource }];
 const samples = [];
 const run = () =>
@@ -93,16 +99,23 @@ const editActiveArgument = () => {
   currentSource = currentSource.replace(from, to);
   alternateArgument = !alternateArgument;
 };
+const editOutsideActiveArgument = () => {
+  currentSource = source + (alternateRecompile ? "\n  " : "\n ");
+  alternateRecompile = !alternateRecompile;
+};
+const prepareNextRequest = options.forceRecompile
+  ? editOutsideActiveArgument
+  : editActiveArgument;
 
 const firstStart = performance.now();
 if (!run()) throw new Error("Signature help returned no result");
 const firstRequestMs = performance.now() - firstStart;
 const firstRequestTiming = samples.at(-1);
-editActiveArgument();
+prepareNextRequest();
 for (let index = 0; index < options.warmups; index++) {
   if (!run())
     throw new Error("Signature help returned no result during warmup");
-  editActiveArgument();
+  prepareNextRequest();
 }
 const measured = [];
 const stageNames = ["importsMs", "compileMs", "typeScriptLookupMs", "totalMs"];
@@ -110,7 +123,7 @@ for (let index = 0; index < options.iterations; index++) {
   const start = performance.now();
   if (!run()) throw new Error("Signature help returned no result");
   measured.push({ elapsedMs: performance.now() - start, ...samples.at(-1) });
-  editActiveArgument();
+  prepareNextRequest();
 }
 
 console.log(
@@ -125,7 +138,8 @@ console.log(
       cpu: (await import("node:os")).cpus()[0]?.model,
       warmups: options.warmups,
       iterations: options.iterations,
-      editsWithinActiveArgument: true,
+      editsWithinActiveArgument: !options.forceRecompile,
+      forceRecompile: options.forceRecompile,
       firstRequestMs,
       firstRequestTiming,
       stages: Object.fromEntries(

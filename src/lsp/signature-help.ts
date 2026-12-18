@@ -1,5 +1,7 @@
 import * as Effect from "effect/Effect";
+import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
+import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Position, type SignatureHelp } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
@@ -21,8 +23,45 @@ import { signatureHelpTypeScript7 } from "./signature-help-ts7.js";
 
 const marker = "__funkscript_signature_help_argument__";
 
+function importSourceDiskInputs(
+  filename: string,
+  virtualSources: ReadonlyMap<string, string>,
+  openSources: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const inputs = new Map<string, string>();
+  const paths = new Set([filename, ...virtualSources.keys()]);
+  for (const sourcePath of paths) {
+    const file = path.resolve(sourcePath);
+    if (file !== path.resolve(filename) && !openSources.has(file)) {
+      const stamp = importSourceDiskStamp(file);
+      if (stamp !== undefined) inputs.set(file, stamp);
+    }
+    const directory = path.dirname(file);
+    const directoryStamp = importSourceDiskStamp(directory);
+    if (directoryStamp !== undefined) inputs.set(directory, directoryStamp);
+  }
+  return inputs;
+}
+
+function importSourceDiskStamp(file: string): string | undefined {
+  try {
+    const stat = statSync(file, { bigint: true });
+    return `${stat.dev}:${stat.ino}:${stat.mode}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error.code === "ENOENT" || error.code === "ENOTDIR")
+    )
+      return "missing";
+    return undefined;
+  }
+}
+
 export interface SignatureHelpTiming {
   importsMs: number;
+  importCacheHit: boolean;
   compileMs: number;
   compileCacheHit: boolean;
   compilerPasses: {
@@ -112,6 +151,7 @@ export function findSignatureHelp(
 ): SignatureHelp | null {
   const startedAt = performance.now();
   let importsMs = 0;
+  let importCacheHit = false;
   let compileMs = 0;
   let compileCacheHit = false;
   let typeScriptLookupMs = 0;
@@ -123,9 +163,8 @@ export function findSignatureHelp(
   const offset = cursorOffset(source, position);
   if (offset === undefined || source.includes(marker)) return null;
   try {
-    let tokens: Token[] | null = cache
-      ? getParsedDocument(source, uri, cache).tokens
-      : null;
+    const parsed = cache ? getParsedDocument(source, uri, cache) : undefined;
+    let tokens: Token[] | null = parsed?.tokens ?? null;
     if (!tokens) {
       try {
         tokens = new Lexer(source, uri).tokenize();
@@ -148,11 +187,40 @@ export function findSignatureHelp(
       source.slice(active.end);
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
     let stageStart = performance.now();
-    const { virtualSources, auxiliary } = collectImportSources(
-      filename,
-      repaired,
-      sourcesFromDocuments(documents),
+    const openSources = sourcesFromDocuments(documents);
+    openSources.delete(path.resolve(filename));
+    const importDeclarations = parsed?.ast?.body
+      .filter(
+        (item) =>
+          item.kind === "ImportDeclaration" ||
+          item.kind === "ExportFromDeclaration",
+      )
+      .map((item) => source.slice(item.span.start.offset, item.span.end.offset))
+      .join("\n");
+    const importsSignature = compilationSignature(
+      `${filename}\0${importDeclarations ?? repaired}`,
+      openSources,
     );
+    let imports = cache?.getImportSources(
+      uri,
+      importsSignature,
+      importSourceDiskStamp,
+    );
+    importCacheHit = imports !== undefined;
+    if (imports) {
+      const virtualSources = new Map(imports.virtualSources);
+      virtualSources.set(path.resolve(filename), repaired);
+      imports = { virtualSources, auxiliary: imports.auxiliary };
+    } else {
+      imports = collectImportSources(filename, repaired, openSources);
+      cache?.setImportSources(
+        uri,
+        importsSignature,
+        imports,
+        importSourceDiskInputs(filename, imports.virtualSources, openSources),
+      );
+    }
+    const { virtualSources, auxiliary } = imports;
     importsMs = performance.now() - stageStart;
     const context = new TypeScriptCompilationContext(filename);
     stageStart = performance.now();
@@ -197,6 +265,7 @@ export function findSignatureHelp(
   } finally {
     onTiming?.({
       importsMs,
+      importCacheHit,
       compileMs,
       compileCacheHit,
       compilerPasses,
