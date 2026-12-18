@@ -43,6 +43,7 @@ export function resolveOptionalArguments(
   filename: string,
   virtualSources?: ReadonlyMap<string, string>,
   getProbeContext?: TypeScriptProbeContext,
+  retainedAuxiliarySources?: ReadonlyMap<string, string>,
 ): {
   arguments: ReadonlySet<number>;
   nullArguments: ReadonlySet<number>;
@@ -83,64 +84,66 @@ export function resolveOptionalArguments(
     allowAmbiguousPipeline: true,
   }).emit();
   if (!marked.includes("__funkscriptCallArgument(")) return noForwarding;
-  const auxiliary = new Map<string, string>();
-  const known = new Map(virtualSources ?? []);
-  // Resolve transitive relative imports when compiling a single on-disk file.
-  const queue = [filename];
-  const visited = new Set<string>([path.resolve(filename)]);
-  const importedAsts = new Map<string, Program>();
-  while (queue.length > 0) {
-    const currentFile = queue.shift()!;
-    let currentAst: Program;
-    if (path.resolve(currentFile) === path.resolve(filename)) {
-      currentAst = ast;
-    } else {
-      const src = known.get(currentFile);
-      if (!src) continue;
-      try {
-        currentAst = new Parser(
-          new Lexer(src, currentFile).tokenize(),
+  const auxiliary = new Map(retainedAuxiliarySources ?? []);
+  if (!retainedAuxiliarySources) {
+    const known = new Map(virtualSources ?? []);
+    // Resolve transitive relative imports when compiling a single on-disk file.
+    const queue = [filename];
+    const visited = new Set<string>([path.resolve(filename)]);
+    const importedAsts = new Map<string, Program>();
+    while (queue.length > 0) {
+      const currentFile = queue.shift()!;
+      let currentAst: Program;
+      if (path.resolve(currentFile) === path.resolve(filename)) {
+        currentAst = ast;
+      } else {
+        const src = known.get(currentFile);
+        if (!src) continue;
+        try {
+          currentAst = new Parser(
+            new Lexer(src, currentFile).tokenize(),
+            currentFile,
+            src,
+          ).parse();
+          importedAsts.set(currentFile, currentAst);
+        } catch (error) {
+          if (!(error instanceof FunkScriptError)) throw error;
+          continue;
+        }
+      }
+      for (const item of currentAst.body) {
+        if (
+          item.kind !== "ImportDeclaration" ||
+          item.source.parts.length !== 1 ||
+          item.source.parts[0].kind !== "StringRawPart"
+        )
+          continue;
+        const specifier = item.source.parts[0].value;
+        const file = resolveFunModule(
           currentFile,
-          src,
-        ).parse();
-        importedAsts.set(currentFile, currentAst);
+          specifier,
+          (candidate) => known.has(candidate) || sourceFileExists(candidate),
+          { directories: true },
+        );
+        if (file && !visited.has(file)) {
+          visited.add(file);
+          if (!known.has(file)) known.set(file, fs.readFileSync(file, "utf8"));
+          queue.push(file);
+        }
+      }
+    }
+    for (const [file, imported] of importedAsts) {
+      try {
+        auxiliary.set(
+          file.replace(/\.funx?$/, file.endsWith(".funx") ? ".tsx" : ".ts"),
+          new Emitter(imported, undefined, {
+            allowAmbiguousPipeline: true,
+          }).emit(),
+        );
       } catch (error) {
+        /* Unresolvable imports are handled by the regular compiler diagnostics. */
         if (!(error instanceof FunkScriptError)) throw error;
-        continue;
       }
-    }
-    for (const item of currentAst.body) {
-      if (
-        item.kind !== "ImportDeclaration" ||
-        item.source.parts.length !== 1 ||
-        item.source.parts[0].kind !== "StringRawPart"
-      )
-        continue;
-      const specifier = item.source.parts[0].value;
-      const file = resolveFunModule(
-        currentFile,
-        specifier,
-        (candidate) => known.has(candidate) || sourceFileExists(candidate),
-        { directories: true },
-      );
-      if (file && !visited.has(file)) {
-        visited.add(file);
-        if (!known.has(file)) known.set(file, fs.readFileSync(file, "utf8"));
-        queue.push(file);
-      }
-    }
-  }
-  for (const [file, imported] of importedAsts) {
-    try {
-      auxiliary.set(
-        file.replace(/\.funx?$/, file.endsWith(".funx") ? ".tsx" : ".ts"),
-        new Emitter(imported, undefined, {
-          allowAmbiguousPipeline: true,
-        }).emit(),
-      );
-    } catch (error) {
-      /* Unresolvable imports are handled by the regular compiler diagnostics. */
-      if (!(error instanceof FunkScriptError)) throw error;
     }
   }
   context.setAuxiliarySources(auxiliary);

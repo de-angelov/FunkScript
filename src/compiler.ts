@@ -765,6 +765,7 @@ export const compileString = (
             options?.sourcePath ?? filename,
             virtualSources,
             options?.optionalArgumentContext,
+            auxiliarySources,
           );
           if (passTiming)
             passTiming.optionalArgumentsMs +=
