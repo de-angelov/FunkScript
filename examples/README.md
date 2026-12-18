@@ -12,10 +12,12 @@ The example suite in this repository does not run them.
 ### FunkScript User Login
 
 Start with the [setup instructions](https://github.com/de-angelov/FunkScript-user-login#run-it)
-for Node.js and PostgreSQL. Register an account, sign in and visit `/secret`.
-Trace the request from [HTTP routes](https://github.com/de-angelov/FunkScript-user-login/blob/main/src/http.fun)
-through [authentication](https://github.com/de-angelov/FunkScript-user-login/blob/main/src/auth.fun)
-to [database queries](https://github.com/de-angelov/FunkScript-user-login/blob/main/src/database.fun).
+and start PostgreSQL. Compare the [Bun entry point](https://github.com/de-angelov/FunkScript-user-login/blob/main/bun/src/main.fun)
+with the [Node.js entry point](https://github.com/de-angelov/FunkScript-user-login/blob/main/node/src/main.fun).
+Register an account on Bun and visit `/secret` on Node.js using the same host and browser.
+Trace the request from [HTTP routes](https://github.com/de-angelov/FunkScript-user-login/blob/main/bun/src/http.fun)
+through [authentication](https://github.com/de-angelov/FunkScript-user-login/blob/main/bun/src/auth.fun)
+to [database queries](https://github.com/de-angelov/FunkScript-user-login/blob/main/bun/src/database.fun).
 Compare the [Effect TypeScript implementation](https://github.com/de-angelov/effect-user-login)
 to see how the same application reads in both languages.
 
