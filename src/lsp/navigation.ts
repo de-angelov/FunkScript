@@ -40,6 +40,13 @@ class NavigationAnalysis {
   private readonly analyzed = new Map<string, AnalyzedDocument>();
   private readonly identities = new Map<string, string>();
   private readonly documents: Doc[];
+  private readonly documentsByUri = new Map<string, Doc>();
+  private readonly availableByPath = new Map<string, Doc>();
+  private readonly documentsByPath = new Map<string, Doc[]>();
+  private readonly occurrencesByStart = new Map<
+    string,
+    Map<number, Occurrence>
+  >();
 
   constructor(
     source: string,
@@ -51,6 +58,21 @@ class NavigationAnalysis {
       ...docs.filter((doc) => documentKey(doc.uri) !== documentKey(uri)),
       { uri, text: source },
     ];
+    for (const doc of this.documents) {
+      if (!this.documentsByUri.has(doc.uri))
+        this.documentsByUri.set(doc.uri, doc);
+      if (!doc.uri.startsWith("file:")) continue;
+      try {
+        const file = fileURLToPath(doc.uri);
+        const paths = this.documentsByPath.get(file) ?? [];
+        paths.push(doc);
+        this.documentsByPath.set(file, paths);
+        this.availableByPath.set(file, doc);
+        this.availableByPath.set(documentKey(doc.uri), doc);
+      } catch (error) {
+        if (!isExpectedUriError(error)) throw error;
+      }
+    }
   }
 
   document(doc: Doc): AnalyzedDocument {
@@ -58,14 +80,28 @@ class NavigationAnalysis {
     if (existing) return existing;
     const analyzed = this.cache.get(doc);
     this.analyzed.set(doc.uri, analyzed);
+    this.occurrencesByStart.set(
+      doc.uri,
+      new Map(
+        analyzed.occurrences.map((occurrence) => [
+          occurrence.start,
+          occurrence,
+        ]),
+      ),
+    );
     return analyzed;
+  }
+
+  occurrenceAt(doc: Doc, offset: number): Occurrence | undefined {
+    this.document(doc);
+    return this.occurrencesByStart.get(doc.uri)?.get(offset);
   }
 
   selected(
     uri: string,
     position: { line: number; character: number },
   ): Occurrence | undefined {
-    const doc = this.documents.find((item) => item.uri === uri);
+    const doc = this.documentsByUri.get(uri);
     return (
       doc &&
       this.document(doc).occurrences.find(
@@ -93,29 +129,18 @@ class NavigationAnalysis {
       if (!isExpectedUriError(error)) throw error;
       return undefined;
     }
-    const available = new Map<string, Doc>();
-    for (const candidate of this.documents) {
-      if (!candidate.uri.startsWith("file:")) continue;
-      try {
-        available.set(fileURLToPath(candidate.uri), candidate);
-        const canonical = documentKey(candidate.uri);
-        available.set(canonical, candidate);
-      } catch (error) {
-        if (!isExpectedUriError(error)) throw error;
-      }
-    }
     const funTarget = resolveFunModule(
       fileURLToPath(doc.uri),
       modulePath,
       (file) =>
-        available.has(file) ||
-        available.has(documentKey(pathToFileURL(file).href)),
+        this.availableByPath.has(file) ||
+        this.availableByPath.has(documentKey(pathToFileURL(file).href)),
       { directories: true },
     );
     if (funTarget)
       return (
-        available.get(funTarget) ??
-        available.get(documentKey(pathToFileURL(funTarget).href))
+        this.availableByPath.get(funTarget) ??
+        this.availableByPath.get(documentKey(pathToFileURL(funTarget).href))
       );
     if (/\.funx?$/.test(modulePath)) return undefined;
     const stem = base.endsWith(".js") ? base.slice(0, -3) : base;
@@ -126,15 +151,9 @@ class NavigationAnalysis {
         resolve(base, file),
       ),
     ]);
-    const matches = this.documents.filter((candidate) => {
-      if (!candidate.uri.startsWith("file:")) return false;
-      try {
-        return candidates.has(fileURLToPath(candidate.uri));
-      } catch (error) {
-        if (!isExpectedUriError(error)) throw error;
-        return false;
-      }
-    });
+    const matches = [...candidates].flatMap(
+      (candidate) => this.documentsByPath.get(candidate) ?? [],
+    );
     return matches.length === 1 ? matches[0] : undefined;
   }
 
@@ -334,8 +353,9 @@ class NavigationAnalysis {
         )
           continue;
         for (const spec of item.specifiers) {
-          const occurrence = analysis.occurrences.find(
-            (token) => token.start === spec.local.span.start.offset,
+          const occurrence = this.occurrenceAt(
+            doc,
+            spec.local.span.start.offset,
           );
           if (occurrence && this.identity(doc, occurrence) === key) {
             names.add(spec.local.name);
@@ -449,8 +469,9 @@ export function rename(
         continue;
       for (const spec of item.specifiers) {
         if (spec.imported.name !== selected.name) continue;
-        const occurrence = analyzed.occurrences.find(
-          (token) => token.start === spec.imported.span.start.offset,
+        const occurrence = analysis.occurrenceAt(
+          doc,
+          spec.imported.span.start.offset,
         );
         if (occurrence && !analysis.renameIdentity(doc, occurrence))
           return null;
