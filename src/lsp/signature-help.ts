@@ -208,9 +208,8 @@ export function findSignatureHelp(
     );
     importCacheHit = imports !== undefined;
     if (imports) {
-      const virtualSources = new Map(imports.virtualSources);
+      const virtualSources = imports.virtualSources;
       virtualSources.set(path.resolve(filename), repaired);
-      imports = { virtualSources, auxiliary: imports.auxiliary };
     } else {
       imports = collectImportSources(filename, repaired, openSources);
       cache?.setImportSources(

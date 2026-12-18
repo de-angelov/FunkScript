@@ -9,7 +9,7 @@ export interface SourceDocument {
 }
 
 export interface ImportSources {
-  virtualSources: ReadonlyMap<string, string>;
+  virtualSources: Map<string, string>;
   auxiliary: ReadonlyMap<string, string>;
 }
 

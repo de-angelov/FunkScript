@@ -8,7 +8,7 @@ import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 
 export interface ProbeImportSources {
-  virtualSources: ReadonlyMap<string, string>;
+  virtualSources: Map<string, string>;
   auxiliary: ReadonlyMap<string, string>;
 }
 
