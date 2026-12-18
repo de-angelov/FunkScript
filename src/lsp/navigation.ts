@@ -80,21 +80,21 @@ class NavigationAnalysis {
     if (existing) return existing;
     const analyzed = this.cache.get(doc);
     this.analyzed.set(doc.uri, analyzed);
-    this.occurrencesByStart.set(
-      doc.uri,
-      new Map(
-        analyzed.occurrences.map((occurrence) => [
-          occurrence.start,
-          occurrence,
-        ]),
-      ),
-    );
     return analyzed;
   }
 
   occurrenceAt(doc: Doc, offset: number): Occurrence | undefined {
-    this.document(doc);
-    return this.occurrencesByStart.get(doc.uri)?.get(offset);
+    let occurrences = this.occurrencesByStart.get(doc.uri);
+    if (!occurrences) {
+      occurrences = new Map(
+        this.document(doc).occurrences.map((occurrence) => [
+          occurrence.start,
+          occurrence,
+        ]),
+      );
+      this.occurrencesByStart.set(doc.uri, occurrences);
+    }
+    return occurrences.get(offset);
   }
 
   selected(
@@ -460,6 +460,9 @@ export function rename(
   ];
   const locations: Location[] = [];
   for (const doc of allDocs) {
+    // Files without this spelling cannot contain a rename target; skip parsing
+    // them and the associated scope-resolution walk.
+    if (!doc.text.includes(selected.name)) continue;
     const analyzed = analysis.document(doc);
     for (const item of analyzed.ast?.body ?? []) {
       if (
