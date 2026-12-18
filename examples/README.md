@@ -4,6 +4,13 @@ This directory contains the canonical collection of runnable FunkScript examples
 
 The four core canonical showcases (`hello.fun`, `shapes.fun`, `todo-http.fun`, and `greeter-service.fun`) serve as references for standard FunkScript syntax (functions, schemas, effects, services, and matching).
 
+## Choose a starting point
+
+- For a first edit, follow [the coding agent workflow](../docs/agents.md) with [hello.fun](hello.fun).
+- For typed failures, run `node dist/cli/index.js run examples/typed-recovery.fun` from the repository root. Compare the inferred error channels of `validateName` and `greet` with `node dist/cli/index.js query examples/typed-recovery.fun --json`.
+- For dependency injection, start with [greeter-service.fun](greeter-service.fun) before [todo-service.fun](todo-service.fun).
+- For focused language features, use the [tested snippets](../docs/reference/tested-examples.md).
+
 ## Explore full applications
 
 These applications live in separate repositories and pin their own compiler versions.
@@ -69,7 +76,9 @@ examples/
 │   ├── sqlite-repository.fun     # CRUD repository using Node built-in SQLite (Node.js 22+)
 │   ├── todo-http.fun             # HTTP service simulation, effect blocks, retry, layers
 │   ├── todo-service.fun          # In-memory todo repository service and layer injection
-│   └── ts-schema-validation.fun  # Foreign TypeScript schema import (`from ts<Type>`), validation
+│   ├── ts-schema-validation.fun  # Foreign TypeScript schema import (`from ts<Type>`), validation
+│   ├── typed-recovery.fun        # Typed validation errors and caller-selected fallback
+│   └── user-login-domain.fun     # Branded login schemas and credential types
 │
 ├── [JSX & Reactive UI Components (.funx)]
 │   ├── reactive-widget.funx      # Native JSX component compiling to TSX, typed props, template literals
@@ -95,7 +104,7 @@ examples/
 | `bank-account.fun`          | Tagged union actions (`Deposit`, `Withdraw`, `Freeze`), pattern matching with numeric guards, immutable record updates                                          |
 | `fibonacci.fun`             | Recursive functions with pattern matching, numeric comparison helpers, pipeline chaining with `\|>`                                                             |
 | `github-api-client.fun`     | REST API client with foreign `js` Promise interop, runtime `Schema.Struct` decoding, Effect tagged error classes, exhaustive pattern matching                   |
-| `greeter-service.fun`       | Canonical showcase: Effect service definitions, context tags, layer creation (`Layer.succeed`), dependency injection                                            |
+| `greeter-service.fun`       | Canonical showcase: Effect service definitions, context tags, service implementation (`Greeter { ... }`), dependency injection                                            |
 | `hello.fun`                 | Canonical showcase: Variable bindings, string template interpolation (`"Hello {name}"`), pipeline transformations, Effect entry point                           |
 | `js-ts-interop.fun`         | Raw TypeScript type escapes (`ts { ... }`), foreign JS Promise lifting (`js promiseFn`), async Effect fibers                                                    |
 | `js-nullish.fun`            | `JSNullish<T>` JavaScript interop and distinct success, null, and undefined patterns                                                                            |
@@ -104,13 +113,14 @@ examples/
 | `pipeline-helpers.fun`      | Pipeline data-last helpers powered by `es-toolkit`: string utilities (`slug`, `camelCase`, `snakeCase`), math operations (`clamp`, `round`), and timing helpers |
 | `reactive-widget.funx`      | Native `.funx` JSX component emitting `.tsx`, typed props, tagged union view states, template literals in attributes (`className="btn-${variant}"`)             |
 | `rest-api-server.fun`       | Effect HTTP routes with schema-checked request bodies and structured errors                                                                                     |
-| `shapes.fun`                | Canonical showcase: Tagged-union `schema` definitions (`Circle`, `Rect`, `Point`), guard conditions, exhaustive `match` expressions                             |
+| `shapes.fun`                | Canonical showcase: Tagged-union `schema` definitions (`Circle`, `Rect`), guard conditions, exhaustive `match` expressions                             |
 | `sqlite-repository.fun`     | Persistent repository API using Node built-in SQLite, schema decoding, and create/update/delete operations (requires Node.js 22+)                               |
 | `solid-demo/`               | Solid.js components and reactive todo interactions written in FunkScript JSX                                                                                 |
 | `todo-dashboard.funx`       | Interactive multi-component JSX dashboard featuring stat cards, filter buttons, item rows, and Mutative state draft updates                                     |
 | `todo-http.fun`             | Canonical showcase: Service simulation with `effect` blocks, runtime schema parsing, retry policies with backoff, layer provision                               |
 | `todo-service.fun`          | Repository service pattern using Effect services, layers, and TypeScript helper escape hatches                                                                  |
 | `http-forms-cookies.fun`    | Form decoding, cookies, and typed HTTP error recovery with pipeline `catch`                                                                                     |
+| `typed-recovery.fun` | Trim input, fail with `EmptyName`, map success and recover with `catch` |
 | `ts-schema-validation.fun`  | Importing external TypeScript type definitions using `from ts<Type>`, Schema decoding, validation error reporting                                               |
 
 ## Running and Verifying Examples

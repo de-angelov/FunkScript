@@ -53,6 +53,7 @@ strings match, since their contents may differ. The VS Code status bar identifie
 ### Other commands
 
 - `funkscript test` runs `.test.fun`/`.test.funx` and TypeScript tests through Vitest by default, or Bun with `--engine bun`. Use the universal helpers from `funkscript/test` in tests that must run under either engine.
+- See the [agent workflow](agents.md) for a complete edit, diagnostic repair and verification example.
 - `funkscript init [directory] [--template effect-cli|bun-server|vite-react|vite-solid]` scaffolds a project; `effect-cli` is the default and `new` is an alias. Each scaffold includes `.agents/skills/funkscript/SKILL.md`.
 - `funkscript repl` starts an interactive REPL that compiles input with the project's policies.
 - `funkscript lsp --stdio` starts the language server for editors; see the [feature map](feature-coverage.md#11-language-server-lsp) for its capabilities.

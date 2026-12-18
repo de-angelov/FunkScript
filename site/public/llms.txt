@@ -1,0 +1,24 @@
+# FunkScript
+
+> FunkScript compiles .fun and .funx files to TypeScript. Use the project's installed compiler and read .agents/skills/funkscript/SKILL.md before editing. Online sources track main.
+
+## Start here
+
+- [Agent workflow](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/agents.md): prompt, compiler commands, JSON repair and verification.
+- [Authoring skill](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript/SKILL.md): conventions for applications.
+- [Syntax](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/syntax.md): use implemented syntax and skip planned sections.
+- [CLI](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/cli.md): commands and flags.
+- [Diagnostics](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/diagnostics.md): diagnostic codes.
+
+## Examples
+
+- [Pipelines](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/hello.fun)
+- [Typed failures and recovery](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/typed-recovery.fun)
+- [Services](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/greeter-service.fun)
+- [JSX](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/reactive-widget.funx)
+- [All examples](https://funkscript.denisangelov.xyz/reference/examples/)
+- [Tested snippets](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/tested-examples.md)
+
+## Compiler contributors
+
+- [Development skill](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript-dev/SKILL.md): compiler and tooling changes.

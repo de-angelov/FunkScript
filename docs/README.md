@@ -6,6 +6,9 @@ The published guides and generated references are hosted at
 <https://funkscript.denisangelov.xyz>. The site deploys from this repository through the
 `Deploy docs site` GitHub Pages workflow; see [CI and release operations](ci-release.md#documentation-site).
 
+For AI-assisted development, start with [Working with AI coding agents](agents.md).
+It covers project setup, a sample prompt, JSON diagnostics and typed recovery.
+
 Start with the [feature coverage map](feature-coverage.md) to find what FunkScript provides and
 whether each feature is shipped, partial, or planned. It links to the authoritative source for each
 item and does not repeat language rules.

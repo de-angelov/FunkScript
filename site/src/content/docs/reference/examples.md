@@ -37,4 +37,5 @@ Every entry below is compiled by `npm run test:examples`.
 | [`examples/todo-http.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-http.fun)                           | `FunkScript`     |
 | [`examples/todo-service.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-service.fun)                     | `FunkScript`     |
 | [`examples/ts-schema-validation.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/ts-schema-validation.fun)     | `FunkScript`     |
+| [`examples/typed-recovery.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun)                 | `FunkScript`     |
 | [`examples/user-login-domain.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/user-login-domain.fun)           | `FunkScript`     |

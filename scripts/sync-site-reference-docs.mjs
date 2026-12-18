@@ -50,6 +50,15 @@ const removeReleaseVersions = (body) =>
 
 const pages = [
   {
+    source: "docs/agents.md",
+    target: "site/src/content/docs/guides/agents.md",
+    title: "Working with AI coding agents",
+    description:
+      "Use the project skill, CLI diagnostics and inferred types to verify AI-assisted edits.",
+    transform: (body) =>
+      body.replaceAll(/\]\(\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`),
+  },
+  {
     source: "docs/reference/language.md",
     target: "site/src/content/docs/reference/language.md",
     title: "Language Reference",

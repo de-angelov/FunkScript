@@ -125,6 +125,25 @@ describe("generated reference documentation", () => {
     expect(result.stale).toBe(false);
   });
 
+  it("keeps agent guide and llms.txt source links valid", async () => {
+    const raw = "https://raw.githubusercontent.com/de-angelov/FunkScript/main/";
+    for (const [file, prefix] of [
+      ["site/public/llms.txt", raw],
+      ["docs/agents.md", "../"],
+    ]) {
+      const body = await readFile(resolve(root, file), "utf8");
+      const paths = [...body.matchAll(/\]\(([^)]+)\)/g)]
+        .map(([, url]) => url)
+        .filter((url) => url.startsWith(prefix))
+        .map((url) => url.slice(prefix.length));
+      expect(paths).toContain(".agents/skills/funkscript/SKILL.md");
+      expect(paths).toContain("examples/typed-recovery.fun");
+      for (const path of paths) {
+        await expect(access(resolve(root, path))).resolves.toBeUndefined();
+      }
+    }
+  });
+
   it("links every generated example to an existing file", async () => {
     const reference = await readFile(
       resolve(root, "docs/reference/examples.md"),

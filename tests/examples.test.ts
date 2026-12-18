@@ -38,6 +38,18 @@ describe("Sample Applications & Real-World Programs", () => {
     }
   });
 
+  it("runs typed recovery for both trimmed and blank names", async () => {
+    const { stdout } = await execFileAsync(process.execPath, [
+      cliPath,
+      "run",
+      path.join(examplesDir, "typed-recovery.fun"),
+    ]);
+    expect(stdout.trim().split(/\r?\n/)).toEqual([
+      "Hello, Ada!",
+      "Hello, guest!",
+    ]);
+  });
+
   describe("order-fulfillment.fun end-to-end showcase", () => {
     const examplePath = path.join(examplesDir, "order-fulfillment.fun");
 

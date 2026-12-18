@@ -32,4 +32,5 @@ Every entry below is compiled by `npm run test:examples`.
 | [`examples/todo-http.fun`](../../examples/todo-http.fun) | `FunkScript` |
 | [`examples/todo-service.fun`](../../examples/todo-service.fun) | `FunkScript` |
 | [`examples/ts-schema-validation.fun`](../../examples/ts-schema-validation.fun) | `FunkScript` |
+| [`examples/typed-recovery.fun`](../../examples/typed-recovery.fun) | `FunkScript` |
 | [`examples/user-login-domain.fun`](../../examples/user-login-domain.fun) | `FunkScript` |

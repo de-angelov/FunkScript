@@ -28,7 +28,7 @@ remaining work, and release gates.
 - Package: `funkscript` `0.2.28`
 - Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
-- Runnable checked examples: 27
+- Runnable checked examples: 28
 
 The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The language catalogue used by editor hover help is generated in the [language reference](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
@@ -67,6 +67,13 @@ If you scaffolded with FunkScript 0.2.28, use `npm run run` instead of `npm star
 
 Open `src/main.fun` and add a name to the list. Run the app again to see the
 new greeting, then run `npm test` to check the greeting function.
+
+## Working with a coding agent
+
+Start with the [agent workflow](docs/agents.md) for a starter task, a real JSON
+diagnostic and a typed recovery example. Every template includes the
+[authoring skill](.agents/skills/funkscript/SKILL.md). For chat tools, share
+[llms.txt](https://funkscript.denisangelov.xyz/llms.txt) to find the relevant source.
 
 ## Applications and starters
 
@@ -194,6 +201,7 @@ For the current, verified contract and runnable source examples, read the
 | [`examples/todo-http.fun`](examples/todo-http.fun) | `FunkScript` |
 | [`examples/todo-service.fun`](examples/todo-service.fun) | `FunkScript` |
 | [`examples/ts-schema-validation.fun`](examples/ts-schema-validation.fun) | `FunkScript` |
+| [`examples/typed-recovery.fun`](examples/typed-recovery.fun) | `FunkScript` |
 | [`examples/user-login-domain.fun`](examples/user-login-domain.fun) | `FunkScript` |
 <!-- /GENERATED: example-inventory -->
 

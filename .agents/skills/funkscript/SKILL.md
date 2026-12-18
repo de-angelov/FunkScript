@@ -9,36 +9,20 @@ description: >-
 
 # FunkScript Authoring & Agent Loop
 
-FunkScript (`.fun`, `.funx` for JSX) is an indentation-based language that compiles to readable TypeScript on the Effect v4 + `ts-pattern` + `Mutative` ecosystem. There is one canonical construct per job; JS/TS escape idioms are rejected by the parser or `funkscript check`.
+FunkScript (`.fun`, `.funx` for JSX) is an indentation-based language that compiles to readable TypeScript on the Effect v4 + `ts-pattern` + `Mutative` ecosystem. Use the project’s compiler to verify syntax and types.
 
 ## Agent Edit & Verification Loop
 
-Follow this loop instead of guessing types or scraping prose logs:
+Read the project scripts, config and nearby tests. Use the installed CLI
+(`npx --no-install funkscript` in npm projects). Substitute actual file paths
+and symbol names below. See the [agent guide](https://funkscript.denisangelov.xyz/guides/agents/)
+for a worked example.
 
-1. **Look up syntax from the compiler catalogue (never guess):**
-   ```sh
-   funkscript explain <topic> --json   # or: funkscript explain --list --json
-   ```
-2. **Edit `.fun` / `.funx` files, then format:**
-   ```sh
-   funkscript fmt src tests
-   ```
-3. **Run machine-readable type & policy checks and inspect `repairHints`:**
-   ```sh
-   funkscript check --json --idiomatic
-   ```
-   - Apply deterministic `repairHints[].edits` when emitted (e.g. `_ <- expr` for bare non-final effects, missing `match` arms, `|> Effect.provide(<Service>Live)`).
-4. **Inspect resolved `Effect<A, E, R>` channels, schemas, and `???` holes:**
-   ```sh
-   funkscript query src --json
-   funkscript query src --symbol <name> --json
-   funkscript query src --escapes --json   # audit ts {}, js, | _ =>, ???
-   ```
-5. **Run tests or entrypoints:**
-   ```sh
-   funkscript test
-   funkscript run src/main.fun
-   ```
+1. Establish a baseline with `funkscript check --json`. Use `funkscript explain --list --json` and `funkscript explain match --json` to confirm syntax.
+2. Inspect the contract with `funkscript query src/main.fun --symbol greet --json`. For effects, compare `files[].symbols[].effect` success, error and requirements before and after the edit.
+3. Edit the original `.fun` or `.funx` source and add a focused test. Format only changed files with `funkscript fmt src/main.fun`.
+4. Run `funkscript check --json --idiomatic`. Capture stdout on nonzero exit. Read `diagnostics[]` including `code`, `funCode`, file, location and message. Inspect `repairHints[].edits` when present. Check each replacement against current source and intent, then recheck. For example, `_ <- Console.log(message)` runs the effect while discarding its value. Complete any generated `???` arms.
+5. Review holes and `funkscript query src/main.fun --escapes --json`. Run the project check and relevant tests. Report the changed behavior, commands run and outstanding failures.
 
 ## Railway-Oriented Programming and Pipelines
 
@@ -48,8 +32,11 @@ Follow this loop instead of guessing types or scraping prose logs:
 - Avoid ceremonial pipes: `x |> f` should be `f(x)` unless the stage needs a placeholder (`x |> add(1, _)`).
 - Use `|>>` when the next stage takes a thunk. For example, `commitSearch() |>> sync` builds an Effect that invokes `commitSearch` when run. Use `|>` for later stages that take the Effect value itself.
 - Keep expected failures in `Result<A, E>` for synchronous work or `Effect<A, E, R>` for workflows that need effects or services. Use `Option<A>` for absence when the caller needs no error detail.
-- Use `map` for a pure success transformation and `flatMap` when the next stage returns a `Result` or `Effect` of its own. A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `Effect.catchTag` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
+- Use `map` for a pure success transformation and `flatMap` when the next stage returns a `Result` or `Effect` of its own. A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `|> catch` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
 - Use an `effect { ... }` block when later steps need several earlier values. Keep effects composed until the runtime boundary. For cancellable work started by a React effect, `Effect.runCallback` returns the function React can call during cleanup.
+
+See [typed recovery](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun)
+for a runnable example. The validator exposes `EmptyName` and the caller chooses when to recover.
 
 ```funkscript
 import { Effect } from "effect"
@@ -58,17 +45,17 @@ export error EmptyName = {
   input: String
 }
 
-validateName = (input: String): Effect<String, EmptyName> =>
+export validateName = (input: String): Effect<String, EmptyName> =>
   name = input |> trim
   => match name
     | "" => Effect.fail(EmptyName({ input }))
     | _ => Effect.succeed(name)
 
-displayName = (input: String) =>
-  Effect.succeed(input)
-  |> flatMap(validateName)
-  |> map((name) => "Hello, " + name)
-  |> catchTag("EmptyName", (_) => Effect.succeed("Hello, guest"))
+export greet = (input: String) =>
+  validateName(input)
+  |> map((name) => "Hello, {name}!")
+  |> catch
+    | EmptyName(_) => Effect.succeed("Hello, guest!")
 ```
 
 ## Canonical Surface Cheat Sheet
@@ -79,9 +66,9 @@ displayName = (input: String) =>
 | Function       | `add = (a: Number, b: Number) => a + b`            | Block bodies close with `=> expr`                                   |
 | Pipeline       | `xs \|> map((x) => x * 2)`                         | bare when the receiver type is proven; `\|>` eager, `\|>>` deferred |
 | Schema / Union | `export schema User = { id: String }`              | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`                |
-| TS Schema      | `ts schema Name = ImportedTsType`                  | Wrap external TS types cleanly                                      |
+| TS Schema      | `schema Name = from ts<ImportedTsType>`            | Wrap external TS types cleanly                                      |
 | Error          | `export error NotFound = { id: String }`           | Recoverable error in Effect `E` channel                             |
-| Service / DI   | `export service Repo = { ... }` + `Layer.succeed`  | Provide with `\|> Effect.provide(RepoLive)`                         |
+| Service / DI   | `export service Repo = { ... }` + `Repo { ... }`   | Provide with `\|> Effect.provide(RepoLive)`                         |
 | Effect block   | `effect { u <- Repo.find(id); => u }`              | Discard side effects explicitly: `_ <- Console.log(...)`            |
 | Match          | `match x \| Some(v) => v \| None => 0`             | Omit `\| _ =>` for compile-time exhaustiveness                      |
 | Guard          | `\| Circle(r) when r <= 0 => 0`                    | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"`            |
@@ -104,6 +91,8 @@ suite = describe("Math", () =>
 ```
 
 ```funkscript
+import { Option } from "effect"
+
 // 2. Promise / nullable JS interop (lifts Promise<T | null> -> Effect<Option<T>, JsInteropError>)
 ts { const fetchRaw = (id: string): Promise<string | null> => Promise.resolve(id); }
 
@@ -157,6 +146,6 @@ export readProfileUpdate = (request: Request): Effect<Option<ProfileUpdate>> =>
 
 - **Bindings & mutation:** `let`, `var`, `const`, `++`, `--`, top-level `mut`.
 - **Control flow:** `if`, `else`, `switch`, ternary `? :`, `for`, `while`, `return` (use `match`, `when`, `=> value`, `Array.*`, `Effect.forEach`).
-- **Errors & async:** `throw`, `try`, `catch`, `finally`, `async`, `await`, `Promise` (use `effect`, `error`, `Effect.tryPromise`, `js`).
+- **Errors & async:** `throw`, JavaScript `try/catch/finally`, `async`, `await`, `Promise` (use `effect`, `error`, `Effect.tryPromise`, `js`).
 - **Types & nullability:** `class`, `interface`, `enum`, `type`, `data`, `null`, `undefined`, `any`, `as` casts, `??`.
 - **Hidden globals:** `Date.now()`, `Math.random()`, `process.env` (use `Clock`, `Random`, `Config`), and unjustified `ts { ... }` blocks outside FFI boundaries.

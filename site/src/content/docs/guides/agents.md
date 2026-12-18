@@ -1,0 +1,139 @@
+---
+title: "Working with AI coding agents"
+description: "Use the project skill, CLI diagnostics and inferred types to verify AI-assisted edits."
+---
+
+:::note[Generated from the repository]
+This page is generated from [`docs/agents.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/agents.md) and may change with releases. Edit the repository source and regenerate rather than editing this page.
+:::
+
+Give the agent one behavior to implement, the project’s FunkScript skill and a
+way to verify the result. The same workflow works with Codex, Claude Code or
+a chat model that can read pasted source and compiler output.
+
+## Start with the project
+
+`funkscript init` writes [the authoring skill](https://github.com/de-angelov/FunkScript/blob/main/.agents/skills/funkscript/SKILL.md)
+to `.agents/skills/funkscript/SKILL.md`. Ask the agent to read it explicitly
+if it has not loaded it. For an existing app, open the linked skill or copy
+it into the project. Running `init --force` can overwrite project files.
+
+Read `package.json`, `funkscript.config.fun` if present, and a nearby test.
+Use the installed compiler. In an npm app, replace `funkscript` below with
+`npx --no-install funkscript`. In a built compiler checkout use
+`node dist/cli/index.js`. For chat without tools, paste the relevant source,
+the compiler version and the first diagnostic. Omit credentials and private data.
+
+## Try this prompt in the default CLI starter
+
+> Read .agents/skills/funkscript/SKILL.md and the existing greeting test.
+> Update greet in src/main.fun to trim names. A blank name should produce
+> “Hello, guest!” and “ Ada ” should produce “Hello, Ada!”. Preserve the
+> public String return type. Add tests for both cases and keep the existing
+> test. Check the installed compiler’s syntax before editing. Format the
+> changed files, run the project check and tests, then show the diff and
+> report any checks you could not run.
+
+This task needs a pure function. Use `trim` and `match` for the two cases.
+If the caller needs to distinguish invalid input from a guest, see the
+[typed recovery example](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun) below.
+
+## Check one change at a time
+
+Run these commands from the starter directory. Use the actual source and
+test paths in other templates.
+
+```sh
+funkscript version
+funkscript explain match --json
+funkscript query src/main.fun --symbol greet --json
+funkscript check src/main.fun --json
+```
+
+Record any existing errors before editing. Use `funkscript explain --list --json`
+if a topic is unfamiliar. After the edit, run the following commands.
+
+```sh
+funkscript fmt src/main.fun tests/main.test.fun
+funkscript check src/main.fun tests/main.test.fun --json --idiomatic
+funkscript query src/main.fun --symbol greet --json
+funkscript query src/main.fun --escapes --json
+npm run check
+npm test
+git diff
+```
+
+Compare the inferred type before and after the edit. Review new holes
+(`???`), catch-all patterns and interop escapes. A successful type check
+alone cannot tell you whether the fallback greeting is correct. If the
+project is outside Git, inspect the edited files directly.
+
+## Read a failed check
+
+In [the greeter service](https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun), suppose an agent
+removes the binding from `_ <- Console.log(message)` inside the effect block.
+The command `funkscript check <file> --json` exits with status 1. Capture
+stdout even on failure. Here are selected fields from the report.
+
+```json
+{
+  "success": false,
+  "diagnostics": [
+    {
+      "code": "FS_SYNTAX",
+      "funCode": "FUN_NON_FINAL_EFFECT",
+      "repairHints": [
+        {
+          "kind": "discard-effect-bind",
+          "edits": [{ "replacement": "_ <- Console.log(message)" }]
+        }
+      ]
+    }
+  ]
+}
+```
+
+The log must run before the block returns its message. Use `_ <-` to run
+the effect and discard its value. Use a named binding if the next step
+needs its result.
+
+1. Read the diagnostic’s file, line, column and message. A hint can be absent.
+2. Check that the edit targets the current source and preserves the intended behavior. Some hints insert `???` for you to complete.
+3. Edit the original `.fun` or `.funx` file. Recheck before using another hint because source positions may have moved.
+4. If the same error persists, inspect the receiver type and imports. Report the remaining diagnostic instead of weakening project checks.
+
+## Trace a typed failure
+
+In a built FunkScript checkout, inspect the example and run both paths.
+
+```sh
+node dist/cli/index.js query examples/typed-recovery.fun --json
+node dist/cli/index.js run examples/typed-recovery.fun
+```
+
+Look at `files[].symbols[].effect` in the query output.
+
+| Symbol         | Success  | Error       | Required services |
+| -------------- | -------- | ----------- | ----------------- |
+| `validateName` | `string` | `EmptyName` | `[]`              |
+| `greet`        | `string` | `never`     | `[]`              |
+
+The validator reports a blank name. Only the greeting chooses a fallback.
+The program prints `Hello, Ada!` followed by `Hello, guest!`. If the agent
+moves recovery into the validator, the output might still look right, but
+other callers lose the ability to handle `EmptyName`.
+
+## Choose a small reference
+
+| Task                            | Source to give the agent                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Transform an array              | [Hello](https://github.com/de-angelov/FunkScript/blob/main/examples/hello.fun)                               |
+| Handle every variant            | [Shapes](https://github.com/de-angelov/FunkScript/blob/main/examples/shapes.fun)                             |
+| Provide a dependency            | [Greeter service](https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun)           |
+| Decode a form and handle errors | [HTTP forms and cookies](https://github.com/de-angelov/FunkScript/blob/main/examples/http-forms-cookies.fun) |
+| Call a JavaScript API           | [JS and TypeScript interop](https://github.com/de-angelov/FunkScript/blob/main/examples/js-ts-interop.fun)   |
+| Query a database                | [SQL tagged templates](https://github.com/de-angelov/FunkScript/blob/main/examples/sql-tagged-templates.fun) |
+| Render typed JSX                | [Reactive widget](https://github.com/de-angelov/FunkScript/blob/main/examples/reactive-widget.funx)          |
+
+For a chat model with web access, share the [plain-text resource index](https://funkscript.denisangelov.xyz/llms.txt).
+If the installed version differs from the online examples, check the local CLI before adopting newer syntax.

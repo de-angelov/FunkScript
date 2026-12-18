@@ -38,6 +38,7 @@ export default defineConfig({
           label: "Guides",
           items: [
             { label: "Overview", slug: "guides/overview" },
+            { label: "AI coding agents", slug: "guides/agents" },
             { label: "Language Overview", slug: "guides/language-overview" },
             { label: "Syntax", slug: "guides/syntax" },
             { label: "Pipelines", slug: "guides/pipelines" },

@@ -13,6 +13,7 @@ are not accepted by the compiler or exposed by the CLI today.
 
 ## Where to start
 
+- [AI coding agents](/guides/agents/) — give your agent a task, inspect diagnostics and verify a change. Share [llms.txt](/llms.txt) with chat tools.
 - [Overview](/guides/overview/) — what FunkScript is, what it does today, and how to start a project.
 - [Syntax](/guides/syntax/) and [Language overview](/guides/language-overview/) — the language, from a
   short tour to a full reference.
