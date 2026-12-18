@@ -14,10 +14,8 @@ map](feature-coverage.md) is the source of truth for individual feature status.
 See the [stable-core audit](stable-core-audit.md) for the review of feature scope
 versus the package API and 1.0 compatibility promise.
 
-The project is still explicitly experimental. The npm package is `0.2.27` and the
-VS Code extension is `0.1.22`. The release workflow verified and published both
-artifacts successfully, including their release tags. The compatibility policy
-previously said `0.1.x`; that stale status has now been corrected.
+The project is still experimental. See the [package manifest](../package.json)
+and [VS Code manifest](../editors/vscode/package.json) for the current versions.
 
 ## 1.0 principles
 

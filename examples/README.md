@@ -4,6 +4,42 @@ This directory contains the canonical collection of runnable FunkScript examples
 
 The four core canonical showcases (`hello.fun`, `shapes.fun`, `todo-http.fun`, and `greeter-service.fun`) serve as references for standard FunkScript syntax (functions, schemas, effects, services, and matching).
 
+## Explore full applications
+
+These applications live in separate repositories and pin their own compiler versions.
+The example suite in this repository does not run them.
+
+### FunkScript User Login
+
+Start with the [setup instructions](https://github.com/de-angelov/FunkScript-user-login#run-it)
+for Node.js and PostgreSQL. Register an account, sign in and visit `/secret`.
+Trace the request from [HTTP routes](https://github.com/de-angelov/FunkScript-user-login/blob/main/src/http.fun)
+through [authentication](https://github.com/de-angelov/FunkScript-user-login/blob/main/src/auth.fun)
+to [database queries](https://github.com/de-angelov/FunkScript-user-login/blob/main/src/database.fun).
+Compare the [Effect TypeScript implementation](https://github.com/de-angelov/effect-user-login)
+to see how the same application reads in both languages.
+
+### Country Rank 2
+
+Start with the [Vite configuration](https://github.com/de-angelov/country-rank2/blob/main/vite.config.ts).
+Follow vote totals from the [server loader](https://github.com/de-angelov/country-rank2/blob/main/app/routes/home/home.server.fun)
+to the [React Router home page](https://github.com/de-angelov/country-rank2/blob/main/app/routes/home/home.funx).
+Look for the search pipeline and how it filters the displayed countries.
+
+## Try a native Bun server
+
+```sh
+npx funkscript init my-server --template bun-server
+cd my-server
+bun install
+bun run test
+bun run dev
+```
+
+Visit [localhost:3000](http://localhost:3000). Change the response in
+`src/index.fun` and refresh the page. The starter preloads `funkscript/bun/preload`
+through `bunfig.toml` so Bun can load the source directly.
+
 ## Directory Layout
 
 ```text

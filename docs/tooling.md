@@ -132,7 +132,7 @@ Add scripts that point to files or directories explicitly:
     "check": "funkscript check src",
     "format": "funkscript fmt src/main.fun",
     "format:check": "funkscript fmt src/main.fun --check",
-    "run": "funkscript run src/main.fun",
+    "start": "funkscript run src/main.fun",
     "build": "funkscript build src/main.fun",
     "dev": "vite",
     "test": "vitest run"
@@ -140,7 +140,7 @@ Add scripts that point to files or directories explicitly:
 }
 ```
 
-A basic workflow is `npm run check`, `npm run format`, `npm run run`, `npm run dev`,
+A basic workflow is `npm run check`, `npm run format`, `npm start`, `npm run dev`,
 `npm run build`, and `npm test`. The compiler's formatter accepts `.fun` source files.
 Vite and Vitest run from the project's own configuration and scripts; configure the
 FunkScript Vite plugin if the app imports `.fun` modules. For output beyond compiling

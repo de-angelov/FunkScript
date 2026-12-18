@@ -86,7 +86,29 @@ exports; CI runs `npm run docs:check` and fails on stale references.
 
 ## Getting started
 
-### From a checkout
+### Create your first app
+
+```sh
+npx funkscript init my-app
+cd my-app
+npm install
+npm start
+```
+
+If you scaffolded with FunkScript 0.2.28, use `npm run run` instead of `npm start`.
+
+Open `src/main.fun` and add a name to the list. Run the app again to see the
+new greeting, then run `npm test` to check the greeting function.
+
+### Applications and starters
+
+| Example                                                                      | What to explore                                                                                                                                                                         |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [FunkScript User Login](https://github.com/de-angelov/FunkScript-user-login) | Follow a form submission through Effect HTTP routes, schema validation and PostgreSQL sessions. The server uses Node.js and renders HTML from `.funx`.                                  |
+| [Country Rank 2](https://github.com/de-angelov/country-rank2)                | See how the FunkScript Vite plugin connects React Router loaders in `.fun` to searchable rankings in `.funx`.                                                                           |
+| Bun HTTP server                                                              | Run `npx funkscript init my-server --template bun-server`, then `cd my-server`, `bun install` and `bun run dev`. Open [localhost:3000](http://localhost:3000) and edit `src/index.fun`. |
+
+### Build the compiler from a checkout
 
 ```sh
 git clone https://github.com/de-angelov/FunkScript.git
@@ -112,7 +134,7 @@ files or directories:
   "scripts": {
     "check": "funkscript check src",
     "format": "funkscript fmt src --check",
-    "run": "funkscript run src/main.fun",
+    "start": "funkscript run src/main.fun",
     "build": "funkscript build src/main.fun",
     "dev": "vite",
     "test": "vitest run"
@@ -120,7 +142,7 @@ files or directories:
 }
 ```
 
-A typical loop is `check`, `format`, `run`, `dev`, `build`, and `test`. Add the Vite plugin when the
+A typical loop is `check`, `format`, `start`, `dev`, `build`, and `test`. Add the Vite plugin when the
 app imports `.fun` modules:
 
 ```ts

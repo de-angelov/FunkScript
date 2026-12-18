@@ -8,7 +8,7 @@
   <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-B33A6E?style=flat-square">
   <img alt="npm version" src="https://img.shields.io/npm/v/funkscript?style=flat-square&color=7E36B2">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-401E50?style=flat-square">
-  <img alt="Effect ^4.1.2" src="https://img.shields.io/badge/Effect-%5E4.1.2-2A7F80?style=flat-square">
+  <img alt="Effect ^4.2.1" src="https://img.shields.io/badge/Effect-%5E4.2.1-2A7F80?style=flat-square">
 </p>
 
 > A compact, indentation-based language that compiles to readable TypeScript for the Effect v4 ecosystem.
@@ -53,6 +53,28 @@ available at runtime.
 
 The package and CLI are named `funkscript`. Projects use `funkscript.config.fun`
 and the VS Code settings use the `funkscript.` prefix.
+
+## Create your first app
+
+```sh
+npx funkscript init my-app
+cd my-app
+npm install
+npm start
+```
+
+If you scaffolded with FunkScript 0.2.28, use `npm run run` instead of `npm start`.
+
+Open `src/main.fun` and add a name to the list. Run the app again to see the
+new greeting, then run `npm test` to check the greeting function.
+
+## Applications and starters
+
+| Example | What to explore |
+| --- | --- |
+| [FunkScript User Login](https://github.com/de-angelov/FunkScript-user-login) | Follow a form submission through Effect HTTP routes, schema validation and PostgreSQL sessions. The server uses Node.js and renders HTML from `.funx`. |
+| [Country Rank 2](https://github.com/de-angelov/country-rank2) | See how the FunkScript Vite plugin connects React Router loaders in `.fun` to searchable rankings in `.funx`. |
+| Bun HTTP server | Run `npx funkscript init my-server --template bun-server`, then `cd my-server`, `bun install` and `bun run dev`. Open [localhost:3000](http://localhost:3000) and edit `src/index.fun`. |
 
 ## What works today
 
@@ -108,7 +130,7 @@ FunkScript targets the Effect v4 ecosystem, so projects also need `effect` and t
 relevant `@effect/*` packages; see the generated [API reference](docs/reference/api.md)
 for package entry points.
 
-## Quick start from a checkout
+## Build the compiler from a checkout
 
 ```sh
 git clone https://github.com/de-angelov/FunkScript.git

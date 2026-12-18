@@ -90,7 +90,9 @@ afterEach(async () => {
 describe.skipIf(process.platform === "win32")("initialized projects", () => {
   it("runs, tests, formats, checks, and builds the CLI template", async () => {
     const dir = await scaffold("effect-cli");
-    expect(run(dir, "npm", ["run", "run"])).toContain("Hello, World!");
+    expect(run(dir, "npm", ["start"])).toContain(
+      "Hello, World! Hello, FunkScript! Hello, Effect!",
+    );
     run(dir, "npm", ["run", "check"]);
     run(dir, "npm", ["run", "fmt"]);
     expect(run(dir, "npm", ["run", "test"])).toContain("1 passed");

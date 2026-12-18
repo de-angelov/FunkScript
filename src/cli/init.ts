@@ -374,6 +374,7 @@ npm run build   # build production bundle
             version: "0.1.0",
             type: "module",
             scripts: {
+              start: "funkscript run src/main.fun",
               run: "funkscript run src/main.fun",
               test: "funkscript test",
               build: "funkscript build",
@@ -416,16 +417,16 @@ export default defineConfig({
 });
 `,
         ".gitignore": gitignore,
-        "src/main.fun": `import { Console, pipe, Array } from "effect"
+        "src/main.fun": `import { Array, Console } from "effect"
 
-export greet = (name: String): String => \`Hello, \${name}!\`
+export greet = (name: String) =>
+  "Hello, {name}!"
 
-export main = pipe(
-  ["World", "FunkScript", "Effect"],
-  Array.map(greet),
-  Array.join(", "),
-  Console.log
-)
+export main =
+  ["World", "FunkScript", "Effect"]
+  |> map(greet)
+  |> join(" ")
+  |> Console.log
 `,
         "tests/main.test.fun": `import { describe, it, expect } from "funkscript/test"
 import { greet } from "../src/main.fun"
@@ -438,13 +439,14 @@ suite = describe("main module", () =>
 `,
         "README.md": `# ${projectName}
 
-A modern functional application built with FunkScript.
+Open \`src/main.fun\` and add a name to the list. The pipeline calls
+\`greet\` for each name, joins the greetings and prints one line.
 
 ## Getting Started
 \`\`\`bash
 npm install
-npm run run     # run the entry file with FunkScript
-npm run test    # run native FunkScript tests
+npm start       # run the entry file with FunkScript
+npm test        # run native FunkScript tests
 npm run check   # type-check the project
 npm run fmt     # format .fun source files
 npm run build   # compile to TypeScript
@@ -531,9 +533,7 @@ export function initProject(targetDir: string, options: InitOptions = {}) {
     } else {
       yield* Console.log(`  npm install`);
       yield* Console.log(
-        resolvedTemplate.startsWith("vite-")
-          ? `  npm run dev`
-          : `  npm run run`,
+        resolvedTemplate.startsWith("vite-") ? `  npm run dev` : `  npm start`,
       );
     }
   });

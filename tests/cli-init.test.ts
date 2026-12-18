@@ -50,13 +50,17 @@ describe("cli/init", () => {
       const compiler = JSON.parse(await fs.readFile("package.json", "utf8"));
       expect(pkg.dependencies.effect).toBe(compiler.dependencies.effect);
       expect(pkg.dependencies.funkscript).toBeDefined();
-      expect(pkg.scripts.run).toBe("funkscript run src/main.fun");
+      expect(pkg.scripts.start).toBe("funkscript run src/main.fun");
+      expect(pkg.scripts.run).toBe(pkg.scripts.start);
 
       const mainFun = await fs.readFile(
         path.join(projectDir, "src/main.fun"),
         "utf8",
       );
-      expect(mainFun).toContain("greet");
+      expect(mainFun).toContain('"Hello, {name}!"');
+      expect(mainFun).toContain("|> map(greet)");
+      expect(mainFun).toContain('|> join(" ")');
+      expect(mainFun).toContain("|> Console.log");
 
       const testFun = await fs.readFile(
         path.join(projectDir, "tests/main.test.fun"),
