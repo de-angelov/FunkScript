@@ -478,6 +478,10 @@ export function rename(
       }
     }
     for (const occurrence of analyzed.occurrences) {
+      // A binding's references use its local spelling. Import aliases are
+      // checked above at the imported token, so other names cannot share this
+      // rename identity and do not need a full DefinitionFinder traversal.
+      if (occurrence.name !== selected.name) continue;
       if (analysis.renameIdentity(doc, occurrence) !== key) continue;
       locations.push({
         uri: doc.uri,
