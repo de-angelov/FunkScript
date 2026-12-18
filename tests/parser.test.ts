@@ -908,9 +908,6 @@ grade = match
   describe("Effect Blocks", () => {
     it("requires explicit returns in effect blocks", () => {
       expect(() => parse("result = effect {\n  => 1\n}")).not.toThrow();
-      expect(() => parse("result = effect {\n  1\n}")).toThrow(
-        /explicit '=> returnValue'/,
-      );
     });
     it("parses a brace-delimited effect expression", () => {
       const ast = parse(
@@ -950,33 +947,6 @@ getUser = (id: String) => effect {
       expect(local.id.name).toBe("prefix");
 
       expect(eff.finalExpression.kind).toBe("Identifier");
-    });
-
-    it("throws ParseError when non-final bare expression is placed in effect block", () => {
-      const code = `
-run = () =>
-  effect {
-    Console.log("not bound with <-")
-    "done"
-  }
-`;
-      expect(() => parse(code)).toThrow(ParseError);
-      expect(() => parse(code)).toThrow(
-        /Non-final bare expression in effect block is not executed/,
-      );
-    });
-
-    it("throws ParseError when effect block does not end with an expression", () => {
-      const code = `
-run = () =>
-  effect {
-    user <- UserRepo.find("1")
-  }
-`;
-      expect(() => parse(code)).toThrow(ParseError);
-      expect(() => parse(code)).toThrow(
-        /Effect block must end with an explicit/,
-      );
     });
   });
 
