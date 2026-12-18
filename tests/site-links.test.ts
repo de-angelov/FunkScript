@@ -37,6 +37,28 @@ describe("site link checker", () => {
     }
   });
 
+  it("checks project links and rejects paths that leave the Pages base", async () => {
+    const dist = await makeDist();
+    try {
+      await writeFile(join(dist, "llms.txt"), "FunkScript");
+      await writeFile(
+        join(dist, "index.html"),
+        '<a href="./llms.txt">relative</a><a href="/FunkScript/llms.txt">valid</a><a href="/llms.txt">wrong base</a>',
+      );
+      const result = await checkSiteLinks({
+        dist,
+        base: "/FunkScript",
+        log: () => {},
+        errorLog: () => {},
+      });
+      expect(result.failures).toEqual([
+        "index.html: outside /FunkScript/: '/llms.txt'",
+      ]);
+    } finally {
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+
   it("reports missing pages and anchors", async () => {
     const dist = await makeDist();
     try {

@@ -12,8 +12,8 @@ habits that duplicate or undermine it.
 
 This page is a summary of syntax accepted by the current FunkScript compiler. Planned constructs are
 labeled in the full reference at `docs/syntax.md` in the repository, and the
-[feature map](/reference/features/) lists every feature with its status. The
-[compatibility guide](/guides/compatibility/) covers accepted legacy forms and migration.
+[feature map](../../reference/features/) lists every feature with its status. The
+[compatibility guide](../../guides/compatibility/) covers accepted legacy forms and migration.
 
 ## Lexical basics
 
@@ -325,13 +325,13 @@ export { Circle, Rect, Shape } from "./shapes.fun"
 
 ## Full reference
 
-- [Language Reference](/reference/language/) — the complete generated catalogue of keywords,
+- [Language Reference](../../reference/language/) — the complete generated catalogue of keywords,
   constructs, types, and operators.
-- [CLI Reference](/reference/cli/) — every command, flag, and usage example.
+- [CLI Reference](../../reference/cli/) — every command, flag, and usage example.
 
 ## Learn more
 
-- [Compatibility](/guides/compatibility/) — accepted legacy forms and migration notes.
-- [Tooling](/guides/tooling/) — compiler, formatter, LSP, and CLI workflows.
+- [Compatibility](../../guides/compatibility/) — accepted legacy forms and migration notes.
+- [Tooling](../../guides/tooling/) — compiler, formatter, LSP, and CLI workflows.
 - The generated language catalogue and full reference in the repository cover every
   construct, lowering rule, and diagnostic in detail.

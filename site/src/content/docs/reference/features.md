@@ -18,11 +18,11 @@ The repository version of this map, with source file links, is
 
 | Feature                                               | Status   | Notes                                                                                                                                                                   |
 | ----------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.fun` sources and `.funx` JSX sources                | Shipped  | `.funx` compiles to TSX. See [Syntax](/guides/syntax/).                                                                                                                 |
+| `.fun` sources and `.funx` JSX sources                | Shipped  | `.funx` compiles to TSX. See [Syntax](../../guides/syntax/).                                                                                                                 |
 | Indentation-based blocks and `//` comments            | Shipped  | Tabs advance to four-column stops. `///` lines before a binding become hover docs.                                                                                      |
 | Explicit returns with `=>`                            | Shipped  | Single-expression bodies return implicitly. Functions and `effect` blocks must end with `=>`.                                                                           |
 | Generic function declarations                         | Shipped  | `<A>(x: A) => …`.                                                                                                                                                       |
-| Operators `and`, `or`, `not`, typed comparisons       | Shipped  | No `&&`, `\|\|`, `!`, bitwise operators, or ternary. See [Language overview](/guides/language-overview/).                                                               |
+| Operators `and`, `or`, `not`, typed comparisons       | Shipped  | No `&&`, `\|\|`, `!`, bitwise operators, or ternary. See [Language overview](../../guides/language-overview/).                                                               |
 | Typed holes (`???`)                                   | Shipped  | An error in `check` and `build` unless `allowHoles` is set. Throws at runtime if reached.                                                                               |
 | Line continuations                                    | Shipped  | Trailing binary operators and pipelines, leading `and`/`or` and `.` chains, multiline grouping, and newline-separated arrays. Logical forms normalize to leading style. |
 | Unicode identifiers                                   | Shipped  | Unicode letters/digits, including astral; caseless scripts are lowerCamel. Mixed-script identifiers warn.                                                               |
@@ -41,7 +41,7 @@ The repository version of this map, with source file links, is
 
 | Feature                                                     | Status  | Notes                                                                                                                                                         |
 | ----------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Data `schema` (Effect `Schema` plus static type)            | Shipped | Records, refinements, and constructors. See [Syntax](/guides/syntax/).                                                                                        |
+| Data `schema` (Effect `Schema` plus static type)            | Shipped | Records, refinements, and constructors. See [Syntax](../../guides/syntax/).                                                                                        |
 | Tagged-union `schema` (`\| Variant(...)`)                   | Shipped | Built on `Data.TaggedEnum`; monomorphic unions emit `Schema.TaggedUnion`.                                                                                     |
 | Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, imported aliases, and non-recursive, unconstrained schema factories. Recursive and constrained unions are type-only. |
 | `error` declarations                                        | Shipped | Tagged errors for the Effect error channel.                                                                                                                   |
@@ -56,12 +56,12 @@ The repository version of this map, with source file links, is
 | -------------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
 | `effect { ... }` blocks with `<-` binding    | Shipped | Lowers to `Effect.gen`. Scoped by default; `effect (unscoped)` opts out.                 |
 | Discard binding `_ <-`                       | Shipped | Runs an effect and ignores its value.                                                    |
-| Typed error recovery (`catch`, `catchTag`)   | Shipped | The error channel accumulates unions automatically. See [Pipelines](/guides/pipelines/). |
+| Typed error recovery (`catch`, `catchTag`)   | Shipped | The error channel accumulates unions automatically. See [Pipelines](../../guides/pipelines/). |
 | Defect demotion (`orDie`)                    | Shipped | Turns typed failures into defects.                                                       |
 | Running effects only in entry modules        | Shipped | `Effect.run*` outside entry modules is diagnosed. Configure entries with `entry`.        |
 | Structured parallelism (`par`)               | Shipped | Early returns are rejected inside `par`.                                                 |
 | Retries with jittered backoff (`retry`)      | Shipped | Schedule-based retry.                                                                    |
-| `select`, channels, and long-running workers | Shipped | See [Language overview](/guides/language-overview/).                                     |
+| `select`, channels, and long-running workers | Shipped | See [Language overview](../../guides/language-overview/).                                     |
 | Services (`service Name`) and layers         | Shipped | `Effect.provide` composition. See `examples/greeter-service.fun` in the repository.      |
 | Detached fibers and unbounded concurrency    | Shipped | Diagnosed; use `forkScoped`, `forkChild`, and an explicit concurrency limit.             |
 
@@ -132,7 +132,7 @@ The repository version of this map, with source file links, is
 | `version`               | Shipped  | Also `-v` and `--version`.                                                                                                      |
 | `dev`, `preview`, `add` | Non-goal | Use Vite, your framework, and your package manager.                                                                             |
 
-Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling](/guides/tooling/).
+Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling](../../guides/tooling/).
 
 ## Language server
 
@@ -157,7 +157,7 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 | Integration                               | Status  | Notes                                                                                                     |
 | ----------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
 | Vite plugin (`funkscript/vite`)           | Shipped | In-memory compile in dev and build; policy options, `types`, and `serverBoundary`.                        |
-| Generated type view                       | Shipped | Opt-in `.funkscript/types` for framework tools; see [Tooling](/guides/tooling/).                          |
+| Generated type view                       | Shipped | Opt-in `.funkscript/types` for framework tools; see [Tooling](../../guides/tooling/).                          |
 | Bun plugin (`funkscript/bun`)             | Shipped | Shares the policy options; `funkscript/bun/preload` is the preload entry.                                 |
 | esbuild plugin (`funkscript/esbuild`)     | Shipped | Shares the policy options and resolves `.js` imports to `.fun`/`.funx` companions.                        |
 | Server/client boundary (`serverBoundary`) | Shipped | Compile-time guard in Vite, Bun, and esbuild with configurable patterns; not a runtime security boundary. |
@@ -186,7 +186,7 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 `funkscript.config.fun` holds one literal exported record: `export config = { ... }`. It is parsed, not
 executed. Fields: `format`, `entry`, `noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
 `maxDestructureDepth`, `effectOnly`, `allowEarlyReturns`, `allowHoles`, and `modularEffectImports`. See
-[Tooling](/guides/tooling/) for the policy rules.
+[Tooling](../../guides/tooling/) for the policy rules.
 
 ## Templates and examples
 
@@ -197,4 +197,4 @@ executed. Fields: `format`, `entry`, `noTs`, `noGlobalThis`, `barePipelines`, `n
 ## Not yet available
 
 - `dev`, `preview`, and `add` CLI wrappers are not provided; use Vite and your package manager.
-- Playground is planned. See the [roadmap](/project/roadmap/).
+- Playground is planned. See the [roadmap](../../project/roadmap/).

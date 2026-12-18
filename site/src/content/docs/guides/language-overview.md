@@ -23,8 +23,8 @@ The language is designed around a few principles:
 - **Visible boundaries.** JavaScript and TypeScript interop is explicit through `js` and
   `ts { ... }`, and running an Effect happens only at a designated entry module.
 
-This page describes the language as currently implemented. The [Syntax](/guides/syntax/) guide is a
-shorter tour, the [feature map](/reference/features/) lists every feature with its status, and the
+This page describes the language as currently implemented. The [Syntax](../../guides/syntax/) guide is a
+shorter tour, the [feature map](../../reference/features/) lists every feature with its status, and the
 repository's `docs/syntax.md` is the full reference, including planned material.
 
 ## At a glance
@@ -1624,14 +1624,14 @@ Pre-1.0 guarantees:
 
 ## Full reference
 
-- [Language Reference](/reference/language/) — the complete generated catalogue of keywords,
+- [Language Reference](../../reference/language/) — the complete generated catalogue of keywords,
   constructs, types, and operators.
-- [CLI Reference](/reference/cli/) — every command, flag, and usage example.
+- [CLI Reference](../../reference/cli/) — every command, flag, and usage example.
 
 ## Learn more
 
-- [Syntax](/guides/syntax/) — a concise tour of canonical syntax.
-- [Tooling](/guides/tooling/) — CLI, formatter, LSP, Vite, and project workflows.
-- [Compatibility](/guides/compatibility/) — pre-1.0 breaking changes and the 1.x semver policy.
+- [Syntax](../../guides/syntax/) — a concise tour of canonical syntax.
+- [Tooling](../../guides/tooling/) — CLI, formatter, LSP, Vite, and project workflows.
+- [Compatibility](../../guides/compatibility/) — pre-1.0 breaking changes and the 1.x semver policy.
 - The repository's `docs/syntax.md`, `docs/tooling.md`, `grammar.ebnf`, and `docs/reference/`
   contain the full language, tooling, grammar, and generated API references.

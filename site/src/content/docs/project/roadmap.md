@@ -3,7 +3,7 @@ title: Roadmap
 description: Status of FunkScript capabilities that are partial, planned, or deliberately declined.
 ---
 
-The [feature map](/reference/features/) is the complete status inventory. This page summarizes the
+The [feature map](../../reference/features/) is the complete status inventory. This page summarizes the
 work that is not fully shipped. The repository's archived `docs/archive/language-proposal.md` and `docs/pit-of-success.md`
 record design history; they are not implementation contracts.
 
@@ -24,7 +24,7 @@ These capabilities work, with a documented limit or an incomplete exposure:
   records gets generated checks.
 - **Valibot adapter (`funkscript/valibot`):** supported Effect AST conversion is partial; the
   synchronous validation direction and unsupported schema nodes are documented in the
-  [Valibot guide](/guides/interop-valibot/).
+  [Valibot guide](../../guides/interop-valibot/).
 - **Framework type views:** framework route/type-view behavior is opt-in and framework-specific
   behavior is outside FunkScript's test suite.
 - **Watch builds:** reject `--sourcemap`, `--bin`, and `--no-check`.

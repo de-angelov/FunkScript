@@ -60,8 +60,8 @@ and portable.
 The command surface is small and composable: `check`, `fmt`, `build`, `run`, `emit`, `test`, `init`,
 `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `tsc`, and `clean`. There are no
 `dev`, `preview`, or `add` wrappers; use Vite, your framework, and your package manager for those
-concerns. The [feature map](/reference/features/) lists each feature with its status, the
-[tooling guide](/guides/tooling/) covers workflows, and the generated `docs/reference/cli.md` gives
+concerns. The [feature map](../../reference/features/) lists each feature with its status, the
+[tooling guide](../../guides/tooling/) covers workflows, and the generated `docs/reference/cli.md` gives
 exact syntax.
 
 ## Architecture
@@ -159,7 +159,7 @@ add the generated `.funkscript/types` directory to your `rootDirs`; see the tool
 
 ### Next steps
 
-- Read the [syntax guide](/guides/syntax/) for implemented language rules.
-- Read the [tooling guide](/guides/tooling/) for the CLI, editor, and build integrations.
-- Review the [compatibility policy](/guides/compatibility/) before relying on a construct.
+- Read the [syntax guide](../../guides/syntax/) for implemented language rules.
+- Read the [tooling guide](../../guides/tooling/) for the CLI, editor, and build integrations.
+- Review the [compatibility policy](../../guides/compatibility/) before relying on a construct.
 - Browse `examples/` for runnable programs, from `hello.fun` to REST services and JSX apps.

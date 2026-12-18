@@ -55,5 +55,5 @@ Conversion is partial, not lossless: unsupported Effect AST nodes such as
 refinements or transformations throw a `TypeError`. Keep the Effect schema as the
 source of truth when its full behavior is required.
 
-See the [feature map](/reference/features/) and
-[package entry points](/reference/api/) for the supported package surface.
+See the [feature map](../../reference/features/) and
+[package entry points](../../reference/api/) for the supported package surface.

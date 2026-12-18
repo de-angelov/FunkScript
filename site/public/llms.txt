@@ -16,7 +16,7 @@
 - [Typed failures and recovery](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/typed-recovery.fun)
 - [Services](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/greeter-service.fun)
 - [JSX](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/reactive-widget.funx)
-- [All examples](https://funkscript.denisangelov.xyz/reference/examples/)
+- [All examples](https://denisangelov.xyz/FunkScript/reference/examples/)
 - [Tested snippets](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/tested-examples.md)
 
 ## Compiler contributors

@@ -19,7 +19,7 @@ Based on `docs/llm-first-audit.md`.
 
 ## Status
 
-- Labelling (P1, TASK-074): the [feature map](/reference/features/) labels every listed feature as shipped,
+- Labelling (P1, TASK-074): the [feature map](../../reference/features/) labels every listed feature as shipped,
   partial, planned, not implemented, or non-goal, and cross-links the repository's `docs/feature-coverage.md`.
 - Entry-point and command claims (P0): the overview, tooling guide, and feature map now list the
   current command set, including `test`, and state that `dev`, `preview`, and `add` are not provided.
@@ -32,7 +32,6 @@ Based on `docs/llm-first-audit.md`.
 - Showcase migration (TASK-073): complete. The featured examples use canonical `=>` arrows and are
   checked by `fmt:check`, `docs:check`, and the example tests.
 - Hosting: the Astro/Starlight site is deployed to GitHub Pages at
-  <https://funkscript.denisangelov.xyz> by the `Deploy docs site` workflow. The canonical
-  `site` URL enables sitemap generation, and `site/dist` is artifact-published with a
-  custom-domain `CNAME`.
+  <https://denisangelov.xyz/FunkScript/> by the `Deploy docs site` workflow. The canonical
+  `site` URL enables sitemap generation, and `site/dist` is published as the Pages artifact.
 - Open: expanding the language reference beyond the LSP hover catalogue.

@@ -15,7 +15,7 @@ FunkScript (`.fun`, `.funx` for JSX) is an indentation-based language that compi
 
 Read the project scripts, config and nearby tests. Use the installed CLI
 (`npx --no-install funkscript` in npm projects). Substitute actual file paths
-and symbol names below. See the [agent guide](https://funkscript.denisangelov.xyz/guides/agents/)
+and symbol names below. See the [agent guide](https://denisangelov.xyz/FunkScript/guides/agents/)
 for a worked example.
 
 1. Establish a baseline with `funkscript check --json`. Use `funkscript explain --list --json` and `funkscript explain match --json` to confirm syntax.

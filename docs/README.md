@@ -3,7 +3,7 @@
 ## Current, verified documentation
 
 The published guides and generated references are hosted at
-<https://funkscript.denisangelov.xyz>. The site deploys from this repository through the
+<https://denisangelov.xyz/FunkScript/>. The site deploys from this repository through the
 `Deploy docs site` GitHub Pages workflow; see [CI and release operations](ci-release.md#documentation-site).
 
 For AI-assisted development, start with [Working with AI coding agents](agents.md).

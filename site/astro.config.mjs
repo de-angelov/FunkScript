@@ -12,7 +12,8 @@ const funkscriptGrammar = () =>
   );
 
 export default defineConfig({
-  site: "https://funkscript.denisangelov.xyz",
+  site: "https://denisangelov.xyz",
+  base: "/FunkScript",
   integrations: [
     starlight({
       title: "FunkScript",

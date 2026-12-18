@@ -32,8 +32,8 @@ const adaptLinks = (body) =>
   body
     .replaceAll(/\]\(\.\.\/\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`)
     .replaceAll("](../public-api.md)", `](${GITHUB}/docs/public-api.md)`)
-    .replaceAll("](examples.md)", "](/reference/examples/)")
-    .replaceAll("](tested-examples.md)", "](/reference/tested-examples/)");
+    .replaceAll("](examples.md)", "](../../reference/examples/)")
+    .replaceAll("](tested-examples.md)", "](../../reference/tested-examples/)");
 
 const adaptLanguageHeadings = (body) =>
   body.replace(/^## `([^`]+)`$/gm, (line, name) =>
@@ -116,7 +116,7 @@ const renderPage = async (page) => {
   const toc = page.toc
     ? `tableOfContents:\n  minHeadingLevel: ${page.toc.minHeadingLevel}\n  maxHeadingLevel: ${page.toc.maxHeadingLevel}\n`
     : "";
-  const note = `:::note[Generated from the repository]\nThis page is generated from [\`${page.source}\`](${GITHUB}/${page.source}) and may change with releases. Edit the repository source and regenerate rather than editing this page.${page.featureMapNote ? " Feature status and behavior follow the [Feature Map](/reference/features/) and [Syntax guide](/guides/syntax/) when this generated catalogue lags." : ""}\n:::`;
+  const note = `:::note[Generated from the repository]\nThis page is generated from [\`${page.source}\`](${GITHUB}/${page.source}) and may change with releases. Edit the repository source and regenerate rather than editing this page.${page.featureMapNote ? " Feature status and behavior follow the [Feature Map](../../reference/features/) and [Syntax guide](../../guides/syntax/) when this generated catalogue lags." : ""}\n:::`;
   const content = `---\ntitle: ${JSON.stringify(page.title)}\ndescription: ${JSON.stringify(page.description)}\n${toc}---\n\n${note}\n\n${body.trim()}\n`;
   return format(content, { parser: "markdown" });
 };

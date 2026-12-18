@@ -73,7 +73,7 @@ new greeting, then run `npm test` to check the greeting function.
 Start with the [agent workflow](docs/agents.md) for a starter task, a real JSON
 diagnostic and a typed recovery example. Every template includes the
 [authoring skill](.agents/skills/funkscript/SKILL.md). For chat tools, share
-[llms.txt](https://funkscript.denisangelov.xyz/llms.txt) to find the relevant source.
+[llms.txt](https://denisangelov.xyz/FunkScript/llms.txt) to find the relevant source.
 
 ## Applications and starters
 
@@ -236,7 +236,7 @@ tests/            Compiler, CLI, formatter, LSP, and integration coverage
 
 ## Documentation
 
-- [Hosted documentation](https://funkscript.denisangelov.xyz) — the Astro/Starlight site for guides and generated references.
+- [Hosted documentation](https://denisangelov.xyz/FunkScript/) — the Astro/Starlight site for guides and generated references.
 - [Feature coverage map](docs/feature-coverage.md) — every feature, its status (shipped, partial, planned), and its source.
 - [CLI reference](docs/reference/cli.md) — generated from the command catalogue.
 - [Package entry points](docs/reference/api.md) — generated from `package.json` exports.

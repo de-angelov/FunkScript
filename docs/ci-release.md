@@ -11,20 +11,16 @@ runs the repository's formatting, lint, test, documentation and package checks.
 The Astro/Starlight docs site lives in `site/` and is validated by
 `npm run site:check` (install, build, and internal link/anchor checks). The
 `Deploy docs site` workflow builds the same checks and publishes `site/dist` to
-GitHub Pages at <https://funkscript.denisangelov.xyz>.
+GitHub Pages at <https://denisangelov.xyz/FunkScript/>.
 
 Repository settings for the Pages deployment:
 
 - Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
-- Set the custom domain to `funkscript.denisangelov.xyz`.
-- With the domain's DNS provider, add a `CNAME` record for `funkscript` pointing
-  to `de-angelov.github.io`. GitHub provisions the HTTPS certificate after DNS
-  verification.
-- Enable **Enforce HTTPS** once the certificate is approved.
+- Leave the project custom domain blank to inherit the account domain and enable **Enforce HTTPS**.
+- Keep Astro's base path and the link checker's project path aligned with `/FunkScript`.
 
 The workflow runs for changes under `site/`, `docs/`, or the documentation
-scripts, and can be started manually with **Run workflow**. The generated
-`site/dist/CNAME` file keeps the custom domain with the artifact.
+scripts, and can be started manually with **Run workflow**.
 
 ## Releasing npm and the VS Code extension
 

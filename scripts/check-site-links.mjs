@@ -47,10 +47,10 @@ const decode = (value) => {
 const withinDist = (dist, file) =>
   file === dist || file.startsWith(`${dist}${sep}`);
 
-const candidateFiles = (dist, pathname) => {
+const candidateFiles = (dist, sourceFile, pathname) => {
   const target = pathname.startsWith("/")
     ? join(dist, pathname)
-    : resolve(pathname);
+    : resolve(dirname(sourceFile), pathname);
   const candidates =
     pathname.endsWith("/") || extname(target) === ""
       ? [join(target, "index.html"), `${target}.html`]
@@ -62,10 +62,7 @@ const resolveLocal = async (dist, sourceFile, href) => {
   const [rawPath, rawFragment = ""] = href.split("#");
   const pathname = decode(rawPath.split("?")[0]);
   if (!pathname) return { file: sourceFile, fragment: decode(rawFragment) };
-  const candidates = candidateFiles(
-    dist,
-    pathname.startsWith("/") ? pathname : join(dirname(sourceFile), pathname),
-  );
+  const candidates = candidateFiles(dist, sourceFile, pathname);
   for (const candidate of candidates) {
     if (await isFile(candidate)) {
       return { file: candidate, fragment: decode(rawFragment) };
@@ -88,6 +85,7 @@ const hasAnchor = async (file, fragment, cache) => {
 
 export const checkSiteLinks = async ({
   dist = DIST,
+  base = "",
   log = console.log,
   errorLog = console.error,
 } = {}) => {
@@ -117,7 +115,14 @@ export const checkSiteLinks = async ({
       if (seen.has(key)) continue;
       seen.add(key);
 
-      const resolved = await resolveLocal(resolvedDist, file, href);
+      if (base && href.startsWith("/") && !href.startsWith(base + "/")) {
+        failures.push(
+          `${relative(resolvedDist, file)}: outside ${base}/: '${href}'`,
+        );
+        continue;
+      }
+      const local = href.startsWith("/") ? href.slice(base.length) : href;
+      const resolved = await resolveLocal(resolvedDist, file, local);
       const page =
         relative(resolvedDist, file).replaceAll("\\", "/") || "index.html";
       if (resolved.missing) {
@@ -148,6 +153,6 @@ if (
   process.argv[1] &&
   resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])
 ) {
-  const result = await checkSiteLinks();
+  const result = await checkSiteLinks({ base: "/FunkScript" });
   if (!result.ok) process.exitCode = 1;
 }

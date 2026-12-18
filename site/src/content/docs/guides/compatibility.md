@@ -129,6 +129,6 @@ There is no automated migration command. Unattended CLI codemods were declined b
 
 ## Related documentation
 
-- [Syntax](/guides/syntax/) — canonical authoring reference.
-- [Tooling](/guides/tooling/) — CLI commands and workflow.
+- [Syntax](../../guides/syntax/) — canonical authoring reference.
+- [Tooling](../../guides/tooling/) — CLI commands and workflow.
 - `docs/compatibility.md` in the repository — full policy text and rationale.
