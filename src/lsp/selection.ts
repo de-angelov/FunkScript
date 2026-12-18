@@ -56,6 +56,69 @@ function buildChain(candidates: Candidate[]): SelectionRange | undefined {
   return chain;
 }
 
+type PositionedCursor = { index: number; line: number; character: number };
+
+function compareCursor(
+  cursor: PositionedCursor,
+  line: number,
+  character: number,
+): number {
+  return cursor.line - line || cursor.character - character;
+}
+
+function firstCursorAtOrAfter(
+  cursors: PositionedCursor[],
+  line: number,
+  character: number,
+): number {
+  let low = 0;
+  let high = cursors.length;
+  while (low < high) {
+    const middle = low + ((high - low) >>> 1);
+    if (compareCursor(cursors[middle], line, character) < 0) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+function candidatesForPositions(
+  ast: NonNullable<ReturnType<typeof getParsedDocument>["ast"]>,
+  positions: readonly Position[],
+): Candidate[][] {
+  const cursors = positions
+    .map((position, index) => ({
+      index,
+      line: position.line + 1,
+      character: position.character + 1,
+    }))
+    .sort(
+      (left, right) =>
+        compareCursor(left, right.line, right.character) ||
+        left.index - right.index,
+    );
+  const candidates = positions.map(() => [] as Candidate[]);
+  walkAst(ast, (node) => {
+    const span = (node as { span?: Span }).span;
+    if (!span) return;
+    const first = firstCursorAtOrAfter(
+      cursors,
+      span.start.line,
+      span.start.column,
+    );
+    const afterLast = firstCursorAtOrAfter(
+      cursors,
+      span.end.line,
+      span.end.column + 1,
+    );
+    if (first === afterLast) return false;
+    const candidate = toCandidate(node);
+    if (candidate)
+      for (let cursor = first; cursor < afterLast; cursor++)
+        candidates[cursors[cursor].index].push(candidate);
+  });
+  return candidates;
+}
+
 const layoutTokenTypes = new Set(["INDENT", "DEDENT", "NEWLINE", "EOF"]);
 
 /**
@@ -106,25 +169,33 @@ export function findSelectionRanges(
       character: lines.at(-1)?.length ?? 0,
     },
   };
-  for (const position of positions) {
+  const candidatesByPosition = parsed.ast
+    ? positions.length > 1
+      ? candidatesForPositions(parsed.ast, positions)
+      : positions.map((position) => {
+          const candidates: Candidate[] = [];
+          walkAst(parsed.ast, (node) => {
+            const span = (node as { span?: Span }).span;
+            if (
+              span &&
+              !isPositionInSpan(position.line + 1, position.character + 1, span)
+            )
+              return false;
+            const candidate = toCandidate(node);
+            if (candidate) candidates.push(candidate);
+          });
+          return candidates;
+        })
+    : positions.map(() => [] as Candidate[]);
+  for (let index = 0; index < positions.length; index++) {
+    const position = positions[index];
     if (!parsed.ast) {
       results.push(
         fallbackSelection(position, parsed.tokens, lines, documentRange),
       );
       continue;
     }
-    const candidates: Candidate[] = [];
-    walkAst(parsed.ast, (node) => {
-      const span = (node as { span?: Span }).span;
-      if (
-        span &&
-        !isPositionInSpan(position.line + 1, position.character + 1, span)
-      )
-        return false;
-      const candidate = toCandidate(node);
-      if (!candidate) return;
-      candidates.push(candidate);
-    });
+    const candidates = candidatesByPosition[index];
     // Nested nodes can share a span (for example a wrapper and its child).
     // Deduplicate before building the ancestor chain.
     const unique = new Map<string, Candidate>();
