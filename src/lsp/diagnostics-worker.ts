@@ -153,11 +153,13 @@ parentPort?.on("message", (request: Request) => {
             : undefined,
           effectOnly: policy.effectOnly,
         });
-        for (const filename of Object.keys(group.files))
-          checkedDiagnostics.set(
-            filename,
-            checked.diagnostics.filter((item) => item.file === filename),
-          );
+        for (const diagnostic of checked.diagnostics) {
+          const filename = diagnostic.file;
+          if (!filename) continue;
+          const fileDiagnostics = checkedDiagnostics.get(filename);
+          if (fileDiagnostics) fileDiagnostics.push(diagnostic);
+          else checkedDiagnostics.set(filename, [diagnostic]);
+        }
       }
     }
     const diagnostics: PublishDiagnosticsParams[] = request.documents.flatMap(
