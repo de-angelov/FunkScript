@@ -115,14 +115,14 @@ export function findSelectionRanges(
     }
     const candidates: Candidate[] = [];
     walkAst(parsed.ast, (node) => {
-      const candidate = toCandidate(node);
-      if (!candidate) return;
       const span = (node as { span?: Span }).span;
       if (
-        !span ||
+        span &&
         !isPositionInSpan(position.line + 1, position.character + 1, span)
       )
-        return;
+        return false;
+      const candidate = toCandidate(node);
+      if (!candidate) return;
       candidates.push(candidate);
     });
     // Nested nodes can share a span (for example a wrapper and its child).

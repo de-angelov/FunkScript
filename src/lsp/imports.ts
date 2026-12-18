@@ -328,17 +328,22 @@ function removeUnusedImportActions(
 
   // Collect all usage tokens outside import statements
   const usages = new Set<string>();
-  const isInsideAnyImport = (offset: number) =>
-    importDecls.some(
-      (decl) =>
-        offset >= decl.span.start.offset && offset <= decl.span.end.offset,
-    );
-
+  let importIndex = 0;
   for (const t of tokens) {
+    const offset = t.span.start.offset;
+    while (
+      importIndex < importDecls.length &&
+      offset > importDecls[importIndex].span.end.offset
+    )
+      importIndex++;
+    const insideImport =
+      importIndex < importDecls.length &&
+      offset >= importDecls[importIndex].span.start.offset &&
+      offset <= importDecls[importIndex].span.end.offset;
     if (
       (t.type === TokenType.IDENTIFIER ||
         t.type === TokenType.UPPER_IDENTIFIER) &&
-      !isInsideAnyImport(t.span.start.offset)
+      !insideImport
     ) {
       usages.add(t.value);
     }
