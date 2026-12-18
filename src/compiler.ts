@@ -79,6 +79,11 @@ export interface CompileOptions {
   preserveFunImports?: boolean;
   /** Accumulate compiler pass timings for diagnostic benchmarks. @internal */
   passTiming?: CompilerPassTiming;
+  /** Reuse already collected imports for editor probes. @internal */
+  probeSources?: {
+    virtualSources: ReadonlyMap<string, string>;
+    auxiliary: ReadonlyMap<string, string>;
+  };
   /** Supply a retained native project for optional-argument analysis. @internal */
   optionalArgumentContext?: TypeScriptProbeContext;
 }
@@ -637,12 +642,14 @@ export const compileString = (
             options?.context ??
             new TypeScriptCompilationContext(options?.sourcePath ?? filename);
           context.setFilename(options?.sourcePath ?? filename);
-          const probeSources = collectProbeImportSources(
-            options?.sourcePath ?? filename,
-            source,
-            options?.virtualSources,
-            ast,
-          );
+          const probeSources =
+            options?.probeSources ??
+            collectProbeImportSources(
+              options?.sourcePath ?? filename,
+              source,
+              options?.virtualSources,
+              ast,
+            );
           const auxiliarySources = new Map([
             ...probeSources.auxiliary,
             ...context.getAuxiliarySources(),

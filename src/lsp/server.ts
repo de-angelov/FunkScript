@@ -196,7 +196,12 @@ export class FunkScriptLspServer extends EventEmitter {
   };
   private readonly syntaxErrors = new Set<string>();
 
-  constructor(private readonly options: { profileDiagnostics?: boolean } = {}) {
+  constructor(
+    private readonly options: {
+      profileDiagnostics?: boolean;
+      profileSignatureHelp?: boolean;
+    } = {},
+  ) {
     super();
   }
 
@@ -828,6 +833,9 @@ export class FunkScriptLspServer extends EventEmitter {
       params.position,
       this.getDocuments(),
       this.parsedDocuments,
+      this.options.profileSignatureHelp
+        ? (timing) => this.emit("signatureHelpTiming", timing)
+        : undefined,
     );
   }
 

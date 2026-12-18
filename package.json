@@ -43,6 +43,7 @@
     "typecheck": "node ./node_modules/typescript71/bin/tsc --noEmit",
     "typecheck:ts7": "node ./node_modules/typescript71/bin/tsc --noEmit && node ./node_modules/typescript71/bin/tsc --noEmit -p editors/vscode",
     "benchmark": "node scripts/benchmark.mjs",
+    "benchmark:signature-help": "node scripts/benchmark-signature-help.mjs",
     "test": "vitest run --exclude '**/tests/{benchmark*,example-apps-build,examples-rest-server}*'",
     "test:fast": "vitest run tests/parser.test.ts tests/parser-jsx.test.ts tests/lexer.test.ts tests/lexer-jsx.test.ts tests/formatter.test.ts tests/cli-help.test.ts tests/lsp-imports.test.ts tests/lsp-match-arms.test.ts tests/lsp-inlay-hints.test.ts",
     "test:unit": "vitest run --exclude '**/tests/{*cli*,*examples*,example-apps-build*,*benchmark*,*repl*,*sourcemap*,*toolchain*,*vscode*,*check-idiomatic*}*'",

@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { type Position, type SignatureHelp } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
@@ -11,6 +12,7 @@ import {
   sourcesFromDocuments,
 } from "./import-sources.js";
 import {
+  compilationSignature,
   getParsedDocument,
   type ParsedDocumentCache,
 } from "./parsed-documents.js";
@@ -18,6 +20,19 @@ import { createTextDocument, strictOffsetAt } from "./text-document.js";
 import { signatureHelpTypeScript7 } from "./signature-help-ts7.js";
 
 const marker = "__funkscript_signature_help_argument__";
+
+export interface SignatureHelpTiming {
+  importsMs: number;
+  compileMs: number;
+  compileCacheHit: boolean;
+  compilerPasses: {
+    schemaFactsMs: number;
+    pipelineInferenceMs: number;
+    optionalArgumentsMs: number;
+  };
+  typeScriptLookupMs: number;
+  totalMs: number;
+}
 const opening = new Set([
   TokenType.LPAREN,
   TokenType.LBRACKET,
@@ -36,6 +51,7 @@ function cursorOffset(source: string, position: Position): number | undefined {
 function activeArgument(
   tokens: Token[],
   offset: number,
+  sourceLength: number,
 ): { start: number; end: number; index: number; closed: boolean } | undefined {
   const stack: number[] = [];
   for (
@@ -83,7 +99,7 @@ function activeArgument(
     } else if (opening.has(token.type)) depth++;
     else if (closing.has(token.type)) depth = Math.max(0, depth - 1);
   }
-  return { start, end: offset, index, closed: false };
+  return { start, end: sourceLength, index, closed: false };
 }
 
 export function findSignatureHelp(
@@ -92,7 +108,18 @@ export function findSignatureHelp(
   position: Position,
   documents: ReadonlyArray<{ uri: string; text: string }> = [],
   cache?: ParsedDocumentCache,
+  onTiming?: (timing: SignatureHelpTiming) => void,
 ): SignatureHelp | null {
+  const startedAt = performance.now();
+  let importsMs = 0;
+  let compileMs = 0;
+  let compileCacheHit = false;
+  let typeScriptLookupMs = 0;
+  const compilerPasses = {
+    schemaFactsMs: 0,
+    pipelineInferenceMs: 0,
+    optionalArgumentsMs: 0,
+  };
   const offset = cursorOffset(source, position);
   if (offset === undefined || source.includes(marker)) return null;
   try {
@@ -111,7 +138,7 @@ export function findSignatureHelp(
         ).tokenize();
       }
     }
-    const active = activeArgument(tokens, offset);
+    const active = activeArgument(tokens, offset, source.length);
     if (!active) return null;
     const repaired =
       `ts { declare const ${marker}: any; }\n` +
@@ -120,30 +147,45 @@ export function findSignatureHelp(
       (active.closed ? "" : ")") +
       source.slice(active.end);
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    let stageStart = performance.now();
     const { virtualSources, auxiliary } = collectImportSources(
       filename,
       repaired,
       sourcesFromDocuments(documents),
     );
+    importsMs = performance.now() - stageStart;
     const context = new TypeScriptCompilationContext(filename);
-    const result = Effect.runSync(
-      compileString(repaired, filename, {
-        context,
-        sourcemap: false,
-        virtualSources,
-      }),
-    );
+    stageStart = performance.now();
+    const signature = compilationSignature(repaired, virtualSources);
+    let result = cache?.getCompiled(uri, signature);
+    compileCacheHit = result !== undefined;
+    if (!result) {
+      result = Effect.runSync(
+        compileString(repaired, filename, {
+          context,
+          sourcemap: false,
+          virtualSources,
+          probeSources: { virtualSources, auxiliary },
+          passTiming: compilerPasses,
+        }),
+      );
+      cache?.setCompiled(uri, signature, result);
+    }
+    compileMs = performance.now() - stageStart;
     const virtualFilename = filename.replace(
       /\.funx?$/,
       filename.endsWith(".funx") ? ".tsx" : ".ts",
     );
-    return signatureHelpTypeScript7(
+    stageStart = performance.now();
+    const help = signatureHelpTypeScript7(
       virtualFilename,
       result.typescript,
       marker,
       active.index,
       auxiliary,
     );
+    typeScriptLookupMs = performance.now() - stageStart;
+    return help;
   } catch (error) {
     if (
       error instanceof FunkScriptError ||
@@ -152,5 +194,14 @@ export function findSignatureHelp(
     )
       return null;
     throw error;
+  } finally {
+    onTiming?.({
+      importsMs,
+      compileMs,
+      compileCacheHit,
+      compilerPasses,
+      typeScriptLookupMs,
+      totalMs: performance.now() - startedAt,
+    });
   }
 }

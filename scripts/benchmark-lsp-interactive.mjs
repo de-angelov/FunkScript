@@ -161,9 +161,16 @@ async function main() {
     completion: positionAt(source, completionOffset),
     signatureHelp: positionAt(source, signatureOffset),
   };
-  const server = new lsp.FunkScriptLspServer({ profileDiagnostics: true });
+  const server = new lsp.FunkScriptLspServer({
+    profileDiagnostics: true,
+    profileSignatureHelp: true,
+  });
   const diagnosticTimings = [];
+  const signatureHelpTimings = [];
   server.on("diagnosticTiming", (timing) => diagnosticTimings.push(timing));
+  server.on("signatureHelpTiming", (timing) =>
+    signatureHelpTimings.push(timing),
+  );
 
   try {
     // TypeScript's native API uses process.cwd() for its initial host context.
@@ -315,6 +322,7 @@ async function main() {
       overlapIterationsPerRequest: overlapCount,
       diagnosticChecksDuringSampling: checksStarted,
       lastDiagnosticWorkerMs: diagnosticTimings.at(-1)?.workerMs,
+      signatureHelpTimings,
       environment: {
         node: process.version,
         platform: process.platform,
