@@ -29,6 +29,7 @@ const noForwarding = {
 
 function couldBeOption(value: Expression): boolean {
   return (
+    value.kind !== "RegexLiteral" &&
     value.kind !== "StringLiteral" &&
     value.kind !== "NumberLiteral" &&
     value.kind !== "BooleanLiteral"

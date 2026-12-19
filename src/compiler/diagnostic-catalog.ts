@@ -324,6 +324,15 @@ export const DIAGNOSTIC_CATALOG = [
       "Use the existing Option directly or flatten the nested Option intentionally.",
   },
   {
+    code: "FS_INVALID_REGEX",
+    funCode: "FUN_PARSE_ERROR",
+    summary: "Invalid regular expression literal.",
+    explanation:
+      "The regular expression is incomplete or invalid for the compiler runtime.",
+    suggestedAction:
+      "Check the closing slash, escapes, character classes and flags.",
+  },
+  {
     code: "FS_SYNTAX",
     funCode: "FUN_PARSE_ERROR",
     summary: "The source could not be parsed.",
@@ -440,6 +449,7 @@ export const INTERMEDIATE_DIAGNOSTIC_CODES = {
   IMPORTED_SCHEMA: "FS_IMPORTED_SCHEMA",
   TYPED_HOLE: "FS_TYPED_HOLE",
   THROW: "FS_THROW",
+  INVALID_REGEX: "FS_INVALID_REGEX",
   INPLACE_MUTATION: "FS_INPLACE_MUTATION",
   POLICY: "FS_POLICY",
   PROMISE_BIND: "FS_PROMISE_BIND",

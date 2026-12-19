@@ -1941,6 +1941,26 @@ incrementCounter = effect {
 
 See also: `effect`, `Effect`.
 
+## `RegExp`
+
+A JavaScript regular expression.
+
+```funkscript
+/pattern/flags
+```
+
+Use a regex with String.split, String.replace, String.match or a test pipeline. Escape a delimiter with a backslash.
+
+### Syntax-checked example
+
+```funkscript
+digits: RegExp = /^[0-9]+$/
+```
+
+
+
+See also: `String`, `test`.
+
 ## `Result`
 
 A value representing either success or failure.
@@ -2136,6 +2156,26 @@ greeting: String = "Hello, FunkScript!"
 
 
 See also: `NonEmptyString`, `Number`, `Boolean`.
+
+## `test`
+
+Check a string against a regular expression.
+
+```funkscript
+text |> test(pattern)
+```
+
+Returns a Boolean. Each test starts at index zero and leaves the original expression unchanged, including with g or y flags.
+
+### Syntax-checked example
+
+```funkscript
+isWord = (text: String) => text |> test(/^\w+$/i)
+```
+
+
+
+See also: `RegExp`.
 
 ## `true`
 

@@ -77,6 +77,8 @@ export function inferQuickExprType(
       return "number";
     case "StringLiteral":
       return "string";
+    case "RegexLiteral":
+      return "RegExp";
     case "BooleanLiteral":
       return "boolean";
     case "ArrayExpression":

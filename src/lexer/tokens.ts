@@ -8,6 +8,7 @@ export enum TokenType {
   EOF = "EOF",
 
   // Literals
+  REGEX = "REGEX",
   NUMBER = "NUMBER",
   STRING = "STRING",
   TS_CODE = "TS_CODE",

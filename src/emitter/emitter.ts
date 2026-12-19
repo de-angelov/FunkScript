@@ -1307,6 +1307,17 @@ export class Emitter {
         return this.emitTemplateLiteral(expr);
       case "TaggedTemplateExpression":
         return this.emitTaggedTemplateExpression(expr);
+      case "RegexLiteral": {
+        // TypeScript rejects the v flag on literals at our ES2022 target.
+        // Keep Unicode set semantics on runtimes that support them.
+        const end = expr.raw.lastIndexOf("/");
+        const flags = expr.raw.slice(end + 1);
+        if (flags.includes("v")) {
+          const pattern = expr.raw.slice(1, end);
+          return `new globalThis.RegExp(${JSON.stringify(pattern)}, ${JSON.stringify(flags)})`;
+        }
+        return expr.raw;
+      }
       case "BooleanLiteral":
         return expr.value ? "true" : "false";
       case "Identifier":
@@ -1980,6 +1991,24 @@ export class Emitter {
           ) {
             return this.emitDbg(s.args, true);
           }
+        }
+
+        // Evaluate the argument once outside the generated lambda. A fresh
+        // RegExp ignores lastIndex and never mutates a caller's global/sticky regex.
+        if (
+          s.kind === "CallExpression" &&
+          s.callee.kind === "Identifier" &&
+          s.callee.name === "test" &&
+          !this.isUserBinding("test")
+        ) {
+          if (s.args.length !== 1)
+            throw new FunkScriptError(
+              "The test pipeline stage expects one RegExp argument.",
+              s.span,
+            );
+          const pattern = this.emitExpression(s.args[0]);
+          preferredCompanion = "Boolean";
+          return `((re: RegExp) => (text: string) => new globalThis.RegExp(re).test(text))(${pattern})`;
         }
 
         // Check if stage was resolved by type-directed resolution

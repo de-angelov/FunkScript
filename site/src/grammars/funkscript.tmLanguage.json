@@ -4,6 +4,14 @@
   "scopeName": "source.funkscript",
   "patterns": [
     { "include": "#comments" },
+    {
+      "match": "(?:^|(?<=[=(:,\\[{>|!]))[ \\t]*(/(?!/)(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\])*\\]|[^/\\\\\\[\\r\\n])+/[a-zA-Z]*)",
+      "captures": {
+        "1": {
+          "name": "string.regexp.funkscript"
+        }
+      }
+    },
     { "include": "#strings" },
     { "include": "#numbers" },
     { "include": "#declarations" },

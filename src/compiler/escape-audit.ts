@@ -579,6 +579,7 @@ class EscapeAuditVisitor {
   ): void {
     switch (expr.kind) {
       case "NumberLiteral":
+      case "RegexLiteral":
       case "Identifier":
       case "UpperIdentifier":
       case "Placeholder":

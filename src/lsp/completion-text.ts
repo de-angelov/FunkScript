@@ -224,6 +224,8 @@ function inferExprDetail(expr: Expression): string {
       return "number";
     case "StringLiteral":
       return "string";
+    case "RegexLiteral":
+      return "RegExp";
     case "BooleanLiteral":
       return "boolean";
     default:

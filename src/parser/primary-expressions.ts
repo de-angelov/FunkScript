@@ -153,6 +153,10 @@ export function parsePrimary(ctx: Parser): Expression {
   }
 
   // 3. Literals
+  if (ctx.match(TokenType.REGEX)) {
+    const tok = ctx.previous();
+    return { kind: "RegexLiteral", raw: tok.value, span: tok.span };
+  }
   if (ctx.match(TokenType.NUMBER)) {
     const tok = ctx.previous();
     return {

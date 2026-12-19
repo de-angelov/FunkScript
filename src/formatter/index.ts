@@ -1186,6 +1186,8 @@ export class Formatter {
         return "_";
       case "NumberLiteral":
         return expr.raw ?? expr.value.toString();
+      case "RegexLiteral":
+        return expr.raw;
       case "BooleanLiteral":
         return expr.value ? "true" : "false";
       case "StringLiteral":

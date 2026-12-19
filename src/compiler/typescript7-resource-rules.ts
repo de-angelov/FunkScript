@@ -96,6 +96,7 @@ export function checkTypeScript7ResourceScope(
         [
           "NumberLiteral",
           "StringLiteral",
+          "RegexLiteral",
           "BooleanLiteral",
           "TemplateLiteral",
         ].includes(expr.kind)

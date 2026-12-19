@@ -401,7 +401,7 @@ block
     });
 
     it("tokenizes single-character operators and delimiters", () => {
-      const code = `= | + - * / % : , . ( ) [ ] { } < >`;
+      const code = `= | + - * 1 / % : , . ( ) [ ] { } < >`;
       const lexer = new Lexer(code);
       const tokens = lexer.tokenize();
 
@@ -411,6 +411,7 @@ block
         TokenType.PLUS,
         TokenType.MINUS,
         TokenType.STAR,
+        TokenType.NUMBER,
         TokenType.SLASH,
         TokenType.PERCENT,
         TokenType.COLON,

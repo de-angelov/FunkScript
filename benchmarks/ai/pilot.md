@@ -23,8 +23,10 @@ runtime cases. Each task had one initial submission and up to two repairs.
   match guard and in a separate binding. Native `.split()` failed the style
   check on attempt three. A separate follow-up using `String.split`,
   `Array.every`, `String.includes` and `Number.parse` passed all six cases.
-  The [syntax guide](../../docs/syntax.md#17-regular-expressions) contains
-  the working pattern. This follow-up is excluded from scoring.
+  After adding regex support, a separate rerun with
+  `input |> test(/^[0-9]+$/)` and `Number.parse` passed all six cases on
+  the first attempt. See the [syntax guide](../../docs/syntax.md#17-regular-expressions).
+  Both follow-ups are excluded from scoring.
 - **JSX.** A successful check did not populate the compiler cache. The runner
   now falls back to explicit compilation. The original source passed unchanged
   and received one scored attempt.

@@ -28,7 +28,7 @@ remaining work, and release gates.
 - Package: `funkscript` `0.2.29`
 - Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
-- Runnable checked examples: 28
+- Runnable checked examples: 29
 
 The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The language catalogue used by editor hover help is generated in the [language reference](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
@@ -191,6 +191,7 @@ For the current, verified contract and runnable source examples, read the
 | [`examples/pipeline-helpers.fun`](examples/pipeline-helpers.fun) | `FunkScript` |
 | [`examples/raw-strings.fun`](examples/raw-strings.fun) | `FunkScript` |
 | [`examples/reactive-widget.funx`](examples/reactive-widget.funx) | `FunkScript JSX` |
+| [`examples/regex.fun`](examples/regex.fun) | `FunkScript` |
 | [`examples/rest-api-server.fun`](examples/rest-api-server.fun) | `FunkScript` |
 | [`examples/service-shape.fun`](examples/service-shape.fun) | `FunkScript` |
 | [`examples/shapes.fun`](examples/shapes.fun) | `FunkScript` |

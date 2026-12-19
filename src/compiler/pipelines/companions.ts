@@ -1022,6 +1022,11 @@ ${checkerMarked}`;
 
             // 0. Universal 'dbg' stage: inspects value in place without altering companion or type
             if (fnName === "dbg") continue;
+            if (fnName === "test" && stage.kind === "CallExpression") {
+              currentCompanion = "Boolean";
+              currentType = checker.getBooleanType();
+              continue;
+            }
 
             // 1. Comparison operations (lessThan, greaterThan, between, etc.)
             if (fnName in COMPARISON_METHOD_MAP) {
@@ -1121,6 +1126,10 @@ ${checkerMarked}`;
               });
               if (fnName === "lines" || fnName === "split") {
                 currentCompanion = "Array";
+              } else if (fnName === "match" || fnName === "search") {
+                currentCompanion = "Option";
+              } else if (fnName === "matchAll") {
+                currentCompanion = undefined;
               } else {
                 currentCompanion = "String";
               }

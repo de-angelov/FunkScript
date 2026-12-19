@@ -136,6 +136,7 @@ describe("VS Code TextMate grammars", () => {
           "<-",
           "keyword.operator.arrow.left.funkscript",
         ],
+        ["digits = /^a+$/gi", "/^a+$/gi", "string.regexp.funkscript"],
         ["left #= right", "#=", "keyword.operator.comparison.funkscript"],
       ]) {
         const token = grammar!

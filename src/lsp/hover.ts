@@ -80,6 +80,15 @@ function findHoverInTokens(
   const isOnToken =
     posCol >= token.span.start.column && posCol < token.span.end.column;
 
+  if (token.type === TokenType.REGEX) {
+    return {
+      contents: {
+        kind: MarkupKind.Markdown,
+        value: getHoverDocumentation("RegExp")!,
+      },
+      range: spanToRange(token.span),
+    };
+  }
   if (token.type === TokenType.JSX_ATTRIBUTE_NAME) {
     return findJsxAttributeHover(
       source,

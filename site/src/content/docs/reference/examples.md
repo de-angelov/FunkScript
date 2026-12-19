@@ -27,6 +27,7 @@ Every entry below is compiled by `npm run test:examples`.
 | [`examples/pipeline-helpers.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/pipeline-helpers.fun)             | `FunkScript`     |
 | [`examples/raw-strings.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/raw-strings.fun)                       | `FunkScript`     |
 | [`examples/reactive-widget.funx`](https://github.com/de-angelov/FunkScript/blob/main/examples/reactive-widget.funx)             | `FunkScript JSX` |
+| [`examples/regex.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/regex.fun)                                   | `FunkScript`     |
 | [`examples/rest-api-server.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/rest-api-server.fun)               | `FunkScript`     |
 | [`examples/service-shape.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/service-shape.fun)                   | `FunkScript`     |
 | [`examples/shapes.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/shapes.fun)                                 | `FunkScript`     |

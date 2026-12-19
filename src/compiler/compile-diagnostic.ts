@@ -52,7 +52,10 @@ export function compileFailureDiagnostic(
     guidance?.suggestedAction ??
     "Fix the syntax at the highlighted location and run `funkscript check` again.";
 
-  if (compErr.error instanceof GenericErrorSchemaError) {
+  if (guidance?.code) {
+    code = guidance.code.slice(3);
+    diagnosticCode = guidance.code;
+  } else if (compErr.error instanceof GenericErrorSchemaError) {
     code = "UNCONSTRAINED_GENERIC_ERROR";
     diagnosticCode = "FS_UNCONSTRAINED_GENERIC_ERROR";
     explanation =

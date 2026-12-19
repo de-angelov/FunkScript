@@ -34,6 +34,10 @@ string_char          = ( all_characters - ( '"' | "{" | "\" | newline ) )
                      | ( "\", ( '"' | "\" | "n" | "t" | "r" | "{" ) ) ;
 interpolation        = "{", expression, "}" ;
 
+regex_literal        = "/", regex_body, "/", { regex_flag } ;
+regex_body           = ? nonempty single-line JavaScript RegExp body with escaped slashes or slashes inside classes, excluding a leading slash ? ;
+regex_flag           = ? unique flag supported by the compiler's JavaScript engine ? ;
+
 typed_hole           = "???", [ string_literal ] ;
 
 (* ========================================================================= *)
@@ -166,6 +170,7 @@ argument             = expression | placeholder ;
 placeholder          = "_" ;
 
 atomic_expr          = literal
+                     | regex_literal
                      | identifier_or_upper
                      | placeholder
                      | typed_hole

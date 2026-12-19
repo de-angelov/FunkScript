@@ -58,6 +58,7 @@ form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 | `FS_PROMISE_BIND` | `FUN_TYPE_ERROR` | A raw Promise is bound in an Effect block. |
 | `FS_REF_RACE` | `FUN_TYPE_ERROR` | A Ref is read and then written as separate operations. |
 | `FS_REDUNDANT_OPTION_WRAP` | `FUN_TYPE_ERROR` | An Option value is wrapped in another Option unnecessarily. |
+| `FS_INVALID_REGEX` | `FUN_PARSE_ERROR` | Invalid regular expression literal. |
 | `FS_SYNTAX` | `FUN_PARSE_ERROR` | The source could not be parsed. |
 | `FS_THROW` | `FUN_BANNED_SYNTAX` | A throwing operation is used. |
 | `FS_TOP_LEVEL_REF` | `FUN_TYPE_ERROR` | A mutable Ref is allocated at module scope. |

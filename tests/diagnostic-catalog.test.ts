@@ -123,6 +123,7 @@ it("keeps every emitted compiler rule code in the stable registry", async () => 
     "FS_CONTRACT_DECODER",
     "FS_IDIOMATIC",
     "FS_IMPORTED_SCHEMA",
+    "FS_INVALID_REGEX",
     "FS_MISSING_SERVICE",
     "FS_NON_EXHAUSTIVE_MATCH",
     "FS_POLICY",

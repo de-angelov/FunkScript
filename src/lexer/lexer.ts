@@ -22,6 +22,44 @@ const TRAILING_CONTINUATION_TOKENS = new Set<TokenType>([
   TokenType.OR,
 ]);
 
+// A slash can start a literal only where a new operand may begin.
+// In particular, closing delimiters and identifiers always precede division.
+const REGEX_PREFIX = new Set<TokenType>([
+  TokenType.DEFAULT,
+  TokenType.INDENT,
+  TokenType.NEWLINE,
+  TokenType.EQ,
+  TokenType.ARROW,
+  TokenType.LARROW,
+  TokenType.LPAREN,
+  TokenType.LBRACKET,
+  TokenType.LBRACE,
+  TokenType.COMMA,
+  TokenType.COLON,
+  TokenType.INTERPOLATION_START,
+  TokenType.WHEN,
+  TokenType.MATCH,
+  TokenType.BAR,
+  TokenType.NOT,
+  TokenType.AND,
+  TokenType.OR,
+  TokenType.VALUE_EQ,
+  TokenType.VALUE_NEQ,
+  TokenType.REF_EQ,
+  TokenType.REF_NEQ,
+  TokenType.PLUS,
+  TokenType.MINUS,
+  TokenType.STAR,
+  TokenType.STARSTAR,
+  TokenType.SLASH,
+  TokenType.PERCENT,
+  TokenType.LT,
+  TokenType.LTE,
+  TokenType.GT,
+  TokenType.GTE,
+  TokenType.DOTDOTDOT,
+]);
+
 export class LexerError extends FunkScriptError {
   constructor(message: string, span: Span) {
     super(message, span);
@@ -284,7 +322,12 @@ export class Lexer {
           this.emitToken(TokenType.STAR, "*", 1);
           break;
         case "/":
-          this.emitToken(TokenType.SLASH, "/", 1);
+          if (
+            !this.tokens.length ||
+            REGEX_PREFIX.has(this.tokens[this.tokens.length - 1].type)
+          ) {
+            this.readRegex();
+          } else this.emitToken(TokenType.SLASH, "/", 1);
           break;
         case "%":
           this.emitToken(TokenType.PERCENT, "%", 1);
@@ -858,6 +901,56 @@ export class Lexer {
     });
   }
 
+  private readRegex(): void {
+    const start = this.currentPosition();
+    const invalid = (reason: string) =>
+      new LexerError("Invalid regular expression literal: " + reason, {
+        start,
+        end: this.currentPosition(),
+      });
+    this.advance();
+    let inClass = false;
+    let escaped = false;
+    while (!this.isAtEnd()) {
+      if (/[\r\n\u2028\u2029]/.test(this.peek())) break;
+      const ch = this.advance();
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === "[") {
+        inClass = true;
+      } else if (ch === "]") {
+        inClass = false;
+      } else if (ch === "/" && !inClass) {
+        const end = this.offset;
+        while (/^[\p{ID_Continue}$\u200c\u200d]$/u.test(this.peekCodePoint())) {
+          this.advanceCodePoint();
+        }
+        const flags = this.source.slice(end, this.offset);
+        const pattern = this.source.slice(start.offset + 1, end - 1);
+        try {
+          // Validate with the host engine without executing the pattern.
+          new RegExp(pattern, flags);
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+          throw invalid(error.message);
+        }
+        this.tokens.push({
+          type: TokenType.REGEX,
+          value: this.source.slice(start.offset, this.offset),
+          span: { start, end: this.currentPosition() },
+        });
+        return;
+      }
+    }
+    throw invalid(
+      inClass
+        ? "Unterminated character class. Expected ']'."
+        : "Expected a closing '/' before the end of the line.",
+    );
+  }
+
   private readNumber(): void {
     const startPos = this.currentPosition();
     let raw = "";
@@ -1276,6 +1369,7 @@ export class Lexer {
       TokenType.IDENTIFIER,
       TokenType.UPPER_IDENTIFIER,
       TokenType.NUMBER,
+      TokenType.REGEX,
       TokenType.STRING,
       TokenType.STRING_PART,
       TokenType.INTERPOLATION_END,

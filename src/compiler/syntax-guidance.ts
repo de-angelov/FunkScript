@@ -1,9 +1,12 @@
+import { getDiagnosticCatalogEntry } from "./diagnostic-catalog.js";
 import { BANNED_SYMBOLS } from "../lexer/tokens.js";
 
-/** Provide specific guidance only when the lexer identifies a known operator. */
+/** Provide specific guidance only when the lexer identifies a known syntax error. */
 export function syntaxGuidance(
   message: string,
-): { explanation: string; suggestedAction: string } | undefined {
+): { explanation: string; suggestedAction: string; code?: string } | undefined {
+  if (message.startsWith("Invalid regular expression literal:"))
+    return getDiagnosticCatalogEntry("FS_INVALID_REGEX");
   for (const [symbol, replacement] of [
     ["&&", "and"],
     ["||", "or"],

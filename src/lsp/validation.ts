@@ -65,6 +65,7 @@ export function toDiagnostic(
       ? (error as { code?: unknown }).code
       : undefined;
   const code =
+    guidance?.code ??
     (errorCode as number | string | undefined) ??
     ((error as { constructor?: { name?: string } })?.constructor?.name ===
     "LexerError"

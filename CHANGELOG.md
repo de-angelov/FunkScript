@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added JavaScript regex literals, `RegExp` annotations, repeatable `text |> test(pattern)` checks and `FS_INVALID_REGEX` diagnostics. See [the example](examples/regex.fun).
+
 - The generated agent skill now spells out pipeline-first design, when to use
   bare versus qualified companion stages, and keeping one runtime boundary per
   handler. It also documents a boundary-decoding recipe: model raw payloads with

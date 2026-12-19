@@ -5,7 +5,10 @@ export interface Comment {
   isTrailing: boolean;
 }
 
-export function extractComments(source: string): Comment[] {
+export function extractComments(
+  source: string,
+  regexEnds?: ReadonlyMap<number, number>,
+): Comment[] {
   const comments: Comment[] = [];
   let inString = false;
   let inTemplate = false;
@@ -18,6 +21,13 @@ export function extractComments(source: string): Comment[] {
   )[] = [];
 
   for (let i = 0; i < source.length; i++) {
+    const end = regexEnds?.get(i);
+    if (end !== undefined) {
+      col += end - i;
+      i = end - 1;
+      lineHasCode = true;
+      continue;
+    }
     const c = source[i];
 
     if (c === "\n") {
@@ -163,18 +173,20 @@ export class CommentAttachments {
   readonly leadingComments = new Map<ASTNode, Comment[]>();
   readonly trailingComments = new Map<number, Comment>();
   readonly eofComments: Comment[] = [];
-  private readonly comments: Comment[];
+
   constructor(
     private readonly ast: Program,
     source: string,
   ) {
-    this.comments = extractComments(source);
-    this.attachComments();
+    this.attachComments(source);
   }
-  private attachComments(): void {
+  private attachComments(source: string): void {
+    const regexEnds = new Map<number, number>();
     const standaloneComments: Comment[] = [];
     const rawCodeRanges: Array<{ start: number; end: number }> = [];
     walkAst(this.ast, (node) => {
+      if (node.kind === "RegexLiteral")
+        regexEnds.set(node.span.start.offset, node.span.end.offset);
       if (
         node.kind === "TsEscapeDeclaration" ||
         node.kind === "TsEscapeExpression" ||
@@ -199,7 +211,7 @@ export class CommentAttachments {
       }
     });
 
-    for (const c of this.comments) {
+    for (const c of extractComments(source, regexEnds)) {
       // Comments in raw TypeScript escapes are already preserved verbatim by
       // formatTsEscape; attaching them to surrounding FunkScript nodes duplicates them.
       if (

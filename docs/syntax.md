@@ -348,23 +348,39 @@ false
 
 ### 1.7 Regular expressions
 
-The FunkScript lexer treats `/` as division. JavaScript regex literals such as
-`/^[0-9]+$/` are unsupported in ordinary FunkScript expressions. For a check
-such as accepting only nonempty ASCII digits, use Effect's string and array
-operations before parsing. This example returns `-1` for invalid input.
+Write a JavaScript regular expression where an expression can start. The
+compiler checks the pattern and flags with its JavaScript engine. Choose
+flags supported by both the compiler and your target runtime. The compiler
+emits `v` patterns with the `RegExp` constructor to support TypeScript's
+ES2022 target. Invalid literals produce `FS_INVALID_REGEX`.
 
 ```funkscript
-import { Array, Number, Option, String } from "effect"
+import { Number, Option } from "effect"
+
+digits: RegExp = /^[0-9]+$/
 
 export parseDigits = (input: String) =>
-  valid =
-    input
-    |> String.split("")
-    |> Array.every((ch: String) => String.includes("0123456789", ch))
-  => match
-    | valid and input.length > 0 => Number.parse(input) |> Option.getOrElse(() => -1)
+  match
+    | input |> test(digits) => Number.parse(input) |> Option.getOrElse(() => -1)
     | _ => -1
+
+export normalize = (text: String) => text |> replace(/\s+/g, " ")
 ```
+
+`text |> test(pattern)` returns a Boolean. Each call starts with `lastIndex`
+zero and leaves the original pattern untouched, including for `g` and `y`.
+A local or imported `test` takes precedence. In a value match, use a guard
+such as `| value when value |> test(/abc/i) => true`. Regex literals are
+expressions and cannot serve as direct match patterns.
+
+With `String` imported from `"effect"`, use `String.match` for an optional
+match, `String.search` for an optional index, `String.matchAll` for an iterator,
+and `String.split`, `String.replace` or `String.replaceAll` for transformations.
+Use a global regex with `matchAll` and `replaceAll`.
+
+Escape a slash as `\/` outside a character class. A slash inside `[a/b]` is
+literal. Patterns stay on one line. `//` starts a comment, so use `/(?:)/`
+for an empty pattern. A slash after a value, as in `total / count`, divides.
 
 ### 1.8 Template strings and raw escapes
 
@@ -3468,7 +3484,7 @@ block          = INDENT { statement } DEDENT ;
 1. **Function vs. group.** A leading `(` (or `<` for type parameters followed by `(`) is
    scanned ahead to see whether its closing `)` is followed by `: type =>` or `=>`.
    `(a, b) => ...` is a function; `(a + b)` is a group.
-2. **Division.** A slash does not start a regex literal. See [Regular expressions](#17-regular-expressions).
+2. **Division.** A slash following a value means division. See [Regular expressions](#17-regular-expressions).
 3. **`|` in schemas vs. arms.** Tagged-union `schema` variants (`| Variant(...)`) are parsed
    in schema context; `match` arms (and `| A | B =>` or-patterns) are parsed in
    expression/pattern context.

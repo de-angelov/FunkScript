@@ -22,6 +22,7 @@ Every entry below is compiled by `npm run test:examples`.
 | [`examples/pipeline-helpers.fun`](../../examples/pipeline-helpers.fun) | `FunkScript` |
 | [`examples/raw-strings.fun`](../../examples/raw-strings.fun) | `FunkScript` |
 | [`examples/reactive-widget.funx`](../../examples/reactive-widget.funx) | `FunkScript JSX` |
+| [`examples/regex.fun`](../../examples/regex.fun) | `FunkScript` |
 | [`examples/rest-api-server.fun`](../../examples/rest-api-server.fun) | `FunkScript` |
 | [`examples/service-shape.fun`](../../examples/service-shape.fun) | `FunkScript` |
 | [`examples/shapes.fun`](../../examples/shapes.fun) | `FunkScript` |

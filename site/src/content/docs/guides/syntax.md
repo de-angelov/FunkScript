@@ -31,6 +31,20 @@ labeled in the full reference at `docs/syntax.md` in the repository, and the
 - Long boolean conditions may continue with leading or trailing `and`/`or`; the formatter
   normalizes them to the leading style.
 
+## Regular expressions
+
+```funkscript
+digits: RegExp = /^[0-9]+$/
+isDigits = (text: String) => text |> test(digits)
+normalize = (text: String) => text |> replace(/\s+/g, " ")
+```
+
+Use JavaScript patterns and flags supported by your compiler and target runtime.
+`test` starts with `lastIndex` zero on each call and preserves the original
+pattern. Use a `when` guard to test a value in `match`. Effect's `String.match`
+and `String.search` return an `Option`. Use `String.matchAll` with a global
+pattern to iterate over matches.
+
 ## Bindings and mutability
 
 Bindings are immutable by default and compile to `const`.

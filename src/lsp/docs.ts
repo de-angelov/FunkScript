@@ -957,6 +957,22 @@ export const DOC_MAP: Record<string, DocDef> = {
     "add = (a: Number, b: Number): Number => a + b",
     ["effect"],
   ],
+  RegExp: [
+    "primitive",
+    "/pattern/flags",
+    "A JavaScript regular expression.",
+    "Use a regex with String.split, String.replace, String.match or a test pipeline. Escape a delimiter with a backslash.",
+    String.raw`digits: RegExp = /^[0-9]+$/`,
+    ["String", "test"],
+  ],
+  test: [
+    "operator",
+    "text |> test(pattern)",
+    "Check a string against a regular expression.",
+    "Returns a Boolean. Each test starts at index zero and leaves the original expression unchanged, including with g or y flags.",
+    String.raw`isWord = (text: String) => text |> test(/^\w+$/i)`,
+    ["RegExp"],
+  ],
   "???": [
     "operator",
     "??? [optionalMessage]",

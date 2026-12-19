@@ -207,7 +207,14 @@ export interface ServiceMember extends DeclaredField {
   typeAnnotation: FunctionTypeNode;
 }
 
+// Regexes are expressions, not equality patterns or literal types.
+export interface RegexLiteral extends NodeBase {
+  kind: "RegexLiteral";
+  raw: string;
+}
+
 export type Expression =
+  | RegexLiteral
   | Literal
   | Identifier
   | UpperIdentifier

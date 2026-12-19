@@ -110,6 +110,7 @@ examples/
 | `js-nullish.fun`            | `JSNullish<T>` JavaScript interop and distinct success, null, and undefined patterns                                                                            |
 | `markdown-task-manager.fun` | CLI state management using Mutative copy-on-write `draft` blocks, `when` early returns, conditional execution, Effect file I/O                                  |
 | `order-fulfillment.fun`     | End-to-end e-commerce showcase combining Effect concurrency (`Effect.all`), retry schedules, fiber forking, ts-pattern matching, and Mutative drafts            |
+| `regex.fun`                 | Validate digits, normalize whitespace, split words and find codes with regular expressions |
 | `pipeline-helpers.fun`      | Pipeline data-last helpers powered by `es-toolkit`: string utilities (`slug`, `camelCase`, `snakeCase`), math operations (`clamp`, `round`), and timing helpers |
 | `reactive-widget.funx`      | Native `.funx` JSX component emitting `.tsx`, typed props, tagged union view states, template literals in attributes (`className="btn-${variant}"`)             |
 | `rest-api-server.fun`       | Effect HTTP routes with schema-checked request bodies and structured errors                                                                                     |

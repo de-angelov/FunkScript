@@ -79,6 +79,10 @@ export greet = (input: String) =>
 | Typed hole     | `???` or `??? "todo"`                              | Query expected type via `funkscript query --json`                   |
 | JSX (`.funx`)  | `<Card title={t} {...rest}>{body}</Card>`          | Fragments `<>...</>`                                                |
 
+### Regular expressions
+
+Use `digits: RegExp = /^[0-9]+$/` and `text |> test(digits)` for Boolean validation. In a value match use `| value when value |> test(digits) => ...`. For strict digit parsing, validate first and use `Number.parse(text)` from Effect. Use `String.match` for an `Option` and a global pattern for `String.matchAll` or `String.replaceAll`. See `examples/regex.fun`.
+
 ## Micro-Patterns (Testing & JS Interop)
 
 ```funkscript
