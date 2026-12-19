@@ -1,3 +1,4 @@
+import { AUTHORING_RULES } from "./rules/authoring-report.js";
 /** Public diagnostic identifiers and their user-facing explanations. */
 export const FUN_DIAGNOSTIC_CODES = [
   "FUN_NON_FINAL_EFFECT",
@@ -31,6 +32,7 @@ export interface DiagnosticCatalogEntry {
  * more specific presentation for legacy diagnostics such as FS_SYNTAX.
  */
 export const DIAGNOSTIC_CATALOG = [
+  ...Object.values(AUTHORING_RULES),
   {
     code: "FS_ANY_ACCESS",
     funCode: "FUN_TYPE_ERROR",

@@ -40,6 +40,8 @@ export const COMMAND_PARSE_OPTIONS = {
     bin: { type: "boolean" },
   },
   check: {
+    against: { type: "string" },
+    "accept-change": { type: "string" },
     ...CLI_POLICY_OPTIONS,
     idiomatic: { type: "boolean" },
     json: { type: "boolean" },

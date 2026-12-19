@@ -6,6 +6,7 @@ import {
   effectiveProjectConfig,
   loadProjectConfig,
 } from "../src/compiler/project-config.js";
+import { resolveRuleSettings } from "../src/compiler/rule-settings.js";
 
 function readConfig(record: string) {
   const dir = mkdtempSync(path.join(tmpdir(), "funkscript-config-groups-"));
@@ -19,6 +20,25 @@ function readConfig(record: string) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+const defaultRules = {
+  strict: false,
+  noOrDie: "off",
+  noSwallowedErrors: "off",
+  preservePublicApi: "warning",
+  preserveErrorChannels: "warning",
+  noNewEscapes: "warning",
+  noUnusedBindings: "off",
+  requireExplicitExports: "off",
+  noWildcardMatch: "off",
+  requireTailrec: "off",
+  noConsole: "off",
+  preferOption: "off",
+  requireTypedErrors: "off",
+  maxFunctionLength: { limit: 50, severity: "off" },
+  maxParameters: { limit: 5, severity: "off" },
+  maxPipelineLength: { limit: 8, severity: "off" },
+};
 
 describe("grouped project configuration", () => {
   it("normalizes each group and accepts flat fields alongside groups", () => {
@@ -53,6 +73,7 @@ describe("grouped project configuration", () => {
     expect(effectiveProjectConfig(config)).toEqual({
       entry: ["app/main.fun"],
       rules: {
+        ...defaultRules,
         maxMatchDepth: 0,
         maxDestructureDepth: 4,
         noDeepDestructure: ["app"],
@@ -76,6 +97,7 @@ describe("grouped project configuration", () => {
     expect(effectiveProjectConfig(config)).toEqual({
       entry: null,
       rules: {
+        ...defaultRules,
         maxMatchDepth: 2,
         maxDestructureDepth: null,
         noDeepDestructure: false,
@@ -94,6 +116,60 @@ describe("grouped project configuration", () => {
 
   it("accepts a legacy flat match depth", () => {
     expect(readConfig("{ maxMatchDepth: 5 }")).toEqual({ maxMatchDepth: 5 });
+  });
+
+  it("resolves the strict preset with explicit severity and limit overrides", () => {
+    const config = readConfig(`{
+      rules: {
+        noConsole: "off",
+        requireExplicitExports: "error",
+        maxFunctionLength: 25,
+        maxParameters: { severity: "error", limit: 3 },
+        maxPipelineLength: "off",
+        strict: true,
+      },
+}`);
+    expect(config.ruleSettings).toEqual({
+      strict: true,
+      noConsole: "off",
+      requireExplicitExports: "error",
+      maxFunctionLength: 25,
+      maxParameters: { severity: "error", limit: 3 },
+      maxPipelineLength: "off",
+    });
+    expect(resolveRuleSettings(config.ruleSettings)).toEqual({
+      noOrDie: { severity: "warning" },
+      noSwallowedErrors: { severity: "warning" },
+      preservePublicApi: { severity: "warning" },
+      preserveErrorChannels: { severity: "warning" },
+      noNewEscapes: { severity: "warning" },
+      noUnusedBindings: { severity: "warning" },
+      requireExplicitExports: { severity: "error" },
+      noWildcardMatch: { severity: "warning" },
+      requireTailrec: { severity: "warning" },
+      noConsole: { severity: "off" },
+      preferOption: { severity: "warning" },
+      requireTypedErrors: { severity: "warning" },
+      maxFunctionLength: { limit: 25, severity: "warning" },
+      maxParameters: { limit: 3, severity: "error" },
+      maxPipelineLength: { limit: 8, severity: "off" },
+    });
+    expect(effectiveProjectConfig(config).rules).toMatchObject({
+      strict: true,
+      noConsole: "off",
+      preferOption: "warning",
+      maxFunctionLength: { limit: 25, severity: "warning" },
+      maxPipelineLength: { limit: 8, severity: "off" },
+    });
+    expect(
+      effectiveProjectConfig(
+        readConfig("{ rules: { strict: false, maxParameters: 2 } }"),
+      ).rules,
+    ).toMatchObject({
+      strict: false,
+      noConsole: "off",
+      maxParameters: { limit: 2, severity: "warning" },
+    });
   });
 
   it.each([
@@ -125,6 +201,40 @@ describe("grouped project configuration", () => {
     ["{ rules: { maxMatchDepth: -1 } }", "maxMatchDepth"],
     ["{ maxMatchDepth: 1.5 }", "maxMatchDepth"],
     ['{ rules: { maxMatchDepth: "3" } }', "maxMatchDepth"],
+    ['{ rules: { strict: "warning" } }', "rules.strict must be a boolean"],
+    ['{ rules: { noConsole: "warn" } }', "rules.noConsole must be"],
+    ["{ rules: { noConsole: 3 } }", "rules.noConsole must be"],
+    ['{ noConsole: "error" }', "config accepts only"],
+    [
+      "{ rules: { strict: true, strict: false } }",
+      "duplicate config field 'strict'",
+    ],
+    [
+      '{ rules: { preferOption: "off", preferOption: "error" } }',
+      "duplicate config field 'preferOption'",
+    ],
+    ["{ rules: { maxParameters: 0 } }", "rules.maxParameters must be"],
+    ["{ rules: { maxParameters: 1.5 } }", "rules.maxParameters must be"],
+    [
+      "{ rules: { maxParameters: { limit: 2 } } }",
+      "rules.maxParameters must contain both",
+    ],
+    [
+      '{ rules: { maxParameters: { severity: "error", limit: 0 } } }',
+      "rules.maxParameters.limit must be",
+    ],
+    [
+      '{ rules: { maxParameters: { severity: "warn", limit: 2 } } }',
+      "rules.maxParameters.severity must be",
+    ],
+    [
+      '{ rules: { maxParameters: { severity: "error", limit: 2, extra: true } } }',
+      "rules.maxParameters accepts only",
+    ],
+    [
+      '{ rules: { maxParameters: { severity: "error", limit: 2, limit: 3 } } }',
+      "duplicate config field 'rules.maxParameters.limit'",
+    ],
   ])("rejects malformed configuration %s", (source, message) => {
     expect(() => readConfig(source)).toThrow(message);
   });

@@ -1,7 +1,11 @@
 import * as Effect from "effect/Effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import type { Checker, Program as TypeScriptProgram } from "typescript71/sync";
+import {
+  SymbolFlags,
+  type Checker,
+  type Program as TypeScriptProgram,
+} from "typescript71/sync";
 import type {
   BindingDeclaration,
   ErrorDeclaration,
@@ -15,6 +19,8 @@ import { assertLocalImportsResolvable } from "./modules/import-validation.js";
 import { collectFunSourceGraph } from "./modules/source-graph.js";
 import {
   collectImports,
+  formatType,
+  decomposeEffectType,
   collectTopLevelDeclarations,
   findTopLevelDeclarationsInTs,
   toVirtualTsPath,
@@ -51,6 +57,7 @@ function inspectCompiledFile(
   program: TypeScriptProgram,
   checker: Checker,
   symbolFilter?: string,
+  includeModuleExports = false,
 ): FileQueryReport {
   const sourceFile = program.getSourceFile(compiled.virtualTsPath);
   const imports = collectImports(compiled.ast);
@@ -106,6 +113,35 @@ function inspectCompiledFile(
       }
     }
 
+    if (includeModuleExports) {
+      // Default exports and forwarded exports have no local binding declaration.
+      const module = checker.getSymbolAtLocation(sourceFile);
+      const known = new Set(
+        symbols.filter((s) => s.exported).map((s) => s.name),
+      );
+      for (const entry of module ? checker.getExportsOfModule(module) : []) {
+        if (known.has(entry.name)) continue;
+        const symbol =
+          entry.flags & SymbolFlags.Alias
+            ? checker.getAliasedSymbol(entry)
+            : entry;
+        const type =
+          symbol.flags & SymbolFlags.Value
+            ? checker.getTypeOfSymbolAtLocation(symbol, sourceFile)
+            : checker.getDeclaredTypeOfSymbol(symbol);
+        const effect = decomposeEffectType(type, checker, sourceFile);
+        symbols.push({
+          file: compiled.funPath,
+          line: 1,
+          column: 1,
+          name: entry.name,
+          kind: symbol.flags & SymbolFlags.Value ? "binding" : "type",
+          exported: true,
+          type: formatType(checker, type, sourceFile),
+          ...(effect ? { effect } : {}),
+        });
+      }
+    }
     holes = resolveFileHoles(
       compiled.ast,
       compiled.funPath,
@@ -205,7 +241,13 @@ export const queryVirtualFiles = (
         return {
           schemaVersion: 1,
           files: compiledFiles.map((compiled) =>
-            inspectCompiledFile(compiled, program, checker, options?.symbol),
+            inspectCompiledFile(
+              compiled,
+              program,
+              checker,
+              options?.symbol,
+              options?.includeModuleExports,
+            ),
           ),
         };
       } finally {

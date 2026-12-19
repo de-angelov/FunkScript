@@ -30,6 +30,21 @@ form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 
 | Code                             | Broad code                 | Summary                                                            |
 | -------------------------------- | -------------------------- | ------------------------------------------------------------------ |
+| `FS_NO_OR_DIE`                   | `FUN_TYPE_ERROR`           | Effect.orDie converts a failure into a defect.                     |
+| `FS_NO_SWALLOWED_ERRORS`         | `FUN_TYPE_ERROR`           | Failure discarded by an Effect handler.                            |
+| `FS_PUBLIC_API_CHANGED`          | `FUN_TYPE_ERROR`           | Exported contract changed.                                         |
+| `FS_ERROR_CHANNEL_CHANGED`       | `FUN_TYPE_ERROR`           | Exported Effect error channel changed.                             |
+| `FS_NEW_ESCAPE`                  | `FUN_TYPE_ERROR`           | New interop escape.                                                |
+| `FS_NO_UNUSED_BINDINGS`          | `FUN_TYPE_ERROR`           | Unused binding.                                                    |
+| `FS_REQUIRE_EXPLICIT_EXPORTS`    | `FUN_TYPE_ERROR`           | Missing exported return type.                                      |
+| `FS_NO_WILDCARD_MATCH`           | `FUN_TYPE_ERROR`           | Wildcard match arm.                                                |
+| `FS_REQUIRE_TAILREC`             | `FUN_TYPE_ERROR`           | Recursive function lacks tailrec.                                  |
+| `FS_NO_CONSOLE`                  | `FUN_TYPE_ERROR`           | Direct console access.                                             |
+| `FS_PREFER_OPTION`               | `FUN_TYPE_ERROR`           | Nullish interop type.                                              |
+| `FS_REQUIRE_TYPED_ERRORS`        | `FUN_TYPE_ERROR`           | Unstructured Effect error.                                         |
+| `FS_MAX_FUNCTION_LENGTH`         | `FUN_TYPE_ERROR`           | Function too long.                                                 |
+| `FS_MAX_PARAMETERS`              | `FUN_TYPE_ERROR`           | Too many parameters.                                               |
+| `FS_MAX_PIPELINE_LENGTH`         | `FUN_TYPE_ERROR`           | Pipeline too long.                                                 |
 | `FS_ANY_ACCESS`                  | `FUN_TYPE_ERROR`           | Accessing a value typed as `any`.                                  |
 | `FS_ANY_BIND`                    | `FUN_TYPE_ERROR`           | Binding a value typed as `any`.                                    |
 | `FS_ANY_BINDING`                 | `FUN_TYPE_ERROR`           | Binding a value typed as `any` in an Effect block.                 |

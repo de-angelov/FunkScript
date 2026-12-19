@@ -184,6 +184,7 @@ class EscapeAuditVisitor {
   constructor(
     private readonly source: string,
     private readonly filename: string,
+    private readonly fullSource = false,
   ) {
     this.sourceLines = source.split(/\r?\n/);
   }
@@ -205,7 +206,9 @@ class EscapeAuditVisitor {
       file: this.filename,
       line: span.start.line,
       column: span.start.column,
-      snippet,
+      snippet: this.fullSource
+        ? this.source.slice(span.start.offset, span.end.offset)
+        : snippet,
     };
     if (declaration !== undefined) {
       finding.declaration = declaration;
@@ -799,13 +802,14 @@ class EscapeAuditVisitor {
 export function auditEscapeHatches(
   source: string,
   filename: string = "<anonymous>",
+  fullSource = false,
 ): EscapeAuditFileReport {
   const lexer = new Lexer(source, filename);
   const tokens = lexer.tokenize();
   const parser = new Parser(tokens, filename, source);
   const ast = parser.parse();
 
-  const visitor = new EscapeAuditVisitor(source, filename);
+  const visitor = new EscapeAuditVisitor(source, filename, fullSource);
   visitor.visitProgram(ast);
 
   const findings = visitor.findings.sort(

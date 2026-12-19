@@ -1,3 +1,5 @@
+import { readBaseline, underTarget } from "./git-baseline.js";
+import { compareProject, withChanges } from "./compare-project.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as fs from "node:fs/promises";
@@ -53,16 +55,48 @@ export const checkCommand = (
       );
     }
 
+    if (values.against === "")
+      return yield* Effect.fail(new Error("--against requires a Git ref"));
+    if (values["accept-change"] !== undefined && !values.against)
+      return yield* Effect.fail(
+        new Error("--accept-change requires --against"),
+      );
+    const baseline =
+      values.against === undefined
+        ? undefined
+        : yield* Effect.try({
+            try: () => readBaseline(values.against!),
+            catch: (error) =>
+              new Error("Cannot read Git baseline: " + toErrorMessage(error)),
+          });
+    const oldFiles = new Set<string>();
+    function includeBaseline(target: string) {
+      if (!baseline) return;
+      const relative = path.relative(process.cwd(), path.resolve(target));
+      if (
+        relative === ".." ||
+        relative.startsWith(".." + path.sep) ||
+        path.isAbsolute(relative)
+      )
+        throw new Error("--against targets must be inside the project");
+      for (const file of baseline.keys())
+        if (underTarget(file, target)) oldFiles.add(file);
+    }
     let filesToCheck: string[] = [];
     if (rawFileArgs.length === 0) {
-      const hasSrc = yield* Effect.tryPromise({
-        try: async () => {
-          const s = await fs.stat("src");
-          return s.isDirectory();
-        },
-        catch: () => false,
-      });
-      const searchDir = hasSrc ? "src" : ".";
+      const hasSrc = yield* Effect.promise(() =>
+        fs.stat("src").then(
+          (s) => s.isDirectory(),
+          () => false,
+        ),
+      );
+      const searchDir =
+        hasSrc ||
+        (baseline &&
+          [...baseline.keys()].some((file) => underTarget(file, "src")))
+          ? "src"
+          : ".";
+      includeBaseline(searchDir);
       if (
         hasNoTsPolicy(projectPolicy, policyFlags) &&
         !(yield* checkNoTsPathsProxy(
@@ -78,7 +112,7 @@ export const checkCommand = (
             `Failed to scan files in '${searchDir}': ${toErrorMessage(error)}`,
           ),
       });
-      if (filesToCheck.length === 0) {
+      if (filesToCheck.length === 0 && !oldFiles.size) {
         return yield* Console.error(
           "Usage: funkscript check [file.fun|file.funx...] [--idiomatic] [--no-ts]",
         );
@@ -93,13 +127,23 @@ export const checkCommand = (
       )
         return;
       for (const target of rawFileArgs) {
+        includeBaseline(target);
         const stat = yield* Effect.tryPromise({
-          try: () => fs.stat(target),
+          try: () =>
+            fs.stat(target).catch((error: NodeJS.ErrnoException) => {
+              if (
+                error.code === "ENOENT" &&
+                [...oldFiles].some((file) => underTarget(file, target))
+              )
+                return null;
+              throw error;
+            }),
           catch: (error: unknown) =>
             new Error(
               `File or directory '${target}' not found: ${toErrorMessage(error)}`,
             ),
         });
+        if (!stat) continue;
         if (stat.isDirectory()) {
           const nested = yield* Effect.tryPromise({
             try: () => findFunFiles(target),
@@ -202,10 +246,37 @@ export const checkCommand = (
     }
 
     const allFiles = yield* collectCliFiles(filesToCheck);
-    const result = yield* typeCheckFiles(
-      allFiles,
-      commandCheckOptions(projectPolicy, policyFlags),
-    );
+    const checked =
+      filesToCheck.length === 0
+        ? {
+            success: true,
+            diagnostics: [],
+            errorCount: 0,
+            warningCount: 0,
+            formattedOutput: "",
+          }
+        : yield* typeCheckFiles(
+            allFiles,
+            commandCheckOptions(projectPolicy, policyFlags),
+          );
+    const comparison =
+      baseline && checked.success
+        ? yield* Effect.tryPromise({
+            try: () =>
+              compareProject(
+                baseline,
+                [...oldFiles],
+                filesToCheck,
+                projectPolicy.ruleSettings,
+                values["accept-change"],
+              ),
+            catch: (error) =>
+              new Error("Baseline comparison failed: " + toErrorMessage(error)),
+          })
+        : undefined;
+    const result = comparison
+      ? withChanges(checked, comparison.changes)
+      : checked;
     const success =
       result.success &&
       idiomaticPassed &&
@@ -214,7 +285,7 @@ export const checkCommand = (
     const diagnostics = (
       result.diagnostics as (TypeCheckDiagnostic & { code?: string | number })[]
     )
-      .map(diagnosticFields)
+      .map((d) => ({ ...diagnosticFields(d), ...comparison?.changes.get(d) }))
       .concat(
         idiomaticDiagnostics.map((diagnostic) => ({
           ...diagnostic,
@@ -231,10 +302,11 @@ export const checkCommand = (
       const sourcesByFile = new Map<string, string>();
       for (const diagnostic of diagnostics) {
         if (!diagnostic.file || sourcesByFile.has(diagnostic.file)) continue;
-        const content = yield* Effect.tryPromise({
-          try: () => fs.readFile(diagnostic.file, "utf-8"),
-          catch: () => "",
-        });
+        // Removed exports can refer to files that no longer exist.
+        if (diagnostic.changeId) continue;
+        const content = yield* Effect.promise(() =>
+          fs.readFile(diagnostic.file, "utf-8").catch(() => ""),
+        );
         if (content) sourcesByFile.set(diagnostic.file, content);
       }
       const enrichedDiagnostics = diagnostics.map((diagnostic) =>
@@ -246,6 +318,15 @@ export const checkCommand = (
           errorCount: result.errorCount + idiomaticDiagnostics.length,
           warningCount: result.warningCount,
           diagnostics: enrichedDiagnostics,
+          ...(baseline
+            ? {
+                comparison: {
+                  against: values.against,
+                  completed: !!comparison,
+                  accepted: comparison?.acceptedIds ?? [],
+                },
+              }
+            : {}),
         }),
       );
     } else if (sarifOutput) {
@@ -309,6 +390,7 @@ export const checkCommand = (
         yield* Console.error(result.formattedOutput);
       }
     } else {
+      if (result.warningCount) yield* Console.warn(result.formattedOutput);
       if (filesToCheck.length === 1) {
         yield* Console.log(
           `✓ ${filesToCheck[0]} checked successfully (${result.errorCount} errors, ${result.warningCount} warnings)`,

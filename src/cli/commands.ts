@@ -60,13 +60,14 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   {
     name: "check",
     usage:
-      "check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]",
+      "check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]",
     description:
       "Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.",
     examples: [
       "funkscript check examples/shapes.fun",
       "funkscript check src/ --fix",
       "funkscript check src --sarif --warnings-as-errors",
+      "funkscript check src --against origin/main --json",
     ],
   },
   {

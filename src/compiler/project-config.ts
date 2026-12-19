@@ -1,9 +1,18 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { FieldEntry, RecordExpression } from "../ast/types.js";
+import type { Expression, FieldEntry, RecordExpression } from "../ast/types.js";
 import { toErrorMessage } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
+import {
+  isNumericRule,
+  isRuleName,
+  resolveRuleSettings,
+  RULE_NAMES,
+  type RuleName,
+  type RuleSettings,
+  type RuleSeverity,
+} from "./rule-settings.js";
 
 export interface FunkScriptProjectConfig {
   format?: {
@@ -22,6 +31,7 @@ export interface FunkScriptProjectConfig {
   modularEffectImports?: boolean;
   allowHoles?: boolean | string[];
   allowEarlyReturns?: boolean | string[];
+  ruleSettings?: RuleSettings;
 }
 
 const CONFIG_GROUPS = {
@@ -36,6 +46,7 @@ const CONFIG_GROUPS = {
   boundaries: ["noTs", "noGlobalThis", "effectOnly"],
   compiler: ["modularEffectImports"],
 } as const satisfies Record<string, readonly (keyof FunkScriptProjectConfig)[]>;
+const RULE_FIELDS = [...CONFIG_GROUPS.rules, "strict", ...RULE_NAMES];
 const CONFIG_FIELDS = [
   "entry",
   "format",
@@ -70,7 +81,9 @@ function* configFields(record: RecordExpression): Iterable<FieldEntry> {
     if (entry.value.kind !== "RecordExpression")
       throw new Error(`${name} must be a literal record`);
     const allowed: readonly string[] =
-      CONFIG_GROUPS[name as keyof typeof CONFIG_GROUPS];
+      name === "rules"
+        ? RULE_FIELDS
+        : CONFIG_GROUPS[name as keyof typeof CONFIG_GROUPS];
     for (const field of entry.value.entries) {
       if (field.kind !== "FieldEntry" || !allowed.includes(field.key.name))
         throw new Error(
@@ -80,6 +93,67 @@ function* configFields(record: RecordExpression): Iterable<FieldEntry> {
       yield field;
     }
   }
+}
+
+function readRuleSeverity(name: string, value: Expression): RuleSeverity {
+  if (
+    value.kind === "StringLiteral" &&
+    value.parts.every((part) => part.kind === "StringRawPart")
+  ) {
+    const severity = value.parts.map((part) => part.value).join("");
+    if (severity === "off" || severity === "warning" || severity === "error")
+      return severity;
+  }
+  throw new Error(`${name} must be 'off', 'warning', or 'error'`);
+}
+
+function readRuleLimit(name: string, value: Expression): number {
+  if (
+    value.kind !== "NumberLiteral" ||
+    !Number.isSafeInteger(value.value) ||
+    value.value < 1
+  ) {
+    throw new Error(`${name} must be a positive integer`);
+  }
+  return value.value;
+}
+
+function readRuleSetting(
+  settings: RuleSettings,
+  name: RuleName,
+  value: Expression,
+): void {
+  const fieldName = `rules.${name}`;
+  if (!isNumericRule(name) || value.kind === "StringLiteral") {
+    settings[name] = readRuleSeverity(fieldName, value);
+    return;
+  }
+  if (value.kind !== "RecordExpression") {
+    settings[name] = readRuleLimit(fieldName, value);
+    return;
+  }
+  let limit: number | undefined;
+  let severity: RuleSeverity | undefined;
+  for (const field of value.entries) {
+    if (
+      field.kind !== "FieldEntry" ||
+      (field.key.name !== "limit" && field.key.name !== "severity")
+    ) {
+      throw new Error(`${fieldName} accepts only 'limit' and 'severity'`);
+    }
+    if (field.key.name === "limit") {
+      if (limit !== undefined)
+        throw new Error(`duplicate config field '${fieldName}.limit'`);
+      limit = readRuleLimit(`${fieldName}.limit`, field.value);
+    } else {
+      if (severity !== undefined)
+        throw new Error(`duplicate config field '${fieldName}.severity'`);
+      severity = readRuleSeverity(`${fieldName}.severity`, field.value);
+    }
+  }
+  if (limit === undefined || severity === undefined)
+    throw new Error(`${fieldName} must contain both 'limit' and 'severity'`);
+  settings[name] = { limit, severity };
 }
 
 /** Read a literal FunkScript record without compiling or executing project code. */
@@ -112,7 +186,13 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
     const config: FunkScriptProjectConfig = {};
     for (const entry of configFields(binding.init)) {
       const name = entry.key.name;
-      if (name === "maxMatchDepth") {
+      if (name === "strict") {
+        if (entry.value.kind !== "BooleanLiteral")
+          throw new Error("rules.strict must be a boolean");
+        (config.ruleSettings ??= {}).strict = entry.value.value;
+      } else if (isRuleName(name)) {
+        readRuleSetting((config.ruleSettings ??= {}), name, entry.value);
+      } else if (name === "maxMatchDepth") {
         if (
           entry.value.kind !== "NumberLiteral" ||
           !Number.isInteger(entry.value.value) ||
@@ -252,6 +332,7 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
   const restrictsDestructuring =
     noDeepDestructure === true ||
     (Array.isArray(noDeepDestructure) && noDeepDestructure.length > 0);
+  const rules = resolveRuleSettings(config.ruleSettings);
   return {
     entry: config.entry ?? null,
     rules: {
@@ -262,6 +343,22 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
       allowEarlyReturns: config.allowEarlyReturns ?? false,
       allowHoles: config.allowHoles ?? false,
       barePipelines: config.barePipelines ?? false,
+      strict: config.ruleSettings?.strict ?? false,
+      noOrDie: rules.noOrDie.severity,
+      noSwallowedErrors: rules.noSwallowedErrors.severity,
+      preservePublicApi: rules.preservePublicApi.severity,
+      preserveErrorChannels: rules.preserveErrorChannels.severity,
+      noNewEscapes: rules.noNewEscapes.severity,
+      noUnusedBindings: rules.noUnusedBindings.severity,
+      requireExplicitExports: rules.requireExplicitExports.severity,
+      noWildcardMatch: rules.noWildcardMatch.severity,
+      requireTailrec: rules.requireTailrec.severity,
+      noConsole: rules.noConsole.severity,
+      preferOption: rules.preferOption.severity,
+      requireTypedErrors: rules.requireTypedErrors.severity,
+      maxFunctionLength: rules.maxFunctionLength,
+      maxParameters: rules.maxParameters,
+      maxPipelineLength: rules.maxPipelineLength,
     },
     boundaries: {
       noTs: config.noTs ?? false,

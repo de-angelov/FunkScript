@@ -38,6 +38,33 @@ case. Run `verify` as an argument array from the project root after writing
 the file. The report describes project settings, so still run the checker
 for language errors. Preserve the project's policies when repairing code.
 
+## Repair by severity
+
+Read `active[].severity` before editing. Fix errors first and compare warnings
+with the baseline. For example, `FS_REQUIRE_EXPLICIT_EXPORTS` asks for the
+return type of an exported function. Check its callers and annotate the
+existing contract. Preserve the error channel and service requirements.
+
+After running `verify`, match `diagnostics[].code` to the rule’s `diagnosticCode` and
+inspect its location and `help`. Run the relevant behavior tests
+after a repair. Avoid changing policy or discarding a fallback just to clear
+a diagnostic. If CI rejects warnings, also run `funkscript check --json
+--warnings-as-errors`.
+
+## Review changes against a baseline
+
+For maintenance work, read `comparison[]` from `config rules`. When a base
+commit is available, check the whole affected directory after the ordinary
+check passes. Use the actual base of the change, for example
+`funkscript check src --against origin/main --json`. Run it before editing
+too if the working tree already contains changes.
+
+Check `comparison.completed`, inspect each `symbol`, `before` and `after`,
+and test the affected callers. A successful exit can still include warnings.
+Review changes to the error channel even when the new type is `never`.
+Keep the failure observable unless the requested behavior calls for recovery.
+Use `--accept-change` only for changes explicitly approved by the reviewer.
+
 ## Try this prompt in the default CLI starter
 
 > Read .agents/skills/funkscript/SKILL.md and the existing greeting test.

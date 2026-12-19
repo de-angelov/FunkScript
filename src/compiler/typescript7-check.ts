@@ -1,3 +1,11 @@
+import { checkAuthoringRules } from "./rules/authoring.js";
+import { checkAuthoringTypes } from "./rules/authoring-types.js";
+import { createAuthoringReport } from "./rules/authoring-report.js";
+import {
+  resolveRuleSettings,
+  RULE_NAMES,
+  isComparisonRule,
+} from "./rule-settings.js";
 import * as path from "node:path";
 import {
   API,
@@ -166,6 +174,14 @@ export async function checkTypeScript7(
     : undefined;
   const preparationStart = sourceTiming ? performance.now() : 0;
   const projectConfig = loadProjectConfig(cwd);
+  const ruleSettings = {
+    ...projectConfig.ruleSettings,
+    ...options?.ruleSettings,
+  };
+  const settings = resolveRuleSettings(ruleSettings);
+  const enabled = RULE_NAMES.some(
+    (name) => !isComparisonRule(name) && settings[name].severity !== "off",
+  );
   const maxMatchDepth =
     options?.maxMatchDepth ??
     projectConfig.maxMatchDepth ??
@@ -351,6 +367,8 @@ export async function checkTypeScript7(
           suggestedAction,
         );
       };
+      const authorReport = createAuthoringReport(settings, report);
+      if (enabled) checkAuthoringRules(source.ast, settings, authorReport);
       checkModuleScopeRefs(source.ast, report);
       checkGenericServiceCalls(
         source.ast,
@@ -370,7 +388,16 @@ export async function checkTypeScript7(
       const checkAstSafety = createAstSafetyRule(
         source.ast,
         isEntryModule(source.funPath, source.ast, cwd, projectConfig),
-        report,
+        (span, code, message, ...rest) => {
+          if (
+            span &&
+            code === "UNTYPED_ERROR" &&
+            (ruleSettings.strict ||
+              ruleSettings.requireTypedErrors !== undefined)
+          ) {
+            authorReport("requireTypedErrors", span, message);
+          } else report(span, code, message, ...rest);
+        },
       );
       const sourcePath = path.resolve(cwd, source.funPath);
       const controlFlowPolicy = fileCompileOptions(
@@ -398,6 +425,8 @@ export async function checkTypeScript7(
           report,
         );
         checkUnreachableMatchArms(node as unknown as ASTNode, report);
+        if (enabled)
+          checkAuthoringTypes(node as unknown as ASTNode, authorReport);
         checkAstSafety(node, parent, currentInMut);
         if (generatedFile)
           checkTypeScript7ResourceScope(

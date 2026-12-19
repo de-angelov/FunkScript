@@ -48,6 +48,7 @@ export interface QueryReport {
 }
 
 export interface QueryOptions {
+  includeModuleExports?: boolean;
   cwd?: string;
   symbol?: string;
 }

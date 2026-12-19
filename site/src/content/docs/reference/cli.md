@@ -42,7 +42,7 @@ funkscript emit src/main.fun --out src/main.ts --sourcemap
 ### `funkscript check`
 
 ```text
-funkscript check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]
+funkscript check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]
 ```
 
 Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.
@@ -57,6 +57,10 @@ funkscript check src/ --fix
 
 ```sh
 funkscript check src --sarif --warnings-as-errors
+```
+
+```sh
+funkscript check src --against origin/main --json
 ```
 
 ### `funkscript tsc`

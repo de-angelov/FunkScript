@@ -41,6 +41,7 @@ export function projectCheckOptions(
     allowHolesPaths: paths(policy.allowHoles),
     allowEarlyReturnsPaths: paths(policy.allowEarlyReturns),
     effectOnly: policy.effectOnly,
+    ruleSettings: policy.ruleSettings,
     maxDestructureDepth:
       overrides.maxDestructureDepth ?? policy.maxDestructureDepth,
     maxMatchDepth:

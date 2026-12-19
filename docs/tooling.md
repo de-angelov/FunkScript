@@ -438,6 +438,88 @@ and `maxDestructureDepth: null` indicates no configured depth limit.
 
 These are source-level discipline checks, not a proof of purity or a security boundary. Effect packages and allowed code can still perform side effects (including inside callbacks), indirect behavior is not exhaustively analyzed, and files outside audited paths are not policed. Protect the config and run the check in CI if the policy must be enforced against code changes.
 
+### Optional authoring rules
+
+Add `strict: true` inside `rules` to enable twelve project-wide warnings. Each
+rule accepts `"off"`, `"warning"` or `"error"`. Explicit settings win.
+You can also enable individual rules with `strict` omitted.
+
+```funkscript
+export config = {
+  rules: {
+    strict: true
+    requireExplicitExports: "error"
+    noWildcardMatch: "off"
+    maxParameters: 4
+    maxPipelineLength: { limit: 6, severity: "error" }
+  }
+}
+```
+
+| Rule                     | What the checker reports                                                                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `noOrDie`                | Direct `Effect.orDie` calls and pipeline stages that convert failures into defects.                                                                                                                |
+| `noSwallowedErrors`      | `Effect.ignore` and broad `catch`, `catchAll` or `catchCause` callbacks that directly return `Effect.succeed` or `Effect.void` without referencing the failure. Tagged recovery stays allowed.     |
+| `noUnusedBindings`       | Unused private and local binding declarations. Prefix intentional discards with `_`.                                                                                                               |
+| `requireExplicitExports` | Exported function expressions without a return annotation or binding type.                                                                                                                         |
+| `noWildcardMatch`        | Top-level wildcard arms in value matches. Guards in subjectless matches and `catch` defaults are allowed.                                                                                          |
+| `requireTailrec`         | Direct self-calls in named functions missing `tailrec`. The compiler always validates annotated functions.                                                                                         |
+| `noConsole`              | Direct references to global `console` or `globalThis.console` in FunkScript. Raw escapes are opaque.                                                                                               |
+| `preferOption`           | Explicit `JSOptional` and `JSNullish` types, including interop signatures. Keep this off if the project needs those signatures.                                                                    |
+| `requireTypedErrors`     | String or number literals passed to `Effect.fail` and explicit broad `Unknown`, `String`, `Number` or `Boolean` error types, including union members. Aliases and inferred types are not expanded. |
+| `maxFunctionLength`      | More than 50 source lines from function start through end.                                                                                                                                         |
+| `maxParameters`          | More than 5 function parameters.                                                                                                                                                                   |
+| `maxPipelineLength`      | More than 8 stages after the initial value.                                                                                                                                                        |
+
+For the last three rules a positive integer sets a warning limit. Use a
+record with `limit` and `severity` to set both. A severity alone uses the
+built-in limit. Existing depth settings are independent of `strict`.
+
+The twelve checks default to off. With no opt-in, literal failures keep the
+existing `FS_UNTYPED_ERROR` warning. Setting `requireTypedErrors` explicitly
+or enabling `strict` gives this rule control of that warning too.
+
+Run `funkscript check --json` for diagnostics. Warnings allow a successful
+check unless you pass `--warnings-as-errors`. These checks run during type
+checking. Emit-only transforms and commands that skip checks cannot enforce
+them.
+
+### Compare a change with Git
+
+```sh
+funkscript check src --against origin/main --json
+```
+
+`--against` compares a locally available commit with the working tree,
+including uncommitted changes. It never checks out the ref. Pass a directory
+to catch deleted files and untracked additions there. With no paths the
+command checks `src` if present on either side, otherwise the project root.
+The current sources must pass type checking first. In JSON, check
+`comparison.completed` before relying on the comparison.
+
+These three rules run only with `--against`. They default to `"warning"`
+regardless of `strict`. Set individual entries under `rules` to `"error"`
+for CI or `"off"` to skip them. `--warnings-as-errors` also applies.
+
+| Rule                    | What changes trigger a diagnostic                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `preservePublicApi`     | An exported name disappears from a file, or its kind or displayed type changes. New exports are allowed.                                                     |
+| `preserveErrorChannels` | An existing export gains, loses or changes its top-level Effect error channel, including a function returning an Effect.                                     |
+| `noNewEscapes`          | Added or edited raw TypeScript or `js` interop, including duplicate occurrences. Moving an unchanged escape within the same declaration and file is allowed. |
+
+The checker compares type strings from the query engine. A parameter rename
+can trigger review, and changes behind an unchanged alias can be missed.
+Both snapshots use the installed dependencies and current TypeScript settings.
+File renames count as removals and additions. Escape comparisons use the
+full source span, so edits inside an escape can trigger review even when
+behavior stays the same.
+
+Each JSON finding includes `symbol`, `before`, `after` and `changeId`.
+After reviewing an intentional change, pass its exact ID with
+`--accept-change <id>`. Use a comma-separated list for multiple findings.
+The CLI rejects unmatched IDs and lists accepted IDs in `comparison.accepted`.
+An acknowledgement applies only to that invocation.
+
 ### Pipeline style conversion
 
 The default formatter shortens qualified `|>` and `|>>` stages when the compiler can prove the bare stage preserves their meaning. Set `format.pipelineStyle` to `"qualified"` to keep inferred module prefixes, or to `"bare"` to request concise stages. The formatter retains ambiguous, shadowed, reserved, or unresolvable names. When analysis cannot run, formatting still proceeds without changing those stages.

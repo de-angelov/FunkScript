@@ -97,6 +97,7 @@ it("reports useful, correctly located diagnostics for the catalog examples", asy
 
 it("keeps every emitted compiler rule code in the stable registry", async () => {
   const ruleFiles = [
+    "src/compiler/rules/authoring-report.ts",
     "src/compiler/ast-safety-rules.ts",
     "src/compiler/typescript7-effect-rules.ts",
     "src/compiler/typescript7-resource-rules.ts",
@@ -113,6 +114,7 @@ it("keeps every emitted compiler rule code in the stable registry", async () => 
   for (const file of ruleFiles) {
     const source = await readFile(resolve(file), "utf8");
     for (const [, code] of source.matchAll(/"([A-Z][A-Z0-9_]{2,})"/g)) {
+      if (code.startsWith("FUN_")) continue;
       if (code.includes("_") || code === "THROW") {
         ruleCodes.add(code.startsWith("FS_") ? code : `FS_${code}`);
       }

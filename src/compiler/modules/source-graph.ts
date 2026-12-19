@@ -27,6 +27,8 @@ export interface FunSourceGraphOptions {
    * path mappings and real JS/TS modules keep working.
    */
   strict?: boolean;
+  /** Keep historical imports isolated from working-tree FunkScript files. */
+  virtualOnly?: boolean;
 }
 
 function localFunCandidates(
@@ -130,7 +132,7 @@ export function collectFunSourceGraph(
         .join("");
       const exists = (candidate: string) =>
         virtualSources.has(path.normalize(candidate)) ||
-        sourceFileExists(candidate);
+        (!options.virtualOnly && sourceFileExists(candidate));
       const target = resolveFunModule(file, specifier, exists, {
         directories: true,
       });

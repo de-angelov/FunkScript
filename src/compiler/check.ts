@@ -1,3 +1,4 @@
+import type { RuleSettings } from "./rule-settings.js";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
@@ -89,6 +90,7 @@ export interface TypeScriptCheckTiming extends CheckSourceTiming {
 }
 
 export interface CheckOptions {
+  ruleSettings?: RuleSettings;
   /** Reject raw TypeScript escapes in all checked FunkScript files. */
   noTs?: boolean;
   noGlobalThis?: boolean;

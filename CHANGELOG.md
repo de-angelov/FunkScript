@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added `check --against <git-ref>` to review public API changes, Effect error channels and new interop escapes. Use `--accept-change` to acknowledge reviewed findings.
+
+- Added twelve optional authoring checks including `noOrDie` and `noSwallowedErrors`, `rules.strict` and per-rule severity. `config rules` reports severity and repair guidance for coding agents.
+
 - Added grouped project configuration and `config show`. Use `config rules --file src/main.fun --json` for file-specific agent guidance.
 - Match depth now defaults to two levels, including in `tailrec` functions. Set `rules.maxMatchDepth` to `1` for the previous strict limit or `0` for unlimited nesting.
 

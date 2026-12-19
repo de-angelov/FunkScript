@@ -1,3 +1,9 @@
+import { AUTHORING_RULES } from "../compiler/rules/authoring-report.js";
+import {
+  RULE_NAMES,
+  isComparisonRule,
+  resolveRuleSettings,
+} from "../compiler/rule-settings.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as path from "node:path";
@@ -51,14 +57,17 @@ export function authoringRules(
     reason: string;
     action: string;
     diagnosticCode: string;
+    severity: "warning" | "error";
   }> = [];
+  const comparison: typeof active = [];
   function add(
     id: string,
     reason: string,
     action: string,
     diagnosticCode = "FS_POLICY",
+    severity: "warning" | "error" = "error",
   ) {
-    active.push({ id, reason, action, diagnosticCode });
+    active.push({ id, reason, action, diagnosticCode, severity });
   }
   if (rules.maxMatchDepth)
     add(
@@ -110,6 +119,30 @@ export function authoringRules(
       "This file is inside an Effect-only directory.",
       "Use Effect APIs and local FunkScript imports within effectOnlyDirectories. Avoid JS interop, raw escapes and ambient side effects.",
     );
+  const settings = resolveRuleSettings(project.ruleSettings);
+  for (const name of RULE_NAMES) {
+    const setting = settings[name];
+    if (setting.severity === "off") continue;
+    const meta = AUTHORING_RULES[name];
+    const limit = "limit" in setting ? " Maximum " + setting.limit + "." : "";
+    if (isComparisonRule(name)) {
+      comparison.push({
+        id: "rules." + name,
+        reason: meta.explanation,
+        action: meta.suggestedAction,
+        diagnosticCode: meta.code,
+        severity: setting.severity,
+      });
+      continue;
+    }
+    add(
+      "rules." + name,
+      meta.explanation + limit,
+      meta.suggestedAction,
+      meta.code,
+      setting.severity,
+    );
+  }
   // Recommendations are review prompts, never extra compiler errors.
   const suggestions = [
     {
@@ -135,6 +168,7 @@ export function authoringRules(
     file,
     config,
     active,
+    comparison,
     suggestions,
     verify: ["funkscript", "check", "--json", "--", file],
   };
@@ -155,7 +189,13 @@ export const configCommand = (args: string[]) =>
           if (values.json) return JSON.stringify(rules);
           return [
             `Rules for ${rules.file}`,
-            ...rules.active.map((r) => `${r.id}  ${r.reason} ${r.action}`),
+            ...rules.active.map(
+              (r) => `${r.id} [${r.severity}]  ${r.reason} ${r.action}`,
+            ),
+            "With check --against <git-ref>",
+            ...rules.comparison.map(
+              (r) => `${r.id} [${r.severity}]  ${r.reason} ${r.action}`,
+            ),
             "Suggested review",
             ...rules.suggestions.map((s) => s.action),
           ].join("\n");
