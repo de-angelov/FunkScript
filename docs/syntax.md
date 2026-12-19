@@ -259,10 +259,10 @@ The compiler enforces the convention for declarations it generates. Imported Jav
 values may have any casing; they are only relevant in expression position.
 
 <!-- GENERATED: keywords -->
-### 1.5 Keywords (20 total)
+### 1.5 Keywords (21 total)
 
 ```text
-and catch default effect error export false from import js match mut not or par schema service true ts when
+and catch default effect error export false from import js match mut not or par schema service tailrec true ts when
 ```
 <!-- /GENERATED: keywords -->
 
@@ -1376,11 +1376,49 @@ within a function can use a `mut` binding; shared or concurrent state uses `Effe
 
 ### 6.4 No loop statements
 
-There are no `for`, `while`, `do`, `break`, or `continue` statements. JavaScript's
-side-effecting `forEach`, index loops, and comprehension syntax are all replaced by the
-two forms above. This is not a stylistic preference; loops are where accidental mutation
-and off-by-one errors live, and Effect already has the right tools for both pure and
-effectful iteration.
+FunkScript has no `for`, `while`, `do`, `break`, or `continue` statements.
+Use collection pipelines for transformations, Effect for effectful iteration,
+and checked tail recursion for algorithms with custom state.
+
+### 6.5 Checked tail recursion
+
+Use `tailrec` for a synchronous algorithm that carries its state in arguments.
+The compiler checks every self-reference and turns the recursive calls into
+loop iterations. The number of iterations does not increase call-stack usage.
+
+```funkscript
+export tailrec fibLoop = (n: Number, a: Number, b: Number): Number =>
+  match
+    | n <= 0 => a
+    | _ => fibLoop(n - 1, b, a + b)
+
+export fib = (n: Number) => fibLoop(n, 0, 1)
+```
+
+Each iteration evaluates all the new arguments from left to right before
+replacing the old ones. In `fibLoop`, `a + b` uses both old values. Closures
+keep the bindings from the iteration in which they were created.
+
+A self-call must be the entire returned expression, including in an arm of
+a nested or guarded `match`, after local bindings, or in an early return
+when `allowEarlyReturns` is enabled. The same `rules.maxMatchDepth` applies
+to ordinary and `tailrec` functions. The default allows two levels. Set `1` for
+one level or `0` to remove the limit. Deeper matches report `FS_NESTED_MATCH`.
+See [project policies](tooling.md#project-and-folder-policies).
+For example, `n * factorial(n - 1)` leaves multiplication pending. Carry
+the product in a parameter and return `factorial(n - 1, n * acc)` instead.
+
+The compiler reports `FS_NON_TAIL_RECURSION` for missing self-calls, pending
+work, calls inside callbacks, and aliases or shadowing of the function name.
+Use a named function with simple parameters and supply every argument. Generic
+functions are supported. Defaults, destructuring, rest parameters, foreign
+code, effect blocks and mutual recursion are outside this guarantee.
+Use ordinary functions for unrestricted recursion. The compiler checks stack
+usage for direct self-calls only. Termination still depends on the algorithm.
+
+See [the runnable example](../examples/tailrec.fun). After `npm run build`,
+run `node scripts/benchmark-tailrec.mjs` to time seven runs of one million
+iterations each. The benchmark checks the result and excludes compilation.
 
 ---
 

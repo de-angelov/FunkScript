@@ -16,7 +16,7 @@ export words = (text: String) =>
 export hasCode = (text: String) =>
   text
   |> String.match(/[a-z]+-\d+/i)
-  |> Option.isSome
+  |> isSome
 
 export main =
   effect {

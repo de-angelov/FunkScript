@@ -67,7 +67,7 @@
       "patterns": [
         {
           "name": "keyword.control.funkscript",
-          "match": "\\b(?:effect|match|when|mut|par|catch|fail|and|or|not)\\b"
+          "match": "\\b(?:effect|match|when|mut|tailrec|par|catch|fail|and|or|not)\\b"
         },
         {
           "name": "constant.language.funkscript",

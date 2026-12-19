@@ -5,6 +5,8 @@ import { BANNED_SYMBOLS } from "../lexer/tokens.js";
 export function syntaxGuidance(
   message: string,
 ): { explanation: string; suggestedAction: string; code?: string } | undefined {
+  if (message.startsWith("Invalid tailrec declaration:"))
+    return getDiagnosticCatalogEntry("FS_NON_TAIL_RECURSION");
   if (message.startsWith("Invalid regular expression literal:"))
     return getDiagnosticCatalogEntry("FS_INVALID_REGEX");
   for (const [symbol, replacement] of [

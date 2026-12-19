@@ -229,6 +229,7 @@ export function findSignatureHelp(
     if (!result) {
       result = Effect.runSync(
         compileString(repaired, filename, {
+          maxMatchDepth: 0,
           context,
           sourcemap: false,
           virtualSources,

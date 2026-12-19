@@ -1,10 +1,10 @@
 import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
+import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  type FunkScriptProjectConfig,
-} from "../compiler/project-config.js";
+  projectCheckOptions,
+  fileCompileOptions,
+} from "../compiler/project-policy.js";
 import { isFileNotFoundError } from "../errors.js";
 import { matchesAnyPattern } from "./server-boundary.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
@@ -15,23 +15,15 @@ export interface PluginCompilePolicyInput {
   barePipelines?: boolean;
   noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
+  maxMatchDepth?: number;
   allowEarlyReturns?: boolean;
   sourcemap?: boolean;
 }
 
-export interface PluginCompileOptions {
+export type PluginCompileOptions = ReturnType<typeof fileCompileOptions> & {
   preserveFunImports: true;
-  noTs: boolean;
-  noGlobalThis: boolean;
-  barePipelines: boolean;
-  noDeepDestructure: boolean;
-  maxDestructureDepth: number | undefined;
-  allowEarlyReturns: boolean;
-  effectOnly: boolean;
-  effectOnlyDirectories: string[] | undefined;
-  policyRoot: string;
   sourcemap: boolean;
-}
+};
 
 export interface LazyTypeView {
   ensure(): Promise<TypeView | undefined>;
@@ -48,26 +40,11 @@ export function resolvePluginCompileOptions(
 ): PluginCompileOptions {
   return {
     preserveFunImports: true,
-    noTs:
-      Boolean(options.noTs) ||
-      isPathPolicyEnabled(projectPolicy.noTs, rootDir, filename),
-    noGlobalThis:
-      Boolean(options.noGlobalThis) ||
-      isPathPolicyEnabled(projectPolicy.noGlobalThis, rootDir, filename),
-    barePipelines:
-      Boolean(options.barePipelines) ||
-      isPathPolicyEnabled(projectPolicy.barePipelines, rootDir, filename),
-    noDeepDestructure:
-      Boolean(options.noDeepDestructure) ||
-      isPathPolicyEnabled(projectPolicy.noDeepDestructure, rootDir, filename),
-    maxDestructureDepth:
-      options.maxDestructureDepth ?? projectPolicy.maxDestructureDepth,
-    allowEarlyReturns:
-      Boolean(options.allowEarlyReturns) ||
-      isPathPolicyEnabled(projectPolicy.allowEarlyReturns, rootDir, filename),
-    effectOnly: isEffectOnlyFile(projectPolicy, rootDir, filename),
-    effectOnlyDirectories: projectPolicy.effectOnly,
-    policyRoot: rootDir,
+    ...fileCompileOptions(
+      projectCheckOptions(projectPolicy, options),
+      rootDir,
+      filename,
+    ),
     sourcemap: sourcemapOverride ?? options.sourcemap ?? true,
   };
 }

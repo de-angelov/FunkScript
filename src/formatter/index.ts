@@ -483,7 +483,11 @@ export class Formatter {
     indent = 0,
   ): string {
     const js = decl.isJs ? "js " : "";
-    const mut = decl.isMut ? "mut " : "";
+    const modifier = decl.isMut
+      ? "mut "
+      : decl.init.kind === "FunctionExpression" && decl.init.isTailrec
+        ? "tailrec "
+        : "";
     const typeAnn = decl.typeAnnotation
       ? `: ${this.formatType(decl.typeAnnotation)}`
       : "";
@@ -491,7 +495,7 @@ export class Formatter {
       decl.id.kind === "Identifier" || decl.id.kind === "UpperIdentifier"
         ? decl.id.name
         : this.formatPattern(decl.id);
-    const prefix = `${js}${mut}${idStr}${typeAnn} =`;
+    const prefix = `${js}${modifier}${idStr}${typeAnn} =`;
     const init = this.formatBindingInit(decl, indent);
     return `${prefix}${init}`;
   }

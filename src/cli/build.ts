@@ -236,14 +236,7 @@ export const buildCommand = (
         try: () =>
           buildBunExecutable(entryFile, targetOut, {
             sourcemap: isSourcemap,
-            noTs: policyFlags.noTs,
-            noGlobalThis: policyFlags.noGlobalThis,
-            barePipelines: policyFlags.barePipelines,
-            noDeepDestructure:
-              policyFlags.noDeepDestructure ||
-              projectPolicy.noDeepDestructure === true,
-            maxDestructureDepth: projectPolicy.maxDestructureDepth,
-            allowEarlyReturns: projectPolicy.allowEarlyReturns === true,
+            ...policyFlags,
             engine: isFast ? "bun" : engine,
           }),
         catch: (error) =>

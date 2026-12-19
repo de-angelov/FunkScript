@@ -29,6 +29,7 @@ import type {
   VariantField,
 } from "../ast/types.js";
 import { TokenType } from "../lexer/tokens.js";
+import { checkTailrec } from "./tailrec.js";
 import { ParseError } from "./errors.js";
 import type { Parser } from "./parser.js";
 
@@ -871,6 +872,12 @@ export function parseBindingDeclaration(
   isJs = false,
 ): BindingDeclaration {
   const start = ctx.peek().span.start;
+  const isTailrec = ctx.match(TokenType.TAILREC);
+  if (isTailrec && (isJs || ctx.check(TokenType.MUT)))
+    throw new ParseError(
+      "Invalid tailrec declaration: Expected an immutable synchronous function.",
+      ctx.previous().span,
+    );
   const isMut = ctx.match(TokenType.MUT);
   let id: BindingTarget;
   if (ctx.check(TokenType.LBRACE) || ctx.check(TokenType.LBRACKET)) {
@@ -905,6 +912,7 @@ export function parseBindingDeclaration(
     hasIndent = ctx.match(TokenType.INDENT);
   }
   const init = ctx.parseExpression();
+  if (isTailrec) checkTailrec(id, init);
   if (typeParams) {
     if (init.kind !== "FunctionExpression") {
       throw new ParseError(

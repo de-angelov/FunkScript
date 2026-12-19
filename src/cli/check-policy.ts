@@ -1,45 +1,8 @@
-import type { CheckOptions } from "../compiler/check.js";
+import { projectCheckOptions } from "../compiler/project-policy.js";
 import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import { cliPolicyFlags, type CliPolicyFlags } from "./policy.js";
 
-type PolicyFlags = Pick<
-  CheckOptions,
-  "noTs" | "noGlobalThis" | "barePipelines" | "noDeepDestructure"
->;
-
-/** Translate project policy and explicit caller flags into checker options. */
-export function checkOptionsFromPolicy(
-  policy: FunkScriptProjectConfig,
-  flags: PolicyFlags,
-): Omit<CheckOptions, "cwd" | "cache" | "compilerOptions" | "highlightCode"> {
-  return {
-    noTs: flags.noTs,
-    noGlobalThis: flags.noGlobalThis,
-    barePipelines: flags.barePipelines,
-    noDeepDestructure:
-      flags.noDeepDestructure || policy.noDeepDestructure === true,
-    maxDestructureDepth: policy.maxDestructureDepth,
-    effectOnly: policy.effectOnly,
-    noTsPaths: Array.isArray(policy.noTs) ? policy.noTs : undefined,
-    noGlobalThisPaths: Array.isArray(policy.noGlobalThis)
-      ? policy.noGlobalThis
-      : undefined,
-    barePipelinesPaths: Array.isArray(policy.barePipelines)
-      ? policy.barePipelines
-      : undefined,
-    noDeepDestructurePaths: Array.isArray(policy.noDeepDestructure)
-      ? policy.noDeepDestructure
-      : undefined,
-    allowHoles: policy.allowHoles === true,
-    allowHolesPaths: Array.isArray(policy.allowHoles)
-      ? policy.allowHoles
-      : undefined,
-    allowEarlyReturns: policy.allowEarlyReturns === true,
-    allowEarlyReturnsPaths: Array.isArray(policy.allowEarlyReturns)
-      ? policy.allowEarlyReturns
-      : undefined,
-  };
-}
+export const checkOptionsFromPolicy = projectCheckOptions;
 
 /** Resolve command flags from the argument list or pre-parsed flags supplied by the caller. */
 export function commandCheckOptions(

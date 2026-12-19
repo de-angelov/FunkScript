@@ -1,4 +1,5 @@
-import type { ASTNode } from "../../ast/types.js";
+import type { ASTNode, Program } from "../../ast/types.js";
+import { walkAst } from "../../ast/walk.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
 interface ControlFlowPolicy {
@@ -9,7 +10,6 @@ interface ControlFlowPolicy {
 /** Check one AST node without owning traversal or diagnostic formatting. */
 export function checkControlFlowRules(
   node: ASTNode,
-  currentInMatchArm: boolean,
   policy: ControlFlowPolicy,
   addAstDiag: RuleDiagnostic,
 ): void {
@@ -39,15 +39,40 @@ export function checkControlFlowRules(
       "Use 'match' for conditional branching or 'effect' blocks for sequential workflows, or enable 'allowEarlyReturns' in configuration.",
     );
   }
+}
 
-  if (node.kind === "MatchExpression" && !node.isCatch && currentInMatchArm) {
-    addAstDiag(
-      node.span,
-      "NESTED_MATCH",
-      "Nested 'match' expression detected. In FunkScript, nested matching is an anti-pattern ('match abuse'). Flatten branching by computing local variables beforehand, using multi-value tuple matching (e.g. 'match (a, b)'), adding 'when' guards, or sequencing Options with Effect blocks ('x <- opt').",
-      "error",
-      "Nested pattern matching creates a pyramid of doom and procedural ladder branching, obscuring domain logic.",
-      "Flatten the match: 1) extract local variables before the match, 2) match multiple values with tuples `match (a, b)`, 3) use `when` guard clauses, or 4) sequence Options inside `effect { x <- opt }`.",
-    );
+/** Limit the number of matches nested through arm bodies within a function. */
+export function checkMatchDepth(
+  program: Program,
+  maxMatchDepth: number,
+  addAstDiag: RuleDiagnostic,
+): void {
+  if (!Number.isInteger(maxMatchDepth) || maxMatchDepth < 0) {
+    throw new Error("maxMatchDepth must be a non-negative integer");
   }
+  if (maxMatchDepth === 0) return;
+
+  const depths = new WeakMap<ASTNode, number>();
+  walkAst(program, (node, parent, key) => {
+    const depth =
+      parent && node.kind !== "FunctionExpression"
+        ? (depths.get(parent) ?? 1) +
+          Number(parent.kind === "MatchArm" && key === "body")
+        : 1;
+    depths.set(node, depth);
+    if (
+      node.kind === "MatchExpression" &&
+      !node.isCatch &&
+      depth > maxMatchDepth
+    ) {
+      addAstDiag(
+        node.span,
+        "NESTED_MATCH",
+        `'match' depth ${depth} exceeds the configured maximum of ${maxMatchDepth}.`,
+        "error",
+        "Match depth increases inside match arm bodies and resets at function boundaries.",
+        "Flatten the match with a tuple pattern or guard, extract a helper function, or raise 'maxMatchDepth' in funkscript.config.fun.",
+      );
+    }
+  });
 }

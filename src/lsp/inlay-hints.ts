@@ -120,6 +120,7 @@ export function findInlayHints(
     } else {
       const result = Effect.runSync(
         compileString(source, filename, {
+          maxMatchDepth: 0,
           context,
           sourcemap: false,
           virtualSources,

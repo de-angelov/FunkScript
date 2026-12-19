@@ -205,6 +205,26 @@ funkscript fmt 'src/**/*.fun' --diff
 funkscript fmt --stdin --stdin-filepath src/main.fun
 ```
 
+### `funkscript config`
+
+```text
+funkscript config show [--file <path>] [--json] | config rules --file <path> [--json]
+```
+
+Show effective configuration or file-specific authoring rules and fixes.
+
+```sh
+funkscript config show
+```
+
+```sh
+funkscript config show --json
+```
+
+```sh
+funkscript config rules --file src/main.fun --json
+```
+
 ### `funkscript doctor`
 
 ```text

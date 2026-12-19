@@ -15,6 +15,7 @@ import type {
 } from "../compiler/check.js";
 import { collectFunSourceGraph } from "../compiler/modules/source-graph.js";
 import { isExpectedUriError } from "../errors.js";
+import { projectCheckOptions } from "../compiler/project-policy.js";
 import { loadProjectConfigForFile } from "../compiler/project-config.js";
 import { validateFunkScript } from "./validation.js";
 import { toLspDiagnostic } from "./diagnostic-presentation.js";
@@ -128,30 +129,7 @@ parentPort?.on("message", (request: Request) => {
           onTypeScriptTiming: profile
             ? (sample) => checks.push(sample)
             : undefined,
-          noTs: policy.noTs === true,
-          noGlobalThis: policy.noGlobalThis === true,
-          barePipelines: policy.barePipelines === true,
-          noDeepDestructure: policy.noDeepDestructure === true,
-          maxDestructureDepth: policy.maxDestructureDepth,
-          noTsPaths: Array.isArray(policy.noTs) ? policy.noTs : undefined,
-          noGlobalThisPaths: Array.isArray(policy.noGlobalThis)
-            ? policy.noGlobalThis
-            : undefined,
-          barePipelinesPaths: Array.isArray(policy.barePipelines)
-            ? policy.barePipelines
-            : undefined,
-          noDeepDestructurePaths: Array.isArray(policy.noDeepDestructure)
-            ? policy.noDeepDestructure
-            : undefined,
-          allowHoles: policy.allowHoles === true,
-          allowHolesPaths: Array.isArray(policy.allowHoles)
-            ? policy.allowHoles
-            : undefined,
-          allowEarlyReturns: policy.allowEarlyReturns === true,
-          allowEarlyReturnsPaths: Array.isArray(policy.allowEarlyReturns)
-            ? policy.allowEarlyReturns
-            : undefined,
-          effectOnly: policy.effectOnly,
+          ...projectCheckOptions(policy),
         });
         for (const diagnostic of checked.diagnostics) {
           const filename = diagnostic.file;

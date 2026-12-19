@@ -34,6 +34,7 @@ Every entry below is compiled by `npm run test:examples`.
 | [`examples/solid-demo/app.funx`](https://github.com/de-angelov/FunkScript/blob/main/examples/solid-demo/app.funx)               | `FunkScript JSX` |
 | [`examples/sql-tagged-templates.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/sql-tagged-templates.fun)     | `FunkScript`     |
 | [`examples/sqlite-repository.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/sqlite-repository.fun)           | `FunkScript`     |
+| [`examples/tailrec.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/tailrec.fun)                               | `FunkScript`     |
 | [`examples/todo-dashboard.funx`](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-dashboard.funx)               | `FunkScript JSX` |
 | [`examples/todo-http.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-http.fun)                           | `FunkScript`     |
 | [`examples/todo-service.fun`](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-service.fun)                     | `FunkScript`     |

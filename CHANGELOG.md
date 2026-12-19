@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added grouped project configuration and `config show`. Use `config rules --file src/main.fun --json` for file-specific agent guidance.
+- Match depth now defaults to two levels, including in `tailrec` functions. Set `rules.maxMatchDepth` to `1` for the previous strict limit or `0` for unlimited nesting.
+
+- Added the reserved keyword `tailrec` for checked direct tail recursion. The compiler emits a loop or reports `FS_NON_TAIL_RECURSION`. Rename existing bindings called `tailrec`.
+
 - Added JavaScript regex literals, `RegExp` annotations, repeatable `text |> test(pattern)` checks and `FS_INVALID_REGEX` diagnostics. See [the example](examples/regex.fun).
 
 - The generated agent skill now spells out pipeline-first design, when to use

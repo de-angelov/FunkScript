@@ -16,14 +16,21 @@ import { checkGenericErrorConstraints } from "./rules/generic-error-constraints.
 import { createModuleIndex } from "./rules/module-exports.js";
 import { checkIdentifierScripts } from "./rules/identifier-scripts.js";
 import { checkDuplicateServiceTags } from "./rules/service-tags.js";
-import { checkControlFlowRules } from "./rules/control-flow.js";
+import {
+  checkControlFlowRules,
+  checkMatchDepth,
+} from "./rules/control-flow.js";
 import { checkUnreachableMatchArms } from "./rules/match-arms.js";
 import {
   asRecord,
   isAstNode,
   type AstInspectNode,
 } from "./ast-inspection-dynamic.js";
-import { isPathPolicyEnabled, loadProjectConfig } from "./project-config.js";
+import {
+  DEFAULT_MAX_MATCH_DEPTH,
+  loadProjectConfig,
+} from "./project-config.js";
+import { fileCompileOptions } from "./project-policy.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 import type {
   CheckOptions,
@@ -159,6 +166,10 @@ export async function checkTypeScript7(
     : undefined;
   const preparationStart = sourceTiming ? performance.now() : 0;
   const projectConfig = loadProjectConfig(cwd);
+  const maxMatchDepth =
+    options?.maxMatchDepth ??
+    projectConfig.maxMatchDepth ??
+    DEFAULT_MAX_MATCH_DEPTH;
   const prepared = await prepareCheckSources(
     inputs,
     cwd,
@@ -362,20 +373,17 @@ export async function checkTypeScript7(
         report,
       );
       const sourcePath = path.resolve(cwd, source.funPath);
-      const controlFlowPolicy = {
-        allowHoles:
-          !!options?.allowHoles ||
-          isPathPolicyEnabled(options?.allowHolesPaths, cwd, sourcePath),
-        allowEarlyReturns:
-          !!options?.allowEarlyReturns ||
-          isPathPolicyEnabled(options?.allowEarlyReturnsPaths, cwd, sourcePath),
-      };
+      const controlFlowPolicy = fileCompileOptions(
+        options ?? {},
+        cwd,
+        sourcePath,
+      );
       const generatedFile = program.getSourceFile(virtualPath);
+      checkMatchDepth(source.ast, maxMatchDepth, report);
       const visit = (
         node: AstInspectNode,
         parent: AstInspectNode | undefined = undefined,
         inMutBlock = false,
-        inMatchArm = false,
       ): void => {
         if (
           node.kind === "TsEscapeDeclaration" ||
@@ -383,14 +391,9 @@ export async function checkTypeScript7(
           node.kind === "JsExpression"
         )
           return;
-        const currentInMatchArm =
-          node.kind === "FunctionExpression" || node.kind === "ArrowFunction"
-            ? false
-            : inMatchArm;
         const currentInMut = inMutBlock || node.kind === "MutBlockExpression";
         checkControlFlowRules(
           node as unknown as ASTNode,
-          currentInMatchArm,
           controlFlowPolicy,
           report,
         );
@@ -410,16 +413,10 @@ export async function checkTypeScript7(
           );
         for (const [key, child] of Object.entries(asRecord(node))) {
           if (key === "span") continue;
-          const nextInMatchArm =
-            node.kind === "MatchArm" && key === "body"
-              ? true
-              : currentInMatchArm;
           if (Array.isArray(child)) {
             for (const item of child)
-              if (isAstNode(item))
-                visit(item, node, currentInMut, nextInMatchArm);
-          } else if (isAstNode(child))
-            visit(child, node, currentInMut, nextInMatchArm);
+              if (isAstNode(item)) visit(item, node, currentInMut);
+          } else if (isAstNode(child)) visit(child, node, currentInMut);
         }
       };
       visit(source.ast);

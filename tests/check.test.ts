@@ -935,31 +935,56 @@ export failNum = () => Effect.fail(404)
       expect(untyped[0].message).toContain("untyped literal");
     });
 
-    it("reports FS_NESTED_MATCH on nested match expressions (match abuse)", async () => {
-      const result = await Effect.runPromise(
-        typeCheckSource(
-          `
-export checkLock = (pid: Number) =>
+    it.each([
+      { limit: undefined, lines: [8] },
+      { limit: 1, lines: [6, 8] },
+      { limit: 0, lines: [] },
+    ])(
+      "enforces maxMatchDepth $limit within each function",
+      async ({ limit, lines }) => {
+        const result = await Effect.runPromise(
+          typeCheckSource(
+            `export checkLock = (pid: Number) =>
   res = match
     | pid > 0 =>
-      alive = true
-      match alive
-        | true => 1
+      classify = (): Boolean => match pid
+        | _ => true
+      match classify()
+        | true =>
+          match pid
+            | 1 => 1
+            | _ => 2
         | false => 2
     | _ => 0
-  => res
-`.trim(),
-          "lock.fun",
-        ),
-      );
+  => res`,
+            "lock.fun",
+            { maxMatchDepth: limit },
+          ),
+        );
 
-      const nested = result.diagnostics.find((d) => d.code === "NESTED_MATCH");
-      expect(nested).toBeDefined();
-      expect(nested?.diagnosticCode).toBe("FS_NESTED_MATCH");
-      expect(nested?.category).toBe("error");
-      expect(nested?.message).toContain("Nested 'match' expression detected");
-      expect(nested?.suggestedAction).toContain("Flatten the match");
-    });
+        const nested = result.diagnostics.filter(
+          (d) => d.code === "NESTED_MATCH",
+        );
+        expect(
+          result.diagnostics.filter(
+            (d) => d.category === "error" && d.code !== "NESTED_MATCH",
+          ),
+        ).toEqual([]);
+        expect(nested).toEqual(
+          lines.map((line) =>
+            expect.objectContaining({
+              line,
+              diagnosticCode: "FS_NESTED_MATCH",
+              category: "error",
+              message: expect.stringContaining(
+                `configured maximum of ${limit ?? 2}`,
+              ),
+              suggestedAction: expect.stringContaining("Flatten the match"),
+            }),
+          ),
+        );
+      },
+    );
 
     it("supports multi-value tuple matching match (a, b) with tuple patterns", async () => {
       const result = await Effect.runPromise(

@@ -72,6 +72,7 @@ connection.onRequest(
     const result = await Effect.runPromise(
       Effect.result(
         compileString(content, fileName, {
+          maxMatchDepth: 0,
           sourcemap: false,
           preserveFunImports: true,
         }),

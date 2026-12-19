@@ -759,6 +759,7 @@ export async function findHoverAsync(
       cached ??
       (await Effect.runPromise(
         compileString(source, filename, {
+          maxMatchDepth: 0,
           context,
           sourcemap: false,
           virtualSources,

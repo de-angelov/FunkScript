@@ -183,15 +183,15 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 
 ## Configuration
 
-`funkscript.config.fun` holds one literal exported record: `export config = { ... }`. It is parsed, not
-executed. Fields: `format`, `entry`, `noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
-`maxDestructureDepth`, `effectOnly`, `allowEarlyReturns`, `allowHoles`, and `modularEffectImports`. See
-[Tooling](../../guides/tooling/) for the policy rules.
+`funkscript.config.fun` accepts a literal exported record with `entry`, `format`,
+`rules`, `boundaries` and `compiler`. Run `funkscript config show` to see defaults
+or `funkscript config rules --file app/main.fun --json` for the rules affecting
+one file. See [Tooling](../../guides/tooling/#project-configuration).
 
 ## Templates and examples
 
 - Templates: `effect-cli` (default), `bun-server`, `vite-react`, and `vite-solid`, scaffolded by `init`.
-- Examples: 27 checked programs in the repository's `examples/` directory, from `hello.fun` to REST
+- Examples: 30 checked programs in the repository's `examples/` directory, from `hello.fun` to REST
   services, SQLite repositories, JSX apps, and AssemblyScript kernels.
 
 ## Not yet available

@@ -11,6 +11,8 @@ import {
   loadProjectConfig,
   type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
+import { projectCheckOptions } from "../compiler/project-policy.js";
+import { configCommand } from "./config.js";
 import { startLspServer } from "../lsp/index.js";
 import { FUNKSCRIPT_VERSION } from "../version.js";
 import {
@@ -158,6 +160,7 @@ const program = Effect.gen(function* () {
         projectPolicy.noDeepDestructure === true ||
         (Array.isArray(projectPolicy.noDeepDestructure) &&
           projectPolicy.noDeepDestructure.length > 0) ||
+        projectPolicy.maxMatchDepth !== undefined ||
         projectPolicy.maxDestructureDepth !== undefined ||
         !!projectPolicy.effectOnly?.length;
       if (hasSourcePolicy) {
@@ -175,28 +178,7 @@ const program = Effect.gen(function* () {
         });
         if (
           files.length &&
-          !(yield* checkCliFiles(files, {
-            noTs: projectPolicy.noTs === true,
-            noGlobalThis: projectPolicy.noGlobalThis === true,
-            barePipelines: projectPolicy.barePipelines === true,
-            noDeepDestructure: projectPolicy.noDeepDestructure === true,
-            maxDestructureDepth: projectPolicy.maxDestructureDepth,
-            effectOnly: projectPolicy.effectOnly,
-            noTsPaths: Array.isArray(projectPolicy.noTs)
-              ? projectPolicy.noTs
-              : undefined,
-            noGlobalThisPaths: Array.isArray(projectPolicy.noGlobalThis)
-              ? projectPolicy.noGlobalThis
-              : undefined,
-            barePipelinesPaths: Array.isArray(projectPolicy.barePipelines)
-              ? projectPolicy.barePipelines
-              : undefined,
-            noDeepDestructurePaths: Array.isArray(
-              projectPolicy.noDeepDestructure,
-            )
-              ? projectPolicy.noDeepDestructure
-              : undefined,
-          }))
+          !(yield* checkCliFiles(files, projectCheckOptions(projectPolicy)))
         )
           return;
       }
@@ -218,6 +200,8 @@ const program = Effect.gen(function* () {
       return yield* fmtCommand(commandArgs);
     case "doctor":
       return yield* doctorCommand(commandArgs);
+    case "config":
+      return yield* configCommand(commandArgs);
     case "explain":
       return yield* explainCommand(commandArgs);
     case "query":

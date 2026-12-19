@@ -1,9 +1,9 @@
 import { parseArgs } from "node:util";
+import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  type FunkScriptProjectConfig,
-} from "../compiler/project-config.js";
+  projectCheckOptions,
+  fileCompileOptions,
+} from "../compiler/project-policy.js";
 
 export interface CliPolicyFlags {
   noTs: boolean;
@@ -12,19 +12,7 @@ export interface CliPolicyFlags {
   noDeepDestructure: boolean;
 }
 
-export interface CliFilePolicyOptions {
-  noTs: boolean;
-  noGlobalThis: boolean;
-  barePipelines: boolean;
-  noDeepDestructure: boolean;
-  maxDestructureDepth: number | undefined;
-  allowHoles: boolean;
-  allowEarlyReturns: boolean;
-  effectOnly: boolean;
-  effectOnlyDirectories: string[] | undefined;
-  modularEffectImports: boolean | undefined;
-  policyRoot: string;
-}
+export type CliFilePolicyOptions = ReturnType<typeof fileCompileOptions>;
 
 export const CLI_POLICY_OPTIONS = {
   "no-ts": { type: "boolean" },
@@ -104,28 +92,9 @@ export function resolveCliPolicyOptions(
   cwd: string,
   filePath: string,
 ): CliFilePolicyOptions {
-  const flags = cliPolicyFlags(input);
-  return {
-    noTs: flags.noTs || isPathPolicyEnabled(policy.noTs, cwd, filePath),
-    noGlobalThis:
-      flags.noGlobalThis ||
-      isPathPolicyEnabled(policy.noGlobalThis, cwd, filePath),
-    barePipelines:
-      flags.barePipelines ||
-      isPathPolicyEnabled(policy.barePipelines, cwd, filePath),
-    noDeepDestructure:
-      flags.noDeepDestructure ||
-      isPathPolicyEnabled(policy.noDeepDestructure, cwd, filePath),
-    maxDestructureDepth: policy.maxDestructureDepth,
-    allowHoles: isPathPolicyEnabled(policy.allowHoles, cwd, filePath),
-    allowEarlyReturns: isPathPolicyEnabled(
-      policy.allowEarlyReturns,
-      cwd,
-      filePath,
-    ),
-    effectOnly: isEffectOnlyFile(policy, cwd, filePath),
-    effectOnlyDirectories: policy.effectOnly,
-    modularEffectImports: policy.modularEffectImports,
-    policyRoot: cwd,
-  };
+  return fileCompileOptions(
+    projectCheckOptions(policy, cliPolicyFlags(input)),
+    cwd,
+    filePath,
+  );
 }

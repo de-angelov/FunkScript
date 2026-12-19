@@ -168,7 +168,10 @@ it("reports nested matches and unreachable arms at their source locations", asyn
         | false => 2
     | _ => 0
   => res`;
-  const diagnostics = await checkTypeScript7({ [file]: source });
+  const diagnostics = await checkTypeScript7(
+    { [file]: source },
+    { maxMatchDepth: 1 },
+  );
   expect(diagnostics).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ file, line: 5, code: "NESTED_MATCH" }),

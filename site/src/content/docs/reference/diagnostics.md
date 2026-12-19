@@ -54,7 +54,7 @@ form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 | `FS_MIXED_SCRIPT_IDENTIFIER`     | `FUN_WARNING`              | An identifier mixes writing systems.                               |
 | `FS_NATIVE_API`                  | `FUN_TYPE_ERROR`           | An unmanaged native JavaScript or Node API is used.                |
 | `FS_NESTED_EFFECT`               | `FUN_TYPE_ERROR`           | An Effect is returned from inside an Effect block.                 |
-| `FS_NESTED_MATCH`                | `FUN_TYPE_ERROR`           | A nested match expression is used.                                 |
+| `FS_NESTED_MATCH`                | `FUN_TYPE_ERROR`           | A match exceeds the configured nesting depth.                      |
 | `FS_NON_EXHAUSTIVE_MATCH`        | `FUN_NON_EXHAUSTIVE_MATCH` | A pattern match does not handle every possible case.               |
 | `FS_POLICY`                      | `FUN_TYPE_ERROR`           | A construct is disallowed by project policy.                       |
 | `FS_PREMATURE_FINALIZER_CLOSE`   | `FUN_TYPE_ERROR`           | A resource with a finalizer may be closed before its use ends.     |
@@ -63,6 +63,7 @@ form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 | `FS_PROMISE_BIND`                | `FUN_TYPE_ERROR`           | A raw Promise is bound in an Effect block.                         |
 | `FS_REF_RACE`                    | `FUN_TYPE_ERROR`           | A Ref is read and then written as separate operations.             |
 | `FS_REDUNDANT_OPTION_WRAP`       | `FUN_TYPE_ERROR`           | An Option value is wrapped in another Option unnecessarily.        |
+| `FS_NON_TAIL_RECURSION`          | `FUN_PARSE_ERROR`          | Invalid tailrec declaration.                                       |
 | `FS_INVALID_REGEX`               | `FUN_PARSE_ERROR`          | Invalid regular expression literal.                                |
 | `FS_SYNTAX`                      | `FUN_PARSE_ERROR`          | The source could not be parsed.                                    |
 | `FS_THROW`                       | `FUN_BANNED_SYNTAX`        | A throwing operation is used.                                      |

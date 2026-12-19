@@ -21,7 +21,9 @@ export recover = (opt: Option<Effect<String, Missing>>) =>
     | None => Effect.succeed("none")
     | Some(value) => value |> catch
         | Missing => Effect.succeed("missing")`;
-    const checked = await typeCheck(nested, "catch-in-match.fun");
+    const checked = await typeCheck(nested, "catch-in-match.fun", {
+      maxMatchDepth: 1,
+    });
     expect(checked.success, checked.formattedOutput).toBe(true);
   });
   it("recovers a tag, preserves other failures, and composes with later stages", async () => {

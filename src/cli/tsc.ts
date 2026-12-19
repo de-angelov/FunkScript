@@ -5,6 +5,11 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { API } from "typescript71/sync";
+import { loadProjectConfig } from "../compiler/project-config.js";
+import {
+  fileCompileOptions,
+  projectCheckOptions,
+} from "../compiler/project-policy.js";
 import { compileString } from "../compiler.js";
 import { formatDiagnostics, typeCheckFiles } from "../compiler/check.js";
 import { mapGeneratedDiagnosticLocation } from "../compiler/diagnostics.js";
@@ -34,6 +39,7 @@ export async function runTsc(
     throw new Error(
       "funkscript tsc does not support watch mode; use tsc directly for watch mode",
     );
+  const policy = projectCheckOptions(loadProjectConfig(cwd));
   const tsc = resolveTypeScriptCompiler(cwd);
   const output = await new Promise<{
     stdout: string;
@@ -105,7 +111,10 @@ export async function runTsc(
             fs.readFile(generated, "utf8"),
           ]);
           const compiled = await Effect.runPromise(
-            compileString(source, original, { sourcemap: true }),
+            compileString(source, original, {
+              ...fileCompileOptions(policy, cwd, original),
+              sourcemap: true,
+            }),
           );
           if (!compiled.map) return undefined;
           const api = new API();
@@ -199,7 +208,7 @@ export async function runTsc(
   process.stderr.write(await remap(output.stderr));
   if (output.code === 0 && views.size > 0) {
     const checkResult = await Effect.runPromise(
-      typeCheckFiles(Array.from(new Set(views.values()))),
+      typeCheckFiles(Array.from(new Set(views.values())), { ...policy, cwd }),
     );
     if (!checkResult.success) {
       process.stderr.write(`${formatDiagnostics(checkResult.diagnostics)}\n`);

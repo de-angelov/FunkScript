@@ -411,6 +411,11 @@ export class MatchEmitter {
   }
 
   private emitEffectMatch(expr: MatchExpression): string {
+    if (expr.tailrecPosition === "recursive")
+      throw new FunkScriptError(
+        "Invalid tailrec declaration: An Effect match runs its callbacks after the function returns. Use synchronous matching for recursion.",
+        expr.span,
+      );
     const handlers = new Map<string, MatchArm>();
     for (const arm of expr.arms) {
       const pattern = arm.pattern;

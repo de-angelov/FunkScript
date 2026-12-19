@@ -136,6 +136,11 @@ describe("VS Code TextMate grammars", () => {
           "<-",
           "keyword.operator.arrow.left.funkscript",
         ],
+        [
+          "tailrec loop = (n) => loop(n)",
+          "tailrec",
+          "keyword.control.funkscript",
+        ],
         ["digits = /^a+$/gi", "/^a+$/gi", "string.regexp.funkscript"],
         ["left #= right", "#=", "keyword.operator.comparison.funkscript"],
       ]) {

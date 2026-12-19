@@ -295,6 +295,7 @@ export interface UnaryExpression extends NodeBase {
 
 export interface CallExpression extends NodeBase {
   kind: "CallExpression";
+  isTailCall?: boolean;
   callee: Expression;
   args: Expression[];
 }
@@ -354,6 +355,7 @@ export interface ArrayExpression extends NodeBase {
 
 export interface FunctionExpression extends NodeBase {
   kind: "FunctionExpression";
+  isTailrec?: boolean;
   typeParams?: TypeParameter[];
   params: Parameter[];
   returnType?: TypeNode;
@@ -416,6 +418,8 @@ export interface TypedHole extends NodeBase {
 
 export interface MatchExpression extends NodeBase {
   kind: "MatchExpression";
+  /** A returned match in a checked tailrec function, classified by its branches. */
+  tailrecPosition?: "base" | "recursive";
   scrutinee?: Expression;
   isPipeline?: boolean;
   isCatch?: boolean;

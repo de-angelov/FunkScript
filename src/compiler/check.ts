@@ -95,7 +95,10 @@ export interface CheckOptions {
   barePipelines?: boolean;
   noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
+  /** Maximum match depth within a function. Defaults to 2. Use 0 for unlimited depth. */
+  maxMatchDepth?: number;
   effectOnly?: string[];
+  modularEffectImports?: boolean;
   noTsPaths?: string[];
   noGlobalThisPaths?: string[];
   barePipelinesPaths?: string[];

@@ -427,11 +427,11 @@ export function complete(
     for (const doc of documents) {
       if (doc.uri === uri) {
         for (const found of priorSource.matchAll(
-          /^\s*(?!export\s)(?:mut\s+)?((?!\p{Lu})[\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|:)/gmu,
+          /^\s*(?!export\s)(?:(?:mut|tailrec)\s+)?((?!\p{Lu})[\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|:|<)/gmu,
         ))
           visible.add(found[1]);
         for (const found of doc.text.matchAll(
-          /^\s*export\s+(?:(?:schema|error|service)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|\(|:)/gmu,
+          /^\s*export\s+(?:(?:schema|error|service|tailrec)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|\(|:|<)/gmu,
         ))
           visible.add(found[1]);
         for (const found of doc.text.matchAll(
@@ -450,7 +450,7 @@ export function complete(
           ).test(source)
         ) {
           for (const found of doc.text.matchAll(
-            /^\s*export\s+(?:(?:schema|error|service)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
+            /^\s*export\s+(?:(?:schema|error|service|tailrec)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
           ))
             visible.add(found[1]);
         }

@@ -19,6 +19,15 @@ function hoverAt(source: string, word: string, occurrence = 0): string {
 }
 
 describe("hover consistency", () => {
+  it("retains tailrec in declaration and call signatures", () => {
+    const source = `export tailrec down = (n: Number): Number =>
+  match
+    | n <= 0 => 0
+    | _ => down(n - 1)`;
+    expect(hoverAt(source, "down")).toContain("export tailrec down");
+    expect(hoverAt(source, "down", 1)).toBe(hoverAt(source, "down"));
+  });
+
   it("uses one FunkScript signature for declarations and usages", () => {
     const source =
       "export add = (a: Number, b: Number): Number => a + b\nresult = add(1, 2)";

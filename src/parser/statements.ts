@@ -108,6 +108,7 @@ function parseBlock(
         }
 
         if (
+          ctx.check(TokenType.TAILREC) ||
           ctx.check(TokenType.MUT) ||
           (ctx.check(TokenType.IDENTIFIER) &&
             (ctx.peekAhead(1).type === TokenType.EQ ||
@@ -442,6 +443,7 @@ export function parseEffectBlock(
         ctx.skipNewlines();
         continue;
       } else if (
+        ctx.check(TokenType.TAILREC) ||
         ctx.check(TokenType.MUT) ||
         (ctx.check(TokenType.IDENTIFIER) &&
           (ctx.peekAhead(1).type === TokenType.EQ ||
@@ -677,6 +679,7 @@ export function isBraceBlock(ctx: StatementParserContext): boolean {
   if (firstTok.type === TokenType.RBRACE) return false;
   if (
     firstTok.type === TokenType.WHEN ||
+    firstTok.type === TokenType.TAILREC ||
     firstTok.type === TokenType.MUT ||
     firstTok.type === TokenType.ARROW
   )
@@ -691,7 +694,12 @@ export function isBraceBlock(ctx: StatementParserContext): boolean {
     const tok = ctx.tokens[ctx.current + i];
     if (tok.type === TokenType.RBRACE || tok.type === TokenType.DEDENT) break;
     if (tok.type === TokenType.ARROW) return true;
-    if (tok.type === TokenType.WHEN || tok.type === TokenType.MUT) return true;
+    if (
+      tok.type === TokenType.WHEN ||
+      tok.type === TokenType.TAILREC ||
+      tok.type === TokenType.MUT
+    )
+      return true;
     if (tok.type === TokenType.DOTDOTDOT) return false;
     if (tok.type === TokenType.COLON) {
       let j = i + 1;

@@ -143,14 +143,7 @@ export async function watchBuild(
       ) {
         if (signal.aborted) break;
         if (!session || nextPolicyKey !== policyKey) {
-          const checks = checkOptionsFromPolicy(policy, {
-            noTs: options.flags.noTs || policy.noTs === true,
-            noGlobalThis:
-              options.flags.noGlobalThis || policy.noGlobalThis === true,
-            barePipelines:
-              options.flags.barePipelines || policy.barePipelines === true,
-            noDeepDestructure: options.flags.noDeepDestructure,
-          });
+          const checks = checkOptionsFromPolicy(policy, options.flags);
           session = new IncrementalBuildSession(cwd, checks);
           policyKey = nextPolicyKey;
         }

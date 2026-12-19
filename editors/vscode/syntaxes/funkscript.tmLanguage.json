@@ -474,7 +474,7 @@
       "patterns": [
         {
           "name": "keyword.control.funkscript",
-          "match": "\\b(effect|match|catch|mut|schema|service|error|export|import|from|when|default)\\b"
+          "match": "\\b(effect|match|catch|mut|tailrec|schema|service|error|export|import|from|when|default)\\b"
         },
         {
           "name": "keyword.other.funkscript",

@@ -29,6 +29,7 @@ export interface EsbuildPluginOptions {
   barePipelines?: boolean;
   noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
+  maxMatchDepth?: number;
   allowEarlyReturns?: boolean;
   /** Working directory for resolving project configs and files. Defaults to process.cwd(). */
   cwd?: string;

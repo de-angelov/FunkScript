@@ -76,6 +76,10 @@ export const COMMAND_PARSE_OPTIONS = {
   doctor: {
     json: { type: "boolean" },
   },
+  config: {
+    file: { type: "string" },
+    json: { type: "boolean" },
+  },
   explain: {
     list: { type: "boolean" },
     json: { type: "boolean" },

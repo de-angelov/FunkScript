@@ -247,10 +247,11 @@ export const DIAGNOSTIC_CATALOG = [
   {
     code: "FS_NESTED_MATCH",
     funCode: "FUN_TYPE_ERROR",
-    summary: "A nested match expression is used.",
+    summary: "A match exceeds the configured nesting depth.",
     explanation:
-      "Deeply nested matching obscures the branch structure and is restricted by this rule.",
-    suggestedAction: "Flatten the branches or extract a named helper.",
+      "Match depth increases inside match arm bodies and resets at function boundaries. The default maximum is 2. Set `maxMatchDepth` to 0 to allow unlimited depth.",
+    suggestedAction:
+      "Flatten the branches, extract a named helper, or raise `maxMatchDepth` in `funkscript.config.fun`.",
   },
   {
     code: "FS_NON_EXHAUSTIVE_MATCH",
@@ -322,6 +323,15 @@ export const DIAGNOSTIC_CATALOG = [
       "The operation produces a nested Option where an existing Option is already present.",
     suggestedAction:
       "Use the existing Option directly or flatten the nested Option intentionally.",
+  },
+  {
+    code: "FS_NON_TAIL_RECURSION",
+    funCode: "FUN_PARSE_ERROR",
+    summary: "Invalid tailrec declaration.",
+    explanation:
+      "Every self-reference in a tailrec function must be a direct call in a return position.",
+    suggestedAction:
+      "Move pending work into an accumulator argument, or remove tailrec to use ordinary recursion.",
   },
   {
     code: "FS_INVALID_REGEX",
@@ -449,6 +459,7 @@ export const INTERMEDIATE_DIAGNOSTIC_CODES = {
   IMPORTED_SCHEMA: "FS_IMPORTED_SCHEMA",
   TYPED_HOLE: "FS_TYPED_HOLE",
   THROW: "FS_THROW",
+  NON_TAIL_RECURSION: "FS_NON_TAIL_RECURSION",
   INVALID_REGEX: "FS_INVALID_REGEX",
   INPLACE_MUTATION: "FS_INPLACE_MUTATION",
   POLICY: "FS_POLICY",

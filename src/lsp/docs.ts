@@ -162,6 +162,14 @@ export const DOC_MAP: Record<string, DocDef> = {
       },
     ],
   ],
+  tailrec: [
+    "keyword",
+    "tailrec name = (arguments) => body",
+    "Check direct tail recursion and compile it to a loop.",
+    "Return each self-call directly. Move pending work into accumulator arguments. Each iteration gets fresh bindings and uses constant call-stack space.",
+    "tailrec count = (n: Number, total: Number): Number =>\n  match\n    | n <= 0 => total\n    | _ => count(n - 1, total + 1)",
+    ["match", "when"],
+  ],
   mut: [
     "keyword",
     "mut draft = initialValue\n# or in pipeline:\nvalue |> mut (draft) => draft.field = newValue",

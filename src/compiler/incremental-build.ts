@@ -7,7 +7,7 @@ import {
   type CheckOptions,
   type TypeCheckResult,
 } from "./check.js";
-import { isEffectOnlyFile, isPathPolicyEnabled } from "./project-config.js";
+import { fileCompileOptions } from "./project-policy.js";
 
 export interface IncrementalBuildResult {
   check: TypeCheckResult;
@@ -81,38 +81,7 @@ export class IncrementalBuildSession {
                   sourcePath: absolute,
                   virtualSources,
                   sourcemap: false,
-                  noTs:
-                    !!this.options.noTs ||
-                    isPathPolicyEnabled(this.options.noTsPaths, cwd, absolute),
-                  noGlobalThis:
-                    !!this.options.noGlobalThis ||
-                    isPathPolicyEnabled(
-                      this.options.noGlobalThisPaths,
-                      cwd,
-                      absolute,
-                    ),
-                  barePipelines:
-                    !!this.options.barePipelines ||
-                    isPathPolicyEnabled(
-                      this.options.barePipelinesPaths,
-                      cwd,
-                      absolute,
-                    ),
-                  noDeepDestructure:
-                    !!this.options.noDeepDestructure ||
-                    isPathPolicyEnabled(
-                      this.options.noDeepDestructurePaths,
-                      cwd,
-                      absolute,
-                    ),
-                  maxDestructureDepth: this.options.maxDestructureDepth,
-                  effectOnly: isEffectOnlyFile(
-                    { effectOnly: this.options.effectOnly },
-                    cwd,
-                    absolute,
-                  ),
-                  effectOnlyDirectories: this.options.effectOnly,
-                  policyRoot: cwd,
+                  ...fileCompileOptions(this.options, cwd, absolute),
                 }),
               );
               outputs[filename] = result.typescript;

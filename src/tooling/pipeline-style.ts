@@ -121,6 +121,7 @@ export function convertPipelineStyle(
     compilationContext ?? new TypeScriptCompilationContext(filename);
   const compiled = Effect.runSync(
     compileString(source, filename, {
+      maxMatchDepth: 0,
       context,
       sourcePath: filename,
       sourcemap: false,
@@ -244,6 +245,7 @@ export function convertPipelineStyle(
     emitContext.setAuxiliarySources(context.getAuxiliarySources());
     return Effect.runSync(
       compileString(text, filename, {
+        maxMatchDepth: 0,
         context: emitContext,
         sourcePath: filename,
         sourcemap: false,

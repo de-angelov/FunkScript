@@ -568,7 +568,7 @@ export function formatTopLevelDeclarationHover(
         );
       }
       if (decl.init.kind === "FunctionExpression") {
-        const sig = `${prefix}${formatFunctionSignature(bindingName, decl.init, decl.typeAnnotation)}`;
+        const sig = `${prefix}${decl.init.isTailrec ? "tailrec " : ""}${formatFunctionSignature(bindingName, decl.init, decl.typeAnnotation)}`;
         return formatMarkdownHover(
           sig,
           "function",

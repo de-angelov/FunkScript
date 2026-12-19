@@ -4,6 +4,11 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
+import { loadProjectConfig } from "../compiler/project-config.js";
+import {
+  fileCompileOptions,
+  projectCheckOptions,
+} from "../compiler/project-policy.js";
 import { compileString } from "../compiler.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import {
@@ -186,7 +191,15 @@ export class TypeView {
     }
     const source = await fs.readFile(file, "utf8");
     const { compiled, shim } = this.paths(file);
-    const hash = createHash("sha256").update(source).digest("hex");
+    const policy = fileCompileOptions(
+      projectCheckOptions(loadProjectConfig(this.root)),
+      this.root,
+      file,
+    );
+    const hash = createHash("sha256")
+      .update(JSON.stringify(policy))
+      .update(source)
+      .digest("hex");
     if (
       this.hashes.get(relative) === hash &&
       (await Promise.all(
@@ -203,7 +216,11 @@ export class TypeView {
       return;
     }
     const output = await Effect.runPromise(
-      compileString(source, file, { sourcemap: true, context: this.context }),
+      compileString(source, file, {
+        ...policy,
+        sourcemap: true,
+        context: this.context,
+      }),
     );
     const basename = path.basename(file).replace(/\.funx?$/, "");
     const api = new API();

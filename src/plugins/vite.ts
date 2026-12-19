@@ -24,6 +24,7 @@ export interface FunkScriptPluginOptions {
   barePipelines?: boolean;
   noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
+  maxMatchDepth?: number;
   allowEarlyReturns?: boolean;
   /**
    * Filter pattern(s) for files to include. Defaults to [/\.fun$/, /\.funx$/].

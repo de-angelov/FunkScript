@@ -16,6 +16,7 @@ export interface BunExecutableOptions {
   barePipelines?: boolean;
   noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
+  maxMatchDepth?: number;
   allowEarlyReturns?: boolean;
   /**
    * Bundler engine to use:
@@ -69,6 +70,7 @@ async function buildWithNativeBun(
           barePipelines: options.barePipelines,
           noDeepDestructure: options.noDeepDestructure,
           maxDestructureDepth: options.maxDestructureDepth,
+          maxMatchDepth: options.maxMatchDepth,
           allowEarlyReturns: options.allowEarlyReturns,
           runMain: options.runMain,
           executable: options.executable,
@@ -112,6 +114,7 @@ const result = await Bun.build({
       noGlobalThis: ${Boolean(options.noGlobalThis)},
       barePipelines: ${Boolean(options.barePipelines)},
       noDeepDestructure: ${Boolean(options.noDeepDestructure)},
+      maxMatchDepth: ${JSON.stringify(options.maxMatchDepth)},
       maxDestructureDepth: ${typeof options.maxDestructureDepth === "number" ? options.maxDestructureDepth : "undefined"},
       allowEarlyReturns: ${Boolean(options.allowEarlyReturns)},
       runMain: ${Boolean(options.runMain)},
@@ -185,6 +188,7 @@ async function buildWithEsbuild(
         barePipelines: options.barePipelines,
         noDeepDestructure: options.noDeepDestructure,
         maxDestructureDepth: options.maxDestructureDepth,
+        maxMatchDepth: options.maxMatchDepth,
         allowEarlyReturns: options.allowEarlyReturns,
         runMain: options.runMain,
         executable: options.executable,

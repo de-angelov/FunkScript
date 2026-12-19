@@ -174,6 +174,50 @@ Bun and esbuild projects use `funkscript/bun` (or `funkscript/bun/preload`) and 
 All three plugins accept the same project policy options, and `serverBoundary` keeps `*.server`
 modules out of client bundles.
 
+## Project configuration
+
+```funkscript
+export config = {
+  format: { pipelineStyle: "bare", lineWidth: 100 }
+  rules: {
+    maxMatchDepth: 2
+    barePipelines: ["app/domain"]
+    noDeepDestructure: ["app/domain"]
+    allowEarlyReturns: false
+    allowHoles: ["drafts"]
+  }
+  boundaries: {
+    noTs: ["app/domain", "app/services"]
+    noGlobalThis: true
+    effectOnly: ["app/domain"]
+  }
+  compiler: { modularEffectImports: false }
+}
+```
+
+Run these commands from the project root. `show` includes defaults and
+directory lists. Add `--file` to resolve those lists for a specific file,
+even before creating it. `rules` gives an agent the active restrictions,
+diagnostic codes, fixes and a verification command. The separate `suggestions`
+list contains optional review steps.
+
+```sh
+funkscript config show
+funkscript config show --file app/domain/model.fun --json
+funkscript config rules --file app/domain/model.fun --json
+```
+
+The default `rules.maxMatchDepth` is `2`. An outer match counts as one.
+Entering an arm body adds one level, and each function starts over.
+Set `1` for the previous strict limit or `0` for unlimited depth.
+A `catch` arm adds a level, but the `catch` itself is exempt.
+The same limits apply to `tailrec` functions.
+
+Older flat keys remain valid. Declare each setting once. For example, using
+both `maxMatchDepth` and `rules.maxMatchDepth` is an error. Keep `entry` at
+the top level. In the report, `entry: null` indicates automatic entry detection
+and `maxDestructureDepth: null` indicates no configured depth limit.
+
 Use `funkscript check app/ --no-ts` in CI to reject TypeScript and AssemblyScript escapes
 inside audited directories. Project-wide rules such as `noTs`, `noGlobalThis`,
 `barePipelines`, `noDeepDestructure`, and `effectOnly` are configured in

@@ -21,7 +21,11 @@ import { validateNumericComparisons } from "./compiler/numeric-comparisons.js";
 import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
 import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
 import { collectProbeImportSources } from "./compiler/modules/probe-sources.js";
-import { isPathPolicyEnabled } from "./compiler/project-config.js";
+import {
+  DEFAULT_MAX_MATCH_DEPTH,
+  isPathPolicyEnabled,
+} from "./compiler/project-config.js";
+import { checkMatchDepth } from "./compiler/rules/control-flow.js";
 import { generateSourceMap } from "./compiler/source-map.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
@@ -55,6 +59,8 @@ export interface CompileOptions {
   noDeepDestructurePaths?: string[];
   /** Maximum destructuring depth allowed (defaults to 2 when noDeepDestructure is active). */
   maxDestructureDepth?: number;
+  /** Maximum match nesting in arm bodies. Zero disables the depth limit. */
+  maxMatchDepth?: number;
   /** Restrict authored source to Effect ecosystem imports and explicit Effect APIs. */
   effectOnly?: boolean;
   /** Directories governed by the Effect-only policy, relative to policyRoot. */
@@ -191,6 +197,51 @@ function validateNoHoles(ast: Program): void {
       );
     }
   });
+}
+
+function validateSourcePolicies(
+  ast: Program,
+  filename: string,
+  options?: CompileOptions,
+) {
+  validateNoBannedTypes(ast);
+  validateMatchDepth(ast, options?.maxMatchDepth);
+  if (!options?.allowHoles) validateNoHoles(ast);
+  const allowEarlyReturns =
+    options?.allowEarlyReturns ||
+    isPathPolicyEnabled(
+      options?.allowEarlyReturnsPaths,
+      options?.policyRoot ?? process.cwd(),
+      filename,
+    );
+  if (!allowEarlyReturns) validateNoEarlyReturns(ast);
+  if (options?.effectOnly) validateEffectOnly(ast, options, filename);
+  else if (options?.noTs) validateNoTs(ast);
+  if (options?.noGlobalThis) validateNoGlobalThis(ast);
+  if (options?.barePipelines) validateBarePipelines(ast);
+  const isDeepDestructureRestricted =
+    options?.noDeepDestructure ||
+    isPathPolicyEnabled(
+      options?.noDeepDestructurePaths,
+      options?.policyRoot ?? process.cwd(),
+      filename,
+    );
+  const effectiveMaxDepth =
+    options?.maxDestructureDepth ??
+    (isDeepDestructureRestricted ? 2 : undefined);
+  if (effectiveMaxDepth !== undefined) {
+    validateMaxDestructureDepth(ast, effectiveMaxDepth);
+  }
+}
+
+function validateMatchDepth(ast: Program, max = DEFAULT_MAX_MATCH_DEPTH) {
+  checkMatchDepth(
+    ast,
+    max,
+    (span, _code, message, _category, _explanation, action) => {
+      throw new FunkScriptError([message, action].join(" "), span ?? ast.span);
+    },
+  );
 }
 
 /** Reject early returns ('when (...) =>') unless allowEarlyReturns is explicitly enabled. */
@@ -609,33 +660,7 @@ export const compileString = (
               source,
             ).parse();
 
-          validateNoBannedTypes(ast);
-          if (!options?.allowHoles) validateNoHoles(ast);
-          const allowEarlyReturns =
-            options?.allowEarlyReturns ||
-            isPathPolicyEnabled(
-              options?.allowEarlyReturnsPaths,
-              options?.policyRoot ?? process.cwd(),
-              filename,
-            );
-          if (!allowEarlyReturns) validateNoEarlyReturns(ast);
-          if (options?.effectOnly) validateEffectOnly(ast, options, filename);
-          else if (options?.noTs) validateNoTs(ast);
-          if (options?.noGlobalThis) validateNoGlobalThis(ast);
-          if (options?.barePipelines) validateBarePipelines(ast);
-          const isDeepDestructureRestricted =
-            options?.noDeepDestructure ||
-            isPathPolicyEnabled(
-              options?.noDeepDestructurePaths,
-              options?.policyRoot ?? process.cwd(),
-              filename,
-            );
-          const effectiveMaxDepth =
-            options?.maxDestructureDepth ??
-            (isDeepDestructureRestricted ? 2 : undefined);
-          if (effectiveMaxDepth !== undefined) {
-            validateMaxDestructureDepth(ast, effectiveMaxDepth);
-          }
+          validateSourcePolicies(ast, filename, options);
 
           // 3. Emit TypeScript
           const context =
@@ -841,6 +866,7 @@ export const checkString = (
     | "noDeepDestructure"
     | "noDeepDestructurePaths"
     | "maxDestructureDepth"
+    | "maxMatchDepth"
     | "policyRoot"
     | "effectOnly"
     | "allowHoles"
@@ -854,33 +880,7 @@ export const checkString = (
       const tokens = lexer.tokenize();
       const parser = new Parser(tokens, filename, source);
       const ast = parser.parse();
-      validateNoBannedTypes(ast);
-      if (!options?.allowHoles) validateNoHoles(ast);
-      const allowEarlyReturns =
-        options?.allowEarlyReturns ||
-        isPathPolicyEnabled(
-          options?.allowEarlyReturnsPaths,
-          options?.policyRoot ?? process.cwd(),
-          filename,
-        );
-      if (!allowEarlyReturns) validateNoEarlyReturns(ast);
-      if (options?.effectOnly) validateEffectOnly(ast, options, filename);
-      else if (options?.noTs) validateNoTs(ast);
-      if (options?.noGlobalThis) validateNoGlobalThis(ast);
-      if (options?.barePipelines) validateBarePipelines(ast);
-      const isDeepDestructureRestricted =
-        options?.noDeepDestructure ||
-        isPathPolicyEnabled(
-          options?.noDeepDestructurePaths,
-          options?.policyRoot ?? process.cwd(),
-          filename,
-        );
-      const effectiveMaxDepth =
-        options?.maxDestructureDepth ??
-        (isDeepDestructureRestricted ? 2 : undefined);
-      if (effectiveMaxDepth !== undefined) {
-        validateMaxDestructureDepth(ast, effectiveMaxDepth);
-      }
+      validateSourcePolicies(ast, filename, options);
       return ast;
     },
     catch: (error: unknown) =>

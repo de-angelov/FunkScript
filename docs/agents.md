@@ -17,6 +17,27 @@ Use the installed compiler. In an npm app, replace `funkscript` below with
 `node dist/cli/index.js`. For chat without tools, paste the relevant source,
 the compiler version and the first diagnostic. Omit credentials and private data.
 
+## Resolve rules before generating code
+
+```sh
+funkscript config show
+funkscript config show --file app/domain/model.fun --json
+funkscript config rules --file app/domain/model.fun --json
+```
+
+Use the actual target path. A domain module and a test can have different
+restrictions in the same project. Check `schemaVersion` (currently `1`).
+Read `active[]` for each rule's `id`,
+`reason`, `action` and `diagnosticCode`. Use `config` for formatting and
+limits. For example, with `rules.maxMatchDepth` set to `1`, use a guard
+or a helper instead of nesting a second match.
+
+Keep `suggestions[]` separate from compiler errors. Compare exported contracts
+and Effect channels, review new escape hatches, and test a failure or boundary
+case. Run `verify` as an argument array from the project root after writing
+the file. The report describes project settings, so still run the checker
+for language errors. Preserve the project's policies when repairing code.
+
 ## Try this prompt in the default CLI starter
 
 > Read .agents/skills/funkscript/SKILL.md and the existing greeting test.
@@ -38,6 +59,7 @@ test paths in other templates.
 
 ```sh
 funkscript version
+funkscript config rules --file src/main.fun --json
 funkscript explain match --json
 funkscript query src/main.fun --symbol greet --json
 funkscript check src/main.fun --json

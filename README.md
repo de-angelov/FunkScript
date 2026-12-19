@@ -28,7 +28,7 @@ remaining work, and release gates.
 - Package: `funkscript` `0.2.29`
 - Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
-- Runnable checked examples: 29
+- Runnable checked examples: 30
 
 The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The language catalogue used by editor hover help is generated in the [language reference](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
@@ -198,6 +198,7 @@ For the current, verified contract and runnable source examples, read the
 | [`examples/solid-demo/app.funx`](examples/solid-demo/app.funx) | `FunkScript JSX` |
 | [`examples/sql-tagged-templates.fun`](examples/sql-tagged-templates.fun) | `FunkScript` |
 | [`examples/sqlite-repository.fun`](examples/sqlite-repository.fun) | `FunkScript` |
+| [`examples/tailrec.fun`](examples/tailrec.fun) | `FunkScript` |
 | [`examples/todo-dashboard.funx`](examples/todo-dashboard.funx) | `FunkScript JSX` |
 | [`examples/todo-http.fun`](examples/todo-http.fun) | `FunkScript` |
 | [`examples/todo-service.fun`](examples/todo-service.fun) | `FunkScript` |

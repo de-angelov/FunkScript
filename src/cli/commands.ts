@@ -23,7 +23,18 @@ export function validateCliArgs(
     targetArgs,
     resolveCommandParseOptions(command),
   );
-  return parsed.ok ? undefined : parsed.error;
+  if (!parsed.ok) return parsed.error;
+  if (command === "config") {
+    const [action] = parsed.positionals;
+    if (
+      parsed.positionals.length !== 1 ||
+      (action !== "show" && action !== "rules") ||
+      (action === "rules" && !parsed.values.file)
+    ) {
+      return "Usage: funkscript config show [--file <path>] [--json] or funkscript config rules --file <path> [--json]";
+    }
+  }
+  return undefined;
 }
 
 /** Canonical public CLI contract: both help output and reference docs use this data. */
@@ -136,6 +147,18 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     examples: [
       "funkscript fmt 'src/**/*.fun' --diff",
       "funkscript fmt --stdin --stdin-filepath src/main.fun",
+    ],
+  },
+  {
+    name: "config",
+    usage:
+      "config show [--file <path>] [--json] | config rules --file <path> [--json]",
+    description:
+      "Show effective configuration or file-specific authoring rules and fixes.",
+    examples: [
+      "funkscript config show",
+      "funkscript config show --json",
+      "funkscript config rules --file src/main.fun --json",
     ],
   },
   {

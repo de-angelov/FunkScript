@@ -2157,6 +2157,29 @@ greeting: String = "Hello, FunkScript!"
 
 See also: `NonEmptyString`, `Number`, `Boolean`.
 
+## `tailrec`
+
+Check direct tail recursion and compile it to a loop.
+
+```funkscript
+tailrec name = (arguments) => body
+```
+
+Return each self-call directly. Move pending work into accumulator arguments. Each iteration gets fresh bindings and uses constant call-stack space.
+
+### Syntax-checked example
+
+```funkscript
+tailrec count = (n: Number, total: Number): Number =>
+  match
+    | n <= 0 => total
+    | _ => count(n - 1, total + 1)
+```
+
+
+
+See also: `match`, `when`.
+
 ## `test`
 
 Check a string against a regular expression.

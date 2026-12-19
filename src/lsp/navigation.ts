@@ -397,7 +397,7 @@ export function references(
 }
 
 const reserved = new Set(
-  "as async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new return switch this throw try typeof var void while with yield schema service error match when effect mut fn type number string boolean null undefined".split(
+  "as async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new return switch this throw try typeof var void while with yield schema service error match when effect mut tailrec fn type number string boolean null undefined".split(
     " ",
   ),
 );

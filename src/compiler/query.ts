@@ -161,6 +161,7 @@ export const queryVirtualFiles = (
           try {
             compiled = await Effect.runPromise(
               compileString(source, filePath, {
+                maxMatchDepth: 0,
                 sourcemap: false,
                 allowHoles: true,
                 preserveFunImports: true,

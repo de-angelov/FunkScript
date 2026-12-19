@@ -11,27 +11,18 @@ import repl, { Recoverable, type REPLServer } from "node:repl";
 import vm from "node:vm";
 import { compileString, type CompileResult } from "../compiler.js";
 import { typeCheckSource } from "../compiler/check.js";
+import { loadProjectConfig } from "../compiler/project-config.js";
 import {
-  isEffectOnlyFile,
-  isPathPolicyEnabled,
-  loadProjectConfig,
-} from "../compiler/project-config.js";
+  fileCompileOptions,
+  projectCheckOptions,
+} from "../compiler/project-policy.js";
 import { FUNKSCRIPT_VERSION } from "../version.js";
 import { FunkScriptError, isFileNotFoundError } from "../errors.js";
 
 interface ReplRuntimeConfig {
   projectRoot: string;
   replFile: string;
-  policyOptions: {
-    noTs: boolean;
-    noGlobalThis: boolean;
-    barePipelines: boolean;
-    noDeepDestructure: boolean;
-    maxDestructureDepth: number | undefined;
-    effectOnly: boolean;
-    effectOnlyDirectories: string[] | undefined;
-    policyRoot: string;
-  };
+  policyOptions: ReturnType<typeof fileCompileOptions>;
 }
 
 let cachedReplConfig: ReplRuntimeConfig | undefined;
@@ -43,28 +34,11 @@ function loadReplRuntimeConfig(cwd = process.cwd()): ReplRuntimeConfig {
   return {
     projectRoot,
     replFile,
-    policyOptions: {
-      noTs: isPathPolicyEnabled(projectConfig.noTs, projectRoot, replFile),
-      noGlobalThis: isPathPolicyEnabled(
-        projectConfig.noGlobalThis,
-        projectRoot,
-        replFile,
-      ),
-      barePipelines: isPathPolicyEnabled(
-        projectConfig.barePipelines,
-        projectRoot,
-        replFile,
-      ),
-      noDeepDestructure: isPathPolicyEnabled(
-        projectConfig.noDeepDestructure,
-        projectRoot,
-        replFile,
-      ),
-      maxDestructureDepth: projectConfig.maxDestructureDepth,
-      effectOnly: isEffectOnlyFile(projectConfig, projectRoot, replFile),
-      effectOnlyDirectories: projectConfig.effectOnly,
-      policyRoot: projectRoot,
-    },
+    policyOptions: fileCompileOptions(
+      projectCheckOptions(projectConfig),
+      projectRoot,
+      replFile,
+    ),
   };
 }
 
@@ -270,6 +244,9 @@ export async function compileReplCode(
         barePipelines: policyOptions.barePipelines,
         noDeepDestructure: policyOptions.noDeepDestructure,
         maxDestructureDepth: policyOptions.maxDestructureDepth,
+        maxMatchDepth: policyOptions.maxMatchDepth,
+        allowHoles: policyOptions.allowHoles,
+        allowEarlyReturns: policyOptions.allowEarlyReturns,
         cwd: projectRoot,
       },
     ),

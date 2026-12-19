@@ -10,7 +10,7 @@ import type {
 } from "./check.js";
 import { compileFailureDiagnostic } from "./compile-diagnostic.js";
 import { incrementalDependencyKeys } from "./incremental-dependencies.js";
-import { isEffectOnlyFile, isPathPolicyEnabled } from "./project-config.js";
+import { fileCompileOptions } from "./project-policy.js";
 
 interface CheckSource {
   funPath: string;
@@ -53,33 +53,7 @@ export async function prepareCheckSources(
   const diagnostics: TypeCheckDiagnostic[] = [];
   const plans = Object.entries(inputs).map(([file, source]) => {
     const sourcePath = path.resolve(cwd, file);
-    const policy = {
-      noTs:
-        !!options?.noTs ||
-        isPathPolicyEnabled(options?.noTsPaths, cwd, sourcePath),
-      noGlobalThis:
-        !!options?.noGlobalThis ||
-        isPathPolicyEnabled(options?.noGlobalThisPaths, cwd, sourcePath),
-      barePipelines:
-        !!options?.barePipelines ||
-        isPathPolicyEnabled(options?.barePipelinesPaths, cwd, sourcePath),
-      noDeepDestructure:
-        !!options?.noDeepDestructure ||
-        isPathPolicyEnabled(options?.noDeepDestructurePaths, cwd, sourcePath),
-      maxDestructureDepth: options?.maxDestructureDepth,
-      allowHoles:
-        !!options?.allowHoles ||
-        isPathPolicyEnabled(options?.allowHolesPaths, cwd, sourcePath),
-      allowEarlyReturns:
-        !!options?.allowEarlyReturns ||
-        isPathPolicyEnabled(options?.allowEarlyReturnsPaths, cwd, sourcePath),
-      effectOnly: isEffectOnlyFile(
-        { effectOnly: options?.effectOnly },
-        cwd,
-        sourcePath,
-      ),
-      effectOnlyDirectories: options?.effectOnly,
-    };
+    const policy = fileCompileOptions(options ?? {}, cwd, sourcePath);
     const graphKey = dependencies?.get(sourcePath);
     const dependencyKey =
       graphKey && JSON.stringify([graphKey, policy, options?.compilerOptions]);
@@ -125,7 +99,8 @@ export async function prepareCheckSources(
               preserveFunImports: true,
               sourcePath,
               virtualSources,
-              policyRoot: cwd,
+              // The checker reports all depth violations with source spans after lowering.
+              maxMatchDepth: 0,
               passTiming: timing,
               optionalArgumentContext,
             }),

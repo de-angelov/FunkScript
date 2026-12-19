@@ -18,7 +18,7 @@ Read the project scripts, config and nearby tests. Use the installed CLI
 and symbol names below. See the [agent guide](https://denisangelov.xyz/FunkScript/guides/agents/)
 for a worked example.
 
-1. Establish a baseline with `funkscript check --json`. Use `funkscript explain --list --json` and `funkscript explain match --json` to confirm syntax.
+1. Run `funkscript config rules --file src/main.fun --json` for each target path. Read `config` and `active` before writing code. Treat `suggestions` as review prompts. Use `verify` after editing and preserve existing project policies. Establish a baseline with `funkscript check --json`. Use `funkscript explain --list --json` and `funkscript explain match --json` to confirm syntax.
 2. Inspect the contract with `funkscript query src/main.fun --symbol greet --json`. For effects, compare `files[].symbols[].effect` success, error and requirements before and after the edit.
 3. Edit the original `.fun` or `.funx` source and add a focused test. Format only changed files with `funkscript fmt src/main.fun`.
 4. Run `funkscript check --json --idiomatic`. Capture stdout on nonzero exit. Read `diagnostics[]` including `code`, `funCode`, file, location and message. Inspect `repairHints[].edits` when present. Check each replacement against current source and intent, then recheck. For example, `_ <- Console.log(message)` runs the effect while discarding its value. Complete any generated `???` arms.
@@ -78,6 +78,10 @@ export greet = (input: String) =>
 | Booleans       | `and`, `or`, `not`                                 | Never use `&&`, `\|\|`, `!`                                         |
 | Typed hole     | `???` or `??? "todo"`                              | Query expected type via `funkscript query --json`                   |
 | JSX (`.funx`)  | `<Card title={t} {...rest}>{body}</Card>`          | Fragments `<>...</>`                                                |
+
+### Checked tail recursion
+
+For a synchronous recursive algorithm with many steps, use `tailrec loop = (n: Number, acc: Number): Number => ...`. Return every self-call directly from a `match` arm or block. For `FS_NON_TAIL_RECURSION`, move pending work into the accumulator. See `examples/tailrec.fun`. Use Effect iteration for effects.
 
 ### Regular expressions
 

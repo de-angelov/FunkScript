@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { FieldEntry, RecordExpression } from "../ast/types.js";
 import { toErrorMessage } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
@@ -16,31 +17,70 @@ export interface FunkScriptProjectConfig {
   barePipelines?: boolean | string[];
   noDeepDestructure?: boolean | string[];
   maxDestructureDepth?: number;
+  maxMatchDepth?: number;
   effectOnly?: string[];
   modularEffectImports?: boolean;
   allowHoles?: boolean | string[];
   allowEarlyReturns?: boolean | string[];
 }
 
+const CONFIG_GROUPS = {
+  rules: [
+    "maxMatchDepth",
+    "maxDestructureDepth",
+    "noDeepDestructure",
+    "allowEarlyReturns",
+    "allowHoles",
+    "barePipelines",
+  ],
+  boundaries: ["noTs", "noGlobalThis", "effectOnly"],
+  compiler: ["modularEffectImports"],
+} as const satisfies Record<string, readonly (keyof FunkScriptProjectConfig)[]>;
 const CONFIG_FIELDS = [
   "entry",
-  "noTs",
-  "noGlobalThis",
-  "barePipelines",
-  "effectOnly",
   "format",
-  "modularEffectImports",
-  "noDeepDestructure",
-  "maxDestructureDepth",
-  "allowHoles",
-  "allowEarlyReturns",
+  ...Object.keys(CONFIG_GROUPS),
+  ...Object.values(CONFIG_GROUPS).flat(),
 ];
+export const DEFAULT_MAX_MATCH_DEPTH = 2;
 const MIN_DESTRUCTURE_DEPTH = 1;
 const MAX_DESTRUCTURE_DEPTH = 10;
 const FORMAT_BOUNDS = {
   indentSize: { min: 1, max: 8 },
   lineWidth: { min: 40, max: 240 },
 } as const;
+
+function* configFields(record: RecordExpression): Iterable<FieldEntry> {
+  const seen = new Set<string>();
+  const addField = (name: string) => {
+    if (seen.has(name)) throw new Error(`duplicate config field '${name}'`);
+    seen.add(name);
+  };
+  for (const entry of record.entries) {
+    if (entry.kind !== "FieldEntry" || !CONFIG_FIELDS.includes(entry.key.name))
+      throw new Error(
+        `config accepts only ${CONFIG_FIELDS.map((field) => `'${field}'`).join(", ")}`,
+      );
+    const name = entry.key.name;
+    addField(name);
+    if (!Object.hasOwn(CONFIG_GROUPS, name)) {
+      yield entry;
+      continue;
+    }
+    if (entry.value.kind !== "RecordExpression")
+      throw new Error(`${name} must be a literal record`);
+    const allowed: readonly string[] =
+      CONFIG_GROUPS[name as keyof typeof CONFIG_GROUPS];
+    for (const field of entry.value.entries) {
+      if (field.kind !== "FieldEntry" || !allowed.includes(field.key.name))
+        throw new Error(
+          `${name} accepts only ${allowed.map((key) => `'${key}'`).join(", ")}`,
+        );
+      addField(field.key.name);
+      yield field;
+    }
+  }
+}
 
 /** Read a literal FunkScript record without compiling or executing project code. */
 export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
@@ -70,22 +110,18 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
       throw new Error("expected 'export config = { ... }'");
     }
     const config: FunkScriptProjectConfig = {};
-    const seen = new Set<string>();
-    for (const entry of binding.init.entries) {
-      if (
-        entry.kind !== "FieldEntry" ||
-        !CONFIG_FIELDS.includes(entry.key.name)
-      ) {
-        throw new Error(
-          `config accepts only ${CONFIG_FIELDS.slice(0, -1)
-            .map((field) => `'${field}'`)
-            .join(", ")}, and '${CONFIG_FIELDS.at(-1)}'`,
-        );
-      }
+    for (const entry of configFields(binding.init)) {
       const name = entry.key.name;
-      if (seen.has(name)) throw new Error(`duplicate config field '${name}'`);
-      seen.add(name);
-      if (name === "maxDestructureDepth") {
+      if (name === "maxMatchDepth") {
+        if (
+          entry.value.kind !== "NumberLiteral" ||
+          !Number.isInteger(entry.value.value) ||
+          entry.value.value < 0
+        ) {
+          throw new Error("maxMatchDepth must be a non-negative integer");
+        }
+        config.maxMatchDepth = entry.value.value;
+      } else if (name === "maxDestructureDepth") {
         if (
           entry.value.kind !== "NumberLiteral" ||
           !Number.isInteger(entry.value.value) ||
@@ -208,6 +244,37 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
       `${file}: invalid FunkScript config: ${toErrorMessage(error)}`,
     );
   }
+}
+
+/** Represent the effective settings in the grouped project config layout. */
+export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
+  const noDeepDestructure = config.noDeepDestructure ?? false;
+  const restrictsDestructuring =
+    noDeepDestructure === true ||
+    (Array.isArray(noDeepDestructure) && noDeepDestructure.length > 0);
+  return {
+    entry: config.entry ?? null,
+    rules: {
+      maxMatchDepth: config.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,
+      maxDestructureDepth:
+        config.maxDestructureDepth ?? (restrictsDestructuring ? 2 : null),
+      noDeepDestructure,
+      allowEarlyReturns: config.allowEarlyReturns ?? false,
+      allowHoles: config.allowHoles ?? false,
+      barePipelines: config.barePipelines ?? false,
+    },
+    boundaries: {
+      noTs: config.noTs ?? false,
+      noGlobalThis: config.noGlobalThis ?? false,
+      effectOnly: config.effectOnly ?? [],
+    },
+    compiler: { modularEffectImports: config.modularEffectImports ?? false },
+    format: {
+      indentSize: config.format?.indentSize ?? 2,
+      lineWidth: config.format?.lineWidth ?? 100,
+      pipelineStyle: config.format?.pipelineStyle ?? "bare",
+    },
+  };
 }
 
 /** Find and load the nearest project policy for a source file. */

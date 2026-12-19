@@ -22,7 +22,7 @@ upper_identifier     = uppercase_letter, { lowercase_letter | uppercase_letter |
 
 keyword              = "and" | "catch" | "default" | "effect" | "error" | "export"
                      | "false" | "from" | "import" | "js" | "match" | "mut" | "not"
-                     | "or" | "par" | "schema" | "service" | "true" | "ts" | "when" ;
+                     | "or" | "par" | "schema" | "service" | "tailrec" | "true" | "ts" | "when" ;
 
 boolean_literal      = "true" | "false" ;
 int_literal          = digit, { digit } ;
@@ -94,7 +94,8 @@ service_members      = service_member, { ( "," | NEWLINE ), service_member }, [ 
 service_member       = identifier, ":", function_type ;
 
 (* Binding declarations *)
-binding_declaration  = [ "mut" ], identifier, [ type_params ], [ ":", type_annotation ], "=", expression, NEWLINE ;
+binding_declaration  = [ "mut" ], identifier, [ type_params ], [ ":", type_annotation ], "=", expression, NEWLINE
+                     | "tailrec", identifier, [ type_params ], [ ":", type_annotation ], "=", function_expr, NEWLINE ;
 
 (* ========================================================================= *)
 (* 3. Types                                                                  *)

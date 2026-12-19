@@ -2,6 +2,8 @@
 
 > FunkScript compiles .fun and .funx files to TypeScript. Use the project's installed compiler and read .agents/skills/funkscript/SKILL.md before editing. Online sources track main.
 
+Run `funkscript config rules --file src/main.fun --json` from the project root with the actual target path. Read the active constraints and run the suggested verification command after editing.
+
 ## Start here
 
 - [Agent workflow](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/agents.md): prompt, compiler commands, JSON repair and verification.

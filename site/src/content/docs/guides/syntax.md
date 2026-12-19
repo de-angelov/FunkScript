@@ -100,6 +100,24 @@ greet = (name: String) =>
 - An explicit return type goes before an indented body: `(x: Number): Number =>\n  ...`.
 - Calls always require parentheses: `add(1, 2)`. There is no implicit call syntax.
 
+## Checked tail recursion
+
+Use `tailrec` on a named synchronous function to compile direct self-calls
+into a loop with constant call-stack usage.
+
+```funkscript
+export tailrec fibLoop = (n: Number, a: Number, b: Number): Number =>
+  match
+    | n <= 0 => a
+    | _ => fibLoop(n - 1, b, a + b)
+
+export fib = (n: Number) => fibLoop(n, 0, 1)
+```
+
+Return the recursive call directly. If an operation would run after it,
+move that work into an accumulator argument. The compiler rejects invalid
+declarations with `FS_NON_TAIL_RECURSION`.
+
 ## JSX in `.funx`
 
 `.funx` files accept JSX and compile to TSX for the host project's configured

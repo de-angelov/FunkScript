@@ -417,7 +417,7 @@ export function collectExportedSymbolsFromText(
   }
 
   for (const found of text.matchAll(
-    /^\s*export\s+(?:(?:schema|error|service)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
+    /^\s*export\s+(?:(?:schema|error|service|tailrec)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
   )) {
     results.push({
       name: found[1],

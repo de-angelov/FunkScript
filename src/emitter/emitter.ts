@@ -1,3 +1,4 @@
+import { emitTailLoop, tailArguments } from "./tailrec.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import { collectLocalBindings } from "./local-bindings.js";
 import { walkAst } from "../ast/walk.js";
@@ -1577,6 +1578,7 @@ export class Emitter {
   }
 
   private emitCallExpression(expr: CallExpression): string {
+    if (expr.isTailCall) return `new $TailNext(${tailArguments(this, expr)})`;
     if (
       !this.isUserBinding("dbg") &&
       expr.callee.kind === "Identifier" &&
@@ -2702,6 +2704,8 @@ export class Emitter {
             ),
           );
           try {
+            if (expr.isTailrec)
+              return `${typeParams}(${params})${retType} => {\n${emitTailLoop(this, expr)}\n}`;
             if (
               traceName &&
               (expr.params.some((p) => p.defaultValue) ||

@@ -3,7 +3,7 @@
 ## Conclusion
 
 The **language feature set itself does not look too broad to stabilize**. FunkScript
-has a deliberately constrained grammar: 20 keywords, explicit control flow,
+has a deliberately constrained grammar: 21 keywords, explicit control flow,
 Effect-oriented effects, schemas, matches, pipelines, immutable data, and visible
 TypeScript/AssemblyScript boundaries. It does not try to replace TypeScript's
 general-purpose runtime or offer a second ecosystem of classes, loops, exceptions,

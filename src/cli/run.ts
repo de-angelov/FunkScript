@@ -3,10 +3,7 @@ import * as Effect from "effect/Effect";
 import { fork, spawn } from "node:child_process";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  type FunkScriptProjectConfig,
-  isPathPolicyEnabled,
-} from "../compiler/project-config.js";
+import { type FunkScriptProjectConfig } from "../compiler/project-config.js";
 import {
   COMMAND_PARSE_OPTIONS,
   parseCommandArgs,
@@ -87,18 +84,7 @@ export const runCommand = (
           const { funkscriptBunPlugin } = await import("../plugins/bun.js");
           plugin(
             funkscriptBunPlugin({
-              noTs: policyFlags.noTs,
-              noGlobalThis: policyFlags.noGlobalThis,
-              barePipelines: policyFlags.barePipelines,
-              noDeepDestructure:
-                policyFlags.noDeepDestructure ||
-                projectPolicy.noDeepDestructure === true,
-              maxDestructureDepth: projectPolicy.maxDestructureDepth,
-              allowEarlyReturns: isPathPolicyEnabled(
-                projectPolicy.allowEarlyReturns,
-                process.cwd(),
-                filePath,
-              ),
+              ...policyFlags,
             }) as unknown as { name: string; setup: (build: unknown) => void },
           );
           const fullPath = path.resolve(filePath);
@@ -141,12 +127,7 @@ import { funkscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
 import * as Effect from "effect/Effect";
 
 plugin(funkscriptBunPlugin({
-  noTs: ${policyFlags.noTs},
-  noGlobalThis: ${policyFlags.noGlobalThis},
-  barePipelines: ${policyFlags.barePipelines},
-  noDeepDestructure: ${Boolean(policyFlags.noDeepDestructure || projectPolicy.noDeepDestructure === true)},
-  maxDestructureDepth: ${typeof projectPolicy.maxDestructureDepth === "number" ? projectPolicy.maxDestructureDepth : "undefined"},
-  allowEarlyReturns: ${Boolean(isPathPolicyEnabled(projectPolicy.allowEarlyReturns, process.cwd(), filePath))},
+  ...${JSON.stringify(policyFlags)},
 }));
 
 process.argv = [process.argv[0], ${JSON.stringify(fullPath)}, ...${JSON.stringify(programArgs)}];
@@ -187,18 +168,7 @@ if (mod && mod.main) {
     yield* Effect.tryPromise({
       try: () =>
         buildRunBundle(filePath, targetFile, {
-          noTs: policyFlags.noTs,
-          noGlobalThis: policyFlags.noGlobalThis,
-          barePipelines: policyFlags.barePipelines,
-          noDeepDestructure:
-            policyFlags.noDeepDestructure ||
-            projectPolicy.noDeepDestructure === true,
-          maxDestructureDepth: projectPolicy.maxDestructureDepth,
-          allowEarlyReturns: isPathPolicyEnabled(
-            projectPolicy.allowEarlyReturns,
-            process.cwd(),
-            filePath,
-          ),
+          ...policyFlags,
           engine: isFast ? "bun" : undefined,
         }),
       catch: (error) =>

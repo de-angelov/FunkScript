@@ -39,7 +39,7 @@ describe("CLI checker policy", () => {
     const policy = { noTs: true, noDeepDestructure: true, allowHoles: true };
     const command = commandCheckOptions(policy, []);
     expect(command).toMatchObject({
-      noTs: false,
+      noTs: true,
       noDeepDestructure: true,
       allowHoles: true,
     });
