@@ -10,3 +10,6 @@ dist/
 slopboss/workspaces/
 slopboss/.slopboss-board.lock
 *.tgz
+
+benchmarks/ai/.run-*/
+benchmarks/ai/runs/

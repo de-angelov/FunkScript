@@ -240,6 +240,10 @@ not additional `funkscript` CLI commands. `test:init` exercises generated projec
 `test:bun` runs the Bun executable smoke test plus the Bun loader and in-process run regressions. `site:check` installs the
 site dependencies, builds the Astro site, and verifies every internal link and anchor.
 
+The [AI coding benchmark](../benchmarks/ai/README.md) scores single-file model
+submissions against compiler diagnostics and runtime assertions. Run
+`node benchmarks/ai/run.mjs --list` to print the prompts.
+
 `benchmark:signature-help` measures signature help against an application project. Build first, then pass the project root;
 optional `--file` and `--marker` values select a source file and cursor marker. Add `--force-recompile true` to measure
 compiler cache misses as well as the default warm edit path:

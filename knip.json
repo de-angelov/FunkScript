@@ -6,6 +6,7 @@
     "src/lsp/diagnostics-worker.ts",
     "src/lsp/code-action-worker.ts",
     "src/lsp/rename-worker.ts",
+    "benchmarks/ai/*.mjs",
     "scripts/check-content-mapper.mjs"
   ],
   "ignore": [

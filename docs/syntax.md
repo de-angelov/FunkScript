@@ -348,16 +348,23 @@ false
 
 ### 1.7 Regular expressions
 
-JavaScript regular expression literals are supported:
+The FunkScript lexer treats `/` as division. JavaScript regex literals such as
+`/^[0-9]+$/` are unsupported in ordinary FunkScript expressions. For a check
+such as accepting only nonempty ASCII digits, use Effect's string and array
+operations before parsing. This example returns `-1` for invalid input.
 
 ```funkscript
-pattern = /\s+/g
-cleaned = value.replace(pattern, "-")
-```
+import { Array, Number, Option, String } from "effect"
 
-The lexer decides between division and a regex literal from the previous significant
-token, the same way JavaScript lexers do. At the start of a statement, `/` begins a regex;
-after an expression, `/` is division. Parenthesize when in doubt.
+export parseDigits = (input: String) =>
+  valid =
+    input
+    |> String.split("")
+    |> Array.every((ch: String) => String.includes("0123456789", ch))
+  => match
+    | valid and input.length > 0 => Number.parse(input) |> Option.getOrElse(() => -1)
+    | _ => -1
+```
 
 ### 1.8 Template strings and raw escapes
 
@@ -3461,7 +3468,7 @@ block          = INDENT { statement } DEDENT ;
 1. **Function vs. group.** A leading `(` (or `<` for type parameters followed by `(`) is
    scanned ahead to see whether its closing `)` is followed by `: type =>` or `=>`.
    `(a, b) => ...` is a function; `(a + b)` is a group.
-2. **Regex vs. division.** Uses the previous significant token.
+2. **Division.** A slash does not start a regex literal. See [Regular expressions](#17-regular-expressions).
 3. **`|` in schemas vs. arms.** Tagged-union `schema` variants (`| Variant(...)`) are parsed
    in schema context; `match` arms (and `| A | B =>` or-patterns) are parsed in
    expression/pattern context.
