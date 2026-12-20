@@ -73,6 +73,7 @@ to inspect the generated TypeScript.
 
 ## Choose a path
 
+- **Try it in the browser.** Open the [Playground](/playground/) to edit programs and inspect the generated TypeScript side by side.
 - **Learn the language.** Take the [syntax tour](./guides/syntax/) or explore [tested examples](./reference/tested-examples/).
 - **Build an app.** Start a [Bun server or Vite app](./guides/applications/) and explore authentication and database examples.
 - **Work with an agent.** Share [llms.txt](./llms.txt) and use the [agent workflow](./guides/agents/) to check its changes.

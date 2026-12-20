@@ -1,0 +1,265 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "FunkScript Playground",
+    description: "Write FunkScript in the browser and inspect the generated TypeScript side by side.",
+    template: "splash",
+    tableOfContents: false,
+  }}
+>
+  <div class="pg-root" data-pg-root>
+    <div class="pg-toolbar">
+      <div class="pg-toolbar-group">
+        <label class="pg-label" for="pg-examples">Example</label>
+        <select id="pg-examples" class="pg-select" data-pg-examples></select>
+
+        <button
+          type="button"
+          class="pg-btn pg-btn-mode"
+          data-pg-mode
+          aria-pressed="false"
+          title="Toggle between .fun and .funx (JSX)"
+        >
+          .fun
+        </button>
+
+        <label class="pg-checkbox">
+          <input type="checkbox" data-pg-modular />
+          <span>Modular Effect imports</span>
+        </label>
+      </div>
+
+      <div class="pg-toolbar-group">
+        <button
+          type="button"
+          class="pg-btn"
+          data-pg-format
+          title="Format FunkScript source (Ctrl/Cmd+Shift+F)"
+        >
+          Format
+        </button>
+        <button type="button" class="pg-btn" data-pg-copy>Copy TS</button>
+        <button type="button" class="pg-btn pg-btn-accent" data-pg-share>
+          Share
+        </button>
+        <span class="pg-version" data-pg-version></span>
+      </div>
+    </div>
+
+    <div class="pg-panes">
+      <section class="pg-pane" aria-label="FunkScript source">
+        <header class="pg-pane-header">
+          <span class="pg-pane-title" data-pg-input-ext>playground.fun</span>
+          <span class="pg-pane-hint">FunkScript</span>
+        </header>
+        <div class="pg-editor" data-pg-input></div>
+      </section>
+
+      <section class="pg-pane" aria-label="Generated TypeScript">
+        <header class="pg-pane-header">
+          <span class="pg-pane-title" data-pg-output-ext>playground.ts</span>
+          <span class="pg-pane-hint">Generated TypeScript</span>
+        </header>
+        <div class="pg-editor" data-pg-output></div>
+      </section>
+    </div>
+
+    <div class="pg-statusbar">
+      <span class="pg-status" data-pg-status data-state="ok">Ready</span>
+      <span class="pg-note">
+        Runs the in-browser lexer, parser, emitter, and formatter. Full project
+        type-checking runs in the CLI.
+      </span>
+    </div>
+
+    <pre class="pg-diagnostic" data-pg-diagnostic hidden></pre>
+  </div>
+</StarlightPage>
+
+<script>
+  import { initPlayground } from "../lib/playground-app.ts";
+
+  const root = document.querySelector<HTMLElement>("[data-pg-root]");
+  if (root) {
+    initPlayground(root);
+  }
+</script>
+
+<style>
+  .pg-root {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .pg-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.5rem;
+  }
+
+  .pg-toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .pg-label {
+    font-size: 0.85rem;
+    color: var(--sl-color-gray-3);
+    font-weight: 600;
+  }
+
+  .pg-select,
+  .pg-btn {
+    font-size: 0.85rem;
+    line-height: 1.2;
+    padding: 0.42rem 0.75rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-text);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .pg-select:hover,
+  .pg-btn:hover {
+    border-color: var(--sl-color-accent);
+  }
+
+  .pg-btn-mode[aria-pressed="true"] {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
+  .pg-btn-accent {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-text-invert);
+    font-weight: 600;
+  }
+
+  .pg-btn-accent:hover {
+    opacity: 0.9;
+  }
+
+  .pg-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.83rem;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .pg-version {
+    font-size: 0.78rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--sl-color-gray-3);
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--sl-color-hairline);
+  }
+
+  .pg-panes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  @media (max-width: 56rem) {
+    .pg-panes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .pg-pane {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: var(--sl-color-bg);
+  }
+
+  .pg-pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.75rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
+    font-size: 0.8rem;
+  }
+
+  .pg-pane-title {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 600;
+    color: var(--sl-color-text);
+  }
+
+  .pg-pane-hint {
+    color: var(--sl-color-gray-3);
+    font-size: 0.75rem;
+  }
+
+  .pg-editor {
+    height: min(62vh, 36rem);
+    min-height: 20rem;
+    overflow: hidden;
+  }
+
+  .pg-statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    padding: 0.35rem 0.25rem;
+  }
+
+  .pg-status {
+    font-weight: 600;
+  }
+
+  .pg-status[data-state="ok"] {
+    color: var(--sl-color-green);
+  }
+
+  .pg-status[data-state="error"] {
+    color: var(--sl-color-red);
+  }
+
+  .pg-note {
+    color: var(--sl-color-gray-3);
+    font-size: 0.78rem;
+  }
+
+  .pg-diagnostic {
+    margin: 0;
+    padding: 0.85rem 1rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--sl-color-red);
+    background: var(--sl-color-red-low);
+    color: var(--sl-color-red-high);
+    font-size: 0.83rem;
+    line-height: 1.45;
+    overflow-x: auto;
+  }
+</style>

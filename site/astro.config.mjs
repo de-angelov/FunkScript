@@ -37,6 +37,7 @@ export default defineConfig({
         },
       ],
       sidebar: [
+        { label: "Playground", link: "/playground/" },
         {
           label: "Getting started",
           items: [

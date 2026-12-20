@@ -5,13 +5,13 @@ description: See which capabilities are planned and where current features have 
 
 ## Planned
 
-- **Browser playground.** Try a program and inspect the generated TypeScript side by side.
 - **More pipeline companions.** Extend the set of modules that can resolve a bare stage from its input type.
 
 These items have no announced release date. See the [changelog](../changelog/) for released changes.
 
 ## Current limits
 
+- **Browser playground.** The [Playground](/playground/) compiles `.fun` and `.funx` programs to TypeScript side by side in the browser using the lexer, parser, emitter, and formatter. Full project type-checking and type-directed pipeline companion inference run in the CLI.
 - **Schemas.** Generic record fields support defaults. Recursive or constrained tagged unions remain type-only. Use a non-recursive, unconstrained union when you need a generated runtime schema.
 - **Foreign callbacks.** `funkscript/callback` checks sync, Void, Promise and Effect callbacks, including mixed contracts, optional `Option` fields, defaults, rest parameters, `Array`/`Record` containers and richer tagged payloads. Generic or recursive contracts and opposite-direction callbacks need explicit adapters.
 - **Watch builds.** Run a separate production build for source maps or executable output. Watch mode rejects `--sourcemap`, `--bin` and `--no-check`.
