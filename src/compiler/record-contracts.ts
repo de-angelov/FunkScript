@@ -1,6 +1,16 @@
-import type { RecordSchema, RecordTypeNode, TypeNode } from "../ast/types.js";
+import type {
+  RecordSchema,
+  RecordTypeNode,
+  Span,
+  TypeNode,
+} from "../ast/types.js";
 
 export const RECORD_CONTRACT_BRAND = "$funkscriptRecordContract";
+
+export interface CheckedDecoderSkip {
+  span: Span;
+  reason: string;
+}
 
 /** A record containing callable or Effect types is a static contract, not a codec. */
 export function isRecordContract(

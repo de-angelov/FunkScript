@@ -59,6 +59,10 @@ export interface TypeCheckCache {
         map?: SourceMap;
         ast?: Program;
         pipelineStageInputCompanions?: ReadonlyMap<number, string>;
+        checkedDecoderSkips?: ReadonlyMap<
+          string,
+          import("./record-contracts.js").CheckedDecoderSkip
+        >;
       };
     }
   >;

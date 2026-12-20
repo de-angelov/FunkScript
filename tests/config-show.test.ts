@@ -66,6 +66,7 @@ describe("config show CLI", () => {
     expect(report.active.map((r: { id: string }) => r.id)).toEqual([
       "rules.allowEarlyReturns",
       "boundaries.noTs",
+      "rules.requireCheckedCallbacks",
     ]);
     expect(report.suggestions).toEqual(
       expect.arrayContaining([

@@ -356,6 +356,7 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
       noConsole: rules.noConsole.severity,
       preferOption: rules.preferOption.severity,
       requireTypedErrors: rules.requireTypedErrors.severity,
+      requireCheckedCallbacks: rules.requireCheckedCallbacks.severity,
       maxFunctionLength: rules.maxFunctionLength,
       maxParameters: rules.maxParameters,
       maxPipelineLength: rules.maxPipelineLength,

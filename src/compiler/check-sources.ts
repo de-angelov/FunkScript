@@ -18,6 +18,10 @@ interface CheckSource {
   tsCode: string;
   traceMap: TraceMap;
   ast: Program;
+  checkedDecoderSkips: ReadonlyMap<
+    string,
+    import("./record-contracts.js").CheckedDecoderSkip
+  >;
 }
 
 /** Lower the FunkScript snapshot before native TypeScript checking. */
@@ -119,6 +123,7 @@ export async function prepareCheckSources(
         tsCode: compiled.typescript,
         traceMap: new TraceMap(compiled.map.toString()),
         ast: compiled.ast,
+        checkedDecoderSkips: compiled.checkedDecoderSkips ?? new Map(),
       });
     } catch (error) {
       diagnostics.push(

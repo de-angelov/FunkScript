@@ -746,8 +746,9 @@ signature. For contracts containing Effect-returning callbacks it accepts a stat
 typed contract, and generates a `NameChecked` type that adds `CallbackBoundaryError`
 while preserving the declared error and service types. Foreign Effect failure types and
 service requirements are trusted, not runtime-validated. Other contract shapes have no
-generated checked decoder yet. See [checked foreign callbacks](callback-boundaries.md)
-for details and explicit adapters.
+generated checked decoder yet; type checking warns with `FS_REQUIRE_CHECKED_CALLBACKS`
+at the declaration (configurable with `rules.requireCheckedCallbacks`). See
+[checked foreign callbacks](callback-boundaries.md) for details and explicit adapters.
 
 ```funkscript
 export schema ButtonProps = {

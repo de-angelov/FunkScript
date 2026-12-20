@@ -318,6 +318,10 @@ export class Emitter {
   public checkedCallbackKinds = new Set<
     "sync" | "void" | "promise" | "effect"
   >();
+  public checkedDecoderSkips = new Map<
+    string,
+    import("../compiler/record-contracts.js").CheckedDecoderSkip
+  >();
   public identityRecordSchemas = new Set<string>();
   /** Local record-schema fields, used to lower defaulted component props. */
   private readonly schemaRecordFields = new Map<string, RecordFieldSchema[]>();

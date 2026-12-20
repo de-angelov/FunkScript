@@ -97,6 +97,12 @@ export const AUTHORING_RULES = {
     "Broad or primitive error types make failures harder to distinguish.",
     "Use a tagged error and name it in the Effect error channel.",
   ),
+  requireCheckedCallbacks: rule(
+    "FS_REQUIRE_CHECKED_CALLBACKS",
+    "Callback contract has no checked decoder.",
+    "Callback-bearing records are compile-time contracts only. Without a generated checked decoder, foreign JavaScript callbacks and callback arguments are not validated at runtime.",
+    "Keep the contract type-only, restrict it to a supported checked-decoder shape, or adapt callbacks explicitly with funkscript/callback. Set rules.requireCheckedCallbacks to 'error' to reject unchecked callback contracts.",
+  ),
   maxFunctionLength: rule(
     "FS_MAX_FUNCTION_LENGTH",
     "Function too long.",

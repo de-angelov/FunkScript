@@ -368,7 +368,13 @@ export async function checkTypeScript7(
         );
       };
       const authorReport = createAuthoringReport(settings, report);
-      if (enabled) checkAuthoringRules(source.ast, settings, authorReport);
+      if (enabled)
+        checkAuthoringRules(
+          source.ast,
+          settings,
+          authorReport,
+          source.checkedDecoderSkips,
+        );
       checkModuleScopeRefs(source.ast, report);
       checkGenericServiceCalls(
         source.ast,

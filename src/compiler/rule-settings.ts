@@ -18,6 +18,7 @@ const SIMPLE_RULE_NAMES = [
   "noConsole",
   "preferOption",
   "requireTypedErrors",
+  "requireCheckedCallbacks",
 ] as const;
 
 const DEFAULT_RULE_LIMITS = {
@@ -96,6 +97,9 @@ export function resolveRuleSettings(
     preferOption: { severity: settings?.preferOption ?? defaultSeverity },
     requireTypedErrors: {
       severity: settings?.requireTypedErrors ?? defaultSeverity,
+    },
+    requireCheckedCallbacks: {
+      severity: settings?.requireCheckedCallbacks ?? "warning",
     },
     maxFunctionLength: resolveNumericRule("maxFunctionLength"),
     maxParameters: resolveNumericRule("maxParameters"),

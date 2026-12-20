@@ -45,12 +45,94 @@ const unwrapParenthesized = (type: TypeNode): TypeNode =>
     ? unwrapParenthesized(type.typeNode)
     : type;
 
+const describeType = (type: TypeNode | undefined): string => {
+  if (!type) return "unknown";
+  switch (type.kind) {
+    case "LiteralTypeNode":
+      return JSON.stringify(type.value);
+    case "ParenthesizedTypeNode":
+      return describeType(type.typeNode);
+    case "TypeReferenceNode": {
+      const args = type.typeArgs?.length
+        ? `<${type.typeArgs.map(describeType).join(", ")}>`
+        : "";
+      return `${type.name.name}${args}`;
+    }
+    case "QualifiedTypeReferenceNode":
+      return `${type.parts.map((part) => part.name).join(".")}${type.typeArgs?.length ? `<${type.typeArgs.map(describeType).join(", ")}>` : ""}`;
+    case "ArrayTypeNode":
+      return `Array<${describeType(type.elementType)}>`;
+    case "UnionTypeNode":
+      return type.types.map(describeType).join(" | ");
+    case "IntersectionTypeNode":
+      return type.types.map(describeType).join(" & ");
+    case "FunctionTypeNode":
+      return "function type";
+    case "EffectTypeNode":
+      return `Effect<${describeType(type.success)}>`;
+    case "RecordTypeNode":
+      return `{ ${type.fields.map((field) => `${field.name.name}: ${describeType(field.typeAnnotation)}`).join(", ")} }`;
+    default:
+      return type.kind;
+  }
+};
+
+const containsContractType = (type: TypeNode | undefined): boolean => {
+  if (!type) return false;
+  switch (type.kind) {
+    case "FunctionTypeNode":
+    case "EffectTypeNode":
+      return true;
+    case "ParenthesizedTypeNode":
+      return containsContractType(type.typeNode);
+    case "ArrayTypeNode":
+      return containsContractType(type.elementType);
+    case "UnionTypeNode":
+    case "IntersectionTypeNode":
+      return type.types.some(containsContractType);
+    case "RecordTypeNode":
+      return type.fields.some((field) =>
+        containsContractType(field.typeAnnotation),
+      );
+    case "TypeReferenceNode":
+      return type.typeArgs?.some(containsContractType) ?? false;
+    default:
+      return false;
+  }
+};
+
 export function emitCheckedRecordDecoder(
   ctx: SchemaEmitterContext,
   decl: SchemaDeclaration,
   exp: string,
 ): string {
-  if (decl.body.kind !== "RecordSchema" || decl.typeParams?.length) return "";
+  if (decl.body.kind !== "RecordSchema") return "";
+  const fields = decl.body.fields;
+  const hasContractType = fields.some((field) =>
+    containsContractType(field.typeAnnotation),
+  );
+  const skip = (reason: string, report = true): string => {
+    if (report && hasContractType)
+      ctx.checkedDecoderSkips?.set(decl.id.name, {
+        span: decl.id.span,
+        reason,
+      });
+    return "";
+  };
+  if (decl.typeParams?.length) {
+    return skip(
+      "generic callback contracts are not supported; use a non-generic contract or explicit adapters",
+    );
+  }
+  if (!hasContractType) return "";
+  const name = `${decl.id.name}DecodeChecked`;
+  if (
+    ctx.bindings.has(name) ||
+    ctx.declaredTypeNames.has(name) ||
+    ctx.userImportBindings.has(name)
+  ) {
+    return "";
+  }
   const isPrimitiveName = (name: string): boolean =>
     ["String", "Number", "Boolean"].includes(name) &&
     !ctx.declaredTypeNames.has(name);
@@ -166,40 +248,66 @@ export function emitCheckedRecordDecoder(
       return resolved.typeArgs[0];
     return undefined;
   };
-  const fields = decl.body.fields;
   const callbacks: CheckedCallback[] = [];
   for (const field of fields) {
-    if (field.name.name === "__proto__") return "";
+    if (field.name.name === "__proto__")
+      return skip("callback field name '__proto__' is not supported");
     const callback = callbackShape(field.typeAnnotation);
     if (callback) {
-      if (field.defaultValue) return "";
+      if (field.defaultValue)
+        return skip(
+          `callback field '${field.name.name}' cannot have a default value`,
+        );
       callbacks.push({
         field,
         fn: callback.fn,
         option: callback.option,
         kind: "sync",
       });
-    } else if (!supportsValue(field.typeAnnotation)) return "";
+    } else if (!supportsValue(field.typeAnnotation)) {
+      return skip(
+        `field '${field.name.name}' uses unsupported type ${describeType(field.typeAnnotation)}`,
+      );
+    }
   }
-  if (callbacks.length === 0) return "";
+  if (callbacks.length === 0)
+    return skip(
+      "nested callback fields are not supported; use direct callback or Option<callback> fields",
+    );
   for (const callback of callbacks) {
-    const { fn } = callback;
-    if (fn.typeParams?.length) return "";
+    const { fn, field } = callback;
+    if (fn.typeParams?.length)
+      return skip(
+        `callback field '${field.name.name}' uses generic parameters`,
+      );
     for (let index = 0; index < fn.params.length; index++) {
       const param = fn.params[index];
-      if (param.defaultValue) return "";
+      if (param.defaultValue)
+        return skip(
+          `callback field '${field.name.name}' has a defaulted parameter`,
+        );
       if (param.isRest) {
-        if (index !== fn.params.length - 1) return "";
+        if (index !== fn.params.length - 1)
+          return skip(
+            `callback field '${field.name.name}' has a misplaced rest parameter`,
+          );
         const element = restElementType(param.typeAnnotation!);
-        if (!element || !supportsValue(element)) return "";
+        if (!element || !supportsValue(element))
+          return skip(
+            `callback field '${field.name.name}' rest parameter uses unsupported type ${describeType(param.typeAnnotation)}`,
+          );
       } else if (!supportsValue(param.typeAnnotation)) {
-        return "";
+        return skip(
+          `callback field '${field.name.name}' parameter ${index + 1} uses unsupported type ${describeType(param.typeAnnotation)}`,
+        );
       }
     }
     const returnType = unwrapParenthesized(fn.returnType);
     if (returnType.kind === "EffectTypeNode") {
       if (!isVoidType(returnType.success) && !supportsValue(returnType.success))
-        return "";
+        return skip(
+          `callback field '${field.name.name}' Effect success type ${describeType(returnType.success)} is unsupported`,
+        );
       callback.kind = "effect";
       continue;
     }
@@ -210,7 +318,10 @@ export function emitCheckedRecordDecoder(
       returnType.typeArgs?.length === 1
     ) {
       const inner = returnType.typeArgs[0];
-      if (!isVoidType(inner) && !supportsValue(inner)) return "";
+      if (!isVoidType(inner) && !supportsValue(inner))
+        return skip(
+          `callback field '${field.name.name}' Promise result type ${describeType(inner)} is unsupported`,
+        );
       callback.kind = "promise";
       continue;
     }
@@ -222,15 +333,9 @@ export function emitCheckedRecordDecoder(
       callback.kind = "sync";
       continue;
     }
-    return "";
-  }
-  const name = `${decl.id.name}DecodeChecked`;
-  if (
-    ctx.bindings.has(name) ||
-    ctx.declaredTypeNames.has(name) ||
-    ctx.userImportBindings.has(name)
-  ) {
-    return "";
+    return skip(
+      `callback field '${field.name.name}' return type ${describeType(fn.returnType)} is unsupported`,
+    );
   }
   const hasEffect = callbacks.some((callback) => callback.kind === "effect");
   if (hasEffect) {
@@ -247,7 +352,9 @@ export function emitCheckedRecordDecoder(
     ctx.bindings.has(adaptersName) ||
     ctx.userImportBindings.has(adaptersName)
   )
-    return "";
+    return skip(
+      `generated adapter name '${adaptersName}' conflicts with an existing binding`,
+    );
   ctx.addEffectImport("Schema");
   ctx.needsCheckedRecordDecoder = true;
   const checkedCodec = (type: TypeNode): string => {

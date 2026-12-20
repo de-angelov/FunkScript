@@ -111,6 +111,14 @@ export interface CompileResult {
     number,
     import("./emitter/emitter.js").StageResolution
   >;
+  /**
+   * Callback-bearing contracts for which no checked decoder was generated.
+   * @internal
+   */
+  checkedDecoderSkips?: ReadonlyMap<
+    string,
+    import("./compiler/record-contracts.js").CheckedDecoderSkip
+  >;
   map?: SourceMap;
   sourcemap?: SourceMap;
 }
@@ -839,6 +847,7 @@ export const compileString = (
             pipelineStageResolutions: stageResolutions,
             pipelineStageInputCompanions: stageInputCompanions,
             barePipelineStageResolutions: bareStageResolutions,
+            checkedDecoderSkips: emitter.checkedDecoderSkips,
             map,
             sourcemap: map,
           };

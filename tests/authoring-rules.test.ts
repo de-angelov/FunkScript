@@ -140,3 +140,64 @@ ts { const fromTs = raw; }`;
     .sort((a, b) => a - b);
   expect(unused).toEqual([1, 4, 5, 6, 8]);
 });
+
+it("warns about unchecked callback contracts and can escalate them to errors", async () => {
+  const source = `export schema MapHandler = {
+  run: (value: Map<String, Number>) => Void
+}`;
+  const warning = await typeCheck(source, "unchecked-callback.fun");
+  expect(
+    warning.diagnostics.filter(
+      ({ diagnosticCode }) => diagnosticCode === "FS_REQUIRE_CHECKED_CALLBACKS",
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      category: "warning",
+      line: 1,
+      message: expect.stringContaining("MapHandler"),
+    }),
+  ]);
+  expect(warning.diagnostics[0]?.message).toContain("field 'run'");
+  expect(warning.diagnostics[0]?.message).toContain("Map<String, Number>");
+  expect(warning.success).toBe(true);
+
+  const error = await typeCheck(source, "unchecked-callback.fun", {
+    ruleSettings: { requireCheckedCallbacks: "error" },
+  });
+  expect(
+    error.diagnostics.filter(
+      ({ diagnosticCode }) => diagnosticCode === "FS_REQUIRE_CHECKED_CALLBACKS",
+    ),
+  ).toEqual([expect.objectContaining({ category: "error", line: 1 })]);
+  expect(error.success).toBe(false);
+
+  const disabled = await typeCheck(source, "unchecked-callback.fun", {
+    ruleSettings: { requireCheckedCallbacks: "off" },
+  });
+  expect(
+    disabled.diagnostics.filter(
+      ({ diagnosticCode }) => diagnosticCode === "FS_REQUIRE_CHECKED_CALLBACKS",
+    ),
+  ).toEqual([]);
+
+  const supported = await typeCheck(
+    "export schema Action = { label: String, run: (value: String) => String }",
+    "checked-callback.fun",
+  );
+  expect(
+    supported.diagnostics.filter(
+      ({ diagnosticCode }) => diagnosticCode === "FS_REQUIRE_CHECKED_CALLBACKS",
+    ),
+  ).toEqual([]);
+
+  const customDecoder = await typeCheck(
+    `export schema MapHandler = { run: (value: Map<String, Number>) => Void }
+export MapHandlerDecodeChecked = (value: String) => value`,
+    "custom-callback.fun",
+  );
+  expect(
+    customDecoder.diagnostics.filter(
+      ({ diagnosticCode }) => diagnosticCode === "FS_REQUIRE_CHECKED_CALLBACKS",
+    ),
+  ).toEqual([]);
+});

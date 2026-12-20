@@ -440,9 +440,11 @@ These are source-level discipline checks, not a proof of purity or a security bo
 
 ### Optional authoring rules
 
-Add `strict: true` inside `rules` to enable twelve project-wide warnings. Each
+Add `strict: true` inside `rules` to enable twelve opt-in project-wide warnings. Each
 rule accepts `"off"`, `"warning"` or `"error"`. Explicit settings win.
-You can also enable individual rules with `strict` omitted.
+You can also enable individual rules with `strict` omitted. Separately,
+`requireCheckedCallbacks` defaults to `"warning"` and can be escalated to `"error"`
+to reject callback contracts that have no generated checked decoder.
 
 ```funkscript
 export config = {
@@ -456,28 +458,31 @@ export config = {
 }
 ```
 
-| Rule                     | What the checker reports                                                                                                                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `noOrDie`                | Direct `Effect.orDie` calls and pipeline stages that convert failures into defects.                                                                                                                |
-| `noSwallowedErrors`      | `Effect.ignore` and broad `catch`, `catchAll` or `catchCause` callbacks that directly return `Effect.succeed` or `Effect.void` without referencing the failure. Tagged recovery stays allowed.     |
-| `noUnusedBindings`       | Unused private and local binding declarations. Prefix intentional discards with `_`.                                                                                                               |
-| `requireExplicitExports` | Exported function expressions without a return annotation or binding type.                                                                                                                         |
-| `noWildcardMatch`        | Top-level wildcard arms in value matches. Guards in subjectless matches and `catch` defaults are allowed.                                                                                          |
-| `requireTailrec`         | Direct self-calls in named functions missing `tailrec`. The compiler always validates annotated functions.                                                                                         |
-| `noConsole`              | Direct references to global `console` or `globalThis.console` in FunkScript. Raw escapes are opaque.                                                                                               |
-| `preferOption`           | Explicit `JSOptional` and `JSNullish` types, including interop signatures. Keep this off if the project needs those signatures.                                                                    |
-| `requireTypedErrors`     | String or number literals passed to `Effect.fail` and explicit broad `Unknown`, `String`, `Number` or `Boolean` error types, including union members. Aliases and inferred types are not expanded. |
-| `maxFunctionLength`      | More than 50 source lines from function start through end.                                                                                                                                         |
-| `maxParameters`          | More than 5 function parameters.                                                                                                                                                                   |
-| `maxPipelineLength`      | More than 8 stages after the initial value.                                                                                                                                                        |
+| Rule                      | What the checker reports                                                                                                                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `noOrDie`                 | Direct `Effect.orDie` calls and pipeline stages that convert failures into defects.                                                                                                                      |
+| `noSwallowedErrors`       | `Effect.ignore` and broad `catch`, `catchAll` or `catchCause` callbacks that directly return `Effect.succeed` or `Effect.void` without referencing the failure. Tagged recovery stays allowed.           |
+| `noUnusedBindings`        | Unused private and local binding declarations. Prefix intentional discards with `_`.                                                                                                                     |
+| `requireExplicitExports`  | Exported function expressions without a return annotation or binding type.                                                                                                                               |
+| `noWildcardMatch`         | Top-level wildcard arms in value matches. Guards in subjectless matches and `catch` defaults are allowed.                                                                                                |
+| `requireTailrec`          | Direct self-calls in named functions missing `tailrec`. The compiler always validates annotated functions.                                                                                               |
+| `noConsole`               | Direct references to global `console` or `globalThis.console` in FunkScript. Raw escapes are opaque.                                                                                                     |
+| `preferOption`            | Explicit `JSOptional` and `JSNullish` types, including interop signatures. Keep this off if the project needs those signatures.                                                                          |
+| `requireTypedErrors`      | String or number literals passed to `Effect.fail` and explicit broad `Unknown`, `String`, `Number` or `Boolean` error types, including union members. Aliases and inferred types are not expanded.       |
+| `requireCheckedCallbacks` | Callback-bearing contracts for which no checked decoder was generated, with the specific unsupported reason. Defaults to `"warning"`; set to `"error"` to treat unchecked callback boundaries as unsafe. |
+| `maxFunctionLength`       | More than 50 source lines from function start through end.                                                                                                                                               |
+| `maxParameters`           | More than 5 function parameters.                                                                                                                                                                         |
+| `maxPipelineLength`       | More than 8 stages after the initial value.                                                                                                                                                              |
 
 For the last three rules a positive integer sets a warning limit. Use a
 record with `limit` and `severity` to set both. A severity alone uses the
 built-in limit. Existing depth settings are independent of `strict`.
 
-The twelve checks default to off. With no opt-in, literal failures keep the
-existing `FS_UNTYPED_ERROR` warning. Setting `requireTypedErrors` explicitly
-or enabling `strict` gives this rule control of that warning too.
+The twelve opt-in checks default to off; `requireCheckedCallbacks` is enabled as a
+warning by default and is controlled independently of `strict`. With no opt-in,
+literal failures keep the existing `FS_UNTYPED_ERROR` warning. Setting
+`requireTypedErrors` explicitly or enabling `strict` gives this rule control of
+that warning too.
 
 Run `funkscript check --json` for diagnostics. Warnings allow a successful
 check unless you pass `--warnings-as-errors`. These checks run during type

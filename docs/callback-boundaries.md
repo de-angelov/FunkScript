@@ -185,6 +185,12 @@ mutable JavaScript objects; subsequent external mutation can invalidate a previo
 checked value. There is no `NameFromUnknown` decoder or `SchemaInput<Name>` for
 contracts.
 
+When a callback-bearing contract does not generate a decoder, type checking reports
+`FS_REQUIRE_CHECKED_CALLBACKS` at the schema declaration with the unsupported reason.
+The warning is enabled by default; set `rules.requireCheckedCallbacks` to `"error"` in
+`funkscript.config.fun` to reject unchecked callback contracts as unsafe, or `"off"` to
+silence the warning.
+
 For adjacent runtime boundaries: `jsInterop` (`funkscript/js`) preserves raw `unknown`
 without `Option` wrapping when the foreign TypeScript return type is `any` or `unknown`,
 and `fromZod(zodSchema)(input)` (`funkscript/zod`) invokes synchronous decoding and

@@ -12,6 +12,7 @@ import type {
   UpperIdentifier,
 } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
+import type { CheckedDecoderSkip } from "../record-contracts.js";
 import type { resolveRuleSettings } from "../rule-settings.js";
 import type { AuthoringReport } from "./authoring-report.js";
 
@@ -228,9 +229,17 @@ export function checkAuthoringRules(
   program: Program,
   settings: ReturnType<typeof resolveRuleSettings>,
   report: AuthoringReport,
+  checkedDecoderSkips?: ReadonlyMap<string, CheckedDecoderSkip>,
 ): void {
   if (Object.values(settings).every(({ severity }) => severity === "off"))
     return;
+  for (const [contract, skip] of checkedDecoderSkips ?? []) {
+    report(
+      "requireCheckedCallbacks",
+      skip.span,
+      `${contract} has callbacks but no checked decoder was generated: ${skip.reason}.`,
+    );
+  }
 
   const rootScope: Scope = { bindings: new Map() };
   const contexts = new WeakMap<ASTNode, Context>();

@@ -76,6 +76,7 @@ See [configuration](../configuration/), the [agent workflow](../../guides/agents
 | `FS_NO_CONSOLE`                  | `FUN_TYPE_ERROR`           | Direct console access.                                             |
 | `FS_PREFER_OPTION`               | `FUN_TYPE_ERROR`           | Nullish interop type.                                              |
 | `FS_REQUIRE_TYPED_ERRORS`        | `FUN_TYPE_ERROR`           | Unstructured Effect error.                                         |
+| `FS_REQUIRE_CHECKED_CALLBACKS`   | `FUN_TYPE_ERROR`           | Callback contract has no checked decoder.                          |
 | `FS_MAX_FUNCTION_LENGTH`         | `FUN_TYPE_ERROR`           | Function too long.                                                 |
 | `FS_MAX_PARAMETERS`              | `FUN_TYPE_ERROR`           | Too many parameters.                                               |
 | `FS_MAX_PIPELINE_LENGTH`         | `FUN_TYPE_ERROR`           | Pipeline too long.                                                 |
