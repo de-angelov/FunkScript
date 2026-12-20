@@ -288,7 +288,8 @@ export error ValidationFailed = {
 ```
 
 A record schema containing functions or Effects is a compile-time contract, not a runtime
-decoder. TypeScript types can also be imported: `schema User = from ts<UserProfile>`.
+decoder; supported non-generic shapes also generate an explicit `NameDecodeChecked`
+boundary. TypeScript types can also be imported: `schema User = from ts<UserProfile>`.
 
 ## Effects
 

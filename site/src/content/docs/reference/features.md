@@ -105,7 +105,7 @@ The repository version of this map, with source file links, is
 | `as { ... }` AssemblyScript kernels         | Shipped | Compiles to WebAssembly with typed companions `.effect`, `.raw`, and `.scoped`; SIMD on.            |
 | `funkscript/zod`                            | Shipped | `fromZod` and `toZod`.                                                                              |
 | `funkscript/record`                         | Shipped | `omit`, `optionalProperty`, and `propertyPresence`.                                                 |
-| `funkscript/callback`                       | Partial | Checked adapters for explicit callback boundaries; only a narrow subset is generated.               |
+| `funkscript/callback` | Partial | Checked sync/Void/Promise/Effect adapters and `decodeCheckedRecord`; generated decoders cover mixed callbacks, optional `Option` fields, defaults, rest parameters, `Array`/`Record` containers, richer tagged payloads, and verified data schemas. |
 | `funkscript/valibot`                        | Shipped | [Sync and async decoding](../../guides/interop-valibot/) in both directions with nested errors and transformations. |
 | `funkscript/prettier`                       | Shipped | Prettier plugin for FunkScript sources.                                                             |
 

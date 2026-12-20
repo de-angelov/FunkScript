@@ -380,7 +380,8 @@ export function resolveImportedRecordFunctions(
   ): boolean => {
     if (
       (decl.body.kind !== "RecordSchema" &&
-        decl.body.kind !== "StructuralUnionSchema") ||
+        decl.body.kind !== "StructuralUnionSchema" &&
+        decl.body.kind !== "RefinementSchema") ||
       decl.typeParams?.length
     )
       return false;
@@ -428,11 +429,19 @@ export function resolveImportedRecordFunctions(
         return !type.typeArgs?.length && !shadowed.has(name);
       if (name === "Array" || name === "Option")
         return type.typeArgs?.length === 1 && supports(type.typeArgs[0]);
+      if (name === "Record")
+        return (
+          type.typeArgs?.length === 2 &&
+          supports(type.typeArgs[0]) &&
+          supports(type.typeArgs[1])
+        );
       return (
         !type.typeArgs?.length &&
         resolveDataLocal(program, file, name, seen, decl)
       );
     };
+    if (decl.body.kind === "RefinementSchema")
+      return supports(decl.body.baseType);
     if (decl.body.kind === "RecordSchema") {
       return decl.body.fields.every(
         (field) =>

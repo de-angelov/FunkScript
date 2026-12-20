@@ -315,13 +315,17 @@ export class Emitter {
   >();
   private readonly typeSignatureSchemas = new Map<string, TypeNode>();
   public needsCheckedRecordDecoder = false;
-  public checkedCallbackKinds = new Set<"sync" | "void" | "effect">();
+  public checkedCallbackKinds = new Set<
+    "sync" | "void" | "promise" | "effect"
+  >();
   public identityRecordSchemas = new Set<string>();
   /** Local record-schema fields, used to lower defaulted component props. */
   private readonly schemaRecordFields = new Map<string, RecordFieldSchema[]>();
   private jsxSyntaxCache: boolean | undefined;
   private serviceLayerNameCache: string | undefined;
   public checkedTaggedSchemas = new Map<string, TaggedUnionSchema>();
+  public taggedUnionNames = new Set<string>();
+  public taggedUnionSchemas = new Map<string, TaggedUnionSchema>();
   public recursiveTaggedUnions = new Set<string>();
   public variantFields = new Map<string, string[]>();
   private taggedUnionVariants = new Map<string, Set<string>>();
@@ -596,6 +600,8 @@ export class Emitter {
         decl.kind === "SchemaDeclaration" &&
         decl.body.kind === "TaggedUnionSchema"
       ) {
+        this.taggedUnionNames.add(decl.id.name);
+        this.taggedUnionSchemas.set(decl.id.name, decl.body);
         this.taggedUnionParameters.set(decl.id.name, decl.typeParams ?? []);
         this.importedTaggedUnionNames.delete(decl.id.name);
         this.taggedUnionVariants.set(
@@ -811,6 +817,8 @@ export class Emitter {
         helpers.push("checkedSync as $funkscriptCheckedSync");
       if (this.checkedCallbackKinds.has("void"))
         helpers.push("checkedSyncVoid as $funkscriptCheckedSyncVoid");
+      if (this.checkedCallbackKinds.has("promise"))
+        helpers.push("checkedPromise as $funkscriptCheckedPromise");
       if (this.checkedCallbackKinds.has("effect"))
         helpers.push(
           "checkedEffect as $funkscriptCheckedEffect",

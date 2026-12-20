@@ -20,6 +20,8 @@ export interface SchemaEmitterContext {
   runtimeSchemaNames: Set<string>;
   identityRecordSchemas: Set<string>;
   checkedTaggedSchemas: Map<string, TaggedUnionSchema>;
+  taggedUnionNames: ReadonlySet<string>;
+  taggedUnionSchemas: ReadonlyMap<string, TaggedUnionSchema>;
   recursiveTaggedUnions: ReadonlySet<string>;
   genericDataSchemas: Map<string, number>;
   genericSchemaDeclarations: Map<string, SchemaDeclaration>;

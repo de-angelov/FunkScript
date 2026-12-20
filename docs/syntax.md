@@ -734,16 +734,20 @@ record contract**. They describe ordinary JavaScript objects and do not provide 
 runtime schema, `FromUnknown` decoder, or `SchemaInput` type. Some contracts also
 provide an explicit checked decoder as described below. This distinction applies to the whole
 record: adding a function or Effect field to a data schema changes it into a contract.
-A contract has no `FromUnknown` decoder or `SchemaInput` type. For the narrow
-supported case of non-generic records with synchronous callback fields, the compiler
-generates `NameDecodeChecked(input)` for supported primitive, local data-schema,
-local tagged-union with primitive or verified record payload, and unambiguously imported simple data-schema types (including named value re-exports). Optional fields are supported for synchronous contracts. `Void` callbacks
-ignore the foreign return value and discard arguments beyond the declared signature. For
-Effect-returning callbacks it accepts a statically typed contract, and generates a
-`NameChecked` type that adds `CallbackBoundaryError` while preserving the declared
-error and service types. Foreign Effect failure types and service requirements are
-trusted, not runtime-validated. Other contract shapes have no generated checked decoder yet. See [checked foreign
-callbacks](callback-boundaries.md) for details and explicit adapters.
+A contract has no `FromUnknown` decoder or `SchemaInput` type. For the supported case of
+non-generic records with synchronous, Void, Promise, or Effect callback fields, the
+compiler generates `NameDecodeChecked(input)` for supported primitives, literals and
+unions, `Array`/`ReadonlyArray` and `Record` containers, defaulted fields, optional
+`Option<T>` data and callback fields, local or unambiguously imported data schemas, rest
+callback parameters, and local tagged unions with supported payloads. Mixed callback
+kinds are supported. `Void`
+callbacks ignore the foreign return value and discard arguments beyond the declared
+signature. For contracts containing Effect-returning callbacks it accepts a statically
+typed contract, and generates a `NameChecked` type that adds `CallbackBoundaryError`
+while preserving the declared error and service types. Foreign Effect failure types and
+service requirements are trusted, not runtime-validated. Other contract shapes have no
+generated checked decoder yet. See [checked foreign callbacks](callback-boundaries.md)
+for details and explicit adapters.
 
 ```funkscript
 export schema ButtonProps = {
@@ -757,9 +761,10 @@ export Button = (props: ButtonProps) =>
 ```
 
 Contract fields typed as `Option<T>` accept omitted, `null`, or `undefined` JavaScript properties and
-read as Effect `Option`s in FunkScript. Type checking verifies callback signatures for
-typed callers; no runtime validation of JavaScript values or callback signatures is
-performed. A contract may currently be used as a direct, required function parameter;
+read as Effect `Option`s in FunkScript; generated checked decoders map those values to
+`Option.none()` for both data and callback fields. Type checking verifies callback
+signatures for typed callers; no runtime validation of JavaScript values or callback
+signatures is performed without a generated checked decoder or explicit adapter. A contract may currently be used as a direct, required function parameter;
 the forwarding restrictions above apply. Its declaration carries type-only metadata
 through TypeScript's declaration output so FunkScript can recover optional-field
 semantics from a package. Declaration tooling must preserve that metadata. Optional

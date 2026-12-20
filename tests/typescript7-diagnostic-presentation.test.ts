@@ -25,7 +25,7 @@ it.each([
   ],
   [
     "CHECKED_DECODER_UNSUPPORTED",
-    "schema Service = { run: Option<(value: String) => Effect<String, String>> }\nexport decode = (input: Unknown) => ServiceDecodeChecked(input)",
+    "schema Service = { run: (values: Map<String, Number>) => Effect<String, String> }\nexport decode = (input: Unknown) => ServiceDecodeChecked(input)",
   ],
 ])("preserves actionable %s errors", async (code, source) => {
   const file = "src/__ts7_contracts__/contract.fun";

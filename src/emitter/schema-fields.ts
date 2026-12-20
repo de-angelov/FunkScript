@@ -1,6 +1,7 @@
 import type {
   EffectTypeNode,
   FunctionTypeNode,
+  Parameter,
   RecordFieldSchema,
   SchemaDeclaration,
   TypeNode,
@@ -30,61 +31,198 @@ export function emitRecordFieldSchema(
   return `${base}.pipe(${stages.join(", ")})`;
 }
 
+type CallbackKind = "sync" | "void" | "effect" | "promise";
+
+interface CheckedCallback {
+  field: RecordFieldSchema;
+  fn: FunctionTypeNode;
+  option: boolean;
+  kind: CallbackKind;
+}
+
+const unwrapParenthesized = (type: TypeNode): TypeNode =>
+  type.kind === "ParenthesizedTypeNode"
+    ? unwrapParenthesized(type.typeNode)
+    : type;
+
 export function emitCheckedRecordDecoder(
   ctx: SchemaEmitterContext,
   decl: SchemaDeclaration,
   exp: string,
 ): string {
   if (decl.body.kind !== "RecordSchema" || decl.typeParams?.length) return "";
-  const primitive = (type: TypeNode | undefined): boolean =>
-    type?.kind === "TypeReferenceNode" &&
-    !type.typeArgs?.length &&
-    ["String", "Number", "Boolean"].includes(type.name.name) &&
-    !ctx.declaredTypeNames.has(type.name.name);
-  const codec = (type: TypeNode | undefined): type is TypeReferenceNode =>
-    !!type &&
-    type.kind === "TypeReferenceNode" &&
-    ((!type.typeArgs?.length &&
-      (primitive(type) ||
-        ctx.identityRecordSchemas.has(type.name.name) ||
-        ctx.checkedTaggedSchemas.has(type.name.name) ||
-        ctx.options.importedIdentitySchemas?.has(type.name.name) === true)) ||
-      (type.name.name === "Option" &&
-        type.typeArgs?.length === 1 &&
-        codec(type.typeArgs[0])));
+  const isPrimitiveName = (name: string): boolean =>
+    ["String", "Number", "Boolean"].includes(name) &&
+    !ctx.declaredTypeNames.has(name);
+  const primitive = (type: TypeNode | undefined): boolean => {
+    const resolved = type ? unwrapParenthesized(type) : undefined;
+    return (
+      resolved?.kind === "TypeReferenceNode" &&
+      !resolved.typeArgs?.length &&
+      isPrimitiveName(resolved.name.name)
+    );
+  };
+  const isVoidType = (type: TypeNode): boolean => {
+    const resolved = unwrapParenthesized(type);
+    return (
+      resolved.kind === "TypeReferenceNode" &&
+      resolved.name.name === "Void" &&
+      !resolved.typeArgs?.length &&
+      !ctx.declaredTypeNames.has("Void")
+    );
+  };
+  const supportsValue = (
+    type: TypeNode | undefined,
+    seen: ReadonlySet<string> = new Set(),
+  ): boolean => {
+    if (!type) return false;
+    const resolved = unwrapParenthesized(type);
+    if (resolved.kind === "LiteralTypeNode") return true;
+    if (resolved.kind === "ArrayTypeNode")
+      return supportsValue(resolved.elementType, seen);
+    if (resolved.kind === "UnionTypeNode")
+      return (
+        resolved.types.length > 0 &&
+        resolved.types.every((member) => supportsValue(member, seen))
+      );
+    if (resolved.kind !== "TypeReferenceNode") return false;
+    const name = resolved.name.name;
+    if (!resolved.typeArgs?.length) {
+      if (primitive(resolved)) return true;
+      if (ctx.checkedTaggedSchemas.has(name)) return true;
+      if (ctx.taggedUnionNames.has(name))
+        return supportsTaggedUnion(name, seen);
+      return (
+        (ctx.runtimeSchemaNames.has(name) && !ctx.taggedUnionNames.has(name)) ||
+        ctx.identityRecordSchemas.has(name) ||
+        ctx.options.importedIdentitySchemas?.has(name) === true ||
+        ctx.options.importedDataSchemas?.has(name) === true
+      );
+    }
+    if (ctx.declaredTypeNames.has(name)) return false;
+    if (name === "Option" && resolved.typeArgs.length === 1)
+      return supportsValue(resolved.typeArgs[0], seen);
+    if (
+      (name === "Array" || name === "ReadonlyArray") &&
+      resolved.typeArgs.length === 1
+    )
+      return supportsValue(resolved.typeArgs[0], seen);
+    if (name === "Record" && resolved.typeArgs.length === 2)
+      return (
+        supportsValue(resolved.typeArgs[0], seen) &&
+        supportsValue(resolved.typeArgs[1], seen)
+      );
+    return false;
+  };
+  const supportsTaggedUnion = (
+    name: string,
+    seen: ReadonlySet<string>,
+  ): boolean => {
+    if (ctx.checkedTaggedSchemas.has(name)) return true;
+    if (
+      seen.has(name) ||
+      !ctx.runtimeSchemaNames.has(name) ||
+      ctx.recursiveTaggedUnions.has(name)
+    )
+      return false;
+    const tagged = ctx.taggedUnionSchemas.get(name);
+    if (!tagged) return false;
+    const next = new Set(seen).add(name);
+    return tagged.variants.every((variant) =>
+      variant.fields.every(
+        (field) =>
+          field.name.name !== "_tag" &&
+          supportsValue(field.typeAnnotation, next),
+      ),
+    );
+  };
+  const callbackShape = (
+    type: TypeNode,
+  ): { fn: FunctionTypeNode; option: boolean } | undefined => {
+    const resolved = unwrapParenthesized(type);
+    if (resolved.kind === "FunctionTypeNode")
+      return { fn: resolved, option: false };
+    if (
+      resolved.kind === "TypeReferenceNode" &&
+      resolved.name.name === "Option" &&
+      resolved.typeArgs?.length === 1 &&
+      !ctx.declaredTypeNames.has("Option")
+    ) {
+      const inner = unwrapParenthesized(resolved.typeArgs[0]);
+      if (inner.kind === "FunctionTypeNode") return { fn: inner, option: true };
+    }
+    return undefined;
+  };
+  const restElementType = (type: TypeNode): TypeNode | undefined => {
+    const resolved = unwrapParenthesized(type);
+    if (resolved.kind === "ArrayTypeNode") return resolved.elementType;
+    if (
+      resolved.kind === "TypeReferenceNode" &&
+      (resolved.name.name === "Array" ||
+        resolved.name.name === "ReadonlyArray") &&
+      resolved.typeArgs?.length === 1 &&
+      !ctx.declaredTypeNames.has(resolved.name.name)
+    )
+      return resolved.typeArgs[0];
+    return undefined;
+  };
   const fields = decl.body.fields;
-  const hasEffect = fields.some(
-    (field) =>
-      field.typeAnnotation.kind === "FunctionTypeNode" &&
-      field.typeAnnotation.returnType.kind === "EffectTypeNode",
-  );
-  if (!fields.some((field) => field.typeAnnotation.kind === "FunctionTypeNode"))
-    return "";
+  const callbacks: CheckedCallback[] = [];
   for (const field of fields) {
-    if (field.defaultValue || field.name.name === "__proto__") return "";
-    const type = field.typeAnnotation;
-    if (type.kind === "FunctionTypeNode") {
-      if (
-        type.typeParams?.length ||
-        type.params.some(
-          (param) => param.isRest || !codec(param.typeAnnotation),
-        )
-      )
+    if (field.name.name === "__proto__") return "";
+    const callback = callbackShape(field.typeAnnotation);
+    if (callback) {
+      if (field.defaultValue) return "";
+      callbacks.push({
+        field,
+        fn: callback.fn,
+        option: callback.option,
+        kind: "sync",
+      });
+    } else if (!supportsValue(field.typeAnnotation)) return "";
+  }
+  if (callbacks.length === 0) return "";
+  for (const callback of callbacks) {
+    const { fn } = callback;
+    if (fn.typeParams?.length) return "";
+    for (let index = 0; index < fn.params.length; index++) {
+      const param = fn.params[index];
+      if (param.defaultValue) return "";
+      if (param.isRest) {
+        if (index !== fn.params.length - 1) return "";
+        const element = restElementType(param.typeAnnotation!);
+        if (!element || !supportsValue(element)) return "";
+      } else if (!supportsValue(param.typeAnnotation)) {
         return "";
-      if (type.returnType.kind === "EffectTypeNode") {
-        if (!codec(type.returnType.success)) return "";
-      } else if (
-        hasEffect ||
-        !(
-          primitive(type.returnType) ||
-          (type.returnType.kind === "TypeReferenceNode" &&
-            type.returnType.name.name === "Void" &&
-            !type.returnType.typeArgs?.length &&
-            !ctx.declaredTypeNames.has("Void"))
-        )
-      )
+      }
+    }
+    const returnType = unwrapParenthesized(fn.returnType);
+    if (returnType.kind === "EffectTypeNode") {
+      if (!isVoidType(returnType.success) && !supportsValue(returnType.success))
         return "";
-    } else if (!codec(type)) return "";
+      callback.kind = "effect";
+      continue;
+    }
+    if (
+      returnType.kind === "TypeReferenceNode" &&
+      returnType.name.name === "Promise" &&
+      !ctx.declaredTypeNames.has("Promise") &&
+      returnType.typeArgs?.length === 1
+    ) {
+      const inner = returnType.typeArgs[0];
+      if (!isVoidType(inner) && !supportsValue(inner)) return "";
+      callback.kind = "promise";
+      continue;
+    }
+    if (isVoidType(returnType)) {
+      callback.kind = "void";
+      continue;
+    }
+    if (supportsValue(returnType)) {
+      callback.kind = "sync";
+      continue;
+    }
+    return "";
   }
   const name = `${decl.id.name}DecodeChecked`;
   if (
@@ -94,6 +232,7 @@ export function emitCheckedRecordDecoder(
   ) {
     return "";
   }
+  const hasEffect = callbacks.some((callback) => callback.kind === "effect");
   if (hasEffect) {
     const checkedName = `${decl.id.name}Checked`;
     if (
@@ -103,11 +242,21 @@ export function emitCheckedRecordDecoder(
     )
       return "";
   }
+  const adaptersName = `$funkscript${decl.id.name}DecodeCheckedAdapters`;
+  if (
+    ctx.bindings.has(adaptersName) ||
+    ctx.userImportBindings.has(adaptersName)
+  )
+    return "";
   ctx.addEffectImport("Schema");
   ctx.needsCheckedRecordDecoder = true;
   const checkedCodec = (type: TypeNode): string => {
-    if (type.kind === "TypeReferenceNode") {
-      const tagged = ctx.checkedTaggedSchemas.get(type.name.name);
+    const resolved = unwrapParenthesized(type);
+    if (resolved.kind === "ArrayTypeNode") {
+      return `Schema.Array(${checkedCodec(resolved.elementType)})`;
+    }
+    if (resolved.kind === "TypeReferenceNode") {
+      const tagged = ctx.checkedTaggedSchemas.get(resolved.name.name);
       if (tagged) {
         const checks = tagged.variants
           .map((variant) => {
@@ -134,71 +283,167 @@ export function emitCheckedRecordDecoder(
           .join(" || ");
         return `Schema.declare(($value: unknown): $value is ${ctx.emitTypeNode(type)} => typeof $value === "object" && $value !== null && !globalThis.Array.isArray($value) && (${checks}))`;
       }
-      if (ctx.options.importedIdentitySchemas?.has(type.name.name))
-        return type.name.name;
+      if (ctx.options.importedIdentitySchemas?.has(resolved.name.name))
+        return resolved.name.name;
+      if (ctx.options.importedDataSchemas?.has(resolved.name.name))
+        return resolved.name.name;
+      if (ctx.taggedUnionNames.has(resolved.name.name)) {
+        return resolved.name.name;
+      }
+      if (
+        !ctx.declaredTypeNames.has(resolved.name.name) &&
+        resolved.name.name === "Option" &&
+        resolved.typeArgs?.length === 1
+      ) {
+        return `Schema.Option(${checkedCodec(resolved.typeArgs[0])})`;
+      }
+      if (
+        !ctx.declaredTypeNames.has(resolved.name.name) &&
+        (resolved.name.name === "Array" ||
+          resolved.name.name === "ReadonlyArray") &&
+        resolved.typeArgs?.length === 1
+      ) {
+        return `Schema.Array(${checkedCodec(resolved.typeArgs[0])})`;
+      }
+      if (
+        !ctx.declaredTypeNames.has(resolved.name.name) &&
+        resolved.name.name === "Record" &&
+        resolved.typeArgs?.length === 2
+      ) {
+        return `Schema.Record(${checkedCodec(resolved.typeArgs[0])}, ${checkedCodec(resolved.typeArgs[1])})`;
+      }
     }
     return emitSchemaTypeField(ctx, type);
   };
-  const data = fields
-    .filter((field) => field.typeAnnotation.kind !== "FunctionTypeNode")
-    .map((field) => {
-      const optionInner = extractOptionInnerType(field.typeAnnotation);
-      if (optionInner) {
-        return `${emitPropertyKey(field.name.name)}: Schema.OptionFromOptionalNullOr(${checkedCodec(optionInner)}, { onNoneEncoding: "omit" })`;
-      }
-      return `${emitPropertyKey(field.name.name)}: ${checkedCodec(field.typeAnnotation)}`;
-    })
-    .join(", ");
-  const callbacks = fields
-    .filter((field) => field.typeAnnotation.kind === "FunctionTypeNode")
-    .map((field) => {
-      const type = field.typeAnnotation as FunctionTypeNode;
-      const args = type.params
-        .map((param) => checkedCodec(param.typeAnnotation!))
-        .join(", ");
-      if (type.returnType.kind === "EffectTypeNode") {
-        ctx.checkedCallbackKinds.add("effect");
-        const callbackType = `${decl.id.name}[${JSON.stringify(field.name.name)}]`;
-        return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funkscriptCheckedEffect($value as ${callbackType}, Schema.Tuple([${args}]), ${checkedCodec(type.returnType.success)})`;
-      }
-      if (
-        type.returnType.kind === "TypeReferenceNode" &&
-        type.returnType.name.name === "Void"
-      ) {
-        ctx.checkedCallbackKinds.add("void");
-        return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funkscriptCheckedSyncVoid($value, Schema.Tuple([${args}]), ${type.params.length})`;
-      }
-      ctx.checkedCallbackKinds.add("sync");
-      return `${emitPropertyKey(field.name.name)}: ($value: unknown) => $funkscriptCheckedSync($value, Schema.Tuple([${args}]), ${emitSchemaTypeField(ctx, type.returnType)})`;
-    })
-    .join(", ");
-  if (hasEffect) {
-    const callbackFields = fields.filter(
-      (field) => field.typeAnnotation.kind === "FunctionTypeNode",
+  const emitResultSchema = (type: TypeNode): string =>
+    isVoidType(type) ? "Schema.Void" : checkedCodec(type);
+  const emitArgsSchema = (fn: FunctionTypeNode): string => {
+    const fixed = fn.params.filter((param) => !param.isRest);
+    const rest = fn.params.find((param) => param.isRest);
+    const fixedSchemas = fixed.map((param) =>
+      checkedCodec(param.typeAnnotation!),
     );
-    const keys = callbackFields
-      .map((field) => JSON.stringify(field.name.name))
+    if (rest) {
+      const element = restElementType(rest.typeAnnotation!);
+      return `Schema.TupleWithRest(Schema.Tuple([${fixedSchemas.join(", ")}]), [${checkedCodec(element!)}])`;
+    }
+    return `Schema.Tuple([${fixedSchemas.join(", ")}])`;
+  };
+  const emitParamType = (param: Parameter): string => {
+    const rest = param.isRest ? "..." : "";
+    return `${rest}${ctx.emitBindingTarget(param.name)}: ${ctx.emitTypeNode(param.typeAnnotation!)}`;
+  };
+  const data = fields
+    .filter((field) => !callbackShape(field.typeAnnotation))
+    .map((field) => {
+      const optionInner = !field.defaultValue
+        ? extractOptionInnerType(field.typeAnnotation)
+        : undefined;
+      let schemaExpr: string;
+      if (optionInner) {
+        schemaExpr = `Schema.OptionFromOptionalNullOr(${checkedCodec(optionInner)}, { onNoneEncoding: "omit" })`;
+      } else {
+        schemaExpr = checkedCodec(field.typeAnnotation);
+        if (field.refinement) {
+          const stages = flattenPipelineStages(field.refinement).map((stage) =>
+            emitRefinementStage(ctx, stage),
+          );
+          schemaExpr = `${schemaExpr}.pipe(${stages.join(", ")})`;
+        }
+        if (field.defaultValue) {
+          ctx.addEffectImport("Effect");
+          schemaExpr = `${schemaExpr}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(field.defaultValue)})))`;
+        }
+      }
+      return `${emitPropertyKey(field.name.name)}: ${schemaExpr}`;
+    })
+    .join(", ");
+  const schemaDeclarations: string[] = [];
+  const adapters = callbacks
+    .map((callback, index) => {
+      const { fn, kind, option, field } = callback;
+      const key = emitPropertyKey(field.name.name);
+      const argsName = `$args${index}`;
+      const resultName = `$result${index}`;
+      schemaDeclarations.push(`const ${argsName} = ${emitArgsSchema(fn)};`);
+      let call: string;
+      if (kind === "effect") {
+        ctx.checkedCallbackKinds.add("effect");
+        ctx.addEffectImport("Effect");
+        const output = unwrapParenthesized(fn.returnType) as EffectTypeNode;
+        const error = output.error ? ctx.emitTypeNode(output.error) : "never";
+        const requirements = output.requirements
+          ? ctx.emitTypeNode(output.requirements)
+          : "never";
+        schemaDeclarations.push(
+          `const ${resultName} = ${emitResultSchema(output.success)};`,
+        );
+        call = `$funkscriptCheckedEffect(($value as (...values: unknown[]) => Effect.Effect<unknown, ${error}, ${requirements}>), ${argsName}, ${resultName})`;
+      } else if (kind === "promise") {
+        ctx.checkedCallbackKinds.add("promise");
+        const returnType = unwrapParenthesized(fn.returnType);
+        if (returnType.kind !== "TypeReferenceNode") return "";
+        const promiseResult = returnType.typeArgs?.[0];
+        if (!promiseResult) return "";
+        schemaDeclarations.push(
+          `const ${resultName} = ${emitResultSchema(promiseResult)};`,
+        );
+        call = `$funkscriptCheckedPromise($value, ${argsName}, ${resultName})`;
+      } else if (kind === "void") {
+        ctx.checkedCallbackKinds.add("void");
+        const hasRest = fn.params.some((param) => param.isRest);
+        const maxArgs = hasRest ? "" : `, ${fn.params.length}`;
+        call = `$funkscriptCheckedSyncVoid($value, ${argsName}${maxArgs})`;
+      } else {
+        ctx.checkedCallbackKinds.add("sync");
+        schemaDeclarations.push(
+          `const ${resultName} = ${emitResultSchema(fn.returnType)};`,
+        );
+        call = `$funkscriptCheckedSync($value, ${argsName}, ${resultName})`;
+      }
+      const expression = option
+        ? (() => {
+            ctx.addEffectImport("Option");
+            return `$value === null || $value === undefined ? Option.none() : Option.some(${call})`;
+          })()
+        : call;
+      return `${key}: ($value: unknown) => ${expression}`;
+    })
+    .join(", ");
+  const optionKeys = callbacks
+    .filter((callback) => callback.option)
+    .map((callback) => JSON.stringify(callback.field.name.name));
+  const keyArgs =
+    optionKeys.length > 0
+      ? `[] as const, [${optionKeys.join(", ")}] as const`
+      : "[] as const";
+  const adaptersFactory = `const ${adaptersName} = (() => {\n  const build = () => {\n    ${schemaDeclarations.join("\n    ")}\n    return { ${adapters} };\n  };\n  let adapters: ReturnType<typeof build> | undefined;\n  return () => (adapters ??= build());\n})();`;
+  if (hasEffect) {
+    const effectCallbacks = callbacks.filter(
+      (callback) => callback.kind === "effect",
+    );
+    const keys = effectCallbacks
+      .map((callback) => JSON.stringify(callback.field.name.name))
       .join(" | ");
-    const checkedFields = callbackFields
-      .map((field) => {
-        const type = field.typeAnnotation as FunctionTypeNode;
-        const output = type.returnType as EffectTypeNode;
-        const params = type.params
-          .map(
-            (param) =>
-              `${ctx.emitBindingTarget(param.name)}: ${ctx.emitTypeNode(param.typeAnnotation!)}`,
-          )
-          .join(", ");
+    const checkedFields = effectCallbacks
+      .map((callback) => {
+        const { fn, option } = callback;
+        const output = unwrapParenthesized(fn.returnType) as EffectTypeNode;
+        const params = fn.params.map(emitParamType).join(", ");
+        const success = ctx.emitTypeNode(output.success);
         const error = output.error ? ctx.emitTypeNode(output.error) : "never";
         const requirements = output.requirements
           ? ctx.emitTypeNode(output.requirements)
           : "never";
         ctx.addEffectImport("Effect");
-        return `${emitPropertyKey(field.name.name)}: (${params}) => Effect.Effect<${ctx.emitTypeNode(output.success)}, ${error} | $funkscriptCallbackBoundaryError, ${requirements}>`;
+        const effectType = `Effect.Effect<${success}, ${error} | $funkscriptCallbackBoundaryError, ${requirements}>`;
+        const checkedFn = `(${params}) => ${effectType}`;
+        if (option) ctx.addEffectImport("Option");
+        return `${emitPropertyKey(callback.field.name.name)}: ${option ? `Option.Option<${checkedFn}>` : checkedFn}`;
       })
       .join("; ");
     const checkedName = `${decl.id.name}Checked`;
-    return `\n${exp}type ${checkedName} = Omit<${decl.id.name}, ${keys}> & { ${checkedFields} };\n${exp}const ${name} = ($input: ${decl.id.name}): ${checkedName} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} });`;
+    return `\n${adaptersFactory}\n${exp}type ${checkedName} = Omit<${decl.id.name}, ${keys}> & { ${checkedFields} };\n${exp}const ${name} = ($input: ${decl.id.name}): ${checkedName} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), ${adaptersName}(), ${keyArgs});`;
   }
-  return `\n${exp}const ${name} = ($input: unknown): ${decl.id.name} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), { ${callbacks} }, [] as const);`;
+  return `\n${adaptersFactory}\n${exp}const ${name} = ($input: unknown): ${decl.id.name} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${data} }), ${adaptersName}(), ${keyArgs});`;
 }

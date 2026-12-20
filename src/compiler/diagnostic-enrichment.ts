@@ -27,7 +27,7 @@ export function recordContractDecoderDiagnostic(
       code,
       message:
         suffix === "DecodeChecked"
-          ? `${contract} has no generated checked decoder for this signature. Only required callbacks with supported primitive or local data-schema arguments and results are supported; use explicit callback adapters for other shapes.`
+          ? `${contract} has no generated checked decoder for this signature. Checked decoders support non-generic callback fields whose data, arguments and results use supported primitives, literals/unions, local or imported data schemas, and verified tagged unions; use explicit callback adapters for other shapes.`
           : `${contract} is a compile-time record contract and has no generated FromUnknown decoder. Use its DecodeChecked function when supported, or validate data separately and use an explicit checked callback boundary.`,
     };
   }

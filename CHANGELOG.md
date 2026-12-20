@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `funkscript/callback` now includes `checkedPromise`, caches wrappers weakly by callback and
+  schema identity, and the generated `NameDecodeChecked` decoder supports mixed
+  sync/Void/Promise/Effect callbacks, optional `Option` callback fields, defaulted data fields,
+  rest callback parameters, literal unions, `Array`/`ReadonlyArray` and `Record` containers,
+  richer tagged-union payloads, and local/imported data schemas including refinements. Generated
+  adapters reuse their schemas so repeated decodes retain wrapper identity.
 ## 0.2.30
 
 - Valibot interoperability now supports asynchronous decoding in both directions. `toValibotSchema` delegates to the original Effect decoder, preserving checks, transformations and defaults. It returns a validation pipeline, so migrate code that inspects native Valibot object or variant metadata. See the [migration guide](docs/interop-valibot.md).

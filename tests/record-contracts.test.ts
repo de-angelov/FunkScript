@@ -4,6 +4,7 @@ import {
   checkedSync,
   checkedSyncVoid,
   checkedEffect,
+  checkedPromise,
   decodeCheckedRecord,
 } from "../src/interop/callback.js";
 import {
@@ -231,7 +232,7 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
     ).toThrow();
     expect(() => props.onEvent({ _tag: "Unknown" })).toThrow();
     const unsupported = await compile(
-      "schema Payload = { x: Option<String> }\nschema Event = | Selected(value: Payload)\nschema Props = { onEvent: (value: Event) => Void }",
+      "schema Payload = { handle: (value: String) => String }\nschema Event = | Selected(value: Payload)\nschema Props = { onEvent: (value: Event) => Void }",
       "unsupported.fun",
     );
     expect(unsupported.typescript).not.toContain("PropsDecodeChecked");
@@ -493,12 +494,12 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
     );
     expect(owned.typescript).not.toContain("$funkscriptDecodeCheckedRecord");
     const unsupported = await compile(
-      "schema Service = { run: Option<(value: String) => Effect<String, String>> }",
+      "schema Service = { run: (values: Map<String, Number>) => Effect<String, String> }",
       "service.fun",
     );
     expect(unsupported.typescript).not.toContain("ServiceDecodeChecked");
     const failure = await typeCheck(
-      "schema Service = { run: Option<(value: String) => Effect<String, String>> }\nexport decode = (input: Unknown) => ServiceDecodeChecked(input)",
+      "schema Service = { run: (values: Map<String, Number>) => Effect<String, String> }\nexport decode = (input: Unknown) => ServiceDecodeChecked(input)",
       "service.fun",
     );
     expect(failure.formattedOutput).toContain(
@@ -846,4 +847,383 @@ export readZip = (addr: AddressSchema) => addr.zip
     expect(readZip(decodedNoZip)).toEqual(Option.none());
     expect(() => AddressSchemaFromUnknown({ zip: "90210" })).toThrow();
   });
+  it("decodes Option callback fields, defaults, literal fields, and Promise callbacks", async () => {
+    const source = `export schema Props = {
+  label: String = "untitled"
+  kind: "save" | "delete"
+  onClick: Option<(value: String) => Void>
+  run: (value: Number) => String
+  loadNumber: (value: String) => Promise<Number>
+}
+export decode = (input: Unknown) => PropsDecodeChecked(input)`;
+    const checked = await typeCheck(source, "mixed.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { decode } = await execute(source, {
+      filename: "mixed.fun",
+      scope: {
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptCheckedPromise: checkedPromise,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
+      },
+    });
+    const rawRun = (n: number) => String(n + 1);
+    const rawFetch = async (s: string) => Number(s) + 1;
+    const sharedListener = () => {};
+    const omitted = decode({ kind: "save", run: rawRun, loadNumber: rawFetch });
+    expect(omitted.label).toBe("untitled");
+    expect(omitted.kind).toBe("save");
+    expect(omitted.onClick).toEqual(Option.none());
+    expect(omitted.run(2)).toBe("3");
+    expect(await omitted.loadNumber("2")).toBe(3);
+    const explicitNull = decode({
+      label: "x",
+      kind: "delete",
+      onClick: null,
+      run: rawRun,
+      loadNumber: rawFetch,
+    });
+    expect(explicitNull.onClick).toEqual(Option.none());
+    let seen: string | undefined;
+    const present = decode({
+      kind: "save",
+      onClick: (value: unknown) => {
+        seen = value as string;
+        return 99;
+      },
+      run: rawRun,
+      loadNumber: rawFetch,
+    });
+    expect(present.onClick).toEqual(Option.some(expect.any(Function)));
+    Option.getOrThrow(present.onClick)("BG");
+    expect(seen).toBe("BG");
+    expect(() =>
+      decode({ kind: "other", run: rawRun, loadNumber: rawFetch }),
+    ).toThrow();
+    expect(() =>
+      decode({
+        kind: "save",
+        onClick: 12,
+        run: rawRun,
+        loadNumber: rawFetch,
+      }),
+    ).toThrow();
+    expect(() =>
+      decode({ kind: "save", run: () => 1, loadNumber: rawFetch }).run(1),
+    ).toThrow();
+    const badPromise = decode({
+      kind: "save",
+      run: rawRun,
+      loadNumber: () => Promise.resolve("bad"),
+    });
+    await expect(badPromise.loadNumber("2")).rejects.toMatchObject({
+      _tag: "CallbackBoundaryError",
+      stage: "result",
+    });
+    // Repeated decodes of the same callback retain wrapper identity for listeners.
+    const shared = Option.getOrThrow(
+      decode({
+        kind: "save",
+        onClick: sharedListener,
+        run: rawRun,
+        loadNumber: rawFetch,
+      }).onClick,
+    );
+    const sharedAgain = Option.getOrThrow(
+      decode({
+        kind: "save",
+        onClick: sharedListener,
+        run: rawRun,
+        loadNumber: rawFetch,
+      }).onClick,
+    );
+    expect(shared).toBe(sharedAgain);
+  }, 60000);
+
+  it("supports rest callback parameters and mixed sync/Effect/Promise contracts", async () => {
+    const source = `import { Effect } from "effect"
+export schema Handler = {
+  log: (prefix: String, ...values: Array<Number>) => String
+  notify: (...values: Array<String>) => Void
+  save: (value: String) => Promise<Number>
+  load: (id: String) => Effect<Number, String>
+  onClick: Option<(value: String) => Effect<String, String>>
+}
+export decode = (input: Handler) => HandlerDecodeChecked(input)`;
+    const checked = await typeCheck(source, "mixed-effect.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const compiled = await compile(source, "mixed-effect.fun");
+    expect(compiled.typescript).toContain("HandlerChecked");
+    expect(compiled.typescript).toContain(
+      "checkedPromise as $funkscriptCheckedPromise",
+    );
+    expect(compiled.typescript).toContain(
+      "Option.Option<(value: string) => Effect.Effect<string, string | $funkscriptCallbackBoundaryError, never>>",
+    );
+    const { decode } = await execute(source, {
+      filename: "mixed-effect.fun",
+      scope: {
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptCheckedPromise: checkedPromise,
+        $funkscriptCheckedEffect: checkedEffect,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
+      },
+    });
+    let logged: unknown;
+    const handler = decode({
+      log: (...values: unknown[]) => {
+        logged = values;
+        return String(values.length);
+      },
+      notify: () => 42,
+      save: async (value: string) => Number(value) + 1,
+      load: (id: string) => Effect.succeed(id.length),
+    });
+    expect(handler.log("p", 1, 2)).toBe("3");
+    expect(logged).toEqual(["p", 1, 2]);
+    expect(() => handler.log("p", 1, "bad" as unknown as number)).toThrow();
+    expect(handler.notify("a", "b")).toBeUndefined();
+    expect(await handler.save("4")).toBe(5);
+    expect(await Effect.runPromise(handler.load("ab"))).toBe(2);
+    expect(handler.onClick).toEqual(Option.none());
+    const withOptional = decode({
+      log: () => "ok",
+      notify: () => {},
+      save: async () => 1,
+      load: () => Effect.succeed(1),
+      onClick: (value: unknown) => Effect.succeed(String(value).toUpperCase()),
+    });
+    const checkedOnClick = Option.getOrThrow(withOptional.onClick);
+    expect(await Effect.runPromise(checkedOnClick("hi"))).toBe("HI");
+    const bad = Option.getOrThrow(
+      decode({
+        log: () => "ok",
+        notify: () => {},
+        save: async () => 1,
+        load: () => Effect.succeed(1),
+        onClick: () => Effect.succeed(42),
+      }).onClick,
+    );
+    const badResult = await Effect.runPromise(Effect.result(bad("hi")));
+    expect(badResult).toMatchObject({
+      _tag: "Failure",
+      failure: { _tag: "CallbackBoundaryError", stage: "result" },
+    });
+  }, 60000);
+
+  it("uses local refined data schemas in generated callbacks and data fields", async () => {
+    const source = `export schema Positive = Number |> Schema.check(Schema.isGreaterThan(0))
+export schema Action = {
+  label: String |> Schema.check(Schema.isMinLength(1))
+  amount: Positive
+  run: (value: Positive) => Positive
+}
+export decode = (input: Unknown) => ActionDecodeChecked(input)`;
+    const checked = await typeCheck(source, "refined.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { decode } = await execute(source, {
+      filename: "refined.fun",
+      scope: {
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
+      },
+    });
+    let seen: unknown;
+    const action = decode({
+      label: "ok",
+      amount: 2,
+      run: (value: unknown) => {
+        seen = value;
+        return Number(value) * 2;
+      },
+    });
+    expect(action.amount).toBe(2);
+    expect(action.run(3)).toBe(6);
+    expect(seen).toBe(3);
+    expect(() => decode({ label: "", amount: 2, run: () => 1 })).toThrow();
+    expect(() => decode({ label: "ok", amount: -1, run: () => 1 })).toThrow();
+    expect(() =>
+      decode({ label: "ok", amount: 2, run: () => 0 }).run(1),
+    ).toThrow();
+    expect(() => action.run(-1)).toThrow();
+  }, 60000);
+
+  it("uses imported refined data schemas in generated checked decoders", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "fun-import-refined-"));
+    try {
+      await mkdir(path.join(root, "node_modules"), { recursive: true });
+      await symlink(
+        path.resolve("node_modules/effect"),
+        path.join(root, "node_modules/effect"),
+        "dir",
+      );
+      await symlink(
+        process.cwd(),
+        path.join(root, "node_modules/funkscript"),
+        "dir",
+      );
+      const positive = `export schema Positive = Number |> Schema.check(Schema.isGreaterThan(0))
+export schema Action = { amount: Positive, run: (value: Positive) => Positive }`;
+      const source = `import { Positive } from "./positive.js"
+export schema Props = { amount: Positive, run: (value: Positive) => Positive }
+export decode = (input: Unknown) => PropsDecodeChecked(input)`;
+      const files = { "positive.fun": positive, "props.fun": source };
+      await writeFile(path.join(root, "positive.fun"), positive);
+      await writeFile(path.join(root, "props.fun"), source);
+      const checked = await Effect.runPromise(
+        typeCheckVirtualFiles(files, {
+          cwd: root,
+          compilerOptions: { rootDir: root },
+        }),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+      const compiled = await compile(source, path.join(root, "props.fun"));
+      expect(compiled.typescript).toContain("export const PropsDecodeChecked");
+      const compiledPositive = await compile(
+        positive,
+        path.join(root, "positive.fun"),
+      );
+      expect(compiledPositive.typescript).toContain("Positive");
+      const PositiveSchema = Schema.Number.pipe(
+        Schema.check(Schema.isGreaterThan(0)),
+      );
+      const { decode } = await execute(source, {
+        filename: path.join(root, "props.fun"),
+        scope: {
+          Positive: PositiveSchema,
+          $funkscriptCheckedSync: checkedSync,
+          $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
+        },
+      });
+      const decoded = decode({
+        amount: 2,
+        run: (value: unknown) => Number(value) + 1,
+      });
+      expect(decoded.amount).toBe(2);
+      expect(decoded.run(3)).toBe(4);
+      expect(() => decoded.run(-1)).toThrow();
+      expect(() => decode({ amount: 0, run: () => 1 })).toThrow();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 60000);
+  it("supports array and Record containers in generated data and callback schemas", async () => {
+    const source = `export schema Props = {
+  items: Array<String>
+  counts: Record<String, Number>
+  onItems: (items: Array<String>) => Array<String>
+  onCounts: (counts: Record<String, Number>) => Record<String, Number>
+  onSubmit: (items: Array<String>) => Void
+}
+export decode = (input: Unknown) => PropsDecodeChecked(input)`;
+    const checked = await typeCheck(source, "containers.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const compiled = await compile(source, "containers.fun");
+    expect(compiled.typescript).toContain("export const PropsDecodeChecked");
+    expect(compiled.typescript).toContain("Schema.Array(Schema.String)");
+    expect(compiled.typescript).toContain(
+      "Schema.Record(Schema.String, Schema.Number)",
+    );
+    const { decode } = await execute(source, {
+      filename: "containers.fun",
+      scope: {
+        $funkscriptCheckedSync: checkedSync,
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
+      },
+    });
+    let submitted: unknown;
+    const props = decode({
+      items: ["a", "b"],
+      counts: { x: 1, y: 2 },
+      onItems: (items: unknown) =>
+        (items as string[]).map((item) => item.toUpperCase()),
+      onCounts: (counts: unknown) => {
+        const record = counts as Record<string, number>;
+        return Object.fromEntries(
+          Object.entries(record).map(([key, value]) => [key, value + 1]),
+        );
+      },
+      onSubmit: (items: unknown) => {
+        submitted = items;
+        return 99;
+      },
+    });
+    expect(props.items).toEqual(["a", "b"]);
+    expect(props.counts).toEqual({ x: 1, y: 2 });
+    expect(props.onItems(["a", "b"])).toEqual(["A", "B"]);
+    expect(props.onCounts({ x: 1, y: 2 })).toEqual({ x: 2, y: 3 });
+    expect(props.onSubmit(["a", "b"])).toBeUndefined();
+    expect(submitted).toEqual(["a", "b"]);
+    expect(() => props.onItems(["a", 2 as unknown as string])).toThrow();
+    expect(() => props.onCounts({ x: "bad" as unknown as number })).toThrow();
+    expect(() =>
+      decode({
+        items: [1],
+        counts: {},
+        onItems: () => [],
+        onCounts: () => ({}),
+        onSubmit: () => {},
+      }),
+    ).toThrow();
+  }, 60000);
+
+  it("validates richer tagged-union payloads through their runtime schema", async () => {
+    const source = `export schema Payload = { tags: Option<String>, values: Array<Number> }
+export schema Event =
+  | Updated(payload: Payload)
+  | Reset
+export schema Props = {
+  event: Option<Event>
+  onEvent: (event: Event) => Void
+}
+export decode = (input: Unknown) => PropsDecodeChecked(input)`;
+    const checked = await typeCheck(source, "rich-tagged.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const compiled = await compile(source, "rich-tagged.fun");
+    expect(compiled.typescript).toContain("export const PropsDecodeChecked");
+    expect(compiled.typescript).toContain("Schema.Tuple([Event])");
+    const { decode, Reset } = await execute(source, {
+      filename: "rich-tagged.fun",
+      scope: {
+        $funkscriptCheckedSyncVoid: checkedSyncVoid,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
+      },
+    });
+    let seen: unknown;
+    const props = decode({
+      event: { _tag: "Updated", payload: { tags: "hot", values: [1, 2] } },
+      onEvent: (event: unknown) => {
+        seen = event;
+      },
+    });
+    const decodedEvent = Option.getOrThrow(props.event);
+    expect(decodedEvent).toMatchObject({ _tag: "Updated" });
+    expect(
+      (decodedEvent as { payload: { tags: unknown; values: unknown } }).payload
+        .tags,
+    ).toEqual(Option.some("hot"));
+    expect(
+      (decodedEvent as { payload: { tags: unknown; values: unknown } }).payload
+        .values,
+    ).toEqual([1, 2]);
+    props.onEvent(decodedEvent);
+    expect(seen).toMatchObject({ _tag: "Updated" });
+    expect(decode({ event: Reset, onEvent: () => {} }).event).toEqual(
+      Option.some(Reset),
+    );
+    expect(() =>
+      decode({
+        event: { _tag: "Updated", payload: { tags: 1, values: [1] } },
+        onEvent: () => {},
+      }),
+    ).toThrow();
+    expect(() =>
+      decode({
+        event: { _tag: "Updated", payload: { tags: "hot", values: ["bad"] } },
+        onEvent: () => {},
+      }),
+    ).toThrow();
+  }, 60000);
 });

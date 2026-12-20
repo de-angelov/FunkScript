@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { execute, typeCheck } from "./helpers/index.js";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import {
   CallbackBoundaryError,
   checkedEffect,
+  checkedPromise,
   checkedSync,
   decodeCheckedRecord,
 } from "../src/interop/callback.js";
@@ -235,4 +236,107 @@ describe("checked callback boundaries", () => {
       dislikes: 1,
     });
   }, 60000);
+  it("adapts Promise callbacks with boundary errors and preserved rejection reasons", async () => {
+    let calls = 0;
+    const foreign = async (n: string) => {
+      calls++;
+      return String(Number(n) + 1);
+    };
+    const wrapped = checkedPromise(foreign, args, result);
+    expect(wrapped).not.toBe(foreign);
+    expect(await wrapped(2)).toBe(3);
+    expect(calls).toBe(1);
+    expect(checkedPromise(foreign, args, result)).toBe(wrapped);
+    const badArgs = checkedPromise(
+      async () => {
+        calls++;
+        return "1";
+      },
+      args,
+      result,
+    );
+    await expect(badArgs(NaN)).rejects.toMatchObject({
+      _tag: "CallbackBoundaryError",
+      stage: "arguments",
+    });
+    const badOutput = checkedPromise(async () => "bad", args, result);
+    await expect(badOutput(1)).rejects.toMatchObject({
+      _tag: "CallbackBoundaryError",
+      stage: "result",
+    });
+    const nonPromise = checkedPromise(
+      (() => 2) as unknown as (n: string) => Promise<string>,
+      args,
+      result,
+    );
+    await expect(nonPromise(1)).rejects.toMatchObject({
+      _tag: "CallbackBoundaryError",
+      stage: "invocation",
+    });
+    const reason = new Error("async failure");
+    const rejected = checkedPromise(
+      async () => Promise.reject(reason),
+      args,
+      result,
+    );
+    await expect(rejected(1)).rejects.toBe(reason);
+    const thrown = new Error("sync throw");
+    const throwing = checkedPromise(
+      (() => {
+        throw thrown;
+      }) as unknown as (n: string) => Promise<string>,
+      args,
+      result,
+    );
+    expect(() => throwing(1)).toThrow(thrown);
+    expect(() => checkedPromise(null, args, result)).toThrowError(
+      CallbackBoundaryError,
+    );
+  });
+
+  it("caches wrappers and adapts Option callbacks in decodeCheckedRecord", () => {
+    const foreign = (n: string) => String(Number(n) + 1);
+    const first = checkedSync(foreign, args, result);
+    const second = checkedSync(foreign, args, result);
+    expect(first).toBe(second);
+    const voidFirst = () => {};
+    expect(checkedSync(voidFirst, args, result)).not.toBe(
+      checkedSync(voidFirst, args, Schema.String),
+    );
+    const source = {
+      label: "Vote",
+      onClick: (value: string) => String(Number(value) + 1),
+    };
+    const adapters = {
+      onClick: (raw: unknown) =>
+        raw === null || raw === undefined
+          ? Option.none()
+          : Option.some(checkedSync(raw, args, result)),
+    };
+    const decoded = decodeCheckedRecord(
+      source,
+      Schema.Struct({ label: Schema.String }),
+      adapters,
+      [],
+      ["onClick"] as const,
+    );
+    expect(decoded.label).toBe("Vote");
+    expect(Option.getOrThrow(decoded.onClick)(2)).toBe(3);
+    const missing = decodeCheckedRecord(
+      { label: "Vote" },
+      Schema.Struct({ label: Schema.String }),
+      adapters,
+      [],
+      ["onClick"] as const,
+    );
+    expect(missing.onClick).toEqual(Option.none());
+    const explicitNull = decodeCheckedRecord(
+      { label: "Vote", onClick: null },
+      Schema.Struct({ label: Schema.String }),
+      adapters,
+      [],
+      ["onClick"] as const,
+    );
+    expect(explicitNull.onClick).toEqual(Option.none());
+  });
 });

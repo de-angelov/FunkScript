@@ -83,9 +83,9 @@ export const DIAGNOSTIC_CATALOG = [
     funCode: "FUN_TYPE_ERROR",
     summary: "A record contract has no supported checked decoder.",
     explanation:
-      "The generated checked decoder supports only a limited set of callback signatures.",
+      "The generated checked decoder does not support this contract shape or callback signature.",
     suggestedAction:
-      "Use a supported primitive or local data-schema callback shape, or add an explicit checked adapter.",
+      "Use a supported primitive, literal/union, Array/Record container, or verified data-schema callback shape, or add an explicit checked adapter.",
   },
   {
     code: "FS_CONTRACT_DECODER",
