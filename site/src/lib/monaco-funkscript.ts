@@ -111,16 +111,17 @@ export function ensureMonacoConfigured(): void {
     },
   };
 
-  monaco.languages.typescript.typescriptDefaults.setCompilerOptions({
-    target: monaco.languages.typescript.ScriptTarget.ES2022,
-    module: monaco.languages.typescript.ModuleKind.ESNext,
-    moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
-    jsx: monaco.languages.typescript.JsxEmit.ReactJSX,
+  const tsApi = monaco.typescript;
+  tsApi.typescriptDefaults.setCompilerOptions({
+    target: tsApi.ScriptTarget.ES2022,
+    module: tsApi.ModuleKind.ESNext,
+    moduleResolution: tsApi.ModuleResolutionKind.NodeJs,
+    jsx: tsApi.JsxEmit.ReactJSX,
     strict: true,
     allowNonTsExtensions: true,
   });
 
-  monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
+  tsApi.typescriptDefaults.setDiagnosticsOptions({
     noSemanticValidation: false,
     noSyntaxValidation: false,
     // Ignore missing external npm package declarations (effect, ts-pattern, etc.) in browser.
