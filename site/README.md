@@ -16,6 +16,10 @@ from [CHANGELOG.md](../CHANGELOG.md).
 Local and CI previews display a Preview label. The [release workflow](../docs/ci-release.md)
 sets `DOCS_RELEASE` for a tagged npm release and publishes to GitHub Pages.
 
+To [deploy without a release](../docs/ci-release.md#deploy-documentation-between-releases),
+run **Deploy docs site** on `main` with source **main**. This pins source links
+to the selected commit. Choose **latest-release** to restore the published docs.
+
 ## Documentation directory
 
 Add each guide, reference or project page to `src/navigation.mjs` and give it a

@@ -226,5 +226,4 @@ inspect the separator passed to \`join\`.
 - **Run** includes servers and programs with external dependencies. Check
   the environment column before starting one. Stop a server with Ctrl+C.
 
-The examples suite compiles these files. Compilation alone does not check
-their output or start services.\n\n## Find an example`;
+The catalog is generated from the repository. CI checks selected programs, including the greeting above.\n\n## Find an example`;

@@ -1,9 +1,11 @@
 ---
-title: "Tested Examples"
-description: "Behavior-tested FunkScript snippets taken directly from the language contract fixtures."
+title: "Tested snippets"
+description: "See short examples of individual language features and the results checked by CI."
 ---
 
-These examples are compiled and exercised by the language contract tests. The snippets below come directly from the tested source files.
+For whole files and setup instructions, browse [example programs](../examples/).
+
+CI compiles each snippet, runs it and checks the results shown below. The source and expected results come from the same tests.
 
 ## Effect binding and return
 
@@ -18,6 +20,8 @@ export program = effect {
 }
 ```
 
+Running `program` produces `3`.
+
 ## Numeric comparison
 
 Combine numeric comparisons with short-circuit conjunction.
@@ -25,6 +29,10 @@ Combine numeric comparisons with short-circuit conjunction.
 ```funkscript
 export inRange = (value: Number) => value >= 0 and value < 10
 ```
+
+- `inRange(5)` returns `true`.
+- `inRange(10)` returns `false`.
+- `inRange(-1)` returns `false`.
 
 ## Check a string with a regex literal
 
@@ -34,6 +42,10 @@ Accept one or more ASCII digits and reject empty or mixed input.
 export isDigits = (text: String): Boolean =>
   text |> test(/^[0-9]+$/)
 ```
+
+- `isDigits("007")` returns `true`.
+- `isDigits("1x")` returns `false`.
+- `isDigits("")` returns `false`.
 
 ## Sum integers with checked tail recursion
 
@@ -46,6 +58,10 @@ export tailrec sumTo = (n: Number, total: Number): Number =>
     | _ => sumTo(n - 1, total + n)
 ```
 
+- `sumTo(0, 7)` returns `7`.
+- `sumTo(5, 0)` returns `15`.
+- `sumTo(100000, 0)` returns `5000050000`.
+
 ## Numeric AssemblyScript kernels
 
 Call an embedded numeric WebAssembly kernel from FunkScript.
@@ -57,3 +73,6 @@ as {
 
 export squareNumber = (value: Number) => square(value)
 ```
+
+- `squareNumber(3)` returns `9`.
+- `squareNumber(-2)` returns `4`.

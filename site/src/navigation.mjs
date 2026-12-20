@@ -13,7 +13,7 @@ export const sections = [
       { label: "Syntax tour", slug: "guides/syntax" },
       { label: "Pipelines", slug: "guides/pipelines" },
       { label: "Language in depth", slug: "guides/language-overview" },
-      { label: "Runnable examples", slug: "reference/examples" },
+      { label: "Example programs", slug: "reference/examples" },
       { label: "Tested snippets", slug: "reference/tested-examples" },
     ],
   },

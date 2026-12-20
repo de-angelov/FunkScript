@@ -2,6 +2,15 @@ name: Deploy docs site
 
 on:
   workflow_dispatch:
+    inputs:
+      source:
+        description: Deploy current main or restore the latest published npm tag
+        type: choice
+        required: true
+        default: main
+        options:
+          - main
+          - latest-release
   workflow_call:
     inputs:
       version:
@@ -25,12 +34,15 @@ jobs:
     name: Build docs site
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      DOCS_COMMIT: ${{ inputs.source == 'main' && !inputs.version && github.sha || '' }}
     steps:
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
 
       - name: Resolve the published npm version
+        if: env.DOCS_COMMIT == ''
         id: published
         env:
           EXPECTED: ${{ inputs.version }}
@@ -51,22 +63,30 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/v${{ steps.published.outputs.version }}
+          ref: ${{ env.DOCS_COMMIT || format('refs/tags/v{0}', steps.published.outputs.version) }}
           persist-credentials: false
 
-      - name: Verify release and regenerate documentation
+      - name: Verify source and build documentation
         env:
           RELEASE_SHA: ${{ inputs.release_sha }}
           DOCS_RELEASE: ${{ steps.published.outputs.version }}
         run: |
           set -euo pipefail
-          [[ -z "$RELEASE_SHA" || "$(git rev-parse HEAD)" == "$RELEASE_SHA" ]]
-          [[ "$(node -p 'require("./package.json").version')" == "$DOCS_RELEASE" ]]
+          if [[ -n "$DOCS_COMMIT" ]]; then
+            [[ "$(git rev-parse HEAD)" == "$DOCS_COMMIT" ]]
+            label="FunkScript (main)"
+            ref="$DOCS_COMMIT"
+          else
+            [[ -z "$RELEASE_SHA" || "$(git rev-parse HEAD)" == "$RELEASE_SHA" ]]
+            [[ "$(node -p 'require("./package.json").version')" == "$DOCS_RELEASE" ]]
+            label="FunkScript v$DOCS_RELEASE"
+            ref="v$DOCS_RELEASE"
+          fi
           npm ci
           npm run docs:generate
           npm run site:check
-          grep -Fq "FunkScript v$DOCS_RELEASE" site/dist/index.html
-          grep -Fq "/FunkScript/v$DOCS_RELEASE/" site/dist/llms.txt
+          grep -Fq "$label" site/dist/index.html
+          grep -Fq "/FunkScript/$ref/" site/dist/llms.txt
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

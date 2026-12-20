@@ -1,9 +1,11 @@
 ---
-title: "Examples"
+title: "Example programs"
 description: "Filter examples by task, file or environment and see which ones run independently."
 ---
 
 import ExampleFinder from "../../../components/ExampleFinder.astro";
+
+**Example programs** show how to run or check whole files. [Tested snippets](../tested-examples/) show the results CI verifies for individual language features.
 
 Start from a repository checkout with Node.js and npm. Run these commands
 from the repository root. Install dependencies and build once.
@@ -25,11 +27,9 @@ inspect the separator passed to `join`.
 - **Run** includes servers and programs with external dependencies. Check
   the environment column before starting one. Stop a server with Ctrl+C.
 
-The examples suite compiles these files. Compilation alone does not check
-their output or start services.
+The catalog is generated from the repository. CI checks selected programs, including the greeting above.
 
 For a [Bun server or React starter](../../guides/applications/), use the application guide.
-For shorter snippets with verified results, see [tested examples](../tested-examples/).
 
 ## Find an example
 

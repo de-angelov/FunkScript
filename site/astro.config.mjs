@@ -19,7 +19,9 @@ export default defineConfig({
     starlight({
       title: process.env.DOCS_RELEASE
         ? `FunkScript v${process.env.DOCS_RELEASE}`
-        : "FunkScript Preview",
+        : process.env.DOCS_COMMIT
+          ? "FunkScript (main)"
+          : "FunkScript Preview",
       logo: {
         src: "./src/assets/mascotv2.svg",
         alt: "FunkScript mascot: a purple chameleon in sunglasses under a sunset",

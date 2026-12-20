@@ -79,7 +79,7 @@ to inspect the generated TypeScript.
 Browse [all documentation](./docs/) or start with a task.
 
 - **Try it in the browser.** Open the [Playground](./playground/) to edit programs and inspect the generated TypeScript side by side.
-- **Learn the language.** Take the [syntax tour](./guides/syntax/) or explore [tested examples](./reference/tested-examples/).
+- **Learn the language.** Take the [syntax tour](./guides/syntax/) or explore [tested snippets](./reference/tested-examples/).
 - **Validate input.** [Choose a schema](./guides/schemas/) or connect [Zod](./guides/interop-zod/) or [Valibot](./guides/interop-valibot/) to Effect.
 - **Build an app.** Start a [Bun server or Vite app](./guides/applications/) and explore authentication and database examples.
 - **Work with an agent.** Share [llms.txt](./llms.txt) and use the [agent workflow](./guides/agents/) to check its changes.

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { promoteRelease } from "../scripts/prepare-release-notes.mjs";
-import { pinLinks } from "../scripts/version-site.mjs";
+import { pinLinks, pinMainLinks } from "../scripts/version-site.mjs";
 
 it("promotes exactly one section and preserves previous releases", () => {
   const prior = "## 1.0.0\n\n- Previous release.\n";
@@ -42,4 +42,22 @@ it("keeps development tasks and unreleased notes off the public site", async () 
   await expect(
     read("site/src/content/docs/project/docs-audit-plan.md"),
   ).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("pins manual site deployments to the selected main commit", () => {
+  const sha = "a".repeat(40);
+  const links = [
+    "https://github.com/de-angelov/FunkScript/tree/main/examples/",
+    "https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/agents.md",
+    "https://github.com/de-angelov/FunkScript-user-login/tree/main/node",
+  ];
+  const result = pinMainLinks(
+    [...links, "Online sources track main."].join("\n"),
+    sha,
+  );
+  expect(result).toContain(links[0].replace("/main/", `/${sha}/`));
+  expect(result).toContain(links[1].replace("/main/", `/${sha}/`));
+  expect(result).toContain(links[2]);
+  expect(result).toContain(`built from main at ${sha}`);
+  expect(() => pinMainLinks("", "main")).toThrow("Invalid docs commit");
 });

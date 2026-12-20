@@ -150,7 +150,7 @@ const pages = [
   {
     source: "docs/reference/examples.md",
     target: "site/src/content/docs/reference/examples.mdx",
-    title: "Examples",
+    title: "Example programs",
     description:
       "Filter examples by task, file or environment and see which ones run independently.",
     transform: (body) => {
@@ -158,9 +158,10 @@ const pages = [
       if (!table) throw new Error("Missing example table");
       return `import ExampleFinder from "../../../components/ExampleFinder.astro";
 
+**Example programs** show how to run or check whole files. [Tested snippets](../tested-examples/) show the results CI verifies for individual language features.
+
 ${overview}
 For a [Bun server or React starter](../../guides/applications/), use the application guide.
-For shorter snippets with verified results, see [tested examples](../tested-examples/).
 
 ## Find an example
 
@@ -174,9 +175,11 @@ ${table.trim()}
   {
     source: "docs/reference/tested-examples.md",
     target: "site/src/content/docs/reference/tested-examples.md",
-    title: "Tested Examples",
+    title: "Tested snippets",
     description:
-      "Behavior-tested FunkScript snippets taken directly from the language contract fixtures.",
+      "See short examples of individual language features and the results checked by CI.",
+    transform: (body) =>
+      `For whole files and setup instructions, browse [example programs](../examples/).\n\n${body}`,
   },
 ];
 
