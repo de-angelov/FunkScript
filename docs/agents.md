@@ -17,6 +17,42 @@ Use the installed compiler. In an npm app, replace `funkscript` below with
 `node dist/cli/index.js`. For chat without tools, paste the relevant source,
 the compiler version and the first diagnostic. Omit credentials and private data.
 
+## Check the three canonical idioms first
+
+Before writing a module, check these conventions so generated code matches the
+language style instead of TypeScript habits:
+
+1. **Import local FunkScript modules with source paths** (`./repo.fun`,
+   `./page.funx`). The compiler rewrites them to `.js` specifiers in emitted
+   TypeScript. Existing `.js` specifiers still work, but `.fun`/`.funx` is the
+   canonical source form and makes mixed Funkscript/TypeScript modules clear.
+2. **Use service-layer sugar** instead of `Layer.effect(Service, effect { ... })`:
+
+```funkscript
+export RepoLive =
+  Repo {
+    effect {
+      database <- Database
+      => {
+        list: () => database.list()
+      }
+    }
+  }
+  |> provide(DatabaseLive)
+```
+
+3. **Use bare companion stages in pipelines** when the receiver type is proven
+   (`xs |> filter(...) |> map(...)`, `name |> trim |> toLowerCase`,
+   `effect |> mapError(f) |> provide(Live)`). Keep constructors/direct calls
+   qualified (`Effect.succeed`, `Option.some`, `Array.makeBy`). Qualify a stage
+   only when the receiver is unknown/a union or the checker cannot prove the
+   companion (for example a raw SQL `Statement` before it is run, or a curried
+   generic call).
+
+See [services and layers](syntax.md#10-services-and-layers),
+[pipelines](syntax.md#51-type-directed-pipeline-resolution-auto-namespace), and
+[modules](syntax.md#11-modules) for full examples.
+
 ## Resolve rules before generating code
 
 ```sh

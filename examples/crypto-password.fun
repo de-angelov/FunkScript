@@ -1,7 +1,7 @@
 // Password hashing entirely through Effect services: Kdf (PBKDF2-SHA256),
 // SecureRandom for the salt, and effect/encoding for byte/hex conversions.
 // NodeCrypto.layer supplies the platform crypto services.
-import { Console, Effect, Layer, Option, Result, Schema } from "effect"
+import { Console, Effect, Option, Result, Schema } from "effect"
 import { Digest, Kdf, SecureRandom } from "effect/crypto"
 import { NodeCrypto } from "@effect/platform-node"
 import { Hex } from "effect/encoding"
@@ -27,33 +27,37 @@ export service PasswordHasher = {
   verify: (password: String, stored: HashedPassword) => Effect<Boolean, CryptoFailure>
 }
 
-PasswordHasherLive = Layer.effect(PasswordHasher, effect {
-  kdf <- Kdf.Kdf
-  random <- SecureRandom.SecureRandom
-  => {
-    hash: (password: String) =>
-      effect {
-        salt <- random.randomBytes(16)
-        secret = encodeUtf8(password)
-        derived <- kdf.derive(pbkdf2, secret, { salt, length: 32 })
-        => HashedPasswordFromUnknown("{Hex.encode(salt)}:{Hex.encode(derived)}")
+PasswordHasherLive =
+  PasswordHasher {
+    effect {
+      kdf <- Kdf.Kdf
+      random <- SecureRandom.SecureRandom
+      => {
+        hash: (password: String) =>
+          effect {
+            salt <- random.randomBytes(16)
+            secret = encodeUtf8(password)
+            derived <- kdf.derive(pbkdf2, secret, { salt, length: 32 })
+            => HashedPasswordFromUnknown("{Hex.encode(salt)}:{Hex.encode(derived)}")
+          }
+          |> mapError(() => CryptoFailure({ message: "Could not hash the password." }))
+        verify: (password: String, stored: HashedPassword) =>
+          effect {
+            parts = stored |> String.split(":")
+            salt =
+              parts[0]
+              |> getOrElse(() => "")
+              |> decodeHex
+            expected = parts[1] |> getOrElse(() => "")
+            secret = encodeUtf8(password)
+            derived <- kdf.derive(pbkdf2, secret, { salt, length: 32 })
+            => (derived |> Hex.encode) #= expected
+          }
+          |> mapError(() => CryptoFailure({ message: "Could not verify the password." }))
       }
-      |> mapError(() => CryptoFailure({ message: "Could not hash the password." }))
-    verify: (password: String, stored: HashedPassword) =>
-      effect {
-        parts = stored |> String.split(":")
-        salt =
-          parts[0]
-          |> getOrElse(() => "")
-          |> decodeHex
-        expected = parts[1] |> getOrElse(() => "")
-        secret = encodeUtf8(password)
-        derived <- kdf.derive(pbkdf2, secret, { salt, length: 32 })
-        => (derived |> Hex.encode) #= expected
-      }
-      |> mapError(() => CryptoFailure({ message: "Could not verify the password." }))
+    }
   }
-})
+  |> provide(NodeCrypto.layer)
 
 export main =
   effect {
@@ -65,4 +69,4 @@ export main =
     _ <- Console.log("wrong password: {bad}")
     => good
   }
-  |> provide(Layer.provide(PasswordHasherLive, NodeCrypto.layer))
+  |> provide(PasswordHasherLive)

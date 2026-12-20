@@ -1239,6 +1239,54 @@ Representative core companions (the full [`PIPELINE_COMPANION_CATALOG`](../src/c
 | `Cookies`                       | `effect/Cookies`            | `get`, `set`, `remove`, `merge`, `toSetCookieHeaders`                  |
 | `UrlParams`                     | `effect/UrlParams`          | `getAll`, `getFirst`, `append`, `set`, `remove`                        |
 
+#### Bare stages across companions
+
+Use bare companion stages consistently whenever the receiver type proves the
+module. This applies across `String`, `Array`, `Option`, `Effect`, `Layer`,
+and the other companion modules:
+
+```funkscript
+slugify = (title: String) =>
+  title
+  |> toLowerCase
+  |> trim
+  |> replace(/[^a-z0-9]+/g, "-")
+
+export error QueryFailed = {
+  cause: String
+}
+
+export service Database = {
+  query: (sql: String) => Effect<String, QueryFailed>
+}
+
+export DatabaseLive = Database {
+  query: (_sql) => Effect.succeed("ok")
+}
+
+loadUsers =
+  effect {
+    rows <- Database.query("select * from users")
+    => rows
+  }
+  |> mapError((cause) => QueryFailed({ cause: cause.message }))
+  |> provide(DatabaseLive)
+
+names =
+  users
+  |> filter((user) => user.active)
+  |> map((user) => user.name)
+  |> join(", ")
+```
+
+Constructors and direct calls stay qualified because they are not methods on a
+piped receiver: `Effect.succeed(value)`, `Effect.fail(error)`, `Option.some(value)`,
+`Option.none()`, `Array.makeBy(n, f)`. Keep a qualified stage only when the
+receiver is `Unknown`, a union, or the checker cannot prove the companion
+(for example a raw SQL tagged-template `Statement` before it is run, or a
+curried generic call whose result type is not resolved). If a bare stage infers
+`never`, bind the intermediate value with a local binding or qualify that stage.
+
 #### Resolution and shadowing rules
 
 1. **User scope wins:** If a function named `filter` is defined in the current file or
@@ -2934,6 +2982,53 @@ export main =
   |> provide(GreeterLive)
 ```
 
+When a service needs another service, put the acquisition inside the
+`Service { effect { ... } }` sugar and provide the dependency layer through a
+pipeline. Prefer this over writing `Layer.effect(Service, effect { ... })` by
+hand:
+
+```funkscript
+import { Console, Effect } from "effect"
+
+export service Database = {
+  query: (sql: String) => Effect<Array<String>>
+}
+
+export service Repo = {
+  listUsers: () => Effect<Array<String>>
+}
+
+export DatabaseLive = Database {
+  query: (_sql) => Effect.succeed([])
+}
+
+export RepoLive =
+  Repo {
+    effect {
+      database <- Database
+      => {
+        listUsers: () => database.query("select username from users")
+      }
+    }
+  }
+  |> provide(DatabaseLive)
+
+export main =
+  effect {
+    users <- Repo.listUsers()
+    _ <- Console.log("Loaded {users.length} users")
+    => users
+  }
+  |> provide(RepoLive)
+```
+
+The sugar works for imported service keys as well:
+`import { Repo } from "./repo.fun"` then `export RepoLive = Repo { ... }`.
+Use the plain `Service { implementation }` form when construction is pure and
+`Service { effect { ... } }` when the implementation acquires services or
+resources. Keep dependencies private with `|> provide(...)` or combine layers
+with `Layer.mergeAll(...)` at the composition root.
+
 ```ts
 import { Config, Console, Context, Effect, Layer } from "effect";
 
@@ -2979,7 +3074,11 @@ Rules:
 - `Service { effect { ... } }` lowers to `Layer.effect(Service, build)`. The effect's final `=>`
   supplies the implementation record. Resources acquired in this block are released when the
   layer's scope closes. The same forms work with imported service keys.
+- **Prefer the service-layer sugar over manual `Layer.effect(Service, effect { ... })`.**
+  It is the canonical source form and lets the compiler type every method from the service
+  declaration instead of relying on a hand-written implementation record.
 - Both forms return ordinary Effect layers for `provide`, `Layer.merge`, and other layer combinators.
+  Pipe them with `|> provide(DependencyLive)` instead of calling `Layer.provide(self, dep)`.
 - Direct service calls (`message <- Greeter.greet("Ada")`) automatically desugar to resolving the
   service tag from context (`(yield* Greeter).greet("Ada")`), tracking `Greeter` in the `R` channel.
 - `yield* Greeter` (written `greeter <- Greeter`) accesses the full service instance when an explicit
@@ -3055,6 +3154,30 @@ import { default as stylesheet } from "./app.css?url"
 export { Circle, Rect, Shape } from "./shapes.fun"
 export greet = (name: String) => "Hello, {name}!"
 ```
+
+Import local FunkScript modules by their source paths (`.fun` / `.funx`).
+The compiler emits `.js` specifiers in the generated TypeScript so the result
+runs as ordinary ESM; existing `.js` specifiers are also accepted when
+matching TypeScript tooling or bundlers. Use `.fun`/`.funx` in source examples
+so readers can tell at a glance which imports are FunkScript modules:
+
+```funkscript
+import { Effect } from "effect"
+import { Database } from "./database.fun"
+import { User, UserBody } from "./payloads.fun"
+
+export save = (body: UserBody) =>
+  effect {
+    database <- Database
+    _ <- database.insert(body.user)
+    => User(body.user)
+  }
+```
+
+Schemas derived from TypeScript interfaces (`schema Name = from ts<Type>`)
+work alongside `.fun` imports. Keeping raw boundary schemas in their own
+module (for example `payloads.fun` with only a local `ts { ... }` block) is a
+clean way to separate transport shapes from domain logic.
 
 Rules:
 

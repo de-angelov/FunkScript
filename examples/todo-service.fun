@@ -1,6 +1,6 @@
 // Program 03: Todo Service with Direct Service Calls and Layers
 
-import { Console, Effect, Layer, Array, Ref, pipe } from "effect"
+import { Console, Effect, Array, Ref, pipe } from "effect"
 
 export schema Todo = {
   id: Number
@@ -20,51 +20,53 @@ export service TodoRepo = {
 
 // In-memory layer implementation using local store:
 export TodoRepoLive =
-  Layer.effect(TodoRepo, effect {
-    initialStore: Array<Todo> = []
-    store <- Ref.make(initialStore)
-    => {
-      create: (title) =>
-        effect {
-          items <- Ref.get(store)
-          id = items.length + 1
-          newTodo: Todo = {
-            id
-            title
-            completed: false
+  TodoRepo {
+    effect {
+      initialStore: Array<Todo> = []
+      store <- Ref.make(initialStore)
+      => {
+        create: (title) =>
+          effect {
+            items <- Ref.get(store)
+            id = items.length + 1
+            newTodo: Todo = {
+              id
+              title
+              completed: false
+            }
+            _ <- Ref.update(store, (curr) => curr |> append(newTodo))
+            => newTodo
           }
-          _ <- Ref.update(store, (curr) => curr |> append(newTodo))
-          => newTodo
-        }
 
-      complete: (id) =>
-        effect {
-          items <- Ref.get(store)
-          idxOpt = items |> findFirstIndex((t) => t.id #= id)
-          res <- match idxOpt
-            | Some(idx) =>
-                items[idx]
-                |> Option.match({
-                  onNone: () => Effect.fail(TodoNotFound({ id }))
-                  onSome: (todo) =>
-                    effect {
-                      updated = { ...todo, completed: true }
-                      _ <- Ref.update(store, (curr) =>
-                        curr
-                        |> mut (draft) =>
-                          draft[idx] = updated
-                          draft
-                      )
-                      => updated
-                    }
-                })
-            | None => Effect.fail(TodoNotFound({ id }))
-          => res
-        }
+        complete: (id) =>
+          effect {
+            items <- Ref.get(store)
+            idxOpt = items |> findFirstIndex((t) => t.id #= id)
+            res <- match idxOpt
+              | Some(idx) =>
+                  items[idx]
+                  |> Option.match({
+                    onNone: () => Effect.fail(TodoNotFound({ id }))
+                    onSome: (todo) =>
+                      effect {
+                        updated = { ...todo, completed: true }
+                        _ <- Ref.update(store, (curr) =>
+                          curr
+                          |> mut (draft) =>
+                            draft[idx] = updated
+                            draft
+                        )
+                        => updated
+                      }
+                  })
+              | None => Effect.fail(TodoNotFound({ id }))
+            => res
+          }
 
-      all: () => Ref.get(store)
+        all: () => Ref.get(store)
+      }
     }
-  })
+  }
 
 export formatTodo = (t: Todo) =>
   status = match | t.completed => "[x]" | _ => "[ ]"

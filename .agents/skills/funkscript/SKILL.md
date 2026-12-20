@@ -58,26 +58,83 @@ export greet = (input: String) =>
     | EmptyName(_) => Effect.succeed("Hello, guest!")
 ```
 
+## Imports, Services, and Companion Style
+
+These three conventions are easy to miss when translating TypeScript habits:
+
+- **Local imports use source paths:** `import { Database } from "./database.fun"`,
+  `import { Page } from "./page.funx"`, `import { UserBody } from "./payloads.fun"`.
+  The compiler emits `.js` specifiers for runtime modules; `.js` specifiers are also
+  accepted when needed for TypeScript tooling. Keep `from ts<...>` boundary schemas in
+  a module of their own when separating wire payloads from domain records.
+- **Use the service-layer sugar:** define the contract with `export service S = { ... }`,
+  then implement with `S { ... }` (pure) or `S { effect { ... } }` (acquires services
+  or resources), piping dependencies with `|> provide(SLive)`. Avoid hand-writing
+  `Layer.effect(S, effect { ... })` unless you need an escape hatch.
+- **Pipe through bare companion stages:** when the receiver type is proven, write
+  `xs |> filter(f) |> map(g) |> join(", ")`, `name |> trim |> toLowerCase`, or
+  `operation |> mapError(toDomainError) |> provide(Live)`. Keep constructors and
+  non-pipeline calls qualified (`Effect.succeed`, `Effect.fail`, `Option.some`,
+  `Option.none()`, `Layer.mergeAll`). Qualify a pipeline stage only when the receiver
+  is `Unknown`/a union or the checker cannot prove the companion (e.g. a raw SQL
+  `Statement` before it is run, or the curried generic `Schema.decodeUnknownOption`
+  result whose bare `getOrElse` stage infers `never`).
+
+```funkscript
+import { Effect } from "effect"
+import { Database } from "./database.fun"
+
+export service Repo = {
+  list: () => Effect<Array<String>>
+}
+
+export RepoLive =
+  Repo {
+    effect {
+      database <- Database
+      => {
+        list: () =>
+          effect {
+            rows <- database.list()
+            => rows
+            |> map((row) => row.name |> trim)
+            |> filter((name) => name #! "")
+          }
+      }
+    }
+  }
+  |> provide(DatabaseLive)
+
+export main =
+  effect {
+    names <- Repo.list()
+    => names
+  }
+  |> provide(RepoLive)
+```
+
+See `docs/syntax.md` §5.1 (pipelines), §10 (services and layers), and §11 (modules).
+
 ## Canonical Surface Cheat Sheet
 
-| Job            | FunkScript Way                                     | Notes                                                               |
-| -------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
-| Binding        | `x = 1` / `x: Number = 1`                          | Immutable by default                                                |
-| Function       | `add = (a: Number, b: Number) => a + b`            | Block bodies close with `=> expr`                                   |
-| Pipeline       | `xs \|> map((x) => x * 2)`                         | bare when the receiver type is proven; `\|>` eager, `\|>>` deferred |
-| Schema / Union | `export schema User = { id: String }`              | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`                |
-| TS Schema      | `schema Name = from ts<ImportedTsType>`            | Wrap external TS types cleanly                                      |
-| Error          | `export error NotFound = { id: String }`           | Recoverable error in Effect `E` channel                             |
-| Service / DI   | `export service Repo = { ... }` + `Repo { ... }`   | Provide with `\|> Effect.provide(RepoLive)`                         |
-| Effect block   | `effect { u <- Repo.find(id); => u }`              | Discard side effects explicitly: `_ <- Console.log(...)`            |
-| Match          | `match x \| Some(v) => v \| None => 0`             | Omit `\| _ =>` for compile-time exhaustiveness                      |
-| Guard          | `\| Circle(r) when r <= 0 => 0`                    | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"`            |
-| Local draft    | `mut d = user` / `u \|> mut (d) => d.name = "Ada"` | Shallow record update: `{ ...u, name: "Ada" }`                      |
-| Absence        | `Option<String>` (`Option.some`, `Option.none()`)  | Never use `null` or `undefined`                                     |
-| Equality       | `#=` / `#!` (value), `@=` / `@!` (reference)       | Never use `==`, `===`, `!=`, `!==`                                  |
-| Booleans       | `and`, `or`, `not`                                 | Never use `&&`, `\|\|`, `!`                                         |
-| Typed hole     | `???` or `??? "todo"`                              | Query expected type via `funkscript query --json`                   |
-| JSX (`.funx`)  | `<Card title={t} {...rest}>{body}</Card>`          | Fragments `<>...</>`                                                |
+| Job            | FunkScript Way                                              | Notes                                                              |
+| -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| Binding        | `x = 1` / `x: Number = 1`                                   | Immutable by default                                               |
+| Function       | `add = (a: Number, b: Number) => a + b`                     | Block bodies close with `=> expr`                                  |
+| Pipeline       | `xs \|> map((x) => x * 2)`                                  | bare companion stages; keep constructors qualified                 |
+| Schema / Union | `export schema User = { id: String }`                       | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`               |
+| TS Schema      | `schema Name = from ts<ImportedTsType>`                     | Wrap external TS types cleanly                                     |
+| Error          | `export error NotFound = { id: String }`                    | Recoverable error in Effect `E` channel                            |
+| Service / DI   | `export service Repo = { ... }` + `Repo { effect { ... } }` | Provide with `\|> provide(RepoLive)`; avoids manual `Layer.effect` |
+| Effect block   | `effect { u <- Repo.find(id); => u }`                       | Discard side effects explicitly: `_ <- Console.log(...)`           |
+| Match          | `match x \| Some(v) => v \| None => 0`                      | Omit `\| _ =>` for compile-time exhaustiveness                     |
+| Guard          | `\| Circle(r) when r <= 0 => 0`                             | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"`           |
+| Local draft    | `mut d = user` / `u \|> mut (d) => d.name = "Ada"`          | Shallow record update: `{ ...u, name: "Ada" }`                     |
+| Absence        | `Option<String>` (`Option.some`, `Option.none()`)           | Never use `null` or `undefined`                                    |
+| Equality       | `#=` / `#!` (value), `@=` / `@!` (reference)                | Never use `==`, `===`, `!=`, `!==`                                 |
+| Booleans       | `and`, `or`, `not`                                          | Never use `&&`, `\|\|`, `!`                                        |
+| Typed hole     | `???` or `??? "todo"`                                       | Query expected type via `funkscript query --json`                  |
+| JSX (`.funx`)  | `<Card title={t} {...rest}>{body}</Card>`                   | Fragments `<>...</>`                                               |
 
 ### Checked tail recursion
 
