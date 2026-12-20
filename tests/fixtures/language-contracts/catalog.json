@@ -37,6 +37,36 @@
       }
     },
     {
+      "id": "regex-literal",
+      "title": "Check a string with a regex literal",
+      "description": "Accept one or more ASCII digits and reject empty or mixed input.",
+      "file": "regex-literal.fun",
+      "tokens": ["REGEX"],
+      "behavior": {
+        "export": "isDigits",
+        "cases": [
+          { "args": ["007"], "expected": true },
+          { "args": ["1x"], "expected": false },
+          { "args": [""], "expected": false }
+        ]
+      }
+    },
+    {
+      "id": "tail-recursion",
+      "title": "Sum integers with checked tail recursion",
+      "description": "Accumulate the sum from n down to one in a loop without growing the call stack.",
+      "file": "tail-recursion.fun",
+      "tokens": ["tailrec"],
+      "behavior": {
+        "export": "sumTo",
+        "cases": [
+          { "args": [0, 7], "expected": 7 },
+          { "args": [5, 0], "expected": 15 },
+          { "args": [100000, 0], "expected": 5000050000 }
+        ]
+      }
+    },
+    {
       "id": "assemblyscript-numeric",
       "title": "Numeric AssemblyScript kernels",
       "description": "Call an embedded numeric WebAssembly kernel from FunkScript.",
