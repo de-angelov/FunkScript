@@ -36,13 +36,15 @@ jobs:
           EXPECTED: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          for attempt in {1..6}; do
-            latest="$(npm view funkscript@latest version --prefer-online --fetch-retries=1 || true)"
+          # A successful npm publish can precede registry visibility by several minutes.
+          for attempt in {1..31}; do
+            latest="$(npm view funkscript@latest version --prefer-online --fetch-retries=0 --fetch-timeout=10000 || true)"
             if [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [[ -z "$EXPECTED" || "$latest" == "$EXPECTED" ]]; then
               echo "version=$latest" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            sleep 10
+            echo "Registry reports ${latest:-no version}, waiting for ${EXPECTED:-latest} (attempt $attempt/31)."
+            if [[ "$attempt" != 31 ]]; then sleep 30; fi
           done
           echo "Could not verify the latest published FunkScript version." >&2
           exit 1
