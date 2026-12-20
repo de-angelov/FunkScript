@@ -58,6 +58,62 @@ export greet = (input: String) =>
     | EmptyName(_) => Effect.succeed("Hello, guest!")
 ```
 
+## Stay in FunkScript (Do Not Switch to TypeScript for App Code)
+
+FunkScript is the application language, not a transpiler step to abandon when a
+library is TypeScript-first. Effect, Effect UI (`effect/ui`, `effect/ui/html`),
+HTTP, SQL, crypto, routing, React/Solid hosts, and browser apps are all written
+as `.fun` / `.funx` modules. Do **not** implement a new frontend or backend
+module in TypeScript merely because the framework's examples are TypeScript.
+
+- Keep app source in `.fun` / `.funx`. TypeScript is reserved for external
+  boundary declarations (`*.d.ts`, shared wire-contract types when a framework
+  requires plain TS) and narrow FFI escapes via `js` / `ts { ... }`.
+- Use the FunkScript Vite plugin (`funkscript/vite`) or Bun/esbuild plugin for
+  browser SPAs instead of creating a separate TypeScript app.
+- Effect UI in FunkScript:
+  - Use `step` (not `$`) for the update/step parameter; `$` is not a valid
+    identifier in FunkScript.
+  - Define the message schema with a FunkScript tagged union and use its
+    constructors directly (`ClickedIncrement`, `ClickedSet(value)`), not
+    `Message.ClickedIncrement()`; imported `UiSchema` constructors are called
+    as functions when they come from TS.
+  - Put `update` in a named function for typing; do not fight parser
+    indentation by inlining a multi-arm `match` inside an object literal.
+  - Use `h.div(...).on("click", Message)` builder calls from `effect/ui/html`.
+
+```funkscript
+import { Html } from "effect/ui/html"
+
+export schema Msg =
+  | ClickedIncrement
+  | ClickedSet(value: Number)
+
+export schema Model = {
+  count: Number
+}
+
+updateCounter = (step, message: Msg) =>
+  match message
+    | ClickedIncrement => step.evolve({ count: (count) => count + 1 })
+    | ClickedSet(value) => step.evolve({ count: value })
+
+export Counter = Html.component({
+  name: "Counter"
+  model: Model
+  message: Msg
+}).make({
+  init: () => { count: 0 }
+  update: updateCounter
+  view: (h, model) =>
+    h.div(h.p("Count: {model.count}"), h.button.on("click", ClickedIncrement).children("+"))
+})
+```
+
+If TypeScript-derived generics block a single boundary expression, keep the
+domain/state/update/view in FunkScript and isolate only that expression in a
+typed `.ts` helper; do not rewrite the feature in TypeScript.
+
 ## Imports, Services, and Companion Style
 
 These three conventions are easy to miss when translating TypeScript habits:

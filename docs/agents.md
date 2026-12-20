@@ -17,6 +17,17 @@ Use the installed compiler. In an npm app, replace `funkscript` below with
 `node dist/cli/index.js`. For chat without tools, paste the relevant source,
 the compiler version and the first diagnostic. Omit credentials and private data.
 
+## Write app code in FunkScript, not TypeScript
+
+Do not move an app module to `.ts`/`.tsx` just because an Effect library or
+framework is TypeScript-first. Effect, Effect UI (`effect/ui`), HTTP routers,
+SQL, and browser SPAs are consumed from `.fun`/`.funx`; use the FunkScript Vite
+or Bun plugin. Reserve TypeScript for external declarations (`*.d.ts`), shared
+wire-contract types, and narrow FFI boundaries. For Effect UI components, use
+`step` instead of `$`, put `update` in a named function, and call FunkScript
+tagged-union constructors directly (`ClickedSet(value)`). See the authoring
+skill for a complete Effect UI counter example.
+
 ## Check the three canonical idioms first
 
 Before writing a module, check these conventions so generated code matches the
