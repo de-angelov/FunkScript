@@ -5,6 +5,10 @@ description: Data-last pipelines, catch, and deferred thunk pipelines in FunkScr
 
 FunkScript pipelines follow Effect's data-last convention.
 
+The examples below show individual expressions. For complete programs, see
+[pipeline helpers](https://github.com/de-angelov/FunkScript/blob/main/examples/pipeline-helpers.fun)
+and [typed error recovery](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun).
+
 ## Compose transformations without nested calls
 
 Use `|>` to show a sequence of transformations in the order they run. This applies to ordinary

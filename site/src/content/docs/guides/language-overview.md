@@ -1,31 +1,19 @@
 ---
-title: Language Overview
-description: A comprehensive tour of FunkScript — lexical structure, types, bindings, functions, pattern matching, pipelines, schemas, effects, services, concurrency, modules, interop, and tooling.
+title: Language in depth
+description: Work through a type, handle a failure or trace a service from declaration to use.
 ---
 
-FunkScript is a small, indentation-based, expression-oriented language that compiles to readable
-TypeScript for the [Effect](https://effect.website) v4 ecosystem. It is a **notation**, not a
-runtime: the generated code is ordinary TypeScript built on Effect, [ts-pattern](https://github.com/gvergnaud/ts-pattern),
-and [Mutative](https://github.com/unadlib/mutative). There is no FunkScript virtual machine,
-standard library, package registry, or hidden framework behind the output.
+Choose a task below. The [syntax tour](../syntax/) introduces the notation
+and the [language reference](../../reference/language/) indexes individual terms.
 
-The language is designed around a few principles:
-
-- **Effect-first.** Effects, services, layers, schemas, and structured concurrency are the
-  programming model, not add-ons.
-- **One notation per job.** If JavaScript or TypeScript has two ways to do something, FunkScript
-  exposes one — usually the Effect-native form — and rejects the rest with an actionable
-  diagnostic.
-- **Immutable by default.** Bindings, records, arrays, and schema values are deeply `readonly`
-  at rest. Mutation requires an explicit `mut` draft.
-- **One declaration, two artifacts.** A data `schema` produces both a static TypeScript type and
-  a runtime Effect `Schema` validator.
-- **Visible boundaries.** JavaScript and TypeScript interop is explicit through `js` and
-  `ts { ... }`, and running an Effect happens only at a designated entry module.
-
-This page describes the language as currently implemented. The [Syntax](../../guides/syntax/) guide is a
-shorter tour, the [feature map](../../reference/features/) lists every feature with its status, and the
-repository's `docs/syntax.md` is the full reference, including planned material.
+| Task                         | Read                                        | Try it                                                                                           |
+| ---------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Transform a collection       | [Pipelines](#pipelines)                     | [Hello](https://github.com/de-angelov/FunkScript/blob/main/examples/hello.fun)                   |
+| Handle every data variant    | [Pattern matching](#pattern-matching)       | [Repair a missing case](../../reference/diagnostics/#fix-a-missing-match-arm)                    |
+| Validate external data       | [Schemas](#schemas)                         | [Choose a validator](../schemas/)                                                                |
+| Recover from a typed failure | [Errors and failure](#errors-and-failure)   | [Typed recovery](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun) |
+| Supply a dependency          | [Services and layers](#services-and-layers) | [Greeter](https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun)       |
+| Put the pieces together      | [Complete example](#complete-example)       | [Browse programs](../../reference/examples/)                                                     |
 
 ## At a glance
 

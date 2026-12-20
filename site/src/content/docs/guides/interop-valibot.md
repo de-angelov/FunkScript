@@ -102,4 +102,4 @@ const settings = await v.parseAsync(validator, {}); // { enabled: true }
 - Use async parsing whenever a check can suspend. Synchronous parsing cannot
   wait for a Promise.
 
-See the [package entry points](../../reference/api/) and [feature map](../../reference/features/).
+See also [Zod interoperability](../interop-zod/), the [package entry points](../../reference/api/) and [feature map](../../reference/features/).

@@ -21,6 +21,42 @@ compiler intermediate codes, and numeric TypeScript identifiers in `TS####`
 form. The old LSP lexer identifier `FS_LEXER` remains accepted as an alias for
 `FS_SYNTAX`.
 
+## Fix a missing match arm
+
+Save this intentionally incomplete example as `area.fun` in a FunkScript project.
+
+```funkscript
+schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number, height: Number)
+
+export area = (s: Shape) => match s
+  | Circle(r) => 3.14 * r * r
+```
+
+Run `npx funkscript check area.fun --json`. The first diagnostic has code
+`FS_NON_EXHAUSTIVE_MATCH` and names the missing variant `Rect`. Use
+`npx funkscript explain FS_NON_EXHAUSTIVE_MATCH` to see why it matters.
+
+Keep the schema. Replace the function with one that computes both areas.
+
+```funkscript
+export area = (s: Shape) => match s
+  | Circle(r) => 3.14 * r * r
+  | Rect(width, height) => width * height
+```
+
+Run the same check again. Expect `success: true` and zero errors. Test a
+rectangle of width 3 and height 4. A wildcard returning zero would silence
+the diagnostic but give the wrong answer instead of 12.
+
+## Investigate a project rule
+
+If a file passes in one folder and fails in another, run
+`npx funkscript config rules --file src/main.fun --json` with each actual
+path. Compare the active rules before changing project settings. Run
+`npx funkscript check src --json` after the edit to include callers.
+
 ## Diagnostic catalog
 
 | Code | Broad code | Summary |

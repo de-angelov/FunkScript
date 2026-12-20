@@ -62,6 +62,7 @@
     "docs:generate": "npm run build && node scripts/generate-reference-docs.mjs && node scripts/sync-site-reference-docs.mjs",
     "docs:check": "npm run build && node scripts/generate-reference-docs.mjs --check && node scripts/sync-site-reference-docs.mjs --check",
     "playground:build": "node scripts/build-playground-compiler.mjs",
+    "docs:test": "node scripts/check-doc-examples.mjs",
     "site:check": "npm --prefix site ci --no-audit --no-fund && npm --prefix site run build && node scripts/check-site-links.mjs",
     "check:idiomatic": "node scripts/check-idiomatic.mjs",
     "verify": "npm run build && npm run fmt:check && npm test",

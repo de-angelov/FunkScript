@@ -1,5 +1,6 @@
 ---
 title: Tooling
+description: Check, format and test a project, configure the language server and inspect generated TypeScript.
 ---
 
 The `funkscript` CLI stays small and composable. It does not create a proprietary project

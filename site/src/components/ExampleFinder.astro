@@ -1,0 +1,56 @@
+<example-finder>
+  <div hidden>
+    <label>Filter by task, file or environment
+      <input type="search" placeholder="Try SQL, JSX or errors" />
+    </label>
+    <output aria-live="polite"></output>
+  </div>
+  <slot />
+</example-finder>
+
+<script>
+  class ExampleFinder extends HTMLElement {
+    connectedCallback() {
+      const input = this.querySelector("input")!;
+      const output = this.querySelector("output")!;
+      const rows = [...this.querySelectorAll("tbody tr")];
+      if (!rows.length) return;
+      const records = rows.map(row => ({
+        row,
+        text: [...row.querySelectorAll("td")].map(cell => cell.textContent).join(" ").toLowerCase(),
+      }));
+      const filter = () => {
+        const words = input.value.toLowerCase().trim().split(/\s+/);
+        let matches = 0;
+        for (const { row, text } of records) {
+          const show = words.every(word => text.includes(word));
+          row.toggleAttribute("hidden", !show);
+          if (show) matches++;
+        }
+        output.value = matches ? `${matches} of ${rows.length} examples` : "No results. Try fewer words.";
+      };
+      input.oninput = filter;
+      filter();
+      this.querySelector("div")!.hidden = false;
+    }
+  }
+  customElements.define("example-finder", ExampleFinder);
+</script>
+
+<style>
+  example-finder { display: block; }
+  input {
+    display: block;
+    margin-block: .5rem;
+    padding: .6rem .8rem;
+    width: 100%;
+    font: inherit;
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-gray-3);
+    border-radius: .5rem;
+  }
+  output { font-size: .9rem; }
+  example-finder :global(tr[hidden]) { display: none; }
+  example-finder :global(td code) { overflow-wrap: anywhere; }
+</style>

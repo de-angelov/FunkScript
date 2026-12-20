@@ -103,7 +103,7 @@ The repository version of this map, with source file links, is
 | `js` operator for Promises and native calls | Shipped | Failures are `JsInteropError`. Needs the `funkscript/js` runtime adapter at runtime.                |
 | `ts { ... }` escapes and TypeScript types   | Shipped | Explicit boundary; `--no-ts` audits it away.                                                        |
 | `as { ... }` AssemblyScript kernels         | Shipped | Compiles to WebAssembly with typed companions `.effect`, `.raw`, and `.scoped`; SIMD on.            |
-| `funkscript/zod`                            | Shipped | `fromZod` and `toZod`.                                                                              |
+| `funkscript/zod`                            | Shipped | [Decode with `fromZod` and `toZod`](../../guides/interop-zod/).                                                                              |
 | `funkscript/record`                         | Shipped | `omit`, `optionalProperty`, and `propertyPresence`.                                                 |
 | `funkscript/callback` | Partial | Checked sync/Void/Promise/Effect adapters and `decodeCheckedRecord`; generated decoders cover mixed callbacks, optional `Option` fields, defaults, rest parameters, `Array`/`Record` containers, richer tagged payloads, and verified data schemas. |
 | `funkscript/valibot`                        | Shipped | [Sync and async decoding](../../guides/interop-valibot/) in both directions with nested errors and transformations. |
@@ -197,4 +197,4 @@ one file. See [Project configuration](../configuration/).
 ## Not yet available
 
 - `dev`, `preview`, and `add` CLI wrappers are not provided; use Vite and your package manager.
-- Playground is planned. See the [roadmap](../../project/roadmap/).
+- The [Playground](../../playground/) previews generated TypeScript. Use the CLI for [full project checks](../../project/roadmap/#current-limits).

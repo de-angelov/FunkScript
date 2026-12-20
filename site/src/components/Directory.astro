@@ -1,0 +1,63 @@
+---
+import { getCollection } from "astro:content";
+import { sections } from "../navigation.mjs";
+
+const pages = new Map((await getCollection("docs")).map(page => [page.id, page.data]));
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const listed = new Set();
+const groups = sections.map(({ label, items }) => ({
+  label,
+  entries: items.map(item => {
+    const path = item.slug ? `/${item.slug}/` : item.link;
+    const slug = path.split("#")[0].slice(1, -1);
+    const page = pages.get(slug);
+    if (!page?.description) throw new Error(`Missing docs page or description: ${slug}`);
+    listed.add(slug);
+    return { label: item.label, href: base + path, description: item.link?.includes("#compare-a-change-with-git") ? "Review changes to exported types and error channels against a Git revision." : page.description };
+  })
+}));
+for (const slug of pages.keys()) {
+  if (/^(guides|reference|project)\//.test(slug) && !listed.has(slug)) {
+    throw new Error(`Add ${slug} to site/src/navigation.mjs`);
+  }
+}
+---
+<nav aria-label="Documentation topics" class="topics">
+  {groups.map(({ label, entries }) => (
+    <section>
+      <h2>{label}</h2>
+      {entries.map(({ label, href, description }) => (
+        <a href={href}><strong>{label}</strong><span>{description}</span></a>
+      ))}
+    </section>
+  ))}
+</nav>
+
+<style>
+  .topics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1.25rem;
+    margin-top: 2rem;
+  }
+  .topics :is(section, h2, a, span) { margin: 0; }
+  section {
+    border: 1px solid var(--sl-color-hairline-light);
+    border-top: 4px solid var(--stripe, var(--sl-color-accent));
+    border-radius: .8rem;
+    padding: 1rem;
+    background: var(--sl-color-bg-nav);
+  }
+  section:nth-child(3n+2) { --stripe: #4fbcbc; }
+  section:nth-child(3n) { --stripe: #fe9037; }
+  h2 { font-size: 1.35rem; padding: .5rem; }
+  a {
+    display: block;
+    text-decoration: none;
+    padding: .65rem .5rem;
+    border-radius: .4rem;
+  }
+  a:is(:hover, :focus-visible) { background: var(--sl-color-accent-low); }
+  a:is(:hover, :focus-visible) strong { text-decoration: underline; }
+  span { display: block; font-size: .9rem; line-height: 1.5; color: var(--sl-color-text); }
+</style>

@@ -31,3 +31,16 @@ how well a model handles unseen problems or how much the skill improves results.
 
 For a repeatable comparison, use the [benchmark runner](https://github.com/de-angelov/FunkScript/blob/main/benchmarks/ai/README.md).
 For day-to-day work, follow the [agent guide](../agents/).
+
+## Try a validation task
+
+Give the agent a TypeScript type with an `email: string` field and an existing
+Zod validator that trims the address and checks its format. Ask it to decode
+a request in FunkScript, preserving the existing rules. Tell it which compiler
+version and project instructions apply.
+
+Keep the following cases for the evaluator. Check that the decoded address
+loses its surrounding spaces, a malformed address fails at `email` and the
+original validator remains the only definition of the format rule. Record the
+first attempt before allowing repairs. Compare the solution with the
+[schema guide](../schemas/). This exercise is separate from the pilot scores.

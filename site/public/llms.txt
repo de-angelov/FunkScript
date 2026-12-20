@@ -6,11 +6,18 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 
 ## Start here
 
+- [All documentation](https://denisangelov.xyz/FunkScript/docs/)
 - [Agent workflow](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/agents.md): prompt, compiler commands, JSON repair and verification.
 - [Authoring skill](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript/SKILL.md): conventions for applications.
 - [Syntax](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/syntax.md): use implemented syntax and skip planned sections.
 - [CLI](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/cli.md): commands and flags.
 - [Diagnostics](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/diagnostics.md): diagnostic codes.
+
+## Schemas
+
+- [Choose a schema](https://denisangelov.xyz/FunkScript/guides/schemas/)
+- [Zod](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/interop-zod.md)
+- [Valibot](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/interop-valibot.md)
 
 ## Examples
 

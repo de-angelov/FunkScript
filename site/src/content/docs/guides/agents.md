@@ -180,5 +180,7 @@ other callers lose the ability to handle `EmptyName`.
 | Query a database                | [SQL tagged templates](https://github.com/de-angelov/FunkScript/blob/main/examples/sql-tagged-templates.fun) |
 | Render typed JSX                | [Reactive widget](https://github.com/de-angelov/FunkScript/blob/main/examples/reactive-widget.funx)          |
 
+When changing validation, use the existing [Zod](../interop-zod/) or [Valibot](../interop-valibot/) adapter. Ask the agent to test the decoded value, an invalid field path and any asynchronous checks.
+
 For a chat model with web access, share the [plain-text resource index](https://denisangelov.xyz/FunkScript/llms.txt).
 If the installed version differs from the online examples, check the local CLI before adopting newer syntax.

@@ -26,6 +26,7 @@ language rules.
 - [Public API guide](public-api.md) — supported package entry points and stability guarantees.
 - [Package entry point index](reference/api.md) — generated from `package.json` exports.
 - [Checked foreign callbacks](callback-boundaries.md) — explicit runtime boundary adapters and their limits.
+- [Zod interoperability](interop-zod.md) — decode a customer or use Effect validation inside a Zod form.
 - [Valibot interoperability](interop-valibot.md) — synchronous and asynchronous decoding, transformations and error paths.
 - [Language syntax guide](syntax.md) — authoritative guide to implemented syntax, with clearly marked planned material.
 - [Numeric comparison contributor walkthrough](language-change-journey.md) — implementation guide for contributors; `syntax.md` remains the authoritative language reference.

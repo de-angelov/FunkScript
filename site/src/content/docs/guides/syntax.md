@@ -3,14 +3,14 @@ title: Syntax
 description: A concise tour of canonical FunkScript syntax — bindings, functions, JSX, pipelines, match, schemas, effects, and services.
 ---
 
-FunkScript is a small, Effect-first language that compiles to TypeScript targeting Effect,
-ts-pattern, and Mutative. It offers **one notation per job** and rejects the JavaScript
-habits that duplicate or undermine it.
+Use this tour to read your first program. Start with [bindings](#bindings-and-mutability)
+and [functions](#functions), then follow a value through [pipelines](#pipelines)
+and [pattern matching](#control-flow-with-match). The snippets illustrate syntax.
+Some depend on declarations from earlier sections.
 
-This page is a summary of syntax accepted by the current FunkScript compiler. Planned constructs are
-labeled in the full reference at `docs/syntax.md` in the repository, and the
-[feature map](../../reference/features/) lists every feature with its status. The
-[compatibility guide](../../guides/compatibility/) covers accepted legacy forms and migration.
+For a complete program, try the [first app](../overview/). For a specific task,
+jump to [language in depth](../language-overview/). To look up one keyword,
+use the [language reference](../../reference/language/).
 
 ## Lexical basics
 
@@ -231,6 +231,8 @@ export area = (shape: Shape) =>
 
 ## Schemas and errors
 
+Already have a validator? [Compare Effect, Zod, Valibot and imported TypeScript types](../schemas/).
+
 One `schema` keyword covers data shapes, tagged unions, and compile-time aliases. A
 data-shape schema generates both a runtime Effect `Schema` and a static TypeScript type.
 
@@ -363,5 +365,4 @@ export { Circle, Rect, Shape } from "./shapes.fun"
 
 - [Compatibility](../../guides/compatibility/) — accepted legacy forms and migration notes.
 - [Tooling](../../guides/tooling/) — compiler, formatter, LSP, and CLI workflows.
-- The generated language catalogue and full reference in the repository cover every
-  construct, lowering rule, and diagnostic in detail.
+- [Feature map](../../reference/features/) — current support and limitations.

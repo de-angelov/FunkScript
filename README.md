@@ -28,7 +28,7 @@ remaining work, and release gates.
 - Package: `funkscript` `0.2.30`
 - Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
-- Runnable checked examples: 30
+- Example source files: 30
 
 The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The language catalogue used by editor hover help is generated in the [language reference](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
@@ -92,8 +92,10 @@ In brief:
   `match` and pipelines (`|>`, `|>>`, `|> match`, `|> catch`); `effect` blocks with `par`, `retry`,
   channels, and services/layers; immutable data with `mut` drafts; typed holes (`???`).
 - **Escapes and interop:** `ts { }` and `as { }` (AssemblyScript/WebAssembly) blocks, imported
-  TypeScript schemas (`schema Name = from ts<Type>`), the `js` operator, and the `funkscript/zod`,
-  `funkscript/record`, and `funkscript/callback` helpers.
+  TypeScript schemas (`schema Name = from ts<Type>`), the `js` operator,
+  [`funkscript/zod`](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-zod.md)
+  and [`funkscript/valibot`](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-valibot.md)
+  adapters, and `funkscript/record` and `funkscript/callback` helpers.
 - **CLI:** `build`, `emit`, `run`, `check` (`--json`, `--sarif`, `--fix`), `fmt`, `test`, `init`
   with four templates, `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `tsc`,
   `clean`, and `version`.

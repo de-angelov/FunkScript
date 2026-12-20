@@ -1,0 +1,71 @@
+---
+title: "Examples"
+description: "Filter examples by task, file or environment and see which ones run independently."
+---
+
+import ExampleFinder from "../../../components/ExampleFinder.astro";
+
+Start from a repository checkout with Node.js and npm. Run these commands
+from the repository root. Install dependencies and build once.
+
+```sh
+npm ci
+npm run build
+node dist/cli/index.js run examples/hello.fun
+```
+
+Expect `Hello, Ada!, Hello, Grace!, Hello, Alan!`. To try another **Run**
+entry, replace `hello.fun` with its file name. If the names run together,
+inspect the separator passed to `join`.
+
+- **Check only** marks a module without a standalone program. Use
+  `node dist/cli/index.js check examples/user-login-domain.fun`.
+- **Vite** runs in a browser. Use `cd examples/solid-demo` and `npx vite`.
+  Add a task, mark it complete and switch filters to check the update.
+- **Run** includes servers and programs with external dependencies. Check
+  the environment column before starting one. Stop a server with Ctrl+C.
+
+The examples suite compiles these files. Compilation alone does not check
+their output or start services.
+
+For a [Bun server or React starter](../../guides/applications/), use the application guide.
+For shorter snippets with verified results, see [tested examples](../tested-examples/).
+
+## Find an example
+
+<ExampleFinder>
+
+| Topic       | Task                                                                                                                   | Environment          | Action     | File                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------- | ---------- | ---------------------------- |
+| CLI         | [Save tasks to Markdown](https://github.com/de-angelov/FunkScript/blob/main/examples/markdown-task-manager.fun)        | Writes local files   | Run        | `markdown-task-manager.fun`  |
+| CLI         | [Transform names in a pipeline](https://github.com/de-angelov/FunkScript/blob/main/examples/hello.fun)                 | Node                 | Run        | `hello.fun`                  |
+| Errors      | [Recover from a typed failure](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun)         | Node                 | Run        | `typed-recovery.fun`         |
+| HTTP        | [Decode simulated GitHub responses](https://github.com/de-angelov/FunkScript/blob/main/examples/github-api-client.fun) | Local fixtures       | Run        | `github-api-client.fun`      |
+| HTTP        | [Handle forms and cookies](https://github.com/de-angelov/FunkScript/blob/main/examples/http-forms-cookies.fun)         | Node 22.19+ server   | Run        | `http-forms-cookies.fun`     |
+| HTTP        | [Retry a remote request](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-http.fun)                    | Network access       | Run        | `todo-http.fun`              |
+| HTTP        | [Serve REST routes](https://github.com/de-angelov/FunkScript/blob/main/examples/rest-api-server.fun)                   | Node 22.19+ server   | Run        | `rest-api-server.fun`        |
+| Interop     | [Call a local JavaScript module](https://github.com/de-angelov/FunkScript/blob/main/examples/js-ts-interop.fun)        | js-interop-native.js | Run        | `js-ts-interop.fun`          |
+| Interop     | [Handle nullish JavaScript values](https://github.com/de-angelov/FunkScript/blob/main/examples/js-nullish.fun)         | Node                 | Run        | `js-nullish.fun`             |
+| Interop     | [Validate an imported type](https://github.com/de-angelov/FunkScript/blob/main/examples/ts-schema-validation.fun)      | schema-types.d.ts    | Run        | `ts-schema-validation.fun`   |
+| JSX         | [Filter todos in a browser](https://github.com/de-angelov/FunkScript/blob/main/examples/solid-demo/app.funx)           | Solid and Vite       | Vite       | `solid-demo/app.funx`        |
+| JSX         | [Render immutable updates](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-dashboard.funx)            | Node JSX factory     | Run        | `todo-dashboard.funx`        |
+| JSX         | [Render widget states](https://github.com/de-angelov/FunkScript/blob/main/examples/reactive-widget.funx)               | Node JSX factory     | Run        | `reactive-widget.funx`       |
+| Language    | [Compute Fibonacci numbers](https://github.com/de-angelov/FunkScript/blob/main/examples/fibonacci.fun)                 | Node                 | Run        | `fibonacci.fun`              |
+| Language    | [Loop through a million tail calls](https://github.com/de-angelov/FunkScript/blob/main/examples/tailrec.fun)           | Node                 | Run        | `tailrec.fun`                |
+| Language    | [Match and replace text with regex](https://github.com/de-angelov/FunkScript/blob/main/examples/regex.fun)             | Node                 | Run        | `regex.fun`                  |
+| Language    | [Match every union variant](https://github.com/de-angelov/FunkScript/blob/main/examples/shapes.fun)                    | Node                 | Run        | `shapes.fun`                 |
+| Language    | [Normalize strings and numbers](https://github.com/de-angelov/FunkScript/blob/main/examples/pipeline-helpers.fun)      | es-toolkit           | Run        | `pipeline-helpers.fun`       |
+| Language    | [Preserve raw text](https://github.com/de-angelov/FunkScript/blob/main/examples/raw-strings.fun)                       | Node                 | Run        | `raw-strings.fun`            |
+| SQL         | [Decode repository rows](https://github.com/de-angelov/FunkScript/blob/main/examples/sqlite-repository.fun)            | Node 22.16+ SQLite   | Run        | `sqlite-repository.fun`      |
+| SQL         | [Parameterize a SQLite query](https://github.com/de-angelov/FunkScript/blob/main/examples/sql-tagged-templates.fun)    | Node 22.16+ SQLite   | Run        | `sql-tagged-templates.fun`   |
+| Services    | [Hash and verify a password](https://github.com/de-angelov/FunkScript/blob/main/examples/crypto-password.fun)          | Node platform        | Run        | `crypto-password.fun`        |
+| Services    | [Inject a greeting layer](https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun)             | Node                 | Run        | `greeter-service.fun`        |
+| Services    | [Provide a todo service](https://github.com/de-angelov/FunkScript/blob/main/examples/todo-service.fun)                 | Node                 | Run        | `todo-service.fun`           |
+| Services    | [Type a service dependency](https://github.com/de-angelov/FunkScript/blob/main/examples/service-shape.fun)             | Node                 | Run        | `service-shape.fun`          |
+| State       | [Model bank transactions](https://github.com/de-angelov/FunkScript/blob/main/examples/bank-account.fun)                | Node                 | Run        | `bank-account.fun`           |
+| State       | [Model login data](https://github.com/de-angelov/FunkScript/blob/main/examples/user-login-domain.fun)                  | Domain definitions   | Check only | `user-login-domain.fun`      |
+| State       | [Process an order](https://github.com/de-angelov/FunkScript/blob/main/examples/order-fulfillment.fun)                  | Node                 | Run        | `order-fulfillment.fun`      |
+| WebAssembly | [Call numeric kernels](https://github.com/de-angelov/FunkScript/blob/main/examples/assemblyscript-numeric.fun)         | AssemblyScript       | Check only | `assemblyscript-numeric.fun` |
+| WebAssembly | [Compute primes](https://github.com/de-angelov/FunkScript/blob/main/examples/assemblyscript-primes.fun)                | AssemblyScript       | Check only | `assemblyscript-primes.fun`  |
+
+</ExampleFinder>

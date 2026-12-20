@@ -5,6 +5,8 @@ description: "The generated funkscript command catalogue, with usage lines and s
 
 FunkScript CLI. This page is generated from [the CLI command catalogue](https://github.com/de-angelov/FunkScript/blob/main/src/cli/commands.ts).
 
+For a failing check, [work through a diagnostic](../diagnostics/#fix-a-missing-match-arm) or inspect [project rules](../configuration/).
+
 ## Commands
 
 ### `funkscript build`

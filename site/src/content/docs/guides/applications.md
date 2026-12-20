@@ -5,10 +5,14 @@ description: Choose a Node.js CLI, Bun server or Vite starter and learn from run
 
 ## Node.js
 
-Start with the [command-line tutorial](../overview/). To see the same language
-in a server, open the [Node.js login example](https://github.com/de-angelov/FunkScript-user-login/tree/main/node).
-Follow its setup instructions, then trace one login from the form submission
-to the session cookie. Try a wrong password and check that no session is created.
+Start with the [command-line tutorial](../overview/). The
+[CLI example](../../reference/examples/) demonstrates [pipelines](../pipelines/)
+with a local list.
+
+For a server, follow the setup instructions in the
+[Node.js login example](https://github.com/de-angelov/FunkScript-user-login/tree/main/node).
+Trace one login from the form submission to the session cookie.
+Try a wrong password and check that no session is created.
 
 ## Bun
 
@@ -21,8 +25,12 @@ bun install
 bun run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Change the greeting in
-`src/index.fun` and refresh. Check the HTTP response with `curl -i http://localhost:3000/`.
+Run `curl -i http://localhost:3000/`. Expect HTTP 200 and
+`Hello from FunkScript on Bun!`. To check the [handler function](../syntax/#functions),
+temporarily change the expected status in `tests/server.test.fun` from 200
+to 404. Run `bun run test` and look for the actual status of 200. Restore
+the expectation and run the test again. The test only checks status, so use
+`curl` to verify the response body as well.
 
 Compare the [Bun login example](https://github.com/de-angelov/FunkScript-user-login/tree/main/bun)
 with the Node.js version. Look at how each starts its server, then compare the
@@ -37,12 +45,21 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints. Edit the component in `src/App.funx` and save it.
+Open the URL Vite prints. Click **Count** once and check that 0 becomes 1.
+In the [JSX component](../syntax/#jsx-in-funx) in `src/App.funx`, change
+`count + 1` to `count - 1`. Reload and click once to reproduce a broken
+increment. Restore `count + 1` and repeat the check.
 For Solid, use `--template vite-solid` when creating the app.
 
 In [Country Rank 2](https://github.com/de-angelov/country-rank2), follow the data
 from a React Router loader in `.fun` to a searchable ranking in `.funx`.
 Keep server credentials in server-only modules.
+
+## Validate request data
+
+At the server boundary, [choose a schema](../schemas/) for the request body.
+Send one valid request and one with an invalid field. Check that the invalid
+request reports the field and leaves the database unchanged.
 
 ## Test a change
 

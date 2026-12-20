@@ -2,37 +2,60 @@
 
 # Example inventory
 
-Every entry below is compiled by `npm run test:examples`.
+Start from a repository checkout with Node.js and npm. Run these commands
+from the repository root. Install dependencies and build once.
 
-| File | Kind |
-| --- | --- |
-| [`examples/assemblyscript-numeric.fun`](../../examples/assemblyscript-numeric.fun) | `FunkScript` |
-| [`examples/assemblyscript-primes.fun`](../../examples/assemblyscript-primes.fun) | `FunkScript` |
-| [`examples/bank-account.fun`](../../examples/bank-account.fun) | `FunkScript` |
-| [`examples/crypto-password.fun`](../../examples/crypto-password.fun) | `FunkScript` |
-| [`examples/fibonacci.fun`](../../examples/fibonacci.fun) | `FunkScript` |
-| [`examples/github-api-client.fun`](../../examples/github-api-client.fun) | `FunkScript` |
-| [`examples/greeter-service.fun`](../../examples/greeter-service.fun) | `FunkScript` |
-| [`examples/hello.fun`](../../examples/hello.fun) | `FunkScript` |
-| [`examples/http-forms-cookies.fun`](../../examples/http-forms-cookies.fun) | `FunkScript` |
-| [`examples/js-nullish.fun`](../../examples/js-nullish.fun) | `FunkScript` |
-| [`examples/js-ts-interop.fun`](../../examples/js-ts-interop.fun) | `FunkScript` |
-| [`examples/markdown-task-manager.fun`](../../examples/markdown-task-manager.fun) | `FunkScript` |
-| [`examples/order-fulfillment.fun`](../../examples/order-fulfillment.fun) | `FunkScript` |
-| [`examples/pipeline-helpers.fun`](../../examples/pipeline-helpers.fun) | `FunkScript` |
-| [`examples/raw-strings.fun`](../../examples/raw-strings.fun) | `FunkScript` |
-| [`examples/reactive-widget.funx`](../../examples/reactive-widget.funx) | `FunkScript JSX` |
-| [`examples/regex.fun`](../../examples/regex.fun) | `FunkScript` |
-| [`examples/rest-api-server.fun`](../../examples/rest-api-server.fun) | `FunkScript` |
-| [`examples/service-shape.fun`](../../examples/service-shape.fun) | `FunkScript` |
-| [`examples/shapes.fun`](../../examples/shapes.fun) | `FunkScript` |
-| [`examples/solid-demo/app.funx`](../../examples/solid-demo/app.funx) | `FunkScript JSX` |
-| [`examples/sql-tagged-templates.fun`](../../examples/sql-tagged-templates.fun) | `FunkScript` |
-| [`examples/sqlite-repository.fun`](../../examples/sqlite-repository.fun) | `FunkScript` |
-| [`examples/tailrec.fun`](../../examples/tailrec.fun) | `FunkScript` |
-| [`examples/todo-dashboard.funx`](../../examples/todo-dashboard.funx) | `FunkScript JSX` |
-| [`examples/todo-http.fun`](../../examples/todo-http.fun) | `FunkScript` |
-| [`examples/todo-service.fun`](../../examples/todo-service.fun) | `FunkScript` |
-| [`examples/ts-schema-validation.fun`](../../examples/ts-schema-validation.fun) | `FunkScript` |
-| [`examples/typed-recovery.fun`](../../examples/typed-recovery.fun) | `FunkScript` |
-| [`examples/user-login-domain.fun`](../../examples/user-login-domain.fun) | `FunkScript` |
+```sh
+npm ci
+npm run build
+node dist/cli/index.js run examples/hello.fun
+```
+
+Expect `Hello, Ada!, Hello, Grace!, Hello, Alan!`. To try another **Run**
+entry, replace `hello.fun` with its file name. If the names run together,
+inspect the separator passed to `join`.
+
+- **Check only** marks a module without a standalone program. Use
+  `node dist/cli/index.js check examples/user-login-domain.fun`.
+- **Vite** runs in a browser. Use `cd examples/solid-demo` and `npx vite`.
+  Add a task, mark it complete and switch filters to check the update.
+- **Run** includes servers and programs with external dependencies. Check
+  the environment column before starting one. Stop a server with Ctrl+C.
+
+The examples suite compiles these files. Compilation alone does not check
+their output or start services.
+
+## Find an example
+
+| Topic | Task | Environment | Action | File |
+| --- | --- | --- | --- | --- |
+| CLI | [Save tasks to Markdown](../../examples/markdown-task-manager.fun) | Writes local files | Run | `markdown-task-manager.fun` |
+| CLI | [Transform names in a pipeline](../../examples/hello.fun) | Node | Run | `hello.fun` |
+| Errors | [Recover from a typed failure](../../examples/typed-recovery.fun) | Node | Run | `typed-recovery.fun` |
+| HTTP | [Decode simulated GitHub responses](../../examples/github-api-client.fun) | Local fixtures | Run | `github-api-client.fun` |
+| HTTP | [Handle forms and cookies](../../examples/http-forms-cookies.fun) | Node 22.19+ server | Run | `http-forms-cookies.fun` |
+| HTTP | [Retry a remote request](../../examples/todo-http.fun) | Network access | Run | `todo-http.fun` |
+| HTTP | [Serve REST routes](../../examples/rest-api-server.fun) | Node 22.19+ server | Run | `rest-api-server.fun` |
+| Interop | [Call a local JavaScript module](../../examples/js-ts-interop.fun) | js-interop-native.js | Run | `js-ts-interop.fun` |
+| Interop | [Handle nullish JavaScript values](../../examples/js-nullish.fun) | Node | Run | `js-nullish.fun` |
+| Interop | [Validate an imported type](../../examples/ts-schema-validation.fun) | schema-types.d.ts | Run | `ts-schema-validation.fun` |
+| JSX | [Filter todos in a browser](../../examples/solid-demo/app.funx) | Solid and Vite | Vite | `solid-demo/app.funx` |
+| JSX | [Render immutable updates](../../examples/todo-dashboard.funx) | Node JSX factory | Run | `todo-dashboard.funx` |
+| JSX | [Render widget states](../../examples/reactive-widget.funx) | Node JSX factory | Run | `reactive-widget.funx` |
+| Language | [Compute Fibonacci numbers](../../examples/fibonacci.fun) | Node | Run | `fibonacci.fun` |
+| Language | [Loop through a million tail calls](../../examples/tailrec.fun) | Node | Run | `tailrec.fun` |
+| Language | [Match and replace text with regex](../../examples/regex.fun) | Node | Run | `regex.fun` |
+| Language | [Match every union variant](../../examples/shapes.fun) | Node | Run | `shapes.fun` |
+| Language | [Normalize strings and numbers](../../examples/pipeline-helpers.fun) | es-toolkit | Run | `pipeline-helpers.fun` |
+| Language | [Preserve raw text](../../examples/raw-strings.fun) | Node | Run | `raw-strings.fun` |
+| SQL | [Decode repository rows](../../examples/sqlite-repository.fun) | Node 22.16+ SQLite | Run | `sqlite-repository.fun` |
+| SQL | [Parameterize a SQLite query](../../examples/sql-tagged-templates.fun) | Node 22.16+ SQLite | Run | `sql-tagged-templates.fun` |
+| Services | [Hash and verify a password](../../examples/crypto-password.fun) | Node platform | Run | `crypto-password.fun` |
+| Services | [Inject a greeting layer](../../examples/greeter-service.fun) | Node | Run | `greeter-service.fun` |
+| Services | [Provide a todo service](../../examples/todo-service.fun) | Node | Run | `todo-service.fun` |
+| Services | [Type a service dependency](../../examples/service-shape.fun) | Node | Run | `service-shape.fun` |
+| State | [Model bank transactions](../../examples/bank-account.fun) | Node | Run | `bank-account.fun` |
+| State | [Model login data](../../examples/user-login-domain.fun) | Domain definitions | Check only | `user-login-domain.fun` |
+| State | [Process an order](../../examples/order-fulfillment.fun) | Node | Run | `order-fulfillment.fun` |
+| WebAssembly | [Call numeric kernels](../../examples/assemblyscript-numeric.fun) | AssemblyScript | Check only | `assemblyscript-numeric.fun` |
+| WebAssembly | [Compute primes](../../examples/assemblyscript-primes.fun) | AssemblyScript | Check only | `assemblyscript-primes.fun` |

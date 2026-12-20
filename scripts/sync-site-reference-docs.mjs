@@ -48,6 +48,13 @@ const removeReleaseVersions = (body) =>
       "Package: `funkscript`.",
     );
 
+const adaptSchemaLinks = (body) =>
+  body
+    .replaceAll("](interop-valibot.md)", "](../interop-valibot/)")
+    .replaceAll("](interop-zod.md)", "](../interop-zod/)")
+    .replaceAll("](reference/api.md)", "](../../reference/api/)")
+    .replaceAll("](feature-coverage.md)", "](../../reference/features/)");
+
 const pages = [
   {
     source: "CHANGELOG.md",
@@ -68,15 +75,20 @@ const pages = [
     },
   },
   {
+    source: "docs/interop-zod.md",
+    target: "site/src/content/docs/guides/interop-zod.md",
+    title: "Zod interoperability",
+    description:
+      "Decode Zod objects in FunkScript and reuse Effect decoders inside Zod forms.",
+    transform: adaptSchemaLinks,
+  },
+  {
     source: "docs/interop-valibot.md",
     target: "site/src/content/docs/guides/interop-valibot.md",
     title: "Valibot interoperability",
     description:
       "Decode synchronous and asynchronous inputs with Effect Schema and Valibot while preserving transformations and validation paths.",
-    transform: (body) =>
-      body
-        .replaceAll("](reference/api.md)", "](../../reference/api/)")
-        .replaceAll("](feature-coverage.md)", "](../../reference/features/)"),
+    transform: adaptSchemaLinks,
   },
   {
     source: "docs/agents.md",
@@ -85,7 +97,9 @@ const pages = [
     description:
       "Use the project skill, CLI diagnostics and inferred types to verify AI-assisted edits.",
     transform: (body) =>
-      body.replaceAll(/\]\(\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`),
+      adaptSchemaLinks(
+        body.replaceAll(/\]\(\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`),
+      ),
   },
   {
     source: "docs/reference/language.md",
@@ -103,29 +117,59 @@ const pages = [
     title: "CLI Reference",
     description:
       "The generated funkscript command catalogue, with usage lines and short examples for each command.",
-    transform: removeReleaseVersions,
+    transform: (body) =>
+      removeReleaseVersions(body).replace(
+        "## Commands",
+        "For a failing check, [work through a diagnostic](../diagnostics/#fix-a-missing-match-arm) or inspect [project rules](../configuration/).\n\n## Commands",
+      ),
   },
   {
     source: "docs/reference/api.md",
     target: "site/src/content/docs/reference/api.md",
     title: "Package Entry Points",
     description:
-      "Importable funkscript package entry points and the implementation modules they resolve to.",
-    transform: removeReleaseVersions,
+      "Choose an import for a compiler tool, build plugin, validator, test or JavaScript integration.",
+    transform: (body) =>
+      removeReleaseVersions(body).replace(
+        "See the [public API guide]",
+        "For schema adapters, [choose a schema](../../guides/schemas/) or go directly to [Zod](../../guides/interop-zod/) or [Valibot](../../guides/interop-valibot/).\n\nSee the [public API guide]",
+      ),
   },
   {
     source: "docs/reference/diagnostics.md",
     target: "site/src/content/docs/reference/diagnostics.md",
     title: "Diagnostics Reference",
     description:
-      "How FunkScript exposes stable FS_* diagnostic identifiers and looks up explanations with funkscript explain.",
+      "Read a JSON error, fix a missing match arm and verify the repair with the CLI.",
+    transform: (body) =>
+      body.replace(
+        "## Diagnostic catalog",
+        "See [configuration](../configuration/), the [agent workflow](../../guides/agents/) and the [CLI reference](../cli/).\n\n## Diagnostic catalog",
+      ),
   },
   {
     source: "docs/reference/examples.md",
-    target: "site/src/content/docs/reference/examples.md",
+    target: "site/src/content/docs/reference/examples.mdx",
     title: "Examples",
     description:
-      "Inventory of runnable FunkScript example programs compiled by the example test suite.",
+      "Filter examples by task, file or environment and see which ones run independently.",
+    transform: (body) => {
+      const [overview, table] = body.split("## Find an example");
+      if (!table) throw new Error("Missing example table");
+      return `import ExampleFinder from "../../../components/ExampleFinder.astro";
+
+${overview}
+For a [Bun server or React starter](../../guides/applications/), use the application guide.
+For shorter snippets with verified results, see [tested examples](../tested-examples/).
+
+## Find an example
+
+<ExampleFinder>
+
+${table.trim()}
+
+</ExampleFinder>`;
+    },
   },
   {
     source: "docs/reference/tested-examples.md",
@@ -146,7 +190,9 @@ const renderPage = async (page) => {
     ? `tableOfContents:\n  minHeadingLevel: ${page.toc.minHeadingLevel}\n  maxHeadingLevel: ${page.toc.maxHeadingLevel}\n`
     : "";
   const content = `---\ntitle: ${JSON.stringify(page.title)}\ndescription: ${JSON.stringify(page.description)}\n${toc}---\n\n${body.trim()}\n`;
-  return format(content, { parser: "markdown" });
+  return format(content, {
+    parser: page.target.endsWith(".mdx") ? "mdx" : "markdown",
+  });
 };
 
 export const syncSiteReferenceDocs = async ({
