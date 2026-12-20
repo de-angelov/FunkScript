@@ -203,6 +203,31 @@ compute = (x: Number) =>
     }
   });
 
+  it("emits a token-only repair for lowercase primitives in nested annotations", async () => {
+    const file = "primitive-case.fun";
+    const source = 'export values: Array<string> = ["string"]';
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles({ [file]: source }),
+    );
+    const report = JSON.parse(formatCheckJson(result, { [file]: source }));
+
+    expect(report.success).toBe(false);
+    const diagnostic = report.diagnostics[0];
+    expect(diagnostic.funCode).toBe("FUN_PARSE_ERROR");
+    const [hint] = diagnostic.repairHints;
+    expect(hint.kind).toBe("capitalize-primitive-type");
+    const [edit] = hint.edits;
+    const repaired = applySuggestedEdit(source, edit);
+    expect(repaired).toBe('export values: Array<String> = ["string"]');
+    const checked = await Effect.runPromise(
+      typeCheckVirtualFiles({ [file]: repaired }),
+    );
+    expect(checked.success).toBe(true);
+
+    const stale = source.replace("Array<string>", "Array<stringValue>");
+    expect(attachRepairHints(diagnostic, stale).repairHints).toEqual([]);
+  });
+
   it("classifies non-exhaustive match errors and generates missing variant arms", async () => {
     const file = "non-exhaustive.fun";
     const source = `

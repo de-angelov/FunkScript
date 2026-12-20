@@ -7,7 +7,7 @@ import {
 } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
 import { pipelineCompanionCandidates } from "../compiler/pipelines/catalog.js";
-import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
+import { inferLspPipelineFacts } from "./pipeline-facts.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import {
   BANNED_KEYWORDS,
@@ -261,9 +261,14 @@ function findHoverInTokens(
         const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
         const ast = tryParseProgram(source, uri, tokens, cache);
         if (ast) {
-          const resolution = inferPipelineCompanions(
+          const resolution = inferLspPipelineFacts(
+            uri,
+            filename,
+            source,
             ast,
             new TypeScriptCompilationContext(filename),
+            cache,
+            sourcesFromDocuments(documents),
           ).stageResolutions.get(token.span.start.offset);
           if (resolution) {
             const resolved = `${resolution.module}.${resolution.method}`;

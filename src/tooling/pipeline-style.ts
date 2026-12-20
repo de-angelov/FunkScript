@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
-import type { PipelineExpression } from "../ast/types.js";
+import type { PipelineExpression, Program } from "../ast/types.js";
 import { compileString } from "../compiler.js";
+import { toErrorMessage } from "../errors.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import {
   PIPELINE_COMPANION_CATALOG,
@@ -20,10 +21,17 @@ type Edit = {
   method: string;
 };
 
-interface SkippedPipelineStage {
+export interface SkippedPipelineStage {
   start: number;
   end: number;
   stage: string;
+  reasonCode:
+    | "analysis-failed"
+    | "reserved-stage"
+    | "unresolved-companion"
+    | "comparison-failed"
+    | "semantic-change"
+    | "rewrite-failed";
   reason: string;
 }
 
@@ -32,6 +40,12 @@ export interface PipelineStyleResult {
   changed: number;
   skipped: number;
   skippedStages: SkippedPipelineStage[];
+}
+
+interface PipelineStyleOptions {
+  range?: { start: number; end: number };
+  compilationContext?: TypeScriptCompilationContext;
+  ast?: Program;
 }
 
 const DEFERRED_CONSTRUCTORS = new Set([
@@ -63,26 +77,33 @@ function isPipelineExpression(node: unknown): node is PipelineExpression {
   );
 }
 
+function qualificationCandidates(method: string, deferred: boolean) {
+  return deferred && DEFERRED_CONSTRUCTORS.has(method)
+    ? ["Effect"]
+    : pipelineCompanionCandidates(method);
+}
+
 /** Convert only pipeline stages whose generated TypeScript is unchanged. */
 export function convertPipelineStyle(
   source: string,
   filename: string,
   style: PipelineStyle,
-  range?: { start: number; end: number },
-  compilationContext?: TypeScriptCompilationContext,
+  { range, compilationContext, ast }: PipelineStyleOptions = {},
 ): PipelineStyleResult {
   if (!source.includes("|>"))
     return { text: source, changed: 0, skipped: 0, skippedStages: [] };
   // Most editor requests target a single stage. Avoid type checking the
   // document for the opposite style, or for a selection without a stage.
-  const parsed = new Parser(
-    new Lexer(source, filename).tokenize(),
-    filename,
-    source,
-  ).parse();
-  let hasCandidate = false;
+  const parsed =
+    ast ??
+    new Parser(
+      new Lexer(source, filename).tokenize(),
+      filename,
+      source,
+    ).parse();
+  const candidates: Array<{ start: number; end: number }> = [];
   const scan = (node: unknown): void => {
-    if (!node || typeof node !== "object" || hasCandidate) return;
+    if (!node || typeof node !== "object") return;
     if (isPipelineExpression(node)) {
       const stage = node.right;
       const target = stage.kind === "CallExpression" ? stage.callee : stage;
@@ -96,7 +117,9 @@ export function convertPipelineStyle(
       if (
         selected &&
         (style === "qualified"
-          ? target.kind === "Identifier"
+          ? target.kind === "Identifier" &&
+            qualificationCandidates(target.name, node.deferred === true)
+              .length > 0
           : isDeferredConstructor(node) ||
             (target.kind === "MemberExpression" &&
               target.object.kind === "UpperIdentifier" &&
@@ -104,8 +127,7 @@ export function convertPipelineStyle(
                 target.object.name as keyof typeof PIPELINE_COMPANION_CATALOG
               ]?.includes(target.property.name)))
       ) {
-        hasCandidate = true;
-        return;
+        candidates.push({ start, end });
       }
     }
     for (const [key, value] of Object.entries(node)) {
@@ -115,19 +137,36 @@ export function convertPipelineStyle(
     }
   };
   scan(parsed);
-  if (!hasCandidate)
+  if (!candidates.length)
     return { text: source, changed: 0, skipped: 0, skippedStages: [] };
   const context =
     compilationContext ?? new TypeScriptCompilationContext(filename);
-  const compiled = Effect.runSync(
-    compileString(source, filename, {
-      maxMatchDepth: 0,
-      context,
-      sourcePath: filename,
-      sourcemap: false,
-      pipelineAnalysisOnly: true,
-    }),
-  );
+  let compiled;
+  try {
+    compiled = Effect.runSync(
+      compileString(source, filename, {
+        maxMatchDepth: 0,
+        context,
+        sourcePath: filename,
+        sourcemap: false,
+        pipelineAnalysisOnly: true,
+      }),
+    );
+  } catch (error) {
+    const reason = `Pipeline type analysis failed: ${toErrorMessage(error)}`;
+    return {
+      text: source,
+      changed: 0,
+      skipped: candidates.length,
+      skippedStages: candidates.map(({ start, end }) => ({
+        start,
+        end,
+        stage: source.slice(start, end),
+        reasonCode: "analysis-failed",
+        reason,
+      })),
+    };
+  }
   const resolutions =
     style === "bare"
       ? compiled.barePipelineStageResolutions
@@ -174,6 +213,7 @@ export function convertPipelineStyle(
               start,
               end: stageEnd,
               stage: source.slice(start, stageEnd),
+              reasonCode: "reserved-stage",
               reason: `“${method}” is reserved and cannot be used as a bare stage.`,
             });
           } else {
@@ -194,9 +234,10 @@ export function convertPipelineStyle(
       ) {
         const deferredEffectConstructor =
           node.deferred === true && DEFERRED_CONSTRUCTORS.has(target.name);
-        const possibleModules = deferredEffectConstructor
-          ? ["Effect"]
-          : pipelineCompanionCandidates(target.name);
+        const possibleModules = qualificationCandidates(
+          target.name,
+          node.deferred === true,
+        );
         if (possibleModules.length > 0) candidateCount++;
         const resolution = resolutions.get(stage.span.start.offset);
         const resolvedDeferredConstructor =
@@ -224,6 +265,7 @@ export function convertPipelineStyle(
             start,
             end: stageEnd,
             stage: source.slice(start, stageEnd),
+            reasonCode: "unresolved-companion",
             reason: `No unique companion was inferred; possible modules: ${possibleModules.join(", ")}.`,
           });
         }
@@ -271,6 +313,7 @@ export function convertPipelineStyle(
           start: edit.start,
           end: edit.stageEnd,
           stage: source.slice(edit.start, edit.stageEnd),
+          reasonCode: "comparison-failed",
           reason: "The original file could not be compiled for comparison.",
         });
       }
@@ -294,6 +337,7 @@ export function convertPipelineStyle(
                 start: edit.start,
                 end: edit.stageEnd,
                 stage: source.slice(edit.start, edit.stageEnd),
+                reasonCode: "semantic-change",
                 reason: "The rewrite changes the emitted TypeScript.",
               });
             }
@@ -302,6 +346,7 @@ export function convertPipelineStyle(
               start: edit.start,
               end: edit.stageEnd,
               stage: source.slice(edit.start, edit.stageEnd),
+              reasonCode: "rewrite-failed",
               reason: "The rewritten stage does not compile.",
             });
           }

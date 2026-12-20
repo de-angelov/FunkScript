@@ -26,6 +26,8 @@ Quoted globs work too: `funkscript fmt 'src/**/*.fun' --diff` prints a unified p
 nonzero when formatting changes are needed. For editor integrations, pipe source through
 `funkscript fmt --stdin --stdin-filepath src/main.fun`; the filepath selects the nearest formatting
 config. Use `--check` with stdin to check without writing formatted text to stdout.
+Add `--explain-pipelines` to report skipped pipeline rewrites to stderr with
+their original file, line, column, and reason.
 
 For CI, `funkscript check src --json` emits a JSON object containing `success`, error and warning
 counts, and diagnostics with source locations, severity, code, message, explanation and help text.

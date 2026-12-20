@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The formatter preserves quoted record keys, including HTTP header names and
+  literal keys containing dots, in expressions, schemas, and record types.
+- `funkscript fmt --explain-pipelines` reports skipped rewrites and their
+  source locations to stderr. Formatting also avoids redundant parsing and
+  type analysis when no stage can be rewritten.
+- The language server reuses pipeline inference for unchanged FunkScript source
+  and refreshes it when local dependencies change on disk or in open buffers.
+- Runtime schemas can combine existing local errors and preserve their classes,
+  tags, and payloads. Matches over imported error unions remain exhaustive.
+- Lowercase primitive types have structured CLI repair edits and editor quick
+  fixes. The scaffolded agent skill explains type-only and runtime error
+  unions.
+
 ## 0.2.32
 
 - **Breaking:** `+` rejects implicit string conversion, including in Effect blocks.

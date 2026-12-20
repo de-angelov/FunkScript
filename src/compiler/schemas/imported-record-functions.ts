@@ -18,6 +18,10 @@ import { Parser } from "../../parser/parser.js";
 import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
 import { isRecordContract, recordContractType } from "../record-contracts.js";
 import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
+import {
+  declaredErrorUnionMembers,
+  localErrorDeclarations,
+} from "./error-unions.js";
 import { resolveFunModule, sourceFileExists } from "../modules/resolution.js";
 
 /** Resolve only unambiguous FunkScript functions; unknown targets remain restricted. */
@@ -204,6 +208,7 @@ export function resolveImportedRecordFunctions(
     if (seen.has(key)) return undefined;
     const program = programAt(file);
     if (!program) return undefined;
+    const localErrors = localErrorDeclarations(program.body);
     const found: Array<
       | {
           kind: "schema";
@@ -225,6 +230,7 @@ export function resolveImportedRecordFunctions(
         (item.declaration.id.name === name ||
           (item.declaration.kind === "SchemaDeclaration" &&
             item.declaration.body.kind === "TaggedUnionSchema" &&
+            !declaredErrorUnionMembers(item.declaration, localErrors) &&
             item.declaration.body.variants.some(
               (variant) => variant.name.name === name,
             )))
@@ -297,6 +303,10 @@ export function resolveImportedRecordFunctions(
     }
     if (candidate.declaration.body.kind !== "TaggedUnionSchema")
       return undefined;
+    const errors = declaredErrorUnionMembers(
+      candidate.declaration,
+      localErrors,
+    );
     let recursive = recursiveTaggedUnions.get(program);
     if (!recursive) {
       recursive = findRecursiveTaggedUnions(program.body);
@@ -311,8 +321,8 @@ export function resolveImportedRecordFunctions(
         schemaName: candidate.declaration.id.name,
         sourceFile: file,
         variantFields: new Map(
-          candidate.declaration.body.variants.map((variant) => [
-            variant.name.name,
+          (errors ?? candidate.declaration.body.variants).map((variant) => [
+            ("id" in variant ? variant.id : variant.name).name,
             variant.fields.map((field) => field.name.name),
           ]),
         ),

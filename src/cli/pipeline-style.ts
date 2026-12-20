@@ -40,8 +40,11 @@ export const pipelineStyleCommand = (args: string[]) =>
             source,
             path.resolve(file),
             style,
-            undefined,
-            new TypeScriptCompilationContext(path.resolve(file)),
+            {
+              compilationContext: new TypeScriptCompilationContext(
+                path.resolve(file),
+              ),
+            },
           );
           if (result.changed) yield* writeFile(file, result.text);
           yield* Console.log(

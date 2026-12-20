@@ -18,6 +18,8 @@ import { isExpectedUriError } from "../errors.js";
 import { projectCheckOptions } from "../compiler/project-policy.js";
 import { loadProjectConfigForFile } from "../compiler/project-config.js";
 import { validateFunkScript } from "./validation.js";
+import { sourcesFromDocuments } from "./import-sources.js";
+import { ParsedDocumentCache } from "./parsed-documents.js";
 import { toLspDiagnostic } from "./diagnostic-presentation.js";
 import { TypeScript7CheckSession } from "../compiler/typescript7-check-session.js";
 
@@ -33,6 +35,7 @@ const projects = new Map<
 >();
 let previousFiles = new Set<string>();
 const profile = workerData === true;
+const parsedDocuments = new ParsedDocumentCache();
 
 parentPort?.on("message", (request: Request) => {
   const start = profile ? performance.now() : 0;
@@ -48,10 +51,18 @@ parentPort?.on("message", (request: Request) => {
     >();
     const filenames = new Map<string, string>();
     const documentSources = new Map<string, string>();
+    const openSources = sourcesFromDocuments(request.documents);
+    parsedDocuments.retain(request.documents);
     const semantic = new Map<string, Diagnostic[]>();
     for (const doc of request.documents) {
       const validationStart = profile ? performance.now() : 0;
-      const direct = validateFunkScript(doc.text, doc.uri, doc.version);
+      const direct = validateFunkScript(
+        doc.text,
+        doc.uri,
+        doc.version,
+        parsedDocuments,
+        openSources,
+      );
       if (profile) validationMs += performance.now() - validationStart;
       semantic.set(doc.uri, direct);
       if (direct.length)

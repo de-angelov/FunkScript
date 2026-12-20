@@ -11,6 +11,7 @@ import {
   attachRepairHints,
   type SuggestedEdit,
 } from "../compiler/diagnostics-json.js";
+import { primitiveTypeSpelling } from "../parser/errors.js";
 import { lineLengthAt, toTextDocument } from "./text-document.js";
 
 function sameEdits(value: unknown, edits: SuggestedEdit[]): boolean {
@@ -88,7 +89,8 @@ export function findDiagnosticRepairActions(
       if (
         !reported ||
         emittedKinds.has(hint.kind) ||
-        hint.kind !== "replace-banned-syntax" ||
+        (hint.kind !== "replace-banned-syntax" &&
+          hint.kind !== "capitalize-primitive-type") ||
         hint.edits.length !== 1
       )
         continue;
@@ -128,6 +130,10 @@ export function findDiagnosticRepairActions(
               })
             : "";
         if (
+          !(
+            hint.kind === "capitalize-primitive-type" &&
+            primitiveTypeSpelling(original)?.replacement === edit.replacement
+          ) &&
           !(original === "&&" && edit.replacement === "and") &&
           !(original === "||" && edit.replacement === "or") &&
           !(

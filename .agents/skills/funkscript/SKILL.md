@@ -32,6 +32,21 @@ Apply this when designing or reviewing Effect UI commands, HTTP and RPC handlers
 - **Exhaustively handle closed sets.** Match every case. When a case deliberately does no work, make that outcome explicit. For expected Effect failures with distinct recovery paths, preserve the existing typed errors or declare named `error` cases and carry them in the Effect error channel. Translate at the boundary that owns the external contract.
 - **Use the call sites as the review check.** For every new or changed variant-bearing contract, inspect its producers and consumers. A broad `kind: String`, repeated mode strings, irrelevant optional fields, dummy arguments such as `""`, `0`, or `[]`, and a wildcard that silently succeeds on an unknown case are prompts to check the model. For a fixed wire or storage format, keep its representation at the boundary and decode it into the typed cases before dispatch. The check is complete when each internal case can be constructed with only its real data and adding a case requires a decision at each exhaustive match.
 
+Use a type-only union of existing errors for a shared Effect error channel such as `Effect<User, AppError>`.
+
+```funkscript
+export error NotFound = {
+  resource: String
+}
+export error Conflict = {
+  field: String
+  message: String
+}
+export schema AppError = NotFound | Conflict
+```
+
+For runtime decoding, declare a schema with one leading-pipe variant per local non-generic error. With the errors above, `schema AppError = | NotFound | Conflict` provides `AppErrorFromUnknown`.
+
 ## Railway-Oriented Programming and Pipelines
 
 - Prefer `|>` for a linear flow of transformations. Read the stages in execution order and keep a named binding when it explains a domain concept or is used more than once. Design as data flow: start from the input shape and make each stage small and pure.

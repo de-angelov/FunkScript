@@ -72,6 +72,7 @@ export const COMMAND_PARSE_OPTIONS = {
   fmt: {
     check: { type: "boolean" },
     diff: { type: "boolean" },
+    "explain-pipelines": { type: "boolean" },
     stdin: { type: "boolean" },
     "stdin-filepath": { type: "string" },
   },

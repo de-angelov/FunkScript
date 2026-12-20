@@ -42,7 +42,10 @@ import { renderExportFrom, renderImport } from "../emitter/imports.js";
 import { Lexer } from "../lexer/lexer.js";
 import { KEYWORDS, BANNED_KEYWORDS } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
-import { convertPipelineStyle } from "../tooling/pipeline-style.js";
+import {
+  convertPipelineStyle,
+  type SkippedPipelineStage,
+} from "../tooling/pipeline-style.js";
 import { JsxFormatter } from "./jsx.js";
 import { ASSOCIATIVITY, PRECEDENCE } from "./operator-precedence.js";
 import {
@@ -121,6 +124,22 @@ export class Formatter {
       .replace(/\r/g, "\\r")
       .replace(/\t/g, "\\t")
       .replace(/\{/g, "\\{");
+  }
+
+  private formatRecordKey(
+    key: Identifier,
+    { quoteReserved = true } = {},
+  ): string {
+    // The parser stores a quoted key's decoded name as an Identifier.
+    // Preserve its source spelling so punctuation and escapes stay literal.
+    const spelling = this.source.slice(
+      key.span.start.offset,
+      key.span.end.offset,
+    );
+    if (spelling.startsWith('"')) return spelling;
+    return quoteReserved && RESERVED_IDENTIFIERS.has(key.name)
+      ? `"${key.name}"`
+      : key.name;
   }
 
   private formatLeadingComments(node: ASTNode, indentStr: string): string {
@@ -411,7 +430,8 @@ export class Formatter {
         const def = f.defaultValue
           ? ` = ${this.formatExpression(f.defaultValue, indent + this.indentSize)}`
           : "";
-        return `${leading}${fieldIndent}${f.name.name}: ${this.formatType(f.typeAnnotation, indent + this.indentSize)}${refinement}${def}${trailing}`;
+        const key = this.formatRecordKey(f.name, { quoteReserved: false });
+        return `${leading}${fieldIndent}${key}: ${this.formatType(f.typeAnnotation, indent + this.indentSize)}${refinement}${def}${trailing}`;
       })
       .join("\n");
     return `{\n${fields}\n${closingIndent}}`;
@@ -991,9 +1011,7 @@ export class Formatter {
       case "SpreadEntry":
         return `...${this.formatExpression(entry.argument, indent)}`;
       case "FieldEntry": {
-        const key = RESERVED_IDENTIFIERS.has(entry.key.name)
-          ? `"${entry.key.name}"`
-          : entry.key.name;
+        const key = this.formatRecordKey(entry.key);
         return `${key}: ${this.formatExpression(entry.value, indent)}`;
       }
       case "DotPathEntry":
@@ -1408,9 +1426,7 @@ export class Formatter {
           node.span.start.line !== node.span.end.line;
         const inlineFields = node.fields
           .map((f) => {
-            const key = RESERVED_IDENTIFIERS.has(f.name.name)
-              ? `"${f.name.name}"`
-              : f.name.name;
+            const key = this.formatRecordKey(f.name);
             return `${key}: ${this.formatType(f.typeAnnotation, indent)}${f.defaultValue ? ` = ${this.formatExpression(f.defaultValue, indent)}` : ""}`;
           })
           .join(", ");
@@ -1426,9 +1442,7 @@ export class Formatter {
         const closingIndent = this.spaces(indent);
         const fields = node.fields
           .map((f) => {
-            const key = RESERVED_IDENTIFIERS.has(f.name.name)
-              ? `"${f.name.name}"`
-              : f.name.name;
+            const key = this.formatRecordKey(f.name);
             return `${fieldIndent}${key}: ${this.formatType(f.typeAnnotation, indent + this.indentSize)}${f.defaultValue ? ` = ${this.formatExpression(f.defaultValue, indent + this.indentSize)}` : ""}`;
           })
           .join("\n");
@@ -1459,25 +1473,39 @@ export class Formatter {
 }
 
 export function format(source: string, options?: FormatOptions): string {
+  return formatWithDetails(source, options).text;
+}
+
+export function formatWithDetails(
+  source: string,
+  options?: FormatOptions,
+): { text: string; skippedStages: SkippedPipelineStage[] } {
   const filename = options?.filename ?? "<anonymous>";
+  const parse = (input: string) =>
+    new Parser(new Lexer(input, filename).tokenize(), filename).parse();
+  const ast = parse(source);
   // Type-aware shortening is optional for incomplete or unresolvable source;
   // formatting itself must remain available while editing.
   let input = source;
+  let skippedStages: SkippedPipelineStage[] = [];
   try {
-    input = convertPipelineStyle(
+    const conversion = convertPipelineStyle(
       source,
       filename,
       options?.pipelineStyle ?? "bare",
-    ).text;
+      { ast },
+    );
+    input = conversion.text;
+    skippedStages = conversion.skippedStages;
   } catch {
     // Preserve the original stage whenever its resolution cannot be proven.
   }
-  const lexer = new Lexer(input, filename);
-  const tokens = lexer.tokenize();
-  const parser = new Parser(tokens, filename);
-  const ast = parser.parse();
-  const formatter = new Formatter(input, ast, options);
-  return formatter.format();
+  const formatter = new Formatter(
+    input,
+    input === source ? ast : parse(input),
+    options,
+  );
+  return { text: formatter.format(), skippedStages };
 }
 
 export function checkFormat(

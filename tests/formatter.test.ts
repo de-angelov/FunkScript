@@ -1,10 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import prettier from "prettier";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   Formatter,
   format,
+  formatWithDetails,
   checkFormat,
   extractComments,
 } from "../src/formatter/index.js";
@@ -281,6 +282,66 @@ describe("FunkScript Code Formatter", () => {
     expect(fmtLit).toBe("export default 42\n");
     expect(format(fmtLit)).toBe(fmtLit);
     expect(checkFormat(fmtLit).isFormatted).toBe(true);
+  });
+
+  it("preserves quoted literal keys and their escapes", () => {
+    const source = String.raw`export headers = { "Content-Type": "application/json", "cache.key": "value", "name": 1, "a\{b": 2, "a\"b": 3 }`;
+    const formatted = format(source);
+    for (const key of [
+      '"Content-Type"',
+      '"cache.key"',
+      '"name"',
+      String.raw`"a\{b"`,
+      String.raw`"a\"b"`,
+    ]) {
+      expect(formatted).toContain(`${key}:`);
+    }
+    expect(operatorTree(formatted)).toEqual(operatorTree(source));
+    expect(format(formatted)).toBe(formatted);
+  });
+
+  it.each([
+    'export schema Header = { "Content-Type": String }',
+    'export schema Lookup = (options: { "cache.key": String }) => String',
+    'export schema Pair = (options: {\n  "long key": String\n  value: Number\n}) => String',
+  ])("preserves quoted keys in schemas and record types: %s", (source) => {
+    const key = source.match(/"[^"]+"/)?.[0];
+    const formatted = format(source);
+    expect(formatted).toContain(`${key}:`);
+    expect(format(formatted)).toBe(formatted);
+  });
+
+  it("parses once when a custom pipeline stage cannot be qualified", () => {
+    const parse = vi.spyOn(Parser.prototype, "parse");
+    try {
+      const source =
+        'renderCaption = (value: String) => value\nexport caption = "Hello" |> renderCaption';
+      const formatted = format(source, { pipelineStyle: "qualified" });
+      expect(formatted).toContain('"Hello" |> renderCaption');
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it("reports a skipped rewrite with its original source offsets", () => {
+    const stage = 'String.startsWith("h")';
+    const source =
+      'import { String } from "effect"\n' +
+      "startsWith = (value: String) => false\n" +
+      `export result = "hello" |> ${stage}`;
+    const formatted = formatWithDetails(source);
+    expect(formatted.text).toBe(format(source));
+    expect(formatted.text).toContain(stage);
+    expect(formatted.skippedStages).toEqual([
+      {
+        start: source.indexOf(stage),
+        end: source.indexOf(stage) + stage.length,
+        stage,
+        reasonCode: "semantic-change",
+        reason: "The rewrite changes the emitted TypeScript.",
+      },
+    ]);
   });
 
   it("formats Effect blocks and pipelines idempotently", () => {

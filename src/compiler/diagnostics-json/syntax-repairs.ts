@@ -1,4 +1,5 @@
 import { BANNED_KEYWORDS, BANNED_SYMBOLS } from "../../lexer/tokens.js";
+import { primitiveTypeSpelling } from "../../parser/errors.js";
 import type {
   DiagnosticInput,
   DiagnosticRepairHint,
@@ -8,6 +9,38 @@ import { getLine } from "./common.js";
 
 const BANNED_KEYWORD_MESSAGES = new Set(Object.values(BANNED_KEYWORDS));
 const BANNED_SYMBOL_MESSAGES = new Set(Object.values(BANNED_SYMBOLS));
+
+export function buildPrimitiveTypeHints(
+  diagnostic: DiagnosticInput,
+  message: string,
+  lines: string[] | undefined,
+): DiagnosticRepairHint[] {
+  const line = getLine(lines, diagnostic.line);
+  const name = line
+    ?.slice(diagnostic.column - 1)
+    .match(/^\p{ID_Continue}+/u)?.[0];
+  if (!name) return [];
+  const spelling = primitiveTypeSpelling(name);
+  if (!spelling || spelling.message !== message) return [];
+  const description = `Replace '${name}' with '${spelling.replacement}'`;
+  return [
+    {
+      kind: "capitalize-primitive-type",
+      description,
+      edits: [
+        {
+          file: diagnostic.file,
+          startLine: diagnostic.line,
+          startColumn: diagnostic.column,
+          endLine: diagnostic.line,
+          endColumn: diagnostic.column + name.length,
+          replacement: spelling.replacement,
+          description,
+        },
+      ],
+    },
+  ];
+}
 
 export function buildBannedSyntaxHints(
   diagnostic: DiagnosticInput,

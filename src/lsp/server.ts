@@ -416,6 +416,7 @@ export class FunkScriptLspServer extends EventEmitter {
       this.advanceDocumentRevision();
       this.cancelCodeActionsFor(params.textDocument.uri);
       this.documents.delete(params.textDocument.uri);
+      this.parsedDocuments.delete(params.textDocument.uri);
       this.pipelineCompletionInputs.delete(params.textDocument.uri);
       this.syncProjectConfigWatchers();
       this.syntaxErrors.delete(params.textDocument.uri);
@@ -653,6 +654,10 @@ export class FunkScriptLspServer extends EventEmitter {
 
     if (!doc.text.includes("|>")) return actions;
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+    const range = {
+      start: textDoc.offsetAt(params.range.start),
+      end: textDoc.offsetAt(params.range.end),
+    };
     const redundantDiag = params.context?.diagnostics?.find((d) =>
       typeof d.message === "string"
         ? d.message.includes("Redundant pipeline prefix")
@@ -662,8 +667,7 @@ export class FunkScriptLspServer extends EventEmitter {
       actions.push(
         ...this.collectSyntaxSafe(() => {
           const result = convertPipelineStyle(doc.text, filename, "bare", {
-            start: textDoc.offsetAt(params.range.start),
-            end: textDoc.offsetAt(params.range.end),
+            range,
           });
           return result.changed
             ? [
@@ -687,8 +691,7 @@ export class FunkScriptLspServer extends EventEmitter {
       actions.push(
         ...this.collectSyntaxSafe(() => {
           const result = convertPipelineStyle(doc.text, filename, style, {
-            start: textDoc.offsetAt(params.range.start),
-            end: textDoc.offsetAt(params.range.end),
+            range,
           });
           return result.changed
             ? [

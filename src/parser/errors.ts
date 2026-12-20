@@ -10,6 +10,24 @@ export class ParseError extends FunkScriptError {
   }
 }
 
+const PRIMITIVE_TYPE_SPELLINGS: Readonly<Record<string, string>> = {
+  string: "String",
+  number: "Number",
+  boolean: "Boolean",
+  void: "Void",
+  unknown: "Unknown",
+  never: "Never",
+};
+
+export function primitiveTypeSpelling(name: string) {
+  if (!Object.hasOwn(PRIMITIVE_TYPE_SPELLINGS, name)) return undefined;
+  const replacement = PRIMITIVE_TYPE_SPELLINGS[name];
+  return {
+    replacement,
+    message: `Type names must begin with an uppercase letter (for example String or Number). Use '${replacement}' instead of '${name}'; use ts for raw TypeScript primitive types.`,
+  };
+}
+
 export const FUNCTION_RETURN_DIAGNOSTIC =
   "Function block must end with an explicit '=> returnValue'. Multi-statement functions require an explicit return arrow to distinguish returned values from side effects. Use '=> value' or rewrite as an inline single-expression lambda '(args) => expr'. See docs/syntax.md#311-explicit-returns-and-conditional-execution.";
 

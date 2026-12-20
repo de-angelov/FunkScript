@@ -98,6 +98,10 @@ import {
 } from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
 import {
+  declaredErrorUnionMembers,
+  localErrorDeclarations,
+} from "../compiler/schemas/error-unions.js";
+import {
   findRecursiveTaggedUnions,
   emitSchemaDeclaration,
   emitSchemaTypeField,
@@ -298,6 +302,7 @@ export class Emitter {
 
   public declaredTypeNames = new Set<string>();
   public runtimeSchemaNames = new Set<string>();
+  public declaredErrorUnions = new Map<string, readonly ErrorDeclaration[]>();
   public genericDataSchemas = new Map<string, number>();
   public genericSchemaDeclarations = new Map<string, SchemaDeclaration>();
   public get activeSchemaParameters(): ReadonlySet<string> | undefined {
@@ -609,23 +614,29 @@ export class Emitter {
         }
       }
     }
+    const localErrors = localErrorDeclarations(allItems);
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
         decl.kind === "SchemaDeclaration" &&
         decl.body.kind === "TaggedUnionSchema"
       ) {
-        this.taggedUnionNames.add(decl.id.name);
-        this.taggedUnionSchemas.set(decl.id.name, decl.body);
+        const errors = declaredErrorUnionMembers(decl, localErrors);
+        if (errors) {
+          this.declaredErrorUnions.set(decl.id.name, errors);
+        } else {
+          this.taggedUnionNames.add(decl.id.name);
+          this.taggedUnionSchemas.set(decl.id.name, decl.body);
+        }
         this.taggedUnionParameters.set(decl.id.name, decl.typeParams ?? []);
         this.importedTaggedUnionNames.delete(decl.id.name);
         this.taggedUnionVariants.set(
           decl.id.name,
           new Set(decl.body.variants.map((variant) => variant.name.name)),
         );
-        for (const variant of decl.body.variants) {
+        for (const variant of errors ?? decl.body.variants) {
           this.variantFields.set(
-            variant.name.name,
+            ("id" in variant ? variant.id : variant.name).name,
             variant.fields.map((f) => f.name.name),
           );
         }
@@ -638,6 +649,7 @@ export class Emitter {
       if (
         decl.kind === "SchemaDeclaration" &&
         decl.body.kind === "TaggedUnionSchema" &&
+        !this.declaredErrorUnions.has(decl.id.name) &&
         !decl.typeParams?.length &&
         decl.body.variants.length > 0 &&
         decl.body.variants.every((variant) =>

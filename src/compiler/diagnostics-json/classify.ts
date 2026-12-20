@@ -26,6 +26,7 @@ import {
 } from "./service-repairs.js";
 import {
   buildBannedSyntaxHints,
+  buildPrimitiveTypeHints,
   isBannedSyntaxMessage,
 } from "./syntax-repairs.js";
 import type {
@@ -156,7 +157,7 @@ export function classifyDiagnostic(
   ) {
     return {
       funCode: "FUN_PARSE_ERROR",
-      repairHints: [],
+      repairHints: buildPrimitiveTypeHints(diagnostic, coreMsg, lines),
     };
   }
 

@@ -717,6 +717,27 @@ explicit and checks the input; the resulting values retain their JavaScript shap
 Optional fields in structural members decode to `Option`, as in record schemas.
 Literal and structural members cannot be mixed with tagged constructors in one union.
 
+Use a leading pipe for each member to combine two or more non-generic errors
+declared in the same module into a runtime schema. The schema reuses the
+original error classes, tags and payload fields.
+
+```funkscript
+export error MissingArticle = { slug: String }
+export error InvalidTitle = { title: String }
+
+export schema ArticleError =
+  | MissingArticle
+  | InvalidTitle
+
+export describeArticleError = (failure: ArticleError) =>
+  match failure
+    | MissingArticle(slug) => "Missing article {slug}"
+    | InvalidTitle(title) => "Invalid title: {title}"
+```
+
+`ArticleErrorFromUnknown` decodes an input via the member schemas. Use
+`schema ArticleError = MissingArticle | InvalidTitle` for a type-only alias.
+
 #### Boundary decoding recipe (untrusted input)
 
 Treat every external value — `Request.json()`, `formData()`, storage payloads,

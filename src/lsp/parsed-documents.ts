@@ -1,5 +1,6 @@
 import type { Program } from "../ast/types.js";
 import type { CompileResult } from "../compiler.js";
+import type { PipelineCompanionMap } from "../compiler/pipelines/companions.js";
 import type { ImportSources } from "./import-sources.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
@@ -84,6 +85,10 @@ export class ParsedDocumentCache {
     string,
     { signature: string; result: CompileResult }
   >();
+  private readonly pipelines = new Map<
+    string,
+    { sources: ReadonlyMap<string, string>; facts: PipelineCompanionMap }
+  >();
   private readonly imports = new Map<
     string,
     {
@@ -109,6 +114,22 @@ export class ParsedDocumentCache {
 
   setCompiled(uri: string, signature: string, result: CompileResult): void {
     this.compiled.set(uri, { signature, result });
+  }
+
+  pipelineFacts(
+    uri: string,
+    sources: ReadonlyMap<string, string>,
+    infer: () => PipelineCompanionMap,
+  ): PipelineCompanionMap {
+    const cached = this.pipelines.get(uri);
+    if (
+      cached?.sources.size === sources.size &&
+      [...sources].every(([file, text]) => cached.sources.get(file) === text)
+    )
+      return cached.facts;
+    const facts = infer();
+    this.pipelines.set(uri, { sources, facts });
+    return facts;
   }
 
   getImportSources(
@@ -141,13 +162,23 @@ export class ParsedDocumentCache {
       if (!keep.has(uri)) this.entries.delete(uri);
     for (const uri of this.compiled.keys())
       if (!keep.has(uri)) this.compiled.delete(uri);
+    for (const uri of this.pipelines.keys())
+      if (!keep.has(uri)) this.pipelines.delete(uri);
     for (const uri of this.imports.keys())
       if (!keep.has(uri)) this.imports.delete(uri);
+  }
+
+  delete(uri: string): void {
+    this.entries.delete(uri);
+    this.compiled.delete(uri);
+    this.pipelines.delete(uri);
+    this.imports.delete(uri);
   }
 
   clear(): void {
     this.entries.clear();
     this.compiled.clear();
+    this.pipelines.clear();
     this.imports.clear();
   }
 }

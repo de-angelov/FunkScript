@@ -191,7 +191,7 @@ funkscript lsp --stdio
 ### `funkscript fmt`
 
 ```text
-funkscript fmt <file|directory|glob...> [--check|--diff] | fmt --stdin [--check|--diff] [--stdin-filepath <path>]
+funkscript fmt <file|directory|glob...> [--check|--diff] [--explain-pipelines] | fmt --stdin [--check|--diff] [--stdin-filepath <path>] [--explain-pipelines]
 ```
 
 Format FunkScript files, directories or globs; check formatting, show a unified diff, or format source from standard input.

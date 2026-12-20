@@ -11,12 +11,13 @@ import {
 import { validateBooleanOperators } from "../compiler/boolean-operators.js";
 import { validateNumericComparisons } from "../compiler/numeric-comparisons.js";
 import { validateStringConversions } from "../compiler/string-conversions.js";
-import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { attachRepairHints } from "../compiler/diagnostics-json.js";
 import { syntaxGuidance } from "../compiler/syntax-guidance.js";
+import type { ParsedDocumentCache } from "./parsed-documents.js";
+import { inferLspPipelineFacts } from "./pipeline-facts.js";
 
 export function toDiagnostic(
   error: unknown,
@@ -189,6 +190,8 @@ export function validateFunkScript(
   source: string,
   uri: string = "<anonymous>",
   documentVersion?: number,
+  cache?: ParsedDocumentCache,
+  openSources?: ReadonlyMap<string, string>,
 ): Diagnostic[] {
   const { diagnostics, ast } = validateSyntax(source, uri, documentVersion);
   if (!diagnostics.length && ast) {
@@ -200,7 +203,15 @@ export function validateFunkScript(
       );
       const pipelineFacts = hasAssemblyScript
         ? undefined
-        : inferPipelineCompanions(ast, context);
+        : inferLspPipelineFacts(
+            uri,
+            filename,
+            source,
+            ast,
+            context,
+            cache,
+            openSources,
+          );
       validateStringConversions(
         ast,
         source,

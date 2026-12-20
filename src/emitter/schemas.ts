@@ -40,6 +40,15 @@ export function emitSchemaDeclaration(
   const name = decl.id.name;
   const exp = isExport ? "export " : "";
 
+  const errors = ctx.declaredErrorUnions.get(name);
+  if (errors) {
+    ctx.addEffectImport("Schema");
+    const codecs = errors.map(
+      (error) => `Schema.suspend(() => ${error.id.name}$Class)`,
+    );
+    return `${exp}const ${name} = Schema.Union([${codecs.join(", ")}]);\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
+  }
+
   if (
     decl.typeParams?.length &&
     decl.body.kind !== "TypeSignatureSchema" &&

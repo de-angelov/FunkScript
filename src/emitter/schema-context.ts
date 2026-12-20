@@ -1,5 +1,6 @@
 import type {
   BindingTarget,
+  ErrorDeclaration,
   Expression,
   Pattern,
   RecordTypeNode,
@@ -19,6 +20,7 @@ export interface SchemaEmitterContext {
   bindings: { has(name: string): boolean };
   userImportBindings: Set<string>;
   runtimeSchemaNames: Set<string>;
+  declaredErrorUnions: ReadonlyMap<string, readonly ErrorDeclaration[]>;
   identityRecordSchemas: Set<string>;
   checkedTaggedSchemas: Map<string, TaggedUnionSchema>;
   taggedUnionNames: ReadonlySet<string>;

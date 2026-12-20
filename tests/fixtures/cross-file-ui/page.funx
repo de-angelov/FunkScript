@@ -1,0 +1,7 @@
+import * as React from "react"
+import { Message, ArticleLoaded, ArticleMissing } from "./messages.fun"
+
+export Page = (message: Message) =>
+  match message
+    | ArticleLoaded(title, slug) => <article data-slug={slug}><h1>{title}</h1></article>
+    | ArticleMissing(slug) => <p>Article {slug} is missing.</p>

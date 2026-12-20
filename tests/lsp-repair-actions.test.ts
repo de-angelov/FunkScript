@@ -159,6 +159,44 @@ describe("diagnostic repair actions", () => {
     }
   });
 
+  it("offers a versioned primitive type quick fix at the nested type token", () => {
+    const server = new FunkScriptLspServer();
+    const uri = pathToFileURL(resolve("repair-primitive.fun")).href;
+    const source = 'export values: Array<string> = ["string"]';
+    try {
+      open(server, uri, source, 5);
+      const [diagnostic] = validateSyntax(source, uri, 5).diagnostics;
+      const fix = server
+        .onCodeActionHandler({
+          textDocument: { uri },
+          range: diagnostic.range,
+          context: { diagnostics: [diagnostic] },
+        })
+        .find(
+          (action) =>
+            action.kind === "quickfix" &&
+            action.title === "Replace 'string' with 'String'",
+        );
+      const character = source.indexOf("string");
+      expect(fix?.edit?.documentChanges).toEqual([
+        {
+          textDocument: { uri, version: 5 },
+          edits: [
+            {
+              range: {
+                start: { line: 0, character },
+                end: { line: 0, character: character + "string".length },
+              },
+              newText: "String",
+            },
+          ],
+        },
+      ]);
+    } finally {
+      server.dispose();
+    }
+  });
+
   it("keeps Effect-bind hints as guidance when the expression type is not verified", async () => {
     const server = new FunkScriptLspServer();
     const file = resolve("repair-effect.fun");
