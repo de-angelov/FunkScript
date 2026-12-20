@@ -3,6 +3,21 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.2.30
+
+- Valibot interoperability now supports asynchronous decoding in both directions. `toValibotSchema` delegates to the original Effect decoder, preserving checks, transformations and defaults. It returns a validation pipeline, so migrate code that inspects native Valibot object or variant metadata. See the [migration guide](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-valibot.md).
+
+- Added `check --against <git-ref>` to review public API changes, Effect error channels and new interop escapes. Use `--accept-change` to acknowledge reviewed findings.
+
+- Added twelve optional authoring checks including `noOrDie` and `noSwallowedErrors`, `rules.strict` and per-rule severity. `config rules` reports severity and repair guidance for coding agents.
+
+- Added grouped project configuration and `config show`. Use `config rules --file src/main.fun --json` for file-specific agent guidance.
+- Match depth now defaults to two levels, including in `tailrec` functions. Set `rules.maxMatchDepth` to `1` for the previous strict limit or `0` for unlimited nesting.
+
+- Added the reserved keyword `tailrec` for checked direct tail recursion. The compiler emits a loop or reports `FS_NON_TAIL_RECURSION`. Rename existing bindings called `tailrec`.
+
+- Added JavaScript regex literals, `RegExp` annotations, repeatable `text |> test(pattern)` checks and `FS_INVALID_REGEX` diagnostics. See [the example](https://github.com/de-angelov/FunkScript/blob/main/examples/regex.fun).
+
 ## 0.2.29
 
 - The CLI starter now demonstrates pipelines, and new projects include instructions for coding agents.
