@@ -20,7 +20,7 @@ export default defineConfig({
         ? `FunkScript v${process.env.DOCS_RELEASE}`
         : "FunkScript Preview",
       logo: {
-        src: "./src/assets/funkscript-mascot.png",
+        src: "./src/assets/mascotv2.svg",
         alt: "FunkScript mascot: a purple chameleon in sunglasses under a sunset",
       },
       customCss: ["./src/styles/mascot.css"],

@@ -6,7 +6,7 @@ hero:
   title: FunkScript
   tagline: Write functional TypeScript with pipelines, pattern matching and typed errors. Keep your existing Effect, Node.js, Bun and Vite tools.
   image:
-    file: ../../assets/funkscript-mascot.png
+    file: ../../assets/mascotv2.svg
     alt: FunkScript's purple chameleon
   actions:
     - text: Build your first app

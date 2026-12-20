@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 376" width="480" height="376">
+  <title>FunkScript chameleon</title>
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffcf32"/>
+      <stop offset=".45" stop-color="#ff8b38"/>
+      <stop offset="1" stop-color="#ed367e"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="1" x2=".85" y2="0">
+      <stop stop-color="#662ca6"/>
+      <stop offset="1" stop-color="#9941ce"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sunset with open space around the silhouette -->
+  <path fill="url(#sun)" d="M75 76A200 200 0 0 1 375 76Z
+    M65 88H385A200 200 0 0 1 413 136H367L267 98L274 136H37A200 200 0 0 1 65 88Z
+    M33 148H276L279 163L210 180L222 194H26Q27 170 33 148Z
+    M25 206H232L242 218Q188 234 153 269A80 80 0 0 0 27 236L25 206Z"/>
+
+  <!-- Curled tail and body -->
+  <path fill="url(#skin)" d="M298 207L332 285L300 290L281 319H201L184 342
+    Q166 366 134 366H78A69 69 0 0 1 9 297L36 297A42 42 0 0 0 78 339H92
+    Q107 339 120 321C169 250 210 237 253 228L290 251L265 220Z"/>
+  <path fill="#48c6c5" d="M9 297A69 69 0 0 1 136 260L113.5 274.5A42 42 0 0 0 36 297Z
+    M171.61 263.28Q184 253.65 197.84 246.12L227 294Z
+    M210.72 240.16Q223.6 234.96 237.59 231.51L262 282Z"/>
+  <circle cx="78" cy="297" r="37" fill="#351943"/>
+  <path fill="none" stroke="#fff9ee" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" d="M67 277H76L93 317M79 286L62 317"/>
+
+  <!-- Legs -->
+  <path fill="#752eb0" d="M201 314H245L220 353H236Q246 353 252 366H171Z
+    M321 277L365 279L331 332L345 353H361Q371 353 377 366H309L287 332Z"/>
+
+  <!-- Crest, face and smile -->
+  <path fill="#36b7bd" d="M231 187L281 175L286 201L259 219Z"/>
+  <path fill="#8639bb" d="M285 118L362 147L409 179H304L299 185Z"/>
+  <path fill="#9541c7" d="M288 213L298 207L321 243Q324 249 331 249H381Q388 249 392 242L409 213L461 257L444 278Q441 282 435 282L326 292Z"/>
+  <path fill="none" stroke="#351943" stroke-width="6" stroke-linecap="round" d="M386 254L392 258Q396 261 403 261H454"/>
+  <circle fill="#351943" cx="437" cy="247" r="4"/>
+
+  <!-- Sunglasses -->
+  <path fill="#351943" d="M310 189H466Q473 189 470 196L454 233H447L414 205H403L385 237Q383 241 378 241H333Q328 241 326 236L305 196Q302 189 310 189Z"/>
+  <path fill="#fff9ee" d="M351 199H363L347 231H335Z"/>
+</svg>
