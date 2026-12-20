@@ -109,7 +109,7 @@ export const DOC_MAP: Record<string, DocDef> = {
     "match value\n  | Pattern1 => result1\n  | Pattern2 when guard => result2\n  | _ => fallback",
     "Unified pattern matching and conditional branching construct.",
     "`match` is the sole branching construct in FunkScript, replacing `if`, `else`, and `switch`.\n\nFeatures:\n- Exhaustive structural pattern matching on tagged variants, literals, records, and arrays (via `ts-pattern`).\n- Compile-time exhaustiveness checking when the wildcard `_` arm is omitted.\n- Subjectless boolean branching (`match | condition => expr | _ => default`).\n- Pattern guards via `when` and or-patterns via `| A | B =>`.",
-    'schema Shape =\n  | Circle(radius: Number)\n  | Rect(width: Number, height: Number)\n\ndescribe = (shape: Shape) =>\n  match shape\n    | Circle(r) when r <= 0 => "Degenerate circle"\n    | Circle(r) => "Circle with radius " + r\n    | Rect(w, h) => "Rectangle of " + w + "x" + h',
+    'schema Shape =\n  | Circle(radius: Number)\n  | Rect(width: Number, height: Number)\n\ndescribe = (shape: Shape) =>\n  match shape\n    | Circle(r) when r <= 0 => "Degenerate circle"\n    | Circle(r) => "Circle with radius {r}"\n    | Rect(w, h) => "Rectangle of {w}x{h}"',
     ["variant", "when", "schema"],
     undefined,
     [

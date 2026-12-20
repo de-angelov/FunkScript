@@ -9,6 +9,11 @@ export function syntaxGuidance(
     return getDiagnosticCatalogEntry("FS_NON_TAIL_RECURSION");
   if (message.startsWith("Invalid regular expression literal:"))
     return getDiagnosticCatalogEntry("FS_INVALID_REGEX");
+  if (
+    message.startsWith("String interpolation requires") ||
+    message.startsWith("Operator '+' adds numbers or joins strings")
+  )
+    return getDiagnosticCatalogEntry("FS_STRING_CONVERSION");
   for (const [symbol, replacement] of [
     ["&&", "and"],
     ["||", "or"],

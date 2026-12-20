@@ -1565,8 +1565,8 @@ schema Shape =
 describe = (shape: Shape) =>
   match shape
     | Circle(r) when r <= 0 => "Degenerate circle"
-    | Circle(r) => "Circle with radius " + r
-    | Rect(w, h) => "Rectangle of " + w + "x" + h
+    | Circle(r) => "Circle with radius {r}"
+    | Rect(w, h) => "Rectangle of {w}x{h}"
 ```
 
 ### Similar constructs in other languages

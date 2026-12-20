@@ -112,6 +112,7 @@ path. Compare the active rules before changing project settings. Run
 | `FS_REDUNDANT_OPTION_WRAP` | `FUN_TYPE_ERROR` | An Option value is wrapped in another Option unnecessarily. |
 | `FS_NON_TAIL_RECURSION` | `FUN_PARSE_ERROR` | Invalid tailrec declaration. |
 | `FS_INVALID_REGEX` | `FUN_PARSE_ERROR` | Invalid regular expression literal. |
+| `FS_STRING_CONVERSION` | `FUN_TYPE_ERROR` | Unsafe implicit string conversion. |
 | `FS_SYNTAX` | `FUN_PARSE_ERROR` | The source could not be parsed. |
 | `FS_THROW` | `FUN_BANNED_SYNTAX` | A throwing operation is used. |
 | `FS_TOP_LEVEL_REF` | `FUN_TYPE_ERROR` | A mutable Ref is allocated at module scope. |

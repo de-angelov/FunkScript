@@ -156,6 +156,8 @@ export interface EmitterOptions {
   markNumericComparisonOperands?: boolean;
   /** Wrap logical `and`/`or` operands so the checker can enforce boolean-only use. */
   markBooleanOperands?: boolean;
+  /** Wrap string interpolation and `+` operands so the checker can reject unsafe coercions. */
+  markStringConversions?: boolean;
   /** Wrap call callees so the checker can detect construct-only JS/TS classes. */
   markCallCallees?: boolean;
   /** Call offsets resolved as `new Callee(...)` via TypeScript construct signatures. */
@@ -1512,6 +1514,13 @@ export class Emitter {
     return emitMutativeRecipe(this, expr);
   }
 
+  private emitInterpolatedExpression(expr: Expression): string {
+    const emitted = this.emitExpression(expr);
+    return this.options.markStringConversions
+      ? `__funkscriptStringOperand(${expr.span.start.offset}, "interpolation", ${emitted})`
+      : emitted;
+  }
+
   public emitStringLiteral(lit: StringLiteral): string {
     if (lit.parts.length === 1 && lit.parts[0].kind === "StringRawPart") {
       return JSON.stringify(lit.parts[0].value);
@@ -1520,18 +1529,24 @@ export class Emitter {
       .map((p) => {
         if (p.kind === "StringRawPart")
           return p.value.replace(/`/g, "\\`").replace(/\${/g, "\\${");
-        return `\${${this.emitExpression(p.expression)}}`;
+        return `\${${this.emitInterpolatedExpression(p.expression)}}`;
       })
       .join("");
     return `\`${template}\``;
   }
 
-  private emitTemplateLiteral(lit: TemplateLiteral): string {
+  private emitTemplateLiteral(
+    lit: TemplateLiteral,
+    markStrings = true,
+  ): string {
     const template = lit.parts
       .map((p) => {
         if (p.kind === "StringRawPart")
           return p.value.replace(/`/g, "\\`").replace(/\${/g, "\\${");
-        return `\${${this.emitExpression(p.expression)}}`;
+        const expression = markStrings
+          ? this.emitInterpolatedExpression(p.expression)
+          : this.emitExpression(p.expression);
+        return `\${${expression}}`;
       })
       .join("");
     return `\`${template}\``;
@@ -1546,7 +1561,7 @@ export class Emitter {
         expr.typeArguments.map((t) => this.emitTypeNode(t)).join(", ") +
         ">";
     }
-    return `${tag}${typeArgs}${this.emitTemplateLiteral(expr.template)}`;
+    return `${tag}${typeArgs}${this.emitTemplateLiteral(expr.template, false)}`;
   }
 
   private emitDbg(args?: Expression[], isPipeline = false): string {
@@ -2239,6 +2254,10 @@ export class Emitter {
         const right = emitOperand(expr.right, "right", true);
         if (this.options.guardAddition)
           return `__funkscriptAdd(${left}, ${right})`;
+        if (this.options.markStringConversions) {
+          const offset = expr.span.start.offset;
+          return `__funkscriptStringOperand(${offset}, "+", ${left}) + __funkscriptStringOperand(${offset}, "+", ${right})`;
+        }
         const sum = `${left} + ${right}`;
         if (this.options.markNumericComparisonOperands && !(a && b)) {
           return `__funkscriptNumericOperand(${expr.span.start.offset}, "+", ${sum})`;

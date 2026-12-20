@@ -340,11 +340,54 @@ false
 - Escapes: `\n`, `\r`, `\t`, `\\`, `\"`, `\'`, `\{`, `\}`, `\u{...}`.
 - A literal brace is written `\{` or `\}`.
 - Interpolation expressions are balanced; `"{(a + b)}"` is valid.
+- Interpolated values must be `String`, `Number`, or `Boolean` (including branded
+  primitives and literal unions). Composite values such as records, arrays, `Option`,
+  functions, and `Promise` are rejected with `FS_STRING_CONVERSION` instead of printing
+  `[object Object]`; extract a field or format them explicitly. Tagged templates are not
+  checked.
 - Multi-line strings are not part of V1. Use a raw TypeScript block or escaped newlines
   for now.
 - Neither `null` nor `undefined` is a FunkScript expression literal. Use `Option` (`Some` /
   `None`) for absence and `Effect.void` for unit effects; use `Option.fromNullable` and
   `Option.getOrUndefined` (or raw TypeScript) at a legacy interop boundary.
+
+#### Formatting values in strings
+
+Plain JavaScript string coercion turns objects into `[object Object]`, so interpolating a
+record, array, `Option`, or function is rejected with `FS_STRING_CONVERSION`. Format
+domain values explicitly or use Effect's formatters:
+
+```funkscript
+import { Effect, Formatter, Inspectable } from "effect"
+
+export schema User = { name: String, age: Number }
+
+// Prefer explicit fields for stable, user-facing text.
+export showUser = (user: User) =>
+  "User: {user.name} ({user.age})"
+
+// General readable inspection: handles objects, arrays, Map, Set, Date, errors,
+// circular references, and custom toString() methods. Output is not valid JSON.
+export debugUser = (user: User) =>
+  "User: {Formatter.format(user)}"
+
+// JSON formatting that returns String even for values JSON.stringify cannot handle.
+export showJson = (user: User) =>
+  "User JSON: {Formatter.formatJson(user)}"
+
+// Format diagnostic values whose runtime type is unknown.
+export showUnknown = (value: Unknown) =>
+  "Value: {Inspectable.toStringUnknown(value)}"
+
+// Effect logging formats objects structurally instead of string coercion.
+export logUser = (user: User) => Effect.log(user)
+```
+
+JavaScript's `String(user)`, template interpolation, and a plain record's
+`user.toString()` still produce `[object Object]` unless the value defines its own
+meaningful `toString()`. Prefer explicit fields, `Formatter.format`, or
+`Inspectable.toStringUnknown` instead of relying on JavaScript's default object
+stringification.
 
 ### 1.7 Regular expressions
 
@@ -902,7 +945,11 @@ From lowest to highest:
 The `+` operator adds numbers or joins strings. Mixing a string with a non-string
 is an error, including inside an `effect` block. For example, `"34" + 2` is
 rejected. Use `34 + 2` for arithmetic or `"34{n}"` to append the text of
-`n`. Decode numeric text from external input before adding it.
+`n`. Decode numeric text from external input before adding it. Composite values
+(records, arrays, `Option`, functions, promises, and nullish values) and unsafe
+primitive mixes such as `Boolean + Number` are also rejected with
+`FS_STRING_CONVERSION`; use string interpolation and explicit field extraction or
+formatting instead of relying on JavaScript coercion.
 
 ### 4.2 Equality and comparisons
 

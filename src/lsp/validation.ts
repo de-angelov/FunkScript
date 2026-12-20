@@ -10,6 +10,7 @@ import {
 } from "../compiler/schemas/imported-schemas.js";
 import { validateBooleanOperators } from "../compiler/boolean-operators.js";
 import { validateNumericComparisons } from "../compiler/numeric-comparisons.js";
+import { validateStringConversions } from "../compiler/string-conversions.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
@@ -193,6 +194,7 @@ export function validateFunkScript(
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
     try {
       const context = new TypeScriptCompilationContext(filename);
+      validateStringConversions(ast, source, context);
       if (!ast.body.some((decl) => decl.kind === "AsDeclaration"))
         validateNumericComparisons(ast, source, context);
       validateBooleanOperators(ast, source, context);

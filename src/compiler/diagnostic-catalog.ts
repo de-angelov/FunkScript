@@ -345,6 +345,15 @@ export const DIAGNOSTIC_CATALOG = [
       "Check the closing slash, escapes, character classes and flags.",
   },
   {
+    code: "FS_STRING_CONVERSION",
+    funCode: "FUN_TYPE_ERROR",
+    summary: "Unsafe implicit string conversion.",
+    explanation:
+      "String interpolation requires primitive values and '+' adds numbers or joins strings; composite values would print '[object Object]' or another opaque representation.",
+    suggestedAction:
+      "Interpolate a String, Number, or Boolean, extract fields explicitly, or use an explicit formatter such as Formatter.format or Inspectable.toStringUnknown.",
+  },
+  {
     code: "FS_SYNTAX",
     funCode: "FUN_PARSE_ERROR",
     summary: "The source could not be parsed.",

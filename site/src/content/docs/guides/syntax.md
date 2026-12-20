@@ -197,6 +197,24 @@ nextUser =
 There are no `for`, `while`, `do`, `break`, or `continue` statements. Use Effect collection
 modules for pure transforms and `Effect.forEach` for effectful iteration.
 
+## Formatting values
+
+Interpolating a record, array, `Option`, or function is rejected with
+`FS_STRING_CONVERSION` instead of producing `[object Object]`. Use explicit fields for
+user-facing text or Effect's formatters for inspection:
+
+```funkscript
+import { Formatter, Inspectable } from "effect"
+
+export showUser = (user: User) => "User: {user.name} ({user.age})"
+export debugUser = (user: User) => "User: {Formatter.format(user)}"
+export showUnknown = (value: Unknown) => "Value: {Inspectable.toStringUnknown(value)}"
+```
+
+`Formatter.format` handles objects, collections, errors, circular references, and custom
+`toString()` methods; `Formatter.formatJson` produces JSON text; both return `String`.
+Effect loggers such as `Effect.log(user)` also format structured objects directly.
+
 ## Control flow with `match`
 
 `match` is the only branching construct. With no scrutinee, it matches boolean conditions;

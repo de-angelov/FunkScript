@@ -18,6 +18,7 @@ import { applyEffectScopeElision } from "./compiler/effect-scope.js";
 import { applyEffectFnFlattening } from "./compiler/effect-fn-flatten.js";
 import { validateBooleanOperators } from "./compiler/boolean-operators.js";
 import { validateNumericComparisons } from "./compiler/numeric-comparisons.js";
+import { validateStringConversions } from "./compiler/string-conversions.js";
 import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
 import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
 import { collectProbeImportSources } from "./compiler/modules/probe-sources.js";
@@ -710,6 +711,18 @@ export const compileString = (
           if (passTiming)
             passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
           if (!options?.pipelineAnalysisOnly) {
+            validateStringConversions(
+              ast,
+              source,
+              context,
+              importedRecordFunctions,
+              importedRecordContracts,
+              importedGenericDataSchemas,
+              importedIdentitySchemas,
+              importedDataSchemas,
+              importedNullishSchemas,
+              importedTaggedUnionVariants,
+            );
             validateNumericComparisons(
               ast,
               source,
