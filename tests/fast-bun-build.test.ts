@@ -56,7 +56,7 @@ describe("Fast Bun Build Engine", () => {
 
     await fs.writeFile(
       entryFile,
-      `import { Console } from "effect"\nexport add = (x: Int, y: Int) => x + y\nexport main = Console.log("sum=" + add(20, 22))\n`,
+      `import { Console } from "effect"\nexport add = (x: Int, y: Int) => x + y\nexport main = Console.log("sum={add(20, 22)}")\n`,
       "utf8",
     );
 

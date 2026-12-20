@@ -85,6 +85,8 @@ export registerUser = (id: String, rawEmail: String) =>
     _ <- Console.log("Registered {id}: {email}")
     => User({ id, email })
   }
+
+export main = registerUser("u1", "Ada@Example.com")
 `,
   },
   {
@@ -109,6 +111,8 @@ export StatusBadge = (props: BadgeProps) =>
         <span className="badge badge-info">
           {props.label}: {props.count}
         </span>
+
+export main = StatusBadge({ label: "Inbox", tone: "info", count: 3 })
 `,
   },
 ];

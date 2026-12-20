@@ -197,4 +197,4 @@ one file. See [Project configuration](../configuration/).
 ## Not yet available
 
 - `dev`, `preview`, and `add` CLI wrappers are not provided; use Vite and your package manager.
-- The [Playground](../../playground/) previews generated TypeScript. Use the CLI for [full project checks](../../project/roadmap/#current-limits).
+- The [Playground](../../playground/) runs single-file programs and previews generated TypeScript. Use the CLI for [full project checks](../../project/roadmap/#current-limits).

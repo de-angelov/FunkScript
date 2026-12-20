@@ -468,6 +468,11 @@ error.
 
 ## Operators
 
+The `+` operator adds numbers or joins strings. Mixing a string with a non-string
+is an error, including inside an `effect` block. For example, `"34" + 2` is
+rejected. Use `34 + 2` for arithmetic or `"34{n}"` to append the text of
+`n`. Decode numeric text from external input before adding it.
+
 ### Precedence
 
 From lowest to highest:

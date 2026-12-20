@@ -262,6 +262,7 @@ export function compileFunkScript(source, options = {}) {
     phase = "emit";
     const emitter = new Emitter(ast, undefined, {
       modularEffectImports: options.modularEffectImports ?? false,
+      guardAddition: options.guardAddition ?? false,
     });
     const typescript = emitter.emit();
     const targetExtension = filename.endsWith(".funx") ? ".tsx" : ".ts";
@@ -333,6 +334,7 @@ export declare function compileFunkScript(
     filename?: string;
     jsx?: boolean;
     modularEffectImports?: boolean;
+    guardAddition?: boolean;
   },
 ): CompilePlaygroundResult;
 

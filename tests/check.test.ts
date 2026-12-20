@@ -540,7 +540,7 @@ export config: Config = { port: 8080, host: "localhost" }
 `.trim(),
         "src/server.fun": `
 import { config } from "./types.js"
-export getUrl = () => "http://" + config.host + ":" + config.port
+export getUrl = () => "http://{config.host}:{config.port}"
 `.trim(),
       };
 

@@ -127,7 +127,8 @@ export main =
     view = TodoDashboard(props)
     _ <- Console.log("[Todo] Root tag: <main>")
     _ <- Console.log("[Todo] Dashboard view rendered")
-    _ <- Console.log("[Todo] Visible rows: " + (visibleTodos(props) |> length))
+    rows = visibleTodos(props) |> length
+    _ <- Console.log("[Todo] Visible rows: {rows}")
     _ <- Console.log("[Todo] Added task handler: ready")
     => 0
   }

@@ -147,3 +147,21 @@ describe("numeric comparison fast path", () => {
     }
   });
 });
+
+describe("addition without implicit string conversion", () => {
+  it.each([
+    'export mixed = "34" + 2',
+    'export mixed = 2 + "34"',
+    'export mixed = effect {\n  => "34" + 2\n}',
+    "export mixed = (prefix: String, count: Number) => prefix + count",
+    'export mixed = (n: Number) => effect {\n  => "count: " + n\n}',
+    'export mixed = (n: Number) => "n=" + (n + 1)',
+  ])("rejects %s", (source) => {
+    expect(() => validate(source)).toThrow(/string interpolation/);
+  });
+  it("allows explicit interpolation, arithmetic and text concatenation", () => {
+    validate(
+      'export sum = (n: Number) => n + 2\nexport label = (name: String) => "Hi " + name\nexport text = (n: Number) => "Count: {n}"',
+    );
+  });
+});

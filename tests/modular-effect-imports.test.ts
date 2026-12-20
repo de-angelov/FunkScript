@@ -13,7 +13,7 @@ import { Console, Effect, pipe } from "effect"
 export main =
   pipe(
     Effect.succeed(42),
-    Effect.flatMap((n) => Console.log("Value: " + n))
+    Effect.flatMap((n) => Console.log("Value: {n}"))
   )
 `.trim();
 

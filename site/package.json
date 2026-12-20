@@ -6,8 +6,8 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build && node ../scripts/version-site.mjs",
+    "dev": "node ../scripts/build-playground-runtime.mjs && astro dev",
+    "build": "node ../scripts/build-playground-runtime.mjs && astro build && node ../scripts/version-site.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

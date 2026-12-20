@@ -108,18 +108,18 @@ export parseResponse = (repoPath: String, raw: RawApiResponse): ApiResponse =>
 
 // Pattern matching on ApiResponse variants
 formatRepository = (repo: Repository) =>
-  "[200 OK] " + repo.fullName + " - " + repo.description + " (Stars: " + repo.stargazersCount + ", Forks: " + repo.forksCount + ")"
+  "[200 OK] {repo.fullName} - {repo.description} (Stars: {repo.stargazersCount}, Forks: {repo.forksCount})"
 
 export formatApiResponse = (res: ApiResponse) =>
   match res
     | Success(repo) => formatRepository(repo)
     | RateLimited(resetTime, remaining) =>
-        "[403 Rate Limited] Remaining: " + remaining + ", Reset timestamp: " + resetTime
+        "[403 Rate Limited] Remaining: {remaining}, Reset timestamp: {resetTime}"
     | NotFound(repoName) =>
         "[404 Not Found] Repository '" + repoName + "' does not exist"
     | ServerError(statusCode, message) =>
         // Client function using 'js' interop in Effect block
-        "[Error " + statusCode + "] " + message
+        "[Error {statusCode}] {message}"
 
 export fetchRepo = (repoPath: String) =>
   effect {
@@ -131,7 +131,7 @@ export fetchRepo = (repoPath: String) =>
 
 // Summary formatter for a batch of repositories
 export summarizeRepo = (repo: Repository) =>
-  repo.fullName + " (⭐ " + repo.stargazersCount + " | 🍴 " + repo.forksCount + " | ⚠️ " + repo.openIssuesCount + ")"
+  "{repo.fullName} (⭐ {repo.stargazersCount} | 🍴 {repo.forksCount} | ⚠️ {repo.openIssuesCount})"
 
 // --- Main Program Runner ---
 

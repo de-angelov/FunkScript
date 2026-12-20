@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Breaking:** `+` rejects implicit string conversion, including in Effect blocks.
+  Replace `"Count: " + n` for a number with `"Count: {n}"`.
+- The browser playground can run an exported `main`, display logs and results,
+  and stop a running program.
+
 ## 0.2.31
 
 - Type checking now warns with `FS_REQUIRE_CHECKED_CALLBACKS` when a callback-bearing

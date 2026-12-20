@@ -65,7 +65,7 @@ export schema User = {
 
     it("injects custom external scope into execution environment", async () => {
       const code = `
-export res = user.profile.name + " (" + (user.age + 1) + ")"
+export res = "{user.profile.name} ({user.age + 1})"
 `;
       const exports = await execute(code, {
         scope: {

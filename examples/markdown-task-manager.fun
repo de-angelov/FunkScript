@@ -117,7 +117,7 @@ export formatTaskLine = (task: Task) =>
     match
       | task.completed #= true => "[x]"
       | _ => "[ ]"
-  => "- " + marker + " #" + task.id + ": " + task.title + " (tag: #" + task.tag + ")"
+  => "- {marker} #{task.id}: {task.title} (tag: #{task.tag})"
 
 export serializeToMarkdown = (manager: TaskManager) =>
   match manager.tasks.length #= 0
@@ -135,14 +135,14 @@ export saveTasks = (filePath: String, manager: TaskManager) =>
   effect {
     md = serializeToMarkdown(manager)
     _ <- js writeTaskFile(filePath, md)
-    _ <- Console.log("[TaskManager] Successfully persisted " + manager.tasks.length + " tasks to " + filePath)
+    _ <- Console.log("[TaskManager] Successfully persisted {manager.tasks.length} tasks to {filePath}")
     => md
   }
 
 export loadTasks = (filePath: String) =>
   effect {
     content <- js readTaskFile(filePath)
-    _ <- Console.log("[TaskManager] Loaded markdown file from " + filePath + " (" + content.length + " bytes)")
+    _ <- Console.log("[TaskManager] Loaded markdown file from {filePath} ({content.length} bytes)")
     => content
   }
 

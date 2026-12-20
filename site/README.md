@@ -34,3 +34,17 @@ The example topics and package usage snippets live in
 It runs the package snippets and adapter examples, checks the broken and
 repaired match and verifies the CLI greeting. Keep those TypeScript snippets
 executable as ES modules. CI runs this check separately from the site build.
+
+## Playground execution
+
+Install the root and site dependencies. The site's dev and build commands bundle
+the runtime into an ignored asset using the root dependencies. After changing
+the compiler, run `npm run playground:build` at the repository root and include
+the updated browser compiler in the commit.
+
+Run (Ctrl/Cmd+Enter) executes an exported `main` value, zero-argument function
+or Effect. The runtime captures console messages, waits for promises and
+renders JSX as static text. It loads only on demand. Opening a shared link
+only compiles the source. Each run uses a new worker in a sandboxed frame
+with no same-origin access and a restrictive network policy. The runner
+limits execution to five seconds and displays up to 200 messages.

@@ -183,3 +183,15 @@ describe("playground UI helpers", () => {
     expect(text).toContain('1:3   Equals           "="');
   });
 });
+
+it("reports mixed literal addition in an Effect and preserves the source location", () => {
+  const result = compileFunkScript('export main = effect {\n  => "34" + 2\n}');
+  expect(result).toMatchObject({
+    ok: false,
+    error: {
+      phase: "emit",
+      line: 2,
+      message: expect.stringContaining("string interpolation"),
+    },
+  });
+});

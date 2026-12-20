@@ -7,6 +7,8 @@
     "src/lsp/code-action-worker.ts",
     "src/lsp/rename-worker.ts",
     "benchmarks/ai/*.mjs",
+    "scripts/build-playground-runtime.mjs",
+    "scripts/playground-runtime.mjs",
     "scripts/check-content-mapper.mjs"
   ],
   "ignore": [

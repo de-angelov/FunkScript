@@ -1,3 +1,4 @@
+import { runProgram } from "./playground-runner.js";
 import * as monaco from "monaco-editor";
 import {
   compileFunkScript,
@@ -231,6 +232,24 @@ export function initPlayground(root: HTMLElement): void {
     inputModel.setValue(code);
   };
 
+  const runButton = root.querySelector<HTMLButtonElement>("[data-pg-run]")!;
+  const consoleView = root.querySelector<HTMLElement>("[data-pg-console]")!;
+  const runState = root.querySelector<HTMLElement>("[data-pg-run-state]")!;
+  const stopButton = root.querySelector<HTMLButtonElement>("[data-pg-stop]")!;
+  stopButton.addEventListener("click", () => stopRun?.());
+  let stopRun: ReturnType<typeof runProgram> | undefined;
+  const print = (kind: string, text: string) => {
+    const line = document.createElement("div");
+    line.dataset.kind = kind;
+    line.textContent = text || " ";
+    consoleView.append(line);
+    consoleView.scrollTop = consoleView.scrollHeight;
+  };
+  root.querySelector("[data-pg-clear]")?.addEventListener("click", () => {
+    consoleView.replaceChildren();
+    if (!stopRun) runState.textContent = "Ready";
+  });
+
   const runCompile = () => {
     const source = inputModel.getValue();
     persist(source);
@@ -264,6 +283,10 @@ export function initPlayground(root: HTMLElement): void {
         diagnosticEl.textContent = "";
       }
     } else {
+      latestTs = latestAst = latestTokens = "";
+      for (const model of [tsModel, astModel, tokensModel]) {
+        if (model.getValue()) model.setValue("");
+      }
       lastErrorLocation = {
         line: result.error.line,
         column: result.error.column,
@@ -302,6 +325,38 @@ export function initPlayground(root: HTMLElement): void {
     }
   };
 
+  const run = () => {
+    if (stopRun) {
+      stopRun();
+      return;
+    }
+    consoleView.replaceChildren();
+    consoleView.scrollIntoView({ block: "nearest" });
+    const runnable = compileFunkScript(inputModel.getValue(), {
+      jsx: isJsx,
+      modularEffectImports: Boolean(modularCheckbox?.checked),
+      guardAddition: true,
+    });
+    if (!runnable.ok) {
+      print("error", runnable.error.formatted);
+      runState.textContent = "Compile error";
+      return;
+    }
+    runButton.textContent = "Stop";
+    stopButton.hidden = false;
+    runState.textContent = "Running…";
+    stopRun = runProgram(runnable.typescript, isJsx, print, (status) => {
+      stopRun = undefined;
+      stopButton.hidden = true;
+      runButton.textContent = "Run";
+      runState.textContent = status;
+      if (status === "Finished" && !consoleView.childElementCount)
+        print("info", "No output.");
+    });
+  };
+  runButton.addEventListener("click", run);
+  inputEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, run);
+
   const scheduleCompile = () => {
     if (compileTimer !== undefined) window.clearTimeout(compileTimer);
     compileTimer = window.setTimeout(runCompile, 90);
@@ -335,6 +390,8 @@ export function initPlayground(root: HTMLElement): void {
   };
 
   inputModel.onDidChangeContent(() => {
+    stopRun?.();
+    if (consoleView.childElementCount) runState.textContent = "Previous run";
     scheduleCompile();
   });
 

@@ -60,6 +60,34 @@ function comparisonError(
   );
 }
 
+// A bare parameter in an expression-bodied arrow cannot be shadowed by a local.
+function directPrimitive(value: ts.Expression, body: ts.Node) {
+  if (ts.isNumericLiteral(value)) return "number";
+  if (ts.isStringLiteral(value)) return "string";
+  if (!ts.isIdentifier(value)) return undefined;
+  while (body.parent && ts.isParenthesizedExpression(body.parent))
+    body = body.parent;
+  const arrow = body.parent;
+  if (!arrow || !ts.isArrowFunction(arrow) || arrow.body !== body)
+    return undefined;
+  const matches = arrow.parameters.filter(
+    (parameter) =>
+      ts.isIdentifier(parameter.name) && parameter.name.text === value.text,
+  );
+  const parameter = matches[0];
+  if (
+    matches.length !== 1 ||
+    !parameter.type ||
+    parameter.questionToken ||
+    parameter.initializer ||
+    parameter.dotDotDotToken
+  )
+    return undefined;
+  if (parameter.type.kind === ts.SyntaxKind.NumberKeyword) return "number";
+  if (parameter.type.kind === ts.SyntaxKind.StringKeyword) return "string";
+  return undefined;
+}
+
 /** Handle direct comparisons of numeric literals and explicitly typed primitive parameters. */
 function checkDirectParameters(generated: string, source: string): boolean {
   fastParser ??= new API();
@@ -88,51 +116,28 @@ function checkDirectParameters(generated: string, source: string): boolean {
         count++;
         const [offset, operator, value] = node.arguments;
         const binary = node.parent;
-        if (
-          !ts.isNumericLiteral(offset) ||
-          !ts.isStringLiteral(operator) ||
+        if (!ts.isNumericLiteral(offset) || !ts.isStringLiteral(operator)) {
+          unresolved = true;
+        } else if (operator.text === "+" && ts.isBinaryExpression(value)) {
+          const left = directPrimitive(value.left, node);
+          const right = directPrimitive(value.right, node);
+          if (!left || left !== right) unresolved = true;
+        } else if (
           !ts.isBinaryExpression(binary) ||
           (binary.left !== node && binary.right !== node)
         ) {
           unresolved = true;
-        } else if (ts.isIdentifier(value)) {
-          let body: ts.Node = binary;
-          while (body.parent && ts.isParenthesizedExpression(body.parent))
-            body = body.parent;
-          const arrow = body.parent;
-          if (!arrow || !ts.isArrowFunction(arrow) || arrow.body !== body) {
-            unresolved = true;
-          } else {
-            const matches = arrow.parameters.filter(
-              (parameter) =>
-                ts.isIdentifier(parameter.name) &&
-                parameter.name.text === value.text,
+        } else {
+          const kind = directPrimitive(value, binary);
+          if (!kind || ts.isStringLiteral(value)) unresolved = true;
+          else if (kind === "string" && !firstError) {
+            firstError = comparisonError(
+              source,
+              Number(offset.text),
+              operator.text,
+              kind,
             );
-            const parameter = matches[0];
-            if (
-              matches.length !== 1 ||
-              !parameter.type ||
-              parameter.questionToken ||
-              parameter.initializer ||
-              parameter.dotDotDotToken ||
-              (parameter.type.kind !== ts.SyntaxKind.NumberKeyword &&
-                parameter.type.kind !== ts.SyntaxKind.StringKeyword)
-            ) {
-              unresolved = true;
-            } else if (
-              parameter.type.kind === ts.SyntaxKind.StringKeyword &&
-              !firstError
-            ) {
-              firstError = comparisonError(
-                source,
-                Number(offset.text),
-                operator.text,
-                "string",
-              );
-            }
           }
-        } else if (!ts.isNumericLiteral(value)) {
-          unresolved = true;
         }
       }
       node.forEachChild(visit);
@@ -197,6 +202,27 @@ export function validateNumericComparisons(
       return Boolean(type.flags & TypeFlags.NumberLike);
     };
 
+    const stringKind = (type: Type): "string" | "other" | "unknown" => {
+      if (type.flags & (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.Never))
+        return "unknown";
+      if (type.isUnionType()) {
+        const kinds = new Set(type.getTypes().map(stringKind));
+        if (kinds.has("unknown")) return "unknown";
+        if (kinds.size > 1) return "other";
+        return kinds.has("string") ? "string" : "other";
+      }
+      if (
+        type.isIntersectionType() &&
+        type.getTypes().some((t) => stringKind(t) === "string")
+      )
+        return "string";
+      if (type.flags & TypeFlags.TypeParameter) {
+        const base = checker.getBaseConstraintOfType(type);
+        return base && base.id !== type.id ? stringKind(base) : "unknown";
+      }
+      return type.flags & TypeFlags.StringLike ? "string" : "other";
+    };
+
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
@@ -206,7 +232,25 @@ export function validateNumericComparisons(
         ts.isNumericLiteral(node.arguments[0]) &&
         ts.isStringLiteral(node.arguments[1])
       ) {
-        const type = checker.getTypeAtLocation(node.arguments[2]);
+        const operand = node.arguments[2];
+        if (node.arguments[1].text === "+" && ts.isBinaryExpression(operand)) {
+          const left = checker.getTypeAtLocation(operand.left);
+          const right = checker.getTypeAtLocation(operand.right);
+          const a = stringKind(left);
+          const b = stringKind(right);
+          if (
+            (a === "string" && b === "other") ||
+            (a === "other" && b === "string")
+          ) {
+            throw new NumericComparisonError(
+              `Cannot mix ${checker.typeToString(left)} and ${checker.typeToString(right)} with '+'. Use string interpolation for text or parse the number first.`,
+              spanAtOffset(source, Number(node.arguments[0].text)),
+            );
+          }
+          operand.forEachChild(visit);
+          return;
+        }
+        const type = checker.getTypeAtLocation(operand);
         if (!isDefinitelyNumber(type)) {
           const operator = node.arguments[1].text;
           const received = checker.typeToString(type);

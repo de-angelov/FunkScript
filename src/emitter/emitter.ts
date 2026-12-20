@@ -150,7 +150,9 @@ export interface EmitterOptions {
   allowAmbiguousPipeline?: boolean;
   /** Wrap pipeline sources so the checker can locate their exact inferred type. */
   markPipelineSources?: boolean;
-  /** Wrap native comparison operands so the checker can enforce number-only use. */
+  /** Guard addition when executing in the browser without the project type checker. */
+  guardAddition?: boolean;
+  /** Mark native comparisons and additions for the compiler's operand checks. */
   markNumericComparisonOperands?: boolean;
   /** Wrap logical `and`/`or` operands so the checker can enforce boolean-only use. */
   markBooleanOperands?: boolean;
@@ -2213,6 +2215,36 @@ export class Emitter {
         : emitted;
     // Calls and primitive equality do not need grouping; operators do.
     switch (expr.operator) {
+      case "+": {
+        const literalKind = (node: Expression) => {
+          if (node.kind === "StringLiteral" || node.kind === "TemplateLiteral")
+            return "string";
+          if (
+            node.kind === "NumberLiteral" ||
+            (node.kind === "UnaryExpression" && node.operator === "-")
+          )
+            return "number";
+          if (node.kind === "BooleanLiteral") return "boolean";
+          return undefined;
+        };
+        const a = literalKind(expr.left);
+        const b = literalKind(expr.right);
+        if (a && b && a !== b && (a === "string" || b === "string")) {
+          throw new FunkScriptError(
+            "Cannot mix a string and a non-string with '+'. Use string interpolation for text or parse the number first.",
+            expr.span,
+          );
+        }
+        const left = emitOperand(expr.left, "left", true);
+        const right = emitOperand(expr.right, "right", true);
+        if (this.options.guardAddition)
+          return `__funkscriptAdd(${left}, ${right})`;
+        const sum = `${left} + ${right}`;
+        if (this.options.markNumericComparisonOperands && !(a && b)) {
+          return `__funkscriptNumericOperand(${expr.span.start.offset}, "+", ${sum})`;
+        }
+        return sum;
+      }
       case "and":
         return `${markBoolean(expr.left, emitOperand(expr.left, "left", true))} && ${markBoolean(expr.right, emitOperand(expr.right, "right", true))}`;
       case "or":

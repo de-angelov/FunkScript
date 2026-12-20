@@ -12906,6 +12906,32 @@ var It = class {
           ? `__funkscriptBooleanOperand(${o.span.start.offset}, ${JSON.stringify(e.operator)}, ${a})`
           : a;
     switch (e.operator) {
+      case "+": {
+        let o = (l) => {
+            if (l.kind === "StringLiteral" || l.kind === "TemplateLiteral")
+              return "string";
+            if (
+              l.kind === "NumberLiteral" ||
+              (l.kind === "UnaryExpression" && l.operator === "-")
+            )
+              return "number";
+            if (l.kind === "BooleanLiteral") return "boolean";
+          },
+          a = o(e.left),
+          p = o(e.right);
+        if (a && p && a !== p && (a === "string" || p === "string"))
+          throw new w(
+            "Cannot mix a string and a non-string with '+'. Use string interpolation for text or parse the number first.",
+            e.span,
+          );
+        let d = r(e.left, "left", !0),
+          c = r(e.right, "right", !0);
+        if (this.options.guardAddition) return `__funkscriptAdd(${d}, ${c})`;
+        let u = `${d} + ${c}`;
+        return this.options.markNumericComparisonOperands && !(a && p)
+          ? `__funkscriptNumericOperand(${e.span.start.offset}, "+", ${u})`
+          : u;
+      }
       case "and":
         return `${s(e.left, r(e.left, "left", !0))} && ${s(e.right, r(e.right, "right", !0))}`;
       case "or":
@@ -15055,7 +15081,7 @@ function yr(t, e) {
     a = new Be(s, n).parse();
   return new Fn(i, a, e).format();
 }
-var Tp = "0.2.30";
+var Tp = "0.2.31";
 function Er(t, e, n) {
   if (t instanceof j)
     return {
@@ -15094,6 +15120,7 @@ function Sp(t, e = {}) {
     i = "emit";
     let d = new It(a, void 0, {
         modularEffectImports: e.modularEffectImports ?? !1,
+        guardAddition: e.guardAddition ?? !1,
       }).emit(),
       c = n.endsWith(".funx") ? ".tsx" : ".ts";
     return { ok: !0, typescript: d, targetExtension: c, ast: a, tokens: s };

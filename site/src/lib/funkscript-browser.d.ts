@@ -27,6 +27,7 @@ export declare function compileFunkScript(
     filename?: string;
     jsx?: boolean;
     modularEffectImports?: boolean;
+    guardAddition?: boolean;
   },
 ): CompilePlaygroundResult;
 
