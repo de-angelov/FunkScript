@@ -1,10 +1,9 @@
 ---
 name: funkscript
 description: >-
-  Author, debug, type-check, and refactor FunkScript (.fun / .funx) programs
-  using the canonical Effect v4 syntax and CLI workflow (explain, fmt, check --json,
-  query --json, test, run). Use whenever writing, reviewing, or fixing .fun or
-  .funx code in a FunkScript project.
+  Use when designing, writing, reviewing, or debugging FunkScript (.fun / .funx)
+  or Effect code in a FunkScript project. Covers domain modeling with Effect schemas
+  and typed errors, and the FunkScript compiler and verification workflow.
 ---
 
 # FunkScript Authoring & Agent Loop
@@ -19,10 +18,19 @@ and symbol names below. See the [agent guide](https://denisangelov.xyz/FunkScrip
 for a worked example.
 
 1. Run `funkscript config rules --file src/main.fun --json` for each target path. Read `config` and `active` before writing code. Use `severity` to prioritize errors, compare warnings with the baseline and match `diagnosticCode` to checker repairs. Honor `--warnings-as-errors` when CI uses it. For maintenance, read `comparison` and run `funkscript check src --against <base-ref> --json` with the actual base and target directory. Verify `comparison.completed` and review API, error channel and escape changes. Only acknowledge approved changes. Treat `suggestions` as review prompts. Use `verify` after editing and preserve existing project policies. Establish a baseline with `funkscript check --json`. Use `funkscript explain --list --json` and `funkscript explain match --json` to confirm syntax.
-2. Inspect the contract with `funkscript query src/main.fun --symbol greet --json`. For effects, compare `files[].symbols[].effect` success, error and requirements before and after the edit.
+2. Inspect the contract with `funkscript query src/main.fun --symbol greet --json`. For effects, compare `files[].symbols[].effect` success, error and requirements before and after the edit. Apply [Modeling Effect contracts](#modeling-effect-contracts) to each contract you introduce or change.
 3. Edit the original `.fun` or `.funx` source and add a focused test. Format only changed files with `funkscript fmt src/main.fun`.
 4. Run `funkscript check --json --idiomatic`. Capture stdout on nonzero exit. Read `diagnostics[]` including `code`, `funCode`, file, location and message. Inspect `repairHints[].edits` when present. Check each replacement against current source and intent, then recheck. For example, `_ <- Console.log(message)` runs the effect while discarding its value. Complete any generated `???` arms.
 5. Review holes and `funkscript query src/main.fun --escapes --json`. Run the project check and relevant tests. Report the changed behavior, commands run and outstanding failures.
+
+## Modeling Effect contracts
+
+Apply this when designing or reviewing Effect UI commands, HTTP and RPC handlers, services, workflows, queues, and other Effect contracts. A passing type check can still accept invalid combinations of fields.
+
+- **Reuse the existing model first.** Find the schema or type that already defines the cases and their payloads. Carry it into the next operation when the cases mean the same thing. For example, an Effect UI page-loader command can take `{ route: AppRoute, token: String }` because `AppRoute` already validates its route-specific params and search fields. Derive values such as the route key from the route when needed. Use a separate type when the operation accepts a different set of cases or enforces different invariants.
+- **Put case-specific data on the case that owns it.** For a new operation with a closed set of cases, use a FunkScript `schema` tagged union. Give each variant only its payload and keep shared fields in the enclosing record if needed. If each case is an independent operation with its own handler, use separate commands or service methods. Keep actual domain fields such as an article's `tag`. Match FunkScript variants by constructor and use structural `_tag` patterns when an external Effect type exposes its discriminant as a field.
+- **Exhaustively handle closed sets.** Match every case. When a case deliberately does no work, make that outcome explicit. For expected Effect failures with distinct recovery paths, preserve the existing typed errors or declare named `error` cases and carry them in the Effect error channel. Translate at the boundary that owns the external contract.
+- **Use the call sites as the review check.** For every new or changed variant-bearing contract, inspect its producers and consumers. A broad `kind: String`, repeated mode strings, irrelevant optional fields, dummy arguments such as `""`, `0`, or `[]`, and a wildcard that silently succeeds on an unknown case are prompts to check the model. For a fixed wire or storage format, keep its representation at the boundary and decode it into the typed cases before dispatch. The check is complete when each internal case can be constructed with only its real data and adding a case requires a decision at each exhaustive match.
 
 ## Railway-Oriented Programming and Pipelines
 
@@ -103,7 +111,7 @@ export Counter = Html.component({
   model: Model
   message: Msg
 }).make({
-  init: () => { count: 0 }
+  init: () => ({ count: 0 })
   update: updateCounter
   view: (h, model) =>
     h.div(h.p("Count: {model.count}"), h.button.on("click", ClickedIncrement).children("+"))
