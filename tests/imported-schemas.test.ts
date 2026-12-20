@@ -860,4 +860,42 @@ export make = (note: Option<String>): GenericBox<String> => ({ value: "hi", note
       }
     });
   });
+  describe("Local .fun imports with from ts<> schemas", () => {
+    it("resolves imported schemas beside a .fun module import", async () => {
+      const tempDir = path.resolve(
+        process.cwd(),
+        "tests/fixtures/imported-schemas/temp-fun-import",
+      );
+      await fs.mkdir(tempDir, { recursive: true });
+      const errorsFile = path.join(tempDir, "errors.fun");
+      const appFile = path.join(tempDir, "app.fun");
+      try {
+        await fs.writeFile(
+          errorsFile,
+          "export error Boom = { message: String }\n",
+          "utf8",
+        );
+        const source = `
+import { Boom } from "./errors.fun"
+
+ts {
+  export interface Thing {
+    name: string
+  }
+}
+
+export schema ThingSchema = from ts<Thing>
+export fail = () => Boom({ message: "x" })
+`.trim();
+        await fs.writeFile(appFile, source, "utf8");
+        const compiled = await Effect.runPromise(
+          compileString(source, appFile),
+        );
+        expect(compiled.typescript).toContain("name: Schema.String");
+        expect(compiled.typescript).toContain('from "./errors.js"');
+      } finally {
+        await fs.rm(tempDir, { recursive: true, force: true });
+      }
+    });
+  });
 });

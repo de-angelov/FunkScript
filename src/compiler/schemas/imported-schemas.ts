@@ -20,6 +20,7 @@ import {
   type TypeReferenceNode,
 } from "../../ast/types.js";
 import { renderImport } from "../../emitter/imports.js";
+import { emittedModuleSource } from "../modules/resolution.js";
 import {
   emitTypeNode,
   emitTypeParameters,
@@ -701,11 +702,11 @@ export function resolveImportedSchemas(
   for (const item of ast.body) {
     if (item.kind === "ImportDeclaration") {
       let importSource = item.source.raw.slice(1, -1);
-      if (
-        importSource.startsWith(".") &&
-        !/\.[a-zA-Z0-9]+$/.test(importSource)
-      ) {
-        importSource = `${importSource}.js`;
+      if (importSource.startsWith(".")) {
+        importSource = emittedModuleSource(item.source.raw).slice(1, -1);
+        if (!/\.[a-zA-Z0-9]+$/.test(importSource)) {
+          importSource = `${importSource}.js`;
+        }
       }
       lines.push(renderImport(item, JSON.stringify(importSource)));
     } else if (item.kind === "TsEscapeDeclaration") {
