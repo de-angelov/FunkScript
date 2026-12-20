@@ -30,9 +30,9 @@ getUser = (name: String) =>
     `
     insert = sql`INSERT INTO users (name) VALUES (${name})`
     select = sql`SELECT id, name FROM users WHERE name = ${name} LIMIT 1`
-    _ <- create |> Effect.mapError(toDbFailure)
-    _ <- insert |> Effect.mapError(toDbFailure)
-    rows <- select |> Effect.mapError(toDbFailure)
+    _ <- create |> mapError(toDbFailure)
+    _ <- insert |> mapError(toDbFailure)
+    rows <- select |> mapError(toDbFailure)
     row <- Option.match(rows[0], {
       onNone: () => Effect.fail(DbFailure({ message: "No user found." }))
       onSome: (raw) => Schema.decodeUnknownEffect(Row)(raw) |> mapError(toDbFailure)

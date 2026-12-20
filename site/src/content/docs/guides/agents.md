@@ -63,9 +63,9 @@ export RepoLive =
    companion (for example a raw SQL `Statement` before it is run, or a curried
    generic call).
 
-See [services and layers](syntax.md#10-services-and-layers),
-[pipelines](syntax.md#51-type-directed-pipeline-resolution-auto-namespace), and
-[modules](syntax.md#11-modules) for full examples.
+See [services and layers](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#10-services-and-layers),
+[pipelines](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#51-type-directed-pipeline-resolution-auto-namespace), and
+[modules](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#11-modules) for full examples.
 
 ## Resolve rules before generating code
 

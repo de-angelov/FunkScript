@@ -144,6 +144,24 @@ describe("generated reference documentation", () => {
     }
   });
 
+  it("rewrites relative agent guide documentation links for the site", async () => {
+    const source = await readFile(resolve(root, "docs/agents.md"), "utf8");
+    const siteGuide = await readFile(
+      resolve(root, "site/src/content/docs/guides/agents.md"),
+      "utf8",
+    );
+    const anchors = [...source.matchAll(/\]\(syntax\.md#([^)]+)\)/g)].map(
+      ([, anchor]) => anchor,
+    );
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const anchor of anchors) {
+      expect(siteGuide).toContain(
+        `https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#${anchor}`,
+      );
+    }
+    expect(siteGuide).not.toContain("](syntax.md#");
+  });
+
   it("links every generated example to an existing file", async () => {
     const reference = await readFile(
       resolve(root, "docs/reference/examples.md"),

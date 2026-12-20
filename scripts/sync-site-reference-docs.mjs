@@ -98,7 +98,12 @@ const pages = [
       "Use the project skill, CLI diagnostics and inferred types to verify AI-assisted edits.",
     transform: (body) =>
       adaptSchemaLinks(
-        body.replaceAll(/\]\(\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`),
+        body
+          .replaceAll(/\]\(\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`)
+          .replaceAll(
+            /\]\(syntax\.md(#[^)]*)?\)/g,
+            `](${GITHUB}/docs/syntax.md$1)`,
+          ),
       ),
   },
   {

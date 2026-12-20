@@ -49,7 +49,10 @@ export TodoRepoLive =
                     onNone: () => Effect.fail(TodoNotFound({ id }))
                     onSome: (todo) =>
                       effect {
-                        updated = { ...todo, completed: true }
+                        updated = {
+                          ...todo
+                          completed: true
+                        }
                         _ <- Ref.update(store, (curr) =>
                           curr
                           |> mut (draft) =>

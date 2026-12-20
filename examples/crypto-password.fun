@@ -43,7 +43,7 @@ PasswordHasherLive =
           |> mapError(() => CryptoFailure({ message: "Could not hash the password." }))
         verify: (password: String, stored: HashedPassword) =>
           effect {
-            parts = stored |> String.split(":")
+            parts = stored |> split(":")
             salt =
               parts[0]
               |> getOrElse(() => "")
