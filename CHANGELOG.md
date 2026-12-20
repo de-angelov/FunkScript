@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.32
+
 - **Breaking:** `+` rejects implicit string conversion, including in Effect blocks.
   Replace `"Count: " + n` for a number with `"Count: {n}"`.
 - String interpolation rejects composite values (`FS_STRING_CONVERSION`) instead of

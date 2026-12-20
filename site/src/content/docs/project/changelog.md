@@ -3,6 +3,32 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.2.32
+
+- **Breaking:** `+` rejects implicit string conversion, including in Effect blocks.
+  Replace `"Count: " + n` for a number with `"Count: {n}"`.
+- String interpolation rejects composite values (`FS_STRING_CONVERSION`) instead of
+  printing `[object Object]`; interpolate `String`, `Number`, or `Boolean` fields or use
+  an explicit formatter such as Effect `Formatter.format` or `Inspectable.toStringUnknown`.
+- The browser playground can run an exported `main`, display logs and results,
+  and stop a running program.
+- `funkscript fmt` parenthesizes record-returning arrow bodies (`=> ({ ... })`)
+  instead of emitting an invalid braced function body.
+- Pipeline inference resolves companions for branded primitive intersections and
+  Effect-subtype receivers such as SQL `Statement`; string, numeric-comparison,
+  and boolean validators reuse the inferred pipeline facts so bare stages such as
+  `(text |> length) < 8` check correctly.
+- Positional patterns over imported tagged-union variants destructure by field
+  name, including variants with mixed payload types and re-exports.
+- The in-place mutation rule allows namespace/class-rooted calls such as
+  `Router.push(...)` and `AppNavigation.Home.push()`, while still flagging
+  mutations on data receivers.
+- Explicit `Void` unit expressions and `Void` match arms no longer trigger
+  `UNHANDLED_NULLISH`.
+- Lowercase primitive type names such as `never` report the expected PascalCase
+  spelling (`Never`) and continue to be rejected.
+- Newly scaffolded projects receive the current FunkScript authoring skill.
+
 ## 0.2.31
 
 - Type checking now warns with `FS_REQUIRE_CHECKED_CALLBACKS` when a callback-bearing
