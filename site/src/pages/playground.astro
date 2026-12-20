@@ -10,7 +10,7 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     tableOfContents: false,
   }}
 >
-  <div class="pg-root" data-pg-root>
+  <div class="not-content pg-root" data-pg-root>
     <div class="pg-toolbar">
       <div class="pg-toolbar-group">
         <label class="pg-label" for="pg-examples">Example</label>
@@ -41,7 +41,16 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
         >
           Format
         </button>
-        <button type="button" class="pg-btn" data-pg-copy>Copy TS</button>
+        <button
+          type="button"
+          class="pg-btn"
+          data-pg-reset
+          title="Reset editor to the selected example"
+        >
+          Reset
+        </button>
+        <button type="button" class="pg-btn" data-pg-copy>Copy</button>
+        <button type="button" class="pg-btn" data-pg-download>Download</button>
         <button type="button" class="pg-btn pg-btn-accent" data-pg-share>
           Share
         </button>
@@ -58,10 +67,38 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
         <div class="pg-editor" data-pg-input></div>
       </section>
 
-      <section class="pg-pane" aria-label="Generated TypeScript">
+      <section class="pg-pane" aria-label="Generated output">
         <header class="pg-pane-header">
           <span class="pg-pane-title" data-pg-output-ext>playground.ts</span>
-          <span class="pg-pane-hint">Generated TypeScript</span>
+          <div class="pg-tabs" role="tablist" aria-label="Output view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              class="pg-tab is-active"
+              data-pg-tab="typescript"
+            >
+              TypeScript
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="pg-tab"
+              data-pg-tab="ast"
+            >
+              AST
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="pg-tab"
+              data-pg-tab="tokens"
+            >
+              Tokens
+            </button>
+          </div>
         </header>
         <div class="pg-editor" data-pg-output></div>
       </section>
@@ -218,6 +255,33 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     font-size: 0.75rem;
   }
 
+  .pg-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .pg-tab {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.3rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+  }
+
+  .pg-tab:hover {
+    color: var(--sl-color-text);
+  }
+
+  .pg-tab.is-active {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
   .pg-editor {
     height: min(62vh, 36rem);
     min-height: 20rem;
@@ -244,6 +308,8 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
 
   .pg-status[data-state="error"] {
     color: var(--sl-color-red);
+    cursor: pointer;
+    text-decoration: underline dotted;
   }
 
   .pg-note {
@@ -261,5 +327,6 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     font-size: 0.83rem;
     line-height: 1.45;
     overflow-x: auto;
+    cursor: pointer;
   }
 </style>

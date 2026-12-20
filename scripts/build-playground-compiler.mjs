@@ -265,7 +265,7 @@ export function compileFunkScript(source, options = {}) {
     });
     const typescript = emitter.emit();
     const targetExtension = filename.endsWith(".funx") ? ".tsx" : ".ts";
-    return { ok: true, typescript, targetExtension };
+    return { ok: true, typescript, targetExtension, ast, tokens };
   } catch (error) {
     return { ok: false, error: extractErrorInfo(error, source, phase) };
   }
@@ -314,7 +314,13 @@ export interface PlaygroundErrorInfo {
 }
 
 export type CompilePlaygroundResult =
-  | { ok: true; typescript: string; targetExtension: string }
+  | {
+      ok: true;
+      typescript: string;
+      targetExtension: string;
+      ast: unknown;
+      tokens: unknown[];
+    }
   | { ok: false; error: PlaygroundErrorInfo };
 
 export type FormatPlaygroundResult =

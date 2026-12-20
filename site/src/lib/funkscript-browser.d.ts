@@ -9,7 +9,13 @@ export interface PlaygroundErrorInfo {
 }
 
 export type CompilePlaygroundResult =
-  | { ok: true; typescript: string; targetExtension: string }
+  | {
+      ok: true;
+      typescript: string;
+      targetExtension: string;
+      ast: unknown;
+      tokens: unknown[];
+    }
   | { ok: false; error: PlaygroundErrorInfo };
 
 export type FormatPlaygroundResult =

@@ -1,100 +1,60 @@
-import { basicSetup, EditorView } from "codemirror";
-import { Compartment, EditorState } from "@codemirror/state";
-import { keymap } from "@codemirror/view";
-import { javascript } from "@codemirror/lang-javascript";
-import { oneDark } from "@codemirror/theme-one-dark";
-import { lintGutter, setDiagnostics, type Diagnostic } from "@codemirror/lint";
+import * as monaco from "monaco-editor";
 import {
   compileFunkScript,
   formatFunkScript,
   FUNKSCRIPT_VERSION,
 } from "./funkscript-browser.js";
-import { funkscriptLanguage } from "./funkscript-lang.js";
+import { ensureMonacoConfigured } from "./monaco-funkscript.js";
 import { PLAYGROUND_EXAMPLES } from "./playground-examples.js";
+import {
+  decodeShareState,
+  encodeShareState,
+  formatTokens,
+} from "./playground-helpers.js";
 
-const lightTheme = EditorView.theme(
-  {
-    "&": {
-      backgroundColor: "#fdf7f0",
-      color: "#2a1b3d",
-    },
-    ".cm-gutters": {
-      backgroundColor: "#f1e8ee",
-      color: "#6f6280",
-      borderRight: "1px solid #dccfe0",
-    },
-    ".cm-activeLine": {
-      backgroundColor: "rgba(126, 54, 178, 0.06)",
-    },
-    ".cm-activeLineGutter": {
-      backgroundColor: "rgba(126, 54, 178, 0.1)",
-    },
-  },
-  { dark: false },
-);
+const STORAGE_KEY = "funkscript-playground-v1";
 
-const sharedLayoutTheme = EditorView.theme({
-  "&": {
-    height: "100%",
-    fontSize: "14px",
-  },
-  ".cm-scroller": {
-    overflow: "auto",
-    fontFamily:
-      'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-  },
-});
+export type OutputTab = "typescript" | "ast" | "tokens";
+
+interface StoredPlaygroundState {
+  exampleId?: string;
+  code: string;
+  jsx: boolean;
+  modular?: boolean;
+}
 
 function isDarkTheme(): boolean {
   return document.documentElement.dataset.theme !== "light";
 }
 
-function encodeShareState(code: string, jsx: boolean): string {
-  const bytes = new TextEncoder().encode(JSON.stringify({ code, jsx }));
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+function currentMonacoTheme(): string {
+  return isDarkTheme() ? "funkscript-dark" : "funkscript-light";
 }
 
-function decodeShareState(hash: string): { code: string; jsx: boolean } | null {
-  if (!hash.startsWith("#code=")) return null;
+function loadStoredState(): StoredPlaygroundState | null {
   try {
-    const raw = hash.slice("#code=".length);
-    const padded =
-      raw.replace(/-/g, "+").replace(/_/g, "/") +
-      "===".slice((raw.length + 3) % 4);
-    const binary = atob(padded);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as {
-      code?: unknown;
-      jsx?: unknown;
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredPlaygroundState>;
+    if (typeof parsed.code !== "string") return null;
+    return {
+      exampleId:
+        typeof parsed.exampleId === "string" ? parsed.exampleId : undefined,
+      code: parsed.code,
+      jsx: Boolean(parsed.jsx),
+      modular: Boolean(parsed.modular),
     };
-    if (typeof parsed.code === "string") {
-      return { code: parsed.code, jsx: Boolean(parsed.jsx) };
-    }
-    return null;
   } catch {
     return null;
   }
 }
 
-function lineColToOffset(
-  doc: EditorState["doc"],
-  line?: number,
-  column?: number,
-): { from: number; to: number } {
-  if (!line || line < 1 || line > doc.lines) {
-    return { from: 0, to: Math.min(doc.length, 1) };
+function saveStoredState(state: StoredPlaygroundState): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore quota or privacy-mode storage errors.
   }
-  const lineInfo = doc.line(line);
-  const colOffset = Math.max(0, (column ?? 1) - 1);
-  const from = Math.min(lineInfo.from + colOffset, lineInfo.to);
-  const to = Math.min(Math.max(from + 1, from), lineInfo.to);
-  return { from, to };
 }
 
 export function initPlayground(root: HTMLElement): void {
@@ -107,24 +67,43 @@ export function initPlayground(root: HTMLElement): void {
     root.querySelector<HTMLInputElement>("[data-pg-modular]");
   const formatButton =
     root.querySelector<HTMLButtonElement>("[data-pg-format]");
+  const resetButton = root.querySelector<HTMLButtonElement>("[data-pg-reset]");
   const copyButton = root.querySelector<HTMLButtonElement>("[data-pg-copy]");
+  const downloadButton =
+    root.querySelector<HTMLButtonElement>("[data-pg-download]");
   const shareButton = root.querySelector<HTMLButtonElement>("[data-pg-share]");
   const statusEl = root.querySelector<HTMLElement>("[data-pg-status]");
   const diagnosticEl = root.querySelector<HTMLElement>("[data-pg-diagnostic]");
   const outputExtEl = root.querySelector<HTMLElement>("[data-pg-output-ext]");
   const inputExtEl = root.querySelector<HTMLElement>("[data-pg-input-ext]");
   const versionEl = root.querySelector<HTMLElement>("[data-pg-version]");
+  const tabButtons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>("[data-pg-tab]"),
+  );
 
   if (!inputMount || !outputMount) return;
+
+  ensureMonacoConfigured();
 
   if (versionEl) {
     versionEl.textContent = `v${FUNKSCRIPT_VERSION}`;
   }
 
   const shared = decodeShareState(window.location.hash);
-  const initialExample = PLAYGROUND_EXAMPLES[0]!;
-  let isJsx = shared ? shared.jsx : initialExample.jsx;
-  const initialCode = shared ? shared.code : initialExample.code;
+  const stored = shared ? null : loadStoredState();
+  const initialExample =
+    PLAYGROUND_EXAMPLES.find((ex) => ex.id === stored?.exampleId) ??
+    PLAYGROUND_EXAMPLES[0]!;
+
+  let isJsx = shared ? shared.jsx : stored ? stored.jsx : initialExample.jsx;
+  const initialCode = shared
+    ? shared.code
+    : stored
+      ? stored.code
+      : initialExample.code;
+  if (modularCheckbox && stored?.modular !== undefined) {
+    modularCheckbox.checked = stored.modular;
+  }
 
   if (exampleSelect) {
     exampleSelect.innerHTML = "";
@@ -132,6 +111,7 @@ export function initPlayground(root: HTMLElement): void {
       const opt = document.createElement("option");
       opt.value = ex.id;
       opt.textContent = ex.label;
+      if (!shared && ex.id === initialExample.id) opt.selected = true;
       exampleSelect.appendChild(opt);
     }
     if (shared) {
@@ -143,27 +123,86 @@ export function initPlayground(root: HTMLElement): void {
     }
   }
 
-  const inputThemeCompartment = new Compartment();
-  const outputThemeCompartment = new Compartment();
+  const inputModel = monaco.editor.createModel(initialCode, "funkscript");
+  const tsModel = monaco.editor.createModel(
+    "",
+    "typescript",
+    monaco.Uri.parse("file:///playground.tsx"),
+  );
+  const astModel = monaco.editor.createModel(
+    "",
+    "json",
+    monaco.Uri.parse("file:///ast.json"),
+  );
+  const tokensModel = monaco.editor.createModel(
+    "",
+    "plaintext",
+    monaco.Uri.parse("file:///tokens.txt"),
+  );
 
-  const currentThemeExt = () => (isDarkTheme() ? oneDark : lightTheme);
+  const sharedEditorOptions: monaco.editor.IStandaloneEditorConstructionOptions =
+    {
+      theme: currentMonacoTheme(),
+      automaticLayout: true,
+      minimap: { enabled: false },
+      fontSize: 14,
+      lineHeight: 22,
+      tabSize: 2,
+      insertSpaces: true,
+      scrollBeyondLastLine: false,
+      padding: { top: 10, bottom: 10 },
+      smoothScrolling: true,
+      cursorSmoothCaretAnimation: "on",
+      renderLineHighlight: "line",
+      fixedOverflowWidgets: true,
+    };
 
-  let latestTs = "";
-
-  const outputView = new EditorView({
-    state: EditorState.create({
-      doc: "",
-      extensions: [
-        basicSetup,
-        EditorState.readOnly.of(true),
-        EditorView.editable.of(false),
-        javascript({ typescript: true, jsx: true }),
-        sharedLayoutTheme,
-        outputThemeCompartment.of(currentThemeExt()),
-      ],
-    }),
-    parent: outputMount,
+  const inputEditor = monaco.editor.create(inputMount, {
+    ...sharedEditorOptions,
+    model: inputModel,
+    quickSuggestions: true,
+    hover: { enabled: true, delay: 200 },
   });
+
+  const outputEditor = monaco.editor.create(outputMount, {
+    ...sharedEditorOptions,
+    model: tsModel,
+    readOnly: true,
+    domReadOnly: true,
+    hover: { enabled: true, delay: 200 },
+  });
+
+  let activeTab: OutputTab = "typescript";
+  let latestTs = "";
+  let latestAst = "";
+  let latestTokens = "";
+  let lastErrorLocation: { line?: number; column?: number } | null = null;
+
+  const renderOutputTab = () => {
+    if (activeTab === "typescript") {
+      outputEditor.setModel(tsModel);
+    } else if (activeTab === "ast") {
+      outputEditor.setModel(astModel);
+    } else {
+      outputEditor.setModel(tokensModel);
+    }
+
+    for (const btn of tabButtons) {
+      const isActive = btn.dataset.pgTab === activeTab;
+      btn.setAttribute("aria-selected", String(isActive));
+      btn.classList.toggle("is-active", isActive);
+    }
+    if (outputExtEl) {
+      outputExtEl.textContent =
+        activeTab === "typescript"
+          ? isJsx
+            ? "playground.tsx"
+            : "playground.ts"
+          : activeTab === "ast"
+            ? "ast.json"
+            : "tokens.txt";
+    }
+  };
 
   let compileTimer: number | undefined;
 
@@ -174,12 +213,27 @@ export function initPlayground(root: HTMLElement): void {
     }
     if (inputExtEl)
       inputExtEl.textContent = isJsx ? "playground.funx" : "playground.fun";
-    if (outputExtEl)
+    if (outputExtEl && activeTab === "typescript") {
       outputExtEl.textContent = isJsx ? "playground.tsx" : "playground.ts";
+    }
+  };
+
+  const persist = (code: string) => {
+    saveStoredState({
+      exampleId: exampleSelect?.value,
+      code,
+      jsx: isJsx,
+      modular: Boolean(modularCheckbox?.checked),
+    });
+  };
+
+  const setInputCode = (code: string) => {
+    inputModel.setValue(code);
   };
 
   const runCompile = () => {
-    const source = inputView.state.doc.toString();
+    const source = inputModel.getValue();
+    persist(source);
     const start = performance.now();
     const result = compileFunkScript(source, {
       jsx: isJsx,
@@ -188,15 +242,19 @@ export function initPlayground(root: HTMLElement): void {
     const elapsed = (performance.now() - start).toFixed(1);
 
     if (result.ok) {
+      lastErrorLocation = null;
       latestTs = result.typescript;
-      outputView.dispatch({
-        changes: {
-          from: 0,
-          to: outputView.state.doc.length,
-          insert: result.typescript,
-        },
-      });
-      inputView.dispatch(setDiagnostics(inputView.state, []));
+      latestAst = JSON.stringify(result.ast, null, 2);
+      latestTokens = formatTokens(result.tokens);
+
+      if (tsModel.getValue() !== latestTs) tsModel.setValue(latestTs);
+      if (astModel.getValue() !== latestAst) astModel.setValue(latestAst);
+      if (tokensModel.getValue() !== latestTokens)
+        tokensModel.setValue(latestTokens);
+      renderOutputTab();
+
+      monaco.editor.setModelMarkers(inputModel, "funkscript", []);
+
       if (statusEl) {
         statusEl.textContent = `Compiled in ${elapsed} ms`;
         statusEl.dataset.state = "ok";
@@ -206,20 +264,29 @@ export function initPlayground(root: HTMLElement): void {
         diagnosticEl.textContent = "";
       }
     } else {
-      const { from, to } = lineColToOffset(
-        inputView.state.doc,
-        result.error.line,
-        result.error.column,
+      lastErrorLocation = {
+        line: result.error.line,
+        column: result.error.column,
+      };
+      const line = Math.min(
+        Math.max(1, result.error.line ?? 1),
+        inputModel.getLineCount(),
       );
-      const diagnostics: Diagnostic[] = [
+      const lineLen = inputModel.getLineLength(line);
+      const col = Math.min(Math.max(1, result.error.column ?? 1), lineLen + 1);
+      const endCol = Math.min(col + 1, lineLen + 1);
+
+      monaco.editor.setModelMarkers(inputModel, "funkscript", [
         {
-          from,
-          to,
-          severity: "error",
+          severity: monaco.MarkerSeverity.Error,
           message: result.error.message,
+          startLineNumber: line,
+          startColumn: col,
+          endLineNumber: line,
+          endColumn: Math.max(col, endCol),
         },
-      ];
-      inputView.dispatch(setDiagnostics(inputView.state, diagnostics));
+      ]);
+
       if (statusEl) {
         const loc =
           result.error.line !== undefined
@@ -241,54 +308,67 @@ export function initPlayground(root: HTMLElement): void {
   };
 
   const runFormat = () => {
-    const source = inputView.state.doc.toString();
+    const source = inputModel.getValue();
     const res = formatFunkScript(source, { jsx: isJsx });
     if (res.ok) {
       if (res.formatted !== source) {
-        inputView.dispatch({
-          changes: {
-            from: 0,
-            to: inputView.state.doc.length,
-            insert: res.formatted,
+        inputEditor.pushUndoStop();
+        inputEditor.executeEdits("funkscript-format", [
+          {
+            range: inputModel.getFullModelRange(),
+            text: res.formatted,
           },
-        });
+        ]);
+        inputEditor.pushUndoStop();
       }
       runCompile();
     } else if (diagnosticEl && statusEl) {
-      statusEl.textContent = `Format error`;
+      lastErrorLocation = {
+        line: res.error.line,
+        column: res.error.column,
+      };
+      statusEl.textContent = "Format error";
       statusEl.dataset.state = "error";
       diagnosticEl.hidden = false;
       diagnosticEl.textContent = res.error.formatted;
     }
   };
 
-  const inputView = new EditorView({
-    state: EditorState.create({
-      doc: initialCode,
-      extensions: [
-        basicSetup,
-        lintGutter(),
-        funkscriptLanguage,
-        keymap.of([
-          {
-            key: "Mod-Shift-f",
-            run: () => {
-              runFormat();
-              return true;
-            },
-          },
-        ]),
-        sharedLayoutTheme,
-        inputThemeCompartment.of(currentThemeExt()),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
-            scheduleCompile();
-          }
-        }),
-      ],
-    }),
-    parent: inputMount,
+  inputModel.onDidChangeContent(() => {
+    scheduleCompile();
   });
+
+  inputEditor.addCommand(
+    monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF,
+    runFormat,
+  );
+
+  const jumpToError = () => {
+    if (!lastErrorLocation) return;
+    const line = Math.min(
+      Math.max(1, lastErrorLocation.line ?? 1),
+      inputModel.getLineCount(),
+    );
+    const col = Math.min(
+      Math.max(1, lastErrorLocation.column ?? 1),
+      inputModel.getLineLength(line) + 1,
+    );
+    inputEditor.setPosition({ lineNumber: line, column: col });
+    inputEditor.revealPositionInCenter({ lineNumber: line, column: col });
+    inputEditor.focus();
+  };
+
+  diagnosticEl?.addEventListener("click", jumpToError);
+  statusEl?.addEventListener("click", jumpToError);
+
+  for (const btn of tabButtons) {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.pgTab as OutputTab | undefined;
+      if (!tab) return;
+      activeTab = tab;
+      renderOutputTab();
+    });
+  }
 
   exampleSelect?.addEventListener("change", () => {
     const selected = PLAYGROUND_EXAMPLES.find(
@@ -297,13 +377,23 @@ export function initPlayground(root: HTMLElement): void {
     if (!selected) return;
     isJsx = selected.jsx;
     updateModeUI();
-    inputView.dispatch({
-      changes: {
-        from: 0,
-        to: inputView.state.doc.length,
-        insert: selected.code,
-      },
-    });
+    if (window.location.hash.startsWith("#code=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    setInputCode(selected.code);
+    runCompile();
+  });
+
+  resetButton?.addEventListener("click", () => {
+    const selected =
+      PLAYGROUND_EXAMPLES.find((ex) => ex.id === exampleSelect?.value) ??
+      PLAYGROUND_EXAMPLES[0]!;
+    isJsx = selected.jsx;
+    updateModeUI();
+    if (window.location.hash.startsWith("#code=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    setInputCode(selected.code);
     runCompile();
   });
 
@@ -317,9 +407,15 @@ export function initPlayground(root: HTMLElement): void {
   formatButton?.addEventListener("click", runFormat);
 
   copyButton?.addEventListener("click", async () => {
-    if (!latestTs) return;
+    const text =
+      activeTab === "typescript"
+        ? latestTs
+        : activeTab === "ast"
+          ? latestAst
+          : latestTokens;
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(latestTs);
+      await navigator.clipboard.writeText(text);
       const prev = copyButton.textContent;
       copyButton.textContent = "Copied!";
       window.setTimeout(() => {
@@ -330,8 +426,33 @@ export function initPlayground(root: HTMLElement): void {
     }
   });
 
+  downloadButton?.addEventListener("click", () => {
+    const text =
+      activeTab === "typescript"
+        ? latestTs
+        : activeTab === "ast"
+          ? latestAst
+          : latestTokens;
+    if (!text) return;
+    const filename =
+      activeTab === "typescript"
+        ? isJsx
+          ? "playground.tsx"
+          : "playground.ts"
+        : activeTab === "ast"
+          ? "ast.json"
+          : "tokens.txt";
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+
   shareButton?.addEventListener("click", async () => {
-    const encoded = encodeShareState(inputView.state.doc.toString(), isJsx);
+    const encoded = encodeShareState(inputModel.getValue(), isJsx);
     const url = `${window.location.origin}${window.location.pathname}#code=${encoded}`;
     window.history.replaceState(null, "", `#code=${encoded}`);
     try {
@@ -347,13 +468,7 @@ export function initPlayground(root: HTMLElement): void {
   });
 
   const observer = new MutationObserver(() => {
-    const theme = currentThemeExt();
-    inputView.dispatch({
-      effects: inputThemeCompartment.reconfigure(theme),
-    });
-    outputView.dispatch({
-      effects: outputThemeCompartment.reconfigure(theme),
-    });
+    monaco.editor.setTheme(currentMonacoTheme());
   });
   observer.observe(document.documentElement, {
     attributes: true,
