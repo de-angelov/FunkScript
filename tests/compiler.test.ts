@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Effect, Option, Schema } from "effect";
 import ts from "typescript";
+import path from "node:path";
 import {
   compileString,
   checkString,
@@ -707,6 +708,55 @@ export made = match makeBox(5)
       ),
     );
     expect(reexported.success, reexported.formattedOutput).toBe(true);
+  });
+
+  it("destructures imported tagged-union variants by field name", async () => {
+    const messages = `export schema AppMessage =
+  | AuthSucceeded(user: String, token: String)
+  | CountUpdated(count: Number)
+  | Empty
+export makeAuth = (user: String, token: String) => AuthSucceeded(user, token)`;
+    const app = `import { AppMessage, AuthSucceeded, CountUpdated, Empty, makeAuth } from "./messages.js"
+export describe = (message: AppMessage) =>
+  match message
+    | AuthSucceeded(user, token) => user #! token
+    | CountUpdated(count) => count > 0
+    | Empty => false
+export describeMade = match makeAuth("u", "t")
+  | AuthSucceeded(user, token) => user #! token
+  | CountUpdated(count) => count > 0
+  | Empty => false`;
+    const files = {
+      "messages.fun": messages,
+      "app.fun": app,
+      "barrel.fun":
+        'export { AppMessage, AuthSucceeded, CountUpdated, Empty, makeAuth } from "./messages.js"',
+    };
+    const appFromBarrel = app.replace('"./messages.js"', '"./barrel.js"');
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        { ...files, "app.fun": appFromBarrel },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+
+    const virtualSources = new Map(
+      Object.entries(files).map(([name, source]) => [
+        path.resolve(name),
+        source,
+      ]),
+    );
+    const compiled = await Effect.runPromise(
+      compileString(appFromBarrel, path.resolve("app.fun"), {
+        sourcemap: false,
+        virtualSources,
+      }),
+    );
+    expect(compiled.typescript).not.toContain("Object.values(__match");
+    expect(compiled.typescript).toContain("user: user");
+    expect(compiled.typescript).toContain("token: token");
+    expect(compiled.typescript).toContain("count: count");
   });
 
   it("emits Array schemas for fields in Schema.Struct", async () => {

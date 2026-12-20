@@ -748,8 +748,8 @@ export ts schema Webhook = WebhookEvent
 
 export summarize = (event: Webhook) =>
   match event
-    | { type: "order.created", payload } => payload.customerId + ":" + payload.total
-    | { type: "order.cancelled", payload: { customerId, reason } } => customerId + ":" + reason
+    | { type: "order.created", payload } => "{payload.customerId}:{payload.total}"
+    | { type: "order.cancelled", payload: { customerId, reason } } => "{customerId}:{reason}"
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
@@ -885,7 +885,7 @@ import { Option } from "effect"
 
 export headOrEmpty = (optList: Option<Array<String>>) =>
   match optList
-    | Some([head, ...tail]) => head + " (" + 1 + ")"
+    | Some([head, ...tail]) => "{head} (1)"
     | Some([]) => "empty"
     | None => "none"
 `;
@@ -907,7 +907,7 @@ export headOrEmpty = (optList: Option<Array<String>>) =>
       const source = `
 export inspectEvent = (event) =>
   match event
-    | { type: "order", id, ...meta } => id + ":" + meta.priority
+    | { type: "order", id, ...meta } => "{id}:{meta.priority}"
     | { type: "ping", ...rest } => rest.timestamp
     | _ => "unknown"
 `;
@@ -938,7 +938,7 @@ import { Option } from "effect"
 export route = (opt) =>
   match opt
     | Some(42) => "forty-two"
-    | Some({ role: "admin", name }) => "Admin " + name
+    | Some({ role: "admin", name }) => "Admin {name}"
     | Some({ role: "guest" }) => "Guest"
     | Some(1 | 2 | 3) => "small"
     | None => "none"
@@ -962,7 +962,7 @@ import { Option } from "effect"
 
 export handleOptionalOrder = (opt) =>
   match opt
-    | Some({ type: "order", id, ...meta }) => id + " " + meta.channel
+    | Some({ type: "order", id, ...meta }) => "{id} {meta.channel}"
     | None => "none"
 `;
       const res = await Effect.runPromise(compileString(source));
@@ -986,7 +986,7 @@ export handleOptionalOrder = (opt) =>
 schema Person = { name: String, age: Number }
 export label = (input: Option<Person>): String =>
   match input
-    | Some({ name, age }) => name + ":" + age
+    | Some({ name, age }) => "{name}:{age}"
     | None => "none"`;
       const result = await Effect.runPromise(
         compileString(source, "record-payload.fun"),
@@ -1005,7 +1005,7 @@ export label = (input: Option<Person>): String =>
       const source = `
 export classifyError = (err) =>
   match err
-    | TypeError(msg) => "type error: " + msg
+    | TypeError(msg) => "type error: {msg}"
     | RangeError => "range error"
     | Error("not found") => "not found error"
     | Error => "generic error"
@@ -1038,9 +1038,9 @@ export schema Shape =
 export classifyShape = (s) =>
   match s
     | Circle(0) => "point circle"
-    | Circle(r) => "circle: " + r
-    | Rectangle(10, h) => "ten-wide: " + h
-    | Rectangle(w, h) => "rect: " + w + "x" + h
+    | Circle(r) => "circle: {r}"
+    | Rectangle(10, h) => "ten-wide: {h}"
+    | Rectangle(w, h) => "rect: {w}x{h}"
     | Dot => "dot"
 `;
       const res = await Effect.runPromise(compileString(source));

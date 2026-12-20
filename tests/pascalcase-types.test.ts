@@ -40,6 +40,28 @@ describe("PascalCase types", () => {
     },
   );
 
+  it("suggests the PascalCase spelling for lowercase primitive type names", async () => {
+    for (const [lower, upper] of [
+      ["string", "String"],
+      ["number", "Number"],
+      ["boolean", "Boolean"],
+      ["void", "Void"],
+      ["unknown", "Unknown"],
+      ["never", "Never"],
+    ]) {
+      await expect(
+        compile(
+          `export value: Component.Update<Number, String, ${lower}, Number> = 0`,
+        ),
+      ).rejects.toThrow(`Use '${upper}' instead of '${lower}'`);
+    }
+
+    const { typescript } = await compile(
+      `import { Component } from "effect/ui"\nschema Model = { x: Number }\nschema Msg = | A\nschema Props = { y: String }\nexport step = (step: Component.Update<Model, Msg, Never, Props>) => step`,
+    );
+    expect(typescript).toContain("Component.Update<Model, Msg, never, Props>");
+  });
+
   it("lowers all primitive annotations to TypeScript primitives", async () => {
     const { typescript } = await compile(
       `schema Signature = (s: String, n: Number, b: Boolean, v: Void, u: Unknown, x: Never) => Void`,

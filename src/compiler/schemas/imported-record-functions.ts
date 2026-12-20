@@ -195,6 +195,7 @@ export function resolveImportedRecordFunctions(
         typeParameters: TypeParameter[];
         schemaName: string;
         sourceFile: string;
+        variantFields: Map<string, string[]>;
         returnedVariant?: string;
         recursiveSchema?: boolean;
       })
@@ -309,6 +310,12 @@ export function resolveImportedRecordFunctions(
         typeParameters: candidate.declaration.typeParams ?? [],
         schemaName: candidate.declaration.id.name,
         sourceFile: file,
+        variantFields: new Map(
+          candidate.declaration.body.variants.map((variant) => [
+            variant.name.name,
+            variant.fields.map((field) => field.name.name),
+          ]),
+        ),
         recursiveSchema:
           name === candidate.declaration.id.name && recursive.has(name),
       },
@@ -1001,6 +1008,7 @@ export function resolveImportedRecordFunctions(
             typeParameters: taggedVariants.typeParameters,
             schemaName: taggedVariants.schemaName,
             sourceFile: taggedVariants.sourceFile,
+            variantFields: taggedVariants.variantFields,
           });
           importedTaggedUnionVariants?.set(localName, parent);
         } else {

@@ -2,7 +2,7 @@ import * as ts from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
 import type { Program, RecordTypeNode, Span, TypeNode } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
-import { Emitter } from "../emitter/emitter.js";
+import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 
 class StringConversionError extends Error {
@@ -133,6 +133,14 @@ export function validateStringConversions(
   importedDataSchemas?: ReadonlySet<string>,
   importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>,
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
+  pipelineFacts?: Pick<
+    EmitterOptions,
+    | "pipelineCompanions"
+    | "pipelineStageInputCompanions"
+    | "stageResolutions"
+    | "directCallResolutions"
+    | "constructorCalls"
+  >,
 ): void {
   let hasConversion = false;
   walkAst(ast, (node) => {
@@ -150,6 +158,7 @@ export function validateStringConversions(
   if (!hasConversion) return;
 
   const marked = new Emitter(ast, undefined, {
+    ...pipelineFacts,
     allowAmbiguousPipeline: true,
     markStringConversions: true,
     importedRecordFunctions,

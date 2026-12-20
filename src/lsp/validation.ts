@@ -11,6 +11,7 @@ import {
 import { validateBooleanOperators } from "../compiler/boolean-operators.js";
 import { validateNumericComparisons } from "../compiler/numeric-comparisons.js";
 import { validateStringConversions } from "../compiler/string-conversions.js";
+import { inferPipelineCompanions } from "../compiler/pipelines/companions.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
@@ -194,10 +195,52 @@ export function validateFunkScript(
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
     try {
       const context = new TypeScriptCompilationContext(filename);
-      validateStringConversions(ast, source, context);
+      const hasAssemblyScript = ast.body.some(
+        (decl) => decl.kind === "AsDeclaration",
+      );
+      const pipelineFacts = hasAssemblyScript
+        ? undefined
+        : inferPipelineCompanions(ast, context);
+      validateStringConversions(
+        ast,
+        source,
+        context,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        pipelineFacts,
+      );
       if (!ast.body.some((decl) => decl.kind === "AsDeclaration"))
-        validateNumericComparisons(ast, source, context);
-      validateBooleanOperators(ast, source, context);
+        validateNumericComparisons(
+          ast,
+          source,
+          context,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          pipelineFacts,
+        );
+      validateBooleanOperators(
+        ast,
+        source,
+        context,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        pipelineFacts,
+      );
       resolveImportedSchemas(ast, context);
     } catch (error: unknown) {
       diagnostics.push(toDiagnostic(error, source, filename, documentVersion));

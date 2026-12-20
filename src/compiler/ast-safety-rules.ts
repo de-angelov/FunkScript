@@ -120,8 +120,13 @@ export function createAstSafetyRule(
       const calleeMember = getMemberNames(callee);
       const calleeName = astName(callee);
       const nodeArgs = astChildren(node, "args");
+      let rootReceiver: AstInspectNode | null = astChild(callee, "object");
+      while (rootReceiver?.kind === "MemberExpression")
+        rootReceiver = astChild(rootReceiver, "object");
+      const isNamespaceOrClassRooted = rootReceiver?.kind === "UpperIdentifier";
       if (
         !currentInMut &&
+        !isNamespaceOrClassRooted &&
         calleeMember?.property &&
         INPLACE_MUTATING_METHODS.has(calleeMember.property)
       ) {

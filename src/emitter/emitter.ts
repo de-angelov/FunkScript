@@ -428,19 +428,26 @@ export class Emitter {
     for (const [name, variants] of options.importedTaggedUnionVariants ?? []) {
       if ("recursiveSchema" in variants && variants.recursiveSchema)
         this.recursiveTaggedUnions.add(name);
-      const returnedVariant = (
-        variants as ReadonlySet<string> & { returnedVariant?: string }
-      ).returnedVariant;
+      const metadata = variants as ReadonlySet<string> & {
+        returnedVariant?: string;
+        variantFields?: ReadonlyMap<string, readonly string[]>;
+        typeParameters?: TypeParameter[];
+      };
+      if (metadata.variantFields) {
+        for (const [variantName, fields] of metadata.variantFields) {
+          if (!this.variantFields.has(variantName))
+            this.variantFields.set(variantName, [...fields]);
+        }
+      }
+      const returnedVariant = metadata.returnedVariant;
       if (returnedVariant) {
         this.importedTaggedFactories.set(name, returnedVariant);
         continue;
       }
       this.taggedUnionVariants.set(name, new Set(variants));
       this.importedTaggedUnionNames.add(name);
-      const parameters = (
-        variants as ReadonlySet<string> & { typeParameters?: TypeParameter[] }
-      ).typeParameters;
-      if (parameters) this.taggedUnionParameters.set(name, parameters);
+      if (metadata.typeParameters)
+        this.taggedUnionParameters.set(name, metadata.typeParameters);
     }
     // Source-map emission renders declarations individually, but resolution
     // still needs the bindings from the complete source program.

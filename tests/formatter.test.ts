@@ -842,6 +842,49 @@ export schema Config = {
       expect(format(formattedBlock)).toBe(formattedBlock);
     });
 
+    it("parenthesizes record-returning arrow bodies and formats them idempotently", () => {
+      const sources = [
+        "fromRow = (username: String, bio: String): Profile => ({\n  username\n  bio\n})\n",
+        "fromRow = (username: String, bio: String): Profile => ({ username, bio })\n",
+        "make = (a: Number) => ({ a: 1 })\n",
+        "make = () => ({ a: 1, b: 2 })\n",
+        "wrap = (items: Array<Number>) => items |> map((item) => ({ value: item }))\n",
+      ];
+      for (const source of sources) {
+        const formatted = format(source);
+        expect(formatted).toContain("=> ({");
+        expect(formatted).not.toMatch(/=> \{\n/);
+        expect(() =>
+          new Parser(
+            new Lexer(formatted, "record-arrow.fun").tokenize(),
+            "record-arrow.fun",
+          ).parse(),
+        ).not.toThrow();
+        expect(format(formatted)).toBe(formatted);
+      }
+      expect(
+        format(sources[0]).startsWith(
+          "fromRow = (username: String, bio: String): Profile => ({\n  username\n  bio\n})\n",
+        ),
+      ).toBe(true);
+      const short = format("make = (a: Number) => ({ a: 1 })\n");
+      expect(short).toBe("make = (a: Number) => ({ a: 1 })\n");
+      const compact = format(
+        "fromRow = (username: String, bio: String): Profile => ({ username, bio })",
+      );
+      expect(compact).toContain("=> ({ username, bio })");
+      const parsed = new Parser(
+        new Lexer(compact, "record-arrow.fun").tokenize(),
+        "record-arrow.fun",
+      ).parse();
+      const decl = parsed.body[0];
+      expect(
+        decl?.kind === "BindingDeclaration" &&
+          decl.init.kind === "FunctionExpression" &&
+          decl.init.body.kind === "RecordExpression",
+      ).toBe(true);
+    });
+
     it("formats records with 3 or more fields, spreads, and record types vertically", () => {
       const source =
         "parse = () =>\n" +

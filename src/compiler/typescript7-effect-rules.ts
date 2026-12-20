@@ -52,6 +52,85 @@ export function checkTypeScript7EffectRules(
       (range) => position >= range.start && position < range.end,
     );
   };
+  const unwrapParentheses = (node: ts7.Node): ts7.Node => {
+    let value = node;
+    while (ts7.isParenthesizedExpression(value)) value = value.expression;
+    return value;
+  };
+  const isBareUndefined = (node: ts7.Node): boolean => {
+    const value = unwrapParentheses(node);
+    return ts7.isIdentifier(value) && value.text === "undefined";
+  };
+  const isGeneratedMatchChain = (node: ts7.Node): boolean => {
+    let value = unwrapParentheses(node);
+    let sawMatchCall = false;
+    while (
+      ts7.isCallExpression(value) &&
+      ts7.isPropertyAccessExpression(value.expression)
+    ) {
+      const method = value.expression.name.text;
+      if (
+        method !== "with" &&
+        method !== "otherwise" &&
+        method !== "exhaustive" &&
+        method !== "when"
+      )
+        return false;
+      sawMatchCall = true;
+      value = unwrapParentheses(value.expression.expression);
+    }
+    return (
+      sawMatchCall &&
+      ts7.isCallExpression(value) &&
+      ts7.isIdentifier(value.expression) &&
+      value.expression.text === "match"
+    );
+  };
+  const callbackReturnsIntentionalUnit = (node: ts7.Node): boolean => {
+    const value = unwrapParentheses(node);
+    if (!ts7.isArrowFunction(value) && !ts7.isFunctionExpression(value))
+      return false;
+    if (!ts7.isBlock(value.body)) return isIntentionalUnit(value.body);
+    let found = false;
+    const visitReturns = (child: ts7.Node): void => {
+      if (found) return;
+      if (
+        ts7.isReturnStatement(child) &&
+        child.expression &&
+        isIntentionalUnit(child.expression)
+      ) {
+        found = true;
+        return;
+      }
+      child.forEachChild(visitReturns);
+    };
+    value.body.forEachChild(visitReturns);
+    return found;
+  };
+  const hasIntentionalUnitMatchArm = (node: ts7.Node): boolean => {
+    let value = unwrapParentheses(node);
+    while (
+      ts7.isCallExpression(value) &&
+      ts7.isPropertyAccessExpression(value.expression)
+    ) {
+      const method = value.expression.name.text;
+      if (method === "with" || method === "otherwise") {
+        if (
+          value.arguments.some((argument) =>
+            callbackReturnsIntentionalUnit(argument),
+          )
+        )
+          return true;
+      }
+      value = unwrapParentheses(value.expression.expression);
+    }
+    return false;
+  };
+  function isIntentionalUnit(node: ts7.Node): boolean {
+    const value = unwrapParentheses(node);
+    if (isBareUndefined(value)) return true;
+    return isGeneratedMatchChain(value) && hasIntentionalUnitMatchArm(value);
+  }
   const isAny = (node: ts7.Node) =>
     Boolean(checker.getTypeAtLocation(node).flags & TypeFlags.Any);
   const isOptionType = (type: Type): boolean =>
@@ -99,6 +178,7 @@ export function checkTypeScript7EffectRules(
       ts7.isJsxFragment(value)
     )
       return;
+    if (isIntentionalUnit(value)) return;
     const type = checker.getTypeAtLocation(expression);
     if (hasNullishMember(type))
       report(
@@ -114,6 +194,7 @@ export function checkTypeScript7EffectRules(
     type: Type,
     context: string,
   ): void => {
+    if (isIntentionalUnit(expression)) return;
     report(
       expression,
       "UNHANDLED_NULLISH",
@@ -155,7 +236,7 @@ export function checkTypeScript7EffectRules(
     );
   const checkBinding = (
     binding: ts7.BindingName,
-    hasInitializer: boolean,
+    initializer: ts7.Expression | undefined,
   ): void => {
     if (ts7.isIdentifier(binding)) {
       if (unannotatedBindings.has(binding.text)) {
@@ -166,7 +247,11 @@ export function checkTypeScript7EffectRules(
             "ANY_BINDING",
             `Cannot infer untyped 'any' for binding '${binding.text}'. Values from untyped foreign JavaScript or TypeScript must be explicitly typed as 'Unknown' (e.g. '${binding.text}: Unknown = ...') or validated with a schema.`,
           );
-        else if (hasInitializer && hasNullishMember(type))
+        else if (
+          initializer &&
+          hasNullishMember(type) &&
+          !isIntentionalUnit(initializer)
+        )
           report(
             binding,
             "UNHANDLED_NULLISH",
@@ -183,7 +268,7 @@ export function checkTypeScript7EffectRules(
     )
       for (const element of binding.elements)
         if (ts7.isBindingElement(element) && element.name)
-          checkBinding(element.name, hasInitializer);
+          checkBinding(element.name, initializer);
   };
   const visit = (node: ts7.Node): void => {
     if (
@@ -355,7 +440,7 @@ export function checkTypeScript7EffectRules(
       reportNullishReturn(node.body);
     }
     if (ts7.isVariableDeclaration(node) && !node.type)
-      checkBinding(node.name, Boolean(node.initializer));
+      checkBinding(node.name, node.initializer);
     else if (
       ts7.isPropertyAccessExpression(node) &&
       memberAccesses.has(node.name.text) &&

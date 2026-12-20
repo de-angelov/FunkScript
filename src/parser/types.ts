@@ -286,8 +286,20 @@ export function parsePrimaryType(ctx: TypesParserContext): TypeNode {
   }
 
   if (!ctx.check(TokenType.UPPER_IDENTIFIER)) {
+    const value = ctx.peek().value;
+    const primitiveSuggestions: Record<string, string> = {
+      string: "String",
+      number: "Number",
+      boolean: "Boolean",
+      void: "Void",
+      unknown: "Unknown",
+      never: "Never",
+    };
+    const suggestion = primitiveSuggestions[value];
     throw new ParseError(
-      "Type names must begin with an uppercase letter (for example String or Number); use ts for TypeScript types",
+      suggestion
+        ? `Type names must begin with an uppercase letter (for example String or Number). Use '${suggestion}' instead of '${value}'; use ts for raw TypeScript primitive types.`
+        : "Type names must begin with an uppercase letter (for example String or Number); use ts for TypeScript types",
       ctx.peek().span,
     );
   }

@@ -383,7 +383,7 @@ export safeThrow = (invalidJson: String) =>
 export tagFn = (strings: Array<String>, id: Number) =>
   s0 = match strings[0] | Some(v) => v | None => ""
   s1 = match strings[1] | Some(v) => v | None => ""
-  => s0 + id + s1
+  => "{s0}{id}{s1}"
 
 export query = (id: Number) =>
   => tagFn\`SELECT * FROM users WHERE id = \${id} LIMIT 1\`

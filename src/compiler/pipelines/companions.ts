@@ -581,6 +581,27 @@ ${checkerMarked}`;
             ? first
             : undefined;
         }
+        if (type.isIntersectionType()) {
+          const members = type.getTypes();
+          if (
+            members.some((member) =>
+              Boolean(member.flags & TypeFlags.StringLike),
+            )
+          )
+            return "String";
+          if (
+            members.some((member) =>
+              Boolean(member.flags & TypeFlags.NumberLike),
+            )
+          )
+            return "Number";
+          if (
+            members.some((member) =>
+              Boolean(member.flags & TypeFlags.BooleanLike),
+            )
+          )
+            return "Boolean";
+        }
         const printed = checker.typeToString(type);
         if (/^Option(?:<|$)/.test(printed)) return "Option";
         if (/^Result(?:<|$)/.test(printed)) return "Result";
@@ -610,6 +631,7 @@ ${checkerMarked}`;
         if (symName && symName in PIPELINE_COMPANION_CATALOG) {
           return symName;
         }
+        if (type.getProperty("~effect/Effect")) return "Effect";
         const declFile = symbol?.declarations[0]?.path;
         if (declFile) {
           const effectMatch =

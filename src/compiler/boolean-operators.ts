@@ -2,7 +2,7 @@ import * as ts from "typescript71/ast";
 import { TypeFlags, type Type } from "typescript71/sync";
 import type { Program, RecordTypeNode, TypeNode } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
-import { Emitter } from "../emitter/emitter.js";
+import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
 import { FunkScriptError } from "../errors.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 
@@ -39,6 +39,14 @@ export function validateBooleanOperators(
   importedDataSchemas?: ReadonlySet<string>,
   importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>,
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
+  pipelineFacts?: Pick<
+    EmitterOptions,
+    | "pipelineCompanions"
+    | "pipelineStageInputCompanions"
+    | "stageResolutions"
+    | "directCallResolutions"
+    | "constructorCalls"
+  >,
 ): void {
   let hasBoolOp = false;
   walkAst(ast, (node) => {
@@ -52,6 +60,7 @@ export function validateBooleanOperators(
   if (!hasBoolOp) return;
 
   const marked = new Emitter(ast, undefined, {
+    ...pipelineFacts,
     allowAmbiguousPipeline: true,
     markBooleanOperands: true,
     importedRecordFunctions,

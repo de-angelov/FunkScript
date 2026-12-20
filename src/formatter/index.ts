@@ -546,8 +546,7 @@ export class Formatter {
       if (expanded !== null) {
         return `${sig}\n${this.spaces(indent + this.indentSize)}${expanded}`;
       }
-      const body = this.formatExpression(init.body, indent);
-      return `${sig} ${body}`;
+      return this.formatArrowBody(sig, init.body, indent);
     }
 
     if (init.kind === "RecordExpression") {
@@ -645,6 +644,19 @@ export class Formatter {
       return `${prefix}\n${this.spaces(indent + this.indentSize)}${expanded}`;
     }
     return `${prefix} ${this.formatExpression(expr, indent)}`;
+  }
+
+  private formatArrowBody(
+    sig: string,
+    body: Expression,
+    indent: number,
+  ): string {
+    // A bare record after `=>` is parsed as a braced function body, which is
+    // rejected. Parenthesize record expression bodies explicitly.
+    if (body.kind === "RecordExpression") {
+      return `${sig} (${this.formatRecordExpression(body, indent)})`;
+    }
+    return this.formatPrefixedRhs(sig, body, indent);
   }
 
   private formatPipelineExpression(
@@ -1311,7 +1323,7 @@ export class Formatter {
               ? single.expression
               : null;
         if (singleExpr) {
-          return this.formatPrefixedRhs(sig, singleExpr, indent);
+          return this.formatArrowBody(sig, singleExpr, indent);
         }
       } else if (
         expr.body.statements.length === 0 &&
@@ -1346,7 +1358,7 @@ export class Formatter {
       }
       return `${sig}\n${body}`;
     } else {
-      return this.formatPrefixedRhs(sig, expr.body, indent);
+      return this.formatArrowBody(sig, expr.body, indent);
     }
   }
 

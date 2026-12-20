@@ -70,7 +70,8 @@ export schema Outcome = | Success(value: String) | Failure(reason: Reason)`;
 export show = (outcome: Outcome) =>
   match outcome
     | Success(value) => value
-    | Failure(Null) => "null"`;
+    | Failure(Null) => "null"
+    | Failure(Undefined) => "undefined"`;
     const result = await Effect.runPromise(
       typeCheckVirtualFiles(
         { [unionFile]: unionCode, [consumerFile]: consumerCode },

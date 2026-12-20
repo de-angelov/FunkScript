@@ -1666,6 +1666,57 @@ export addItem = (arr: Array<Number>, item: Number) =>
       expect(resultValidMut.errorCount).toBe(0);
     });
 
+    it("allows namespace/class-rooted push calls while still flagging mutable receivers", async () => {
+      const allowed = await Effect.runPromise(
+        typeCheckSource(
+          `
+import { Effect } from "effect"
+
+export pushRoute = () => Router.push("route")
+export goHome = () => AppNavigation.Home.push()
+`.trim(),
+          "lib/namespace-mutation.fun",
+        ),
+      );
+      expect(
+        allowed.diagnostics.filter(
+          (d) => d.diagnosticCode === "FS_INPLACE_MUTATION",
+        ),
+      ).toEqual([]);
+
+      const flagged = await Effect.runPromise(
+        typeCheckSource(
+          `
+export addField = (state: { items: Array<Number> }, item: Number) =>
+  state.items.push(item)
+`.trim(),
+          "lib/field-mutation.fun",
+        ),
+      );
+      const mutation = flagged.diagnostics.find(
+        (d) => d.diagnosticCode === "FS_INPLACE_MUTATION",
+      );
+      expect(mutation).toBeDefined();
+      expect(mutation?.message).toContain("In-place mutation '.push()'");
+
+      const exempt = await Effect.runPromise(
+        typeCheckSource(
+          `
+export addDraft = (items: Array<Number>, item: Number) =>
+  items |> mut (draft) =>
+    draft.push(item)
+    => draft
+`.trim(),
+          "lib/draft-mutation.fun",
+        ),
+      );
+      expect(
+        exempt.diagnostics.filter(
+          (d) => d.diagnosticCode === "FS_INPLACE_MUTATION",
+        ),
+      ).toEqual([]);
+    });
+
     it("quarantines legacy TS globals and guides developer to proper Effect tools", async () => {
       // 1. Bare native API references and TypeError
       const resultLegacy = await Effect.runPromise(
@@ -2322,6 +2373,40 @@ export wrapped = () => maybeOpt() |> fromNullishOr
       expect(
         optUndefRes.diagnostics.some((d) => d.code === "REDUNDANT_OPTION_WRAP"),
       ).toBe(false);
+    });
+
+    it("allows explicit Void unit expressions without UNHANDLED_NULLISH", async () => {
+      const result = await Effect.runPromise(
+        typeCheckSource(
+          `
+import { Effect, Option } from "effect"
+
+export boolMatch = (x: Boolean) => match x
+  | true => Void
+  | false => Void
+
+export stringMatch = (x: String) =>
+  match x
+    | "a" => Void
+    | _ => Void
+
+export mixedMatch = (x: Boolean) => match x
+  | true => Void
+  | false => 1
+
+export voidBinding = Void
+export voidArray = [Void]
+export voidRecord = { a: Void }
+export voidSome = Option.some(Void)
+export voidSucceed = Effect.succeed(Void)
+`.trim(),
+          "src/void-unit.fun",
+        ),
+      );
+      expect(
+        result.diagnostics.filter((d) => d.code === "UNHANDLED_NULLISH"),
+      ).toEqual([]);
+      expect(result.success, result.formattedOutput).toBe(true);
     });
 
     it("suggests Either helpers for Either.getOrThrow in pipelines", async () => {

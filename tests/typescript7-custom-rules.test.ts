@@ -86,6 +86,17 @@ export annotated = (): JSOptional<String> => maybe()`;
   ]);
 });
 
+it("does not flag explicit Void match arms as unhandled nullish returns", async () => {
+  const file = "src/__ts7_rules__/void-unit.fun";
+  const source = `export run = (flag: Boolean) => match flag
+  | true => Void
+  | false => Void`;
+  const diagnostics = await checkTypeScript7({ [file]: source });
+  expect(
+    diagnostics.filter(({ code }) => code === "UNHANDLED_NULLISH"),
+  ).toEqual([]);
+});
+
 it("preserves nullable-container and redundant-Option diagnostics", async () => {
   const file = "src/__ts7_rules__/nullable-containers.fun";
   const source = `import { Effect, Option } from "effect"

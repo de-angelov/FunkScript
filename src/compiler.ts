@@ -710,44 +710,6 @@ export const compileString = (
           );
           if (passTiming)
             passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
-          if (!options?.pipelineAnalysisOnly) {
-            validateStringConversions(
-              ast,
-              source,
-              context,
-              importedRecordFunctions,
-              importedRecordContracts,
-              importedGenericDataSchemas,
-              importedIdentitySchemas,
-              importedDataSchemas,
-              importedNullishSchemas,
-              importedTaggedUnionVariants,
-            );
-            validateNumericComparisons(
-              ast,
-              source,
-              context,
-              importedRecordFunctions,
-              importedRecordContracts,
-              importedGenericDataSchemas,
-              importedIdentitySchemas,
-              importedDataSchemas,
-              importedNullishSchemas,
-              importedTaggedUnionVariants,
-            );
-            validateBooleanOperators(
-              ast,
-              source,
-              context,
-              importedRecordFunctions,
-              importedRecordContracts,
-              importedGenericDataSchemas,
-              importedIdentitySchemas,
-              importedDataSchemas,
-              importedNullishSchemas,
-              importedTaggedUnionVariants,
-            );
-          }
           const pipelineStart = passTiming ? performance.now() : 0;
           const {
             pipelineCompanions,
@@ -781,6 +743,52 @@ export const compileString = (
               barePipelineStageResolutions: bareStageResolutions,
             };
           }
+          const pipelineFacts = {
+            pipelineCompanions,
+            pipelineStageInputCompanions: stageInputCompanions,
+            stageResolutions,
+            directCallResolutions,
+            constructorCalls,
+          };
+          validateStringConversions(
+            ast,
+            source,
+            context,
+            importedRecordFunctions,
+            importedRecordContracts,
+            importedGenericDataSchemas,
+            importedIdentitySchemas,
+            importedDataSchemas,
+            importedNullishSchemas,
+            importedTaggedUnionVariants,
+            pipelineFacts,
+          );
+          validateNumericComparisons(
+            ast,
+            source,
+            context,
+            importedRecordFunctions,
+            importedRecordContracts,
+            importedGenericDataSchemas,
+            importedIdentitySchemas,
+            importedDataSchemas,
+            importedNullishSchemas,
+            importedTaggedUnionVariants,
+            pipelineFacts,
+          );
+          validateBooleanOperators(
+            ast,
+            source,
+            context,
+            importedRecordFunctions,
+            importedRecordContracts,
+            importedGenericDataSchemas,
+            importedIdentitySchemas,
+            importedDataSchemas,
+            importedNullishSchemas,
+            importedTaggedUnionVariants,
+            pipelineFacts,
+          );
           const importedSchemas = resolveImportedSchemas(ast, context);
           const emitterOptions: EmitterOptions = {
             pipelineCompanions,
