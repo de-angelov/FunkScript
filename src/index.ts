@@ -8,7 +8,14 @@ export * from "./compiler/incremental-build.js";
 export * from "./compiler/query.js";
 export * from "./emitter/emitter.js";
 export * from "./errors.js";
-export * from "./formatter/index.js";
+export {
+  checkFormat,
+  extractComments,
+  format,
+  Formatter,
+  type Comment,
+  type FormatOptions,
+} from "./formatter/index.js";
 export * as prettierPlugin from "./formatter/prettier.js";
 export * as zodInterop from "./interop/zod.js";
 export * from "./lexer/lexer.js";
