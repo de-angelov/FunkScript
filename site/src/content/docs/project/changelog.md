@@ -3,6 +3,19 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.2.31
+
+- Type checking now warns with `FS_REQUIRE_CHECKED_CALLBACKS` when a callback-bearing
+  contract declaration has no generated checked decoder, including the unsupported reason.
+  The new `rules.requireCheckedCallbacks` setting defaults to `"warning"` and accepts
+  `"error"` or `"off"` for projects that want to reject unchecked callback boundaries.
+- `funkscript/callback` now includes `checkedPromise`, caches wrappers weakly by callback and
+  schema identity, and the generated `NameDecodeChecked` decoder supports mixed
+  sync/Void/Promise/Effect callbacks, optional `Option` callback fields, defaulted data fields,
+  rest callback parameters, literal unions, `Array`/`ReadonlyArray` and `Record` containers,
+  richer tagged-union payloads, and local/imported data schemas including refinements. Generated
+  adapters reuse their schemas so repeated decodes retain wrapper identity.
+
 ## 0.2.30
 
 - Valibot interoperability now supports asynchronous decoding in both directions. `toValibotSchema` delegates to the original Effect decoder, preserving checks, transformations and defaults. It returns a validation pipeline, so migrate code that inspects native Valibot object or variant metadata. See the [migration guide](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-valibot.md).

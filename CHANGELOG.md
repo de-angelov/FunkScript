@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.31
+
 - Type checking now warns with `FS_REQUIRE_CHECKED_CALLBACKS` when a callback-bearing
   contract declaration has no generated checked decoder, including the unsupported reason.
   The new `rules.requireCheckedCallbacks` setting defaults to `"warning"` and accepts
