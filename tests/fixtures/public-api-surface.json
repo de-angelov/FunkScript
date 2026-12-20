@@ -142,6 +142,7 @@
     "RecordTypeField",
     "RecordTypeNode",
     "RefinementSchema",
+    "RegexLiteral",
     "RestPattern",
     "ReturnStatement",
     "SchemaBody",

@@ -18,7 +18,7 @@ import {
 } from "../compiler/project-policy.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 
-export function fileConfig(
+function fileConfig(
   project: FunkScriptProjectConfig,
   root: string,
   file: string,

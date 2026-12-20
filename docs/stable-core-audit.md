@@ -56,8 +56,7 @@ the consumer against the installed tarball.
 Valibot, Vite, Bun, Bun preload, esbuild, testing, callbacks, JS interop, and
 runtime helpers. These have different stability and dependency needs. For
 example, compiler runtime helpers affect generated applications; a Prettier
-plugin and a testing proxy are optional tools. The `funkscript/valibot` adapter
-and checked callback adapters also have documented partial support.
+plugin and a testing proxy are optional tools. The `funkscript/valibot` adapter supports sync and async decoding. Checked callback adapters have documented partial support.
 
 **Action:** preserve the implemented integrations and state their guarantees per
 entry point. A partial adapter is supported at its documented boundary without

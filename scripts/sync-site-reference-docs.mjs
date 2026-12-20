@@ -68,6 +68,17 @@ const pages = [
     },
   },
   {
+    source: "docs/interop-valibot.md",
+    target: "site/src/content/docs/guides/interop-valibot.md",
+    title: "Valibot interoperability",
+    description:
+      "Decode synchronous and asynchronous inputs with Effect Schema and Valibot while preserving transformations and validation paths.",
+    transform: (body) =>
+      body
+        .replaceAll("](reference/api.md)", "](../../reference/api/)")
+        .replaceAll("](feature-coverage.md)", "](../../reference/features/)"),
+  },
+  {
     source: "docs/agents.md",
     target: "site/src/content/docs/guides/agents.md",
     title: "Working with AI coding agents",

@@ -1,59 +1,105 @@
 ---
-title: Valibot interoperability
-description: Use FunkScript's adapters to cross between Effect Schema and Valibot.
+title: "Valibot interoperability"
+description: "Decode synchronous and asynchronous inputs with Effect Schema and Valibot while preserving transformations and validation paths."
 ---
 
-FunkScript exports two adapters from `funkscript/valibot`. Install Valibot as a
-direct dependency in your project when importing its APIs.
+Use `funkscript/valibot` when one library defines your schema and the other
+needs to validate input. Install `valibot` in your application and keep the
+validation rules in one place.
 
-## Wrap Valibot validation as an Effect schema
+| Source                      | Adapter                                    | Parse with                                                    |
+| --------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| Synchronous Effect schema   | `toValibotSchema(schema)`                  | `v.safeParse`                                                 |
+| Asynchronous Effect schema  | `toValibotSchema(schema, { async: true })` | `v.safeParseAsync`                                            |
+| Synchronous Valibot schema  | `fromValibotSchema(schema)`                | `Schema.decodeUnknownSync` or `wrapped(input)`                |
+| Asynchronous Valibot schema | `fromValibotSchema(schema)`                | `Schema.decodeUnknownPromise` or `Schema.decodeUnknownEffect` |
 
-`fromValibotSchema` preserves inferred input/output types and maps Valibot issue
-paths and messages into Effect Schema decode errors.
+## Use an Effect decoder in Valibot
 
-```ts
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as v from "valibot";
-import { fromValibotSchema } from "funkscript/valibot";
-
-const User = fromValibotSchema(
-  v.object({
-    name: v.string(),
-    age: v.pipe(v.number(), v.minValue(0)),
-  }),
-);
-
-const decodeUser = Schema.decodeUnknownEffect(User);
-const user = await Effect.runPromise(decodeUser({ name: "Ada", age: 37 }));
-```
-
-The adapter currently uses Valibot's synchronous `safeParse`; asynchronous
-Valibot schemas are not supported.
-
-## Convert an Effect schema to Valibot
-
-`toValibotSchema` supports strings, numbers, booleans, bigints, literals,
-supported arrays and objects, optional values, unions, and tagged object unions.
+The adapter runs the original decoder. Refinements, defaults, transformations,
+tuples, records, tagged unions and recursive schemas follow Effect's behavior.
+The Valibot input type is the encoded type and the output is the decoded type.
 
 ```ts
 import * as Schema from "effect/Schema";
 import * as v from "valibot";
 import { toValibotSchema } from "funkscript/valibot";
 
-const User = Schema.Struct({
-  name: Schema.String,
-  age: Schema.Number,
-  nickname: Schema.optional(Schema.String),
-});
+const Quantity = Schema.FiniteFromString.check(Schema.isGreaterThan(0));
+const Line = toValibotSchema(Schema.Struct({ quantity: Quantity }));
+const Cart = v.object({ lines: v.array(Line) });
 
-const valibotUser = toValibotSchema(User);
-const result = v.safeParse(valibotUser, { name: "Ada", age: 37 });
+const cart = v.parse(Cart, { lines: [{ quantity: "3" }] });
+// cart.lines[0].quantity is the number 3.
+
+const invalid = v.safeParse(Cart, { lines: [{ quantity: "-1" }] });
+if (!invalid.success) {
+  console.log(v.getDotPath(invalid.issues[0])); // lines.0.quantity
+}
 ```
 
-Conversion is partial, not lossless: unsupported Effect AST nodes such as
-refinements or transformations throw a `TypeError`. Keep the Effect schema as the
-source of truth when its full behavior is required.
+Use `Schema.FiniteFromString` to reject nonnumeric text. Effect's
+`Schema.NumberFromString` can produce `NaN`, and the adapter preserves that result.
 
-See the [feature map](../../reference/features/) and
-[package entry points](../../reference/api/) for the supported package surface.
+## Use Valibot in Effect
+
+`fromValibotSchema` reads the schema's `async` flag and selects the corresponding
+Valibot parser. A synchronous wrapper also supports a direct call.
+
+```ts
+import * as Schema from "effect/Schema";
+import * as v from "valibot";
+import { fromValibotSchema } from "funkscript/valibot";
+
+const Name = fromValibotSchema(v.pipe(v.string(), v.trim(), v.nonEmpty()));
+const name = Name(" Ada "); // "Ada"
+
+const User = fromValibotSchema(
+  v.objectAsync({
+    name: v.pipeAsync(
+      v.string(),
+      v.checkAsync(async (value) => value !== "admin", "Reserved name"),
+    ),
+  }),
+);
+
+const user = await Schema.decodeUnknownPromise(User)({ name: "Ada" });
+```
+
+Use `Schema.decodeUnknownEffect(User)` to compose decoding with an Effect program.
+Validation failures carry the original message and path. In this example,
+`"admin"` produces `"Reserved name"` at `name`.
+
+## Asynchronous Effect decoding
+
+Choose async mode when the decoder can suspend, including when a nested
+default needs to await a value. The adapter runs the decoder once per parse.
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as v from "valibot";
+import { toValibotSchema } from "funkscript/valibot";
+
+const Settings = Schema.Struct({
+  enabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefaultKey(Effect.promise(async () => true)),
+  ),
+});
+const validator = toValibotSchema(Settings, { async: true });
+const settings = await v.parseAsync(validator, {}); // { enabled: true }
+```
+
+## Boundaries and migration
+
+- `toValibotSchema` accepts decoders with no outstanding Effect service requirements.
+  Supply dependencies in your Effect application before using a service-dependent decoder.
+- The result is a Valibot pipeline. Code that previously inspected native
+  `entries`, `options` or a specific schema `type` should inspect the original
+  schema instead. Compose validation with `v.pipe` or `v.pipeAsync`.
+- These adapters cover decoding. A one-way transformation has no automatic
+  inverse. Keep the original Effect codec for encoding.
+- Use async parsing whenever a check can suspend. Synchronous parsing cannot
+  wait for a Promise.
+
+See the [package entry points](../../reference/api/) and [feature map](../../reference/features/).

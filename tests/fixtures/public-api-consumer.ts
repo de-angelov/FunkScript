@@ -1,3 +1,14 @@
+import { Schema } from "effect";
+import {
+  type InferInput,
+  parse,
+  parseAsync,
+  pipe,
+  pipeAsync,
+  string,
+  transform,
+  transformAsync,
+} from "valibot";
 import * as root from "funkscript";
 import * as prettier from "funkscript/prettier";
 import * as record from "funkscript/record";
@@ -57,3 +68,30 @@ type PublicTypes =
 
 void values;
 export type { PublicTypes };
+
+function verifyValibotTypes() {
+  const amount = valibot.toValibotSchema(Schema.NumberFromString);
+  const encoded: InferInput<typeof amount> = "42";
+  const decoded: number = parse(amount, encoded);
+  // @ts-expect-error The input is the encoded string, before decoding.
+  const invalid: InferInput<typeof amount> = 42;
+  const asyncAmount = valibot.toValibotSchema(Schema.NumberFromString, {
+    async: true,
+  });
+  const pending: Promise<number> = parseAsync(asyncAmount, encoded);
+  const syncWrapped = valibot.fromValibotSchema(
+    pipe(string(), transform(Number)),
+  );
+  const syncValue: number = syncWrapped("42");
+  const asyncWrapped = valibot.fromValibotSchema(
+    pipeAsync(
+      string(),
+      transformAsync(async (s) => Number(s)),
+    ),
+  );
+  const asyncCodec: Schema.Codec<number, string> = asyncWrapped;
+  // @ts-expect-error Async validation requires an Effect or Promise decoder.
+  asyncWrapped("42");
+  return [decoded, invalid, pending, syncValue, asyncCodec];
+}
+void verifyValibotTypes;

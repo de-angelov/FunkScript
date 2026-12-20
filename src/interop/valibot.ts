@@ -1,130 +1,165 @@
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as v from "valibot";
 import { wrapCallableEffectSchema } from "./callable-schema.js";
 
-type ValibotSchema = v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>;
+const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
-/** Convert the supported Effect Schema AST subset to native Valibot schemas. */
-export function toValibotSchema(schema: Schema.Constraint): ValibotSchema {
-  return effectAstToValibot(schema.ast);
-}
-
-function effectAstToValibot(ast: SchemaAST.AST): ValibotSchema {
-  switch (ast._tag) {
-    case "String":
-      return v.string();
-    case "Number":
-      return v.number();
-    case "Boolean":
-      return v.boolean();
-    case "BigInt":
-      return v.bigint();
-    case "Literal":
-      return v.literal(
-        ast.literal as string | number | boolean | bigint | symbol,
-      );
-    case "Arrays": {
-      const item = ast.rest[0];
-      if (!item || ast.elements.length)
-        throw new TypeError("Unsupported Effect array schema");
-      return v.array(effectAstToValibot(item));
-    }
-    case "Objects": {
-      const entries: Record<string, ValibotSchema> = {};
-      for (const field of ast.propertySignatures) {
-        const child = effectAstToValibot(field.type);
-        const alreadyOptional =
-          field.type._tag === "Union" &&
-          field.type.types.length === 2 &&
-          field.type.types.some((type) => type._tag === "Undefined");
-        const isOptional = Boolean(field.type.context?.isOptional);
-        entries[String(field.name)] =
-          isOptional && !alreadyOptional ? v.optional(child) : child;
-      }
-      return v.object(entries);
-    }
-    case "Union": {
-      if (
-        ast.types.length === 2 &&
-        ast.types.some((type) => type._tag === "Undefined")
+function forwardResult<A>(
+  result: Result.Result<A, Schema.SchemaError>,
+  context: v.RawTransformContext<unknown>,
+): A {
+  if (Result.isSuccess(result)) return result.success;
+  for (const issue of formatIssues(result.failure.issue).issues) {
+    let input = context.dataset.value;
+    const path: v.IssuePathItem[] = [];
+    for (const segment of issue.path ?? []) {
+      const key = typeof segment === "object" ? segment.key : segment;
+      const value =
+        typeof input === "object" && input !== null
+          ? (Object.getOwnPropertyDescriptor(input, key)?.value as unknown)
+          : undefined;
+      if (Array.isArray(input) && typeof key === "number") {
+        path.push({ type: "array", origin: "value", input, key, value });
+      } else if (
+        input !== null &&
+        typeof input === "object" &&
+        typeof key === "string"
       ) {
-        const inner = ast.types.find((type) => type._tag !== "Undefined");
-        if (!inner) return v.undefined();
-        return v.optional(effectAstToValibot(inner));
+        path.push({
+          type: "object",
+          origin: "value",
+          input: input as Record<string, unknown>,
+          key,
+          value,
+        });
+      } else {
+        path.push({ type: "unknown", origin: "value", input, key, value });
       }
-      const tagged = ast.types.every((type) => type._tag === "Objects")
-        ? findTagKey(ast.types as SchemaAST.Objects[])
-        : undefined;
-      const members = ast.types.map(effectAstToValibot);
-      return tagged
-        ? v.variant(
-            tagged,
-            members as unknown as Parameters<typeof v.variant>[1],
-          )
-        : v.union(members);
+      input = value;
     }
-    case "Undefined":
-      return v.undefined();
-    default:
-      throw new TypeError(`Unsupported Effect schema AST: ${ast._tag}`);
+    const [head, ...tail] = path;
+    context.addIssue({
+      message: issue.message,
+      input,
+      path: head ? [head, ...tail] : undefined,
+    });
+    if (context.config.abortEarly) break;
   }
+  return context.NEVER;
 }
 
-function findTagKey(objects: SchemaAST.Objects[]): string | undefined {
-  const candidates = objects[0]?.propertySignatures ?? [];
-  return candidates.find(
-    (field) =>
-      field.type._tag === "Literal" &&
-      objects.every((object) =>
-        object.propertySignatures.some(
-          (other) => other.name === field.name && other.type._tag === "Literal",
-        ),
+type Decoder = Schema.ConstraintDecoder<unknown>;
+
+/** Run the original Effect decoder, including its checks, defaults and transformations. */
+export function toValibotSchema<S extends Decoder>(
+  schema: S,
+  options?: { async?: false },
+): v.GenericSchema<S["Encoded"], S["Type"]>;
+export function toValibotSchema<S extends Decoder>(
+  schema: S,
+  options: { async: true },
+): v.GenericSchemaAsync<S["Encoded"], S["Type"]>;
+export function toValibotSchema(
+  schema: Decoder,
+  options?: { async?: boolean },
+): v.GenericSchema | v.GenericSchemaAsync {
+  if (options?.async) {
+    const decode = Schema.decodeUnknownEffect(schema);
+    return v.pipeAsync(
+      v.unknown(),
+      v.rawTransformAsync(async (ctx) => {
+        const effect = decode(ctx.dataset.value, {
+          errors: ctx.config.abortEarly ? "first" : "all",
+        });
+        return forwardResult(
+          await Effect.runPromise(Effect.result(effect)),
+          ctx,
+        );
+      }),
+    );
+  }
+  const decode = Schema.decodeUnknownResult(schema);
+  return v.pipe(
+    v.unknown(),
+    v.rawTransform((ctx) =>
+      forwardResult(
+        decode(ctx.dataset.value, {
+          errors: ctx.config.abortEarly ? "first" : "all",
+        }),
+        ctx,
       ),
-  )?.name as string | undefined;
+    ),
+  );
 }
 
-/** Wrap a Valibot schema as an Effect codec, preserving Valibot paths/messages. */
-export function fromValibotSchema<
-  T extends v.BaseSchema<never, unknown, v.BaseIssue<unknown>>,
->(
+function toEffectIssue(
+  issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]],
+  ast: SchemaAST.Declaration,
+  input: unknown,
+  options: SchemaAST.ParseOptions,
+): SchemaIssue.Issue {
+  function convert(issue: v.BaseIssue<unknown>): SchemaIssue.Issue {
+    const leaf = new SchemaIssue.InvalidValue(
+      { message: issue.message },
+      issue.input,
+      options,
+    );
+    if (!issue.path?.length) return leaf;
+    return new SchemaIssue.Pointer(
+      issue.path.map(({ key }) =>
+        typeof key === "string" ||
+        typeof key === "number" ||
+        typeof key === "symbol"
+          ? key
+          : String(key),
+      ),
+      leaf,
+    );
+  }
+  const [first, ...rest] = issues;
+  return rest.length
+    ? new SchemaIssue.Composite(
+        ast,
+        [convert(first), ...rest.map(convert)],
+        input,
+        options,
+      )
+    : convert(first);
+}
+
+type ValibotSchema = v.GenericSchema | v.GenericSchemaAsync;
+type Wrapped<T extends ValibotSchema> = Schema.Codec<
+  v.InferOutput<T>,
+  v.InferInput<T>
+>;
+
+/** Synchronous schemas retain the callable shorthand. Async schemas require an Effect or Promise decoder. */
+export function fromValibotSchema<T extends v.GenericSchema>(
   schema: T,
-): Schema.Codec<v.InferOutput<T>, v.InferInput<T>> &
-  ((input: unknown) => v.InferOutput<T>) {
+): Wrapped<T> & ((input: unknown) => v.InferOutput<T>);
+export function fromValibotSchema<T extends ValibotSchema>(
+  schema: T,
+): Wrapped<T>;
+export function fromValibotSchema(schema: ValibotSchema) {
   const wrapped = Schema.declareConstructor<unknown, unknown>()(
     [],
     () => (input, ast, options) => {
-      const result = v.safeParse(schema, input);
-      if (result.success) return Effect.succeed(result.output);
-      const issues = result.issues.map((issue) => {
-        const leaf = new SchemaIssue.InvalidValue(
-          { message: issue.message },
-          input,
-          options,
+      const finish = (result: v.SafeParseResult<ValibotSchema>) =>
+        result.success
+          ? Effect.succeed(result.output)
+          : Effect.fail(toEffectIssue(result.issues, ast, input, options));
+      if (schema.async) {
+        return Effect.flatMap(
+          Effect.promise(() => v.safeParseAsync(schema, input)),
+          finish,
         );
-        return issue.path?.length
-          ? new SchemaIssue.Pointer(
-              issue.path.map((part) => part.key as PropertyKey),
-              leaf,
-            )
-          : leaf;
-      });
-      const failure =
-        issues.length === 1
-          ? issues[0]
-          : new SchemaIssue.Composite(
-              ast,
-              issues as unknown as readonly [
-                SchemaIssue.Issue,
-                ...SchemaIssue.Issue[],
-              ],
-              input,
-              options,
-            );
-      return Effect.fail(failure);
+      }
+      return finish(v.safeParse(schema, input));
     },
   );
-  return wrapCallableEffectSchema<v.InferOutput<T>, v.InferInput<T>>(wrapped);
+  return schema.async ? wrapped : wrapCallableEffectSchema(wrapped);
 }

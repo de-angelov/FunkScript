@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Valibot interoperability now supports asynchronous decoding in both directions. `toValibotSchema` delegates to the original Effect decoder, preserving checks, transformations and defaults. It returns a validation pipeline, so migrate code that inspects native Valibot object or variant metadata. See the [migration guide](docs/interop-valibot.md).
+
 - Added `check --against <git-ref>` to review public API changes, Effect error channels and new interop escapes. Use `--accept-change` to acknowledge reviewed findings.
 
 - Added twelve optional authoring checks including `noOrDie` and `noSwallowedErrors`, `rules.strict` and per-rule severity. `config rules` reports severity and repair guidance for coding agents.

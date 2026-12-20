@@ -19,7 +19,7 @@ export function pinLinks(content, version) {
     );
 }
 
-export async function versionSite(root, version) {
+async function versionSite(root, version) {
   const { version: packaged } = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
   );

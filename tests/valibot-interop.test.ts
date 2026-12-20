@@ -19,7 +19,7 @@ describe("Effect Schema and Valibot interop", () => {
     );
   });
 
-  it("converts Effect tagged unions to Valibot variants", () => {
+  it("validates Effect tagged unions through Valibot", () => {
     const effectSchema = Schema.Union([
       Schema.Struct({ kind: Schema.Literal("text"), value: Schema.String }),
       Schema.Struct({ kind: Schema.Literal("count"), value: Schema.Number }),
@@ -65,5 +65,132 @@ describe("Effect Schema and Valibot interop", () => {
     expect(() =>
       Schema.decodeUnknownSync(schema)({ kind: "count", value: "bad" }),
     ).toThrow();
+  });
+});
+
+describe("decoder-backed Valibot interoperability", () => {
+  it("decodes transformations, defaults, tuples, records and nulls", () => {
+    const schema = Schema.Struct({
+      count: Schema.FiniteFromString,
+      enabled: Schema.Boolean.pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed(true)),
+      ),
+      data: Schema.Record(
+        Schema.String,
+        Schema.Tuple([Schema.Int, Schema.NullOr(Schema.String)]),
+      ),
+    });
+    const adapter = toValibotSchema(schema);
+    const input = { count: "12", data: { row: [1, null] }, extra: true };
+    expect(v.parse(adapter, input)).toEqual({
+      count: 12,
+      enabled: true,
+      data: { row: [1, null] },
+    });
+    expect(v.safeParse(adapter, { ...input, count: "invalid" }).success).toBe(
+      false,
+    );
+    expect(
+      v.safeParse(adapter, { ...input, data: { row: [1.5, null] } }).success,
+    ).toBe(false);
+  });
+  it("keeps required undefined values distinct from optional keys", () => {
+    const adapter = toValibotSchema(
+      Schema.Struct({
+        required: Schema.Union([Schema.Undefined, Schema.String]),
+        optional: Schema.optionalKey(Schema.String),
+      }),
+    );
+    expect(v.safeParse(adapter, {}).success).toBe(false);
+    expect(v.safeParse(adapter, { required: undefined }).success).toBe(true);
+    expect(
+      v.safeParse(adapter, { required: "ok", optional: undefined }).success,
+    ).toBe(false);
+  });
+  it("preserves nested checks, paths, messages and abortEarly inside Valibot objects", () => {
+    const inner = Schema.Struct({
+      scores: Schema.Array(Schema.Number.check(Schema.isGreaterThan(0))),
+    });
+    const schema = v.object({ profile: toValibotSchema(inner) });
+    const input = { profile: { scores: [-1, "bad"] } };
+    const result = v.safeParse(schema, input);
+    expect(result.issues?.map((issue) => v.getDotPath(issue))).toEqual([
+      "profile.scores.0",
+      "profile.scores.1",
+    ]);
+    expect(result.issues?.[0].message).toContain("greater than 0");
+    expect(
+      v.safeParse(schema, input, { abortEarly: true }).issues,
+    ).toHaveLength(1);
+  });
+  it("decodes recursive schemas lazily", () => {
+    type Tree = { readonly label: string; readonly children: readonly Tree[] };
+    const tree: Schema.Codec<Tree> = Schema.Struct({
+      label: Schema.String,
+      children: Schema.Array(Schema.suspend(() => tree)),
+    });
+    const adapter = toValibotSchema(tree);
+    const input = {
+      label: "parent",
+      children: [{ label: "child", children: [] }],
+    };
+    expect(v.parse(adapter, input)).toEqual(input);
+    const result = v.safeParse(adapter, {
+      ...input,
+      children: [{ label: false, children: [] }],
+    });
+    expect(result.issues?.map((issue) => v.getDotPath(issue))).toEqual([
+      "children.0.label",
+    ]);
+  });
+  it("runs native asynchronous Effect defaults and preserves number semantics", async () => {
+    const source = Schema.Struct({
+      enabled: Schema.Boolean.pipe(
+        Schema.withDecodingDefaultKey(Effect.promise(async () => true)),
+      ),
+      count: Schema.NumberFromString,
+    });
+    const schema = toValibotSchema(source, { async: true });
+    const result = await v.parseAsync(schema, { count: "invalid" });
+    expect(result.enabled).toBe(true);
+    expect(result.count).toBeNaN();
+  });
+  it("round-trips async validation and transformation exactly once per parse", async () => {
+    let calls = 0;
+    const source = v.objectAsync({
+      code: v.pipeAsync(
+        v.string(),
+        v.checkAsync(async (value) => {
+          calls++;
+          return value === "ok";
+        }, "Invalid code"),
+        v.transformAsync(async (value) => value.toUpperCase()),
+      ),
+    });
+    const effect = fromValibotSchema(source);
+    const decode = Schema.decodeUnknownPromise(effect);
+    await expect(decode({ code: "ok" })).resolves.toEqual({ code: "OK" });
+    await expect(decode({ code: "bad" })).rejects.toThrow(/Invalid code/);
+    const adapter = toValibotSchema(effect, { async: true });
+    await expect(v.parseAsync(adapter, { code: "ok" })).resolves.toEqual({
+      code: "OK",
+    });
+    const result = await v.safeParseAsync(adapter, { code: "bad" });
+    expect(result.issues?.[0].message).toBe("Invalid code");
+    expect(result.issues?.map((issue) => v.getDotPath(issue))).toEqual([
+      "code",
+    ]);
+    expect(calls).toBe(4);
+  });
+  it("keeps synchronous Valibot schemas callable and preserves all issues", () => {
+    const wrapped = fromValibotSchema(
+      v.object({ a: v.pipe(v.string(), v.transform(Number)), b: v.number() }),
+    );
+    expect(wrapped({ a: "3", b: 2 })).toEqual({ a: 3, b: 2 });
+    const result = v.safeParse(toValibotSchema(wrapped), { a: 3, b: null });
+    expect(result.issues?.map((issue) => v.getDotPath(issue))).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });

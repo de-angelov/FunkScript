@@ -1,4 +1,4 @@
-export const COMPARISON_RULES = [
+const COMPARISON_RULES = [
   "preservePublicApi",
   "preserveErrorChannels",
   "noNewEscapes",

@@ -106,7 +106,7 @@ The repository version of this map, with source file links, is
 | `funkscript/zod`                            | Shipped | `fromZod` and `toZod`.                                                                              |
 | `funkscript/record`                         | Shipped | `omit`, `optionalProperty`, and `propertyPresence`.                                                 |
 | `funkscript/callback`                       | Partial | Checked adapters for explicit callback boundaries; only a narrow subset is generated.               |
-| `funkscript/valibot`                        | Partial | Effect-to-Valibot supports a documented AST subset; Valibot-to-Effect wraps synchronous validation. |
+| `funkscript/valibot`                        | Shipped | [Sync and async decoding](../../guides/interop-valibot/) in both directions with nested errors and transformations. |
 | `funkscript/prettier`                       | Shipped | Prettier plugin for FunkScript sources.                                                             |
 
 ## CLI

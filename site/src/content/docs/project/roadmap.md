@@ -13,7 +13,6 @@ These items have no announced release date. See the [changelog](../changelog/) f
 ## Current limits
 
 - **Schemas.** Generic record fields support defaults. Recursive or constrained tagged unions remain type-only. Use a non-recursive, unconstrained union when you need a generated runtime schema.
-- **Validation.** The [Valibot adapter](../../guides/interop-valibot/) supports a subset of Effect schemas. Check the supported nodes before choosing it for a boundary.
 - **Watch builds.** Run a separate production build for source maps or executable output. Watch mode rejects `--sourcemap`, `--bin` and `--no-check`.
 - **Editors.** Use hover, completion and go-to-definition. Semantic tokens, code lenses and call hierarchy are unavailable.
 
