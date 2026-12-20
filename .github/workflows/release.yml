@@ -91,6 +91,7 @@ jobs:
           if [[ "$INCREMENT" != resume ]]; then
             if [[ "$PUBLISH_TARGET" != vscode ]]; then
               npm version "$INCREMENT" --no-git-tag-version --ignore-scripts
+              node scripts/prepare-release-notes.mjs
             fi
             if [[ "$PUBLISH_TARGET" != npm ]]; then
               npm --prefix editors/vscode version "$INCREMENT" --no-git-tag-version --ignore-scripts
@@ -100,6 +101,8 @@ jobs:
           echo "npm_version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
           echo "vscode_version=$(node -p 'require("./editors/vscode/package.json").version')" >> "$GITHUB_OUTPUT"
       - name: Verify both packages
+        env:
+          DOCS_RELEASE: ${{ inputs.publish_target != 'vscode' && steps.versions.outputs.npm_version || '' }}
         run: |
           npm run pr:check
           npx vitest run --maxWorkers=2 --minWorkers=1 tests/vscode-extension.test.ts tests/vscode-grammar.test.ts
@@ -111,7 +114,7 @@ jobs:
           (cd editors/vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "$RUNNER_TEMP/release/funkscript.vsix")
           while IFS= read -r file; do
             case "$file" in
-              package.json|package-lock.json|editors/vscode/package.json|README.md|docs/syntax.md|docs/reference/*|site/src/content/docs/reference/*) ;;
+              package.json|package-lock.json|editors/vscode/package.json|CHANGELOG.md|site/src/content/docs/project/changelog.md|README.md|docs/syntax.md|docs/reference/*|site/src/content/docs/reference/*) ;;
               *) echo "Unexpected modified file during release: $file" >&2; exit 1 ;;
             esac
           done < <(git diff --name-only)
@@ -245,3 +248,15 @@ jobs:
           RELEASE_TAG: vscode-v${{ needs.prepare.outputs.vscode_version }}
           RELEASE_SHA: ${{ needs.commit.outputs.release_sha }}
         run: bash scripts/tag-release.sh "$RELEASE_TAG" "$RELEASE_SHA"
+
+  publish-docs:
+    name: Publish documentation for the npm release
+    needs: [prepare, commit, npm-tag]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-site.yml
+    with:
+      version: ${{ needs.prepare.outputs.npm_version }}
+      release_sha: ${{ needs.commit.outputs.release_sha }}

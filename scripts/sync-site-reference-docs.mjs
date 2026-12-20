@@ -50,6 +50,24 @@ const removeReleaseVersions = (body) =>
 
 const pages = [
   {
+    source: "CHANGELOG.md",
+    target: "site/src/content/docs/project/changelog.md",
+    title: "Changelog",
+    description:
+      "What changed in each published FunkScript package and how to upgrade.",
+    transform: (body) => {
+      const releases = body
+        .split(/^## Earlier history$/m)[0]
+        .replace(/^## Unreleased[\s\S]*?(?=^## \d+\.\d+\.\d+$)/m, "");
+      if (
+        !/^## \d+\.\d+\.\d+$/m.test(releases) ||
+        releases.includes("## Unreleased")
+      )
+        throw new Error("Missing published changelog section");
+      return releases.replace(/\]\((?!https?:|#)([^)]+)\)/g, `](${GITHUB}/$1)`);
+    },
+  },
+  {
     source: "docs/agents.md",
     target: "site/src/content/docs/guides/agents.md",
     title: "Working with AI coding agents",
@@ -116,8 +134,7 @@ const renderPage = async (page) => {
   const toc = page.toc
     ? `tableOfContents:\n  minHeadingLevel: ${page.toc.minHeadingLevel}\n  maxHeadingLevel: ${page.toc.maxHeadingLevel}\n`
     : "";
-  const note = `:::note[Generated from the repository]\nThis page is generated from [\`${page.source}\`](${GITHUB}/${page.source}) and may change with releases. Edit the repository source and regenerate rather than editing this page.${page.featureMapNote ? " Feature status and behavior follow the [Feature Map](../../reference/features/) and [Syntax guide](../../guides/syntax/) when this generated catalogue lags." : ""}\n:::`;
-  const content = `---\ntitle: ${JSON.stringify(page.title)}\ndescription: ${JSON.stringify(page.description)}\n${toc}---\n\n${note}\n\n${body.trim()}\n`;
+  const content = `---\ntitle: ${JSON.stringify(page.title)}\ndescription: ${JSON.stringify(page.description)}\n${toc}---\n\n${body.trim()}\n`;
   return format(content, { parser: "markdown" });
 };
 

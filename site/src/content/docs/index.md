@@ -1,24 +1,81 @@
 ---
 title: FunkScript
-description: Indentation-based functional notation compiling to TypeScript for Effect, ts-pattern, and Mutative.
+description: Write typed, functional programs for Effect and compile them to readable TypeScript.
+template: splash
+hero:
+  title: FunkScript
+  tagline: Write functional TypeScript with pipelines, pattern matching and typed errors. Keep your existing Effect, Node.js, Bun and Vite tools.
+  image:
+    file: ../../assets/funkscript-mascot.png
+    alt: FunkScript's purple chameleon
+  actions:
+    - text: Build your first app
+      link: ./guides/overview/
+      icon: right-arrow
+    - text: Use a coding agent
+      link: ./guides/agents/
+      variant: secondary
 ---
 
-FunkScript is a language and toolchain for writing functional TypeScript with less boilerplate. It
-compiles a compact, indentation-based notation to readable TypeScript built on Effect, ts-pattern,
-and Mutative.
+## Run your first program
 
-**Status:** experimental compiler and tooling under active development. Features are labelled
-**shipped**, **partial**, or **planned** in the [feature map](./reference/features/). Planned features
-are not accepted by the compiler or exposed by the CLI today.
+Use Node.js 20 or later and npm 10 or later.
 
-## Where to start
+```sh
+npx funkscript init my-app
+cd my-app
+npm install
+npm start
+```
 
-- [AI coding agents](./guides/agents/) — give your agent a task, inspect diagnostics and verify a change. Share [llms.txt](./llms.txt) with chat tools.
-- [Overview](./guides/overview/) — what FunkScript is, what it does today, and how to start a project.
-- [Syntax](./guides/syntax/) and [Language overview](./guides/language-overview/) — the language, from a
-  short tour to a full reference.
-- [Pipelines](./guides/pipelines/) — data-last pipelines, `catch`, and deferred thunk pipelines.
-- [Tooling](./guides/tooling/) — the CLI, formatter, language server, test runner, and build plugins.
-- [Feature map](./reference/features/) — every feature by category, with its status.
-- [Compatibility](./guides/compatibility/) — pre-1.0 breaking changes and the 1.x semver policy.
-- [Roadmap](./project/roadmap/) — shipped, partial, planned, and non-goal capabilities.
+Open `src/main.fun`. The starter transforms a list of names into one line of output.
+
+```funkscript
+import { Array, Console } from "effect"
+
+export greet = (name: String) =>
+  "Hello, {name}!"
+
+export main =
+  ["World", "FunkScript", "Effect"]
+  |> map(greet)
+  |> join(" ")
+  |> Console.log
+```
+
+```text
+Hello, World! Hello, FunkScript! Hello, Effect!
+```
+
+## Why use FunkScript?
+
+Follow the data from top to bottom. In the example above, FunkScript infers
+the `Array` companion for `map` and `join`. Here is the equivalent TypeScript
+using the same Effect functions.
+
+```ts
+import { Array, Console, pipe } from "effect";
+
+export const greet = (name: string) => `Hello, ${name}!`;
+
+export const main = pipe(
+  ["World", "FunkScript", "Effect"],
+  Array.map(greet),
+  Array.join(" "),
+  Console.log,
+);
+```
+
+A [schema](./guides/syntax/#schemas-and-errors) can define a TypeScript type
+and its runtime validator together. [Typed errors](./guides/pipelines/) let
+callers recover from a specific failure. Use `npx funkscript emit src/main.fun`
+to inspect the generated TypeScript.
+
+## Choose a path
+
+- **Learn the language.** Take the [syntax tour](./guides/syntax/) or explore [tested examples](./reference/tested-examples/).
+- **Build an app.** Start a [Bun server or Vite app](./guides/applications/) and explore authentication and database examples.
+- **Work with an agent.** Share [llms.txt](./llms.txt) and use the [agent workflow](./guides/agents/) to check its changes.
+- **Upgrade a project.** Read the [release notes](./project/changelog/) and [compatibility policy](./guides/compatibility/).
+
+FunkScript is pre-1.0. Check the [feature map](./reference/features/) for supported behavior and limits.

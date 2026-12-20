@@ -7,9 +7,6 @@ FunkScript is a small, Effect-first language that compiles to TypeScript targeti
 ts-pattern, and Mutative. It offers **one notation per job** and rejects the JavaScript
 habits that duplicate or undermine it.
 
-> If a construct needs a paragraph of explanation to avoid a silent mistake, change the
-> construct.
-
 This page is a summary of syntax accepted by the current FunkScript compiler. Planned constructs are
 labeled in the full reference at `docs/syntax.md` in the repository, and the
 [feature map](../../reference/features/) lists every feature with its status. The
@@ -352,7 +349,7 @@ export { Circle, Rect, Shape } from "./shapes.fun"
 - No `require`, `module.exports`, or dynamic `import()`.
 - Use `js` for explicit JavaScript/Promise interop; it lifts native failures into the typed
   `JsInteropError` channel.
-- Raw TypeScript blocks are the escape hatch: `` `const x = process.env.X` ``.
+- Use `ts { ... }` for raw TypeScript.
 - `???` is a typed hole, optionally documented: `??? "todo: handle pagination"`.
 
 ## Full reference

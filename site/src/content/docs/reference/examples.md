@@ -3,10 +3,6 @@ title: "Examples"
 description: "Inventory of runnable FunkScript example programs compiled by the example test suite."
 ---
 
-:::note[Generated from the repository]
-This page is generated from [`docs/reference/examples.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/reference/examples.md) and may change with releases. Edit the repository source and regenerate rather than editing this page.
-:::
-
 Every entry below is compiled by `npm run test:examples`.
 
 | File                                                                                                                            | Kind             |

@@ -2,16 +2,14 @@ name: Deploy docs site
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "site/**"
-      - "docs/**"
-      - "README.md"
-      - "scripts/check-site-links.mjs"
-      - "scripts/generate-reference-docs.mjs"
-      - "scripts/sync-site-reference-docs.mjs"
-      - ".github/workflows/deploy-site.yml"
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      release_sha:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -25,18 +23,48 @@ concurrency:
 jobs:
   build:
     name: Build docs site
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
 
-      - name: Build and check docs site
-        run: npm run site:check
+      - name: Resolve the published npm version
+        id: published
+        env:
+          EXPECTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..6}; do
+            latest="$(npm view funkscript@latest version --prefer-online --fetch-retries=1 || true)"
+            if [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [[ -z "$EXPECTED" || "$latest" == "$EXPECTED" ]]; then
+              echo "version=$latest" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Could not verify the latest published FunkScript version." >&2
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ steps.published.outputs.version }}
+          persist-credentials: false
+
+      - name: Verify release and regenerate documentation
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DOCS_RELEASE: ${{ steps.published.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ -z "$RELEASE_SHA" || "$(git rev-parse HEAD)" == "$RELEASE_SHA" ]]
+          [[ "$(node -p 'require("./package.json").version')" == "$DOCS_RELEASE" ]]
+          npm ci
+          npm run docs:generate
+          npm run site:check
+          grep -Fq "FunkScript v$DOCS_RELEASE" site/dist/index.html
+          grep -Fq "/FunkScript/v$DOCS_RELEASE/" site/dist/llms.txt
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

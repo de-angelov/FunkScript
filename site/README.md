@@ -1,43 +1,17 @@
-# Astro Starter Kit: Minimal
+# FunkScript documentation
 
-```sh
-npm create astro@latest -- --template minimal
-```
+Use Node.js 22.23.4 or newer and a current npm release. From the repository
+root, install dependencies with `npm ci` and generate references with
+`npm run docs:generate`. Run `npm run site:check` to install site dependencies,
+build the site and check links.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+To preview the site locally, run `npm --prefix site run dev` and open the
+`/FunkScript/` path on the URL Astro prints.
 
-## 🚀 Project Structure
+Edit the guides under `site/src/content/docs`. The [sync script](../scripts/sync-site-reference-docs.mjs)
+lists the source for each generated page. The agent guide comes from
+[docs/agents.md](../docs/agents.md). The changelog shows versioned entries
+from [CHANGELOG.md](../CHANGELOG.md).
 
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
-```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+Local and CI previews display a Preview label. The [release workflow](../docs/ci-release.md)
+sets `DOCS_RELEASE` for a tagged npm release and publishes to GitHub Pages.

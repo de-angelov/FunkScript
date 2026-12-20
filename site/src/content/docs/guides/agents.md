@@ -3,10 +3,6 @@ title: "Working with AI coding agents"
 description: "Use the project skill, CLI diagnostics and inferred types to verify AI-assisted edits."
 ---
 
-:::note[Generated from the repository]
-This page is generated from [`docs/agents.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/agents.md) and may change with releases. Edit the repository source and regenerate rather than editing this page.
-:::
-
 Give the agent one behavior to implement, the project’s FunkScript skill and a
 way to verify the result. The same workflow works with Codex, Claude Code or
 a chat model that can read pasted source and compiler output.

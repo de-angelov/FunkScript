@@ -3,10 +3,6 @@ title: "Tested Examples"
 description: "Behavior-tested FunkScript snippets taken directly from the language contract fixtures."
 ---
 
-:::note[Generated from the repository]
-This page is generated from [`docs/reference/tested-examples.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/reference/tested-examples.md) and may change with releases. Edit the repository source and regenerate rather than editing this page.
-:::
-
 These examples are compiled and exercised by the language contract tests. The snippets below come directly from the tested source files.
 
 ## Effect binding and return

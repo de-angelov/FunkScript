@@ -6,10 +6,6 @@ tableOfContents:
   maxHeadingLevel: 2
 ---
 
-:::note[Generated from the repository]
-This page is generated from [`docs/reference/language.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md) and may change with releases. Edit the repository source and regenerate rather than editing this page. Feature status and behavior follow the [Feature Map](../../reference/features/) and [Syntax guide](../../guides/syntax/) when this generated catalogue lags.
-:::
-
 This catalogue is the same metadata used by Language Server hover help. For runnable
 programs, use the [validated example inventory](../../reference/examples/) and [behavior-tested language examples](../../reference/tested-examples/).
 Where useful, entries also link related constructs in other languages. These are

@@ -3,7 +3,10 @@ title: Compatibility
 description: FunkScript's pre-1.0 and 1.x compatibility policy, breaking syntax rules, pipeline ambiguity diagnostics, and how to migrate.
 ---
 
-FunkScript is pre-1.0 and has no existing users whose compatibility must be preserved. Before 1.0, breaking changes may be made to correct inconsistencies, remove obsolete constructs, or define the public API. The 1.0 release is intended to support all implemented and exposed features, including partial features within their documented limits. After 1.0, documented language behavior and public APIs follow semver.
+Before 1.0, any release may change syntax or public APIs. Pin the version
+in your lockfile, read the [release notes](../../project/changelog/) and run
+`npx funkscript check src` and your tests before upgrading. From 1.0 onward,
+breaking changes to documented behavior require a major version.
 
 ## Policy at a glance
 

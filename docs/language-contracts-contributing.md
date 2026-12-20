@@ -1,7 +1,4 @@
----
-title: Language Contracts
-description: How FunkScript keeps every lexer token covered by a behavior-tested example, and how to add a new contract.
----
+# Language contracts
 
 A language contract is a small FunkScript program paired with two things: the lexer
 tokens that program exercises, and a concrete expectation about what the program
@@ -90,7 +87,7 @@ A contract has exactly two behavior shapes:
 
   ```funkscript
   import { Effect } from "effect"
-
+  
   export program =
     effect {
       value <- Effect.succeed(2)
@@ -108,7 +105,7 @@ A contract has exactly two behavior shapes:
 
   ```funkscript
   as { export function square(value: f64): f64 { return value * value; } }
-
+  
   export squareNumber = (value: Number) => square(value)
   ```
 

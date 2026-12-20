@@ -186,7 +186,7 @@ Run `funkscript --help` or `funkscript <command> --help` for flags. See [Tooling
 `funkscript.config.fun` accepts a literal exported record with `entry`, `format`,
 `rules`, `boundaries` and `compiler`. Run `funkscript config show` to see defaults
 or `funkscript config rules --file app/main.fun --json` for the rules affecting
-one file. See [Tooling](../../guides/tooling/#project-configuration).
+one file. See [Project configuration](../configuration/).
 
 ## Templates and examples
 

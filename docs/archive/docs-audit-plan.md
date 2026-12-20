@@ -1,6 +1,4 @@
----
-title: Docs Audit Plan
----
+# Documentation audit archive
 
 Based on `docs/llm-first-audit.md`.
 
@@ -19,7 +17,7 @@ Based on `docs/llm-first-audit.md`.
 
 ## Status
 
-- Labelling (P1, TASK-074): the [feature map](../../reference/features/) labels every listed feature as shipped,
+- Labelling (P1, TASK-074): the [feature map](../../site/src/content/docs/reference/features.md) labels every listed feature as shipped,
   partial, planned, not implemented, or non-goal, and cross-links the repository's `docs/feature-coverage.md`.
 - Entry-point and command claims (P0): the overview, tooling guide, and feature map now list the
   current command set, including `test`, and state that `dev`, `preview`, and `add` are not provided.

@@ -1412,6 +1412,7 @@ or package format.
 | `funkscript doc`            | Generate HTML, Markdown, or JSON documentation from source             |
 | `funkscript doctor`         | Check Node version, module mode, config, and generated type views      |
 | `funkscript query`          | Inspect resolved types, `Effect<A, E, R>` channels, and escape hatches |
+| `funkscript config`         | Show effective settings or list the rules for a target file            |
 | `funkscript clean`          | Remove `dist/` and `.funkscript/` generated output                     |
 | `funkscript tsc`            | Run `tsc` and map type-view diagnostics back to FunkScript sources     |
 | `funkscript pipeline-style` | Convert stages between bare and qualified pipeline style               |

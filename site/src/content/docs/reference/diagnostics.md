@@ -3,10 +3,6 @@ title: "Diagnostics Reference"
 description: "How FunkScript exposes stable FS_* diagnostic identifiers and looks up explanations with funkscript explain."
 ---
 
-:::note[Generated from the repository]
-This page is generated from [`docs/reference/diagnostics.md`](https://github.com/de-angelov/FunkScript/blob/main/docs/reference/diagnostics.md) and may change with releases. Edit the repository source and regenerate rather than editing this page.
-:::
-
 `funkscript check --json` and the language server use stable `FS_*` identifiers
 for diagnostics with a FunkScript-specific mapping. The LSP `Diagnostic.code`
 and `data.diagnosticCode` match the CLI JSON `code`; TypeScript diagnostics

@@ -19,8 +19,22 @@ Repository settings for the Pages deployment:
 - Leave the project custom domain blank to inherit the account domain and enable **Enforce HTTPS**.
 - Keep Astro's base path and the link checker's project path aligned with `/FunkScript`.
 
-The workflow runs for changes under `site/`, `docs/`, or the documentation
-scripts, and can be started manually with **Run workflow**.
+CI builds a preview on pushes and pull requests. The public site updates when
+**Release npm and VS Code** publishes an npm package and creates its tag.
+A VS Code-only release leaves the site unchanged.
+
+1. Add user-facing changes to `## Unreleased` in `CHANGELOG.md`.
+2. On a new npm release the workflow moves that section under the new version,
+   regenerates references, and checks the versioned site before publication.
+3. After the npm tag succeeds, the reusable **Deploy docs site** workflow checks
+   npm's `latest` version, the Git tag, the release commit and `package.json`.
+   It regenerates and builds from that tag. Source links on the site and in
+   `llms.txt` point to the release tag. The site header shows the same version.
+4. If deployment fails, rerun the failed job or use **Deploy docs site** →
+   **Run workflow** on `main` to rebuild the latest published tag. This does
+   not republish a package. A release must include the versioned site scripts
+   and have a matching `v<version>` tag. Documentation edits on `main` appear
+   with the next npm release.
 
 ## Releasing npm and the VS Code extension
 

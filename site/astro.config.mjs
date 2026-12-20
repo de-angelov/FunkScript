@@ -16,7 +16,9 @@ export default defineConfig({
   base: "/FunkScript",
   integrations: [
     starlight({
-      title: "FunkScript",
+      title: process.env.DOCS_RELEASE
+        ? `FunkScript v${process.env.DOCS_RELEASE}`
+        : "FunkScript Preview",
       logo: {
         src: "./src/assets/funkscript-mascot.png",
         alt: "FunkScript mascot: a purple chameleon in sunglasses under a sunset",
@@ -36,42 +38,53 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: "Guides",
+          label: "Getting started",
           items: [
-            { label: "Overview", slug: "guides/overview" },
-            { label: "AI coding agents", slug: "guides/agents" },
-            { label: "Language Overview", slug: "guides/language-overview" },
-            { label: "Syntax", slug: "guides/syntax" },
+            { label: "Your first app", slug: "guides/overview" },
+            { label: "Applications and starters", slug: "guides/applications" },
+            { label: "Build, test and edit", slug: "guides/tooling" },
+          ],
+        },
+        {
+          label: "Learn FunkScript",
+          items: [
+            { label: "Syntax tour", slug: "guides/syntax" },
             { label: "Pipelines", slug: "guides/pipelines" },
-            { label: "Tooling", slug: "guides/tooling" },
-            { label: "Compatibility", slug: "guides/compatibility" },
+            { label: "Language in depth", slug: "guides/language-overview" },
+            { label: "Valibot interop", slug: "guides/interop-valibot" },
+            { label: "Runnable examples", slug: "reference/examples" },
+            { label: "Tested snippets", slug: "reference/tested-examples" },
+          ],
+        },
+        {
+          label: "AI-assisted development",
+          items: [
+            { label: "Agent workflow", slug: "guides/agents" },
             {
-              label: "Valibot Interoperability",
-              slug: "guides/interop-valibot",
+              label: "Safe refactoring",
+              link: "/reference/configuration/#compare-a-change-with-git",
             },
+            { label: "Benchmarks", slug: "guides/ai-benchmarks" },
           ],
         },
         {
           label: "Reference",
           items: [
-            { label: "Language Reference", slug: "reference/language" },
-            { label: "CLI Reference", slug: "reference/cli" },
-            { label: "Package Entry Points", slug: "reference/api" },
+            { label: "Language", slug: "reference/language" },
+            { label: "Configuration", slug: "reference/configuration" },
+            { label: "CLI", slug: "reference/cli" },
+            { label: "Package entry points", slug: "reference/api" },
             { label: "Diagnostics", slug: "reference/diagnostics" },
-            { label: "Examples", slug: "reference/examples" },
-            { label: "Tested Examples", slug: "reference/tested-examples" },
-            { label: "Feature Map", slug: "reference/features" },
-            {
-              label: "Language Contracts",
-              slug: "reference/language-contracts",
-            },
+            { label: "Feature map", slug: "reference/features" },
           ],
         },
         {
           label: "Project",
           items: [
-            { label: "Docs Audit Plan", slug: "project/docs-audit-plan" },
+            { label: "Changelog", slug: "project/changelog" },
+            { label: "Compatibility", slug: "guides/compatibility" },
             { label: "Roadmap", slug: "project/roadmap" },
+            { label: "Contributing", slug: "project/contributing" },
           ],
         },
       ],

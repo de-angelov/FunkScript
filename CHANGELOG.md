@@ -13,6 +13,14 @@
 
 - Added JavaScript regex literals, `RegExp` annotations, repeatable `text |> test(pattern)` checks and `FS_INVALID_REGEX` diagnostics. See [the example](examples/regex.fun).
 
+## 0.2.29
+
+- The CLI starter now demonstrates pipelines, and new projects include instructions for coding agents.
+- Added a typed recovery example and guides to the Bun and Node.js login applications.
+- For projects scaffolded with 0.2.28, use `npm run run` to start the app. New starters use `npm start`.
+
+## Earlier history
+
 - The generated agent skill now spells out pipeline-first design, when to use
   bare versus qualified companion stages, and keeping one runtime boundary per
   handler. It also documents a boundary-decoding recipe: model raw payloads with
