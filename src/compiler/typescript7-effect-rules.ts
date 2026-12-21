@@ -178,7 +178,7 @@ export function checkTypeScript7EffectRules(
       ts7.isJsxFragment(value)
     )
       return;
-    if (isIntentionalUnit(value)) return;
+    if (isIntentionalUnit(value) || isOptionBoundaryAdapter(value)) return;
     const type = checker.getTypeAtLocation(expression);
     if (hasNullishMember(type))
       report(
@@ -229,11 +229,31 @@ export function checkTypeScript7EffectRules(
     }
     return false;
   };
-  const isOptionBoundaryAdapter = (expression: ts7.Expression): boolean =>
-    ts7.isCallExpression(expression) &&
-    ["Option.getOrNull", "Option.getOrUndefined"].includes(
-      expression.expression.getText(file),
+  const isOptionBoundaryAdapter = (expression: ts7.Node): boolean => {
+    const value = unwrapParentheses(expression);
+    if (!ts7.isCallExpression(value)) return false;
+    const callee = value.expression.getText(file);
+    const adapter =
+      callee === "pipe" ? value.arguments.at(-1)?.getText(file) : callee;
+    return (
+      adapter === "Option.getOrNull" || adapter === "Option.getOrUndefined"
     );
+  };
+  const isWireProperty = (expression: ts7.Expression): boolean => {
+    const value = unwrapParentheses(expression);
+    if (isOptionBoundaryAdapter(value)) return true;
+    if (!ts7.isCallExpression(value)) return false;
+    const declaration = checker
+      .getResolvedSignature(value)
+      ?.declaration?.resolve();
+    return Boolean(
+      declaration &&
+      declaration.getSourceFile().fileName === file.fileName &&
+      ts7.isArrowFunction(declaration) &&
+      !ts7.isBlock(declaration.body) &&
+      isOptionBoundaryAdapter(declaration.body),
+    );
+  };
   const checkBinding = (
     binding: ts7.BindingName,
     initializer: ts7.Expression | undefined,
@@ -329,7 +349,7 @@ export function checkTypeScript7EffectRules(
       for (const property of node.properties) {
         if (
           ts7.isPropertyAssignment(property) &&
-          !isOptionBoundaryAdapter(property.initializer)
+          !isWireProperty(property.initializer)
         ) {
           const type = checker.getTypeAtLocation(property.initializer);
           if (hasNullishMember(type))

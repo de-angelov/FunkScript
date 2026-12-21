@@ -73,8 +73,12 @@ import {
   loadFormatConfigForFile,
   loadProjectConfigForFile,
 } from "../compiler/project-config.js";
-import { format } from "../formatter/index.js";
-import { convertPipelineStyle } from "../tooling/pipeline-style.js";
+import { format, formatWithDetails } from "../formatter/index.js";
+import {
+  cachePipelineStyleCompilation,
+  convertPipelineStyle,
+} from "../tooling/pipeline-style.js";
+import { sourcesFromDocuments } from "./import-sources.js";
 import { FUNKSCRIPT_VERSION } from "../version.js";
 import { complete } from "./completion.js";
 import { findFoldingRanges } from "./folding.js";
@@ -476,6 +480,10 @@ export class FunkScriptLspServer extends EventEmitter {
         ...(indentSize !== undefined ? { indentSize } : {}),
         ...projectFormat,
         ...(filename ? { filename } : {}),
+        onPipelineSkip: ({ stage, reason }) =>
+          this.connection?.console.info(
+            `Kept pipeline stage '${stage}' in ${uri}. ${reason}`,
+          ),
       });
 
       const edit: TextEdit = {
@@ -586,19 +594,25 @@ export class FunkScriptLspServer extends EventEmitter {
     );
     const textDoc = toTextDocument(doc);
     const wholeRange = fullDocumentRange(textDoc);
+    const compile = cachePipelineStyleCompilation();
 
     actions.push(
       ...this.collectSyntaxSafe(() => {
         const filename = fileURLToPath(uri);
-        const formatted = format(doc.text, {
-          ...loadFormatConfigForFile(filename),
-          filename,
-        });
+        const { text: formatted, skippedStages } = formatWithDetails(
+          doc.text,
+          {
+            ...loadFormatConfigForFile(filename),
+            filename,
+          },
+          compile,
+        );
         return formatted !== doc.text
           ? [
               {
                 title: "Format document",
                 kind: "source",
+                ...(skippedStages.length ? { data: { skippedStages } } : {}),
                 edit: {
                   changes: {
                     [uri]: [{ range: wholeRange, newText: formatted }],
@@ -668,6 +682,7 @@ export class FunkScriptLspServer extends EventEmitter {
         ...this.collectSyntaxSafe(() => {
           const result = convertPipelineStyle(doc.text, filename, "bare", {
             range,
+            compile,
           });
           return result.changed
             ? [
@@ -676,6 +691,9 @@ export class FunkScriptLspServer extends EventEmitter {
                   kind: CodeActionKind.QuickFix,
                   diagnostics: [redundantDiag],
                   isPreferred: true,
+                  ...(result.skippedStages.length
+                    ? { data: { skippedStages: result.skippedStages } }
+                    : {}),
                   edit: {
                     changes: {
                       [uri]: [{ range: wholeRange, newText: result.text }],
@@ -692,6 +710,7 @@ export class FunkScriptLspServer extends EventEmitter {
         ...this.collectSyntaxSafe(() => {
           const result = convertPipelineStyle(doc.text, filename, style, {
             range,
+            compile,
           });
           return result.changed
             ? [
@@ -701,6 +720,9 @@ export class FunkScriptLspServer extends EventEmitter {
                       ? "Use bare pipeline stages"
                       : "Qualify pipeline stages",
                   kind: "refactor.rewrite",
+                  ...(result.skippedStages.length
+                    ? { data: { skippedStages: result.skippedStages } }
+                    : {}),
                   edit: {
                     changes: {
                       [uri]: [{ range: wholeRange, newText: result.text }],
@@ -1401,7 +1423,13 @@ export class FunkScriptLspServer extends EventEmitter {
   }
 
   public validateSource(source: string, uri: string): Diagnostic[] {
-    return validateFunkScript(source, uri);
+    return validateFunkScript(
+      source,
+      uri,
+      undefined,
+      this.parsedDocuments,
+      sourcesFromDocuments([...this.documents.values()]),
+    );
   }
 
   private resolveWorkerUrl(filename: string): URL {

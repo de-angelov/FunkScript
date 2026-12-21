@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { Effect } from "effect";
 import { FunkScriptLspServer } from "../src/lsp/server.js";
+import { ParsedDocumentCache } from "../src/lsp/parsed-documents.js";
+import { validateFunkScript } from "../src/lsp/validation.js";
 import {
   typeCheckVirtualFiles,
   createTypeCheckCache,
@@ -11,6 +13,21 @@ import { TypeScriptCompilationContext } from "../src/compiler/typescript-context
 import { withTypeScript7Probe } from "../src/compiler/typescript7-probe.js";
 
 describe("LSP TypeScript diagnostics", () => {
+  it("invalidates cached validation when an imported buffer changes", () => {
+    const file = path.resolve("validation-consumer.fun");
+    const uri = pathToFileURL(file).href;
+    const dependency = path.resolve("validation-model.fun");
+    const cache = new ParsedDocumentCache();
+    const source = `import { value } from "./validation-model.fun"
+export label = () => "Value: {value}"`;
+    const validate = (model: string) =>
+      validateFunkScript(source, uri, 1, cache, new Map([[dependency, model]]));
+    expect(validate('export value = "ready"')).toEqual([]);
+    expect(validate('export value = "ready"')).toEqual([]);
+    expect(validate("export value = { count: 2 }")).toEqual([
+      expect.objectContaining({ code: "FS_STRING_CONVERSION" }),
+    ]);
+  });
   it("maps generic constraint errors to FunkScript and clears them after an edit", async () => {
     const server = new FunkScriptLspServer();
     const uri = pathToFileURL(path.resolve("lsp-generics.fun")).href;

@@ -19,6 +19,34 @@ function open(
 }
 
 describe("diagnostic repair actions", () => {
+  it.each([
+    ["===", "@="],
+    ["!==", "@!"],
+  ])(
+    "preserves reference comparison in the %s quick fix",
+    (operator, replacement) => {
+      const server = new FunkScriptLspServer();
+      const uri = pathToFileURL(resolve("repair-identity.fun")).href;
+      const source = `export compare = (left: Unknown, right: Unknown) => left ${operator} right`;
+      try {
+        open(server, uri, source, 1);
+        const diagnostic = validateSyntax(source, uri, 1).diagnostics[0];
+        const actions = server.onCodeActionHandler({
+          textDocument: { uri },
+          range: diagnostic.range,
+          context: { diagnostics: [diagnostic] },
+        });
+        expect(
+          actions.find((action) => action.kind === "quickfix")?.edit
+            ?.documentChanges?.[0],
+        ).toMatchObject({
+          edits: [{ newText: replacement }],
+        });
+      } finally {
+        server.dispose();
+      }
+    },
+  );
   it.each(["let", "const"])(
     "offers to remove the redundant %s keyword",
     (keyword) => {

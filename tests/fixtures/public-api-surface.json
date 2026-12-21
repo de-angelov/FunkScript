@@ -313,6 +313,7 @@
     "jsInterop"
   ],
   "funkscript/runtime": [
+    "expectSync",
     "fromNullishOr",
     "fromNullishOrElse",
     "optionTry",

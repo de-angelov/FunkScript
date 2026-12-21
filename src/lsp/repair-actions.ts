@@ -139,6 +139,11 @@ export function findDiagnosticRepairActions(
             /^(let|const)\s+$/u.test(original) &&
             edit.replacement === ""
           ) &&
+          !(
+            hint.kind === "replace-banned-syntax" &&
+            ((original === "===" && edit.replacement === "@=") ||
+              (original === "!==" && edit.replacement === "@!"))
+          ) &&
           !(original === "&&" && edit.replacement === "and") &&
           !(original === "||" && edit.replacement === "or") &&
           !(

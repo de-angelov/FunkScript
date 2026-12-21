@@ -17,7 +17,7 @@ import { Parser } from "../parser/parser.js";
 import { attachRepairHints } from "../compiler/diagnostics-json.js";
 import { syntaxGuidance } from "../compiler/syntax-guidance.js";
 import type { ParsedDocumentCache } from "./parsed-documents.js";
-import { inferLspPipelineFacts } from "./pipeline-facts.js";
+import { inferLspPipelineFacts, lspTypeSources } from "./pipeline-facts.js";
 
 export function toDiagnostic(
   error: unknown,
@@ -194,13 +194,17 @@ export function validateFunkScript(
   openSources?: ReadonlyMap<string, string>,
 ): Diagnostic[] {
   const { diagnostics, ast } = validateSyntax(source, uri, documentVersion);
-  if (!diagnostics.length && ast) {
-    const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+  if (diagnostics.length || !ast) return diagnostics;
+  const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
+  const hasAssemblyScript = ast.body.some(
+    (decl) => decl.kind === "AsDeclaration",
+  );
+  const prepared = !hasAssemblyScript
+    ? lspTypeSources(filename, source, ast, cache, openSources)
+    : undefined;
+  const validate = () => {
     try {
       const context = new TypeScriptCompilationContext(filename);
-      const hasAssemblyScript = ast.body.some(
-        (decl) => decl.kind === "AsDeclaration",
-      );
       const pipelineFacts = hasAssemblyScript
         ? undefined
         : inferLspPipelineFacts(
@@ -211,6 +215,7 @@ export function validateFunkScript(
             context,
             cache,
             openSources,
+            prepared,
           );
       validateStringConversions(
         ast,
@@ -225,7 +230,7 @@ export function validateFunkScript(
         undefined,
         pipelineFacts,
       );
-      if (!ast.body.some((decl) => decl.kind === "AsDeclaration"))
+      if (!hasAssemblyScript)
         validateNumericComparisons(
           ast,
           source,
@@ -256,6 +261,9 @@ export function validateFunkScript(
     } catch (error: unknown) {
       diagnostics.push(toDiagnostic(error, source, filename, documentVersion));
     }
-  }
-  return diagnostics;
+    return diagnostics;
+  };
+  return cache && prepared?.canCache
+    ? cache.validate(uri, prepared.virtualSources, documentVersion, validate)
+    : validate();
 }

@@ -533,6 +533,11 @@ The default formatter shortens qualified `|>` and `|>>` stages when the compiler
 
 Use `funkscript pipeline-style bare src/` to shorten eligible companion stages in files or directories, or `funkscript pipeline-style qualified src/` to make inferred companion stages explicit. The command reports each skipped candidate with its source location and reason. The language server also offers **Use bare pipeline stages** and **Qualify pipeline stages** as refactoring actions for the stage at the cursor or stages in a selection. The conversion checks generated TypeScript and leaves ambiguous, shadowed, or otherwise behavior-changing stages untouched. Files that cannot compile are reported and left unchanged.
 
+Library callers can pass `onPipelineSkip` to `format(source, options)` to
+receive each skipped stage's original offsets and reason code. The language
+server logs skip reasons when formatting a document and includes them in the
+data for code actions that apply a partial rewrite.
+
 The language server also offers **Convert to deferred pipeline (|>>)** on a
 single-expression, zero-argument thunk passed to a directly named function or a
 supported `Effect` constructor. The action retains parentheses and the qualified

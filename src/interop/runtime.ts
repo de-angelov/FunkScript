@@ -1,6 +1,30 @@
 import * as Option from "effect/Option";
 
 /**
+ * Require an immediate value from a JavaScript API that may return a thenable.
+ * This assertion does not wait for the pending result.
+ */
+export function expectSync<T>(
+  value: T &
+    ([Exclude<T, PromiseLike<unknown>>] extends [never] ? never : unknown),
+): Exclude<T, PromiseLike<unknown>>;
+export function expectSync(value: unknown): unknown {
+  const then = (value as { then?: unknown } | null | undefined)?.then;
+  if (typeof then === "function") {
+    try {
+      // Observe a native Promise's rejection without starting a lazy thenable.
+      void Promise.prototype.then.call(value, undefined, () => undefined);
+    } catch {
+      // The native method refuses objects without Promise internals.
+    }
+    throw new TypeError(
+      "Expected a synchronous value but received a thenable. Resolve it with a js binding in an effect block.",
+    );
+  }
+  return value;
+}
+
+/**
  * Runtime helpers imported by generated modules. Keeping them here instead of
  * emitting a copy into every compiled file keeps output small and readable.
  */

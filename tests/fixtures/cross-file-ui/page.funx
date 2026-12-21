@@ -1,5 +1,6 @@
 import * as React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import { expectSync } from "funkscript/runtime"
 import { Message, ArticleLoaded, ArticleMissing } from "./messages.fun"
 
 export Page = (message: Message) =>
@@ -12,6 +13,10 @@ render = (message: Message, deferred: Boolean) =>
   => match deferred
     | true => Promise.resolve(html)
     | false => html
+
+export renderDocumentSync = (message: Message): String =>
+  html = render(message, false) |> expectSync
+  => "<!DOCTYPE html>{html}"
 
 export renderDocument = (message: Message, deferred: Boolean) =>
   effect {

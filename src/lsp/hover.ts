@@ -266,7 +266,7 @@ function findHoverInTokens(
             filename,
             source,
             ast,
-            new TypeScriptCompilationContext(filename),
+            undefined,
             cache,
             sourcesFromDocuments(documents),
           ).stageResolutions.get(token.span.start.offset);

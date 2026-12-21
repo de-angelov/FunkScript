@@ -685,6 +685,21 @@ For JSON response fields, `Option.getOrNull` produces an explicit null from
 `Record.singleton(field, [message])` from Effect to build a record with a
 dynamic field name.
 
+```funkscript
+import { Option } from "effect"
+
+nonEmpty = (value: String) =>
+  match value
+    | "" => Option.none()
+    | _ => Option.some(value)
+
+nullIfEmpty = (value: String) => Option.getOrNull(nonEmpty(value))
+export profileResponse = (bio: String) => ({ bio: nullIfEmpty(bio) })
+```
+
+Inferred record fields can call `Option.getOrNull` directly or call a local
+expression-bodied adapter that returns its result.
+
 Schema defaults apply during **decoding** for data. React never decodes props, so
 in a `.funx` component whose parameter is `SchemaInput<Props>` for a **local or
 imported record schema**, the compiler lowers each defaulted prop to a defaulted field read:
@@ -945,6 +960,23 @@ export renderDocument = (render: () => String | Promise<String>) =>
 The same binding accepts synchronous HTML and awaits a Promise. A renderer
 throw or rejection becomes a typed `JsInteropError`. For JSX runtimes that
 return an element object, pass the element to the runtime's HTML renderer first.
+
+For a synchronous entry point with a string-based renderer, pass the
+renderer result to `expectSync` before interpolating the HTML.
+
+```funkscript
+import { expectSync } from "funkscript/runtime"
+
+export renderDocumentSync = (render: () => String | Promise<String>): String =>
+  html = render() |> expectSync
+  => "<!DOCTYPE html>{html}"
+```
+
+`expectSync` works with any mixed sync/async JavaScript result. It preserves
+the synchronous members of the input type, rejects known Promise-only inputs
+at compile time, and throws if it encounters a thenable at runtime. Use
+`|>` because it receives a value. Use the Effect binding when the page can
+include asynchronous children.
 
 ### 3.2 Calls and methods
 

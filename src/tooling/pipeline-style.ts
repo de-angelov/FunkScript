@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import type { PipelineExpression, Program } from "../ast/types.js";
-import { compileString } from "../compiler.js";
+import { compileString, type CompileResult } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import {
@@ -46,6 +46,43 @@ interface PipelineStyleOptions {
   range?: { start: number; end: number };
   compilationContext?: TypeScriptCompilationContext;
   ast?: Program;
+  compile?: PipelineStyleCompile;
+}
+
+export type PipelineStyleCompile = (
+  source: string,
+  filename: string,
+  context: TypeScriptCompilationContext,
+  pipelineAnalysisOnly: boolean,
+) => CompileResult;
+
+const compilePipeline: PipelineStyleCompile = (
+  source,
+  filename,
+  context,
+  pipelineAnalysisOnly,
+) =>
+  Effect.runSync(
+    compileString(source, filename, {
+      maxMatchDepth: 0,
+      context,
+      sourcePath: filename,
+      sourcemap: false,
+      pipelineAnalysisOnly,
+    }),
+  );
+
+/** Reuse the type analysis and original emission across one document request. */
+export function cachePipelineStyleCompilation(): PipelineStyleCompile {
+  const cached = new Map<string, CompileResult>();
+  return (source, filename, context, analysisOnly) => {
+    const key = JSON.stringify([filename, analysisOnly, source]);
+    const previous = cached.get(key);
+    if (previous) return previous;
+    const result = compilePipeline(source, filename, context, analysisOnly);
+    cached.set(key, result);
+    return result;
+  };
 }
 
 const DEFERRED_CONSTRUCTORS = new Set([
@@ -88,7 +125,12 @@ export function convertPipelineStyle(
   source: string,
   filename: string,
   style: PipelineStyle,
-  { range, compilationContext, ast }: PipelineStyleOptions = {},
+  {
+    range,
+    compilationContext,
+    ast,
+    compile = compilePipeline,
+  }: PipelineStyleOptions = {},
 ): PipelineStyleResult {
   if (!source.includes("|>"))
     return { text: source, changed: 0, skipped: 0, skippedStages: [] };
@@ -143,15 +185,7 @@ export function convertPipelineStyle(
     compilationContext ?? new TypeScriptCompilationContext(filename);
   let compiled;
   try {
-    compiled = Effect.runSync(
-      compileString(source, filename, {
-        maxMatchDepth: 0,
-        context,
-        sourcePath: filename,
-        sourcemap: false,
-        pipelineAnalysisOnly: true,
-      }),
-    );
+    compiled = compile(source, filename, context, true);
   } catch (error) {
     const reason = `Pipeline type analysis failed: ${toErrorMessage(error)}`;
     return {
@@ -285,14 +319,7 @@ export function convertPipelineStyle(
   const emit = (text: string): string => {
     const emitContext = new TypeScriptCompilationContext(filename);
     emitContext.setAuxiliarySources(context.getAuxiliarySources());
-    return Effect.runSync(
-      compileString(text, filename, {
-        maxMatchDepth: 0,
-        context: emitContext,
-        sourcePath: filename,
-        sourcemap: false,
-      }),
-    ).typescript;
+    return compile(text, filename, emitContext, false).typescript;
   };
   const applyEdits = (input: string, candidates: readonly Edit[]) =>
     [...candidates]
@@ -330,7 +357,9 @@ export function convertPipelineStyle(
       } else {
         for (const edit of edits) {
           try {
-            if (emit(applyEdits(source, [edit])) === originalOutput) {
+            if (
+              emit(applyEdits(source, [...safeEdits, edit])) === originalOutput
+            ) {
               safeEdits.push(edit);
             } else {
               skippedStages.push({

@@ -227,10 +227,12 @@ Use `digits: RegExp = /^[0-9]+$/` and `text |> test(digits)` for Boolean validat
 
 - For a server renderer returning `String | Promise<String>`, bind
   `html <- js render(...)` inside an `effect` block and interpolate `html`.
-  String coercion of a pending Promise produces `[object Promise]`.
+  At a synchronous entry point where an immediate result is guaranteed,
+  use `render(...) |> expectSync` from `funkscript/runtime` before
+  interpolating. The generic helper throws if it receives a thenable.
 - In wire schemas, use `field?: JSNullish<String>` when omitted, null, and
   undefined must remain distinct. Use `field: Option<String>` to normalize
-  those cases. Use `Option.getOrNull` for explicit JSON nulls and
+  those cases. Use `Option.getOrNull` in inferred response records for explicit JSON nulls and
   `Record.singleton(field, [message])` for dynamic keys.
 
 ```funkscript

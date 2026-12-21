@@ -44,6 +44,7 @@ import { KEYWORDS, BANNED_KEYWORDS } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
 import {
   convertPipelineStyle,
+  type PipelineStyleCompile,
   type SkippedPipelineStage,
 } from "../tooling/pipeline-style.js";
 import { JsxFormatter } from "./jsx.js";
@@ -64,6 +65,7 @@ export interface FormatOptions {
   indentSize?: number;
   lineWidth?: number;
   pipelineStyle?: "bare" | "qualified";
+  onPipelineSkip?: (stage: SkippedPipelineStage) => void;
   filename?: string;
 }
 
@@ -80,6 +82,7 @@ interface PipelineChain {
 export class Formatter {
   private indentSize: number;
   private lineWidth: number;
+  private readonly filename: string | undefined;
   private inlinePipelineDepth = 0;
   private leadingComments = new Map<ASTNode, Comment[]>();
   private trailingComments = new Map<number, Comment>();
@@ -93,6 +96,7 @@ export class Formatter {
   ) {
     this.indentSize = options?.indentSize ?? 2;
     this.lineWidth = options?.lineWidth ?? 100;
+    this.filename = options?.filename;
     const comments = new CommentAttachments(ast, source);
     this.leadingComments = comments.leadingComments;
     this.trailingComments = comments.trailingComments;
@@ -916,7 +920,7 @@ export class Formatter {
           return `${leading}${armIndent}| ${pat}${guard} =>\n${this.spaces(bodyIndent)}${body}${trailing}`;
         }
       }
-      const body = this.formatExpression(arm.body, indent);
+      const body = this.formatMatchArmExpression(arm.body, indent);
       return `${leading}${armIndent}| ${pat}${guard} => ${body}${trailing}`;
     }
   }
@@ -929,8 +933,17 @@ export class Formatter {
     const body =
       arm.body.kind === "BlockStatement"
         ? this.formatBlockStatement(arm.body, 0)
-        : this.formatExpression(arm.body, 0);
+        : this.formatMatchArmExpression(arm.body, 0);
     return `| ${pat}${guard} => ${body}`;
+  }
+
+  private formatMatchArmExpression(body: Expression, indent: number): string {
+    const text = this.formatExpression(body, indent);
+    if (body.kind !== "RecordExpression") return text;
+    // Keep the parser's record-versus-block decision after changing line breaks.
+    const fragment = text.replaceAll(`\n${this.spaces(indent)}`, "\n");
+    const parser = new Parser(new Lexer(fragment, this.filename).tokenize());
+    return parser.isBraceBlock() ? `(${text})` : text;
   }
 
   private formatPattern(pat: Pattern): string {
@@ -1479,6 +1492,7 @@ export function format(source: string, options?: FormatOptions): string {
 export function formatWithDetails(
   source: string,
   options?: FormatOptions,
+  compile?: PipelineStyleCompile,
 ): { text: string; skippedStages: SkippedPipelineStage[] } {
   const filename = options?.filename ?? "<anonymous>";
   const parse = (input: string) =>
@@ -1493,13 +1507,14 @@ export function formatWithDetails(
       source,
       filename,
       options?.pipelineStyle ?? "bare",
-      { ast },
+      { ast, compile },
     );
     input = conversion.text;
     skippedStages = conversion.skippedStages;
   } catch {
     // Preserve the original stage whenever its resolution cannot be proven.
   }
+  for (const stage of skippedStages) options?.onPipelineSkip?.(stage);
   const formatter = new Formatter(
     input,
     input === source ? ast : parse(input),

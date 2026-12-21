@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expectSync } from "../src/interop/runtime.js";
 import { execute, typeCheck } from "./helpers/index.js";
 
 const conversionDiagnostics = (result: Awaited<ReturnType<typeof typeCheck>>) =>
@@ -7,6 +8,42 @@ const conversionDiagnostics = (result: Awaited<ReturnType<typeof typeCheck>>) =>
   );
 
 describe("strict string conversion", () => {
+  it("preserves immediate values and throws for promises and structural thenables", () => {
+    const record = { count: 42, then: "ordinary property" };
+    const thunk = () => 1;
+    expect(expectSync(record)).toBe(record);
+    expect(expectSync(thunk)).toBe(thunk);
+    expect(expectSync(null)).toBeNull();
+    expect(() =>
+      expectSync<unknown>(Promise.reject(new Error("later"))),
+    ).toThrow("Expected a synchronous value but received a thenable");
+    let started = false;
+    const lazy = {
+      then: () => {
+        started = true;
+      },
+    };
+    expect(() => expectSync(lazy)).toThrow(
+      "Expected a synchronous value but received a thenable",
+    );
+    expect(started).toBe(false);
+  });
+
+  it("narrows mixed values and rejects known promises in calls and pipelines", async () => {
+    const source = `import { expectSync } from "funkscript/runtime"
+export read = (value: Number | Promise<Number>): Number => value |> expectSync
+export preserve = (value: String | Number | Promise<Boolean>): String | Number => expectSync(value)`;
+    const valid = await typeCheck(source, "expect-sync.fun");
+    expect(valid.success, valid.formattedOutput).toBe(true);
+
+    for (const expression of ["expectSync(value)", "value |> expectSync"]) {
+      const invalid = await typeCheck(
+        `import { expectSync } from "funkscript/runtime"\nexport read = (value: Promise<Number>) => ${expression}`,
+        "expect-sync.fun",
+      );
+      expect(invalid.success, invalid.formattedOutput).toBe(false);
+    }
+  });
   it("allows safe primitives, branded primitives, and strict concatenation", async () => {
     const source = `import { Schema } from "effect"
 export schema UserId = String |> Schema.brand("UserId")

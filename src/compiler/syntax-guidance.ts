@@ -21,7 +21,7 @@ export function syntaxGuidance(
       ...entry,
       explanation:
         "Synchronous interpolation would stringify a pending Promise as '[object Promise]'.",
-      suggestedAction: ASYNC_STRING_INTERPOLATION_GUIDANCE,
+      suggestedAction: `${ASYNC_STRING_INTERPOLATION_GUIDANCE} If this call is guaranteed to finish immediately, pass its result to 'expectSync' from 'funkscript/runtime'.`,
     };
   }
   if (

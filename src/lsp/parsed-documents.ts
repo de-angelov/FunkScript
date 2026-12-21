@@ -2,6 +2,7 @@ import type { Program } from "../ast/types.js";
 import type { CompileResult } from "../compiler.js";
 import type { PipelineCompanionMap } from "../compiler/pipelines/companions.js";
 import type { ImportSources } from "./import-sources.js";
+import type { Diagnostic } from "vscode-languageserver/node";
 import { isExpectedSyntaxError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
@@ -89,6 +90,14 @@ export class ParsedDocumentCache {
     string,
     { sources: ReadonlyMap<string, string>; facts: PipelineCompanionMap }
   >();
+  private readonly validations = new Map<
+    string,
+    {
+      sources: ReadonlyMap<string, string>;
+      version: number | undefined;
+      diagnostics: Diagnostic[];
+    }
+  >();
   private readonly imports = new Map<
     string,
     {
@@ -132,6 +141,28 @@ export class ParsedDocumentCache {
     return facts;
   }
 
+  validate(
+    uri: string,
+    sources: ReadonlyMap<string, string>,
+    version: number | undefined,
+    run: () => Diagnostic[],
+  ): Diagnostic[] {
+    const entry = this.validations.get(uri);
+    if (
+      entry?.version === version &&
+      entry?.sources.size === sources.size &&
+      [...sources].every(([file, text]) => entry.sources.get(file) === text)
+    )
+      return [...entry.diagnostics];
+    const diagnostics = run();
+    this.validations.set(uri, {
+      sources,
+      version,
+      diagnostics: [...diagnostics],
+    });
+    return diagnostics;
+  }
+
   getImportSources(
     uri: string,
     signature: string,
@@ -164,6 +195,8 @@ export class ParsedDocumentCache {
       if (!keep.has(uri)) this.compiled.delete(uri);
     for (const uri of this.pipelines.keys())
       if (!keep.has(uri)) this.pipelines.delete(uri);
+    for (const uri of this.validations.keys())
+      if (!keep.has(uri)) this.validations.delete(uri);
     for (const uri of this.imports.keys())
       if (!keep.has(uri)) this.imports.delete(uri);
   }
@@ -172,6 +205,7 @@ export class ParsedDocumentCache {
     this.entries.delete(uri);
     this.compiled.delete(uri);
     this.pipelines.delete(uri);
+    this.validations.delete(uri);
     this.imports.delete(uri);
   }
 
@@ -179,6 +213,7 @@ export class ParsedDocumentCache {
     this.entries.clear();
     this.compiled.clear();
     this.pipelines.clear();
+    this.validations.clear();
     this.imports.clear();
   }
 }

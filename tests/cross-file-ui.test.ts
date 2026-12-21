@@ -21,5 +21,11 @@ it("checks and runs an Effect program with an imported tagged union and JSX view
   });
   const html =
     '<!DOCTYPE html><article data-slug="hello"><h1>Hello &amp; goodbye</h1></article>';
-  expect(result.stdout.trim().split("\n")).toEqual([html, html]);
+  expect(result.stdout.trim().split("\n")).toEqual([
+    html,
+    html,
+    html,
+    "{}",
+    '{"bio":null}',
+  ]);
 });

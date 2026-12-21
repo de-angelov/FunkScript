@@ -331,7 +331,8 @@ describe("FunkScript Code Formatter", () => {
       "startsWith = (value: String) => false\n" +
       `export result = "hello" |> ${stage}`;
     const formatted = formatWithDetails(source);
-    expect(formatted.text).toBe(format(source));
+    const onPipelineSkip = vi.fn();
+    expect(formatted.text).toBe(format(source, { onPipelineSkip }));
     expect(formatted.text).toContain(stage);
     expect(formatted.skippedStages).toEqual([
       {
@@ -342,6 +343,8 @@ describe("FunkScript Code Formatter", () => {
         reason: "The rewrite changes the emitted TypeScript.",
       },
     ]);
+    expect(onPipelineSkip).toHaveBeenCalledTimes(1);
+    expect(onPipelineSkip).toHaveBeenCalledWith(formatted.skippedStages[0]);
   });
 
   it("formats Effect blocks and pipelines idempotently", () => {
@@ -728,6 +731,19 @@ export updated = {
     assertFormat(
       unformatted,
       `export updated = {\n  ...user\n  address.city: "Paris"\n  role\n}\n`,
+    );
+  });
+
+  it("preserves record shorthand in inline and multiline match arms", () => {
+    const source = `export request = (method: String, headers: String, ready: Boolean) =>
+  match ready
+    | true => ({ method, headers })
+    | false => ({ method: "GET", headers })`;
+    const formatted = assertFormattingIdempotent(source);
+    expect(formatted).toContain("| true => ({ method, headers })");
+    const inline = `export request = (method: String, headers: String) => match true | true => ({ method, headers }) | false => ({ method, headers })`;
+    expect(assertFormattingIdempotent(inline)).toContain(
+      "=> ({ method, headers })",
     );
   });
 
