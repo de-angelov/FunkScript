@@ -151,6 +151,10 @@ const pages = [
         )
         .replaceAll("](reference/language.md)", "](../language/)")
         .replaceAll(
+          "](reference/tested-examples.md#raw-typescript-and-template-strings)",
+          "](../tested-examples/#raw-typescript-and-template-strings)",
+        )
+        .replaceAll(
           "](tooling.md#project-and-folder-policies)",
           `](${GITHUB}/docs/tooling.md#project-and-folder-policies)`,
         )

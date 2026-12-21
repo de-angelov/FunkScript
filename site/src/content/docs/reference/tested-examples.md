@@ -199,3 +199,16 @@ export setCity = (city: String) =>
 ```
 
 - `setCity("Plovdiv")` returns `{"before":"Sofia","after":"Plovdiv"}`.
+
+## Raw TypeScript and template strings
+
+A template literal produces text. A ts block evaluates the TypeScript expression it contains.
+
+```funkscript
+export inspect = () =>
+  text = `new Date(0).toISOString()`
+  value = ts { new Date(0).toISOString() }
+  => { text, value }
+```
+
+- `inspect()` returns `{"text":"new Date(0).toISOString()","value":"1970-01-01T00:00:00.000Z"}`.

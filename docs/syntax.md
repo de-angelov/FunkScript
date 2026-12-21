@@ -471,10 +471,12 @@ validate rows at runtime, as in the [runnable SQLite example](../examples/sql-ta
 Raw escape hatches use `ts { ... }` (raw TypeScript declarations, expressions, or types), `js { ... }` (foreign JS/Promise calls lifted to `Effect`), and `as { ... }` (AssemblyScript Wasm kernels):
 
 ```funkscript
-legacy = ts { require("some-legacy-package") }
+export epochIso = () => ts { new Date(0).toISOString() }
 ```
 
-Raw escape blocks (`ts`, `js`, `as`) are explicit, greppable boundaries in code review and `funkscript escape-audit`.
+The [tested example](reference/tested-examples.md#raw-typescript-and-template-strings)
+shows the same expression as literal text in a backtick template and evaluated
+through `ts { ... }`. Use `funkscript escape-audit` to find explicit escape blocks.
 
 ### 1.9 Semicolons
 

@@ -50,8 +50,8 @@ flagged by `funkscript check`, not left as style advice.
 | Build / test                           | `funkscript build` (TS, Bun, esbuild) / `funkscript test` (Vitest, Bun) / Vite & bundler plugins | a proprietary runtime or lockfile                                |
 
 If a feature is not in the left column, it is not part of the supported programming model.
-Raw TypeScript (backticks) is the only escape, and it is visible in every code review. The
-full rejection table is in [rejected-syntax.md](rejected-syntax.md).
+TypeScript escapes use `ts { ... }`. Use `funkscript escape-audit` to find explicit
+escape hatches during code review. See the [rejected syntax table](rejected-syntax.md).
 
 ---
 
@@ -202,14 +202,16 @@ see it in the signature, `catch` is easy to forget, and the error channel is a l
 **The FunkScript path:**
 
 ```funkscript
-export error NotFound = { id: String }
+export error NotFound = {
+  id: String
+}
 
 export findUser = (id: String) =>
   effect {
     user <- UserRepo.find(id)
     => user
   }
-  |> Effect.catchTag("NotFound", (e) => Effect.succeed(anonymous(e.id)))
+  |> catchTag("NotFound", (e) => Effect.succeed(anonymous(e.id)))
 ```
 
 **The mechanism:** there is no `throw`, `try`, or `catch` syntax. Recoverable failures
@@ -425,6 +427,7 @@ export isExpired = (token: Token) =>
     now <- DateTime.now
     => DateTime.greaterThan(now, token.expiresAt)
   }
+
 export rollDice =
   Random.nextIntBetween(1, 7)
 ```
@@ -534,7 +537,7 @@ export AppConfig =
   Config.all({
     port: Schema.Config("PORT", Port)
     databaseUrl: Config.redacted("DATABASE_URL")
-    logLevel: Config.logLevel("LOG_LEVEL") |> Config.withDefault(LogLevel.Info)
+    logLevel: Config.logLevel("LOG_LEVEL") |> withDefault(LogLevel.Info)
   })
 
 export start =
@@ -773,7 +776,7 @@ or Decimal for exact math; invalid external input fails schema decoding.
 | Unvalidated brand/cast             | `"1" as UUID`, `input as User`              | schema constructors `UUID("1")` + `Schema.decodeUnknown`                               | parser + compile-time literal check     |
 | Leaked goroutine / fire-and-forget | detached promises, goroutines without `ctx` | `Effect.forEach`/`all` with `concurrency`, `forkScoped`; `forkDetach` flagged          | Effect supervision + `funkscript check` |
 | Bad formatting                     | Prettier/ESLint/config drift                | one canonical formatter                                                                | `funkscript fmt --check`                |
-| Vite/Vitest/Bun setup drift        | per-project config                          | `funkscript init` + `funkscript build/test` + `funkscript.config.fun`                   | CLI                                     |
+| Vite/Vitest/Bun setup drift        | per-project config                          | `funkscript init` + `funkscript build/test` + `funkscript.config.fun`                  | CLI                                     |
 | Unreadable generated code          | macros/IR                                   | readable TypeScript + `funkscript emit`                                                | golden tests                            |
 | Runtime lock-in                    | custom runtime                              | no runtime                                                                             | design                                  |
 
@@ -906,16 +909,16 @@ The editor should show the same errors as `funkscript check`, not a parallel uni
 
 A pit of success is not a prison. These are the deliberate exits:
 
-| Exit                                     | What it allows                                                           | How to audit                            |
-| ---------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------- |
-| `_` match arm                            | opt out of exhaustiveness                                                | search for wildcard arms                |
-| raw TypeScript (backticks)               | anything TypeScript can do, including `new`, classes, `any`, `Promise`   | search for backticks                    |
+| Exit                                      | What it allows                                                           | How to audit                             |
+| ----------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------- |
+| `_` match arm                             | opt out of exhaustiveness                                                | search for wildcard arms                 |
+| Raw TypeScript (`ts { ... }`)             | TypeScript expressions, declarations and types                           | Run `funkscript escape-audit`            |
 | `entry` modules & `funkscript.config.fun` | `Effect.run*` / `ManagedRuntime` at a runtime boundary; project policies | review `entry` / `funkscript.config.fun` |
-| `Effect.die`                             | defects outside the typed error channel                                  | search for `die`                        |
-| `Effect.tryPromise`                      | Promise interop at a boundary                                            | search for `tryPromise`                 |
-| `vite.config.ts`                         | custom build behavior                                                    | normal code review                      |
-| `tsconfig.json`                          | custom typechecking                                                      | normal code review                      |
-| `--no-check`                             | skip the type gate in an emergency                                       | CI should forbid it                     |
+| `Effect.die`                              | defects outside the typed error channel                                  | search for `die`                         |
+| `Effect.tryPromise`                       | Promise interop at a boundary                                            | search for `tryPromise`                  |
+| `vite.config.ts`                          | custom build behavior                                                    | normal code review                       |
+| `tsconfig.json`                           | custom typechecking                                                      | normal code review                       |
+| `--no-check`                              | skip the type gate in an emergency                                       | CI should forbid it                      |
 
 The rule is not “never escape.” The rule is **escape visibly**. Every exit is syntax or
 config a reviewer can search for.

@@ -198,15 +198,9 @@ names =
 
 ### Raw TypeScript
 
-A backtick block is emitted verbatim. It is the explicit escape hatch for statements that do not
-fit the FunkScript surface:
-
-```funkscript
-legacy = `require("some-legacy-package")`
-```
-
-`ts { ... }` is the type-oriented escape hatch and is covered in
-[Interop with TypeScript and JavaScript](#interop-with-typescript-and-javascript).
+Use `ts { ... }` to embed a TypeScript expression, type, or declaration.
+Backticks are [template literals](../../reference/language-rules/#18-template-strings-and-raw-escapes).
+See [TypeScript escape hatches](#ts-typescript-escape-hatches) for examples.
 
 ## Types
 
@@ -1353,13 +1347,9 @@ export schema Settings = ts { Record<string, string> }
 export schema Position = ts { import("vscode-languageserver").Position }
 ```
 
-Backtick blocks are the statement-oriented raw escape hatch:
-
-```funkscript
-legacy = `require("some-legacy-package")`
-```
-
-Raw blocks are emitted in place. Use them sparingly; they are expected to be rare and greppable.
+[Run through the tested example](../../reference/tested-examples/#raw-typescript-and-template-strings)
+to see a backtick template produce text and a `ts { ... }` expression evaluate as TypeScript.
+Use `funkscript escape-audit` to find explicit escapes in a project.
 
 ### Imported TypeScript types as schemas
 

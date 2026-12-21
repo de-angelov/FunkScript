@@ -69,7 +69,7 @@ examples/
 │   ├── markdown-task-manager.fun # Mutative draft updates, `when` early returns, file I/O
 │   ├── order-fulfillment.fun     # Full e-commerce workflow: concurrency, retry, fibers, ts-pattern
 │   ├── pipeline-helpers.fun      # es-toolkit helpers: string slug/casing, math clamp/round, timing
-│   ├── raw-strings.fun           # Verbatim backtick strings, `\{`/`\}` brace escapes, interpolation
+│   ├── raw-strings.fun           # Multiline template strings, escaped braces, and interpolation
 │   ├── service-shape.fun         # Service key vs shape, helper parameters, nested-callback calls
 │   ├── shapes.fun                # Tagged-union `schema`, guards, exhaustive `match`
 │   ├── sql-tagged-templates.fun  # Native Effect SQL tagged templates, row decoding, SQLite in memory

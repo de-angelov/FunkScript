@@ -1,6 +1,5 @@
-// Raw strings: backtick blocks are emitted verbatim into the generated TypeScript.
-// `{name}` is FunkScript interpolation; `\{` and `\}` emit literal braces, which is
-// what you want for CSS, JSON, templates, and other text with curly braces.
+// Backtick templates compile to TypeScript template literals.
+// `${name}` interpolates a value. Escaped braces stay literal in CSS and JSON text.
 import { Console } from "effect"
 
 name = "Ada"

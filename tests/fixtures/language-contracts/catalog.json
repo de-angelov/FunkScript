@@ -196,6 +196,19 @@
           {"args": ["Plovdiv"], "expected": {"before": "Sofia", "after": "Plovdiv"}}
         ]
       }
+    },
+    {
+      "id": "raw-typescript",
+      "title": "Raw TypeScript and template strings",
+      "description": "A template literal produces text. A ts block evaluates the TypeScript expression it contains.",
+      "file": "raw-typescript.fun",
+      "tokens": ["TEMPLATE_STRING", "ts", "TS_CODE"],
+      "behavior": {
+        "export": "inspect",
+        "cases": [
+          {"args": [], "expected": {"text": "new Date(0).toISOString()", "value": "1970-01-01T00:00:00.000Z"}}
+        ]
+      }
     }
   ],
   "legacyTokens": [
@@ -231,8 +244,6 @@
     "JSX_TEXT",
     "NEWLINE",
     "NUMBER",
-    "TEMPLATE_STRING",
-    "TS_CODE",
     "UPPER_IDENTIFIER",
     "_",
     "default",
@@ -248,7 +259,6 @@
     "par",
     "service",
     "true",
-    "ts",
     "when",
     "|>",
     "|>>"
