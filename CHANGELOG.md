@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Interpolating a renderer result that may be asynchronous now suggests resolving
+  the HTML with a `js` binding inside an Effect. The JSX fixture covers both
+  synchronous and promised HTML.
+- Named record schemas support optional keys such as `bio?: JSNullish<String>`
+  and preserve the distinction between omitted, null, and undefined values.
+- The in-place mutation check distinguishes arrays from typed APIs with methods
+  such as `push`, including lowercase aliases for Effect's router.
+- Inlay hints reuse TypeScript programs and refresh when dependency buffers or
+  workspace files change. The editor offers quick fixes for redundant `let`
+  and `const` keywords.
+
 ## 0.2.33
 
 - The formatter preserves quoted record keys, including HTTP header names and
