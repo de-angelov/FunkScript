@@ -10,6 +10,7 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 - [Agent workflow](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/agents.md): prompt, compiler commands, JSON repair and verification.
 - [Authoring skill](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript/SKILL.md): conventions for applications.
 - [Syntax](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/syntax.md): use implemented syntax and skip planned sections.
+- [Feature coverage](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/feature-coverage.md): find supported features and links to their rules.
 - [CLI](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/cli.md): commands and flags.
 - [Diagnostics](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/diagnostics.md): diagnostic codes.
 
@@ -24,6 +25,7 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 - [Pipelines](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/hello.fun)
 - [Typed failures and recovery](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/typed-recovery.fun)
 - [Services](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/greeter-service.fun)
+- [SQL tagged templates](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/sql-tagged-templates.fun)
 - [JSX](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/reactive-widget.funx)
 - [All examples](https://denisangelov.xyz/FunkScript/reference/examples/)
 - [Tested snippets](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/tested-examples.md)

@@ -331,22 +331,20 @@ true
 false
 
 "Hello, {name}!"
-'No {interpolation} here.'
+"Use \{name\} as a placeholder."
 ```
 
 - Decimal, hex, binary, octal, float, exponent, and BigInt literals are supported.
 - Double-quoted strings interpolate with braces.
-- Single-quoted strings are raw: no interpolation.
-- Escapes: `\n`, `\r`, `\t`, `\\`, `\"`, `\'`, `\{`, `\}`, `\u{...}`.
-- A literal brace is written `\{` or `\}`.
+- Double-quoted strings recognize `\n`, `\r`, `\t`, `\\`, `\"`, `\{`, and `\}`.
+- Use `\{` and `\}` for literal braces. For example, `"\{{name}\}"` wraps an interpolated name in braces. A closing brace outside an interpolation can also appear unescaped.
 - Interpolation expressions are balanced; `"{(a + b)}"` is valid.
 - Interpolated values must be `String`, `Number`, or `Boolean` (including branded
   primitives and literal unions). Composite values such as records, arrays, `Option`,
   functions, and `Promise` are rejected with `FS_STRING_CONVERSION`. Extract a field,
-  format the value explicitly, or resolve asynchronous text before interpolating it. Tagged templates are not
-  checked.
-- Multi-line strings are not part of V1. Use a raw TypeScript block or escaped newlines
-  for now.
+  format the value explicitly, or resolve asynchronous text before interpolating it.
+  Backtick literals follow the [template string rules](#18-template-strings-and-raw-escapes).
+- Use backticks for multi-line strings.
 - Neither `null` nor `undefined` is a FunkScript expression literal. Use `Option` (`Some` /
   `None`) for absence and `Effect.void` for unit effects; use `Option.fromNullable` and
   `Option.getOrUndefined` (or raw TypeScript) at a legacy interop boundary.
@@ -427,12 +425,36 @@ for an empty pattern. A slash after a value, as in `total / count`, divides.
 
 ### 1.8 Template strings and raw escapes
 
-Backtick literals are JavaScript/TypeScript template strings (and tagged templates), supporting `${expression}` interpolation and multi-line strings:
+Backtick strings use `${expression}` interpolation and can span multiple lines.
+They compile to TypeScript template literals.
 
 ```funkscript
 greeting = `Hello, ${name}`
-query = sql`SELECT * FROM users WHERE id = ${userId}`
 ```
+
+#### Tagged templates
+
+Put a callable tag immediately before the opening backtick. The tag receives
+the template segments and each interpolated value as separate arguments. The
+tag's implementation determines the result, and its TypeScript signature
+checks the arguments. Generic tags can take type arguments before the backtick.
+
+```funkscript
+import { SqlClient } from "effect/sql"
+
+export findUsers = (name: String) => effect {
+  sql <- SqlClient.SqlClient
+  => rows <- sql<{ id: Number, name: String }>`
+    SELECT id, name FROM users WHERE name = ${name}
+  `
+}
+```
+
+The Effect SQL tag binds `name` as a query parameter. The type argument
+describes the expected row shape at compile time. Use an Effect Schema to
+validate rows at runtime, as in the [runnable SQLite example](../examples/sql-tagged-templates.fun).
+
+#### Raw escapes
 
 Raw escape hatches use `ts { ... }` (raw TypeScript declarations, expressions, or types), `js { ... }` (foreign JS/Promise calls lifted to `Effect`), and `as { ... }` (AssemblyScript Wasm kernels):
 
@@ -3619,9 +3641,8 @@ The formatter is canonical and has no configuration.
 - Blank line between top-level declarations.
 - Imports preserved in source order.
 - Trailing commas in multiline records/arrays.
-- String quotes: double quotes (`"..."`) are the default; single quotes (`'...'`) are
-  preserved whenever the string contains `{` or `"`, since single-quoted strings are raw
-  (non-interpolating).
+- The formatter preserves string values and escapes literal opening braces in
+  double-quoted strings.
 
 `funkscript fmt` writes; `funkscript fmt --check` verifies in CI.
 

@@ -1547,7 +1547,11 @@ export class Emitter {
     const template = lit.parts
       .map((p) => {
         if (p.kind === "StringRawPart")
-          return p.value.replace(/`/g, "\\`").replace(/\${/g, "\\${");
+          return p.value
+            .replace(/\\/g, "\\\\")
+            .replace(/`/g, "\\`")
+            .replace(/\${/g, "\\${")
+            .replace(/\r/g, "\\r");
         return `\${${this.emitInterpolatedExpression(p.expression)}}`;
       })
       .join("");

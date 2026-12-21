@@ -468,9 +468,10 @@ export const DOC_MAP: Record<string, DocDef> = {
     "primitive",
     "type String",
     "UTF-16 text string primitive type.",
-    'Represents immutable textual data. FunkScript strings support string interpolation via curly brace syntax `"{status}: {message}"` and multiline string literals.',
-    'greeting: String = "Hello, FunkScript!"',
-    ["NonEmptyString", "Number", "Boolean"],
+    "Double-quoted strings interpolate expressions in braces. Escape literal braces as `\\{` and `\\}`. Backtick templates support multiple lines.",
+    String.raw`greeting: String = "Hello, FunkScript!"
+placeholder: String = "Use \{name\} here."`,
+    ["NonEmptyString", "Number", "Boolean", "tagged-template"],
   ],
   Number: [
     "primitive",
@@ -972,6 +973,14 @@ export const DOC_MAP: Record<string, DocDef> = {
     "Use a regex with String.split, String.replace, String.match or a test pipeline. Escape a delimiter with a backslash.",
     String.raw`digits: RegExp = /^[0-9]+$/`,
     ["String", "test"],
+  ],
+  "tagged-template": [
+    "operator",
+    "tag`text ${value}`\ntag<Row>`text ${value}`",
+    "Pass template segments and interpolated arguments to a callable tag.",
+    "Backtick templates can span multiple lines. A tag receives the string segments and raw interpolated values, so the tag's signature determines the accepted arguments and result. Generic tags accept type arguments before the opening backtick. See [tagged templates](../syntax.md#tagged-templates) for a parameterized SQL example.",
+    'import { SqlClient } from "effect/sql"\n\nexport findUser = (id: Number) => effect {\n  sql <- SqlClient.SqlClient\n  => rows <- sql<{ id: Number }>`SELECT id FROM users WHERE id = ${id}`\n}',
+    ["String", "effect"],
   ],
   test: [
     "operator",

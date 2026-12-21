@@ -2147,17 +2147,44 @@ UTF-16 text string primitive type.
 type String
 ```
 
-Represents immutable textual data. FunkScript strings support string interpolation via curly brace syntax `"{status}: {message}"` and multiline string literals.
+Double-quoted strings interpolate expressions in braces. Escape literal braces as `\{` and `\}`. Backtick templates support multiple lines.
 
 ### Syntax-checked example
 
 ```funkscript
 greeting: String = "Hello, FunkScript!"
+placeholder: String = "Use \{name\} here."
 ```
 
 
 
-See also: `NonEmptyString`, `Number`, `Boolean`.
+See also: `NonEmptyString`, `Number`, `Boolean`, `tagged-template`.
+
+## `tagged-template`
+
+Pass template segments and interpolated arguments to a callable tag.
+
+```funkscript
+tag`text ${value}`
+tag<Row>`text ${value}`
+```
+
+Backtick templates can span multiple lines. A tag receives the string segments and raw interpolated values, so the tag's signature determines the accepted arguments and result. Generic tags accept type arguments before the opening backtick. See [tagged templates](../syntax.md#tagged-templates) for a parameterized SQL example.
+
+### Syntax-checked example
+
+```funkscript
+import { SqlClient } from "effect/sql"
+
+export findUser = (id: Number) => effect {
+  sql <- SqlClient.SqlClient
+  => rows <- sql<{ id: Number }>`SELECT id FROM users WHERE id = ${id}`
+}
+```
+
+
+
+See also: `String`, `effect`.
 
 ## `tailrec`
 

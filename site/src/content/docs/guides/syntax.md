@@ -30,6 +30,32 @@ and semantics.
 - Long boolean conditions may continue with leading or trailing `and`/`or`; the formatter
   normalizes them to the leading style.
 
+## Strings and escapes
+
+Double-quoted strings interpolate expressions inside braces. Use `\{` and
+`\}` to print literal braces. The same strings support `\"`, `\\`, `\n`, `\r`,
+and `\t`.
+
+```funkscript
+placeholder = "Use \{name\\} here."
+wrapped = (name: String) => "\{{name}\\}"
+```
+
+## Template strings and tagged templates
+
+Backticks support multi-line strings and `${expression}` interpolation. A
+callable tag before the opening backtick receives the interpolated values as
+arguments. For example, an Effect SQL tag binds those values as query parameters.
+
+```funkscript
+greeting = (name: String) => `Hello, ${name}!`
+query = sql<{ id: Number }>`SELECT id FROM users WHERE name = ${name}`
+```
+
+In the query example, `sql` is an acquired `SqlClient` and `name` is a local
+binding. See the [tagged template rules](../../reference/language-rules/#tagged-templates)
+and the [runnable SQLite program](https://github.com/de-angelov/FunkScript/blob/main/examples/sql-tagged-templates.fun).
+
 ## Regular expressions
 
 ```funkscript

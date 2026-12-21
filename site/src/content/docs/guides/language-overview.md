@@ -8,14 +8,15 @@ the [keyword and operator index](../../reference/language/) looks up individual
 terms, and the [language rules](../../reference/language-rules/) are authoritative
 for syntax and semantics.
 
-| Task                         | Read                                        | Try it                                                                                           |
-| ---------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Transform a collection       | [Pipelines](#pipelines)                     | [Hello](https://github.com/de-angelov/FunkScript/blob/main/examples/hello.fun)                   |
-| Handle every data variant    | [Pattern matching](#pattern-matching)       | [Repair a missing case](../../reference/diagnostics/#fix-a-missing-match-arm)                    |
-| Validate external data       | [Schemas](#schemas)                         | [Choose a validator](../schemas/)                                                                |
-| Recover from a typed failure | [Errors and failure](#errors-and-failure)   | [Typed recovery](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun) |
-| Supply a dependency          | [Services and layers](#services-and-layers) | [Greeter](https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun)       |
-| Put the pieces together      | [Complete example](#complete-example)       | [Browse programs](../../reference/examples/)                                                     |
+| Task                         | Read                                                                 | Try it                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Transform a collection       | [Pipelines](#pipelines)                                              | [Hello](https://github.com/de-angelov/FunkScript/blob/main/examples/hello.fun)                         |
+| Handle every data variant    | [Pattern matching](#pattern-matching)                                | [Repair a missing case](../../reference/diagnostics/#fix-a-missing-match-arm)                          |
+| Validate external data       | [Schemas](#schemas)                                                  | [Choose a validator](../schemas/)                                                                      |
+| Parameterize a SQL query     | [Tagged templates](../../reference/language-rules/#tagged-templates) | [SQLite example](https://github.com/de-angelov/FunkScript/blob/main/examples/sql-tagged-templates.fun) |
+| Recover from a typed failure | [Errors and failure](#errors-and-failure)                            | [Typed recovery](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun)       |
+| Supply a dependency          | [Services and layers](#services-and-layers)                          | [Greeter](https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun)             |
+| Put the pieces together      | [Complete example](#complete-example)                                | [Browse programs](../../reference/examples/)                                                           |
 
 ## At a glance
 

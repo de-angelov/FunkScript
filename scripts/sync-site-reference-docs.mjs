@@ -119,6 +119,10 @@ const pages = [
     transform: (body) =>
       body
         .replaceAll(/^```ebnf$/gm, "```text")
+        .replaceAll(
+          "](../examples/sql-tagged-templates.fun)",
+          `](${GITHUB}/examples/sql-tagged-templates.fun)`,
+        )
         .replaceAll("](reference/language.md)", "](../language/)")
         .replaceAll(
           "](tooling.md#project-and-folder-policies)",
@@ -162,6 +166,10 @@ const pages = [
       adaptLanguageHeadings(
         body
           .replaceAll("](../syntax.md)", "](../language-rules/)")
+          .replaceAll(
+            "](../syntax.md#tagged-templates)",
+            "](../language-rules/#tagged-templates)",
+          )
           .replaceAll(`](${GITHUB}/syntax.md)`, "](../language-rules/)"),
       ),
   },

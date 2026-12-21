@@ -1,6 +1,6 @@
 ---
 title: Feature map
-description: Every FunkScript feature by category, with its status (shipped, partial, or planned) and where to read more.
+description: FunkScript language and tooling features by category, with support status and links to the rules and examples.
 ---
 
 This page lists what FunkScript provides today, grouped by category. Each row has a status:
@@ -26,6 +26,9 @@ The repository version of this map, with source file links, is
 | Typed holes (`???`)                                   | Shipped  | An error in `check` and `build` unless `allowHoles` is set. Throws at runtime if reached.                                                                               |
 | Line continuations                                    | Shipped  | Trailing binary operators and pipelines, leading `and`/`or` and `.` chains, multiline grouping, and newline-separated arrays. Logical forms normalize to leading style. |
 | Unicode identifiers                                   | Shipped  | Unicode letters/digits, including astral; caseless scripts are lowerCamel. Mixed-script identifiers warn.                                                               |
+| String and template literals | Shipped | Double quotes interpolate `{value}` and support escaped braces. Backticks support `${value}` and multiple lines. See [Template strings](../language-rules/#18-template-strings-and-raw-escapes). |
+| Tagged templates | Shipped | Tags receive interpolated values as separate arguments and can take type arguments. See [Tagged templates](../language-rules/#tagged-templates) and the [SQLite example](https://github.com/de-angelov/FunkScript/blob/main/examples/sql-tagged-templates.fun). |
+| Regular expression literals | Shipped | Use `/pattern/flags` and [repeatable pattern checks](../../guides/syntax/#regular-expressions). |
 | No classes, `new`, `this`, loops, `if`/`else`, `null` | Non-goal | Use `schema`, `error`, `service`, `match`, Array pipelines, Effect iteration, and `Option`.                                                                             |
 
 ## Bindings and mutability
@@ -33,15 +36,18 @@ The repository version of this map, with source file links, is
 | Feature                                 | Status  | Notes                                                           |
 | --------------------------------------- | ------- | --------------------------------------------------------------- |
 | Immutable bindings (`name = value`)     | Shipped | Deeply immutable at rest.                                       |
+| Destructuring | Shipped | Records and arrays can be destructured in bindings and parameters. See [Bindings and mutability](../../guides/syntax/#bindings-and-mutability). |
 | Local `mut` drafts and `mut` blocks     | Shipped | Copy-on-write updates scoped to one function or `effect` block. |
 | Record spreads and dot-path updates     | Shipped | `{ ...user, profile.name: "Ada" }`.                             |
 | In-place array mutators outside a draft | Shipped | Diagnosed; use `Array` functions or a `mut` draft.              |
+| Checked tail recursion | Shipped | `tailrec` turns direct tail calls into a loop and rejects calls with pending work. See [Checked tail recursion](../language-rules/#65-checked-tail-recursion). |
 
 ## Schemas and data
 
 | Feature                                                     | Status  | Notes                                                                                                                                                         |
 | ----------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Data `schema` (Effect `Schema` plus static type)            | Shipped | Records, refinements, and constructors. See [Syntax](../../guides/syntax/).                                                                                        |
+| Optional schema fields and defaults | Shipped | Use `field?: Type` for omission or a default on a required field. See [Defaults and absent values](../language-rules/#defaults-and-absent-values). |
 | Tagged-union `schema` (`\| Variant(...)`)                   | Shipped | Built on `Data.TaggedEnum`; monomorphic unions emit `Schema.TaggedUnion`.                                                                                     |
 | Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, imported aliases, and non-recursive, unconstrained schema factories. Recursive and constrained unions are type-only. |
 | `error` declarations                                        | Shipped | Tagged errors for the Effect error channel.                                                                                                                   |
@@ -56,6 +62,8 @@ The repository version of this map, with source file links, is
 | -------------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
 | `effect { ... }` blocks with `<-` binding    | Shipped | Lowers to `Effect.gen`. Scoped by default; `effect (unscoped)` opts out.                 |
 | Discard binding `_ <-`                       | Shipped | Runs an effect and ignores its value.                                                    |
+| Final effect bind and return | Shipped | `=> result <- operation()` runs the final effect and returns its success value. See [Effect blocks](../language-rules/#91-effect-blocks-scoped-by-default). |
+| Typed Effect guards | Shipped | `funkscript/effect` turns common checks into typed effects. See [Package entry points](../api/#funkscripteffect). |
 | Typed error recovery (`catch`, `catchTag`)   | Shipped | The error channel accumulates unions automatically. See [Pipelines](../../guides/pipelines/). |
 | Defect demotion (`orDie`)                    | Shipped | Turns typed failures into defects.                                                       |
 | Running effects only in entry modules        | Shipped | `Effect.run*` outside entry modules is diagnosed. Configure entries with `entry`.        |

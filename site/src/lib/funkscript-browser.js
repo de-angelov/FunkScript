@@ -1149,8 +1149,8 @@ var oi = 4,
                   ? (i += '"')
                   : s === "\\"
                     ? (i += "\\")
-                    : s === "{"
-                      ? (i += "{")
+                    : s === "{" || s === "}"
+                      ? (i += s)
                       : (i += "\\" + s);
           continue;
         }
@@ -4039,13 +4039,11 @@ function Ci(t) {
       entries: r.flatMap((c) =>
         c.kind !== "EffectBindStatement"
           ? []
-          : t
-              .collectPatternVariables(c.id)
-              .map((l) => ({
-                kind: "ShorthandEntry",
-                key: { kind: "Identifier", name: l, span: c.id.span },
-                span: c.id.span,
-              })),
+          : t.collectPatternVariables(c.id).map((l) => ({
+              kind: "ShorthandEntry",
+              key: { kind: "Identifier", name: l, span: c.id.span },
+              span: c.id.span,
+            })),
       ),
       span: { start: e, end: t.previous().span.end },
     };
@@ -12445,7 +12443,7 @@ var It = class {
   emitStringLiteral(e) {
     return e.parts.length === 1 && e.parts[0].kind === "StringRawPart"
       ? JSON.stringify(e.parts[0].value)
-      : `\`${e.parts.map((i) => (i.kind === "StringRawPart" ? i.value.replace(/`/g, "\\`").replace(/\${/g, "\\${") : `\${${this.emitInterpolatedExpression(i.expression)}}`)).join("")}\``;
+      : `\`${e.parts.map((i) => (i.kind === "StringRawPart" ? i.value.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\${/g, "\\${").replace(/\r/g, "\\r") : `\${${this.emitInterpolatedExpression(i.expression)}}`)).join("")}\``;
   }
   emitTemplateLiteral(e, n = !0) {
     return `\`${e.parts.map((r) => (r.kind === "StringRawPart" ? r.value.replace(/`/g, "\\`").replace(/\${/g, "\\${") : `\${${n ? this.emitInterpolatedExpression(r.expression) : this.emitExpression(r.expression)}}`)).join("")}\``;

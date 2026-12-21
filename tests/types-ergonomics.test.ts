@@ -378,6 +378,21 @@ export safeThrow = (invalidJson: String) =>
     expect(safeThrow("not json {")).toEqual(Option.none());
   });
 
+  it("preserves escaped characters in double-quoted strings through formatting and emission", () => {
+    const source = String.raw`
+export literal = "\{name\}"
+export show = (name: String) => "\{{name}\}\\{name}\r"
+`.trim();
+
+    for (const input of [source, format(source)]) {
+      const { typescript } = Effect.runSync(compileString(input));
+      expect(evaluateTsFunction(typescript, "literal")).toBe("{name}");
+      expect(evaluateTsFunction(typescript, "show")("Ada")).toBe(
+        "{Ada}\\Ada\r",
+      );
+    }
+  });
+
   it("compiles and executes template literals and tagged templates with type arguments", () => {
     const src = `
 export tagFn = (strings: Array<String>, id: Number) =>

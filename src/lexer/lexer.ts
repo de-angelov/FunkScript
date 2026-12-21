@@ -662,7 +662,7 @@ export class Lexer {
         else if (esc === "r") buffer += "\r";
         else if (esc === '"') buffer += '"';
         else if (esc === "\\") buffer += "\\";
-        else if (esc === "{") buffer += "{";
+        else if (esc === "{" || esc === "}") buffer += esc;
         else buffer += "\\" + esc;
         continue;
       }
