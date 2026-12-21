@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import {
   type InferInput,
   parse,
@@ -22,6 +22,7 @@ import * as testing from "funkscript/test";
 import * as callback from "funkscript/callback";
 import * as js from "funkscript/js";
 import * as runtime from "funkscript/runtime";
+import * as guards from "funkscript/effect";
 
 const values = [
   root.compileString,
@@ -56,6 +57,21 @@ const values = [
   js.jsInterop,
   runtime.withDefault,
 ];
+
+function verifyEffectGuardTypes(input: Option.Option<string>, value: unknown) {
+  const missing = { _tag: "Missing" } as const;
+  const guarded: Effect.Effect<string, typeof missing> =
+    input.pipe(guards.requireSomeOr(missing));
+  const isNumber = (value: unknown) => typeof value === "number";
+  const narrowed: Effect.Effect<number, typeof missing> = guards.requireOr(
+    isNumber,
+    missing,
+  )(value);
+  // @ts-expect-error A number refinement cannot yield a string.
+  const wrong: Effect.Effect<string, typeof missing> = narrowed;
+  return [guarded, narrowed, wrong];
+}
+void verifyEffectGuardTypes;
 
 type PublicTypes =
   | root.CompileOptions

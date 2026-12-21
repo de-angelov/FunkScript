@@ -65,6 +65,7 @@ purpose; the generated [entry point index](reference/api.md) lists package paths
 | Import                   | Purpose                                                                                                                                                                                             |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `funkscript/runtime`     | Runtime helpers referenced by generated FunkScript code: `fromNullishOr`, `fromNullishOrElse`, `optionTry`, `withDefault`, and `withDefaults`.                                                      |
+| `funkscript/effect`      | Typed Effect guards for options, results, booleans, predicates, and non-empty arrays.                                                                                                               |
 | `funkscript/js`          | JavaScript interop helpers, including `jsInterop` and `JsInteropError`.                                                                                                                             |
 | `funkscript/callback`    | Checked callback boundary adapters: `checkedSync`, `checkedSyncVoid`, `checkedEffect`, `decodeCheckedRecord`, and `CallbackBoundaryError`. See [checked foreign callbacks](callback-boundaries.md). |
 | `funkscript/record`      | Record helpers and types: `optionalProperty`, `propertyPresence`, `omit`, and `DistributiveOmit`.                                                                                                   |
@@ -80,6 +81,46 @@ purpose; the generated [entry point index](reference/api.md) lists package paths
 Integration options and peer dependency requirements are documented in the
 [tooling guide](tooling.md) and each integration's API declarations. Optional
 peer packages are only needed when using their corresponding subpath.
+
+## Effect guards
+
+Import guards from `funkscript/effect`. Use them when one branch should succeed
+and the other should fail with a caller-supplied error.
+
+```funkscript
+import { Option } from "effect"
+import { requireSomeOr, requireTrueOr } from "funkscript/effect"
+
+export error NotFound = {
+  resource: String
+}
+export error Forbidden = {
+  resource: String
+}
+
+export requireOwned = (found: Option<Number>, viewerId: Number) => effect {
+  ownerId <- found |> requireSomeOr(NotFound({ resource: "article" }))
+  _ <- ownerId #= viewerId |> requireTrueOr(Forbidden({ resource: "article" }))
+  => ownerId
+}
+```
+
+| Helper                        | Success value                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `requireSomeOr(error)`        | The value inside `Some`                                                        |
+| `requireNoneOr(error)`        | `Void` for `None`                                                              |
+| `requireTrueOr(error)`        | `Void` for `true`                                                              |
+| `requireFalseOr(error)`       | `Void` for `false`                                                             |
+| `requireSuccessOr(error)`     | The value inside a `Result.Success`                                            |
+| `requireFailureOr(error)`     | The value inside a `Result.Failure`                                            |
+| `requireOr(predicate, error)` | The original value if the predicate holds, with narrowing for a type predicate |
+| `requireNonEmptyOr(error)`    | The original array with a non-empty type                                       |
+
+Each guard also accepts its input as the first argument, as in
+`requireSomeOr(found, missing)`. On failure the supplied value becomes the
+typed Effect error. Error arguments are ordinary values evaluated at the call
+site. Use `Effect.fromResult` when you want to keep a `Result`'s existing
+failure instead of supplying a replacement.
 
 ## Compatibility rules
 

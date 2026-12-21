@@ -81,6 +81,11 @@ export load = effect { => result <- foobar() }
 The shorthand returns the effect's success value and preserves its typed
 failure and service requirements under the block's usual scoping rules.
 
+For simple checks inside an effect block, import `requireSomeOr` and
+`requireTrueOr` from `funkscript/effect`. Use `found |> requireSomeOr(missing)`
+to extract a value or fail with `missing`, and
+`allowed |> requireTrueOr(forbidden)` to check a condition. See [Effect guards](public-api.md#effect-guards).
+
 ## Resolve rules before generating code
 
 ```sh

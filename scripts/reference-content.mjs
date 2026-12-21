@@ -52,6 +52,10 @@ const entryPoints = {
     "Compiler-managed helpers. Generated code can apply a default to an undefined prop. In application code, declare the default on the field.",
     'import { withDefault } from "funkscript/runtime";\nconst count = withDefault(undefined, 0); // 0',
   ],
+  "./effect": [
+    "Turn an Option, Result, boolean, predicate, or empty-array check into a typed Effect guard. See the [Effect guard guide](../public-api.md#effect-guards).",
+    'import { Option } from "effect";\nimport { requireSomeOr } from "funkscript/effect";\nconst readName = requireSomeOr(Option.some("Ada"), { _tag: "MissingName" });',
+  ],
 };
 
 const examples = {

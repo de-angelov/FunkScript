@@ -31,7 +31,10 @@ const stripGeneratedHeader = (body) =>
 const adaptLinks = (body) =>
   body
     .replaceAll(/\]\(\.\.\/\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`)
-    .replaceAll("](../public-api.md)", `](${GITHUB}/docs/public-api.md)`)
+    .replaceAll(
+      /\]\((?:\.\.\/)?public-api\.md(#[^)]*)?\)/g,
+      `](${GITHUB}/docs/public-api.md$1)`,
+    )
     .replaceAll("](examples.md)", "](../../reference/examples/)")
     .replaceAll("](tested-examples.md)", "](../../reference/tested-examples/)");
 

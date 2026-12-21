@@ -134,6 +134,16 @@ import { withDefault } from "funkscript/runtime";
 const count = withDefault(undefined, 0); // 0
 ```
 
+### `funkscript/effect`
+
+Turn an Option, Result, boolean, predicate, or empty-array check into a typed Effect guard. See the [Effect guard guide](https://github.com/de-angelov/FunkScript/blob/main/docs/public-api.md#effect-guards).
+
+```ts
+import { Option } from "effect";
+import { requireSomeOr } from "funkscript/effect";
+const readName = requireSomeOr(Option.some("Ada"), { _tag: "MissingName" });
+```
+
 ## Implementation files
 
 | Import                   | Implementation                  |
@@ -151,3 +161,4 @@ const count = withDefault(undefined, 0); // 0
 | `funkscript/callback`    | `./dist/interop/callback.js`    |
 | `funkscript/js`          | `./dist/interop/js.js`          |
 | `funkscript/runtime`     | `./dist/interop/runtime.js`     |
+| `funkscript/effect`      | `./dist/effect/guards.js`       |
