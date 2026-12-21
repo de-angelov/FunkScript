@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.34
+
 - Interpolating a renderer result that may be asynchronous now suggests resolving
   the HTML with a `js` binding inside an Effect. The JSX fixture covers both
   synchronous and promised HTML.
