@@ -288,6 +288,14 @@
     "funkscriptEsbuildPlugin"
   ],
   "funkscript/test": [
+    "AssertFunction",
+    "DescribeFunction",
+    "ExpectFunction",
+    "HookFunction",
+    "MockFunction",
+    "TestFunction",
+    "TestMatchers",
+    "ViApi",
     "afterAll",
     "afterEach",
     "assert",
@@ -319,5 +327,15 @@
     "optionTry",
     "withDefault",
     "withDefaults"
+  ],
+  "funkscript/effect": [
+    "requireFailureOr",
+    "requireFalseOr",
+    "requireNonEmptyOr",
+    "requireNoneOr",
+    "requireOr",
+    "requireSomeOr",
+    "requireSuccessOr",
+    "requireTrueOr"
   ]
 }
