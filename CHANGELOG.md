@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.33
+
 - The formatter preserves quoted record keys, including HTTP header names and
   literal keys containing dots, in expressions, schemas, and record types.
 - `funkscript fmt --explain-pipelines` reports skipped rewrites and their
