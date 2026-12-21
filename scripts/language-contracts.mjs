@@ -31,7 +31,7 @@ export function renderLanguageContracts(contracts) {
 
 # Tested snippets
 
-CI compiles each snippet, runs it and checks the results shown below. The source and expected results come from the same tests.
+CI type-checks each snippet, runs it and checks the results shown below. The source and expected results come from the same tests.
 
 ${contracts
   .map(

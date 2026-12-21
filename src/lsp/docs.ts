@@ -472,6 +472,7 @@ export const DOC_MAP: Record<string, DocDef> = {
     String.raw`greeting: String = "Hello, FunkScript!"
 placeholder: String = "Use \{name\} here."`,
     ["NonEmptyString", "Number", "Boolean", "tagged-template"],
+    ["string-interpolation", "string interpolation"],
   ],
   Number: [
     "primitive",

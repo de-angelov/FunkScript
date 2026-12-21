@@ -85,6 +85,117 @@
           }
         ]
       }
+    },
+    {
+      "id": "string-interpolation",
+      "title": "String interpolation and escaped braces",
+      "description": "Interpolate strings, arithmetic expressions, and booleans. Escaped braces stay in the resulting text.",
+      "file": "string-interpolation.fun",
+      "tokens": ["STRING", "STRING_PART", "INTERPOLATION_START", "INTERPOLATION_END"],
+      "behavior": {
+        "export": "render",
+        "cases": [
+          {"args": ["Ada", 2, true], "expected": "{name}: {Ada}, next: 3, ready: true"},
+          {"args": ["", 0, false], "expected": "{name}: {}, next: 1, ready: false"}
+        ]
+      }
+    },
+    {
+      "id": "tagged-template",
+      "title": "Tagged templates with type arguments",
+      "description": "A tagged template passes its literal segments separately from interpolated values. A type argument can preserve the result type.",
+      "file": "tagged-template.fun",
+      "tokens": ["TEMPLATE_PART"],
+      "behavior": {
+        "export": "label",
+        "cases": [
+          {"args": [42], "expected": {"text": "id=|!", "value": 42}}
+        ]
+      }
+    },
+    {
+      "id": "option-index",
+      "title": "Safe indexing and absence",
+      "description": "Index an array to get an Option. Match Some for a value and None when the index is missing.",
+      "file": "option-index.fun",
+      "tokens": ["[", "]"],
+      "behavior": {
+        "export": "firstOr",
+        "cases": [
+          {"args": [["Ada", "Grace"], "guest"], "expected": "Ada"},
+          {"args": [[], "guest"], "expected": "guest"},
+          {"args": [[""], "guest"], "expected": ""}
+        ]
+      }
+    },
+    {
+      "id": "tagged-union-narrowing",
+      "title": "Narrow a tagged union with match",
+      "description": "Declare a closed set of cases with schema. Each match arm extracts the fields of its own variant.",
+      "file": "tagged-union-narrowing.fun",
+      "tokens": ["schema", "match", "|"],
+      "behavior": {
+        "export": "present",
+        "cases": [
+          {"args": [true], "expected": "Text: ready"},
+          {"args": [false], "expected": "Number: 42"}
+        ]
+      }
+    },
+    {
+      "id": "generic-functions",
+      "title": "Generics, default arguments, and rest parameters",
+      "description": "The generic helper keeps its array element type. An omitted first argument uses the default, and the rest parameter collects the remaining arguments.",
+      "file": "generic-functions.fun",
+      "tokens": ["..."],
+      "behavior": {
+        "export": "sumWithStart",
+        "cases": [
+          {"args": [], "expected": 10},
+          {"args": [0, 2, 3], "expected": 5},
+          {"args": [5], "expected": 5}
+        ]
+      }
+    },
+    {
+      "id": "optional-schema-fields",
+      "title": "Optional fields and schema defaults",
+      "description": "Decoding fills a default when its input key is absent. An optional field can stay omitted.",
+      "file": "optional-schema-fields.fun",
+      "tokens": ["?"],
+      "behavior": {
+        "export": "readSettings",
+        "cases": [
+          {"args": [{}], "expected": {"retries": 3}},
+          {"args": [{"label": "worker", "retries": 0}], "expected": {"label": "worker", "retries": 0}}
+        ]
+      }
+    },
+    {
+      "id": "type-queries",
+      "title": "Derive a type from a value or field",
+      "description": "Use typeof to refer to the type of a binding and an indexed access to extract one field's type.",
+      "file": "type-queries.fun",
+      "tokens": [":"],
+      "behavior": {
+        "export": "configure",
+        "cases": [
+          {"args": [3000], "expected": {"port": 3000, "secure": false}}
+        ]
+      }
+    },
+    {
+      "id": "record-update",
+      "title": "Destructure and update a record",
+      "description": "Destructure a field and use a dot-path spread to update a nested value while keeping the original record.",
+      "file": "record-update.fun",
+      "tokens": ["{", "}"],
+      "behavior": {
+        "export": "setCity",
+        "cases": [
+          {"args": ["Plovdiv"], "expected": {"before": "Sofia", "after": "Plovdiv"}}
+        ]
+      }
     }
   ],
   "legacyTokens": [
@@ -100,13 +211,10 @@
     ",",
     "-",
     ".",
-    "...",
     "/",
-    ":",
     "<=",
     "=",
     ">",
-    "?",
     "???",
     "@!",
     "@=",
@@ -115,8 +223,6 @@
     "EOF",
     "IDENTIFIER",
     "INDENT",
-    "INTERPOLATION_END",
-    "INTERPOLATION_START",
     "JSX_ATTRIBUTE_NAME",
     "JSX_CLOSING_TAG_OPEN",
     "JSX_SLASH_CLOSE",
@@ -125,14 +231,9 @@
     "JSX_TEXT",
     "NEWLINE",
     "NUMBER",
-    "STRING",
-    "STRING_PART",
-    "TEMPLATE_PART",
     "TEMPLATE_STRING",
     "TS_CODE",
     "UPPER_IDENTIFIER",
-    "[",
-    "]",
     "_",
     "default",
     "error",
@@ -141,20 +242,15 @@
     "from",
     "import",
     "js",
-    "match",
     "mut",
     "not",
     "or",
     "par",
-    "schema",
     "service",
     "true",
     "ts",
     "when",
-    "{",
-    "|",
     "|>",
-    "|>>",
-    "}"
+    "|>>"
   ]
 }

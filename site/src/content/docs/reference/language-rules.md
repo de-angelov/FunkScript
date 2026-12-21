@@ -343,7 +343,22 @@ false
 ```
 
 - Decimal, hex, binary, octal, float, exponent, and BigInt literals are supported.
-- Double-quoted strings interpolate with braces.
+- Neither `null` nor `undefined` is a FunkScript expression literal. Use `Option` (`Some` /
+  `None`) for absence and `Effect.void` for unit effects; use `Option.fromNullable` and
+  `Option.getOrUndefined` (or raw TypeScript) at a legacy interop boundary.
+
+#### String interpolation and escapes
+
+Put a value or expression inside braces in a double-quoted string. For example,
+these three bindings produce `"Hello, Ada!"`, `"Use {name} here."`, and `"{Ada}"`.
+
+```funkscript
+name = "Ada"
+greeting = "Hello, {name}!"
+placeholder = "Use \{name\} here."
+wrapped = "\{{name}\}"
+```
+
 - Double-quoted strings recognize `\n`, `\r`, `\t`, `\\`, `\"`, `\{`, and `\}`.
 - Use `\{` and `\}` for literal braces. For example, `"\{{name}\}"` wraps an interpolated name in braces. A closing brace outside an interpolation can also appear unescaped.
 - Interpolation expressions are balanced; `"{(a + b)}"` is valid.
@@ -353,9 +368,6 @@ false
   format the value explicitly, or resolve asynchronous text before interpolating it.
   Backtick literals follow the [template string rules](#18-template-strings-and-raw-escapes).
 - Use backticks for multi-line strings.
-- Neither `null` nor `undefined` is a FunkScript expression literal. Use `Option` (`Some` /
-  `None`) for absence and `Effect.void` for unit effects; use `Option.fromNullable` and
-  `Option.getOrUndefined` (or raw TypeScript) at a legacy interop boundary.
 
 #### Formatting values in strings
 
@@ -3878,7 +3890,7 @@ These are the choices that came out of checking the surface for ambiguity:
 | Decision                                                                      | Why                                                                                                                                                                                                                                                                 |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unified `schema` = Effect `Schema` + Tagged Unions (`\| Variant`) + TS `type` | Naming the keyword `schema` (instead of `type` or `data`) makes it explicit that declarations compile to runtime Effect `Schema` validators + `Data.TaggedEnum` + static TypeScript types.                                                                          |
-| `\|> Schema.*` refinements + `Option<T>` / `= default` in `schema`            | Constraints and branding are schema refinements; optional fields use `Option<T>`, and defaults are applied during decoding (`?` field syntax is rejected).                                                                                                          |
+| Schema refinements, optional keys, and defaults                               | Refinements constrain values. `field?: T` allows an omitted key on a named record schema, `Option<T>` models absence, and `field: T = default` fills in a value during decoding.                                                                                    |
 | `{ ...x, a.b: 1 }` and `mut` for immutable updates (no `with`)                | Shallow spreads emit `{ ...x, k: v }`, while nested dot-paths (`a.b: 1`) and `mut draft = x` / `\|> mut (d) => ...` lower to Mutative's `create(...)` with fast structural sharing on plain `Schema`/`ts-pattern` objects.                                          |
 | Local `mut` + `=` with copy-on-write                                          | `mut` marks local mutable bindings and `\|> mut (d) =>` drafts explicitly up front; reassignment uses normal `=` (no extra `:=` operator) and path updates on a `mut` binding lower to `create(...)`.                                                               |
 | `\|> f(a, _)` pipeline argument placeholder                                   | Lets uncurried multi-argument functions participate in pipelines without throwaway lambdas, while banning nested `_` (`_.x`, `f(g(_))`) to prevent scope ambiguity.                                                                                                 |

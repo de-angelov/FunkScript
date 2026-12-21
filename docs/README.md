@@ -21,6 +21,7 @@ by the language server. It complements the language rules; it does not define im
 language rules.
 
 - [Feature coverage map](feature-coverage.md) — categorized inventory of language, tooling, LSP, integration, and planned features.
+- [FunkScript for TypeScript developers](typescript-guide.md) — TypeScript constructs mapped to supported FunkScript patterns and tested examples.
 - [CLI reference](reference/cli.md) — generated from `src/cli/commands.ts`.
 - [Diagnostic code reference](reference/diagnostics.md) — stable codes, classifications, and explanations.
 - [Public API guide](public-api.md) — supported package entry points and stability guarantees.

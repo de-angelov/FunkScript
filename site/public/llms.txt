@@ -11,6 +11,7 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 - [Authoring skill](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript/SKILL.md): conventions for applications.
 - [Syntax](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/syntax.md): use implemented syntax and skip planned sections.
 - [Feature coverage](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/feature-coverage.md): find supported features and links to their rules.
+- [FunkScript for TypeScript developers](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/typescript-guide.md): compare common constructs and find tested examples.
 - [CLI](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/cli.md): commands and flags.
 - [Diagnostics](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/diagnostics.md): diagnostic codes.
 

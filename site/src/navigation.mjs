@@ -16,6 +16,7 @@ export const sections = [
     label: "Learn the language",
     items: [
       { label: "Syntax tour", slug: "guides/syntax" },
+      { label: "Coming from TypeScript", slug: "guides/from-typescript" },
       { label: "Pipelines", slug: "guides/pipelines" },
       { label: "Language in depth", slug: "guides/language-overview" },
       { label: "Choose a schema", slug: "guides/schemas" },

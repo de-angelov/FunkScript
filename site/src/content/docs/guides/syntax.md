@@ -32,14 +32,23 @@ and semantics.
 
 ## Strings and escapes
 
-Double-quoted strings interpolate expressions inside braces. Use `\{` and
-`\}` to print literal braces. The same strings support `\"`, `\\`, `\n`, `\r`,
-and `\t`.
+### String interpolation
 
+Use braces to interpolate a string, number, boolean, or expression that produces
+one of those values. Escape braces with `\{` and `\}` when they should appear
+in the output. Double-quoted strings also support `\"`, `\\`, `\n`, `\r`, and `\t`.
+
+<!-- prettier-ignore -->
 ```funkscript
-placeholder = "Use \{name\\} here."
-wrapped = (name: String) => "\{{name}\\}"
+name = "Ada"
+greeting = "Hello, {name}!"
+placeholder = "Use \{name\} here."
+wrapped = "\{{name}\}"
 ```
+
+The results are `"Hello, Ada!"`, `"Use {name} here."`, and `"{Ada}"`. See
+[the example CI executes](../../reference/tested-examples/#string-interpolation-and-escaped-braces)
+and [the full string rules](../../reference/language-rules/#string-interpolation-and-escapes).
 
 ## Template strings and tagged templates
 

@@ -110,6 +110,32 @@ const pages = [
       ),
   },
   {
+    source: "docs/typescript-guide.md",
+    target: "site/src/content/docs/guides/from-typescript.md",
+    title: "Coming from TypeScript",
+    description:
+      "Find the FunkScript way to write familiar TypeScript constructs, with runnable examples and tested results.",
+    transform: (body) =>
+      body
+        .replaceAll(
+          /]\(syntax\.md(#[^)]*)?\)/g,
+          "](../../reference/language-rules/$1)",
+        )
+        .replaceAll(
+          /]\(reference\/tested-examples\.md(#[^)]*)?\)/g,
+          "](../../reference/tested-examples/$1)",
+        )
+        .replaceAll(
+          "](feature-coverage.md#8-interop-with-typescript-and-javascript)",
+          "](../../reference/features/#interop)",
+        )
+        .replaceAll("](feature-coverage.md)", "](../../reference/features/)")
+        .replaceAll(
+          /]\(\.\.\/examples\/([^)]+)\)/g,
+          `](${GITHUB}/examples/$1)`,
+        ),
+  },
+  {
     source: "docs/syntax.md",
     target: "site/src/content/docs/reference/language-rules.md",
     title: "Language rules",

@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compileString } from "../src/compiler.js";
+import { typeCheckFiles } from "../src/compiler/check.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { TokenType } from "../src/lexer/tokens.js";
 import {
@@ -93,6 +94,17 @@ describe("documented language contracts", () => {
         ).toBe(true);
     }
   });
+
+  it("type-checks every published snippet", async () => {
+    const { contracts } = await loadLanguageContracts(root);
+    const paths = contracts.map(({ file }: { file: string }) =>
+      resolve(directory, file),
+    );
+    const result = await Effect.runPromise(
+      typeCheckFiles(paths, { cwd: root }),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  }, 30_000);
 
   it.each(catalog.contracts)(
     "compiles and executes the documented $id example",
