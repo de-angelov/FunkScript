@@ -585,7 +585,14 @@ export class Formatter {
     }
 
     if (init.kind === "EffectBlockExpression") {
-      return `\n${this.spaces(indent + this.indentSize)}${this.formatEffectBlock(init, indent + this.indentSize)}`;
+      const block = this.formatEffectBlock(init, indent + this.indentSize);
+      if (
+        init.span.start.line === decl.span.start.line &&
+        !block.includes("\n")
+      ) {
+        return ` ${block}`;
+      }
+      return `\n${this.spaces(indent + this.indentSize)}${block}`;
     }
 
     if (init.kind === "MatchExpression") {
@@ -824,14 +831,30 @@ export class Formatter {
   private formatEffectBlock(expr: EffectBlockExpression, indent = 0): string {
     const innerIndent = indent + this.indentSize;
     const stmtIndent = this.spaces(innerIndent);
-    const items: ASTNode[] = [...expr.body, expr.finalExpression];
-    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) =>
-      i < expr.body.length
-        ? this.formatEffectStatement(expr.body[i], innerIndent)
-        : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
-    );
-
+    const items = expr.hasReturnBind
+      ? expr.body
+      : [...expr.body, expr.finalExpression];
     const prefix = expr.unscoped ? "effect (unscoped)" : "effect";
+    const keepInline =
+      expr.hasReturnBind &&
+      expr.body.length === 1 &&
+      expr.span.start.line === expr.span.end.line &&
+      !this.trailingComments.has(expr.span.end.line);
+
+    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) => {
+      if (i === expr.body.length) {
+        return `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`;
+      }
+      const arrow =
+        expr.hasReturnBind && i === expr.body.length - 1 ? "=> " : "";
+      return arrow + this.formatEffectStatement(expr.body[i], innerIndent);
+    });
+
+    if (keepInline && !lines[0].includes("\n")) {
+      const inline = `${prefix} { ${lines[0].trimStart()} }`;
+      if (indent + inline.length <= this.lineWidth) return inline;
+    }
+
     return `${prefix} {\n${lines.join("\n")}\n${this.spaces(indent)}}`;
   }
 

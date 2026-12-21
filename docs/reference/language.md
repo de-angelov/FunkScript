@@ -178,7 +178,7 @@ Function, match arm, and explicit return arrow.
 (param: Type) => body
 ```
 
-Expression-bodied functions return their expression. Function and effect blocks end with an explicit `=> value`; match arms use `=>` to introduce their result.
+Expression-bodied functions return their expression. Function and effect blocks end with an explicit `=> value`. An effect block can also end with `=> result <- operation()` to bind and return the final effect's success value. Match arms use `=>` to introduce their result.
 
 ### Syntax-checked example
 
@@ -605,7 +605,7 @@ effect {
 }
 ```
 
-Delimits an Effect workflow that compiles to `Effect.gen(function* () { ... })`. Named effect bindings are automatically wrapped in `Effect.fn(name)` for tracing. Bind effects with `<-`, discard results with `_ <-`, and finish with `=> value`. Early exits and errors use typed Effect operations; unhandled error-channel mismatches are reported as FS_UNHANDLED_ERROR.
+Delimits an Effect workflow that compiles to `Effect.gen(function* () { ... })`. Named effect bindings are automatically wrapped in `Effect.fn(name)` for tracing. Bind effects with `<-`, discard results with `_ <-`, and finish with `=> value`. Use `=> result <- operation()` to bind and return the final effect's success value in one step. Unhandled error-channel mismatches are reported as FS_UNHANDLED_ERROR.
 
 ### Syntax-checked example
 

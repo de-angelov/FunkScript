@@ -495,6 +495,7 @@ export interface EffectBlockExpression extends NodeBase {
   kind: "EffectBlockExpression";
   body: EffectStatement[];
   finalExpression: Expression;
+  hasReturnBind?: boolean;
   unscoped?: boolean;
 }
 

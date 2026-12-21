@@ -919,6 +919,30 @@ grade = match
       expect(eff.finalExpression.kind).toBe("PipelineExpression");
     });
 
+    it("allows binding and returning the last effect on one line", () => {
+      const ast = parse("result = effect { => value <- fetchValue() }");
+      const eff = (ast.body[0] as BindingDeclaration)
+        .init as EffectBlockExpression;
+
+      expect(eff).toMatchObject({
+        hasReturnBind: true,
+        body: [
+          {
+            kind: "EffectBindStatement",
+            id: { kind: "Identifier", name: "value" },
+            effect: { kind: "CallExpression" },
+          },
+        ],
+        finalExpression: { kind: "Identifier", name: "value" },
+      });
+    });
+
+    it("rejects statements after a returning effect bind", () => {
+      expect(() =>
+        parse("result = effect {\n  => value <- fetchValue()\n  => 0\n}"),
+      ).toThrow("Effect block return must be the final statement");
+    });
+
     it("parses effect block with binds, discards, local bindings, and final return", () => {
       const ast = parse(`
 getUser = (id: String) => effect {

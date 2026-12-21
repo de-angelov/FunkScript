@@ -1166,6 +1166,26 @@ export getUser = (id: String) =>
     expect(res.typescript).toContain(`return user;`);
   });
 
+  it("emits a returning effect bind like an explicit bind and return", async () => {
+    const source = `
+export lookup = (found: Boolean): Effect<Number, String> => effect {
+  input <- Effect.succeed(found)
+  => result <- match input
+    | true => Effect.succeed(42)
+    | false => Effect.fail("missing")
+}
+`.trim();
+    const expanded = source
+      .replace("=> result <-", "result <-")
+      .replace("\n}", "\n  => result\n}");
+    const { typescript } = await compile(source);
+    expect(typescript).toBe((await compile(expanded)).typescript);
+
+    const { lookup } = evalTypescript(typescript).exports;
+    await expect(Effect.runPromise(lookup(true))).resolves.toBe(42);
+    expect(await Effect.runPromise(Effect.flip(lookup(false)))).toBe("missing");
+  });
+
   it("does not resolve Effect submodule APIs as services", async () => {
     const code = `
 import { HttpClient } from "effect/http"

@@ -624,7 +624,7 @@ var Ne = {
     data: "FunkScript uses 'schema' for all data modeling and tagged unions.",
     interface: "FunkScript has no 'interface'; use 'schema' or 'service'.",
   },
-  ue = {
+  fe = {
     "&&": "FunkScript logical AND is 'and'.",
     "||": "FunkScript logical OR is 'or'.",
     "!": "FunkScript logical NOT is 'not'.",
@@ -785,8 +785,8 @@ var oi = 4,
           this.advanceNewline();
           continue;
         }
-        if (this.matchAhead("&&")) throw new j(ue["&&"], this.currentSpan(2));
-        if (this.matchAhead("||")) throw new j(ue["||"], this.currentSpan(2));
+        if (this.matchAhead("&&")) throw new j(fe["&&"], this.currentSpan(2));
+        if (this.matchAhead("||")) throw new j(fe["||"], this.currentSpan(2));
         if (this.matchAhead("#=")) {
           this.emitToken("#=", "#=", 2);
           continue;
@@ -805,11 +805,11 @@ var oi = 4,
         }
         if (this.matchAhead("===") || this.matchAhead("!==")) {
           let n = this.source.slice(this.offset, this.offset + 3);
-          throw new j(ue[n], this.currentSpan(3));
+          throw new j(fe[n], this.currentSpan(3));
         }
         if (this.matchAhead("==") || this.matchAhead("!=")) {
           let n = this.source.slice(this.offset, this.offset + 2);
-          throw new j(ue[n], this.currentSpan(2));
+          throw new j(fe[n], this.currentSpan(2));
         }
         if (this.matchAhead("//")) {
           this.skipComment();
@@ -843,14 +843,14 @@ var oi = 4,
           this.emitToken("**", "**", 2);
           continue;
         }
-        if (this.matchAhead("??")) throw new j(ue["??"], this.currentSpan(2));
+        if (this.matchAhead("??")) throw new j(fe["??"], this.currentSpan(2));
         if (
           this.matchAhead("++") ||
           this.matchAhead("--") ||
           this.matchAhead(":=")
         ) {
           let n = this.source.slice(this.offset, this.offset + 2);
-          throw new j(ue[n], this.currentSpan(2));
+          throw new j(fe[n], this.currentSpan(2));
         }
         if (e === '"') {
           this.scanStringSegment(!1);
@@ -972,9 +972,9 @@ var oi = 4,
             this.emitToken(n ? ">=" : ">", n ? ">=" : ">", n ? 2 : 1);
             break;
           case "!":
-            throw new j(ue["!"], this.currentSpan(1));
+            throw new j(fe["!"], this.currentSpan(1));
           case ";":
-            throw new j(ue[";"], this.currentSpan(1));
+            throw new j(fe[";"], this.currentSpan(1));
           default:
             throw new j(`Unexpected character '${e}'`, this.currentSpan(1));
         }
@@ -2858,12 +2858,12 @@ function Yt(t) {
       );
   let a = t.consume(
       "JSX_CLOSING_TAG_OPEN",
-      `Expected closing tag for <${me(n)}>`,
+      `Expected closing tag for <${he(n)}>`,
     ).span.start,
     p = yi(t),
     c = t.consume("JSX_TAG_CLOSE", "Expected '>' to close tag");
   if (!as(n, p))
-    throw new R(`Expected closing tag </${me(n)}>, found </${me(p)}>`, p.span);
+    throw new R(`Expected closing tag </${he(n)}>, found </${he(p)}>`, p.span);
   let l = {
     kind: "JSXClosingElement",
     name: p,
@@ -2956,19 +2956,19 @@ function Ei(t) {
     span: { start: e, end: r },
   };
 }
-function me(t) {
+function he(t) {
   switch (t.kind) {
     case "Identifier":
     case "UpperIdentifier":
       return t.name;
     case "MemberExpression":
-      return `${me(t.object)}.${t.property.name}`;
+      return `${he(t.object)}.${t.property.name}`;
     default:
       return "";
   }
 }
 function as(t, e) {
-  return me(t) === me(e);
+  return he(t) === he(e);
 }
 function ki(t) {
   let e = Zt(t);
@@ -3600,7 +3600,7 @@ var ot = class {
     return !1;
   }
 };
-function he(t) {
+function oe(t) {
   let e = !1;
   t.match("NEWLINE") && (e = t.match("INDENT"));
   let n = t.parseExpression();
@@ -3628,7 +3628,7 @@ function Ri(t, e) {
         }
         if (t.match("=>")) {
           let u = t.previous().span.start,
-            d = he(t);
+            d = oe(t);
           (t.consumeNewlineOrEof(),
             s.push({
               kind: "ReturnStatement",
@@ -3641,7 +3641,7 @@ function Ri(t, e) {
         if (t.isAssignmentStart()) {
           let u = t.parseAssignmentTarget();
           t.consume("=", "Expected '=' in assignment");
-          let d = he(t);
+          let d = oe(t);
           (t.consumeNewlineOrEof(),
             s.push({
               kind: "AssignmentStatement",
@@ -3663,7 +3663,7 @@ function Ri(t, e) {
           if (t.check("_")) {
             let u = t.peek().span.start;
             (t.advance(), t.advance());
-            let d = he(t);
+            let d = oe(t);
             (t.consumeNewlineOrEof("Expected newline"),
               s.push({
                 kind: "BindingDeclaration",
@@ -3782,7 +3782,7 @@ function Ii(t) {
         "Early return 'when (...) =>' is rejected outside function context",
         t.previous().span,
       );
-    let i = he(t);
+    let i = oe(t);
     return (
       t.consumeNewlineOrEof(),
       {
@@ -3838,58 +3838,64 @@ function vi(t) {
   try {
     let r = [],
       s,
-      o = () => t.check("}");
-    for (; !o() && !t.isAtEnd();) {
+      o,
+      a = () => t.check("}");
+    for (; !a() && !t.isAtEnd();) {
       for (t.skipNewlines(); t.match("INDENT") || t.match("DEDENT"););
-      if (o()) break;
+      if (a()) break;
       if (t.match("=>")) {
-        for (
-          s = he(t), t.skipNewlines();
-          t.match("INDENT") || t.match("DEDENT");
-        );
-        if (!o() && !t.isAtEnd())
+        if (t.check("IDENTIFIER") && t.peekAhead(1).type === "<-") {
+          let p = t.parseIdentifier();
+          t.advance();
+          let c = oe(t);
+          ((o = { start: p.span.start, end: c.span.end }),
+            r.push({ kind: "EffectBindStatement", id: p, effect: c, span: o }),
+            (s = { ...p }));
+        } else s = oe(t);
+        for (t.skipNewlines(); t.match("INDENT") || t.match("DEDENT"););
+        if (!a() && !t.isAtEnd())
           throw new R(
             "Effect block return must be the final statement",
-            s.span,
+            o ?? s.span,
           );
         break;
       } else if (t.check("when")) r.push(t.parseWhenStatement());
       else if (t.check("_") && t.peekAhead(1).type === "<-") {
         (t.advance(), t.advance());
-        let a = he(t);
+        let p = oe(t);
         (t.consumeNewlineOrEof("Expected newline after discard bind"),
           r.push({
             kind: "EffectDiscardStatement",
-            effect: a,
-            span: { start: a.span.start, end: a.span.end },
+            effect: p,
+            span: { start: p.span.start, end: p.span.end },
           }));
       } else if (
         (t.check("IDENTIFIER") && t.peekAhead(1).type === "<-") ||
         t.isDestructuringEffectBindStart()
       ) {
-        let a =
+        let p =
           t.check("{") || t.check("[")
             ? t.parseBindingPattern()
             : t.parseIdentifier();
         t.consume("<-", "Expected '<-' in effect bind");
-        let p = he(t);
+        let c = oe(t);
         (t.consumeNewlineOrEof("Expected newline after effect bind"),
           r.push({
             kind: "EffectBindStatement",
-            id: a,
-            effect: p,
-            span: { start: a.span.start, end: p.span.end },
+            id: p,
+            effect: c,
+            span: { start: p.span.start, end: c.span.end },
           }));
       } else if (t.isAssignmentStart()) {
-        let a = t.parseAssignmentTarget();
+        let p = t.parseAssignmentTarget();
         t.consume("=", "Expected '=' in assignment");
-        let p = he(t);
+        let c = oe(t);
         (t.consumeNewlineOrEof(),
           r.push({
             kind: "AssignmentStatement",
-            target: a,
-            value: p,
-            span: { start: a.span.start, end: p.span.end },
+            target: p,
+            value: c,
+            span: { start: p.span.start, end: c.span.end },
           }),
           t.skipNewlines());
         continue;
@@ -3902,9 +3908,9 @@ function vi(t) {
         t.isDestructuringBindingStart()
       )
         if (t.check("_")) {
-          let a = t.peek().span.start;
+          let p = t.peek().span.start;
           (t.advance(), t.advance());
-          let p = he(t);
+          let c = oe(t);
           (t.consumeNewlineOrEof("Expected newline"),
             r.push({
               kind: "BindingDeclaration",
@@ -3912,19 +3918,19 @@ function vi(t) {
               id: {
                 kind: "Identifier",
                 name: "_",
-                span: { start: a, end: p.span.end },
+                span: { start: p, end: c.span.end },
               },
-              init: p,
-              span: { start: a, end: p.span.end },
+              init: c,
+              span: { start: p, end: c.span.end },
             }));
         } else {
-          let a = t.parseBindingDeclaration();
-          r.push(a);
+          let p = t.parseBindingDeclaration();
+          r.push(p);
         }
       else {
-        let a = t.parseExpression();
+        let p = t.parseExpression();
         for (t.skipNewlines(); t.match("INDENT") || t.match("DEDENT"););
-        throw o() ? new R(nt, a.span) : new R(_t, a.span);
+        throw a() ? new R(nt, p.span) : new R(_t, p.span);
       }
     }
     if ((t.consume("}", "Expected '}' to close effect block"), !s))
@@ -3933,8 +3939,9 @@ function vi(t) {
       kind: "EffectBlockExpression",
       body: r,
       finalExpression: s,
+      ...(o ? { hasReturnBind: !0 } : {}),
       unscoped: n,
-      span: { start: e, end: s.span.end },
+      span: { start: e, end: (o ?? s.span).end },
     };
   } finally {
     ((t.parsingBraceEffect = i), t.exitScope());
@@ -5627,17 +5634,17 @@ function mt(t) {
   }
   return !1;
 }
-function oe(t) {
+function pe(t) {
   return t.kind === "Identifier" || t.kind === "UpperIdentifier"
     ? [t.name]
     : t.kind === "VariablePattern"
       ? [t.name.name]
       : t.kind === "RestPattern"
-        ? oe(t.argument)
+        ? pe(t.argument)
         : t.kind === "RecordPattern"
-          ? t.fields.flatMap((e) => (e.pattern ? oe(e.pattern) : [e.key.name]))
+          ? t.fields.flatMap((e) => (e.pattern ? pe(e.pattern) : [e.key.name]))
           : t.kind === "ArrayPattern"
-            ? t.elements.flatMap((e) => oe(e))
+            ? t.elements.flatMap((e) => pe(e))
             : [];
 }
 function ee(t, e) {
@@ -6126,13 +6133,13 @@ function dn(t, e, n = !1) {
         A = !!b?.optional;
       (i && i.set(y, A), b?.fields && t.recordScopes.at(-1)?.set(y, b.fields));
     }
-  let o = oe(e.id),
+  let o = pe(e.id),
     a = n && o.length > 0 ? "export " : "",
     p = e.isMut ? "let" : "const",
     c = e.typeAnnotation ? `: ${t.emitTypeNode(e.typeAnnotation)}` : "";
   if (e.id.kind === "RecordPattern" && s && H(e.id, s)) {
     t.addEffectImport("Option");
-    let g = oe(e.id),
+    let g = pe(e.id),
       y =
         e.init.kind === "Identifier" &&
         !g.includes(e.init.name) &&
@@ -6209,7 +6216,7 @@ function dn(t, e, n = !1) {
       let A = new Set(t.primitiveIdentifiers);
       for (let k of g.params) {
         let T = mt(k.typeAnnotation);
-        for (let I of oe(k.name))
+        for (let I of pe(k.name))
           T ? t.primitiveIdentifiers.add(I) : t.primitiveIdentifiers.delete(I);
       }
       let N = g.params
@@ -6274,26 +6281,26 @@ function dn(t, e, n = !1) {
                   Z = W || q?.optional === !0,
                   ne =
                     X?.kind === "RecordTypeNode"
-                      ? X.fields.find((le) => le.name.name === J.key.name)
+                      ? X.fields.find((ue) => ue.name.name === J.key.name)
                           ?.typeAnnotation
                       : void 0;
                 if (J.pattern?.kind === "RecordPattern") {
-                  let le = Ee(t, ne).recordType;
-                  D(J.pattern, q?.fields, le, Z);
+                  let ue = Ee(t, ne).recordType;
+                  D(J.pattern, q?.fields, ue, Z);
                 } else if (J.pattern?.kind === "ArrayPattern") {
-                  let le =
+                  let ue =
                     ne?.kind === "ArrayTypeNode" ? ne.elementType : void 0;
                   for (let $r of J.pattern.elements)
-                    for (let Fn of oe($r)) (S.push([Fn, Z]), v.push([Fn, le]));
+                    for (let Fn of pe($r)) (S.push([Fn, Z]), v.push([Fn, ue]));
                 } else {
-                  let le = J.pattern
+                  let ue = J.pattern
                     ? J.pattern.kind === "VariablePattern"
                       ? J.pattern.name.name
                       : t.emitBindingTarget(J.pattern)
                     : J.key.name;
-                  (S.push([le, Z]),
-                    !Z && q?.fields && x.set(le, q.fields),
-                    ne && v.push([le, ne]));
+                  (S.push([ue, Z]),
+                    !Z && q?.fields && x.set(ue, q.fields),
+                    ne && v.push([ue, ne]));
                 }
               }
             };
@@ -6301,7 +6308,7 @@ function dn(t, e, n = !1) {
             continue;
           }
         }
-        for (let I of oe(T.name)) v.push([I, T.typeAnnotation]);
+        for (let I of pe(T.name)) v.push([I, T.typeAnnotation]);
       }
       (t.parameterScopes.push(new Map(S)),
         t.variableTypeScopes.push(new Map(v)),
@@ -6500,7 +6507,7 @@ function Ki(t, e) {
 function Hi(t) {
   return !(!t || t.kind === "VariablePattern" || t.kind === "WildcardPattern");
 }
-function pe(t, e) {
+function ce(t, e) {
   if (e.kind === "WildcardPattern") return "P._";
   if (e.kind === "LiteralPattern")
     return e.literal.kind === "BooleanLiteral"
@@ -6515,7 +6522,7 @@ function pe(t, e) {
     if (zi.has(e.constructorName.name)) {
       if (e.args.length === 0) return `P.instanceOf(${e.constructorName.name})`;
       if (e.args.length === 1)
-        return `P.intersection(P.instanceOf(${e.constructorName.name}), { message: ${pe(t, e.args[0])} })`;
+        return `P.intersection(P.instanceOf(${e.constructorName.name}), { message: ${ce(t, e.args[0])} })`;
     }
     if (e.args.length === 0) return `{ _tag: "${e.constructorName.name}" }`;
     if (e.constructorName.name === "Some" && e.args.length === 1) {
@@ -6526,11 +6533,11 @@ function pe(t, e) {
         i.kind === "OrPattern" ||
         i.kind === "ConstructorPattern"
       )
-        return `{ _tag: "Some", value: ${pe(t, i)} }`;
+        return `{ _tag: "Some", value: ${ce(t, i)} }`;
       if (i.kind === "RecordPattern") {
         let r = i.fields.filter((s) => !s.isRest && Hi(s.pattern));
         if (r.length > 0)
-          return `{ _tag: "Some", value: { ${r.map((o) => `${o.key.name}: ${pe(t, o.pattern)}`).join(", ")} } }`;
+          return `{ _tag: "Some", value: { ${r.map((o) => `${o.key.name}: ${ce(t, o.pattern)}`).join(", ")} } }`;
       }
     }
     let n = t.getVariantFields?.(e.constructorName.name);
@@ -6538,7 +6545,7 @@ function pe(t, e) {
       let i = [];
       for (let r = 0; r < n.length; r++) {
         let s = e.args[r];
-        Hi(s) && i.push(`${n[r]}: ${pe(t, s)}`);
+        Hi(s) && i.push(`${n[r]}: ${ce(t, s)}`);
       }
       if (i.length > 0)
         return `{ _tag: "${e.constructorName.name}", ${i.join(", ")} }`;
@@ -6546,14 +6553,14 @@ function pe(t, e) {
     return `{ _tag: "${e.constructorName.name}" }`;
   }
   if (e.kind === "OrPattern")
-    return `P.union(${e.patterns.map((i) => pe(t, i)).join(", ")})`;
+    return `P.union(${e.patterns.map((i) => ce(t, i)).join(", ")})`;
   if (e.kind === "RecordPattern")
     return `{ ${e.fields
       .filter((i) => !i.isRest)
       .map((i) =>
         !i.pattern || i.pattern.kind === "VariablePattern"
           ? `${i.key.name}: P._`
-          : `${i.key.name}: ${pe(t, i.pattern)}`,
+          : `${i.key.name}: ${ce(t, i.pattern)}`,
       )
       .join(", ")} }`;
   if (e.kind === "ArrayPattern") {
@@ -6563,7 +6570,7 @@ function pe(t, e) {
         ? n.push("...P.array()")
         : i.kind === "VariablePattern" || i.kind === "WildcardPattern"
           ? n.push("P._")
-          : n.push(pe(t, i));
+          : n.push(ce(t, i));
     return `[${n.join(", ")}]`;
   }
   return "P._";
@@ -6647,15 +6654,15 @@ function te(t) {
           ? t.fields.every((e) => e.isRest || !e.pattern || te(e.pattern))
           : !1;
 }
-function ce(t) {
+function de(t) {
   return t.kind === "VariablePattern"
     ? `VAR:${t.name.name}`
     : t.kind === "WildcardPattern" || t.kind === "LiteralPattern"
       ? "_"
       : t.kind === "RestPattern"
-        ? `...${ce(t.argument)}`
+        ? `...${de(t.argument)}`
         : t.kind === "ArrayPattern"
-          ? `[${t.elements.map((e, n) => (V(e).length > 0 ? `${n}:${ce(e)}` : "_")).join(",")}]`
+          ? `[${t.elements.map((e, n) => (V(e).length > 0 ? `${n}:${de(e)}` : "_")).join(",")}]`
           : t.kind === "RecordPattern"
             ? `{${t.fields
                 .filter(
@@ -6664,14 +6671,14 @@ function ce(t) {
                 .map((n) =>
                   n.isRest
                     ? `...${n.key.name}`
-                    : `${n.key.name}:${n.pattern ? ce(n.pattern) : `VAR:${n.key.name}`}`,
+                    : `${n.key.name}:${n.pattern ? de(n.pattern) : `VAR:${n.key.name}`}`,
                 )
                 .sort()
                 .join(",")}}`
             : t.kind === "ConstructorPattern"
-              ? `${t.constructorName.name}(${t.args.map((e) => ce(e)).join(",")})`
+              ? `${t.constructorName.name}(${t.args.map((e) => de(e)).join(",")})`
               : t.kind === "OrPattern"
-                ? `OR(${t.patterns.map((e) => ce(e)).join("|")})`
+                ? `OR(${t.patterns.map((e) => de(e)).join("|")})`
                 : "_";
 }
 function yt(
@@ -6742,14 +6749,14 @@ function z(t, e, n, i) {
   if (e.kind === "OrPattern") {
     let a = e.patterns[0];
     if (!a) return [];
-    let p = ce(a);
-    if (e.patterns.every((d) => ce(d) === p))
+    let p = de(a);
+    if (e.patterns.every((d) => de(d) === p))
       return z(t, a, n, { ...i, nextTemp: s });
     let l = Array.from(new Set(o)),
       u = e.patterns.map((d) => {
         let m = s(),
           h = [...z(t, d, m, { nextTemp: s }), `return { ${l.join(", ")} };`];
-        return `.with(${pe(t, d)}, (${m}) => {
+        return `.with(${ce(t, d)}, (${m}) => {
       ${h.join(`
       `)}
     })`;
@@ -6981,7 +6988,7 @@ var yn = new Set([
             d += `
   .otherwise(${T})`;
           } else {
-            let T = pe(this.context, P.pattern),
+            let T = ce(this.context, P.pattern),
               I = this.emitArmHandler(P.body, P.pattern, e.scrutinee, f);
             if (P.guard) {
               let C;
@@ -7239,7 +7246,7 @@ ${i("Success", "onSuccess")}
         let a = i?.kind === "Identifier" ? i.name : void 0,
           p = n.patterns[0];
         if (p?.kind === "RecordPattern") {
-          let l = ce(p),
+          let l = de(p),
             u = V(p);
           if (
             u.length > 0 &&
@@ -7248,7 +7255,7 @@ ${i("Success", "onSuccess")}
             n.patterns.every(
               (m) =>
                 m.kind === "RecordPattern" &&
-                ce(m) === l &&
+                de(m) === l &&
                 m.fields.every(
                   (f) =>
                     !f.isRest &&
@@ -9253,7 +9260,7 @@ var Za = new Set([...Se.String, "lines"]),
     "increment",
     "decrement",
   ]),
-  de = {
+  le = {
     lessThan: "isLessThan",
     lessThanOrEqualTo: "isLessThanOrEqualTo",
     greaterThan: "isGreaterThan",
@@ -9289,8 +9296,8 @@ function Nn(t, e) {
     ? "linesIterator"
     : t === "decode"
       ? "decodeUnknown"
-      : (e === "Number" || e === "DateTime") && t in de
-        ? de[t]
+      : (e === "Number" || e === "DateTime") && t in le
+        ? le[t]
         : t;
 }
 function ms(t) {
@@ -9762,7 +9769,7 @@ var St = class {
     if (Qe.has(e)) return n === "Struct" || n === "Record" ? "Struct" : void 0;
     if (bn.has(e)) return n === "Number" ? "Duration" : void 0;
     if (n && this.isCompanionOperation(n, e)) return n;
-    if ($n.has(e) || e in de || ve.has(e)) return;
+    if ($n.has(e) || e in le || ve.has(e)) return;
     let i = En(e).filter(
       (r) => r !== "Schema" || e === "decode" || n === "Schema",
     );
@@ -9779,7 +9786,7 @@ var St = class {
           ? Qe.has(n)
           : e === "Boolean" || e === "Function"
             ? !1
-            : e === "DateTime" && n in de
+            : e === "DateTime" && n in le
               ? !0
               : (Se[e]?.includes(n) ?? !1);
   }
@@ -9819,9 +9826,9 @@ var St = class {
         );
       return;
     }
-    if ($n.has(i) || i in de) {
-      if (r === "Number" || (r === "DateTime" && i in de)) return;
-      if (i in de) {
+    if ($n.has(i) || i in le) {
+      if (r === "Number" || (r === "DateTime" && i in le)) return;
+      if (i in le) {
         let o = Nn(i, "Number"),
           a = Nn(i, "DateTime");
         throw new ie(
@@ -12264,7 +12271,7 @@ var It = class {
     return "_";
   }
   collectBindingNames(e) {
-    return oe(e);
+    return pe(e);
   }
   emitExpression(e) {
     switch (e.kind) {
@@ -12681,7 +12688,7 @@ var It = class {
       ) {
         let s = e.callee.name;
         if (
-          s in de ||
+          s in le ||
           (!this.bindings.has(s) && !this.userEffectBindings.has(s))
         ) {
           let o = this.emitExpression(e.args[0]),
@@ -13709,7 +13716,7 @@ ${m}
 ${d}${a}`;
   }
   formatJsxSelfClosingElement(e, n = 0) {
-    let i = me(e.name);
+    let i = he(e.name);
     return this.formatJsxOpeningTag(
       i,
       e.attributes,
@@ -13747,7 +13754,7 @@ ${d}${a}`;
     return Math.max(0, n.span.start.line - e.span.end.line);
   }
   formatJsxElement(e, n = 0) {
-    let i = me(e.openingElement.name),
+    let i = he(e.openingElement.name),
       r = this.formatJsxOpeningTag(
         i,
         e.openingElement.attributes,
@@ -14011,7 +14018,7 @@ var Ct = class {
       case "WhenStatement":
         return e.consequent ? [e.consequent] : [];
       case "EffectBlockExpression":
-        return [...e.body, ...(e.finalExpression ? [e.finalExpression] : [])];
+        return e.hasReturnBind ? e.body : [...e.body, e.finalExpression];
       case "MatchExpression":
         return e.arms;
       case "MatchArm":
@@ -14451,9 +14458,15 @@ ${this.spaces(n + this.indentSize)}${l}`
       if (r !== null)
         return `
 ${this.spaces(n + this.indentSize)}${r}`;
-      if (i.kind === "EffectBlockExpression")
-        return `
-${this.spaces(n + this.indentSize)}${this.formatEffectBlock(i, n + this.indentSize)}`;
+      if (i.kind === "EffectBlockExpression") {
+        let s = this.formatEffectBlock(i, n + this.indentSize);
+        return i.span.start.line === e.span.start.line &&
+          !s.includes(`
+`)
+          ? ` ${s}`
+          : `
+${this.spaces(n + this.indentSize)}${s}`;
+      }
       if (
         i.kind === "MatchExpression" &&
         !(
@@ -14633,14 +14646,29 @@ ${this.spaces(n)}}`;
     formatEffectBlock(e, n = 0) {
       let i = n + this.indentSize,
         r = this.spaces(i),
-        s = [...e.body, e.finalExpression],
-        o = this.formatCommentedList(s, r, (p, c) =>
-          c < e.body.length
-            ? this.formatEffectStatement(e.body[c], i)
-            : `=> ${this.formatExpression(e.finalExpression, i)}`,
+        s = e.hasReturnBind ? e.body : [...e.body, e.finalExpression],
+        o = e.unscoped ? "effect (unscoped)" : "effect",
+        a =
+          e.hasReturnBind &&
+          e.body.length === 1 &&
+          e.span.start.line === e.span.end.line &&
+          !this.trailingComments.has(e.span.end.line),
+        p = this.formatCommentedList(s, r, (c, l) =>
+          l === e.body.length
+            ? `=> ${this.formatExpression(e.finalExpression, i)}`
+            : (e.hasReturnBind && l === e.body.length - 1 ? "=> " : "") +
+              this.formatEffectStatement(e.body[l], i),
         );
-      return `${e.unscoped ? "effect (unscoped)" : "effect"} {
-${o.join(`
+      if (
+        a &&
+        !p[0].includes(`
+`)
+      ) {
+        let c = `${o} { ${p[0].trimStart()} }`;
+        if (n + c.length <= this.lineWidth) return c;
+      }
+      return `${o} {
+${p.join(`
 `)}
 ${this.spaces(n)}}`;
     }

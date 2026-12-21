@@ -57,6 +57,7 @@ For runtime decoding, declare a schema with one leading-pipe variant per local n
 - Keep expected failures in `Result<A, E>` for synchronous work or `Effect<A, E, R>` for workflows that need effects or services. Use `Option<A>` for absence when the caller needs no error detail.
 - Use `map` for a pure success transformation and `flatMap` when the next stage returns a `Result` or `Effect` of its own. A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `|> catch` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
 - Use an `effect { ... }` block when later steps need several earlier values. Keep effects composed until the runtime boundary. For cancellable work started by a React effect, `Effect.runCallback` returns the function React can call during cleanup.
+- To bind and immediately return the final effect's success value, you can write `=> result <- operation()` as the last statement. A block with only that step can be written as `effect { => result <- operation() }`. Use `=> expression` to return a computed value.
 
 See [typed recovery](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun)
 for a runnable example. The validator exposes `EmptyName` and the caller chooses when to recover.
@@ -205,7 +206,7 @@ See `docs/syntax.md` §5.1 (pipelines), §10 (services and layers), and §11 (mo
 | TS Schema      | `schema Name = from ts<ImportedTsType>`                     | Wrap external TS types cleanly                                     |
 | Error          | `export error NotFound = { id: String }`                    | Recoverable error in Effect `E` channel                            |
 | Service / DI   | `export service Repo = { ... }` + `Repo { effect { ... } }` | Provide with `\|> provide(RepoLive)`; avoids manual `Layer.effect` |
-| Effect block   | `effect { u <- Repo.find(id); => u }`                       | Discard side effects explicitly: `_ <- Console.log(...)`           |
+| Effect block   | `effect { => user <- Repo.find(id) }`                       | Optional final bind and return. Discard values with `_ <- effect`. |
 | Match          | `match x \| Some(v) => v \| None => 0`                      | Omit `\| _ =>` for compile-time exhaustiveness                     |
 | Guard          | `\| Circle(r) when r <= 0 => 0`                             | Subjectless: `match \| n > 0 => "pos" \| _ => "non-pos"`           |
 | Local draft    | `mut d = user` / `u \|> mut (d) => d.name = "Ada"`          | Shallow record update: `{ ...u, name: "Ada" }`                     |

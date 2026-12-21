@@ -64,6 +64,23 @@ See [services and layers](syntax.md#10-services-and-layers),
 [pipelines](syntax.md#51-type-directed-pipeline-resolution-auto-namespace), and
 [modules](syntax.md#11-modules) for full examples.
 
+## Return the result of the final effect
+
+When an effect block ends with `result <- operation()` followed by
+`=> result`, you can write `=> result <- operation()` as the final statement.
+Use a single binding name. Keep `=> expression` when returning a transformed
+value or a record of several results.
+
+```funkscript
+import { Effect } from "effect"
+
+foobar = () => Effect.succeed(42)
+export load = effect { => result <- foobar() }
+```
+
+The shorthand returns the effect's success value and preserves its typed
+failure and service requirements under the block's usual scoping rules.
+
 ## Resolve rules before generating code
 
 ```sh

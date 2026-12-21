@@ -49,7 +49,7 @@ The design rule is simple:
 | Error                        | `error NotFound = { id: String }`                                                                |
 | Service                      | `service Greeter = { greet: (name: String) => Effect<String> }`                                    |
 | Layer (pure / effectful)     | `Greeter { ... }` or `Greeter { effect { ... } }`                                               |
-| Effect block                 | `effect { user <- UserRepo.find(id); => user }` (braces required)                                |
+| Effect block                 | `effect { => user <- UserRepo.find(id) }` (optional final bind and return)                      |
 | Effect bind                  | `name <- effect`                                                                                 |
 | Discard effect               | `_ <- effect`                                                                                    |
 | Typed hole                   | `???` or `??? "todo: handle pagination"`                                                         |
@@ -2538,6 +2538,24 @@ export const getUser = (id: string) =>
       return { user, org };
     }),
   );
+```
+
+When the last step runs an effect and returns its success value, you can
+combine `result <- readFile(file)` and `=> result` on one line:
+
+```funkscript
+export processFile = (path: String) => effect {
+  file <- acquireFile(path)
+  => result <- readFile(file)
+}
+```
+
+The shorthand takes a single binding name and must be the last statement in
+the block. Both forms use the same error propagation and scoping. A block with
+only that step can fit on one line:
+
+```funkscript
+export load = effect { => result <- foobar() }
 ```
 
 #### Scoped vs. Unscoped Effects (`effect` vs. `effect (unscoped)`)

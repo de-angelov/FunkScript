@@ -374,6 +374,7 @@ export function parseEffectBlock(
   try {
     const body: EffectStatement[] = [];
     let finalExpression: Expression | undefined;
+    let returnBindSpan: Expression["span"] | undefined;
 
     const atEnd = () => ctx.check(TokenType.RBRACE);
     while (!atEnd() && !ctx.isAtEnd()) {
@@ -384,7 +385,24 @@ export function parseEffectBlock(
       if (atEnd()) break;
 
       if (ctx.match(TokenType.ARROW)) {
-        finalExpression = parseIndentedRhs(ctx);
+        if (
+          ctx.check(TokenType.IDENTIFIER) &&
+          ctx.peekAhead(1).type === TokenType.LARROW
+        ) {
+          const id = ctx.parseIdentifier();
+          ctx.advance(); // consume '<-'
+          const effect = parseIndentedRhs(ctx);
+          returnBindSpan = { start: id.span.start, end: effect.span.end };
+          body.push({
+            kind: "EffectBindStatement",
+            id,
+            effect,
+            span: returnBindSpan,
+          });
+          finalExpression = { ...id };
+        } else {
+          finalExpression = parseIndentedRhs(ctx);
+        }
         ctx.skipNewlines();
         while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
           /* skip */
@@ -392,7 +410,7 @@ export function parseEffectBlock(
         if (!atEnd() && !ctx.isAtEnd()) {
           throw new ParseError(
             "Effect block return must be the final statement",
-            finalExpression.span,
+            returnBindSpan ?? finalExpression.span,
           );
         }
         break;
@@ -501,8 +519,9 @@ export function parseEffectBlock(
       kind: "EffectBlockExpression",
       body,
       finalExpression,
+      ...(returnBindSpan ? { hasReturnBind: true } : {}),
       unscoped,
-      span: { start, end: finalExpression.span.end },
+      span: { start, end: (returnBindSpan ?? finalExpression.span).end },
     };
   } finally {
     ctx.parsingBraceEffect = prevParsingBraceEffect;

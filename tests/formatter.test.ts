@@ -496,6 +496,27 @@ export program =
     expect(format(formatted)).toBe(formatted);
   });
 
+  it("preserves effect return binds and their comments", () => {
+    const formatted = format(`export program = effect {
+      // Fetch the final value.
+      => result<-fetchNumber() // Keep this comment.
+}`);
+
+    expect(formatted).toBe(`export program =
+  effect {
+    // Fetch the final value.
+    => result <- fetchNumber()  // Keep this comment.
+  }
+`);
+    expect(format(formatted)).toBe(formatted);
+  });
+
+  it("keeps a short effect return bind on one line", () => {
+    const formatted = format("export program = effect {=> x<-foobar()}");
+    expect(formatted).toBe("export program = effect { => x <- foobar() }\n");
+    expect(format(formatted)).toBe(formatted);
+  });
+
   it("formats pipelines with proper alignment", () => {
     const unformatted = `
 export main =

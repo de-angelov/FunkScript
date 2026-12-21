@@ -300,10 +300,9 @@ export class CommentAttachments {
       case "WhenStatement":
         return node.consequent ? [node.consequent] : [];
       case "EffectBlockExpression":
-        return [
-          ...node.body,
-          ...(node.finalExpression ? [node.finalExpression] : []),
-        ];
+        return node.hasReturnBind
+          ? node.body
+          : [...node.body, node.finalExpression];
       case "MatchExpression":
         return node.arms;
       case "MatchArm":
