@@ -156,6 +156,8 @@ export interface EmitterOptions {
   markPipelineSources?: boolean;
   /** Guard addition when executing in the browser without the project type checker. */
   guardAddition?: boolean;
+  /** Annotate emitted identifiers for tools that map positions back to FunkScript. */
+  markIdentifier?: (name: string, offset: number) => string;
   /** Mark native comparisons and additions for the compiler's operand checks. */
   markNumericComparisonOperands?: boolean;
   /** Wrap logical `and`/`or` operands so the checker can enforce boolean-only use. */
@@ -1287,12 +1289,21 @@ export class Emitter {
       : this.emitExpression(expr);
   }
 
+  private emitIdentifier(identifier: Identifier | UpperIdentifier): string {
+    return (
+      this.options.markIdentifier?.(
+        identifier.name,
+        identifier.span.start.offset,
+      ) ?? identifier.name
+    );
+  }
+
   public emitBindingTarget(target: BindingTarget | Pattern): string {
     if (target.kind === "Identifier" || target.kind === "UpperIdentifier") {
-      return target.name;
+      return this.emitIdentifier(target);
     }
     if (target.kind === "VariablePattern") {
-      return target.name.name;
+      return this.emitIdentifier(target.name);
     }
     if (target.kind === "WildcardPattern" || target.kind === "LiteralPattern") {
       return "";
@@ -1304,16 +1315,16 @@ export class Emitter {
     if (target.kind === "RecordPattern") {
       const fields = target.fields.map((f) => {
         if (f.isRest) {
-          return `...${f.key.name}`;
+          return `...${this.emitIdentifier(f.key)}`;
         }
         if (
           !f.pattern ||
           (f.pattern.kind === "VariablePattern" &&
             f.pattern.name.name === f.key.name)
         ) {
-          return f.key.name;
+          return this.emitIdentifier(f.key);
         }
-        return `${f.key.name}: ${this.emitBindingTarget(f.pattern)}`;
+        return `${this.emitIdentifier(f.key)}: ${this.emitBindingTarget(f.pattern)}`;
       });
       return `{ ${fields.join(", ")} }`;
     }
@@ -1381,11 +1392,11 @@ export class Emitter {
               ([_, info]) => info.defaultBinding,
             );
             if (defaults.length > 0) {
-              return `({ ...${expr.name}, ${defaults.map(([key, info]) => `${key}: ${info.defaultBinding}`).join(", ")} })`;
+              return `({ ...${this.emitIdentifier(expr)}, ${defaults.map(([key, info]) => `${key}: ${info.defaultBinding}`).join(", ")} })`;
             }
           }
         }
-        return expr.name;
+        return this.emitIdentifier(expr);
       case "Placeholder":
         return this.emitCtx.currentPlaceholderParam ?? "__placeholder";
       case "TypedHole":
@@ -1526,7 +1537,7 @@ export class Emitter {
         );
       }
     }
-    return expr.property.name;
+    return this.emitIdentifier(expr.property);
   }
 
   public emitMutativeRecipe(expr: MutBlockExpression): string {
@@ -2449,9 +2460,10 @@ export class Emitter {
             val = `${val} as const`;
           }
           if (e.kind === "ShorthandEntry" && !this.options.markCallArguments) {
-            return keyName;
+            return this.emitIdentifier(e.key);
           }
-          return `${emitPropertyKey(keyName)}: ${val}`;
+          const key = emitPropertyKey(keyName);
+          return `${key === keyName ? this.emitIdentifier(e.key) : key}: ${val}`;
         }
         return "";
       });

@@ -55,6 +55,33 @@ describe("playground browser compiler", () => {
     );
   });
 
+  it("maps repeated names to their own TypeScript declarations and uses", () => {
+    const source = [
+      "export numeric = (value: Number) => value + 1",
+      "export textual = (value: String) => value",
+    ].join("\n");
+    const plain = compileFunkScript(source);
+    const result = compileFunkScript(source, {
+      includeIdentifierOffsets: true,
+    });
+
+    expect(plain.ok && result.ok).toBe(true);
+    if (!plain.ok || !result.ok) return;
+    expect(result.typescript).toBe(plain.typescript);
+    expect(plain.identifierOffsets).toBeUndefined();
+    const sourceOffsets = [...source.matchAll(/\bvalue\b/g)].map(
+      (match) => match.index,
+    );
+    const outputOffsets = [...result.typescript.matchAll(/\bvalue\b/g)].map(
+      (match) => match.index,
+    );
+    expect(sourceOffsets).toHaveLength(4);
+    expect(outputOffsets).toHaveLength(4);
+    expect(
+      sourceOffsets.map((offset) => result.identifierOffsets?.get(offset)),
+    ).toEqual(outputOffsets);
+  });
+
   it("supports modularEffectImports option", () => {
     const source = [
       'import { Console } from "effect"',

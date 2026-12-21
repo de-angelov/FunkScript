@@ -5,7 +5,10 @@ import {
   formatFunkScript,
   FUNKSCRIPT_VERSION,
 } from "./funkscript-browser.js";
-import { ensureMonacoConfigured } from "./monaco-funkscript.js";
+import {
+  ensureMonacoConfigured,
+  registerFunkScriptSymbolHover,
+} from "./monaco-funkscript.js";
 import { PLAYGROUND_EXAMPLES } from "./playground-examples.js";
 import {
   decodeShareState,
@@ -129,6 +132,13 @@ export function initPlayground(root: HTMLElement): void {
     "",
     "typescript",
     monaco.Uri.parse("file:///playground.tsx"),
+  );
+  let hoverPositions:
+    { version: number; offsets: ReadonlyMap<number, number> } | undefined;
+  registerFunkScriptSymbolHover(inputModel, tsModel, (offset) =>
+    hoverPositions?.version === inputModel.getVersionId()
+      ? hoverPositions.offsets.get(offset)
+      : undefined,
   );
   const astModel = monaco.editor.createModel(
     "",
@@ -257,11 +267,16 @@ export function initPlayground(root: HTMLElement): void {
     const result = compileFunkScript(source, {
       jsx: isJsx,
       modularEffectImports: Boolean(modularCheckbox?.checked),
+      includeIdentifierOffsets: true,
     });
     const elapsed = (performance.now() - start).toFixed(1);
 
     if (result.ok) {
       lastErrorLocation = null;
+      hoverPositions = result.identifierOffsets && {
+        version: inputModel.getVersionId(),
+        offsets: result.identifierOffsets,
+      };
       latestTs = result.typescript;
       latestAst = JSON.stringify(result.ast, null, 2);
       latestTokens = formatTokens(result.tokens);
@@ -283,6 +298,7 @@ export function initPlayground(root: HTMLElement): void {
         diagnosticEl.textContent = "";
       }
     } else {
+      hoverPositions = undefined;
       latestTs = latestAst = latestTokens = "";
       for (const model of [tsModel, astModel, tokensModel]) {
         if (model.getValue()) model.setValue("");

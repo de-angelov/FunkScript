@@ -223,6 +223,7 @@ const ENTRY_SOURCE = `
 import { Lexer, LexerError } from "./src/lexer/lexer.ts";
 import { Parser, ParseError } from "./src/parser/parser.ts";
 import { Emitter } from "./src/emitter/emitter.ts";
+import { collectIdentifierOffsets } from "./src/emitter/identifier-offsets.ts";
 import { format } from "./src/formatter/index.ts";
 import { FunkScriptError } from "./src/errors.ts";
 
@@ -274,13 +275,24 @@ export function compileFunkScript(source, options = {}) {
     const parser = new Parser(tokens, filename, source);
     const ast = parser.parse();
     phase = "emit";
-    const emitter = new Emitter(ast, undefined, {
+    const emitterOptions = {
       modularEffectImports: options.modularEffectImports ?? false,
       guardAddition: options.guardAddition ?? false,
-    });
-    const typescript = emitter.emit();
+    };
+    const typescript = new Emitter(ast, undefined, emitterOptions).emit();
     const targetExtension = filename.endsWith(".funx") ? ".tsx" : ".ts";
-    return { ok: true, typescript, targetExtension, ast, tokens };
+    let identifierOffsets;
+    if (options.includeIdentifierOffsets) {
+      try {
+        identifierOffsets = collectIdentifierOffsets(ast, emitterOptions, typescript);
+      } catch {
+        // Hover metadata is optional when a lowering cannot be annotated.
+      }
+    }
+    return {
+      ok: true, typescript, targetExtension, ast, tokens,
+      ...(identifierOffsets ? { identifierOffsets } : {}),
+    };
   } catch (error) {
     return { ok: false, error: extractErrorInfo(error, source, phase) };
   }
@@ -350,6 +362,7 @@ export type CompilePlaygroundResult =
       targetExtension: string;
       ast: unknown;
       tokens: unknown[];
+      identifierOffsets?: ReadonlyMap<number, number>;
     }
   | { ok: false; error: PlaygroundErrorInfo };
 
@@ -364,6 +377,7 @@ export declare function compileFunkScript(
     jsx?: boolean;
     modularEffectImports?: boolean;
     guardAddition?: boolean;
+    includeIdentifierOffsets?: boolean;
   },
 ): CompilePlaygroundResult;
 

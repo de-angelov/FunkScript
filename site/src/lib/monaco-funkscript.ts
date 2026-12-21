@@ -2,6 +2,71 @@ import * as monaco from "monaco-editor";
 
 let initialized = false;
 
+export function registerFunkScriptSymbolHover(
+  source: monaco.editor.ITextModel,
+  output: monaco.editor.ITextModel,
+  getOutputOffset: (sourceOffset: number) => number | undefined,
+): void {
+  const provider = monaco.languages.registerHoverProvider("funkscript", {
+    async provideHover(model, position, token) {
+      if (model !== source || output.isDisposed()) return null;
+      const word = model.getWordAtPosition(position);
+      if (!word) return null;
+      const start = {
+        lineNumber: position.lineNumber,
+        column: word.startColumn,
+      };
+      const offset = getOutputOffset(model.getOffsetAt(start));
+      if (offset === undefined) return null;
+
+      const sourceVersion = model.getVersionId();
+      const outputVersion = output.getVersionId();
+      try {
+        const getWorker = await monaco.typescript.getTypeScriptWorker();
+        const worker = await getWorker(output.uri);
+        const info:
+          | {
+              displayParts?: { text: string }[];
+              documentation?: { text: string }[];
+            }
+          | undefined = await worker.getQuickInfoAtPosition(
+          output.uri.toString(),
+          offset,
+        );
+        if (
+          token.isCancellationRequested ||
+          model.isDisposed() ||
+          output.isDisposed() ||
+          model.getVersionId() !== sourceVersion ||
+          output.getVersionId() !== outputVersion
+        )
+          return null;
+
+        const signature = info?.displayParts?.map((part) => part.text).join("");
+        if (!signature) return null;
+        const documentation = info?.documentation
+          ?.map((part) => part.text)
+          .join("");
+        return {
+          range: new monaco.Range(
+            start.lineNumber,
+            start.column,
+            start.lineNumber,
+            word.endColumn,
+          ),
+          contents: [
+            { value: `\`\`\`typescript\n${signature}\n\`\`\`` },
+            ...(documentation ? [{ value: documentation }] : []),
+          ],
+        };
+      } catch {
+        return null;
+      }
+    },
+  });
+  source.onWillDispose(() => provider.dispose());
+}
+
 const HOVER_DOCS: Record<string, { signature: string; doc: string }> = {
   schema: {
     signature: "schema Name = { ... } | Variant(...)",
@@ -285,8 +350,8 @@ export function ensureMonacoConfigured(): void {
         }
       }
 
+      if (!Object.hasOwn(HOVER_DOCS, key)) return null;
       const info = HOVER_DOCS[key];
-      if (!info) return null;
 
       return {
         range,

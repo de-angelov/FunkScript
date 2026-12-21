@@ -15,6 +15,7 @@ export type CompilePlaygroundResult =
       targetExtension: string;
       ast: unknown;
       tokens: unknown[];
+      identifierOffsets?: ReadonlyMap<number, number>;
     }
   | { ok: false; error: PlaygroundErrorInfo };
 
@@ -29,6 +30,7 @@ export declare function compileFunkScript(
     jsx?: boolean;
     modularEffectImports?: boolean;
     guardAddition?: boolean;
+    includeIdentifierOffsets?: boolean;
   },
 ): CompilePlaygroundResult;
 
