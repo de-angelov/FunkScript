@@ -65,8 +65,9 @@ export config = {
 ```
 
 `indentSize` is an integer from 1 to 8 (default 2), `lineWidth` from 40 to 240
-(default 100), and `pipelineStyle` is `"bare"` or `"qualified"`. Project
-indentation controls formatter output for the file. See the
+(default 100), and `pipelineStyle` is `"bare"` (the default) or `"qualified"`.
+The CLI, language server, and Prettier plugin use the nearest config above the
+file. Project indentation takes precedence over editor and Prettier preferences. See the
 [formatter guide](../../guides/tooling/#formatter) for examples.
 
 ### Optional authoring rules

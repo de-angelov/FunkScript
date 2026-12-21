@@ -160,6 +160,10 @@ const pages = [
         )
         .replaceAll("](tooling.md)", `](${GITHUB}/docs/tooling.md)`)
         .replaceAll(
+          "](tooling.md#formatter-preferences)",
+          "](../../guides/tooling/#formatter)",
+        )
+        .replaceAll(
           "](rejected-syntax.md)",
           `](${GITHUB}/docs/rejected-syntax.md)`,
         )

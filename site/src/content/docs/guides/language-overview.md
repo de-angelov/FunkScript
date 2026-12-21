@@ -1459,7 +1459,8 @@ suite = it.effect("expires after one hour", () =>
 
 ### Formatter and project policy
 
-The formatter is canonical and has no style configuration beyond `indentSize` and `lineWidth`:
+Set `indentSize`, `lineWidth`, and `pipelineStyle` under `format` in
+`funkscript.config.fun`.
 
 ```funkscript
 export config = {
@@ -1469,13 +1470,18 @@ export config = {
   noDeepDestructure: ["app/domain", "app/services"]
   maxDestructureDepth: 2
   effectOnly: ["app/domain"]
-  format: { indentSize: 2, lineWidth: 100 }
+  format: {
+    indentSize: 4
+    lineWidth: 80
+    pipelineStyle: "qualified"
+  }
 }
 ```
 
 `funkscript.config.fun` is parsed as a single literal exported record and is never executed. It is
 loaded by `check`, `build`, `emit`, `run`, the REPL, the language server, and the Vite and Bun
-plugins.
+plugins. The CLI formatter, language server, and Prettier plugin use the nearest
+config above the file. See [formatter settings](../../reference/configuration/#formatting).
 
 ### Editor and build integrations
 

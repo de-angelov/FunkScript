@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import prettier from "prettier";
 import { format } from "../src/formatter/index.js";
+import prettierPlugin from "../src/formatter/prettier.js";
 import {
   loadProjectConfig,
   loadFormatConfigForFile,
@@ -80,6 +82,33 @@ describe("formatter project settings", () => {
       options: { tabSize: 2, insertSpaces: true },
     });
     expect(edits?.[0].newText).toContain('\n    "aaaaaaaaaaaa",');
+  });
+
+  it("uses the nearest project settings ahead of Prettier's tab width", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "fun-format-prettier-"));
+    try {
+      const nested = path.join(root, "nested");
+      mkdirSync(nested);
+      writeFileSync(
+        path.join(root, "funkscript.config.fun"),
+        "export config = { format: { indentSize: 2, lineWidth: 100 } }",
+      );
+      writeFileSync(
+        path.join(nested, "funkscript.config.fun"),
+        "export config = { format: { indentSize: 4, lineWidth: 40 } }",
+      );
+      const source =
+        'items = ["aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc"]\n';
+      const formatted = await prettier.format(source, {
+        filepath: path.join(nested, "a.fun"),
+        plugins: [prettierPlugin],
+        tabWidth: 2,
+      });
+      expect(formatted).toBe(format(source, { indentSize: 4, lineWidth: 40 }));
+      expect(formatted).toContain('\n    "aaaaaaaaaaaa",');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("formats untitled documents without resolving a filesystem path", () => {

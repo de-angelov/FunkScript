@@ -131,14 +131,21 @@ The formatter accepts `.fun` and `.funx` sources and uses the nearest
 
 ```funkscript
 export config = {
-  format: { indentSize: 2, lineWidth: 100 }
+  format: {
+    indentSize: 4
+    lineWidth: 80
+    pipelineStyle: "qualified"
+  }
 }
 ```
 
-`indentSize` ranges from 1 to 8 (default 2) and `lineWidth` from 40 to 240 (default 100).
-The width is a target for records, lists, and pipelines, not a hard limit. Project
-indentation overrides the editor's tab size. The CLI `fmt` command and the language server
-share the same configuration.
+`indentSize` ranges from 1 to 8 and defaults to 2. `lineWidth` ranges from 40 to
+240 and defaults to 100. The formatter uses the width as a target for records,
+lists, and pipelines. `pipelineStyle` accepts `"bare"` (the default) and `"qualified"`.
+
+The CLI, language server, and `funkscript/prettier` plugin use the same project
+settings. Project indentation takes precedence over the editor tab size and
+Prettier's `tabWidth`.
 
 ## Recommended workflow
 

@@ -546,15 +546,29 @@ supported `Effect` constructor. The action retains parentheses and the qualified
 callee to preserve the surrounding expression and name resolution. Multi-statement
 thunks, record overloads, and other member calls are left unchanged.
 
-Formatter preferences can be set in `funkscript.config.fun`:
+### Formatter preferences
+
+Set formatter preferences under `format` in `funkscript.config.fun`.
 
 ```funkscript
 export config = {
-  format: { indentSize: 2, lineWidth: 100 }
+  format: {
+    indentSize: 4
+    lineWidth: 80
+    pipelineStyle: "qualified"
+  }
 }
 ```
 
-`indentSize` is an integer from 1 to 8 (default 2); `lineWidth` is an integer from 40 to 240 (default 100). The width is a target used when formatting records, lists, and pipelines; it is not a hard limit for every expression. The `fmt` command and language server use the closest config above each file. Project indentation overrides the editor's tab size. Leading and trailing `and`/`or` continuations are supported; the formatter normalizes them to leading style.
+`indentSize` ranges from 1 to 8 and defaults to 2. `lineWidth` ranges from 40 to
+240 and defaults to 100. The formatter uses the width as a target for records,
+lists, and pipelines. `pipelineStyle` defaults to `"bare"` and also accepts
+`"qualified"`. The formatter normalizes `and` and `or` continuations to leading style.
+
+`funkscript fmt`, the language server, and the `funkscript/prettier` plugin read
+the nearest config above the file. A project `indentSize` takes precedence over
+the editor tab size and Prettier's `tabWidth`. If the project omits
+`indentSize`, the editor or Prettier can supply its indentation preference.
 
 To measure conversion on a representative file without changing it, build FunkScript and run `node scripts/benchmark-pipeline-style.mjs path/to/file.fun bare`. The report includes elapsed time, converted and skipped stages, and peak process memory; compare results on the same machine and input.
 

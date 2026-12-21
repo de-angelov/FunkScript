@@ -3648,9 +3648,11 @@ Upon exiting the `Scope` (whether by success, failure, or fiber interruption), t
 
 ## 14. Formatting
 
-The formatter is canonical and has no configuration.
+Set `indentSize`, `lineWidth`, and `pipelineStyle` under `format` in
+`funkscript.config.fun`. The CLI, language server, and Prettier plugin use the
+nearest config above the source file. See [formatter preferences](../../guides/tooling/#formatter).
 
-- 2 spaces.
+- Two spaces per indentation level by default.
 - No semicolons.
 - One statement per line.
 - One pipeline stage per line when there are three or more stages.
@@ -3927,4 +3929,4 @@ These are the choices that came out of checking the surface for ambiguity:
 | Nullary variant values, nullary error calls                                   | `Red` is a value; `Boom({})` allocates a fresh `Error` for stack traces. The compiler enforces the distinction.                                                                                                                                                     |
 | Non-final bare expressions banned in `effect`                                 | Prevents silently creating an effect and never running it.                                                                                                                                                                                                          |
 | Semicolons rejected                                                           | Newlines are the only statement separator.                                                                                                                                                                                                                          |
-| Formatter has no config                                                       | Go-style: one format, no bikeshedding.                                                                                                                                                                                                                              |
+| Formatter preferences                                                         | Project config controls indentation, line width, and pipeline style.                                                                                                                                                                                                |
