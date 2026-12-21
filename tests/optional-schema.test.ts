@@ -124,11 +124,62 @@ describe("named schemas with Option fields", () => {
     ).toBe(true);
   });
 
-  it("rejects '?' syntax in schema fields", async () => {
+  it("preserves omitted, null, and undefined keys in wire records", async () => {
+    const code = `export schema Wire = { bio?: JSNullish<String>, name?: String }
+export schema Generic<A> = { value?: JSNullish<A> }
+export empty: Wire = {}
+export encoded: SchemaInput<Wire> = { bio: "Ada" }`;
+    const checked = await typeCheck(code, "wire.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { Wire, WireFromUnknown, Generic } = await execute(code);
+    for (const input of [
+      {},
+      { bio: null },
+      { bio: undefined },
+      { bio: "Ada" },
+    ]) {
+      expect(WireFromUnknown(input)).toStrictEqual(input);
+      expect(Schema.encodeSync(Wire)(input)).toStrictEqual(input);
+    }
+    expect(() => WireFromUnknown({ name: undefined })).toThrow();
+    expect(() => WireFromUnknown({ bio: 123 })).toThrow();
+    expect(Schema.decodeUnknownSync(Generic(Schema.String))({})).toStrictEqual(
+      {},
+    );
+    expect(
+      Schema.decodeUnknownSync(Generic(Schema.String))({ value: null }),
+    ).toStrictEqual({ value: null });
+    expect(format(code)).toContain("bio?: JSNullish<String>");
+    expect(format(format(code))).toBe(format(code));
+  });
+
+  it("rejects defaults on optional schema keys", async () => {
     await expectCompileError(
       'schema Bad = { label?: String = "x" }',
-      /Optional '\?' schema field syntax is disabled/,
+      /optional schema field.*default/i,
     );
+  });
+
+  it("uses a wire schema and existing Effect helpers across a module boundary", async () => {
+    const model = "export schema ProfilePatch = { bio?: JSNullish<String> }";
+    const consumer = `import { Option, Record } from "effect"
+import { ProfilePatch } from "./model.fun"
+export response = (bio: Option<String>): ProfilePatch => { bio: Option.getOrNull(bio) }
+export fieldErrors = (field: String, message: String) => Record.singleton(field, [message])`;
+    const checked = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        { "model.fun": model, "consumer.fun": consumer },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+
+    const { response, fieldErrors } = await execute(
+      consumer.replace('import { ProfilePatch } from "./model.fun"', model),
+    );
+    expect(response(Option.none())).toStrictEqual({ bio: null });
+    expect(response(Option.some(""))).toStrictEqual({ bio: "" });
+    expect(fieldErrors("bio", "is too long")).toEqual({ bio: ["is too long"] });
   });
 
   it("supports nested schema field defaults", async () => {

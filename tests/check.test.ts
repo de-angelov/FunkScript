@@ -1717,6 +1717,21 @@ export addDraft = (items: Array<Number>, item: Number) =>
       ).toEqual([]);
     });
 
+    it("distinguishes array mutation from typed APIs with the same method", async () => {
+      const source = `Router = { push: (value: Number) => value }
+router = Router
+Items = [1]
+export run = () => [router.push(2), Items.push(3)]`;
+      const result = await Effect.runPromise(
+        typeCheckSource(source, "lib/typed-mutation.fun"),
+      );
+      expect(
+        result.diagnostics.filter(
+          (d) => d.diagnosticCode === "FS_INPLACE_MUTATION",
+        ),
+      ).toEqual([expect.objectContaining({ line: 4, column: 37 })]);
+    });
+
     it("quarantines legacy TS globals and guides developer to proper Effect tools", async () => {
       // 1. Bare native API references and TypeError
       const resultLegacy = await Effect.runPromise(

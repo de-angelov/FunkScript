@@ -1,6 +1,9 @@
 import { getDiagnosticCatalogEntry } from "./diagnostic-catalog.js";
 import { BANNED_SYMBOLS } from "../lexer/tokens.js";
 
+export const ASYNC_STRING_INTERPOLATION_GUIDANCE =
+  "Resolve the asynchronous string before interpolating it. In an effect block, use 'html <- js render(...)', then interpolate 'html'.";
+
 /** Provide specific guidance only when the lexer identifies a known syntax error. */
 export function syntaxGuidance(
   message: string,
@@ -9,6 +12,18 @@ export function syntaxGuidance(
     return getDiagnosticCatalogEntry("FS_NON_TAIL_RECURSION");
   if (message.startsWith("Invalid regular expression literal:"))
     return getDiagnosticCatalogEntry("FS_INVALID_REGEX");
+  if (
+    message.startsWith("String interpolation requires") &&
+    message.includes(ASYNC_STRING_INTERPOLATION_GUIDANCE)
+  ) {
+    const entry = getDiagnosticCatalogEntry("FS_STRING_CONVERSION");
+    return {
+      ...entry,
+      explanation:
+        "Synchronous interpolation would stringify a pending Promise as '[object Promise]'.",
+      suggestedAction: ASYNC_STRING_INTERPOLATION_GUIDANCE,
+    };
+  }
   if (
     message.startsWith("String interpolation requires") ||
     message.startsWith("Operator '+' adds numbers or joins strings")

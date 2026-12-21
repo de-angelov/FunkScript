@@ -78,6 +78,9 @@ function editorDiskInputs(
     [...files.keys()].map((file) => path.resolve(file)),
   );
   const inputs = new Map<string, string>();
+  const directories = new Set(
+    [...virtualFiles].map((file) => path.dirname(file)),
+  );
   for (const name of program.getSourceFileNames()) {
     const file = path.resolve(String(name));
     const pathParts = file.split(path.sep);
@@ -92,6 +95,11 @@ function editorDiskInputs(
       continue;
     const stamp = diskInputStamp(file);
     if (stamp !== undefined) inputs.set(file, stamp);
+    directories.add(path.dirname(file));
+  }
+  for (const directory of directories) {
+    const stamp = diskInputStamp(directory);
+    if (stamp !== undefined) inputs.set(directory, stamp);
   }
   for (const manifest of [
     "package.json",
@@ -169,6 +177,14 @@ function getEditorProject(
     return project;
   }
 
+  if (
+    files.size === previous.files.size &&
+    [...files].every(([file, source]) => previous.files.get(file) === source)
+  ) {
+    state.projects.delete(key);
+    state.projects.set(key, previous);
+    return previous;
+  }
   const removedPaths = [...previous.files.keys()].filter(
     (file) => !files.has(file),
   );

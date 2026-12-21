@@ -225,6 +225,14 @@ Use `digits: RegExp = /^[0-9]+$/` and `text |> test(digits)` for Boolean validat
 
 ## Micro-Patterns (Testing & JS Interop)
 
+- For a server renderer returning `String | Promise<String>`, bind
+  `html <- js render(...)` inside an `effect` block and interpolate `html`.
+  String coercion of a pending Promise produces `[object Promise]`.
+- In wire schemas, use `field?: JSNullish<String>` when omitted, null, and
+  undefined must remain distinct. Use `field: Option<String>` to normalize
+  those cases. Use `Option.getOrNull` for explicit JSON nulls and
+  `Record.singleton(field, [message])` for dynamic keys.
+
 ```funkscript
 // 1. Native test file (tests/*.test.fun)
 import { describe, it, expect } from "funkscript/test"

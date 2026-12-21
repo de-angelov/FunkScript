@@ -1,4 +1,5 @@
 import path from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { signatureHelpTypeScript7 } from "../src/lsp/signature-help-ts7.js";
 import { inspectEditorTypeScript } from "../src/lsp/typescript7-probe.js";
@@ -87,6 +88,33 @@ const value = choose(${marker});`;
       signatureHelpTypeScript7(file, source, marker, 0, new Map())
         ?.signatures[0].label,
     ).toContain("value: number");
+  });
+
+  it("refreshes an unchanged editor buffer when its on-disk dependency changes", () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-probe-"));
+    try {
+      const entry = path.join(directory, "entry.ts");
+      const dependency = path.join(directory, "dependency.ts");
+      const source = `import { current } from "./dependency.js";
+declare const ${marker}: any;
+const value = current(${marker});`;
+      const signature = () =>
+        signatureHelpTypeScript7(entry, source, marker, 0, new Map())
+          ?.signatures[0].label;
+      writeFileSync(
+        dependency,
+        "export const current = (value: string) => value;",
+      );
+      expect(signature()).toContain("value: string");
+      expect(signature()).toContain("value: string");
+      writeFileSync(
+        dependency,
+        "export const current = (count: number) => count;",
+      );
+      expect(signature()).toContain("count: number");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("keeps per-overload documentation separate", () => {

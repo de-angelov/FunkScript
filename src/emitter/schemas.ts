@@ -75,9 +75,10 @@ export function emitSchemaDeclaration(
       const schemaFields = decl.body.fields
         .map((f) => {
           const fieldKey = emitPropertyKey(f.name.name);
-          const optionInner = !f.defaultValue
-            ? extractOptionInnerType(f.typeAnnotation)
-            : undefined;
+          const optionInner =
+            !f.optional && !f.defaultValue
+              ? extractOptionInnerType(f.typeAnnotation)
+              : undefined;
           if (optionInner) {
             const innerSchema = emitSchemaTypeField(ctx, optionInner);
             return `  ${fieldKey}: Schema.OptionFromOptionalNullOr(${innerSchema}, { onNoneEncoding: "omit" })`;

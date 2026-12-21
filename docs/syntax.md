@@ -342,8 +342,8 @@ false
 - Interpolation expressions are balanced; `"{(a + b)}"` is valid.
 - Interpolated values must be `String`, `Number`, or `Boolean` (including branded
   primitives and literal unions). Composite values such as records, arrays, `Option`,
-  functions, and `Promise` are rejected with `FS_STRING_CONVERSION` instead of printing
-  `[object Object]`; extract a field or format them explicitly. Tagged templates are not
+  functions, and `Promise` are rejected with `FS_STRING_CONVERSION`. Extract a field,
+  format the value explicitly, or resolve asynchronous text before interpolating it. Tagged templates are not
   checked.
 - Multi-line strings are not part of V1. Use a raw TypeScript block or escaped newlines
   for now.
@@ -626,7 +626,7 @@ const answer = () => 42;
 - Functions use `name = (params) => ...`. Neither `fn` nor `function` is supported; there is no second function keyword, no method
   shorthand, and no class method syntax. An object field that holds a function uses the
   same lambda: `{ greet: (name) => ... }`.
-- Optionality in FunkScript is modeled explicitly with `Option<T>` (for FunkScript values and schemas) or `JSOptional<T>` / `JSNullish<T>` (at foreign JS/TS boundaries). The `?` optional parameter/field syntax is disabled.
+- Model domain absence with `Option<T>`. At JavaScript boundaries, use `JSOptional<T>` or `JSNullish<T>` for raw values. In named record schemas, use `field?: T` when the key itself can be omitted. Function parameters and inline record types use explicit optionality types.
 - A defaulted parameter, such as `(count: Number = 5)`, accepts omission or
   `undefined` and is a plain `Number` inside the function. Its default is evaluated
   once at each function call when needed, and does not replace `false`, `0`, empty
@@ -663,7 +663,27 @@ export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnkn
 
 `ProfileFromUnknown` validates and decodes its input; `SchemaInput<Profile>` alone
 does not. Encoding the decoded value with Effect Schema produces ordinary optional
-JavaScript properties again. Optional schema fields cannot also have a default.
+JavaScript properties again.
+
+Use an optional key in a named record schema when an omitted property and a
+property set to `null` mean different things, such as in a PATCH request.
+
+```funkscript
+export schema UpdateProfile = {
+  displayName?: String
+  bio?: JSNullish<String>
+}
+```
+
+`displayName` can be absent or a string. `bio` can also be present with a value
+of `null` or `undefined`. Decoding and encoding preserve whether the key exists.
+An optional key cannot have a default. Use `field: Option<T>` when omission
+and nullish values should all decode to `Option.none()`.
+
+For JSON response fields, `Option.getOrNull` produces an explicit null from
+`Option.none()` and keeps present values, including an empty string. Use
+`Record.singleton(field, [message])` from Effect to build a record with a
+dynamic field name.
 
 Schema defaults apply during **decoding** for data. React never decodes props, so
 in a `.funx` component whose parameter is `SchemaInput<Props>` for a **local or
@@ -714,7 +734,7 @@ export parseVote = (input: Unknown) => StorageVoteFromUnknown(input)
 
 These declarations emit Effect schemas and derive their static types. Decoding is
 explicit and checks the input; the resulting values retain their JavaScript shape.
-Optional fields in structural members decode to `Option`, as in record schemas.
+Fields typed as `Option<T>` in structural members decode as they do in named record schemas.
 Literal and structural members cannot be mixed with tagged constructors in one union.
 
 Use a leading pipe for each member to combine two or more non-generic errors
@@ -909,6 +929,22 @@ framework. JSX record spreads follow the optional-record rules above: forwarding
 is limited to verified component contracts, and a spread creates the normal
 JavaScript props object rather than preserving record identity. Unknown values
 must be narrowed or decoded before they can be used as known props.
+
+A renderer that returns `String` can be interpolated directly. For a renderer
+that returns `String | Promise<String>`, bind the result with `js` in an
+Effect and interpolate the resolved HTML.
+
+```funkscript
+export renderDocument = (render: () => String | Promise<String>) =>
+  effect {
+    html <- js render()
+    => "<!DOCTYPE html>{html}"
+  }
+```
+
+The same binding accepts synchronous HTML and awaits a Promise. A renderer
+throw or rejection becomes a typed `JsInteropError`. For JSX runtimes that
+return an element object, pass the element to the runtime's HTML renderer first.
 
 ### 3.2 Calls and methods
 

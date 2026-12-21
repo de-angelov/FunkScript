@@ -126,6 +126,7 @@ export interface RecordSchema extends NodeBase {
 
 export interface RecordFieldSchema extends DeclaredField {
   kind: "RecordFieldSchema";
+  optional?: boolean;
   /** Inline `|>` refinement stages, e.g. `field: String |> Schema.isMinLength(1)`. */
   refinement?: Expression;
   defaultValue?: Expression;

@@ -142,7 +142,11 @@ export function findInlayHints(
     inspectEditorTypeScript(
       file,
       files,
-      { jsx: file.endsWith(".tsx"), nodeImportsFrom: generated },
+      {
+        jsx: file.endsWith(".tsx"),
+        nodeImportsFrom: generated,
+        reuseNativeProcess: cache !== undefined,
+      },
       (sourceFile, checker) => {
         const checked = { checker, sourceFile };
         const tsVars = new Map<string, ts.VariableDeclaration[]>();

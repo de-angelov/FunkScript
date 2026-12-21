@@ -4,6 +4,7 @@ import type { Program, RecordTypeNode, Span, TypeNode } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
+import { ASYNC_STRING_INTERPOLATION_GUIDANCE } from "./syntax-guidance.js";
 
 class StringConversionError extends Error {
   constructor(
@@ -95,9 +96,13 @@ function interpolationError(
   source: string,
   offset: number,
   received: string,
+  asynchronousString: boolean,
 ): StringConversionError {
+  const guidance = asynchronousString
+    ? ASYNC_STRING_INTERPOLATION_GUIDANCE
+    : "Interpolate a primitive field or format the value explicitly.";
   return new StringConversionError(
-    `String interpolation requires a String, Number, or Boolean value; got ${received}. Interpolate a primitive field or format the value explicitly. See docs/syntax.md#4-operators.`,
+    `String interpolation requires a String, Number, or Boolean value; got ${received}. ${guidance} See docs/syntax.md#4-operators.`,
     spanAtOffset(source, offset),
   );
 }
@@ -187,10 +192,14 @@ export function validateStringConversions(
         if (kind === "interpolation") {
           const type = checker.getTypeAtLocation(node.arguments[2]);
           if (!interpolatableKind(type, checker)) {
+            const awaited = checker.getAwaitedType(type);
             throw interpolationError(
               source,
               offset,
               checker.typeToString(type),
+              awaited !== undefined &&
+                awaited.id !== type.id &&
+                singleKind(awaited, checker) === "string",
             );
           }
         } else if (kind === "+") {

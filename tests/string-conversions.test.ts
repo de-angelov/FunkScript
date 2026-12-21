@@ -118,7 +118,7 @@ export show = (value: Option<String>) => "Value: " + value`,
       `export show = (items: Array<String>) => "Items: " + items`,
       "Operator '+' adds numbers or joins strings",
     ],
-  ])("rejects %s", async (_name, source, expectedMessage) => {
+  ])("rejects %s", async (name, source, expectedMessage) => {
     const result = await typeCheck(source, "unsafe-strings.fun");
     expect(result.success).toBe(false);
     const diagnostics = conversionDiagnostics(result);
@@ -126,9 +126,31 @@ export show = (value: Option<String>) => "Value: " + value`,
     expect(diagnostics[0]).toMatchObject({
       category: "error",
       diagnosticCode: "FS_STRING_CONVERSION",
-      explanation: expect.stringContaining("[object Object]"),
+      explanation: expect.stringContaining(
+        name === "Promise interpolation"
+          ? "[object Promise]"
+          : "[object Object]",
+      ),
     });
     expect(diagnostics[0]?.message).toContain(expectedMessage);
+  });
+
+  it("guides async-capable TSX renderers to a native Effect binding", async () => {
+    const source = `import { renderToStaticMarkup } from "react-dom/server"
+Layout = () => <main>hello</main>
+render = (deferred: Boolean) =>
+  html = renderToStaticMarkup(Layout())
+  => match deferred
+    | true => Promise.resolve(html)
+    | false => html
+export show = (deferred: Boolean) => "<!DOCTYPE html>{render(deferred)}"`;
+    const result = await typeCheck(source, "async-render.funx");
+    expect(conversionDiagnostics(result)).toEqual([
+      expect.objectContaining({
+        suggestedAction: expect.stringContaining("html <- js render(...)"),
+        explanation: expect.stringContaining("[object Promise]"),
+      }),
+    ]);
   });
 
   it("allows explicit field interpolation and the legacy tagged-template exception", async () => {

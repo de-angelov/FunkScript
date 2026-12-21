@@ -136,6 +136,10 @@ object; they do not preserve record identity. Narrow or decode `Unknown` values
 before using them as known props. See the [authoritative syntax reference](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md)
 for detailed rules.
 
+When a server renderer returns `String | Promise<String>`, use
+`html <- js render(...)` inside an Effect, then interpolate the resolved HTML.
+For JSX runtimes that return an element object, use their HTML renderer first.
+
 ## Pipelines
 
 `|>` is the pipeline operator and follows Effect's data-last convention.

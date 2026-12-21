@@ -19,7 +19,7 @@ it("checks and runs an Effect program with an imported tagged union and JSX view
     cwd: fixture,
     env: { ...process.env, FUNKSCRIPT_NO_CACHE: "1" },
   });
-  expect(result.stdout.trim()).toBe(
-    '<article data-slug="hello"><h1>Hello &amp; goodbye</h1></article>',
-  );
+  const html =
+    '<!DOCTYPE html><article data-slug="hello"><h1>Hello &amp; goodbye</h1></article>';
+  expect(result.stdout.trim().split("\n")).toEqual([html, html]);
 });

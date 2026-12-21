@@ -1,7 +1,20 @@
 import * as React from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import { Message, ArticleLoaded, ArticleMissing } from "./messages.fun"
 
 export Page = (message: Message) =>
   match message
     | ArticleLoaded(title, slug) => <article data-slug={slug}><h1>{title}</h1></article>
     | ArticleMissing(slug) => <p>Article {slug} is missing.</p>
+
+render = (message: Message, deferred: Boolean) =>
+  html = renderToStaticMarkup(Page(message))
+  => match deferred
+    | true => Promise.resolve(html)
+    | false => html
+
+export renderDocument = (message: Message, deferred: Boolean) =>
+  effect {
+    html <- js render(message, deferred)
+    => "<!DOCTYPE html>{html}"
+  }

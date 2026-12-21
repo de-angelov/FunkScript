@@ -134,6 +134,11 @@ export function findDiagnosticRepairActions(
             hint.kind === "capitalize-primitive-type" &&
             primitiveTypeSpelling(original)?.replacement === edit.replacement
           ) &&
+          !(
+            hint.kind === "replace-banned-syntax" &&
+            /^(let|const)\s+$/u.test(original) &&
+            edit.replacement === ""
+          ) &&
           !(original === "&&" && edit.replacement === "and") &&
           !(original === "||" && edit.replacement === "or") &&
           !(

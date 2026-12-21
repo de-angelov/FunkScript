@@ -7,6 +7,7 @@ import {
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
+import { ParsedDocumentCache } from "../src/lsp/parsed-documents.js";
 
 describe("LSP Inlay Hints", () => {
   const fixtureUri = `file://${path.resolve(process.cwd(), "tests/fixtures/test.fun")}`;
@@ -101,6 +102,26 @@ export useGreeter = () =>
       hints.some((hint) => String(hint.label).includes("Effect<number")),
     ).toBe(true);
     expect(hints.some((hint) => hint.label === ": number")).toBe(true);
+  });
+
+  it("refreshes cached inlay types when a dependency buffer changes", () => {
+    const cache = new ParsedDocumentCache();
+    const uri = pathToFileURL(path.resolve("inlay-consumer.fun")).href;
+    const dependency = pathToFileURL(path.resolve("inlay-dependency.fun")).href;
+    const source = `import { current } from "./inlay-dependency.fun"
+export value = current()`;
+    const hints = (type: string, value: string) =>
+      findInlayHints(source, uri, undefined, cache, [
+        {
+          uri: dependency,
+          text: `export current = (): ${type} => ${value}`,
+        },
+      ]).map((hint) => hint.label);
+
+    expect(hints("String", '"Ada"')).toContain(": string");
+    expect(hints("String", '"Ada"')).toContain(": string");
+    expect(hints("Number", "42")).toContain(": number");
+    expect(hints("Number", "42")).not.toContain(": string");
   });
 
   it("filters hints based on range", () => {

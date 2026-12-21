@@ -22,13 +22,14 @@ export function emitRecordFieldSchema(
   field: RecordFieldSchema,
 ): string {
   const base = emitSchemaTypeField(ctx, field.typeAnnotation);
-  if (!field.refinement) return base;
   // Use the schema's `.pipe()` method rather than the generic `pipe` helper:
   // it preserves the precise schema type through each refinement stage.
-  const stages = flattenPipelineStages(field.refinement).map((stage) =>
-    emitRefinementStage(ctx, stage),
-  );
-  return `${base}.pipe(${stages.join(", ")})`;
+  const schema = field.refinement
+    ? `${base}.pipe(${flattenPipelineStages(field.refinement)
+        .map((stage) => emitRefinementStage(ctx, stage))
+        .join(", ")})`
+    : base;
+  return field.optional ? `Schema.optionalKey(${schema})` : schema;
 }
 
 type CallbackKind = "sync" | "void" | "effect" | "promise";
@@ -254,6 +255,10 @@ export function emitCheckedRecordDecoder(
       return skip("callback field name '__proto__' is not supported");
     const callback = callbackShape(field.typeAnnotation);
     if (callback) {
+      if (field.optional)
+        return skip(
+          `checked callbacks with optional keys are not supported; use 'Option' for '${field.name.name}'`,
+        );
       if (field.defaultValue)
         return skip(
           `callback field '${field.name.name}' cannot have a default value`,
@@ -443,9 +448,10 @@ export function emitCheckedRecordDecoder(
   const data = fields
     .filter((field) => !callbackShape(field.typeAnnotation))
     .map((field) => {
-      const optionInner = !field.defaultValue
-        ? extractOptionInnerType(field.typeAnnotation)
-        : undefined;
+      const optionInner =
+        !field.optional && !field.defaultValue
+          ? extractOptionInnerType(field.typeAnnotation)
+          : undefined;
       let schemaExpr: string;
       if (optionInner) {
         schemaExpr = `Schema.OptionFromOptionalNullOr(${checkedCodec(optionInner)}, { onNoneEncoding: "omit" })`;
@@ -462,7 +468,7 @@ export function emitCheckedRecordDecoder(
           schemaExpr = `${schemaExpr}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(field.defaultValue)})))`;
         }
       }
-      return `${emitPropertyKey(field.name.name)}: ${schemaExpr}`;
+      return `${emitPropertyKey(field.name.name)}: ${field.optional ? `Schema.optionalKey(${schemaExpr})` : schemaExpr}`;
     })
     .join(", ");
   const schemaDeclarations: string[] = [];

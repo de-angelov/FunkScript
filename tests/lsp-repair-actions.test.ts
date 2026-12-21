@@ -19,6 +19,43 @@ function open(
 }
 
 describe("diagnostic repair actions", () => {
+  it.each(["let", "const"])(
+    "offers to remove the redundant %s keyword",
+    (keyword) => {
+      const server = new FunkScriptLspServer();
+      const uri = pathToFileURL(resolve("repair-binding.fun")).href;
+      const source = `${keyword} value = 42`;
+      try {
+        open(server, uri, source, 1);
+        const diagnostic = validateSyntax(source, uri, 1).diagnostics[0];
+        const actions = server.onCodeActionHandler({
+          textDocument: { uri },
+          range: diagnostic.range,
+          context: { diagnostics: [diagnostic] },
+        });
+        expect(
+          actions.find((action) => action.title.includes(`Remove '${keyword}'`))
+            ?.edit?.documentChanges,
+        ).toEqual([
+          {
+            textDocument: { uri, version: 1 },
+            edits: [
+              {
+                range: {
+                  start: { line: 0, character: 0 },
+                  end: { line: 0, character: keyword.length + 1 },
+                },
+                newText: "",
+              },
+            ],
+          },
+        ]);
+      } finally {
+        server.dispose();
+      }
+    },
+  );
+
   it("returns the versioned quick fix through the language-server worker", async () => {
     const { FunkScriptLspServer: BuiltServer } =
       await import("../dist/lsp/server.js");

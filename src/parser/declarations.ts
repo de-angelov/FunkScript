@@ -566,12 +566,7 @@ export function parseRecordSchema(ctx: DeclarationParserContext): RecordSchema {
     if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
 
     const fieldName: Identifier = ctx.parseRecordKeyIdentifier();
-    if (ctx.match(TokenType.QUESTION)) {
-      throw new ParseError(
-        "Optional '?' schema field syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
-        ctx.previous().span,
-      );
-    }
+    const optional = ctx.match(TokenType.QUESTION);
     ctx.consume(TokenType.COLON, "Expected ':' after field name");
     const previous = ctx.allowDefaultedRecordFields;
     ctx.allowDefaultedRecordFields = true;
@@ -588,12 +583,18 @@ export function parseRecordSchema(ctx: DeclarationParserContext): RecordSchema {
     let defaultValue: Expression | undefined;
 
     if (ctx.match(TokenType.EQ)) {
+      if (optional)
+        throw new ParseError(
+          "An optional schema field cannot also have a default",
+          ctx.previous().span,
+        );
       defaultValue = ctx.parseExpression();
     }
 
     fields.push({
       kind: "RecordFieldSchema",
       name: fieldName,
+      ...(optional ? { optional } : {}),
       typeAnnotation: fieldType,
       refinement,
       defaultValue,

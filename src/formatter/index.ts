@@ -431,7 +431,7 @@ export class Formatter {
           ? ` = ${this.formatExpression(f.defaultValue, indent + this.indentSize)}`
           : "";
         const key = this.formatRecordKey(f.name, { quoteReserved: false });
-        return `${leading}${fieldIndent}${key}: ${this.formatType(f.typeAnnotation, indent + this.indentSize)}${refinement}${def}${trailing}`;
+        return `${leading}${fieldIndent}${key}${f.optional ? "?" : ""}: ${this.formatType(f.typeAnnotation, indent + this.indentSize)}${refinement}${def}${trailing}`;
       })
       .join("\n");
     return `{\n${fields}\n${closingIndent}}`;

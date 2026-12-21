@@ -11,26 +11,22 @@ import {
 } from "./ast-inspection-dynamic.js";
 import { getEffectRunnerName } from "./entry-rules.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
+import { INPLACE_MUTATING_METHODS } from "./typescript7-mutation-receivers.js";
 
-/** Shared source-level safety checks used by both TypeScript backends. */
+/** Source-level checks with optional type information for mutation receivers. */
 export function createAstSafetyRule(
   ast: Program,
   isEntry: boolean,
   addAstDiag: RuleDiagnostic,
+  mutationReceiver: (
+    span: Span,
+    method: string,
+  ) => "array" | "other" | "unknown" | undefined,
 ): (
   node: AstInspectNode,
   parent: AstInspectNode | null | undefined,
   currentInMut: boolean,
 ) => void {
-  const INPLACE_MUTATING_METHODS = new Set([
-    "push",
-    "pop",
-    "shift",
-    "unshift",
-    "splice",
-    "sort",
-    "reverse",
-  ]);
   const ERROR_CONSTRUCTORS = new Set([
     "Error",
     "TypeError",
@@ -124,16 +120,23 @@ export function createAstSafetyRule(
       while (rootReceiver?.kind === "MemberExpression")
         rootReceiver = astChild(rootReceiver, "object");
       const isNamespaceOrClassRooted = rootReceiver?.kind === "UpperIdentifier";
+      const method = calleeMember?.property;
+      const property = astChild(callee, "property");
+      const receiver =
+        method && property?.span && INPLACE_MUTATING_METHODS.has(method)
+          ? mutationReceiver(property.span, method)
+          : undefined;
       if (
         !currentInMut &&
-        !isNamespaceOrClassRooted &&
-        calleeMember?.property &&
-        INPLACE_MUTATING_METHODS.has(calleeMember.property)
+        method &&
+        INPLACE_MUTATING_METHODS.has(method) &&
+        (receiver === "array" ||
+          (receiver !== "other" && !isNamespaceOrClassRooted))
       ) {
         addAstDiag(
           node.span,
           "INPLACE_MUTATION",
-          `In-place mutation '.${calleeMember.property}()' is quarantined in FunkScript. Arrays are immutable by default outside 'mut (draft) =>' blocks.`,
+          `In-place mutation '.${method}()' is quarantined in FunkScript. Arrays are immutable by default outside 'mut (draft) =>' blocks.`,
           "error",
           "Direct array mutation outside draft proxy blocks causes accidental state pollution.",
           `Use immutable functional alternatives (e.g. 'Array.append', 'Array.modify') or wrap local mutations in 'mut (draft) => { ... }'.`,

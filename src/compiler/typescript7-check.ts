@@ -17,6 +17,7 @@ import { createAstSafetyRule } from "./ast-safety-rules.js";
 import { isEntryModule } from "./entry-rules.js";
 import { checkCapturedMutInEffect } from "./effect-mutation-rule.js";
 import { checkTypeScript7EffectRules } from "./typescript7-effect-rules.js";
+import { typeScript7MutationReceivers } from "./typescript7-mutation-receivers.js";
 import { checkTypeScript7ResourceScope } from "./typescript7-resource-rules.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
 import { checkGenericServiceCalls } from "./rules/generic-service-calls.js";
@@ -391,6 +392,7 @@ export async function checkTypeScript7(
         ruleModuleIndex,
       );
       checkIdentifierScripts(source.ast, report);
+      const generatedFile = program.getSourceFile(virtualPath);
       const checkAstSafety = createAstSafetyRule(
         source.ast,
         isEntryModule(source.funPath, source.ast, cwd, projectConfig),
@@ -404,6 +406,13 @@ export async function checkTypeScript7(
             authorReport("requireTypedErrors", span, message);
           } else report(span, code, message, ...rest);
         },
+        typeScript7MutationReceivers(
+          generatedFile,
+          checker,
+          source.funPath,
+          source.funSource,
+          source.traceMap,
+        ),
       );
       const sourcePath = path.resolve(cwd, source.funPath);
       const controlFlowPolicy = fileCompileOptions(
@@ -411,7 +420,6 @@ export async function checkTypeScript7(
         cwd,
         sourcePath,
       );
-      const generatedFile = program.getSourceFile(virtualPath);
       checkMatchDepth(source.ast, maxMatchDepth, report);
       const visit = (
         node: AstInspectNode,

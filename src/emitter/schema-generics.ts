@@ -208,9 +208,10 @@ export function emitGenericDataSchema(
     if (body.kind === "RecordSchema") {
       const fields = body.fields
         .map((field) => {
-          const optionInner = !field.defaultValue
-            ? extractOptionInnerType(field.typeAnnotation)
-            : undefined;
+          const optionInner =
+            !field.optional && !field.defaultValue
+              ? extractOptionInnerType(field.typeAnnotation)
+              : undefined;
           if (optionInner) {
             const innerSchema = emitSchemaTypeField(ctx, optionInner);
             return `  ${emitPropertyKey(field.name.name)}: Schema.OptionFromOptionalNullOr(${innerSchema}, { onNoneEncoding: "omit" })`;
@@ -225,7 +226,7 @@ export function emitGenericDataSchema(
       const dataType = `{ ${body.fields
         .map((field) => {
           const type = ctx.emitTypeNode(field.typeAnnotation);
-          return `readonly ${emitPropertyKey(field.name.name)}: ${type}`;
+          return `readonly ${emitPropertyKey(field.name.name)}${field.optional ? "?" : ""}: ${type}`;
         })
         .join("; ")} }`;
       return `${exp}const ${decl.id.name} = ${typeParams}(${values}) => {\n${checks}\n  return Schema.Struct({\n${fields}\n  });\n};\n${exp}type ${decl.id.name}<${parameters.join(", ")}> = ${dataType};`;
