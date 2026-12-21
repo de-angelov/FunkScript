@@ -93,7 +93,21 @@ describe.skipIf(process.platform === "win32")("initialized projects", () => {
     expect(run(dir, "npm", ["start"])).toContain(
       "Hello, World! Hello, FunkScript! Hello, Effect!",
     );
+    expect(
+      run(dir, "npx", ["--no-install", "funkscript", "check", "src", "tests"]),
+    ).toContain("0 errors");
     run(dir, "npm", ["run", "check"]);
+    const testFile = path.join(dir, "tests/main.test.fun");
+    await fs.writeFile(
+      testFile,
+      (await fs.readFile(testFile, "utf8")).replace(
+        'expect(greet("Developer")).toBe("Hello, Developer!")',
+        'expect(greet("Ada")).toBe("Hello, Ada!")',
+      ),
+    );
+    expect(
+      run(dir, "npx", ["--no-install", "funkscript", "check", "src", "tests"]),
+    ).toContain("0 errors");
     run(dir, "npm", ["run", "fmt"]);
     expect(run(dir, "npm", ["run", "test"])).toContain("1 passed");
     run(dir, "npm", ["run", "build"]);

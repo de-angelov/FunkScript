@@ -1,39 +1,39 @@
-var Tr = Object.create;
-var Mn = Object.defineProperty;
-var Sr = Object.getOwnPropertyDescriptor;
-var $r = Object.getOwnPropertyNames;
-var br = Object.getPrototypeOf,
-  Nr = Object.prototype.hasOwnProperty;
-var we = (t, e) => () => {
+var br = Object.create;
+var Ln = Object.defineProperty;
+var Nr = Object.getOwnPropertyDescriptor;
+var Rr = Object.getOwnPropertyNames;
+var Ar = Object.getPrototypeOf,
+  Pr = Object.prototype.hasOwnProperty;
+var Oe = (t, e) => () => {
   try {
     return (e || t((e = { exports: {} }).exports, e), e.exports);
   } catch (n) {
     throw ((e = 0), n);
   }
 };
-var Rr = (t, e, n, i) => {
+var Ir = (t, e, n, i) => {
   if ((e && typeof e == "object") || typeof e == "function")
-    for (let r of $r(e))
-      !Nr.call(t, r) &&
+    for (let r of Rr(e))
+      !Pr.call(t, r) &&
         r !== n &&
-        Mn(t, r, {
+        Ln(t, r, {
           get: () => e[r],
-          enumerable: !(i = Sr(e, r)) || i.enumerable,
+          enumerable: !(i = Nr(e, r)) || i.enumerable,
         });
   return t;
 };
-var Ar = (t, e, n) => (
-  (n = t != null ? Tr(br(t)) : {}),
-  Rr(
+var vr = (t, e, n) => (
+  (n = t != null ? br(Ar(t)) : {}),
+  Ir(
     e || !t || !t.__esModule
-      ? Mn(n, "default", { value: t, enumerable: !0 })
+      ? Ln(n, "default", { value: t, enumerable: !0 })
       : n,
     t,
   )
 );
-var Un = we((Es, Dt) => {
+var _n = Oe((bs, Dt) => {
   var B = String,
-    _n = function () {
+    Mn = function () {
       return {
         isColorSupported: !1,
         reset: B,
@@ -79,10 +79,10 @@ var Un = we((Es, Dt) => {
         bgWhiteBright: B,
       };
     };
-  Dt.exports = _n();
-  Dt.exports.createColors = _n;
+  Dt.exports = Mn();
+  Dt.exports.createColors = Mn;
 });
-var jn = we((et) => {
+var Un = Oe((et) => {
   Object.defineProperty(et, "__esModule", { value: !0 });
   et.default =
     /((['"])(?:(?!\2|\\).|\\(?:\r\n|[\s\S]))*(\2)?|`(?:[^`\\$]|\\[\s\S]|\$(?!\{)|\$\{(?:[^{}]|\{[^}]*\}?)*\}?)*(`)?)|(\/\/.*)|(\/\*(?:[^*]|\*(?!\/))*(\*\/)?)|(\/(?!\*)(?:\[(?:(?![\]\\]).|\\.)*\]|(?![\/\]\\]).|\\.)+\/(?:(?!\s*(?:\b|[\u0080-\uFFFF$\\'"~({]|[+\-!](?!=)|\.?\d))|[gmiyus]{1,6}\b(?![\u0080-\uFFFF$\\]|\s*(?:[+\-*%&|^<>!=?({]|\/(?![\/*])))))|(0[xX][\da-fA-F]+|0[oO][0-7]+|0[bB][01]+|(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?)|((?!\d)(?:(?!\s)[$\w\u0080-\uFFFF]|\\u[\da-fA-F]{4}|\\u\{[\da-fA-F]+\})+)|(--|\+\+|&&|\|\||=>|\.{3}|(?:[+\-\/%&|^]|\*{1,2}|<{1,2}|>{1,3}|!=?|={1,2})=?|[?~.,:;[\](){}])|(\s+)|(^$|[\s\S])/g;
@@ -108,20 +108,20 @@ var jn = we((et) => {
     );
   };
 });
-var Gn = we((xe) => {
+var Vn = Oe((xe) => {
   "use strict";
   Object.defineProperty(xe, "__esModule", { value: !0 });
-  xe.isIdentifierChar = Vn;
-  xe.isIdentifierName = Cr;
-  xe.isIdentifierStart = Wn;
+  xe.isIdentifierChar = Wn;
+  xe.isIdentifierName = Or;
+  xe.isIdentifierStart = Jn;
   var Bt =
       "\xAA\xB5\xBA\xC0-\xD6\xD8-\xF6\xF8-\u02C1\u02C6-\u02D1\u02E0-\u02E4\u02EC\u02EE\u0370-\u0374\u0376\u0377\u037A-\u037D\u037F\u0386\u0388-\u038A\u038C\u038E-\u03A1\u03A3-\u03F5\u03F7-\u0481\u048A-\u052F\u0531-\u0556\u0559\u0560-\u0588\u05D0-\u05EA\u05EF-\u05F2\u0620-\u064A\u066E\u066F\u0671-\u06D3\u06D5\u06E5\u06E6\u06EE\u06EF\u06FA-\u06FC\u06FF\u0710\u0712-\u072F\u074D-\u07A5\u07B1\u07CA-\u07EA\u07F4\u07F5\u07FA\u0800-\u0815\u081A\u0824\u0828\u0840-\u0858\u0860-\u086A\u0870-\u0887\u0889-\u088F\u08A0-\u08C9\u0904-\u0939\u093D\u0950\u0958-\u0961\u0971-\u0980\u0985-\u098C\u098F\u0990\u0993-\u09A8\u09AA-\u09B0\u09B2\u09B6-\u09B9\u09BD\u09CE\u09DC\u09DD\u09DF-\u09E1\u09F0\u09F1\u09FC\u0A05-\u0A0A\u0A0F\u0A10\u0A13-\u0A28\u0A2A-\u0A30\u0A32\u0A33\u0A35\u0A36\u0A38\u0A39\u0A59-\u0A5C\u0A5E\u0A72-\u0A74\u0A85-\u0A8D\u0A8F-\u0A91\u0A93-\u0AA8\u0AAA-\u0AB0\u0AB2\u0AB3\u0AB5-\u0AB9\u0ABD\u0AD0\u0AE0\u0AE1\u0AF9\u0B05-\u0B0C\u0B0F\u0B10\u0B13-\u0B28\u0B2A-\u0B30\u0B32\u0B33\u0B35-\u0B39\u0B3D\u0B5C\u0B5D\u0B5F-\u0B61\u0B71\u0B83\u0B85-\u0B8A\u0B8E-\u0B90\u0B92-\u0B95\u0B99\u0B9A\u0B9C\u0B9E\u0B9F\u0BA3\u0BA4\u0BA8-\u0BAA\u0BAE-\u0BB9\u0BD0\u0C05-\u0C0C\u0C0E-\u0C10\u0C12-\u0C28\u0C2A-\u0C39\u0C3D\u0C58-\u0C5A\u0C5C\u0C5D\u0C60\u0C61\u0C80\u0C85-\u0C8C\u0C8E-\u0C90\u0C92-\u0CA8\u0CAA-\u0CB3\u0CB5-\u0CB9\u0CBD\u0CDC-\u0CDE\u0CE0\u0CE1\u0CF1\u0CF2\u0D04-\u0D0C\u0D0E-\u0D10\u0D12-\u0D3A\u0D3D\u0D4E\u0D54-\u0D56\u0D5F-\u0D61\u0D7A-\u0D7F\u0D85-\u0D96\u0D9A-\u0DB1\u0DB3-\u0DBB\u0DBD\u0DC0-\u0DC6\u0E01-\u0E30\u0E32\u0E33\u0E40-\u0E46\u0E81\u0E82\u0E84\u0E86-\u0E8A\u0E8C-\u0EA3\u0EA5\u0EA7-\u0EB0\u0EB2\u0EB3\u0EBD\u0EC0-\u0EC4\u0EC6\u0EDC-\u0EDF\u0F00\u0F40-\u0F47\u0F49-\u0F6C\u0F88-\u0F8C\u1000-\u102A\u103F\u1050-\u1055\u105A-\u105D\u1061\u1065\u1066\u106E-\u1070\u1075-\u1081\u108E\u10A0-\u10C5\u10C7\u10CD\u10D0-\u10FA\u10FC-\u1248\u124A-\u124D\u1250-\u1256\u1258\u125A-\u125D\u1260-\u1288\u128A-\u128D\u1290-\u12B0\u12B2-\u12B5\u12B8-\u12BE\u12C0\u12C2-\u12C5\u12C8-\u12D6\u12D8-\u1310\u1312-\u1315\u1318-\u135A\u1380-\u138F\u13A0-\u13F5\u13F8-\u13FD\u1401-\u166C\u166F-\u167F\u1681-\u169A\u16A0-\u16EA\u16EE-\u16F8\u1700-\u1711\u171F-\u1731\u1740-\u1751\u1760-\u176C\u176E-\u1770\u1780-\u17B3\u17D7\u17DC\u1820-\u1878\u1880-\u18A8\u18AA\u18B0-\u18F5\u1900-\u191E\u1950-\u196D\u1970-\u1974\u1980-\u19AB\u19B0-\u19C9\u1A00-\u1A16\u1A20-\u1A54\u1AA7\u1B05-\u1B33\u1B45-\u1B4C\u1B83-\u1BA0\u1BAE\u1BAF\u1BBA-\u1BE5\u1C00-\u1C23\u1C4D-\u1C4F\u1C5A-\u1C7D\u1C80-\u1C8A\u1C90-\u1CBA\u1CBD-\u1CBF\u1CE9-\u1CEC\u1CEE-\u1CF3\u1CF5\u1CF6\u1CFA\u1D00-\u1DBF\u1E00-\u1F15\u1F18-\u1F1D\u1F20-\u1F45\u1F48-\u1F4D\u1F50-\u1F57\u1F59\u1F5B\u1F5D\u1F5F-\u1F7D\u1F80-\u1FB4\u1FB6-\u1FBC\u1FBE\u1FC2-\u1FC4\u1FC6-\u1FCC\u1FD0-\u1FD3\u1FD6-\u1FDB\u1FE0-\u1FEC\u1FF2-\u1FF4\u1FF6-\u1FFC\u2071\u207F\u2090-\u209C\u2102\u2107\u210A-\u2113\u2115\u2118-\u211D\u2124\u2126\u2128\u212A-\u2139\u213C-\u213F\u2145-\u2149\u214E\u2160-\u2188\u2C00-\u2CE4\u2CEB-\u2CEE\u2CF2\u2CF3\u2D00-\u2D25\u2D27\u2D2D\u2D30-\u2D67\u2D6F\u2D80-\u2D96\u2DA0-\u2DA6\u2DA8-\u2DAE\u2DB0-\u2DB6\u2DB8-\u2DBE\u2DC0-\u2DC6\u2DC8-\u2DCE\u2DD0-\u2DD6\u2DD8-\u2DDE\u3005-\u3007\u3021-\u3029\u3031-\u3035\u3038-\u303C\u3041-\u3096\u309B-\u309F\u30A1-\u30FA\u30FC-\u30FF\u3105-\u312F\u3131-\u318E\u31A0-\u31BF\u31F0-\u31FF\u3400-\u4DBF\u4E00-\uA48C\uA4D0-\uA4FD\uA500-\uA60C\uA610-\uA61F\uA62A\uA62B\uA640-\uA66E\uA67F-\uA69D\uA6A0-\uA6EF\uA717-\uA71F\uA722-\uA788\uA78B-\uA7DC\uA7F1-\uA801\uA803-\uA805\uA807-\uA80A\uA80C-\uA822\uA840-\uA873\uA882-\uA8B3\uA8F2-\uA8F7\uA8FB\uA8FD\uA8FE\uA90A-\uA925\uA930-\uA946\uA960-\uA97C\uA984-\uA9B2\uA9CF\uA9E0-\uA9E4\uA9E6-\uA9EF\uA9FA-\uA9FE\uAA00-\uAA28\uAA40-\uAA42\uAA44-\uAA4B\uAA60-\uAA76\uAA7A\uAA7E-\uAAAF\uAAB1\uAAB5\uAAB6\uAAB9-\uAABD\uAAC0\uAAC2\uAADB-\uAADD\uAAE0-\uAAEA\uAAF2-\uAAF4\uAB01-\uAB06\uAB09-\uAB0E\uAB11-\uAB16\uAB20-\uAB26\uAB28-\uAB2E\uAB30-\uAB5A\uAB5C-\uAB69\uAB70-\uABE2\uAC00-\uD7A3\uD7B0-\uD7C6\uD7CB-\uD7FB\uF900-\uFA6D\uFA70-\uFAD9\uFB00-\uFB06\uFB13-\uFB17\uFB1D\uFB1F-\uFB28\uFB2A-\uFB36\uFB38-\uFB3C\uFB3E\uFB40\uFB41\uFB43\uFB44\uFB46-\uFBB1\uFBD3-\uFD3D\uFD50-\uFD8F\uFD92-\uFDC7\uFDF0-\uFDFB\uFE70-\uFE74\uFE76-\uFEFC\uFF21-\uFF3A\uFF41-\uFF5A\uFF66-\uFFBE\uFFC2-\uFFC7\uFFCA-\uFFCF\uFFD2-\uFFD7\uFFDA-\uFFDC",
-    xn =
+    jn =
       "\xB7\u0300-\u036F\u0387\u0483-\u0487\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7\u0610-\u061A\u064B-\u0669\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED\u06F0-\u06F9\u0711\u0730-\u074A\u07A6-\u07B0\u07C0-\u07C9\u07EB-\u07F3\u07FD\u0816-\u0819\u081B-\u0823\u0825-\u0827\u0829-\u082D\u0859-\u085B\u0897-\u089F\u08CA-\u08E1\u08E3-\u0903\u093A-\u093C\u093E-\u094F\u0951-\u0957\u0962\u0963\u0966-\u096F\u0981-\u0983\u09BC\u09BE-\u09C4\u09C7\u09C8\u09CB-\u09CD\u09D7\u09E2\u09E3\u09E6-\u09EF\u09FE\u0A01-\u0A03\u0A3C\u0A3E-\u0A42\u0A47\u0A48\u0A4B-\u0A4D\u0A51\u0A66-\u0A71\u0A75\u0A81-\u0A83\u0ABC\u0ABE-\u0AC5\u0AC7-\u0AC9\u0ACB-\u0ACD\u0AE2\u0AE3\u0AE6-\u0AEF\u0AFA-\u0AFF\u0B01-\u0B03\u0B3C\u0B3E-\u0B44\u0B47\u0B48\u0B4B-\u0B4D\u0B55-\u0B57\u0B62\u0B63\u0B66-\u0B6F\u0B82\u0BBE-\u0BC2\u0BC6-\u0BC8\u0BCA-\u0BCD\u0BD7\u0BE6-\u0BEF\u0C00-\u0C04\u0C3C\u0C3E-\u0C44\u0C46-\u0C48\u0C4A-\u0C4D\u0C55\u0C56\u0C62\u0C63\u0C66-\u0C6F\u0C81-\u0C83\u0CBC\u0CBE-\u0CC4\u0CC6-\u0CC8\u0CCA-\u0CCD\u0CD5\u0CD6\u0CE2\u0CE3\u0CE6-\u0CEF\u0CF3\u0D00-\u0D03\u0D3B\u0D3C\u0D3E-\u0D44\u0D46-\u0D48\u0D4A-\u0D4D\u0D57\u0D62\u0D63\u0D66-\u0D6F\u0D81-\u0D83\u0DCA\u0DCF-\u0DD4\u0DD6\u0DD8-\u0DDF\u0DE6-\u0DEF\u0DF2\u0DF3\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u0E50-\u0E59\u0EB1\u0EB4-\u0EBC\u0EC8-\u0ECE\u0ED0-\u0ED9\u0F18\u0F19\u0F20-\u0F29\u0F35\u0F37\u0F39\u0F3E\u0F3F\u0F71-\u0F84\u0F86\u0F87\u0F8D-\u0F97\u0F99-\u0FBC\u0FC6\u102B-\u103E\u1040-\u1049\u1056-\u1059\u105E-\u1060\u1062-\u1064\u1067-\u106D\u1071-\u1074\u1082-\u108D\u108F-\u109D\u135D-\u135F\u1369-\u1371\u1712-\u1715\u1732-\u1734\u1752\u1753\u1772\u1773\u17B4-\u17D3\u17DD\u17E0-\u17E9\u180B-\u180D\u180F-\u1819\u18A9\u1920-\u192B\u1930-\u193B\u1946-\u194F\u19D0-\u19DA\u1A17-\u1A1B\u1A55-\u1A5E\u1A60-\u1A7C\u1A7F-\u1A89\u1A90-\u1A99\u1AB0-\u1ABD\u1ABF-\u1ADD\u1AE0-\u1AEB\u1B00-\u1B04\u1B34-\u1B44\u1B50-\u1B59\u1B6B-\u1B73\u1B80-\u1B82\u1BA1-\u1BAD\u1BB0-\u1BB9\u1BE6-\u1BF3\u1C24-\u1C37\u1C40-\u1C49\u1C50-\u1C59\u1CD0-\u1CD2\u1CD4-\u1CE8\u1CED\u1CF4\u1CF7-\u1CF9\u1DC0-\u1DFF\u200C\u200D\u203F\u2040\u2054\u20D0-\u20DC\u20E1\u20E5-\u20F0\u2CEF-\u2CF1\u2D7F\u2DE0-\u2DFF\u302A-\u302F\u3099\u309A\u30FB\uA620-\uA629\uA66F\uA674-\uA67D\uA69E\uA69F\uA6F0\uA6F1\uA802\uA806\uA80B\uA823-\uA827\uA82C\uA880\uA881\uA8B4-\uA8C5\uA8D0-\uA8D9\uA8E0-\uA8F1\uA8FF-\uA909\uA926-\uA92D\uA947-\uA953\uA980-\uA983\uA9B3-\uA9C0\uA9D0-\uA9D9\uA9E5\uA9F0-\uA9F9\uAA29-\uAA36\uAA43\uAA4C\uAA4D\uAA50-\uAA59\uAA7B-\uAA7D\uAAB0\uAAB2-\uAAB4\uAAB7\uAAB8\uAABE\uAABF\uAAC1\uAAEB-\uAAEF\uAAF5\uAAF6\uABE3-\uABEA\uABEC\uABED\uABF0-\uABF9\uFB1E\uFE00-\uFE0F\uFE20-\uFE2F\uFE33\uFE34\uFE4D-\uFE4F\uFF10-\uFF19\uFF3F\uFF65",
-    Pr = new RegExp("[" + Bt + "]"),
-    Ir = new RegExp("[" + Bt + xn + "]");
-  Bt = xn = null;
-  var Jn = [
+    Cr = new RegExp("[" + Bt + "]"),
+    wr = new RegExp("[" + Bt + jn + "]");
+  Bt = jn = null;
+  var xn = [
       0, 11, 2, 25, 2, 18, 2, 1, 2, 14, 3, 13, 35, 122, 70, 52, 268, 28, 4, 48,
       48, 31, 14, 29, 6, 37, 11, 29, 3, 35, 5, 7, 2, 4, 43, 157, 19, 35, 5, 35,
       5, 39, 9, 51, 13, 10, 2, 14, 2, 6, 2, 1, 2, 10, 2, 14, 2, 6, 2, 1, 4, 51,
@@ -154,7 +154,7 @@ var Gn = we((xe) => {
       4, 2, 16, 4421, 42719, 33, 4381, 3, 5773, 3, 7472, 16, 621, 2467, 541,
       1507, 4938, 6, 8489,
     ],
-    vr = [
+    Dr = [
       509, 0, 227, 0, 150, 4, 294, 9, 1368, 2, 2, 1, 6, 3, 41, 2, 5, 0, 166, 1,
       574, 3, 9, 9, 7, 9, 32, 4, 318, 1, 78, 5, 71, 10, 50, 3, 123, 2, 54, 14,
       32, 10, 3, 1, 11, 3, 46, 10, 8, 0, 46, 9, 7, 2, 37, 13, 2, 9, 6, 1, 45, 0,
@@ -180,7 +180,7 @@ var Gn = we((xe) => {
     }
     return !1;
   }
-  function Wn(t) {
+  function Jn(t) {
     return t < 65
       ? t === 36
       : t <= 90
@@ -190,10 +190,10 @@ var Gn = we((xe) => {
           : t <= 122
             ? !0
             : t <= 65535
-              ? t >= 170 && Pr.test(String.fromCharCode(t))
-              : Ot(t, Jn);
+              ? t >= 170 && Cr.test(String.fromCharCode(t))
+              : Ot(t, xn);
   }
-  function Vn(t) {
+  function Wn(t) {
     return t < 48
       ? t === 36
       : t < 58
@@ -207,10 +207,10 @@ var Gn = we((xe) => {
               : t <= 122
                 ? !0
                 : t <= 65535
-                  ? t >= 170 && Ir.test(String.fromCharCode(t))
-                  : Ot(t, Jn) || Ot(t, vr);
+                  ? t >= 170 && wr.test(String.fromCharCode(t))
+                  : Ot(t, xn) || Ot(t, Dr);
   }
-  function Cr(t) {
+  function Or(t) {
     let e = !0;
     for (let n = 0; n < t.length; n++) {
       let i = t.charCodeAt(n);
@@ -219,20 +219,20 @@ var Gn = we((xe) => {
         (r & 64512) === 56320 && (i = 65536 + ((i & 1023) << 10) + (r & 1023));
       }
       if (e) {
-        if (((e = !1), !Wn(i))) return !1;
-      } else if (!Vn(i)) return !1;
+        if (((e = !1), !Jn(i))) return !1;
+      } else if (!Wn(i)) return !1;
     }
     return !e;
   }
 });
-var zn = we((be) => {
+var Hn = Oe((be) => {
   "use strict";
   Object.defineProperty(be, "__esModule", { value: !0 });
-  be.isKeyword = Fr;
-  be.isReservedWord = Xn;
-  be.isStrictBindOnlyReservedWord = Hn;
-  be.isStrictBindReservedWord = Br;
-  be.isStrictReservedWord = qn;
+  be.isKeyword = _r;
+  be.isReservedWord = Gn;
+  be.isStrictBindOnlyReservedWord = qn;
+  be.isStrictBindReservedWord = Mr;
+  be.isStrictReservedWord = Xn;
   var Ft = {
       keyword: [
         "break",
@@ -284,26 +284,26 @@ var zn = we((be) => {
       ],
       strictBind: ["eval", "arguments"],
     },
-    wr = new Set(Ft.keyword),
-    Dr = new Set(Ft.strict),
-    Or = new Set(Ft.strictBind);
-  function Xn(t, e) {
+    Br = new Set(Ft.keyword),
+    Fr = new Set(Ft.strict),
+    Lr = new Set(Ft.strictBind);
+  function Gn(t, e) {
     return (e && t === "await") || t === "enum";
   }
-  function qn(t, e) {
-    return Xn(t, e) || Dr.has(t);
+  function Xn(t, e) {
+    return Gn(t, e) || Fr.has(t);
   }
-  function Hn(t) {
-    return Or.has(t);
+  function qn(t) {
+    return Lr.has(t);
   }
-  function Br(t, e) {
-    return qn(t, e) || Hn(t);
+  function Mr(t, e) {
+    return Xn(t, e) || qn(t);
   }
-  function Fr(t) {
-    return wr.has(t);
+  function _r(t) {
+    return Br.has(t);
   }
 });
-var Kn = we((ae) => {
+var zn = Oe((ae) => {
   "use strict";
   Object.defineProperty(ae, "__esModule", { value: !0 });
   Object.defineProperty(ae, "isIdentifierChar", {
@@ -354,23 +354,23 @@ var Kn = we((ae) => {
       return Je.isStrictReservedWord;
     },
   });
-  var Lt = Gn(),
-    Je = zn();
+  var Lt = Vn(),
+    Je = Hn();
 });
-var ai = we((We) => {
+var si = Oe((We) => {
   "use strict";
   Object.defineProperty(We, "__esModule", { value: !0 });
-  var Mt = Un(),
-    Qn = jn(),
-    Yn = Kn();
-  function Lr() {
+  var Mt = _n(),
+    Kn = Un(),
+    Qn = zn();
+  function Ur() {
     return typeof process == "object" &&
       (process.env.FORCE_COLOR === "0" || process.env.FORCE_COLOR === "false")
       ? !1
       : Mt.isColorSupported;
   }
   var tt = (t, e) => (n) => t(e(n));
-  function ti(t) {
+  function ei(t) {
     return {
       keyword: t.cyan,
       capitalized: t.yellow,
@@ -387,132 +387,132 @@ var ai = we((We) => {
       reset: t.reset,
     };
   }
-  var Mr = ti(Mt.createColors(!0)),
-    _r = ti(Mt.createColors(!1));
-  function ni(t) {
-    return t ? Mr : _r;
+  var jr = ei(Mt.createColors(!0)),
+    xr = ei(Mt.createColors(!1));
+  function ti(t) {
+    return t ? jr : xr;
   }
-  var Ur = new Set(["as", "async", "from", "get", "of", "set"]),
-    jr = /\r\n|[\n\r\u2028\u2029]/,
-    xr = /^[()[\]{}]$/,
-    ii,
-    Jr = /^[a-z][\w-]*$/i,
-    Wr = function (t, e, n) {
+  var Jr = new Set(["as", "async", "from", "get", "of", "set"]),
+    Wr = /\r\n|[\n\r\u2028\u2029]/,
+    Vr = /^[()[\]{}]$/,
+    ni,
+    Gr = /^[a-z][\w-]*$/i,
+    Xr = function (t, e, n) {
       if (t.type === "name") {
         let i = t.value;
-        if (Yn.isKeyword(i) || Yn.isStrictReservedWord(i, !0) || Ur.has(i))
+        if (Qn.isKeyword(i) || Qn.isStrictReservedWord(i, !0) || Jr.has(i))
           return "keyword";
-        if (Jr.test(i) && (n[e - 1] === "<" || n.slice(e - 2, e) === "</"))
+        if (Gr.test(i) && (n[e - 1] === "<" || n.slice(e - 2, e) === "</"))
           return "jsxIdentifier";
         let r = String.fromCodePoint(i.codePointAt(0));
         if (r !== r.toLowerCase()) return "capitalized";
       }
-      return t.type === "punctuator" && xr.test(t.value)
+      return t.type === "punctuator" && Vr.test(t.value)
         ? "bracket"
         : t.type === "invalid" && (t.value === "@" || t.value === "#")
           ? "punctuator"
           : t.type;
     };
-  ii = function* (t) {
+  ni = function* (t) {
     let e;
-    for (; (e = Qn.default.exec(t));) {
-      let n = Qn.matchToToken(e);
-      yield { type: Wr(n, e.index, t), value: n.value };
+    for (; (e = Kn.default.exec(t));) {
+      let n = Kn.matchToToken(e);
+      yield { type: Xr(n, e.index, t), value: n.value };
     }
   };
-  function ri(t) {
+  function ii(t) {
     if (t === "") return "";
-    let e = ni(!0),
+    let e = ti(!0),
       n = "";
-    for (let { type: i, value: r } of ii(t))
+    for (let { type: i, value: r } of ni(t))
       i in e
-        ? (n += r.split(jr).map((s) => e[i](s)).join(`
+        ? (n += r.split(Wr).map((s) => e[i](s)).join(`
 `))
         : (n += r);
     return n;
   }
-  var Zn = !1,
-    ei = /\r\n|[\n\r\u2028\u2029]/;
-  function Vr(t, e, n, i) {
+  var Yn = !1,
+    Zn = /\r\n|[\n\r\u2028\u2029]/;
+  function qr(t, e, n, i) {
     let r = Object.assign({ column: 0, line: -1 }, t.start),
       s = Object.assign({}, r, t.end),
       { linesAbove: o = 2, linesBelow: a = 3 } = n || {},
       p = r.line - i,
-      d = r.column,
-      c = s.line - i,
+      c = r.column,
+      l = s.line - i,
       u = s.column,
-      l = Math.max(p - (o + 1), 0),
-      m = Math.min(e.length, c + a);
-    (p === -1 && (l = 0), c === -1 && (m = e.length));
-    let f = c - p,
+      d = Math.max(p - (o + 1), 0),
+      m = Math.min(e.length, l + a);
+    (p === -1 && (d = 0), l === -1 && (m = e.length));
+    let f = l - p,
       h = {};
     if (f)
-      for (let y = 0; y <= f; y++) {
-        let g = y + p;
-        if (!d) h[g] = !0;
-        else if (y === 0) {
-          let E = e[g - 1].length;
-          h[g] = [d, E - d + 1];
-        } else if (y === f) h[g] = [0, u];
+      for (let E = 0; E <= f; E++) {
+        let g = E + p;
+        if (!c) h[g] = !0;
+        else if (E === 0) {
+          let y = e[g - 1].length;
+          h[g] = [c, y - c + 1];
+        } else if (E === f) h[g] = [0, u];
         else {
-          let E = e[g - y].length;
-          h[g] = [0, E];
+          let y = e[g - E].length;
+          h[g] = [0, y];
         }
       }
-    else d === u ? (d ? (h[p] = [d, 0]) : (h[p] = !0)) : (h[p] = [d, u - d]);
-    return { start: l, end: m, markerLines: h };
+    else c === u ? (c ? (h[p] = [c, 0]) : (h[p] = !0)) : (h[p] = [c, u - c]);
+    return { start: d, end: m, markerLines: h };
   }
-  function si(t, e, n = {}) {
-    let i = n.forceColor || (Lr() && n.highlightCode),
+  function ri(t, e, n = {}) {
+    let i = n.forceColor || (Ur() && n.highlightCode),
       r = (n.startLine || 1) - 1,
-      s = ni(i),
-      o = t.split(ei),
-      { start: a, end: p, markerLines: d } = Vr(e, o, n, r),
-      c = e.start && typeof e.start.column == "number",
+      s = ti(i),
+      o = t.split(Zn),
+      { start: a, end: p, markerLines: c } = qr(e, o, n, r),
+      l = e.start && typeof e.start.column == "number",
       u = String(p + r).length,
-      m = (i ? ri(t) : t)
-        .split(ei, p)
+      m = (i ? ii(t) : t)
+        .split(Zn, p)
         .slice(a, p)
         .map((f, h) => {
-          let y = a + 1 + h,
-            E = ` ${` ${y + r}`.slice(-u)} |`,
-            R = d[y],
-            A = !d[y + 1];
-          if (R) {
-            let S = "";
-            if (Array.isArray(R)) {
-              let $ = f.slice(0, Math.max(R[0] - 1, 0)).replace(/[^\t]/g, " "),
-                v = R[1] || 1;
-              ((S = [
+          let E = a + 1 + h,
+            y = ` ${` ${E + r}`.slice(-u)} |`,
+            b = c[E],
+            A = !c[E + 1];
+          if (b) {
+            let N = "";
+            if (Array.isArray(b)) {
+              let S = f.slice(0, Math.max(b[0] - 1, 0)).replace(/[^\t]/g, " "),
+                v = b[1] || 1;
+              ((N = [
                 `
  `,
-                s.gutter(E.replace(/\d/g, " ")),
+                s.gutter(y.replace(/\d/g, " ")),
                 " ",
-                $,
+                S,
                 s.marker("^").repeat(v),
               ].join("")),
-                A && n.message && (S += " " + s.message(n.message)));
+                A && n.message && (N += " " + s.message(n.message)));
             }
             return [
               s.marker(">"),
-              s.gutter(E),
+              s.gutter(y),
               f.length > 0 ? ` ${f}` : "",
-              S,
+              N,
             ].join("");
-          } else return ` ${s.gutter(E)}${f.length > 0 ? ` ${f}` : ""}`;
+          } else return ` ${s.gutter(y)}${f.length > 0 ? ` ${f}` : ""}`;
         }).join(`
 `);
     return (
       n.message &&
-        !c &&
+        !l &&
         (m = `${" ".repeat(u + 1)}${n.message}
 ${m}`),
       i ? s.reset(m) : m
     );
   }
-  function Gr(t, e, n, i = {}) {
-    if (!Zn) {
-      Zn = !0;
+  function Hr(t, e, n, i = {}) {
+    if (!Yn) {
+      Yn = !0;
       let s =
         "Passing lineNumber and colNumber is deprecated to @babel/code-frame. Please use `codeFrameColumns`.";
       if (process.emitWarning) process.emitWarning(s, "DeprecationWarning");
@@ -521,13 +521,13 @@ ${m}`),
         ((o.name = "DeprecationWarning"), console.warn(new Error(s)));
       }
     }
-    return ((n = Math.max(n, 0)), si(t, { start: { column: n, line: e } }, i));
+    return ((n = Math.max(n, 0)), ri(t, { start: { column: n, line: e } }, i));
   }
-  We.codeFrameColumns = si;
-  We.default = Gr;
-  We.highlight = ri;
+  We.codeFrameColumns = ri;
+  We.default = Hr;
+  We.highlight = ii;
 });
-var oi = Ar(ai(), 1),
+var ai = vr(si(), 1),
   w = class extends Error {
     span;
     source;
@@ -543,7 +543,7 @@ var oi = Ar(ai(), 1),
     }
     format(e = this.source ?? "", n) {
       if (!this.span || !e) return this.message;
-      let i = Xr(
+      let i = zr(
         e,
         {
           start: { line: this.span.start.line, column: this.span.start.column },
@@ -561,9 +561,9 @@ ${i}`
     }
   },
   Ve = class extends w {};
-function Xr(t, e, n) {
+function zr(t, e, n) {
   try {
-    return (0, oi.codeFrameColumns)(t, e, n);
+    return (0, ai.codeFrameColumns)(t, e, n);
   } catch (i) {
     return (i instanceof RangeError || i instanceof TypeError, void 0);
   }
@@ -624,7 +624,7 @@ var Ne = {
     data: "FunkScript uses 'schema' for all data modeling and tagged unions.",
     interface: "FunkScript has no 'interface'; use 'schema' or 'service'.",
   },
-  le = {
+  ue = {
     "&&": "FunkScript logical AND is 'and'.",
     "||": "FunkScript logical OR is 'or'.",
     "!": "FunkScript logical NOT is 'not'.",
@@ -638,13 +638,13 @@ var Ne = {
     "--": "FunkScript has no '--'; use 'mut' with 'x = x - 1' or immutable pipelines.",
     ":=": "FunkScript binds with '=' ('name = value' or 'mut name = value'), not ':='.",
   };
-var pi = 4,
-  ci = /^\p{ID_Start}$/u,
-  di = /^\p{ID_Continue}$/u,
-  qr = /^\p{Lu}$/u,
-  Hr = (t) => String.fromCodePoint(t.codePointAt(0) ?? 0),
-  zr = new Set(["and", "or"]),
-  Kr = new Set([
+var oi = 4,
+  pi = /^\p{ID_Start}$/u,
+  ci = /^\p{ID_Continue}$/u,
+  Kr = /^\p{Lu}$/u,
+  Qr = (t) => String.fromCodePoint(t.codePointAt(0) ?? 0),
+  Yr = new Set(["and", "or"]),
+  Zr = new Set([
     "default",
     "INDENT",
     "NEWLINE",
@@ -684,7 +684,7 @@ var pi = 4,
       (super(e, n), (this.name = "LexerError"));
     }
   },
-  De = class {
+  Re = class {
     constructor(e, n = "<anonymous>", i) {
       this.source = e;
       this.filename = n;
@@ -785,8 +785,8 @@ var pi = 4,
           this.advanceNewline();
           continue;
         }
-        if (this.matchAhead("&&")) throw new j(le["&&"], this.currentSpan(2));
-        if (this.matchAhead("||")) throw new j(le["||"], this.currentSpan(2));
+        if (this.matchAhead("&&")) throw new j(ue["&&"], this.currentSpan(2));
+        if (this.matchAhead("||")) throw new j(ue["||"], this.currentSpan(2));
         if (this.matchAhead("#=")) {
           this.emitToken("#=", "#=", 2);
           continue;
@@ -805,11 +805,11 @@ var pi = 4,
         }
         if (this.matchAhead("===") || this.matchAhead("!==")) {
           let n = this.source.slice(this.offset, this.offset + 3);
-          throw new j(le[n], this.currentSpan(3));
+          throw new j(ue[n], this.currentSpan(3));
         }
         if (this.matchAhead("==") || this.matchAhead("!=")) {
           let n = this.source.slice(this.offset, this.offset + 2);
-          throw new j(le[n], this.currentSpan(2));
+          throw new j(ue[n], this.currentSpan(2));
         }
         if (this.matchAhead("//")) {
           this.skipComment();
@@ -843,14 +843,14 @@ var pi = 4,
           this.emitToken("**", "**", 2);
           continue;
         }
-        if (this.matchAhead("??")) throw new j(le["??"], this.currentSpan(2));
+        if (this.matchAhead("??")) throw new j(ue["??"], this.currentSpan(2));
         if (
           this.matchAhead("++") ||
           this.matchAhead("--") ||
           this.matchAhead(":=")
         ) {
           let n = this.source.slice(this.offset, this.offset + 2);
-          throw new j(le[n], this.currentSpan(2));
+          throw new j(ue[n], this.currentSpan(2));
         }
         if (e === '"') {
           this.scanStringSegment(!1);
@@ -889,7 +889,7 @@ var pi = 4,
             break;
           case "/":
             !this.tokens.length ||
-            Kr.has(this.tokens[this.tokens.length - 1].type)
+            Zr.has(this.tokens[this.tokens.length - 1].type)
               ? this.readRegex()
               : this.emitToken("/", "/", 1);
             break;
@@ -972,9 +972,9 @@ var pi = 4,
             this.emitToken(n ? ">=" : ">", n ? ">=" : ">", n ? 2 : 1);
             break;
           case "!":
-            throw new j(le["!"], this.currentSpan(1));
+            throw new j(ue["!"], this.currentSpan(1));
           case ";":
-            throw new j(le[";"], this.currentSpan(1));
+            throw new j(ue[";"], this.currentSpan(1));
           default:
             throw new j(`Unexpected character '${e}'`, this.currentSpan(1));
         }
@@ -1011,7 +1011,7 @@ var pi = 4,
       for (; !this.isAtEnd();) {
         let s = this.peek();
         if (s === " ") (n++, this.advance());
-        else if (s === "	") ((n += pi - (n % pi)), this.advance());
+        else if (s === "	") ((n += oi - (n % oi)), this.advance());
         else break;
       }
       if (
@@ -1088,7 +1088,7 @@ var pi = 4,
         let n = this.tokens[e].type;
         return n === "NEWLINE" || n === "INDENT" || n === "DEDENT"
           ? !1
-          : zr.has(n);
+          : Yr.has(n);
       }
       return !1;
     }
@@ -1111,13 +1111,13 @@ var pi = 4,
       if (this.source[e] === ".") {
         if (this.source.startsWith("...", e)) return !1;
         let n = this.source.codePointAt(e + 1);
-        return n !== void 0 && ci.test(String.fromCodePoint(n));
+        return n !== void 0 && pi.test(String.fromCodePoint(n));
       }
       return !1;
     }
     isIdentifierPartAt(e) {
       let n = this.source.codePointAt(e);
-      return n !== void 0 && di.test(String.fromCodePoint(n));
+      return n !== void 0 && ci.test(String.fromCodePoint(n));
     }
     scanStringSegment(e) {
       let n = this.currentPosition();
@@ -1267,7 +1267,7 @@ var pi = 4,
         a = !1;
       for (; !this.isAtEnd() && i > 0;) {
         let u = this.advance(),
-          l = this.peek();
+          d = this.peek();
         if (
           (u ===
             `
@@ -1279,7 +1279,7 @@ var pi = 4,
         }
         if (a) {
           ((r += u),
-            u === "*" && l === "/" && ((r += this.advance()), (a = !1)));
+            u === "*" && d === "/" && ((r += this.advance()), (a = !1)));
           continue;
         }
         if (s) {
@@ -1290,11 +1290,11 @@ var pi = 4,
           u === s && (s = null);
           continue;
         }
-        if (u === "/" && l === "/") {
+        if (u === "/" && d === "/") {
           ((r += u + this.advance()), (o = !0));
           continue;
         }
-        if (u === "/" && l === "*") {
+        if (u === "/" && d === "*") {
           ((r += u + this.advance()), (a = !0));
           continue;
         }
@@ -1323,20 +1323,20 @@ var pi = 4,
           end: this.currentPosition(),
         });
       let p = r.slice(0, r.search(/\S/)),
-        d = p.split(`
+        c = p.split(`
 `),
-        c = {
+        l = {
           offset: n.offset + 1 + p.length,
-          line: n.line + d.length - 1,
+          line: n.line + c.length - 1,
           column:
-            d.length === 1
+            c.length === 1
               ? n.column + 1 + p.length
-              : d[d.length - 1].length + 1,
+              : c[c.length - 1].length + 1,
         };
       this.tokens.push({
         type: e === "ts" ? "TS_CODE" : "AS_CODE",
         value: r.trim(),
-        contentStart: c,
+        contentStart: l,
         span: { start: n, end: this.currentPosition() },
       });
     }
@@ -1367,8 +1367,8 @@ var pi = 4,
             p = this.source.slice(e.offset + 1, o - 1);
           try {
             new RegExp(p, a);
-          } catch (d) {
-            throw d instanceof SyntaxError ? n(d.message) : d;
+          } catch (c) {
+            throw c instanceof SyntaxError ? n(c.message) : c;
           }
           this.tokens.push({
             type: "REGEX",
@@ -1567,13 +1567,13 @@ var pi = 4,
       return e;
     }
     isAlpha(e) {
-      return ci.test(e);
+      return pi.test(e);
     }
     isAlphaNumeric(e) {
-      return di.test(e);
+      return ci.test(e);
     }
     isUpperIdentifierStart(e) {
-      return qr.test(Hr(e));
+      return Kr.test(Qr(e));
     }
     currentPosition() {
       return { line: this.line, column: this.column, offset: this.offset };
@@ -1808,8 +1808,8 @@ var pi = 4,
           let o = this.currentPosition(),
             a = "";
           for (; !this.isAtEnd();) {
-            let d = this.peekCodePoint();
-            if (!this.isAlphaNumeric(d) && d !== "_" && d !== "-") break;
+            let c = this.peekCodePoint();
+            if (!this.isAlphaNumeric(c) && c !== "_" && c !== "-") break;
             a += this.advanceCodePoint();
           }
           e.hasTagName = !0;
@@ -1884,13 +1884,29 @@ var pi = 4,
       );
     }
   };
-var N = class extends w {
+var R = class extends w {
     diagnostics;
     constructor(e, n) {
       (super(e, n), (this.name = "ParseError"));
     }
   },
-  Xe =
+  di = {
+    string: "String",
+    number: "Number",
+    boolean: "Boolean",
+    void: "Void",
+    unknown: "Unknown",
+    never: "Never",
+  };
+function li(t) {
+  if (!Object.hasOwn(di, t)) return;
+  let e = di[t];
+  return {
+    replacement: e,
+    message: `Type names must begin with an uppercase letter (for example String or Number). Use '${e}' instead of '${t}'; use ts for raw TypeScript primitive types.`,
+  };
+}
+var Xe =
     "Function block must end with an explicit '=> returnValue'. Multi-statement functions require an explicit return arrow to distinguish returned values from side effects. Use '=> value' or rewrite as an inline single-expression lambda '(args) => expr'. See docs/syntax.md#311-explicit-returns-and-conditional-execution.",
   nt =
     "Effect block must end with an explicit '=> returnValue'. Effect blocks require an explicit return arrow to ensure values are yielded and returned properly. Use '=> value' to return, or '_ <- effect' followed by '=> Void' to discard. See docs/syntax.md#93-the-non-final-expression-rule-and-control-flow-lowering.",
@@ -1951,7 +1967,7 @@ var it = class {
         (i === "@=" || i === "@!") &&
         (this.isPrimitiveLiteral(e) || this.isPrimitiveLiteral(r))
       )
-        throw new N(
+        throw new R(
           `Reference identity operator '${i}' cannot be used with primitive values; use '#=' or '#!' for value equality`,
           n.span,
         );
@@ -2045,13 +2061,13 @@ var it = class {
 };
 function ui(t, e) {
   let n = e.logical();
-  for (; Qr(t);) {
-    Yr(t);
+  for (; es(t);) {
+    ts(t);
     let i = t.previous().type === "|>>";
     t.skipContinuationLayout();
-    let r = Zr(t, e);
+    let r = ns(t, e);
     if (i && (r.kind === "MatchExpression" || r.kind === "MutBlockExpression"))
-      throw new N("'|>>' requires a thunk-taking function", r.span);
+      throw new R("'|>>' requires a thunk-taking function", r.span);
     n = {
       kind: "PipelineExpression",
       left: n,
@@ -2062,7 +2078,7 @@ function ui(t, e) {
   }
   return n;
 }
-function Qr(t) {
+function es(t) {
   if (t.check("|>") || t.check("|>>")) return !0;
   if (t.check("NEWLINE")) {
     let e = 1;
@@ -2072,14 +2088,14 @@ function Qr(t) {
   }
   return !1;
 }
-function Yr(t) {
+function ts(t) {
   if (
     !t.match("|>", "|>>") &&
     (t.skipContinuationLayout(), !t.match("|>", "|>>"))
   )
-    throw new N("Expected '|>' or '|>>' in pipeline", t.peek().span);
+    throw new R("Expected '|>' or '|>>' in pipeline", t.peek().span);
 }
-function Zr(t, e) {
+function ns(t, e) {
   return t.match("mut")
     ? e.mut()
     : t.match("match")
@@ -2088,7 +2104,7 @@ function Zr(t, e) {
         ? e.match(!0)
         : e.logical();
 }
-function li(t) {
+function fi(t) {
   return (
     typeof t == "object" &&
     t !== null &&
@@ -2096,23 +2112,23 @@ function li(t) {
     typeof t.kind == "string"
   );
 }
-function Re(t, e) {
+function Ae(t, e) {
   let n = (i, r, s) => {
     if (!i || typeof i != "object") return;
     if (Array.isArray(i)) {
       for (let a = 0; a < i.length; a++) n(i[a], r, s);
       return;
     }
-    let o = li(i) ? i : r;
-    if (!(li(i) && e(i, r, s) === !1))
+    let o = fi(i) ? i : r;
+    if (!(fi(i) && e(i, r, s) === !1))
       for (let [a, p] of Object.entries(i))
         a !== "span" && p && typeof p == "object" && n(p, o, a);
   };
   n(t);
 }
-function fi(t, e) {
+function mi(t, e) {
   function n(a, p) {
-    throw new N("Invalid tailrec declaration: " + a, p);
+    throw new R("Invalid tailrec declaration: " + a, p);
   }
   if (t.kind !== "Identifier" || e.kind !== "FunctionExpression")
     return n("Expected a named function.", t.span);
@@ -2132,7 +2148,7 @@ function fi(t, e) {
       a.finalExpression && o(a.finalExpression);
     } else if (a.kind === "MatchExpression" && !a.isCatch && !a.isPipeline) {
       let p = s.size;
-      for (let d of a.arms) o(d.body);
+      for (let c of a.arms) o(c.body);
       a.tailrecPosition = s.size === p ? "base" : "recursive";
     } else
       a.kind === "CallExpression" &&
@@ -2148,7 +2164,7 @@ function fi(t, e) {
         (a.isTailCall = !0));
   }
   (o(e.body),
-    Re(e, (a, p, d) => {
+    Ae(e, (a, p, c) => {
       ((a.kind === "EffectBlockExpression" ||
         a.kind === "EffectTypeNode" ||
         a.kind === "ParBlockExpression" ||
@@ -2160,8 +2176,8 @@ function fi(t, e) {
           a.span,
         ),
         !(a.kind !== "Identifier" || a.name !== i || s.has(a)) &&
-          ((p?.kind === "MemberExpression" && d === "property") ||
-            (p?.kind === "FieldEntry" && d === "key") ||
+          ((p?.kind === "MemberExpression" && c === "property") ||
+            (p?.kind === "FieldEntry" && c === "key") ||
             n(
               `'${i}' must be called directly in tail position. Return the call unchanged, with no pending work or shadowing.`,
               a.span,
@@ -2170,7 +2186,7 @@ function fi(t, e) {
     s.size || n(`'${i}' has no direct recursive call.`, t.span),
     (e.isTailrec = !0));
 }
-function mi(t) {
+function hi(t) {
   if (t.match("export")) {
     let e = t.previous().span.start;
     if (t.match("default")) return xt(t, e);
@@ -2184,7 +2200,7 @@ function mi(t) {
       r.kind !== "ServiceDeclaration" &&
       r.kind !== "BindingDeclaration"
     )
-      throw new N("Invalid declaration for export", r.span);
+      throw new R("Invalid declaration for export", r.span);
     return {
       kind: "ExportDeclaration",
       declaration: r,
@@ -2234,7 +2250,7 @@ function jt(t, e) {
     } while (t.match(",") && !t.check("}"));
   (t.consume("}", "Expected '}' after re-export specifiers"),
     t.consume("from", "Expected 'from' after re-export specifiers"));
-  let r = Oe(t);
+  let r = Be(t);
   return (
     t.consumeNewlineOrEof("Expected newline after re-export"),
     {
@@ -2248,7 +2264,7 @@ function jt(t, e) {
 }
 function xt(t, e) {
   if (t.hasDefaultExport)
-    throw new N("Multiple default exports are not allowed", {
+    throw new R("Multiple default exports are not allowed", {
       start: e,
       end: t.previous().span.end,
     });
@@ -2274,7 +2290,7 @@ function rt(t, e = !1, n = !1) {
   if (t.check("import")) return Jt(t);
   if (n) {
     if (t.check("schema")) return qe(t, !0);
-    throw new N("Expected 'schema' after 'export ts'", t.peek().span);
+    throw new R("Expected 'schema' after 'export ts'", t.peek().span);
   }
   if (t.match("as")) {
     let i = t.previous().span.start,
@@ -2317,7 +2333,7 @@ function rt(t, e = !1, n = !1) {
 function Jt(t) {
   let e = t.consume("import", "Expected 'import'").span.start;
   if (t.check("STRING")) {
-    let a = Oe(t);
+    let a = Be(t);
     return (
       t.consumeNewlineOrEof("Expected newline after import declaration"),
       {
@@ -2343,7 +2359,7 @@ function Jt(t) {
     ((i = t.parseAnyIdentifier()), !t.match(","))
   ) {
     t.consume("from", "Expected 'from' after import binding");
-    let a = Oe(t);
+    let a = Be(t);
     return (
       t.consumeNewlineOrEof("Expected newline after import declaration"),
       {
@@ -2359,7 +2375,7 @@ function Jt(t) {
   }
   if (t.match("*")) {
     if (!(t.check("IDENTIFIER") && t.peek().value === "as"))
-      throw new N("Expected 'as' after '*' in namespace import", t.peek().span);
+      throw new R("Expected 'as' after '*' in namespace import", t.peek().span);
     (t.advance(), (r = t.parseAnyIdentifier()));
   } else {
     t.consume("{", "Expected '{' or '*' in import declaration");
@@ -2377,26 +2393,26 @@ function Jt(t) {
           t.peekAhead(1).value !== "as" &&
           (t.advance(), (p = !0), n)
         )
-          throw new N(
+          throw new R(
             "A type-only import cannot contain a type-only specifier",
             t.previous().span,
           );
-        let d;
+        let c;
         if (t.match("default")) {
-          let l = t.previous();
-          d = { kind: "Identifier", name: l.value, span: l.span };
-        } else d = t.parseAnyIdentifier();
-        let c = d;
+          let d = t.previous();
+          c = { kind: "Identifier", name: d.value, span: d.span };
+        } else c = t.parseAnyIdentifier();
+        let l = c;
         if (t.check("IDENTIFIER") && t.peek().value === "as")
-          (t.advance(), (c = t.parseAnyIdentifier()));
-        else if (d.name === "default")
-          throw new N("A default import specifier requires an alias", d.span);
+          (t.advance(), (l = t.parseAnyIdentifier()));
+        else if (c.name === "default")
+          throw new R("A default import specifier requires an alias", c.span);
         s.push({
           kind: "ImportSpecifier",
           isTypeOnly: p,
-          imported: d,
-          local: c,
-          span: { start: d.span.start, end: c.span.end },
+          imported: c,
+          local: l,
+          span: { start: c.span.start, end: l.span.end },
         });
         let u = 0;
         for (
@@ -2416,7 +2432,7 @@ function Jt(t) {
     t.consume("}", "Expected '}' after import specifiers");
   }
   t.consume("from", "Expected 'from' after import specifiers");
-  let o = Oe(t);
+  let o = Be(t);
   return (
     t.consumeNewlineOrEof("Expected newline after import declaration"),
     {
@@ -2431,9 +2447,9 @@ function Jt(t) {
     }
   );
 }
-function Oe(t) {
+function Be(t) {
   if (!t.check("STRING"))
-    throw new N(
+    throw new R(
       "Expected a non-interpolated string module specifier",
       t.peek().span,
     );
@@ -2448,12 +2464,12 @@ function Wt(t, e, n = {}) {
   t.check("<") && (a = t.parseTypeParameters());
   let p;
   n.customTag && t.check("STRING") && (p = t.parseStringLiteral());
-  let d = !1;
+  let c = !1;
   return (
     n.requireEquals
-      ? (t.consume("=", `Expected '=' after ${i} name`), (d = !0))
-      : (d = t.match("=")),
-    { start: s, id: o, typeParams: a, customTag: p, hasEquals: d }
+      ? (t.consume("=", `Expected '=' after ${i} name`), (c = !0))
+      : (c = t.match("=")),
+    { start: s, id: o, typeParams: a, customTag: p, hasEquals: c }
   );
 }
 function qe(t, e = !1, n) {
@@ -2504,7 +2520,7 @@ function Xt(t) {
     t.consume("<", "Expected '<' after 'ts'"),
     t.check(">"))
   )
-    throw new N("Expected type argument inside 'ts<...>'", t.peek().span);
+    throw new R("Expected type argument inside 'ts<...>'", t.peek().span);
   let n = [];
   do n.push(t.parseTypeNode());
   while (t.match(",") && !t.check(">"));
@@ -2529,31 +2545,35 @@ function qt(t) {
     !t.isAtEnd() &&
     (t.skipNewlines(), !(t.check("}") || t.check("DEDENT")));
   ) {
-    let s = t.parseRecordKeyIdentifier();
-    if (t.match("?"))
-      throw new N(
-        "Optional '?' schema field syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
-        t.previous().span,
-      );
+    let s = t.parseRecordKeyIdentifier(),
+      o = t.match("?");
     t.consume(":", "Expected ':' after field name");
-    let o = t.allowDefaultedRecordFields;
+    let a = t.allowDefaultedRecordFields;
     t.allowDefaultedRecordFields = !0;
-    let a, p;
+    let p, c;
     try {
-      ((a = t.parseTypeNode()), t.match("|>") && (p = t.parseExpression()));
+      ((p = t.parseTypeNode()), t.match("|>") && (c = t.parseExpression()));
     } finally {
-      t.allowDefaultedRecordFields = o;
+      t.allowDefaultedRecordFields = a;
     }
-    let d;
-    (t.match("=") && (d = t.parseExpression()),
-      n.push({
-        kind: "RecordFieldSchema",
-        name: s,
-        typeAnnotation: a,
-        refinement: p,
-        defaultValue: d,
-        span: { start: s.span.start, end: (d || p || a).span.end },
-      }),
+    let l;
+    if (t.match("=")) {
+      if (o)
+        throw new R(
+          "An optional schema field cannot also have a default",
+          t.previous().span,
+        );
+      l = t.parseExpression();
+    }
+    (n.push({
+      kind: "RecordFieldSchema",
+      name: s,
+      ...(o ? { optional: o } : {}),
+      typeAnnotation: p,
+      refinement: c,
+      defaultValue: l,
+      span: { start: s.span.start, end: (l || c || p).span.end },
+    }),
       t.match(","),
       t.skipNewlines());
   }
@@ -2598,7 +2618,7 @@ function zt(t) {
         do {
           let a = t.parseIdentifier();
           if (t.match("?"))
-            throw new N(
+            throw new R(
               "Optional '?' variant field syntax is disabled in FunkScript; use 'Option<T>'",
               t.previous().span,
             );
@@ -2634,10 +2654,10 @@ function zt(t) {
     }
   );
 }
-function es(t) {
+function is(t) {
   let e = t.parseIdentifier();
   if (t.match("?"))
-    throw new N(
+    throw new R(
       "Optional '?' error field syntax is disabled in FunkScript; use 'Option<T>'",
       t.previous().span,
     );
@@ -2650,7 +2670,7 @@ function es(t) {
     span: { start: e.span.start, end: n.span.end },
   };
 }
-function hi(t, e, n) {
+function gi(t, e, n) {
   let i = [];
   for (
     t.skipNewlines(), t.match("INDENT");
@@ -2665,7 +2685,7 @@ function hi(t, e, n) {
         !t.isAtEnd() &&
         t.previous().span.end.line === t.peek().span.start.line)
     )
-      throw new N(`Expected ',' or newline between ${n} fields`, t.peek().span);
+      throw new R(`Expected ',' or newline between ${n} fields`, t.peek().span);
     t.skipNewlines();
   }
   t.match("DEDENT");
@@ -2675,22 +2695,22 @@ function hi(t, e, n) {
     !t.check("NEWLINE") &&
     r.span.end.line === t.peek().span.start.line
   )
-    throw new N(`Expected newline after ${n} declaration`, t.peek().span);
+    throw new R(`Expected newline after ${n} declaration`, t.peek().span);
   return i;
 }
 function Kt(t) {
   let e = Wt(t, "error");
   if (!e.hasEquals)
-    throw new N(
+    throw new R(
       t.check("(")
         ? "'error' declarations use a braced body. Write 'error Name = { field: Type }'."
         : "Expected '=' after error name",
       t.peek().span,
     );
   if ((t.skipNewlines(), !t.check("{")))
-    throw new N("Expected '{' after '=' in error declaration", t.peek().span);
+    throw new R("Expected '{' after '=' in error declaration", t.peek().span);
   t.consume("{", "Expected '{' after '='");
-  let n = hi(t, es, "error");
+  let n = gi(t, is, "error");
   return {
     kind: "ErrorDeclaration",
     id: e.id,
@@ -2699,13 +2719,13 @@ function Kt(t) {
     span: { start: e.start, end: t.previous().span.end },
   };
 }
-function ts(t) {
+function rs(t) {
   let e = t.peek().span.start,
     n = t.parseIdentifier();
   t.consume(":", "Expected ':' after service member name");
   let i = t.parseFunctionTypeNode();
   if (i.kind !== "FunctionTypeNode")
-    throw new N("Expected function type signature for service member", i.span);
+    throw new R("Expected function type signature for service member", i.span);
   return {
     kind: "ServiceMember",
     name: n,
@@ -2716,14 +2736,14 @@ function ts(t) {
 function Qt(t) {
   let e = Wt(t, "service", { customTag: !0 });
   if (!e.hasEquals)
-    throw new N(
+    throw new R(
       "'service' declarations use a braced body. Write 'service Name = { method: (...) => Effect<...> }'.",
       t.peek().span,
     );
   if ((t.skipNewlines(), !t.check("{")))
-    throw new N("Expected '{' after '=' in service declaration", t.peek().span);
+    throw new R("Expected '{' after '=' in service declaration", t.peek().span);
   t.consume("{", "Expected '{' after '='");
-  let n = hi(t, ts, "service");
+  let n = gi(t, rs, "service");
   return {
     kind: "ServiceDeclaration",
     id: e.id,
@@ -2737,7 +2757,7 @@ function st(t, e = !1) {
   let n = t.peek().span.start,
     i = t.match("tailrec");
   if (i && (e || t.check("mut")))
-    throw new N(
+    throw new R(
       "Invalid tailrec declaration: Expected an immutable synchronous function.",
       t.previous().span,
     );
@@ -2745,7 +2765,7 @@ function st(t, e = !1) {
     s;
   if (t.check("{") || t.check("[")) {
     if (((s = t.parseBindingPattern()), r))
-      for (let c of t.collectPatternVariables(s)) t.addMutableVariable(c);
+      for (let l of t.collectPatternVariables(s)) t.addMutableVariable(l);
   } else ((s = t.parseAnyIdentifier()), r && t.addMutableVariable(s.name));
   let o;
   (s.kind === "Identifier" || s.kind === "UpperIdentifier") &&
@@ -2756,20 +2776,20 @@ function st(t, e = !1) {
     t.consume("=", "Expected '=' in binding declaration"));
   let p = !1;
   t.match("NEWLINE") && (p = t.match("INDENT"));
-  let d = t.parseExpression();
-  if ((i && fi(s, d), o)) {
-    if (d.kind !== "FunctionExpression")
-      throw new N(
+  let c = t.parseExpression();
+  if ((i && mi(s, c), o)) {
+    if (c.kind !== "FunctionExpression")
+      throw new R(
         "Generic type parameters require a function initializer",
         o[0].span,
       );
-    if (d.typeParams?.length)
-      throw new N(
+    if (c.typeParams?.length)
+      throw new R(
         "Generic type parameters may be declared either after the binding name or before the parameter list, not both",
         o[0].span,
       );
-    ((d.typeParams = o),
-      (d.span = { start: o[0].span.start, end: d.span.end }));
+    ((c.typeParams = o),
+      (c.span = { start: o[0].span.start, end: c.span.end }));
   }
   return (
     p &&
@@ -2784,14 +2804,14 @@ function st(t, e = !1) {
       isJs: e,
       id: s,
       typeAnnotation: a,
-      init: d,
-      span: { start: n, end: d.span.end },
+      init: c,
+      span: { start: n, end: c.span.end },
     }
   );
 }
 function Yt(t) {
   let e = t.consume("JSX_TAG_OPEN", "Expected '<'").span.start,
-    n = gi(t),
+    n = yi(t),
     i = [];
   for (
     ;
@@ -2801,7 +2821,7 @@ function Yt(t) {
     (t.skipNewlines(),
     !(t.check("JSX_TAG_CLOSE") || t.check("JSX_SLASH_CLOSE")));
   )
-    (i.push(ns(t)), t.skipNewlines());
+    (i.push(ss(t)), t.skipNewlines());
   if (t.match("JSX_SLASH_CLOSE")) {
     let u = t.previous();
     return {
@@ -2824,15 +2844,15 @@ function Yt(t) {
     o = [];
   for (; !t.check("JSX_CLOSING_TAG_OPEN") && !t.isAtEnd();)
     if (t.check("JSX_TAG_OPEN")) o.push(Yt(t));
-    else if (t.check("{")) o.push(yi(t));
+    else if (t.check("{")) o.push(Ei(t));
     else if (t.check("JSX_TEXT")) {
       let u = t.advance(),
-        l = u.value;
-      if (/^\s*[\r\n]\s*$/.test(l)) continue;
-      let m = l.replace(/^\s*[\r\n]+\s*/, "").replace(/\s*[\r\n]+\s*$/, "");
-      o.push({ kind: "JSXText", value: m, raw: l, span: u.span });
+        d = u.value;
+      if (/^\s*[\r\n]\s*$/.test(d)) continue;
+      let m = d.replace(/^\s*[\r\n]+\s*/, "").replace(/\s*[\r\n]+\s*$/, "");
+      o.push({ kind: "JSXText", value: m, raw: d, span: u.span });
     } else
-      throw new N(
+      throw new R(
         `Unexpected token '${t.peek().value}' in JSX children`,
         t.peek().span,
       );
@@ -2840,30 +2860,30 @@ function Yt(t) {
       "JSX_CLOSING_TAG_OPEN",
       `Expected closing tag for <${me(n)}>`,
     ).span.start,
-    p = gi(t),
-    d = t.consume("JSX_TAG_CLOSE", "Expected '>' to close tag");
-  if (!is(n, p))
-    throw new N(`Expected closing tag </${me(n)}>, found </${me(p)}>`, p.span);
-  let c = {
+    p = yi(t),
+    c = t.consume("JSX_TAG_CLOSE", "Expected '>' to close tag");
+  if (!as(n, p))
+    throw new R(`Expected closing tag </${me(n)}>, found </${me(p)}>`, p.span);
+  let l = {
     kind: "JSXClosingElement",
     name: p,
-    span: { start: a, end: d.span.end },
+    span: { start: a, end: c.span.end },
   };
   return {
     kind: "JSXElement",
     openingElement: s,
     children: o,
-    closingElement: c,
-    span: { start: s.span.start, end: c.span.end },
+    closingElement: l,
+    span: { start: s.span.start, end: l.span.end },
   };
 }
-function gi(t) {
+function yi(t) {
   if (t.check("JSX_TAG_CLOSE")) {
     let n = t.peek().span.start;
     return { kind: "Identifier", name: "", span: { start: n, end: n } };
   }
   if (!t.check("IDENTIFIER") && !t.check("UPPER_IDENTIFIER"))
-    throw new N(
+    throw new R(
       `Expected JSX tag name, found '${t.peek().value}'`,
       t.peek().span,
     );
@@ -2879,7 +2899,7 @@ function gi(t) {
   }
   return e;
 }
-function ns(t) {
+function ss(t) {
   if (t.match("{")) {
     let i = t.previous().span.start;
     t.consume("...", "Expected '...' in JSX spread attribute");
@@ -2896,7 +2916,7 @@ function ns(t) {
   else if (t.check("IDENTIFIER") || t.check("UPPER_IDENTIFIER"))
     e = t.advance();
   else
-    throw new N(
+    throw new R(
       `Expected attribute name, found '${t.peek().value}'`,
       t.peek().span,
     );
@@ -2907,9 +2927,9 @@ function ns(t) {
   if (t.match("=")) {
     let i;
     if (t.check("STRING") || t.check("STRING_PART")) i = t.parseStringLiteral();
-    else if (t.check("{")) i = yi(t);
+    else if (t.check("{")) i = Ei(t);
     else
-      throw new N(
+      throw new R(
         `Expected attribute value (string or expression container), found '${t.peek().value}'`,
         t.peek().span,
       );
@@ -2922,7 +2942,7 @@ function ns(t) {
   }
   return { kind: "JSXAttribute", name: n, span: n.span };
 }
-function yi(t) {
+function Ei(t) {
   let e = t.consume("{", "Expected '{'").span.start;
   t.skipNewlines();
   let n = t.match("INDENT");
@@ -2947,10 +2967,10 @@ function me(t) {
       return "";
   }
 }
-function is(t, e) {
+function as(t, e) {
   return me(t) === me(e);
 }
-function Ei(t) {
+function ki(t) {
   let e = Zt(t);
   for (;;)
     if (t.check("TEMPLATE_STRING") || t.check("TEMPLATE_PART")) {
@@ -3012,7 +3032,7 @@ function Ei(t) {
       t.check("{") &&
       t.peek().span.start.line === e.span.end.line
     )
-      e = ss(t, e);
+      e = ps(t, e);
     else if (t.check("[") && t.peek().span.start.line === e.span.end.line) {
       t.advance();
       let n = t.parseExpression(),
@@ -3028,7 +3048,7 @@ function Ei(t) {
 }
 function Zt(t) {
   if (t.parsingBraceEffect && t.isAtEnd())
-    throw new N("Expected '}' to close effect block", t.peek().span);
+    throw new R("Expected '}' to close effect block", t.peek().span);
   if (t.check("<") && t.isGenericCallableStart())
     return t.parseGenericFunctionExpression();
   if (t.check("JSX_TAG_OPEN")) return t.parseJsxElement();
@@ -3086,7 +3106,7 @@ function Zt(t) {
       name: t.previous().value,
       span: t.previous().span,
     };
-  if (t.match("(")) return rs(t);
+  if (t.match("(")) return os(t);
   if (t.match("=>")) {
     let e = t.previous().span.start,
       n = t.parseFunctionBody(!0);
@@ -3098,7 +3118,7 @@ function Zt(t) {
     };
   }
   if (t.check("{")) return at(t);
-  if (t.check("[")) return as(t);
+  if (t.check("[")) return cs(t);
   if (t.match("match")) return t.parseMatchExpression();
   if (t.match("catch")) return t.parseMatchExpression(!1, !0);
   if (t.match("effect")) return t.parseEffectBlock();
@@ -3114,7 +3134,7 @@ function Zt(t) {
     )
       return { kind: "Identifier", name: "js", span: t.previous().span };
     if (t.match("."))
-      throw new N(
+      throw new R(
         "FunkScript has no 'js.try'; use 'js <expr>' (or '<- js <expr>') directly.",
         t.previous().span,
       );
@@ -3134,28 +3154,28 @@ function Zt(t) {
       span: { start: e, end: n.span.end },
     };
   }
-  throw new N(
+  throw new R(
     `Unexpected token '${t.peek().value}' (${t.peek().type})`,
     t.peek().span,
   );
 }
-function rs(t) {
+function os(t) {
   let e = t.previous().span.start;
   return t.withNewlineContinuation(() => {
     if ((t.skipContinuationLayout(), t.match(")"))) {
       let { returnType: a, arrowConsumed: p } =
         t.parseOptionalReturnTypeWithArrow();
       if (p || t.match("=>")) {
-        let d = t.parseFunctionBody(!0);
+        let c = t.parseFunctionBody(!0);
         return {
           kind: "FunctionExpression",
           params: [],
           returnType: a,
-          body: d,
-          span: { start: e, end: d.span.end },
+          body: c,
+          span: { start: e, end: c.span.end },
         };
       }
-      throw new N(
+      throw new R(
         "Empty parentheses '()' must be followed by '=>'",
         t.previous().span,
       );
@@ -3169,10 +3189,10 @@ function rs(t) {
       n || t.check(":") || t.check(",") || t.check("?") || t.check("="))
     ) {
       let a = t.expressionToBindingTarget(r);
-      if (!a) throw new N("Expected a parameter name or pattern", r.span);
+      if (!a) throw new R("Expected a parameter name or pattern", r.span);
       let p = t.parseValueParameter(a, !0, n);
       i && (p.span = { start: i.start, end: p.span.end });
-      let d = [p];
+      let c = [p];
       for (; t.matchContinuation(",") && !t.check(")");) {
         t.skipContinuationLayout();
         let m = !1,
@@ -3182,23 +3202,23 @@ function rs(t) {
         t.check("{") || t.check("[")
           ? (h = t.parseBindingPattern())
           : (h = t.parseIdentifier());
-        let y = t.parseValueParameter(h, !0, m);
-        (f && (y.span = { start: f.start, end: y.span.end }), d.push(y));
+        let E = t.parseValueParameter(h, !0, m);
+        (f && (E.span = { start: f.start, end: E.span.end }), c.push(E));
       }
       (t.skipContinuationLayout(),
         t.consume(")", "Expected ')' after parameters"),
-        t.validateValueParameters(d));
-      let { returnType: c, arrowConsumed: u } =
+        t.validateValueParameters(c));
+      let { returnType: l, arrowConsumed: u } =
         t.parseOptionalReturnTypeWithArrow();
       if (!u && !t.match("=>"))
-        throw new N("Expected '=>' after parameters", t.peek().span);
-      let l = t.parseFunctionBody(!0);
+        throw new R("Expected '=>' after parameters", t.peek().span);
+      let d = t.parseFunctionBody(!0);
       return {
         kind: "FunctionExpression",
-        params: d,
-        returnType: c,
-        body: l,
-        span: { start: e, end: l.span.end },
+        params: c,
+        returnType: l,
+        body: d,
+        span: { start: e, end: d.span.end },
       };
     }
     (t.skipContinuationLayout(),
@@ -3208,7 +3228,7 @@ function rs(t) {
     if (o || t.match("=>")) {
       let a = t.parseFunctionBody(!0),
         p = t.expressionToBindingTarget(r);
-      if (!p) throw new N("Expected parameter name or pattern", r.span);
+      if (!p) throw new R("Expected parameter name or pattern", r.span);
       return {
         kind: "FunctionExpression",
         params: [{ kind: "Parameter", name: p, span: r.span }],
@@ -3220,7 +3240,7 @@ function rs(t) {
     return r;
   });
 }
-function ss(t, e) {
+function ps(t, e) {
   let n = t.current;
   (t.advance(), t.skipNewlines());
   let i = t.match("INDENT");
@@ -3302,7 +3322,7 @@ function at(t) {
   let r = t.consume("}", "Expected '}'").span.end;
   return { kind: "RecordExpression", entries: n, span: { start: e, end: r } };
 }
-function as(t) {
+function cs(t) {
   let e = t.consume("[", "Expected '['").span.start,
     n = [];
   for (t.skipNewlines(); !t.isAtEnd() && !t.check("]");) {
@@ -3314,7 +3334,7 @@ function as(t) {
       if (t.match(",")) {
         if ((t.skipNewlines(), t.check("]"))) break;
       } else if (!s)
-        throw new N(
+        throw new R(
           "Expected ',' or a newline between array elements",
           t.peek().span,
         );
@@ -3332,11 +3352,11 @@ function as(t) {
   let i = t.consume("]", "Expected ']'").span.end;
   return { kind: "ArrayExpression", elements: n, span: { start: e, end: i } };
 }
-function Ae(t) {
-  let e = ki(t);
+function Pe(t) {
+  let e = Ti(t);
   if (t.match("|")) {
     let n = [e];
-    do n.push(ki(t));
+    do n.push(Ti(t));
     while (t.match("|"));
     return {
       kind: "OrPattern",
@@ -3346,7 +3366,7 @@ function Ae(t) {
   }
   return e;
 }
-function ki(t) {
+function Ti(t) {
   if (t.match("_")) return { kind: "WildcardPattern", span: t.previous().span };
   if (t.match("NUMBER"))
     return {
@@ -3383,7 +3403,7 @@ function ki(t) {
       i = [];
     if (t.match("(")) {
       if (!t.check(")"))
-        do i.push(Ae(t));
+        do i.push(Pe(t));
         while (t.match(",") && !t.check(")"));
       t.consume(")", "Expected ')' after constructor pattern args");
     }
@@ -3420,7 +3440,7 @@ function ki(t) {
         o = s ? t.previous().span.start : void 0,
         a = t.parseIdentifier(),
         p;
-      (!s && t.match(":") && (p = Ae(t)),
+      (!s && t.match(":") && (p = Pe(t)),
         n.push({
           kind: "RecordPatternField",
           key: a,
@@ -3438,7 +3458,7 @@ function ki(t) {
   }
   if (t.match("[")) {
     let e = t.previous().span.start,
-      { elements: n, end: i } = Ti(t, "]", "Expected ']' after array pattern");
+      { elements: n, end: i } = Si(t, "]", "Expected ']' after array pattern");
     return { kind: "ArrayPattern", elements: n, span: { start: e, end: i } };
   }
   if (t.match("(")) {
@@ -3447,14 +3467,14 @@ function ki(t) {
         elements: n,
         sawComma: i,
         end: r,
-      } = Ti(t, ")", "Expected ')' after tuple pattern");
+      } = Si(t, ")", "Expected ')' after tuple pattern");
     return !i && n.length === 1
       ? n[0]
       : { kind: "ArrayPattern", elements: n, span: { start: e, end: r } };
   }
-  throw new N(`Unexpected pattern token '${t.peek().value}'`, t.peek().span);
+  throw new R(`Unexpected pattern token '${t.peek().value}'`, t.peek().span);
 }
-function Ti(t, e, n) {
+function Si(t, e, n) {
   let i = [],
     r = !1;
   for (
@@ -3467,22 +3487,22 @@ function Ti(t, e, n) {
     }
     if (t.match("...")) {
       let o = t.previous().span.start,
-        a = Ae(t);
+        a = Pe(t);
       i.push({
         kind: "RestPattern",
         argument: a,
         span: { start: o, end: a.span.end },
       });
-    } else i.push(Ae(t));
+    } else i.push(Pe(t));
     (t.match(",") && (r = !0), t.skipNewlines());
   }
   let s = t.consume(e, n).span.end;
   return { elements: i, sawComma: r, end: s };
 }
-function Si(t) {
-  let e = Ae(t);
+function $i(t) {
+  let e = Pe(t);
   if (e.kind === "RecordPattern" || e.kind === "ArrayPattern") return e;
-  throw new N("Expected object or array pattern", e.span);
+  throw new R("Expected object or array pattern", e.span);
 }
 function He(t) {
   if (t.kind === "Identifier" || t.kind === "UpperIdentifier") return [t.name];
@@ -3500,7 +3520,7 @@ function He(t) {
   }
   return t.kind === "RestPattern" ? He(t.argument) : [];
 }
-function $i(t) {
+function bi(t) {
   if (!t.check("{") && !t.check("[")) return !1;
   let e = [];
   for (let n = 0; n < 512; n++) {
@@ -3520,7 +3540,7 @@ function $i(t) {
   }
   return !1;
 }
-function bi(t) {
+function Ni(t) {
   if (!t.check("{") && !t.check("[")) return !1;
   let e = [];
   for (let n = 0; n < 512; n++) {
@@ -3586,7 +3606,7 @@ function he(t) {
   let n = t.parseExpression();
   return (e && (t.skipNewlines(), t.match("DEDENT")), n);
 }
-function Ni(t, e) {
+function Ri(t, e) {
   let { isBraced: n, requireExplicitReturn: i = !1 } = e;
   t.enterScope();
   try {
@@ -3596,11 +3616,11 @@ function Ni(t, e) {
       a = !1;
     t.skipNewlines();
     let p = n ? t.match("INDENT") : !1,
-      d = () =>
+      c = () =>
         n
           ? t.check("}") || t.check("DEDENT") || t.isAtEnd()
           : t.check("DEDENT") || t.isAtEnd();
-    for (; !d() && (t.skipNewlines(), !d());)
+    for (; !c() && (t.skipNewlines(), !c());)
       try {
         if (t.check("when")) {
           (s.push(t.parseWhenStatement()), t.skipNewlines());
@@ -3608,12 +3628,12 @@ function Ni(t, e) {
         }
         if (t.match("=>")) {
           let u = t.previous().span.start,
-            l = he(t);
+            d = he(t);
           (t.consumeNewlineOrEof(),
             s.push({
               kind: "ReturnStatement",
-              argument: l,
-              span: { start: u, end: l.span.end },
+              argument: d,
+              span: { start: u, end: d.span.end },
             }),
             t.skipNewlines());
           continue;
@@ -3621,13 +3641,13 @@ function Ni(t, e) {
         if (t.isAssignmentStart()) {
           let u = t.parseAssignmentTarget();
           t.consume("=", "Expected '=' in assignment");
-          let l = he(t);
+          let d = he(t);
           (t.consumeNewlineOrEof(),
             s.push({
               kind: "AssignmentStatement",
               target: u,
-              value: l,
-              span: { start: u.span.start, end: l.span.end },
+              value: d,
+              span: { start: u.span.start, end: d.span.end },
             }),
             t.skipNewlines());
           continue;
@@ -3643,7 +3663,7 @@ function Ni(t, e) {
           if (t.check("_")) {
             let u = t.peek().span.start;
             (t.advance(), t.advance());
-            let l = he(t);
+            let d = he(t);
             (t.consumeNewlineOrEof("Expected newline"),
               s.push({
                 kind: "BindingDeclaration",
@@ -3651,16 +3671,16 @@ function Ni(t, e) {
                 id: {
                   kind: "Identifier",
                   name: "_",
-                  span: { start: u, end: l.span.end },
+                  span: { start: u, end: d.span.end },
                 },
-                init: l,
-                span: { start: u, end: l.span.end },
+                init: d,
+                span: { start: u, end: d.span.end },
               }));
           } else {
             let u = t.parseBindingDeclaration();
             if (n) s.push(u);
             else if ((t.skipNewlines(), t.check("DEDENT"))) {
-              if (i) throw ((a = !0), new N(Xe, u.span));
+              if (i) throw ((a = !0), new R(Xe, u.span));
               (s.push(u),
                 (u.id.kind === "Identifier" ||
                   u.id.kind === "UpperIdentifier") &&
@@ -3671,39 +3691,39 @@ function Ni(t, e) {
           t.skipNewlines();
           continue;
         }
-        let c = t.parseExpression();
-        if ((t.skipNewlines(), d())) {
+        let l = t.parseExpression();
+        if ((t.skipNewlines(), c())) {
           let u = s.length === 0;
           if (
             i &&
             !u &&
-            c.kind !== "MatchExpression" &&
-            c.kind !== "EffectBlockExpression"
+            l.kind !== "MatchExpression" &&
+            l.kind !== "EffectBlockExpression"
           )
-            throw ((a = !0), new N(Xe, c.span));
-          o = c;
+            throw ((a = !0), new R(Xe, l.span));
+          o = l;
           break;
         } else
-          s.push({ kind: "ExpressionStatement", expression: c, span: c.span });
-      } catch (c) {
-        if (c instanceof N) (t.diagnostics.push(c), t.synchronize());
-        else throw c;
+          s.push({ kind: "ExpressionStatement", expression: l, span: l.span });
+      } catch (l) {
+        if (l instanceof R) (t.diagnostics.push(l), t.synchronize());
+        else throw l;
       }
     if (i && !a && !o && s.at(-1)?.kind !== "ReturnStatement")
-      throw new N(Xe, { start: r, end: t.previous().span.end });
+      throw new R(Xe, { start: r, end: t.previous().span.end });
     if (n) {
       (p && t.consume("DEDENT", "Expected unindent after brace block"),
         t.skipNewlines());
-      let c = t.consume("}", "Expected '}' after block").span.end;
+      let l = t.consume("}", "Expected '}' after block").span.end;
       return {
         kind: "BlockStatement",
         statements: s,
         finalExpression: o,
-        span: { start: r, end: c },
+        span: { start: r, end: l },
       };
     } else {
       t.consume("DEDENT", "Expected unindent after function body");
-      let c = {
+      let l = {
         kind: "Identifier",
         name: "_error",
         span: { start: t.previous().span.start, end: t.previous().span.end },
@@ -3711,11 +3731,11 @@ function Ni(t, e) {
       return {
         kind: "BlockStatement",
         statements: s,
-        finalExpression: o ?? (s.length === 0 ? c : void 0),
+        finalExpression: o ?? (s.length === 0 ? l : void 0),
         span: {
           start:
             s[0]?.span.start || (o ? o.span.start : t.previous().span.start),
-          end: (o ?? c).span.end,
+          end: (o ?? l).span.end,
         },
       };
     }
@@ -3723,17 +3743,17 @@ function Ni(t, e) {
     t.exitScope();
   }
 }
-function Ri(t, e = !1) {
-  return Ni(t, { isBraced: !0, requireExplicitReturn: e });
+function Ai(t, e = !1) {
+  return Ri(t, { isBraced: !0, requireExplicitReturn: e });
 }
 function en(t, e = !1) {
-  return Ni(t, { isBraced: !1, requireExplicitReturn: e });
+  return Ri(t, { isBraced: !1, requireExplicitReturn: e });
 }
-function Ai(t, e = !1) {
+function Pi(t, e = !1) {
   t.functionDepth++;
   try {
     if (t.isBraceBlock())
-      throw new N(
+      throw new R(
         "Braced function bodies are not supported; use indentation or an expression",
         t.peek().span,
       );
@@ -3747,7 +3767,7 @@ function Ai(t, e = !1) {
     t.functionDepth--;
   }
 }
-function Pi(t) {
+function Ii(t) {
   let e = t.consume("when", "Expected 'when'").span.start,
     n;
   if (
@@ -3758,7 +3778,7 @@ function Pi(t) {
     t.match("=>"))
   ) {
     if (t.functionDepth === 0)
-      throw new N(
+      throw new R(
         "Early return 'when (...) =>' is rejected outside function context",
         t.previous().span,
       );
@@ -3796,12 +3816,12 @@ function Pi(t) {
       span: { start: e, end: i.span.end },
     };
   }
-  throw new N(
+  throw new R(
     "Expected '=>' or conditional block '{ ... }' after when condition",
     t.peek().span,
   );
 }
-function Ii(t) {
+function vi(t) {
   let e = t.previous().span.start,
     n = !1;
   (t.match("(") &&
@@ -3828,7 +3848,7 @@ function Ii(t) {
           t.match("INDENT") || t.match("DEDENT");
         );
         if (!o() && !t.isAtEnd())
-          throw new N(
+          throw new R(
             "Effect block return must be the final statement",
             s.span,
           );
@@ -3904,11 +3924,11 @@ function Ii(t) {
       else {
         let a = t.parseExpression();
         for (t.skipNewlines(); t.match("INDENT") || t.match("DEDENT"););
-        throw o() ? new N(nt, a.span) : new N(_t, a.span);
+        throw o() ? new R(nt, a.span) : new R(_t, a.span);
       }
     }
     if ((t.consume("}", "Expected '}' to close effect block"), !s))
-      throw new N(nt, { start: e, end: t.previous().span.end });
+      throw new R(nt, { start: e, end: t.previous().span.end });
     return {
       kind: "EffectBlockExpression",
       body: r,
@@ -3920,7 +3940,7 @@ function Ii(t) {
     ((t.parsingBraceEffect = i), t.exitScope());
   }
 }
-function vi(t) {
+function Ci(t) {
   t.enterScope();
   try {
     let e = t.previous().span.start,
@@ -3948,59 +3968,59 @@ function vi(t) {
         if (((s = t.parseExpression()), (o = !0), t.skipNewlines(), i))
           for (; t.match("INDENT") || t.match("DEDENT"););
         if (!a())
-          throw new N("Par block return must be the final statement", s.span);
+          throw new R("Par block return must be the final statement", s.span);
         break;
       } else if (t.check("when")) {
-        let d = t.advance();
-        throw new N(
+        let c = t.advance();
+        throw new R(
           "Early return 'when (...) =>' is rejected inside 'par' blocks because it leaves sibling fibers in an ambiguous state",
-          d.span,
+          c.span,
         );
       } else if (t.check("_") && t.peekAhead(1).type === "<-") {
         (t.advance(), t.advance());
-        let d = t.parseExpression();
+        let c = t.parseExpression();
         (t.consumeNewlineOrEof("Expected newline after discard bind"),
           r.push({
             kind: "EffectDiscardStatement",
-            effect: d,
-            span: { start: d.span.start, end: d.span.end },
+            effect: c,
+            span: { start: c.span.start, end: c.span.end },
           }));
       } else if (
         (t.check("IDENTIFIER") && t.peekAhead(1).type === "<-") ||
         t.isDestructuringEffectBindStart()
       ) {
-        let d =
+        let c =
           t.check("{") || t.check("[")
             ? t.parseBindingPattern()
             : t.parseIdentifier();
         t.consume("<-", "Expected '<-' in effect bind");
-        let c = t.parseExpression();
+        let l = t.parseExpression();
         (t.consumeNewlineOrEof("Expected newline after effect bind"),
           r.push({
             kind: "EffectBindStatement",
-            id: d,
-            effect: c,
-            span: { start: d.span.start, end: c.span.end },
+            id: c,
+            effect: l,
+            span: { start: c.span.start, end: l.span.end },
           }));
       } else if (t.check("IDENTIFIER") && t.peekAhead(1).type === "=") {
-        let d = t.parseIdentifier();
+        let c = t.parseIdentifier();
         t.consume("=", "Expected '=' in assignment");
-        let c = t.parseExpression();
+        let l = t.parseExpression();
         (t.consumeNewlineOrEof("Expected newline after assignment"),
           r.push({
             kind: "BindingDeclaration",
             isMut: !1,
-            id: d,
-            init: c,
-            span: { start: d.span.start, end: c.span.end },
+            id: c,
+            init: l,
+            span: { start: c.span.start, end: l.span.end },
           }));
       } else {
-        let d = t.parseExpression();
+        let c = t.parseExpression();
         (t.consumeNewlineOrEof("Expected newline after effect statement"),
           r.push({
             kind: "EffectDiscardStatement",
-            effect: d,
-            span: { start: d.span.start, end: d.span.end },
+            effect: c,
+            span: { start: c.span.start, end: c.span.end },
           }));
       }
     }
@@ -4009,15 +4029,15 @@ function vi(t) {
       : t.consume("DEDENT", "Expected dedent to close par block");
     let p = s ?? {
       kind: "RecordExpression",
-      entries: r.flatMap((d) =>
-        d.kind !== "EffectBindStatement"
+      entries: r.flatMap((c) =>
+        c.kind !== "EffectBindStatement"
           ? []
           : t
-              .collectPatternVariables(d.id)
-              .map((c) => ({
+              .collectPatternVariables(c.id)
+              .map((l) => ({
                 kind: "ShorthandEntry",
-                key: { kind: "Identifier", name: c, span: d.id.span },
-                span: d.id.span,
+                key: { kind: "Identifier", name: l, span: c.id.span },
+                span: c.id.span,
               })),
       ),
       span: { start: e, end: t.previous().span.end },
@@ -4034,7 +4054,7 @@ function vi(t) {
     t.exitScope();
   }
 }
-function Ci(t) {
+function wi(t) {
   if (!t.check("{")) return !1;
   let e = 1;
   for (; t.current + e < t.tokens.length;) {
@@ -4090,7 +4110,7 @@ function Ci(t) {
   }
   return !0;
 }
-function wi(t) {
+function Di(t) {
   if (!t.check("IDENTIFIER")) return !1;
   let e = 1,
     n = !1;
@@ -4117,7 +4137,7 @@ function wi(t) {
       (n && t.isMutDraftVariable(t.peek().value)))
   );
 }
-function Di(t) {
+function Oi(t) {
   let e = t.parsePostfix();
   if (e.kind === "Identifier" || e.kind === "IndexExpression") return e;
   if (e.kind === "MemberExpression") {
@@ -4126,13 +4146,13 @@ function Di(t) {
     for (; i.kind === "MemberExpression";)
       (n.unshift(i.property), (i = i.object));
     if (i.kind !== "Identifier" && i.kind !== "UpperIdentifier")
-      throw new N(
+      throw new R(
         "Invalid assignment target: member assignment on indexed or complex expressions is not supported",
         e.span,
       );
     return (n.unshift(i), { kind: "DotPathExpression", path: n, span: e.span });
   }
-  throw new N("Invalid assignment target", e.span);
+  throw new R("Invalid assignment target", e.span);
 }
 function K(t) {
   return tn(t);
@@ -4185,18 +4205,18 @@ function ct(t) {
               : (p = t.parseIdentifier()),
             t.match("?"))
           )
-            throw new N(
+            throw new R(
               "Optional '?' parameter syntax is disabled in FunkScript; use 'Option<T>' instead",
               t.previous().span,
             );
           t.consume(":", "Expected ':' after param name");
-          let d = K(t);
+          let c = K(t);
           r.push({
             kind: "Parameter",
             name: p,
-            typeAnnotation: d,
+            typeAnnotation: c,
             isRest: o ? !0 : void 0,
-            span: { start: a ? a.start : p.span.start, end: d.span.end },
+            span: { start: a ? a.start : p.span.start, end: c.span.end },
           });
         } while (t.match(",") && !t.check(")"));
       if (
@@ -4204,7 +4224,7 @@ function ct(t) {
         t.validateValueParameters(r),
         !t.match("=>"))
       )
-        throw new N("Expected '=>' in function type", t.peek().span);
+        throw new R("Expected '=>' in function type", t.peek().span);
       let s = K(t);
       return {
         kind: "FunctionTypeNode",
@@ -4224,18 +4244,18 @@ function ct(t) {
         };
       for (; t.match("[");) {
         let p = K(t),
-          d = t.consume("]", "Expected ']' after index type").span.end;
+          c = t.consume("]", "Expected ']' after index type").span.end;
         a = {
           kind: "IndexedAccessTypeNode",
           objectType: a,
           indexType: p,
-          span: { start: a.span.start, end: d },
+          span: { start: a.span.start, end: c },
         };
       }
       return a;
     }
   if (n)
-    throw new N("Expected '(' after generic type parameters", t.peek().span);
+    throw new R("Expected '(' after generic type parameters", t.peek().span);
   return nn(t);
 }
 function nn(t) {
@@ -4266,27 +4286,27 @@ function nn(t) {
         !t.isAtEnd() &&
         (t.skipNewlines(), !(t.check("}") || t.check("DEDENT")));
       ) {
-        let d = t.parseRecordKeyIdentifier();
+        let c = t.parseRecordKeyIdentifier();
         if (t.match("?"))
-          throw new N(
+          throw new R(
             "Optional '?' field syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
             t.previous().span,
           );
         t.consume(":", "Expected ':' after field name");
-        let c = K(t),
+        let l = K(t),
           u = t.match("=") ? t.parseExpression() : void 0;
         if (u && (!t.allowDefaultedRecordFields || t.recordTypeDepth !== 1))
-          throw new N(
+          throw new R(
             "Defaulted record fields are supported only on direct function parameters",
-            d.span,
+            c.span,
           );
         (o.push({
           kind: "RecordTypeField",
-          name: d,
-          typeAnnotation: c,
+          name: c,
+          typeAnnotation: l,
           optional: !1,
           defaultValue: u,
-          span: { start: d.span.start, end: (u ?? c).span.end },
+          span: { start: c.span.start, end: (u ?? l).span.end },
         }),
           t.match(","),
           t.skipNewlines());
@@ -4333,21 +4353,24 @@ function nn(t) {
     };
     for (; t.match("[");) {
       let p = K(t),
-        d = t.consume("]", "Expected ']' after index type").span.end;
+        c = t.consume("]", "Expected ']' after index type").span.end;
       a = {
         kind: "IndexedAccessTypeNode",
         objectType: a,
         indexType: p,
-        span: { start: a.span.start, end: d },
+        span: { start: a.span.start, end: c },
       };
     }
     return a;
   }
-  if (!t.check("UPPER_IDENTIFIER"))
-    throw new N(
-      "Type names must begin with an uppercase letter (for example String or Number); use ts for TypeScript types",
-      t.peek().span,
+  if (!t.check("UPPER_IDENTIFIER")) {
+    let s = t.peek();
+    throw new R(
+      li(s.value)?.message ??
+        "Type names must begin with an uppercase letter (for example String or Number); use ts for TypeScript types",
+      s.span,
     );
+  }
   let e = t.parseUpperIdentifier(),
     n = [e];
   for (; t.match(".");) n.push(t.parsePropertyIdentifier());
@@ -4402,14 +4425,14 @@ function rn(t) {
     }
   );
 }
-function Oi(t) {
+function Bi(t) {
   let e = t.peek().span.start,
     n = dt(t),
     i = t.parsePrimary();
   if (i.kind !== "FunctionExpression")
-    throw new N("Expected a function after generic type parameters", i.span);
+    throw new R("Expected a function after generic type parameters", i.span);
   if (i.typeParams?.length)
-    throw new N("Generic type parameters may be declared only once", n[0].span);
+    throw new R("Generic type parameters may be declared only once", n[0].span);
   return ((i.typeParams = n), (i.span = { start: e, end: i.span.end }), i);
 }
 function sn(t) {
@@ -4454,7 +4477,7 @@ function dt(t) {
   } while (t.match(",") && !t.check(">"));
   return (t.consume(">", "Expected '>'"), e);
 }
-var Be = class {
+var Ie = class {
   constructor(e, n = "<anonymous>", i = "", r) {
     this.tokens = e;
     this.options = { ...r };
@@ -4483,7 +4506,7 @@ var Be = class {
     return this.scopeStack.isMutDraftVariable(e);
   }
   parseBindingPattern() {
-    return Si(this);
+    return $i(this);
   }
   parsingBraceEffect = !1;
   hasDefaultExport = !1;
@@ -4514,7 +4537,7 @@ var Be = class {
         try {
           s.push(this.parseTopLevelDeclaration());
         } catch (a) {
-          if (a instanceof N) (this.diagnostics.push(a), this.synchronize());
+          if (a instanceof R) (this.diagnostics.push(a), this.synchronize());
           else throw a;
         }
         this.skipNewlines();
@@ -4527,7 +4550,7 @@ var Be = class {
     return { kind: "Program", body: s, span: { start: r, end: o } };
   }
   parseTopLevelDeclaration() {
-    return mi(this);
+    return hi(this);
   }
   isExportFrom() {
     return Ut(this);
@@ -4548,7 +4571,7 @@ var Be = class {
     return Jt(this);
   }
   parseImportSource() {
-    return Oe(this);
+    return Be(this);
   }
   parseSchemaDeclaration(e = !1, n) {
     return qe(this, e, n);
@@ -4636,7 +4659,7 @@ var Be = class {
   }
   parseValueParameter(e, n = !1, i = !1) {
     if (this.match("?"))
-      throw new N(
+      throw new R(
         "Optional '?' parameter syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
         this.previous().span,
       );
@@ -4664,19 +4687,19 @@ var Be = class {
     for (let n = 0; n < e.length; n++)
       if (e[n].isRest) {
         if (n !== e.length - 1)
-          throw new N(
+          throw new R(
             "A rest parameter must be the last parameter in a parameter list",
             e[n].span,
           );
         if (e[n].defaultValue)
-          throw new N(
+          throw new R(
             "A rest parameter cannot have a default value",
             e[n].span,
           );
       }
   }
   parseWhenStatement() {
-    return Pi(this);
+    return Ii(this);
   }
   parseExpression() {
     return ui(this, {
@@ -4692,7 +4715,7 @@ var Be = class {
     if (
       (this.consume(")", "Expected ')' after draft param"), !this.match("=>"))
     )
-      throw new N("Expected '=>' in mut block", this.peek().span);
+      throw new R("Expected '=>' in mut block", this.peek().span);
     (this.enterScope(), this.addMutDraftVariable(n.name));
     let i;
     try {
@@ -4792,7 +4815,7 @@ var Be = class {
     );
   }
   parsePostfix() {
-    return Ei(this);
+    return ki(this);
   }
   parsePrimary() {
     return Zt(this);
@@ -4837,31 +4860,31 @@ var Be = class {
         (r = this.tryParseTupleScrutinee() ?? this.parseExpression()),
       n && !e && r === void 0)
     )
-      throw new N("Expected Effect expression after 'catch'", this.peek().span);
+      throw new R("Expected Effect expression after 'catch'", this.peek().span);
     this.skipNewlines();
     let s = this.match("INDENT"),
       o = [],
       a = new Set(),
-      p = (c) => {
-        if (c.kind === "OrPattern") return c.patterns.flatMap(p);
+      p = (l) => {
+        if (l.kind === "OrPattern") return l.patterns.flatMap(p);
         if (
-          c.kind !== "ConstructorPattern" ||
-          c.args.length > 1 ||
-          (c.args.length === 1 &&
-            c.args[0].kind !== "VariablePattern" &&
-            c.args[0].kind !== "WildcardPattern")
+          l.kind !== "ConstructorPattern" ||
+          l.args.length > 1 ||
+          (l.args.length === 1 &&
+            l.args[0].kind !== "VariablePattern" &&
+            l.args[0].kind !== "WildcardPattern")
         )
-          throw new N(
+          throw new R(
             "Catch arms require a tag, optionally followed by a single error binding or '_'; guards are not supported",
-            c.span,
+            l.span,
           );
-        return [c];
+        return [l];
       },
-      d = !e && r === void 0;
+      c = !e && r === void 0;
     for (; this.match("|");) {
-      let c = this.previous().span.start,
+      let l = this.previous().span.start,
         u;
-      if (d)
+      if (c)
         if (this.match("_"))
           u = { kind: "WildcardPattern", span: this.previous().span };
         else {
@@ -4878,30 +4901,30 @@ var Be = class {
           };
         }
       else u = this.parsePattern();
-      let l;
-      if ((this.match("when") && (l = this.parseExpression()), n)) {
-        if (l)
-          throw new N(
+      let d;
+      if ((this.match("when") && (d = this.parseExpression()), n)) {
+        if (d)
+          throw new R(
             "Catch arms require a tag, optionally followed by a single error binding or '_'; guards are not supported",
-            l.span,
+            d.span,
           );
         let f = p(u);
         for (let h of f) {
-          let y = h.constructorName.name;
-          if (a.has(y)) throw new N("Duplicate tag in catch arms", h.span);
-          a.add(y);
+          let E = h.constructorName.name;
+          if (a.has(E)) throw new R("Duplicate tag in catch arms", h.span);
+          a.add(E);
         }
       }
       if (!this.match("=>"))
-        throw new N("Expected '=>' in match arm", this.peek().span);
+        throw new R("Expected '=>' in match arm", this.peek().span);
       let m = this.parseFunctionBody();
       if (
         (o.push({
           kind: "MatchArm",
           pattern: u,
-          guard: l,
+          guard: d,
           body: m,
-          span: { start: c, end: m.span.end },
+          span: { start: l, end: m.span.end },
         }),
         this.skipNewlines(),
         !this.check("|"))
@@ -4912,7 +4935,7 @@ var Be = class {
       (s && this.consume("DEDENT", "Expected unindent after match arms"),
       n && o.length === 0)
     )
-      throw new N("Expected at least one catch arm", this.peek().span);
+      throw new R("Expected at least one catch arm", this.peek().span);
     return {
       kind: "MatchExpression",
       scrutinee: r,
@@ -4923,37 +4946,37 @@ var Be = class {
     };
   }
   parsePattern() {
-    return Ae(this);
+    return Pe(this);
   }
   parseEffectBlock() {
-    return Ii(this);
-  }
-  parseParBlock() {
     return vi(this);
   }
-  isBraceBlock() {
+  parseParBlock() {
     return Ci(this);
   }
-  isAssignmentStart() {
+  isBraceBlock() {
     return wi(this);
   }
-  parseAssignmentTarget() {
+  isAssignmentStart() {
     return Di(this);
+  }
+  parseAssignmentTarget() {
+    return Oi(this);
   }
   collectPatternVariables(e) {
     return He(e);
   }
   isDestructuringBindingStart() {
-    return $i(this);
-  }
-  isDestructuringEffectBindStart() {
     return bi(this);
   }
+  isDestructuringEffectBindStart() {
+    return Ni(this);
+  }
   parseFunctionBody(e = !1) {
-    return Ai(this, e);
+    return Pi(this, e);
   }
   parseBraceBlock(e = !1) {
-    return Ri(this, e);
+    return Ai(this, e);
   }
   parseIndentedBlock(e = !1) {
     return en(this, e);
@@ -4977,7 +5000,7 @@ var Be = class {
     return rn(this);
   }
   parseGenericFunctionExpression() {
-    return Oi(this);
+    return Bi(this);
   }
   isGenericCallableStart() {
     return sn(this);
@@ -5123,7 +5146,7 @@ var Be = class {
         this.skipNewlines();
         return;
       }
-      throw new N(
+      throw new R(
         `${e} (got '${this.peek().value}', expected NEWLINE)`,
         this.peek().span,
       );
@@ -5153,13 +5176,13 @@ var Be = class {
   }
   consume(e, n) {
     if (this.check(e)) return this.advance();
-    throw new N(
+    throw new R(
       `${n} (got '${this.peek().value}', expected ${e})`,
       this.peek().span,
     );
   }
 };
-function os(t) {
+function ds(t) {
   let e = [],
     n = 0,
     i = t.length,
@@ -5241,7 +5264,7 @@ function O(t, e) {
 `)
   )
     return t;
-  let n = os(t),
+  let n = ds(t),
     i = " ".repeat(e);
   return t.replace(/\n/g, (r, s) =>
     n.some(([o, a]) => s >= o && s < a) ? r : r + i,
@@ -5250,21 +5273,21 @@ function O(t, e) {
 function Fe(t) {
   return "  " + O(t, 2);
 }
-function Bi(t, e) {
+function Fi(t, e) {
   return `[${e.args.map((n) => t.emitExpression(n)).join(", ")}]`;
 }
-function Fi(t, e) {
+function Li(t, e) {
   let n = e.params.map((u) => t.emitBindingTarget(u.name)),
-    i = n.map((u, l) => `$tail${l}`),
-    r = n.map((u, l) => `let ${i[l]}: $TailArgs[${l}] = ${u};`).join(`
+    i = n.map((u, d) => `$tail${d}`),
+    r = n.map((u, d) => `let ${i[d]}: $TailArgs[${d}] = ${u};`).join(`
 `),
-    s = n.map((u, l) => `const ${u}: $TailArgs[${l}] = ${i[l]};`).join(`
+    s = n.map((u, d) => `const ${u}: $TailArgs[${d}] = ${i[d]};`).join(`
 `),
     o = `[${n.map((u) => "typeof " + u).join(", ")}]`,
     a = !1;
   function p(u) {
     if (u.kind === "BlockStatement") {
-      let l = u.statements.map((m) =>
+      let d = u.statements.map((m) =>
         m.kind === "ReturnStatement"
           ? p(m.argument)
           : m.kind === "WhenStatement" && m.isEarlyReturn
@@ -5275,25 +5298,25 @@ ${Fe(p(m.consequent))}
       );
       return (
         u.finalExpression
-          ? l.push(p(u.finalExpression))
+          ? d.push(p(u.finalExpression))
           : u.statements.at(-1)?.kind !== "ReturnStatement" &&
-            l.push("return;"),
-        l.join(`
+            d.push("return;"),
+        d.join(`
 `)
       );
     }
     if (u.kind === "CallExpression" && u.isTailCall) {
-      let l = u.args.map(
+      let d = u.args.map(
           (f, h) =>
             `const $next${h}: $TailArgs[${h}] = ${t.emitExpression(f)};`,
         ),
         m = i.map((f, h) => `${f} = $next${h};`);
-      return [...l, ...m, "continue;"].join(`
+      return [...d, ...m, "continue;"].join(`
 `);
     }
     if (u.kind === "MatchExpression" && !u.isCatch && !u.isPipeline) {
       if (!u.scrutinee) {
-        let l = [];
+        let d = [];
         for (let m of u.arms) {
           let f = m.pattern,
             h =
@@ -5302,19 +5325,19 @@ ${Fe(p(m.consequent))}
                 : void 0;
           if (!h)
             return (
-              l.push(`{
+              d.push(`{
 ${Fe(p(m.body))}
 }`),
-              l.join(`
+              d.join(`
 `)
             );
-          l.push(`if (${t.emitExpression(h)}) {
+          d.push(`if (${t.emitExpression(h)}) {
 ${Fe(p(m.body))}
 }`);
         }
         return (
-          l.push('throw new Error("Non-exhaustive match");'),
-          l.join(`
+          d.push('throw new Error("Non-exhaustive match");'),
+          d.join(`
 `)
         );
       }
@@ -5330,7 +5353,7 @@ return $tailResult;`);
     }
     return t.emitFunctionBody(u).trimStart();
   }
-  let d = p(e.body);
+  let c = p(e.body);
   return Fe(`type $TailArgs = ${o};
 ${
   a
@@ -5340,7 +5363,7 @@ ${
 }${r}
 while (true) {
 ${Fe(s)}
-${Fe(d)}
+${Fe(c)}
 }`);
 }
 function ze(t) {
@@ -5372,7 +5395,7 @@ function ze(t) {
     }
   return e;
 }
-function Mi(t, e, n, i, r) {
+function _i(t, e, n, i, r) {
   let s = n.flatMap((g) =>
     g.pattern.kind === "ConstructorPattern"
       ? [g.pattern.constructorName.name]
@@ -5380,36 +5403,36 @@ function Mi(t, e, n, i, r) {
   );
   if (new Set(s).size < 2) return;
   let o = [...t.taggedUnionVariants].filter(
-      ([g, E]) => t.taggedUnionParameters.has(g) && s.every((R) => E.has(R)),
+      ([g, y]) => t.taggedUnionParameters.has(g) && s.every((b) => y.has(b)),
     ),
     a = o.filter(([g]) => !g.startsWith("import(")),
     p = a.length ? a : o;
   if (p.length !== 1) return;
-  let [d] = p[0],
-    c = e ?? r;
+  let [c] = p[0],
+    l = e ?? r;
   if (
-    (c?.kind === "Identifier" && t.localBindingScopes.some((g) => g.has(c.name))
+    (l?.kind === "Identifier" && t.localBindingScopes.some((g) => g.has(l.name))
       ? void 0
       : e
         ? t.getTypeNodeForExpression(e)
         : i) ||
-    !c ||
-    !an(t, c, t.taggedUnionVariants.get(d), new Set())
+    !l ||
+    !an(t, l, t.taggedUnionVariants.get(c), new Set())
   )
     return;
   let m = e ? t.emitExpression(e) : "$v",
-    f = t.taggedUnionParameters.get(d);
-  if (f.length === 0) return `match<${d}>(${m})`;
-  if (t.importedTaggedUnionNames.has(d)) {
+    f = t.taggedUnionParameters.get(c);
+  if (f.length === 0) return `match<${c}>(${m})`;
+  if (t.importedTaggedUnionNames.has(c)) {
     let g = f.map(() => "any").join(", "),
-      E = f.map((S, $) => `$funkscriptType${$}`),
-      R = E.map((S) => `infer ${S}`).join(", "),
-      A = `$funkscriptInput extends ${d}<${R}> ? ${d}<${E.join(", ")}> : never`;
-    return `match((<$funkscriptInput extends ${d}<${g}>>($value: $funkscriptInput): ${A} => $value as unknown as ${A})(${m}))`;
+      y = f.map((N, S) => `$funkscriptType${S}`),
+      b = y.map((N) => `infer ${N}`).join(", "),
+      A = `$funkscriptInput extends ${c}<${b}> ? ${c}<${y.join(", ")}> : never`;
+    return `match((<$funkscriptInput extends ${c}<${g}>>($value: $funkscriptInput): ${A} => $value as unknown as ${A})(${m}))`;
   }
   let h = t.emitTypeParameters(f, !0),
-    y = f.map((g) => g.name.name).join(", ");
-  return `match((${h}($value: ${d}<${y}>): ${d}<${y}> => $value)(${m}))`;
+    E = f.map((g) => g.name.name).join(", ");
+  return `match((${h}($value: ${c}<${E}>): ${c}<${E}> => $value)(${m}))`;
 }
 function an(t, e, n, i) {
   let r = e.kind === "CallExpression" ? e.callee : e;
@@ -5440,30 +5463,30 @@ function an(t, e, n, i) {
     r.kind === "Identifier" &&
     !i.has(r.name)
   ) {
-    let o = Li(t, r.name);
+    let o = Mi(t, r.name);
     if (o && !o.isMut && o.init.kind === "FunctionExpression") {
       let a = o.init,
         p = new Set([
           ...i,
           r.name,
-          ...a.params.flatMap((c) => t.collectBindingNames(c.name)),
+          ...a.params.flatMap((l) => t.collectBindingNames(l.name)),
         ]),
-        d = a.body.kind === "BlockStatement" ? a.body.finalExpression : a.body;
-      if (!d) return !1;
+        c = a.body.kind === "BlockStatement" ? a.body.finalExpression : a.body;
+      if (!c) return !1;
       a.body.kind === "BlockStatement" &&
         t.localBindingScopes.push(ze(a.body.statements));
       try {
-        return an(t, d, n, p);
+        return an(t, c, n, p);
       } finally {
         a.body.kind === "BlockStatement" && t.localBindingScopes.pop();
       }
     }
   }
   if (e.kind !== "Identifier" || i.has(e.name)) return !1;
-  let s = Li(t, e.name);
+  let s = Mi(t, e.name);
   return !!s && !s.isMut && an(t, s.init, n, new Set([...i, e.name]));
 }
-function Li(t, e) {
+function Mi(t, e) {
   let n;
   for (
     let i = t.localBindingScopes.length - 1;
@@ -5473,12 +5496,12 @@ function Li(t, e) {
   if (!(!n && t.parameterScopes.some((i) => i.has(e))))
     return n ?? t.bindings.get(e);
 }
-function _i() {
+function Ui() {
   return !1;
 }
-var Ui = { StringLike: 0 };
-var ji = "$funkscriptRecordContract";
-function xi(t, e) {
+var ji = { StringLike: 0 };
+var xi = "$funkscriptRecordContract";
+function Ji(t, e) {
   let n = (i) =>
     i.kind === "FunctionTypeNode" ||
     i.kind === "EffectTypeNode" ||
@@ -5501,20 +5524,21 @@ function xi(t, e) {
                 : !1;
   return t.fields.some((i) => n(i.typeAnnotation));
 }
-function ut(t) {
+function lt(t) {
   return {
     kind: "RecordTypeNode",
     fields: t.fields.map((e) => ({
       kind: "RecordTypeField",
       name: e.name,
       typeAnnotation: e.typeAnnotation,
+      optional: e.optional,
       defaultValue: e.defaultValue,
       span: e.span,
     })),
     span: t.span,
   };
 }
-function Ji() {
+function Wi() {
   throw new Error(
     "AssemblyScript blocks ('as { ... }') are not supported in the browser playground.",
   );
@@ -5522,7 +5546,7 @@ function Ji() {
 function on(t) {
   return t.replace(/^(('|"))((?:\.\.?\/).*?)\.(?:funx?|tsx?)\2$/, "$1$3.js$2");
 }
-function lt(t, e = on(t.source.raw), n = !1) {
+function ut(t, e = on(t.source.raw), n = !1) {
   if (t.isSideEffect) return `import ${e};`;
   if (
     n &&
@@ -5547,16 +5571,16 @@ function lt(t, e = on(t.source.raw), n = !1) {
       ]);
     for (let a of t.specifiers) {
       let p = a.imported.name,
-        d = a.local.name,
-        c = t.isTypeOnly || a.isTypeOnly,
-        u = c ? "type " : "";
+        c = a.local.name,
+        l = t.isTypeOnly || a.isTypeOnly,
+        u = l ? "type " : "";
       if (o.has(p)) {
-        let l = p === d ? p : `${p} as ${d}`;
-        s.push(`${u}${l}`);
-      } else if (c) {
-        let l = p === d ? p : `${p} as ${d}`;
-        r.push(`import type { ${l} } from "effect/${p}";`);
-      } else r.push(`import * as ${d} from "effect/${p}";`);
+        let d = p === c ? p : `${p} as ${c}`;
+        s.push(`${u}${d}`);
+      } else if (l) {
+        let d = p === c ? p : `${p} as ${c}`;
+        r.push(`import type { ${d} } from "effect/${p}";`);
+      } else r.push(`import * as ${c} from "effect/${p}";`);
     }
     if (
       (s.length > 0 &&
@@ -5702,8 +5726,8 @@ function Q(t, e) {
     case "IndexedAccessTypeNode": {
       let n = Q(t.objectType, e),
         i = Q(t.indexType, e),
-        r = Wi(n),
-        s = Wi(i);
+        r = Vi(n),
+        s = Vi(i);
       if (r.kind === "RecordTypeNode" && s.kind === "LiteralTypeNode") {
         let o = r.fields.find(({ name: a }) => a.name === s.value);
         if (o) return o.typeAnnotation;
@@ -5714,11 +5738,11 @@ function Q(t, e) {
       return t;
   }
 }
-function Wi(t) {
+function Vi(t) {
   for (; t.kind === "ParenthesizedTypeNode";) t = t.typeNode;
   return t;
 }
-function cs(t, e, n) {
+function us(t, e, n) {
   return t.emitSchemaTypeField(Q(e, n), {
     onUnsupported(i) {
       throw new Ve(
@@ -5733,57 +5757,57 @@ function pn(t, e, n) {
   let i = e.id.name,
     r = n ? "export " : "";
   if (e.typeParams?.length) {
-    let d = `${i}$Class`,
-      c = `${i}$YieldableError`,
+    let c = `${i}$Class`,
+      l = `${i}$YieldableError`,
       u = new Map();
-    for (let $ of e.typeParams) {
-      if (!$.constraint)
+    for (let S of e.typeParams) {
+      if (!S.constraint)
         throw new Ve(
-          `Generic error '${i}' has unconstrained type parameter '${$.name.name}'.`,
-          $.span,
+          `Generic error '${i}' has unconstrained type parameter '${S.name.name}'.`,
+          S.span,
         );
-      u.set($.name.name, $.constraint);
+      u.set(S.name.name, S.constraint);
     }
-    let l = new Set(u.keys()),
-      m = [...l].join(", "),
+    let d = new Set(u.keys()),
+      m = [...d].join(", "),
       f = t.emitTypeParameters(e.typeParams),
       h = t.emitTypeParameters(e.typeParams, !0),
-      y = e.fields
+      E = e.fields
         .map(
-          ($) => `readonly ${$.name.name}: ${t.emitTypeNode($.typeAnnotation)}`,
+          (S) => `readonly ${S.name.name}: ${t.emitTypeNode(S.typeAnnotation)}`,
         )
         .join("; "),
-      g = e.fields.map(($) => {
-        let v = ee($.typeAnnotation, l)
-          ? cs(t, $.typeAnnotation, u)
-          : t.emitSchemaTypeField($.typeAnnotation);
-        return `  ${$.name.name}: ${v}`;
+      g = e.fields.map((S) => {
+        let v = ee(S.typeAnnotation, d)
+          ? us(t, S.typeAnnotation, u)
+          : t.emitSchemaTypeField(S.typeAnnotation);
+        return `  ${S.name.name}: ${v}`;
       }).join(`,
 `),
-      E = e.fields.map(
-        ($) =>
-          `  readonly ${$.name.name}: ${t.emitTypeNode($.typeAnnotation)};`,
+      y = e.fields.map(
+        (S) =>
+          `  readonly ${S.name.name}: ${t.emitTypeNode(S.typeAnnotation)};`,
       ).join(`
 `),
-      R = g
+      b = g
         ? `{
 ${g}
 }`
         : "{}",
-      A = E
+      A = y
         ? `{
   readonly _tag: "${i}";
-${E}
+${y}
 }`
         : `{ readonly _tag: "${i}" }`,
-      S = y ? `{ ${y} }` : "{}";
-    return `${r}class ${d} extends Schema.TaggedError<${d}>()("${i}", ${R}) {}
-type ${c} = import("effect/Cause").YieldableError;
-${r}interface ${i}${f} extends ${c} ${A}
-${r}const ${i} = ${h}(args: ${S}): ${i}<${m}> => new ${d}(args) as unknown as ${i}<${m}>;`;
+      N = E ? `{ ${E} }` : "{}";
+    return `${r}class ${c} extends Schema.TaggedError<${c}>()("${i}", ${b}) {}
+type ${l} = import("effect/Cause").YieldableError;
+${r}interface ${i}${f} extends ${l} ${A}
+${r}const ${i} = ${h}(args: ${N}): ${i}<${m}> => new ${c}(args) as unknown as ${i}<${m}>;`;
   }
   let s = e.fields.map(
-      (d) => `  ${d.name.name}: ${t.emitSchemaTypeField(d.typeAnnotation)}`,
+      (c) => `  ${c.name.name}: ${t.emitSchemaTypeField(c.typeAnnotation)}`,
     ).join(`,
 `),
     o = `${i}$Class`,
@@ -5814,21 +5838,21 @@ function cn(t, e, n) {
 `);
   if (e.typeParams?.length) {
     let p = t.emitTypeParameters(e.typeParams),
-      d = `${i}$Shape`,
-      c = `${i}$Class`,
+      c = `${i}$Shape`,
+      l = `${i}$Class`,
       u = `<${e.typeParams.map(() => "any").join(", ")}>`,
-      l = o
+      d = o
         ? `{
 ${o}
 }`
         : "{}";
-    return `${r}interface ${d}${p} ${l}
-${r}class ${c}${p} extends Context.Service<${c}${u}, ${d}${u}>()(${s}) {}
-${r}const ${i} = ${c};
+    return `${r}interface ${c}${p} ${d}
+${r}class ${l}${p} extends Context.Service<${l}${u}, ${c}${u}>()(${s}) {}
+${r}const ${i} = ${l};
 ${r}namespace ${i} {
-  export type Service = ${d}${u};
+  export type Service = ${c}${u};
 }
-${r}type ${i}${p} = ${d}${p};`;
+${r}type ${i}${p} = ${c}${p};`;
   }
   let a = o
     ? `{
@@ -5852,7 +5876,7 @@ function ke(t, e) {
   }
   return n;
 }
-function q(t, e) {
+function H(t, e) {
   if (!e) return !1;
   for (let n of t.fields) {
     if (n.isRest) continue;
@@ -5861,7 +5885,7 @@ function q(t, e) {
       i?.optional ||
       (n.pattern?.kind === "RecordPattern" &&
         i?.fields &&
-        q(n.pattern, i.fields))
+        H(n.pattern, i.fields))
     )
       return !0;
   }
@@ -5877,136 +5901,136 @@ function Le(t) {
       exp: o = "",
       keyword: a = "const",
       indent: p = "",
-      onRecordBinding: d,
+      onRecordBinding: c,
     } = t,
-    c = [],
+    l = [],
     u = (f, h) => {
       s("Option");
-      for (let y = 0; y < f.elements.length; y++) {
-        let g = f.elements[y];
+      for (let E = 0; E < f.elements.length; E++) {
+        let g = f.elements[E];
         if (g.kind === "WildcardPattern" || g.kind === "LiteralPattern")
           continue;
         if (g.kind === "RestPattern") {
-          let R = r(g.argument);
-          R &&
-            c.push(
-              `${p}${o}${a} ${R} = Option.map(${h}, ($v) => $v.slice(${y}));`,
+          let b = r(g.argument);
+          b &&
+            l.push(
+              `${p}${o}${a} ${b} = Option.map(${h}, ($v) => $v.slice(${E}));`,
             );
           continue;
         }
-        let E = `Option.flatMap(${h}, ($v) => Option.fromNullishOr($v[${y}]))`;
+        let y = `Option.flatMap(${h}, ($v) => Option.fromNullishOr($v[${E}]))`;
         if (g.kind === "RecordPattern") {
-          let R = `$funkscriptOpt${ye++}`;
-          (c.push(`${p}const ${R} = ${E};`), l(g, R, void 0));
+          let b = `$funkscriptOpt${ye++}`;
+          (l.push(`${p}const ${b} = ${y};`), d(g, b, void 0));
         } else if (g.kind === "ArrayPattern") {
-          let R = `$funkscriptOpt${ye++}`;
-          (c.push(`${p}const ${R} = ${E};`), u(g, R));
+          let b = `$funkscriptOpt${ye++}`;
+          (l.push(`${p}const ${b} = ${y};`), u(g, b));
         } else {
-          let R = r(g);
-          R && c.push(`${p}${o}${a} ${R} = ${E};`);
+          let b = r(g);
+          b && l.push(`${p}${o}${a} ${b} = ${y};`);
         }
       }
     },
-    l = (f, h, y) => {
+    d = (f, h, E) => {
       s("Option");
-      let g = f.fields.find((E) => E.isRest);
+      let g = f.fields.find((y) => y.isRest);
       if (g) {
-        let E = f.fields.filter((R) => !R.isRest);
-        c.push(
-          `${p}${o}${a} ${g.key.name} = Option.map(${h}, ({ ${E.map((R) => `${R.key.name}: _${R.key.name}`).join(", ")}, ...$funkscriptRest }) => $funkscriptRest);`,
+        let y = f.fields.filter((b) => !b.isRest);
+        l.push(
+          `${p}${o}${a} ${g.key.name} = Option.map(${h}, ({ ${y.map((b) => `${b.key.name}: _${b.key.name}`).join(", ")}, ...$funkscriptRest }) => $funkscriptRest);`,
         );
       }
-      for (let E of f.fields) {
+      for (let y of f.fields) {
         if (
-          E.isRest ||
-          E.pattern?.kind === "WildcardPattern" ||
-          E.pattern?.kind === "LiteralPattern"
+          y.isRest ||
+          y.pattern?.kind === "WildcardPattern" ||
+          y.pattern?.kind === "LiteralPattern"
         )
           continue;
-        let R = y?.get(E.key.name),
-          S =
-            R?.optional === !0
-              ? `Option.flatMap(${h}, ($v) => Option.fromNullishOr($v.${E.key.name}))`
-              : `Option.map(${h}, ($v) => $v.${E.key.name})`;
-        if (E.pattern?.kind === "RecordPattern") {
-          let $ = `$funkscriptOpt${ye++}`;
-          (c.push(`${p}const ${$} = ${S};`), l(E.pattern, $, R?.fields));
-        } else if (E.pattern?.kind === "ArrayPattern") {
-          let $ = `$funkscriptOpt${ye++}`;
-          (c.push(`${p}const ${$} = ${S};`), u(E.pattern, $));
+        let b = E?.get(y.key.name),
+          N =
+            b?.optional === !0
+              ? `Option.flatMap(${h}, ($v) => Option.fromNullishOr($v.${y.key.name}))`
+              : `Option.map(${h}, ($v) => $v.${y.key.name})`;
+        if (y.pattern?.kind === "RecordPattern") {
+          let S = `$funkscriptOpt${ye++}`;
+          (l.push(`${p}const ${S} = ${N};`), d(y.pattern, S, b?.fields));
+        } else if (y.pattern?.kind === "ArrayPattern") {
+          let S = `$funkscriptOpt${ye++}`;
+          (l.push(`${p}const ${S} = ${N};`), u(y.pattern, S));
         } else {
-          let $ = E.pattern ? r(E.pattern) : E.key.name;
-          $ && c.push(`${p}${o}${a} ${$} = ${S};`);
+          let S = y.pattern ? r(y.pattern) : y.key.name;
+          S && l.push(`${p}${o}${a} ${S} = ${N};`);
         }
       }
     },
-    m = (f, h, y) => {
-      let g = f.fields.find((E) => E.isRest);
+    m = (f, h, E) => {
+      let g = f.fields.find((y) => y.isRest);
       if (g) {
-        let E = f.fields.filter((A) => !A.isRest),
-          R = `$funkscriptRest${ye++}`;
-        (c.push(
-          `${p}const { ${E.map((A) => `${A.key.name}: _${A.key.name}`).join(", ")}, ...${R} } = ${h};`,
+        let y = f.fields.filter((A) => !A.isRest),
+          b = `$funkscriptRest${ye++}`;
+        (l.push(
+          `${p}const { ${y.map((A) => `${A.key.name}: _${A.key.name}`).join(", ")}, ...${b} } = ${h};`,
         ),
-          c.push(`${p}${o}${a} ${g.key.name} = ${R};`));
+          l.push(`${p}${o}${a} ${g.key.name} = ${b};`));
       }
-      for (let E of f.fields) {
+      for (let y of f.fields) {
         if (
-          E.isRest ||
-          E.pattern?.kind === "WildcardPattern" ||
-          E.pattern?.kind === "LiteralPattern"
+          y.isRest ||
+          y.pattern?.kind === "WildcardPattern" ||
+          y.pattern?.kind === "LiteralPattern"
         )
           continue;
-        let R = y?.get(E.key.name),
-          A = R?.optional === !0,
-          S = `${h}.${E.key.name}`;
-        if (E.pattern?.kind === "RecordPattern")
+        let b = E?.get(y.key.name),
+          A = b?.optional === !0,
+          N = `${h}.${y.key.name}`;
+        if (y.pattern?.kind === "RecordPattern")
           if (A) {
-            let $ = `$funkscriptOpt${ye++}`;
+            let S = `$funkscriptOpt${ye++}`;
             (s("Option"),
-              c.push(`${p}const ${$} = Option.fromNullishOr(${S});`),
-              l(E.pattern, $, R?.fields));
-          } else m(E.pattern, S, R?.fields);
-        else if (E.pattern?.kind === "ArrayPattern")
+              l.push(`${p}const ${S} = Option.fromNullishOr(${N});`),
+              d(y.pattern, S, b?.fields));
+          } else m(y.pattern, N, b?.fields);
+        else if (y.pattern?.kind === "ArrayPattern")
           if (A) {
-            let $ = `$funkscriptOpt${ye++}`;
+            let S = `$funkscriptOpt${ye++}`;
             (s("Option"),
-              c.push(`${p}const ${$} = Option.fromNullishOr(${S});`),
-              u(E.pattern, $));
+              l.push(`${p}const ${S} = Option.fromNullishOr(${N});`),
+              u(y.pattern, S));
           } else {
-            let $ = r(E.pattern);
-            $ && c.push(`${p}${o}${a} ${$} = ${S};`);
+            let S = r(y.pattern);
+            S && l.push(`${p}${o}${a} ${S} = ${N};`);
           }
         else {
-          let $ = E.pattern ? r(E.pattern) : E.key.name;
-          if (!$) continue;
+          let S = y.pattern ? r(y.pattern) : y.key.name;
+          if (!S) continue;
           A
             ? (s("Option"),
-              c.push(`${p}${o}${a} ${$} = Option.fromNullishOr(${S});`))
-            : (c.push(`${p}${o}${a} ${$} = ${S};`),
-              R?.fields && d?.($, R.fields));
+              l.push(`${p}${o}${a} ${S} = Option.fromNullishOr(${N});`))
+            : (l.push(`${p}${o}${a} ${S} = ${N};`),
+              b?.fields && c?.(S, b.fields));
         }
       }
     };
-  return (m(e, n, i), c);
+  return (m(e, n, i), l);
 }
-function Vi(t, e) {
+function Gi(t, e) {
   let n = t.getRecordTypeNode?.(e) ?? t.recordContracts.get(e);
   return n?.kind === "RecordTypeNode" ? n : void 0;
 }
 function Ee(t, e) {
   let n = e;
-  n?.kind === "TypeReferenceNode" && (n = Vi(t, n.name.name));
+  n?.kind === "TypeReferenceNode" && (n = Gi(t, n.name.name));
   let i = n?.kind === "RecordTypeNode" ? n : void 0,
-    r = i ? ke(i, (s) => Vi(t, s)) : void 0;
+    r = i ? ke(i, (s) => Gi(t, s)) : void 0;
   return { recordType: i, fields: r };
 }
-function Gi(t, e, n) {
+function Xi(t, e, n) {
   return e.kind === "TypeReferenceNode" && t.recordContracts.has(e.name.name)
     ? `${e.name.name}DecodeChecked(${n})`
     : `Schema.decodeUnknownSync(${t.emitSchemaTypeField(e)})(${n})`;
 }
-function ds(t, e) {
+function fs(t, e) {
   if (e.typeAnnotation) {
     let n = Ee(t, e.typeAnnotation);
     if (n.fields) return n.fields;
@@ -6023,9 +6047,9 @@ function ds(t, e) {
     let i = Ee(t, t.getTypeNodeForExpression?.(e.init));
     if (i.fields) return i.fields;
   }
-  if (e.init.kind === "RecordExpression") return Xi(t, e);
+  if (e.init.kind === "RecordExpression") return qi(t, e);
 }
-function Xi(t, e) {
+function qi(t, e) {
   if (!e.isMut) {
     if (e.typeAnnotation) {
       let n = Ee(t, e.typeAnnotation);
@@ -6075,76 +6099,76 @@ function dn(t, e, n = !1) {
         : void 0;
   if (r) {
     i && i.set(r, t.isOptionalValue(e.init));
-    let g = Xi(t, e);
+    let g = qi(t, e);
     t.recordScopes.at(-1)?.set(r, g);
-    let E = e.typeAnnotation ? void 0 : t.getTypeNodeForExpression?.(e.init),
-      R = E?.kind === "TypeReferenceNode" && E.name.name === "JSNullish",
+    let y = e.typeAnnotation ? void 0 : t.getTypeNodeForExpression?.(e.init),
+      b = y?.kind === "TypeReferenceNode" && y.name.name === "JSNullish",
       A =
-        E?.kind === "FunctionTypeNode" &&
-        E.returnType.kind === "TypeReferenceNode" &&
-        E.returnType.name.name === "JSNullish";
+        y?.kind === "FunctionTypeNode" &&
+        y.returnType.kind === "TypeReferenceNode" &&
+        y.returnType.name.name === "JSNullish";
     (t.variableTypeScopes
       .at(-1)
-      ?.set(r, e.typeAnnotation ?? (R || A ? E : void 0)),
+      ?.set(r, e.typeAnnotation ?? (b || A ? y : void 0)),
       mt(e.typeAnnotation) || t.isPrimitive(e.init)
         ? t.primitiveIdentifiers.add(r)
         : t.primitiveIdentifiers.delete(r));
   }
-  let s = e.id.kind === "RecordPattern" ? ds(t, e) : void 0;
+  let s = e.id.kind === "RecordPattern" ? fs(t, e) : void 0;
   if (e.id.kind === "RecordPattern" && s)
     for (let g of e.id.fields) {
       if (g.isRest) continue;
-      let E =
+      let y =
           g.pattern?.kind === "VariablePattern"
             ? g.pattern.name.name
             : g.key.name,
-        R = s.get(g.key.name),
-        A = !!R?.optional;
-      (i && i.set(E, A), R?.fields && t.recordScopes.at(-1)?.set(E, R.fields));
+        b = s.get(g.key.name),
+        A = !!b?.optional;
+      (i && i.set(y, A), b?.fields && t.recordScopes.at(-1)?.set(y, b.fields));
     }
   let o = oe(e.id),
     a = n && o.length > 0 ? "export " : "",
     p = e.isMut ? "let" : "const",
-    d = e.typeAnnotation ? `: ${t.emitTypeNode(e.typeAnnotation)}` : "";
-  if (e.id.kind === "RecordPattern" && s && q(e.id, s)) {
+    c = e.typeAnnotation ? `: ${t.emitTypeNode(e.typeAnnotation)}` : "";
+  if (e.id.kind === "RecordPattern" && s && H(e.id, s)) {
     t.addEffectImport("Option");
     let g = oe(e.id),
-      E =
+      y =
         e.init.kind === "Identifier" &&
         !g.includes(e.init.name) &&
         !e.typeAnnotation &&
         !e.isJs,
-      R = "",
+      b = "",
       A = "",
-      S = e.isJs
+      N = e.isJs
         ? `Effect.runPromise(${t.emitExpression(e.init)})`
         : t.emitBindingValue(e.init, !!e.typeAnnotation);
-    E
-      ? (R = e.init.name)
-      : ((R = `$funkscriptDestructure${ye++}`),
-        (A = `const ${R}${d} = ${S};
+    y
+      ? (b = e.init.name)
+      : ((b = `$funkscriptDestructure${ye++}`),
+        (A = `const ${b}${c} = ${N};
 `));
-    let $ = Le({
+    let S = Le({
       pat: e.id,
-      basePath: R,
+      basePath: b,
       fieldsMap: s,
       emitBindingTarget: (v) => t.emitBindingTarget(v),
       addEffectImport: (v) => t.addEffectImport(v),
       exp: a,
       keyword: p,
     });
-    return `${A}${$.join(`
+    return `${A}${S.join(`
 `)}`;
   }
-  let c = t.emitBindingTarget(e.id);
+  let l = t.emitBindingTarget(e.id);
   if (e.isJs) {
     if ((t.addEffectImport("Effect"), e.init.kind === "FunctionExpression")) {
       let g = e.init,
-        E = g.params.flatMap((k, T) => {
+        y = g.params.flatMap((k, T) => {
           if (k.name.kind === "Identifier") {
             if (!k.typeAnnotation) return [];
             let I = k.name.name;
-            return [`  ${I} = ${Gi(t, k.typeAnnotation, I)};`];
+            return [`  ${I} = ${Xi(t, k.typeAnnotation, I)};`];
           }
           if (k.name.kind === "RecordPattern") {
             let I = `$funkscriptParam${T}`;
@@ -6152,19 +6176,19 @@ function dn(t, e, n = !1) {
               return [`  const ${t.emitBindingTarget(k.name)} = ${I};`];
             let C = k.typeAnnotation,
               D = `$funkscriptDecoded${T}`,
-              _ = `  const ${D} = ${Gi(t, C, I)};`,
+              M = `  const ${D} = ${Xi(t, C, I)};`,
               { fields: U } = Ee(t, C);
-            return q(k.name, U)
-              ? [_]
-              : [_, `  const ${t.emitBindingTarget(k.name)} = ${D};`];
+            return H(k.name, U)
+              ? [M]
+              : [M, `  const ${t.emitBindingTarget(k.name)} = ${D};`];
           }
           return [];
         }).join(`
 `),
-        R = g.params.flatMap((k, T) => {
+        b = g.params.flatMap((k, T) => {
           if (k.name.kind === "RecordPattern") {
             let { fields: I } = Ee(t, k.typeAnnotation);
-            if (q(k.name, I)) {
+            if (H(k.name, I)) {
               t.addEffectImport("Option");
               let C = k.typeAnnotation
                 ? `$funkscriptDecoded${T}`
@@ -6181,14 +6205,14 @@ function dn(t, e, n = !1) {
           }
           return [];
         });
-      (E || R.length > 0) && t.addEffectImport("Schema");
+      (y || b.length > 0) && t.addEffectImport("Schema");
       let A = new Set(t.primitiveIdentifiers);
       for (let k of g.params) {
         let T = mt(k.typeAnnotation);
         for (let I of oe(k.name))
           T ? t.primitiveIdentifiers.add(I) : t.primitiveIdentifiers.delete(I);
       }
-      let S = g.params
+      let N = g.params
           .map((k, T) => {
             let I = k.isRest ? "..." : "",
               C = t.emitBindingTarget(k.name);
@@ -6196,28 +6220,28 @@ function dn(t, e, n = !1) {
             let D = k.typeAnnotation
                 ? `: ${t.emitTypeNode(k.typeAnnotation)}`
                 : "",
-              _ = k.defaultValue
+              M = k.defaultValue
                 ? ` = ${t.emitExpression(k.defaultValue)}`
                 : "";
-            return `${I}${C}${D}${_}`;
+            return `${I}${C}${D}${M}`;
           })
           .join(", "),
-        $ = [],
+        S = [],
         v = [],
         P = [],
-        L = new Map();
+        x = new Map();
       for (let k = 0; k < g.params.length; k++) {
         let T = g.params[k];
         if (T.name.kind === "Identifier") {
           let I = T.name.name;
-          if (($.push([I, !1]), T.typeAnnotation?.kind === "RecordTypeNode")) {
+          if ((S.push([I, !1]), T.typeAnnotation?.kind === "RecordTypeNode")) {
             let C = new Map();
             (T.typeAnnotation.fields.forEach((D) => {
-              let _ = D.defaultValue ? `${I}$${D.name.name}` : void 0;
+              let M = D.defaultValue ? `${I}$${D.name.name}` : void 0;
               D.defaultValue &&
                 (t.requireWithDefault(),
                 P.push(
-                  `  const ${_} = withDefault(${I}.${D.name.name}, ${t.emitExpression(D.defaultValue)});`,
+                  `  const ${M} = withDefault(${I}.${D.name.name}, ${t.emitExpression(D.defaultValue)});`,
                 ));
               let U =
                 D.typeAnnotation?.kind === "RecordTypeNode"
@@ -6225,51 +6249,51 @@ function dn(t, e, n = !1) {
                   : void 0;
               C.set(D.name.name, {
                 optional: !!D.optional,
-                defaultBinding: _,
+                defaultBinding: M,
                 fields: U,
               });
             }),
-              L.set(T.name.name, C));
+              x.set(T.name.name, C));
           } else if (
             T.typeAnnotation?.kind === "TypeReferenceNode" &&
             t.recordContracts.has(T.typeAnnotation.name.name)
           ) {
             let C = t.recordContracts.get(T.typeAnnotation.name.name);
-            C?.kind === "RecordTypeNode" && L.set(T.name.name, ke(C));
+            C?.kind === "RecordTypeNode" && x.set(T.name.name, ke(C));
           }
         } else if (T.name.kind === "RecordPattern") {
           let { recordType: I, fields: C } = Ee(t, T.typeAnnotation);
-          if (q(T.name, C)) {
-            let D = (_, U, G, J = !1) => {
-              for (let x of _.fields) {
-                if (x.isRest) {
-                  ($.push([x.key.name, J]), v.push([x.key.name, void 0]));
+          if (H(T.name, C)) {
+            let D = (M, U, X, W = !1) => {
+              for (let J of M.fields) {
+                if (J.isRest) {
+                  (S.push([J.key.name, W]), v.push([J.key.name, void 0]));
                   continue;
                 }
-                let X = U?.get(x.key.name),
-                  Z = J || X?.optional === !0,
+                let q = U?.get(J.key.name),
+                  Z = W || q?.optional === !0,
                   ne =
-                    G?.kind === "RecordTypeNode"
-                      ? G.fields.find((ue) => ue.name.name === x.key.name)
+                    X?.kind === "RecordTypeNode"
+                      ? X.fields.find((le) => le.name.name === J.key.name)
                           ?.typeAnnotation
                       : void 0;
-                if (x.pattern?.kind === "RecordPattern") {
-                  let ue = Ee(t, ne).recordType;
-                  D(x.pattern, X?.fields, ue, Z);
-                } else if (x.pattern?.kind === "ArrayPattern") {
-                  let ue =
+                if (J.pattern?.kind === "RecordPattern") {
+                  let le = Ee(t, ne).recordType;
+                  D(J.pattern, q?.fields, le, Z);
+                } else if (J.pattern?.kind === "ArrayPattern") {
+                  let le =
                     ne?.kind === "ArrayTypeNode" ? ne.elementType : void 0;
-                  for (let kr of x.pattern.elements)
-                    for (let Ln of oe(kr)) ($.push([Ln, Z]), v.push([Ln, ue]));
+                  for (let $r of J.pattern.elements)
+                    for (let Fn of oe($r)) (S.push([Fn, Z]), v.push([Fn, le]));
                 } else {
-                  let ue = x.pattern
-                    ? x.pattern.kind === "VariablePattern"
-                      ? x.pattern.name.name
-                      : t.emitBindingTarget(x.pattern)
-                    : x.key.name;
-                  ($.push([ue, Z]),
-                    !Z && X?.fields && L.set(ue, X.fields),
-                    ne && v.push([ue, ne]));
+                  let le = J.pattern
+                    ? J.pattern.kind === "VariablePattern"
+                      ? J.pattern.name.name
+                      : t.emitBindingTarget(J.pattern)
+                    : J.key.name;
+                  (S.push([le, Z]),
+                    !Z && q?.fields && x.set(le, q.fields),
+                    ne && v.push([le, ne]));
                 }
               }
             };
@@ -6279,13 +6303,13 @@ function dn(t, e, n = !1) {
         }
         for (let I of oe(T.name)) v.push([I, T.typeAnnotation]);
       }
-      (t.parameterScopes.push(new Map($)),
+      (t.parameterScopes.push(new Map(S)),
         t.variableTypeScopes.push(new Map(v)),
-        t.recordScopes.push(L));
-      let z = [E, ...P, ...R].filter(Boolean).join(`
+        t.recordScopes.push(x));
+      let _ = [y, ...P, ...b].filter(Boolean).join(`
 `),
-        b = z
-          ? `${z}
+        $ = _
+          ? `${_}
 `
           : "";
       try {
@@ -6294,21 +6318,21 @@ function dn(t, e, n = !1) {
             ? t.emitExpression(g.body.finalExpression)
             : "undefined";
           if (g.body.statements.length === 0)
-            return `${a}${p} ${c} = async (${S}) => {
-${b}  return Effect.runPromise(${k});
+            return `${a}${p} ${l} = async (${N}) => {
+${$}  return Effect.runPromise(${k});
 };`;
           let T = g.body.statements.map((I) => "    " + t.emitStatement(I))
             .join(`
 `);
-          return `${a}${p} ${c} = async (${S}) => {
-${b}  return Effect.runPromise(Effect.gen(function* () {
+          return `${a}${p} ${l} = async (${N}) => {
+${$}  return Effect.runPromise(Effect.gen(function* () {
 ${T}
     return ${k};
   }));
 };`;
         }
-        return `${a}${p} ${c} = async (${S}) => {
-${b}  return Effect.runPromise(${t.emitExpression(g.body)});
+        return `${a}${p} ${l} = async (${N}) => {
+${$}  return Effect.runPromise(${t.emitExpression(g.body)});
 };`;
       } finally {
         ((t.primitiveIdentifiers = A),
@@ -6317,14 +6341,14 @@ ${b}  return Effect.runPromise(${t.emitExpression(g.body)});
           t.variableTypeScopes.pop());
       }
     }
-    return `${a}${p} ${c}${d} = Effect.runPromise(${t.emitExpression(e.init)});`;
+    return `${a}${p} ${l}${c} = Effect.runPromise(${t.emitExpression(e.init)});`;
   }
   let u =
       e.id.kind === "Identifier" || e.id.kind === "UpperIdentifier"
         ? e.id.name
         : void 0,
-    l = e.init.kind === "FunctionExpression" ? e.init.body : void 0,
-    m = l?.kind === "BlockStatement" ? l.finalExpression : l,
+    d = e.init.kind === "FunctionExpression" ? e.init.body : void 0,
+    m = d?.kind === "BlockStatement" ? d.finalExpression : d,
     f =
       m?.kind === "CallExpression" &&
       m.callee.kind === "MemberExpression" &&
@@ -6338,19 +6362,19 @@ ${b}  return Effect.runPromise(${t.emitExpression(g.body)});
         (e.init.body.kind === "BlockStatement" &&
           e.init.body.finalExpression?.kind === "EffectBlockExpression") ||
         f),
-    y;
+    E;
   return (
     h && e.init.kind === "FunctionExpression" && u
       ? (t.addEffectImport("Effect"),
-        (y = t.emitNamedEffectFunction(e.init, u)))
-      : (y = t.emitBindingValue(e.init, !!e.typeAnnotation)),
-    `${a}${p} ${c}${d} = ${y};`
+        (E = t.emitNamedEffectFunction(e.init, u)))
+      : (E = t.emitBindingValue(e.init, !!e.typeAnnotation)),
+    `${a}${p} ${l}${c} = ${E};`
   );
 }
-function un(t, e, n = !1) {
+function ln(t, e, n = !1) {
   switch (e.kind) {
     case "ImportDeclaration":
-      return lt(
+      return ut(
         e,
         t.preserveFunImports ? e.source.raw : void 0,
         t.modularEffectImports,
@@ -6358,7 +6382,7 @@ function un(t, e, n = !1) {
     case "ExportFromDeclaration":
       return ft(e, t.preserveFunImports ? e.source.raw : void 0);
     case "ExportDeclaration":
-      return un(t, e.declaration, !0);
+      return ln(t, e.declaration, !0);
     case "ExportDefaultDeclaration":
       return `export default ${t.emitExpression(e.expression)};`;
     case "SchemaDeclaration":
@@ -6378,7 +6402,7 @@ function un(t, e, n = !1) {
 `
       );
     case "AsDeclaration":
-      return (t.addEffectImport("Effect"), t.addEffectImport("Scope"), Ji(e));
+      return (t.addEffectImport("Effect"), t.addEffectImport("Scope"), Wi(e));
   }
 }
 function Ke(t) {
@@ -6418,7 +6442,7 @@ function ht(t, e) {
   }
   return `${n}={${t.emitExpression(e.value)}}`;
 }
-function ln(t, e) {
+function un(t, e) {
   return `{${t.emitExpression(e.expression)}}`;
 }
 function fn(t) {
@@ -6429,7 +6453,7 @@ function mn(t, e) {
     case "JSXText":
       return fn(e);
     case "JSXExpressionContainer":
-      return ln(t, e);
+      return un(t, e);
     case "JSXElement":
       return hn(t, e);
     case "JSXSelfClosingElement":
@@ -6451,7 +6475,7 @@ function gn(t, e) {
     r = i.length > 0 ? ` ${i}` : "";
   return n === "" ? `<${r} />` : `<${n}${r} />`;
 }
-var Hi = new Set([
+var zi = new Set([
   "Error",
   "TypeError",
   "RangeError",
@@ -6460,7 +6484,7 @@ var Hi = new Set([
   "URIError",
   "EvalError",
 ]);
-function zi(t, e) {
+function Ki(t, e) {
   return e.kind === "LiteralPattern"
     ? e.literal.kind === "BooleanLiteral" && e.literal.rawExpr
       ? t.emitExpression(e.literal.rawExpr)
@@ -6473,7 +6497,7 @@ function zi(t, e) {
           : t.emitStringLiteral(e.literal)
     : "true";
 }
-function qi(t) {
+function Hi(t) {
   return !(!t || t.kind === "VariablePattern" || t.kind === "WildcardPattern");
 }
 function pe(t, e) {
@@ -6488,7 +6512,7 @@ function pe(t, e) {
         : t.emitStringLiteral(e.literal);
   if (e.kind === "VariablePattern") return `P.select("${e.name.name}")`;
   if (e.kind === "ConstructorPattern") {
-    if (Hi.has(e.constructorName.name)) {
+    if (zi.has(e.constructorName.name)) {
       if (e.args.length === 0) return `P.instanceOf(${e.constructorName.name})`;
       if (e.args.length === 1)
         return `P.intersection(P.instanceOf(${e.constructorName.name}), { message: ${pe(t, e.args[0])} })`;
@@ -6504,7 +6528,7 @@ function pe(t, e) {
       )
         return `{ _tag: "Some", value: ${pe(t, i)} }`;
       if (i.kind === "RecordPattern") {
-        let r = i.fields.filter((s) => !s.isRest && qi(s.pattern));
+        let r = i.fields.filter((s) => !s.isRest && Hi(s.pattern));
         if (r.length > 0)
           return `{ _tag: "Some", value: { ${r.map((o) => `${o.key.name}: ${pe(t, o.pattern)}`).join(", ")} } }`;
       }
@@ -6514,7 +6538,7 @@ function pe(t, e) {
       let i = [];
       for (let r = 0; r < n.length; r++) {
         let s = e.args[r];
-        qi(s) && i.push(`${n[r]}: ${pe(t, s)}`);
+        Hi(s) && i.push(`${n[r]}: ${pe(t, s)}`);
       }
       if (i.length > 0)
         return `{ _tag: "${e.constructorName.name}", ${i.join(", ")} }`;
@@ -6568,7 +6592,7 @@ function Te(t, e) {
   return n;
 }
 function gt(t, e, n, i) {
-  if (q(e, n))
+  if (H(e, n))
     return (
       t.addEffectImport?.("Option"),
       [
@@ -6588,27 +6612,27 @@ function gt(t, e, n, i) {
     ? ""
     : `const { value: { ${r.join(", ")} } } = $matched;`;
 }
-function W(t) {
+function V(t) {
   if (t.kind === "VariablePattern") return [t.name.name];
   if (t.kind === "ConstructorPattern") {
     let e = [];
-    for (let n of t.args) e.push(...W(n));
+    for (let n of t.args) e.push(...V(n));
     return e;
   }
   if (t.kind === "OrPattern")
-    return t.patterns.length > 0 ? W(t.patterns[0]) : [];
+    return t.patterns.length > 0 ? V(t.patterns[0]) : [];
   if (t.kind === "RecordPattern") {
     let e = [];
     for (let n of t.fields)
-      n.pattern ? e.push(...W(n.pattern)) : e.push(n.key.name);
+      n.pattern ? e.push(...V(n.pattern)) : e.push(n.key.name);
     return e;
   }
   if (t.kind === "ArrayPattern") {
     let e = [];
-    for (let n of t.elements) e.push(...W(n));
+    for (let n of t.elements) e.push(...V(n));
     return e;
   }
-  return t.kind === "RestPattern" ? W(t.argument) : [];
+  return t.kind === "RestPattern" ? V(t.argument) : [];
 }
 function te(t) {
   return t.kind === "WildcardPattern" ||
@@ -6631,11 +6655,11 @@ function ce(t) {
       : t.kind === "RestPattern"
         ? `...${ce(t.argument)}`
         : t.kind === "ArrayPattern"
-          ? `[${t.elements.map((e, n) => (W(e).length > 0 ? `${n}:${ce(e)}` : "_")).join(",")}]`
+          ? `[${t.elements.map((e, n) => (V(e).length > 0 ? `${n}:${ce(e)}` : "_")).join(",")}]`
           : t.kind === "RecordPattern"
             ? `{${t.fields
                 .filter(
-                  (n) => n.isRest || !n.pattern || W(n.pattern).length > 0,
+                  (n) => n.isRest || !n.pattern || V(n.pattern).length > 0,
                 )
                 .map((n) =>
                   n.isRest
@@ -6683,35 +6707,35 @@ function yt(
           ? r.push(`${a.key.name}: ${p}`)
           : o && r.push(`${a.key.name}: _${a.key.name}`);
       } else o && r.push(`${a.key.name}: _${a.key.name}`);
-    else if (W(a.pattern).length > 0) {
+    else if (V(a.pattern).length > 0) {
       let p = i();
       (r.push(`${a.key.name}: ${p}`),
-        s.push(...H(t, a.pattern, p, { nextTemp: i })));
+        s.push(...z(t, a.pattern, p, { nextTemp: i })));
     } else o && r.push(`${a.key.name}: _${a.key.name}`);
   return r.length > 0 ? [`const { ${r.join(", ")} } = ${n};`, ...s] : s;
 }
-function H(t, e, n, i) {
+function z(t, e, n, i) {
   let r = 0,
     s = i?.nextTemp ?? (() => `__match${r++}`),
-    o = W(e);
+    o = V(e);
   if (o.length === 0) return [];
   if (e.kind === "VariablePattern") return [`const ${e.name.name} = ${n};`];
-  if (e.kind === "RestPattern") return H(t, e.argument, n, { nextTemp: s });
+  if (e.kind === "RestPattern") return z(t, e.argument, n, { nextTemp: s });
   if (e.kind === "RecordPattern") return yt(t, e, n, s);
   if (e.kind === "ArrayPattern") {
     let a = [];
     for (let p = 0; p < e.elements.length; p++) {
-      let d = e.elements[p],
-        c = `${n}[${p}]`;
-      if (d.kind === "RestPattern") {
-        if (d.argument.kind === "VariablePattern")
-          a.push(`const ${d.argument.name.name} = ${n}.slice(${p});`);
-        else if (W(d.argument).length > 0) {
+      let c = e.elements[p],
+        l = `${n}[${p}]`;
+      if (c.kind === "RestPattern") {
+        if (c.argument.kind === "VariablePattern")
+          a.push(`const ${c.argument.name.name} = ${n}.slice(${p});`);
+        else if (V(c.argument).length > 0) {
           let u = s();
           (a.push(`const ${u} = ${n}.slice(${p});`),
-            a.push(...H(t, d.argument, u, { nextTemp: s })));
+            a.push(...z(t, c.argument, u, { nextTemp: s })));
         }
-      } else W(d).length > 0 && a.push(...H(t, d, c, { nextTemp: s }));
+      } else V(c).length > 0 && a.push(...z(t, c, l, { nextTemp: s }));
     }
     return a;
   }
@@ -6719,58 +6743,58 @@ function H(t, e, n, i) {
     let a = e.patterns[0];
     if (!a) return [];
     let p = ce(a);
-    if (e.patterns.every((l) => ce(l) === p))
-      return H(t, a, n, { ...i, nextTemp: s });
-    let c = Array.from(new Set(o)),
-      u = e.patterns.map((l) => {
+    if (e.patterns.every((d) => ce(d) === p))
+      return z(t, a, n, { ...i, nextTemp: s });
+    let l = Array.from(new Set(o)),
+      u = e.patterns.map((d) => {
         let m = s(),
-          h = [...H(t, l, m, { nextTemp: s }), `return { ${c.join(", ")} };`];
-        return `.with(${pe(t, l)}, (${m}) => {
+          h = [...z(t, d, m, { nextTemp: s }), `return { ${l.join(", ")} };`];
+        return `.with(${pe(t, d)}, (${m}) => {
       ${h.join(`
       `)}
     })`;
       }).join(`
     `);
     return [
-      `const { ${c.join(", ")} } = match(${n})
+      `const { ${l.join(", ")} } = match(${n})
     ${u}
     .otherwise(() => ({}));`,
     ];
   }
   if (e.kind === "ConstructorPattern") {
-    if (Hi.has(e.constructorName.name))
+    if (zi.has(e.constructorName.name))
       return [`const { ${o.join(", ")} } = ${n};`];
     if (e.constructorName.name === "Some" && e.args.length === 1) {
       let u = e.args[0],
-        l = "";
+        d = "";
       if (
         u.kind === "RecordPattern" &&
         n === "$matched" &&
-        q(u, i?.payloadFields)
+        H(u, i?.payloadFields)
       )
         return [gt(t, u, i?.payloadFields, i?.isOptionalScrutinee)].filter(
           Boolean,
         );
       if (u.kind === "VariablePattern")
-        return [`const { value: ${u.name.name} } = ${n}${l};`];
+        return [`const { value: ${u.name.name} } = ${n}${d};`];
       if ((u.kind === "RecordPattern" || u.kind === "ArrayPattern") && te(u)) {
         let f = t.emitBindingTarget(u);
         if (f && f !== "[]" && f !== "{}" && f !== "_")
-          return [`const { value: ${f} } = ${n}${l};`];
+          return [`const { value: ${f} } = ${n}${d};`];
       }
       let m = s();
       return [
-        `const { value: ${m} } = ${n}${l};`,
-        ...H(t, u, m, { nextTemp: s }),
+        `const { value: ${m} } = ${n}${d};`,
+        ...z(t, u, m, { nextTemp: s }),
       ];
     }
     let a = t.getVariantFields?.(e.constructorName.name);
     if (a && a.length === e.args.length) {
       let u = [],
-        l = [];
+        d = [];
       for (let m = 0; m < a.length; m++) {
         let f = e.args[m];
-        if (W(f).length !== 0)
+        if (V(f).length !== 0)
           if (f.kind === "VariablePattern") u.push(`${a[m]}: ${f.name.name}`);
           else if (f.kind === "RecordPattern" && te(f)) {
             let h = Te(t, f);
@@ -6780,25 +6804,25 @@ function H(t, e, n, i) {
             h && h !== "[]" && u.push(`${a[m]}: ${h}`);
           } else {
             let h = s();
-            (u.push(`${a[m]}: ${h}`), l.push(...H(t, f, h, { nextTemp: s })));
+            (u.push(`${a[m]}: ${h}`), d.push(...z(t, f, h, { nextTemp: s })));
           }
       }
-      return u.length > 0 ? [`const { ${u.join(", ")} } = ${n};`, ...l] : l;
+      return u.length > 0 ? [`const { ${u.join(", ")} } = ${n};`, ...d] : d;
     }
     let p = s(),
-      d = [],
-      c = [];
+      c = [],
+      l = [];
     for (let u of e.args)
-      if (W(u).length === 0) d.push("");
-      else if (u.kind === "VariablePattern") d.push(u.name.name);
+      if (V(u).length === 0) c.push("");
+      else if (u.kind === "VariablePattern") c.push(u.name.name);
       else {
-        let l = s();
-        (d.push(l), c.push(...H(t, u, l, { nextTemp: s })));
+        let d = s();
+        (c.push(d), l.push(...z(t, u, d, { nextTemp: s })));
       }
     return [
       `const { _tag: _, ...${p} } = ${n};`,
-      `const [${d.join(", ")}] = Object.values(${p});`,
-      ...c,
+      `const [${c.join(", ")}] = Object.values(${p});`,
+      ...l,
     ];
   }
   return [];
@@ -6820,7 +6844,7 @@ var yn = new Set([
     emitMatchExpression(e, n, i, r) {
       if (e.isCatch) return this.emitCatchExpression(e);
       if (!e.scrutinee && !e.isPipeline)
-        return this.emitIfElseMatch(e.arms, (v) => zi(this.context, v.pattern));
+        return this.emitIfElseMatch(e.arms, (v) => Ki(this.context, v.pattern));
       let s = e.scrutinee?.kind === "Identifier" ? e.scrutinee.name : void 0;
       if (
         !!e.scrutinee &&
@@ -6853,25 +6877,25 @@ var yn = new Set([
         return this.emitEffectMatch(e);
       if (a?.kind === "TypeReferenceNode" && a.name.name === "JSNullish")
         return this.emitJSNullishMatch(e.scrutinee, e.arms);
-      let d = e.arms.some((v) => {
+      let c = e.arms.some((v) => {
           let P = v.pattern;
           return (
             P.kind === "ConstructorPattern" &&
             P.constructorName.name === "Failure" &&
             P.args.some(
-              (L) =>
-                L.kind === "ConstructorPattern" &&
-                (L.constructorName.name === "Null" ||
-                  L.constructorName.name === "Undefined"),
+              (x) =>
+                x.kind === "ConstructorPattern" &&
+                (x.constructorName.name === "Null" ||
+                  x.constructorName.name === "Undefined"),
             )
           );
         }),
-        c =
+        l =
           a?.kind === "TypeReferenceNode" &&
           (a.name.name === "Result" ||
             (this.context.isTaggedUnionVariant?.(a.name.name, "Failure") ??
               !1));
-      if (d && !c)
+      if (c && !l)
         throw new w(
           "Failure(Null) and Failure(Undefined) require a statically known JSNullish<T> scrutinee; add a JSNullish annotation before matching",
           e.span,
@@ -6880,32 +6904,32 @@ var yn = new Set([
         return this.emitJSOptionalMatch(e.scrutinee, e.arms);
       this.context.requireTsPattern();
       let u = !!e.isPipeline,
-        l = u
+        d = u
           ? `(($v) => ${this.context.emitTaggedMatch?.(void 0, e.arms, n, i) ?? "match($v)"}`
           : (this.context.emitTaggedMatch?.(e.scrutinee, e.arms) ??
             `match(${this.context.emitExpression(e.scrutinee)})`),
         m = e.scrutinee ? this.context.recordField(e.scrutinee) : void 0,
         f = m?.optional ? m.fields : void 0,
         h = e.scrutinee ? this.context.isOptionalValue(e.scrutinee) : !1,
-        y = e.arms.some((v) => v.pattern.kind === "WildcardPattern"),
+        E = e.arms.some((v) => v.pattern.kind === "WildcardPattern"),
         g = e.arms[e.arms.length - 1],
-        E = (v) =>
+        y = (v) =>
           v.kind === "LiteralPattern" && v.literal.kind === "BooleanLiteral",
-        R = !!(g && !g.guard && E(g.pattern)),
-        A = R && g && E(g.pattern) ? !g.pattern.literal.value : void 0,
-        S =
+        b = !!(g && !g.guard && y(g.pattern)),
+        A = b && g && y(g.pattern) ? !g.pattern.literal.value : void 0,
+        N =
           A !== void 0 &&
           e.arms
             .slice(0, -1)
             .some(
-              (v) => !v.guard && E(v.pattern) && v.pattern.literal.value === A,
+              (v) => !v.guard && y(v.pattern) && v.pattern.literal.value === A,
             ),
-        $ = !y && R && S;
+        S = !E && b && N;
       for (let v = 0; v < e.arms.length; v++) {
         let P = e.arms[v],
-          L = v === e.arms.length - 1,
-          z,
-          b;
+          x = v === e.arms.length - 1,
+          _,
+          $;
         if (f) {
           let T = P.pattern;
           if (
@@ -6914,14 +6938,14 @@ var yn = new Set([
             T.args.length === 1 &&
             T.args[0].kind === "VariablePattern"
           )
-            z = T.args[0].name.name;
+            _ = T.args[0].name.name;
           else if (
             T.kind === "ConstructorPattern" &&
             T.constructorName.name === "Some" &&
             T.args.length === 1 &&
             T.args[0].kind === "RecordPattern"
           )
-            b = T.args[0];
+            $ = T.args[0];
           else if (!(
             T.kind === "ConstructorPattern" &&
             T.constructorName.name === "Some" &&
@@ -6948,13 +6972,13 @@ var yn = new Set([
             ? (k = T.typeArgs[0])
             : (k = T);
         }
-        z && f
-          ? this.context.enterOptionalPayload(z, f, P, k)
-          : b && f && this.context.enterOptionalRecordPattern?.(b, f, P, k);
+        _ && f
+          ? this.context.enterOptionalPayload(_, f, P, k)
+          : $ && f && this.context.enterOptionalRecordPattern?.($, f, P, k);
         try {
-          if ((P.pattern.kind === "WildcardPattern" && !P.guard) || ($ && L)) {
+          if ((P.pattern.kind === "WildcardPattern" && !P.guard) || (S && x)) {
             let T = this.emitArmHandler(P.body, P.pattern, e.scrutinee, f);
-            l += `
+            d += `
   .otherwise(${T})`;
           } else {
             let T = pe(this.context, P.pattern),
@@ -6966,12 +6990,12 @@ var yn = new Set([
                     e.scrutinee?.kind === "Identifier"
                       ? e.scrutinee.name
                       : void 0,
-                  _ = yt(this.context, P.pattern, "$matched");
-                _.length > 0
+                  M = yt(this.context, P.pattern, "$matched");
+                M.length > 0
                   ? (C = `($matched) => {
     ${[
       ...(D ? [`const ${D} = $matched;`] : []),
-      ..._,
+      ...M,
       `return ${O(this.context.emitExpression(P.guard), 4)};`,
     ].join(`
     `)}
@@ -6987,12 +7011,12 @@ var yn = new Set([
                     e.scrutinee?.kind === "Identifier"
                       ? e.scrutinee.name
                       : void 0,
-                  _ = H(this.context, P.pattern, "$matched");
-                _.length > 0
+                  M = z(this.context, P.pattern, "$matched");
+                M.length > 0
                   ? (C = `($matched) => {
     ${[
       ...(D ? [`const ${D} = $matched;`] : []),
-      ..._,
+      ...M,
       `return ${O(this.context.emitExpression(P.guard), 4)};`,
     ].join(`
     `)}
@@ -7001,9 +7025,9 @@ var yn = new Set([
                     ? (C = `(${D}) => ${this.context.emitExpression(P.guard)}`)
                     : (C = `($matched) => ${this.context.emitExpression(P.guard)}`);
               } else {
-                let D = W(P.pattern);
+                let D = V(P.pattern);
                 if (D.length > 0) {
-                  let _ =
+                  let M =
                       P.pattern.kind === "ConstructorPattern" &&
                       P.pattern.constructorName.name === "Some" &&
                       P.pattern.args.length === 1 &&
@@ -7015,50 +7039,50 @@ var yn = new Set([
                       P.pattern.constructorName.name === "Some" &&
                       P.pattern.args.length === 1 &&
                       P.pattern.args[0].kind === "RecordPattern" &&
-                      (te(P.pattern.args[0]) || q(P.pattern.args[0], f)),
-                    G =
+                      (te(P.pattern.args[0]) || H(P.pattern.args[0], f)),
+                    X =
                       e.scrutinee?.kind === "Identifier" &&
                       this.context.isOptionalParameter(e.scrutinee.name),
-                    J;
+                    W;
                   (U
-                    ? (J = gt(this.context, P.pattern.args[0], f, G || h))
+                    ? (W = gt(this.context, P.pattern.args[0], f, X || h))
                     : P.pattern.kind === "VariablePattern"
-                      ? (J = `const ${D[0]} = $matched;`)
-                      : _
-                        ? (J = `const { value: ${this.context.emitBindingTarget(P.pattern.args[0])} } = $matched;`)
+                      ? (W = `const ${D[0]} = $matched;`)
+                      : M
+                        ? (W = `const { value: ${this.context.emitBindingTarget(P.pattern.args[0])} } = $matched;`)
                         : P.pattern.kind === "ConstructorPattern" &&
                             yn.has(P.pattern.constructorName.name)
-                          ? (J = `const { ${D.join(", ")} } = $matched;`)
-                          : (J = H(this.context, P.pattern, "$matched", {
-                              isOptionalScrutinee: G || h,
+                          ? (W = `const { ${D.join(", ")} } = $matched;`)
+                          : (W = z(this.context, P.pattern, "$matched", {
+                              isOptionalScrutinee: X || h,
                               payloadFields: f,
                             }).join(`
     `)),
                     (C = `($matched) => {
-    ${J}
+    ${W}
     return ${O(this.context.emitExpression(P.guard), 4)};
   }`));
                 } else C = `() => ${this.context.emitExpression(P.guard)}`;
               }
-              l += `
+              d += `
   .with(${T}, ${C}, ${O(I, 2)})`;
             } else
-              l += `
+              d += `
   .with(${T}, ${O(I, 2)})`;
           }
         } finally {
-          z && f
+          _ && f
             ? this.context.leaveOptionalPayload()
-            : b && f && this.context.leaveOptionalRecordPattern?.();
+            : $ && f && this.context.leaveOptionalRecordPattern?.();
         }
       }
       return (
-        !y &&
-          !$ &&
-          (l += `
+        !E &&
+          !S &&
+          (d += `
   .exhaustive()`),
-        u && (l += ")"),
-        l
+        u && (d += ")"),
+        d
       );
     }
     emitEffectMatch(e) {
@@ -7095,10 +7119,10 @@ var yn = new Set([
       this.context.addEffectImport?.("Effect");
       let i = (s, o) => {
           let a = n.get(s),
-            d = a.pattern.args[0],
-            c = d?.kind === "VariablePattern" ? d.name.name : "",
+            c = a.pattern.args[0],
+            l = c?.kind === "VariablePattern" ? c.name.name : "",
             u = this.context.emitFunctionBody(a.body);
-          return `${o}: (${c}) => {
+          return `${o}: (${l}) => {
 ${u}
 }`;
         },
@@ -7126,30 +7150,30 @@ ${i("Success", "onSuccess")}
             ? ["value"]
             : this.context.getVariantFields?.(n.constructorName.name);
         if (a?.length === n.args.length) {
-          let d = `({ ${n.args.flatMap((c, u) => (c.kind === "VariablePattern" ? [`${a[u]}: ${c.name.name}`] : [])).join(", ")} })`;
+          let c = `({ ${n.args.flatMap((l, u) => (l.kind === "VariablePattern" ? [`${a[u]}: ${l.name.name}`] : [])).join(", ")} })`;
           return e.kind === "BlockStatement"
-            ? `${d} => {
+            ? `${c} => {
   ${O(this.context.emitFunctionBody(e), 2)}
   }`
-            : `${d} => ${this.context.emitArrowExpression(e)}`;
+            : `${c} => ${this.context.emitArrowExpression(e)}`;
         }
       }
       if (n?.kind === "RecordPattern") {
         let a = i?.kind === "Identifier" ? i.name : void 0,
           p = yt(this.context, n, "$matched");
         if (p.length > 0) {
-          let d = [];
+          let c = [];
           return (
-            a && d.push(`const ${a} = $matched;`),
-            d.push(...p),
+            a && c.push(`const ${a} = $matched;`),
+            c.push(...p),
             e.kind === "BlockStatement"
               ? `($matched) => {
-    ${d.join(`
+    ${c.join(`
     `)}
   ${O(this.context.emitFunctionBody(e), 2)}
   }`
               : `($matched) => {
-    ${d.join(`
+    ${c.join(`
     `)}
     return ${O(this.context.emitExpression(e), 4)};
   }`
@@ -7169,35 +7193,35 @@ ${i("Success", "onSuccess")}
       }
       if (n?.kind === "ArrayPattern") {
         let a = i?.kind === "Identifier" ? i.name : void 0,
-          p = W(n);
+          p = V(n);
         if (
           p.length > 0 &&
           new Set(p).size === p.length &&
           (!a || !p.includes(a)) &&
           n.elements.every(
-            (c) => c.kind === "VariablePattern" || c.kind === "WildcardPattern",
+            (l) => l.kind === "VariablePattern" || l.kind === "WildcardPattern",
           )
         ) {
-          let u = `({ ${n.elements.flatMap((l, m) => (l.kind === "VariablePattern" ? [`${m}: ${l.name.name}`] : [])).join(", ")} }${a ? `, ${a}` : ""})`;
+          let u = `({ ${n.elements.flatMap((d, m) => (d.kind === "VariablePattern" ? [`${m}: ${d.name.name}`] : [])).join(", ")} }${a ? `, ${a}` : ""})`;
           return e.kind === "BlockStatement"
             ? `${u} => {
   ${O(this.context.emitFunctionBody(e), 2)}
   }`
             : `${u} => ${this.context.emitArrowExpression(e)}`;
         }
-        let d = [];
+        let c = [];
         return (
-          a && d.push(`const ${a} = $matched;`),
-          d.push(...H(this.context, n, "$matched")),
-          d.length > 0
+          a && c.push(`const ${a} = $matched;`),
+          c.push(...z(this.context, n, "$matched")),
+          c.length > 0
             ? e.kind === "BlockStatement"
               ? `($matched) => {
-    ${d.join(`
+    ${c.join(`
     `)}
   ${O(this.context.emitFunctionBody(e), 2)}
   }`
               : `($matched) => {
-    ${d.join(`
+    ${c.join(`
     `)}
     return ${O(this.context.emitExpression(e), 4)};
   }`
@@ -7215,8 +7239,8 @@ ${i("Success", "onSuccess")}
         let a = i?.kind === "Identifier" ? i.name : void 0,
           p = n.patterns[0];
         if (p?.kind === "RecordPattern") {
-          let c = ce(p),
-            u = W(p);
+          let l = ce(p),
+            u = V(p);
           if (
             u.length > 0 &&
             new Set(u).size === u.length &&
@@ -7224,7 +7248,7 @@ ${i("Success", "onSuccess")}
             n.patterns.every(
               (m) =>
                 m.kind === "RecordPattern" &&
-                ce(m) === c &&
+                ce(m) === l &&
                 m.fields.every(
                   (f) =>
                     !f.isRest &&
@@ -7245,20 +7269,20 @@ ${i("Success", "onSuccess")}
               : `${f} => ${this.context.emitArrowExpression(e)}`;
           }
         }
-        let d = H(this.context, n, "$matched");
-        if (d.length > 0) {
-          let c = [];
+        let c = z(this.context, n, "$matched");
+        if (c.length > 0) {
+          let l = [];
           return (
-            a && c.push(`const ${a} = $matched;`),
-            c.push(...d),
+            a && l.push(`const ${a} = $matched;`),
+            l.push(...c),
             e.kind === "BlockStatement"
               ? `($matched) => {
-    ${c.join(`
+    ${l.join(`
     `)}
   ${O(this.context.emitFunctionBody(e), 2)}
   }`
               : `($matched) => {
-    ${c.join(`
+    ${l.join(`
     `)}
     return ${O(this.context.emitExpression(e), 4)};
   }`
@@ -7276,7 +7300,7 @@ ${i("Success", "onSuccess")}
   }`
             : `($matched) => ${this.context.emitArrowExpression(e)}`;
       }
-      let s = n ? W(n) : [],
+      let s = n ? V(n) : [],
         o = i ? this.context.isOptionalValue(i) : !1;
       if (n?.kind === "ConstructorPattern" && yn.has(n.constructorName.name)) {
         if (s.length > 0) {
@@ -7303,16 +7327,16 @@ ${i("Success", "onSuccess")}
         n.args.length === 1
       ) {
         let a = n.args[0];
-        if (a.kind === "RecordPattern" && (te(a) || q(a, r))) {
-          if (!q(a, r)) {
-            let d = Te(this.context, a);
-            if (d.length) {
-              let c = `({ value: { ${d.join(", ")} } })`;
+        if (a.kind === "RecordPattern" && (te(a) || H(a, r))) {
+          if (!H(a, r)) {
+            let c = Te(this.context, a);
+            if (c.length) {
+              let l = `({ value: { ${c.join(", ")} } })`;
               return e.kind === "BlockStatement"
-                ? `${c} => {
+                ? `${l} => {
   ${O(this.context.emitFunctionBody(e), 2)}
   }`
-                : `${c} => ${this.context.emitArrowExpression(e)}`;
+                : `${l} => ${this.context.emitArrowExpression(e)}`;
             }
           }
           let p = gt(this.context, a, r, o);
@@ -7341,15 +7365,15 @@ ${i("Success", "onSuccess")}
         if (a.kind === "ArrayPattern" && te(a)) {
           let p = this.context.emitBindingTarget(a);
           if (p && p !== "[]" && p !== "{}") {
-            let d = `({ value: ${p} })`;
+            let c = `({ value: ${p} })`;
             return e.kind === "BlockStatement"
-              ? `${d} => {
+              ? `${c} => {
   ${O(this.context.emitFunctionBody(e), 2)}
   }`
-              : `${d} => ${this.context.emitArrowExpression(e)}`;
+              : `${c} => ${this.context.emitArrowExpression(e)}`;
           }
         } else if (s.length > 0) {
-          let p = H(this.context, n, "$matched", {
+          let p = z(this.context, n, "$matched", {
             isOptionalScrutinee: o,
             payloadFields: r,
           }).join(`
@@ -7374,7 +7398,7 @@ ${i("Success", "onSuccess")}
         let a =
           n.kind === "VariablePattern"
             ? `const { ${s[0]} } = $matched;`
-            : H(this.context, n, "$matched", {
+            : z(this.context, n, "$matched", {
                 isOptionalScrutinee: o,
                 payloadFields: r,
               }).join(`
@@ -7400,20 +7424,20 @@ ${i("Success", "onSuccess")}
         let o = "";
         for (let a = 0; a < e.length; a++) {
           let p = e[a],
-            d =
+            c =
               (p.pattern.kind === "WildcardPattern" ||
                 p.pattern.kind === "VariablePattern") &&
               !p.guard,
-            c = this.context.emitExpression(p.body);
-          if (d) {
-            o += c;
+            l = this.context.emitExpression(p.body);
+          if (c) {
+            o += l;
             break;
           }
           if (a === e.length - 1) {
-            o += `${n(p)} ? ${c} : (() => { throw new Error("Non-exhaustive match"); })()`;
+            o += `${n(p)} ? ${l} : (() => { throw new Error("Non-exhaustive match"); })()`;
             break;
           }
-          o += `${n(p)} ? ${c} : `;
+          o += `${n(p)} ? ${l} : `;
         }
         return `(${o})`;
       }
@@ -7425,27 +7449,27 @@ ${i("Success", "onSuccess")}
             (a.pattern.kind === "WildcardPattern" ||
               a.pattern.kind === "VariablePattern") &&
             !a.guard,
-          d =
+          c =
             a.body.kind === "BlockStatement"
               ? this.context.emitFunctionBody(a.body)
               : `  return ${this.context.emitExpression(a.body)};`;
         if (o === 0) {
           if (p) {
-            ((s = !0), r.push(d));
+            ((s = !0), r.push(c));
             break;
           }
           r.push(`if (${n(a)}) {
-${d}
+${c}
 }`);
         } else if (p) {
           ((s = !0),
             r.push(`else {
-${d}
+${c}
 }`));
           break;
         } else
           r.push(`else if (${n(a)}) {
-${d}
+${c}
 }`);
       }
       return (
@@ -7461,7 +7485,7 @@ ${d}
     emitCatchExpression(e) {
       this.context.addEffectImport?.("Effect");
       let n = (s, o) => {
-          if (s.kind === "OrPattern") return s.patterns.flatMap((d) => n(d, o));
+          if (s.kind === "OrPattern") return s.patterns.flatMap((c) => n(c, o));
           if (s.kind !== "ConstructorPattern")
             throw new Error("Invalid catch arm");
           let a = s.args[0],
@@ -7496,59 +7520,59 @@ ${e.arms.flatMap((s) => n(s.pattern, this.context.emitFunctionBody(s.body)))
         o = !1,
         a = !1,
         p = !1,
-        d = !1,
-        c = !1;
-      for (let l of n) {
-        let m = l.pattern,
+        c = !1,
+        l = !1;
+      for (let d of n) {
+        let m = d.pattern,
           f,
           h,
-          y;
+          E;
         if (m.kind === "WildcardPattern" || m.kind === "VariablePattern")
           ((f = "true"),
-            (y = "all"),
+            (E = "all"),
             m.kind === "VariablePattern" && (h = m.name.name));
         else if (
           m.kind === "ConstructorPattern" &&
           m.constructorName.name === "Success"
         ) {
-          let S = m.args[0];
+          let N = m.args[0];
           if (
             m.args.length !== 1 ||
-            (S.kind !== "VariablePattern" && S.kind !== "WildcardPattern")
+            (N.kind !== "VariablePattern" && N.kind !== "WildcardPattern")
           )
             throw new w(
               "JSNullish Success expects one variable or '_' pattern",
               m.span,
             );
           ((f = `(${i} !== null && ${i} !== undefined)`),
-            (y = "success"),
-            S.kind === "VariablePattern" && (h = S.name.name));
+            (E = "success"),
+            N.kind === "VariablePattern" && (h = N.name.name));
         } else if (
           m.kind === "ConstructorPattern" &&
           m.constructorName.name === "Failure"
         ) {
-          let S = m.args[0];
+          let N = m.args[0];
           if (m.args.length !== 1)
             throw new w(
               "JSNullish Failure expects Null, Undefined, a variable, or '_'",
               m.span,
             );
           if (
-            S.kind === "ConstructorPattern" &&
-            S.args.length === 0 &&
-            S.constructorName.name === "Null"
+            N.kind === "ConstructorPattern" &&
+            N.args.length === 0 &&
+            N.constructorName.name === "Null"
           )
-            ((f = `(${i} === null)`), (y = "null"));
+            ((f = `(${i} === null)`), (E = "null"));
           else if (
-            S.kind === "ConstructorPattern" &&
-            S.args.length === 0 &&
-            S.constructorName.name === "Undefined"
+            N.kind === "ConstructorPattern" &&
+            N.args.length === 0 &&
+            N.constructorName.name === "Undefined"
           )
-            ((f = `(${i} === undefined)`), (y = "undefined"));
-          else if (S.kind === "VariablePattern" || S.kind === "WildcardPattern")
+            ((f = `(${i} === undefined)`), (E = "undefined"));
+          else if (N.kind === "VariablePattern" || N.kind === "WildcardPattern")
             ((f = `(${i} === null || ${i} === undefined)`),
-              (y = "failure"),
-              S.kind === "VariablePattern" && (h = S.name.name));
+              (E = "failure"),
+              N.kind === "VariablePattern" && (h = N.name.name));
           else
             throw new w(
               "JSNullish Failure expects Null, Undefined, a variable, or '_'",
@@ -7559,40 +7583,40 @@ ${e.arms.flatMap((s) => n(s.pattern, this.context.emitFunctionBody(s.body)))
             "Match JSNullish using Success(value), Failure(Null), Failure(Undefined), or '_'",
             m.span,
           );
-        if (l.guard) {
-          let S = this.context.emitExpression(l.guard),
-            $ = h
+        if (d.guard) {
+          let N = this.context.emitExpression(d.guard),
+            S = h
               ? `(() => {
   const ${h} = ${i};
-  return (${S});
+  return (${N});
 })()`
-              : `(${S})`;
-          f = f === "true" ? $ : `${f} && ${$}`;
+              : `(${N})`;
+          f = f === "true" ? S : `${f} && ${S}`;
         } else
-          ((o ||= y === "success" || y === "all"),
-            (a ||= y === "null" || y === "failure" || y === "all"),
-            (p ||= y === "undefined" || y === "failure" || y === "all"),
-            (d ||= y === "all"));
-        let g = this.context.emitFunctionBody(l.body),
-          E = !l.guard && o && a && p,
-          R = E && y === "failure" ? `${i} as null | undefined` : i,
+          ((o ||= E === "success" || E === "all"),
+            (a ||= E === "null" || E === "failure" || E === "all"),
+            (p ||= E === "undefined" || E === "failure" || E === "all"),
+            (c ||= E === "all"));
+        let g = this.context.emitFunctionBody(d.body),
+          y = !d.guard && o && a && p,
+          b = y && E === "failure" ? `${i} as null | undefined` : i,
           A = h
-            ? `  const ${h} = ${R};
+            ? `  const ${h} = ${b};
 `
             : "";
-        if ((y === "all" || E) && !l.guard) {
+        if ((E === "all" || y) && !d.guard) {
           (s.push(`${s.length ? "else " : ""}{
 ${A}${g}
 }`),
-            (c = !0));
+            (l = !0));
           break;
         }
         s.push(`${s.length ? "else " : ""}if (${f}) {
 ${A}${g}
 }`);
       }
-      c ||
-        d ||
+      l ||
+        c ||
         (o && a && p
           ? s.push(`else {
   const __exhaustive: never = ${i};
@@ -7623,119 +7647,119 @@ ${u}
             : `const $jsOpt = ${this.context.emitExpression(e)};
   `,
         s = n.some(
-          (l) =>
-            (l.pattern.kind === "WildcardPattern" ||
-              l.pattern.kind === "VariablePattern") &&
-            !l.guard,
+          (d) =>
+            (d.pattern.kind === "WildcardPattern" ||
+              d.pattern.kind === "VariablePattern") &&
+            !d.guard,
         ),
         o = n.some(
-          (l) =>
-            l.pattern.kind === "ConstructorPattern" &&
-            l.pattern.constructorName.name === "Some" &&
-            !l.guard,
+          (d) =>
+            d.pattern.kind === "ConstructorPattern" &&
+            d.pattern.constructorName.name === "Some" &&
+            !d.guard,
         ),
         a = n.some(
-          (l) =>
-            l.pattern.kind === "ConstructorPattern" &&
-            l.pattern.constructorName.name === "None" &&
-            !l.guard &&
-            ((l.pattern.args ?? []).length === 0 ||
-              l.pattern.args[0]?.kind === "WildcardPattern"),
+          (d) =>
+            d.pattern.kind === "ConstructorPattern" &&
+            d.pattern.constructorName.name === "None" &&
+            !d.guard &&
+            ((d.pattern.args ?? []).length === 0 ||
+              d.pattern.args[0]?.kind === "WildcardPattern"),
         ),
         p = n.some(
-          (l) =>
-            l.pattern.kind === "ConstructorPattern" &&
-            l.pattern.constructorName.name === "None" &&
-            !l.guard &&
-            ((l.pattern.args?.[0]?.kind === "VariablePattern" &&
-              l.pattern.args[0].name.name === "null") ||
-              (l.pattern.args?.[0]?.kind === "ConstructorPattern" &&
-                l.pattern.args[0].constructorName.name === "Null")),
+          (d) =>
+            d.pattern.kind === "ConstructorPattern" &&
+            d.pattern.constructorName.name === "None" &&
+            !d.guard &&
+            ((d.pattern.args?.[0]?.kind === "VariablePattern" &&
+              d.pattern.args[0].name.name === "null") ||
+              (d.pattern.args?.[0]?.kind === "ConstructorPattern" &&
+                d.pattern.args[0].constructorName.name === "Null")),
         ),
-        d = n.some(
-          (l) =>
-            l.pattern.kind === "ConstructorPattern" &&
-            l.pattern.constructorName.name === "None" &&
-            !l.guard &&
-            ((l.pattern.args?.[0]?.kind === "VariablePattern" &&
-              l.pattern.args[0].name.name === "undefined") ||
-              (l.pattern.args?.[0]?.kind === "ConstructorPattern" &&
-                l.pattern.args[0].constructorName.name === "Undefined")),
+        c = n.some(
+          (d) =>
+            d.pattern.kind === "ConstructorPattern" &&
+            d.pattern.constructorName.name === "None" &&
+            !d.guard &&
+            ((d.pattern.args?.[0]?.kind === "VariablePattern" &&
+              d.pattern.args[0].name.name === "undefined") ||
+              (d.pattern.args?.[0]?.kind === "ConstructorPattern" &&
+                d.pattern.args[0].constructorName.name === "Undefined")),
         ),
-        c = s || (o && (a || (p && d))),
+        l = s || (o && (a || (p && c))),
         u = [];
-      for (let l = 0; l < n.length; l++) {
-        let m = n[l],
+      for (let d = 0; d < n.length; d++) {
+        let m = n[d],
           f = m.pattern,
           h =
             (f.kind === "WildcardPattern" || f.kind === "VariablePattern") &&
             !m.guard,
-          y = [],
+          E = [],
           g = "true";
         if (f.kind === "ConstructorPattern") {
           if (f.constructorName.name === "Some")
             ((g = `(${i} !== null && ${i} !== undefined)`),
               f.args.length === 1 &&
                 f.args[0].kind === "VariablePattern" &&
-                y.push(`const ${f.args[0].name.name} = ${i};`));
+                E.push(`const ${f.args[0].name.name} = ${i};`));
           else if (f.constructorName.name === "None") {
-            let S = f.args[0];
-            (S?.kind === "VariablePattern" && S.name.name === "undefined") ||
-            (S?.kind === "ConstructorPattern" &&
-              S.constructorName.name === "Undefined")
+            let N = f.args[0];
+            (N?.kind === "VariablePattern" && N.name.name === "undefined") ||
+            (N?.kind === "ConstructorPattern" &&
+              N.constructorName.name === "Undefined")
               ? (g = `(${i} === undefined)`)
-              : (S?.kind === "VariablePattern" && S.name.name === "null") ||
-                  (S?.kind === "ConstructorPattern" &&
-                    S.constructorName.name === "Null")
+              : (N?.kind === "VariablePattern" && N.name.name === "null") ||
+                  (N?.kind === "ConstructorPattern" &&
+                    N.constructorName.name === "Null")
                 ? (g = `(${i} === null)`)
                 : (g = `(${i} === null || ${i} === undefined)`);
           }
         } else
           f.kind === "VariablePattern" &&
-            y.push(`const ${f.name.name} = ${i};`);
+            E.push(`const ${f.name.name} = ${i};`);
         if (m.guard) {
-          let S = this.context.emitExpression(m.guard),
-            $ = y.length
-              ? `(() => { ${y.join(" ")} return (${S}); })()`
-              : `(${S})`;
-          g = g === "true" ? $ : `(${g} && ${$})`;
+          let N = this.context.emitExpression(m.guard),
+            S = E.length
+              ? `(() => { ${E.join(" ")} return (${N}); })()`
+              : `(${N})`;
+          g = g === "true" ? S : `(${g} && ${S})`;
         }
-        let E =
+        let y =
             m.body.kind === "BlockStatement"
               ? this.context.emitFunctionBody(m.body)
               : `  return ${this.context.emitExpression(m.body)};`,
-          R =
-            y.length > 0
-              ? `  ${y.join(`
+          b =
+            E.length > 0
+              ? `  ${E.join(`
   `)}
-${E}`
-              : E,
-          A = l === n.length - 1;
-        if (l === 0) {
+${y}`
+              : y,
+          A = d === n.length - 1;
+        if (d === 0) {
           if (h) {
-            u.push(R);
+            u.push(b);
             break;
           }
           u.push(`if (${g}) {
-${R}
+${b}
 }`);
         } else if (h || (A && !m.guard && f.kind !== "ConstructorPattern")) {
           u.push(`else {
-${R}
+${b}
 }`);
           break;
-        } else if (c && A && !m.guard && f.kind === "ConstructorPattern") {
+        } else if (l && A && !m.guard && f.kind === "ConstructorPattern") {
           u.push(`else {
-${R}
+${b}
 }`);
           break;
         } else
           u.push(`else if (${g}) {
-${R}
+${b}
 }`);
       }
       return (
-        c ||
+        l ||
           u.push(`else {
   const __nonExhaustive: never = ${i};
   return __nonExhaustive;
@@ -7755,9 +7779,9 @@ var kt = {
     HttpServerResponse: "effect/http",
     UrlParams: "effect/http",
   },
-  M = (...t) => t,
+  L = (...t) => t,
   Se = {
-    Array: M(
+    Array: L(
       "ensure",
       "fromRecord",
       "fromOption",
@@ -7868,7 +7892,7 @@ var kt = {
       "countBy",
       "let",
     ),
-    Option: M(
+    Option: L(
       "isNone",
       "isSome",
       "match",
@@ -7906,7 +7930,7 @@ var kt = {
       "bind",
       "let",
     ),
-    Result: M(
+    Result: L(
       "fromNullishOr",
       "fromOption",
       "isFailure",
@@ -7935,7 +7959,7 @@ var kt = {
       "tap",
       "let",
     ),
-    Chunk: M(
+    Chunk: L(
       "fromIterable",
       "toArray",
       "toReadonlyArray",
@@ -8005,7 +8029,7 @@ var kt = {
       "reduceRight",
       "difference",
     ),
-    Effect: M(
+    Effect: L(
       "forEach",
       "head",
       "bindTo",
@@ -8119,7 +8143,7 @@ var kt = {
       "let",
       "catch",
     ),
-    Schedule: M(
+    Schedule: L(
       "addDelay",
       "concat",
       "concatResult",
@@ -8132,7 +8156,7 @@ var kt = {
       "setInputType",
       "while",
     ),
-    Layer: M(
+    Layer: L(
       "buildWithMemoMap",
       "build",
       "buildWithScope",
@@ -8153,7 +8177,7 @@ var kt = {
       "withParentSpan",
       "catch",
     ),
-    Stream: M(
+    Stream: L(
       "scoped",
       "map",
       "as",
@@ -8325,7 +8349,7 @@ var kt = {
       "catch",
       "let",
     ),
-    Schema: M(
+    Schema: L(
       "annotate",
       "annotateEncoded",
       "annotateKey",
@@ -8348,7 +8372,7 @@ var kt = {
       "overrideToFormatter",
       "overrideToEquivalence",
     ),
-    String: M(
+    String: L(
       "concat",
       "toUpperCase",
       "toLowerCase",
@@ -8403,7 +8427,7 @@ var kt = {
       "kebabCase",
       "snakeCase",
     ),
-    Record: M(
+    Record: L(
       "isEmptyRecord",
       "isEmptyReadonlyRecord",
       "fromIterableWith",
@@ -8438,7 +8462,7 @@ var kt = {
       "difference",
       "findFirst",
     ),
-    HashMap: M(
+    HashMap: L(
       "isEmpty",
       "get",
       "getHash",
@@ -8474,7 +8498,7 @@ var kt = {
       "some",
       "every",
     ),
-    HashSet: M(
+    HashSet: L(
       "add",
       "has",
       "remove",
@@ -8490,7 +8514,7 @@ var kt = {
       "every",
       "reduce",
     ),
-    DateTime: M(
+    DateTime: L(
       "isUtc",
       "isZoned",
       "clamp",
@@ -8550,7 +8574,7 @@ var kt = {
       "formatIsoOffset",
       "formatIsoZoned",
     ),
-    Config: M(
+    Config: L(
       "map",
       "flatMap",
       "mapEffect",
@@ -8559,7 +8583,7 @@ var kt = {
       "option",
       "nested",
     ),
-    Cause: M(
+    Cause: L(
       "isCause",
       "isReason",
       "isFailReason",
@@ -8583,7 +8607,7 @@ var kt = {
       "reasonAnnotations",
       "annotations",
     ),
-    Exit: M(
+    Exit: L(
       "isSuccess",
       "isFailure",
       "hasFails",
@@ -8602,8 +8626,8 @@ var kt = {
       "getCause",
       "findErrorOption",
     ),
-    Redacted: M("value", "wipeUnsafe"),
-    Deferred: M(
+    Redacted: L("value", "wipeUnsafe"),
+    Deferred: L(
       "complete",
       "completeWith",
       "done",
@@ -8623,7 +8647,7 @@ var kt = {
       "into",
       "await",
     ),
-    Queue: M(
+    Queue: L(
       "asEnqueue",
       "asDequeue",
       "offer",
@@ -8653,7 +8677,7 @@ var kt = {
       "into",
       "await",
     ),
-    PubSub: M(
+    PubSub: L(
       "capacity",
       "size",
       "sizeUnsafe",
@@ -8676,7 +8700,7 @@ var kt = {
       "remaining",
       "remainingUnsafe",
     ),
-    Fiber: M(
+    Fiber: L(
       "awaitAll",
       "join",
       "joinAll",
@@ -8685,7 +8709,7 @@ var kt = {
       "runIn",
       "await",
     ),
-    HttpClient: M(
+    HttpClient: L(
       "transform",
       "transformResponse",
       "catchTag",
@@ -8711,7 +8735,7 @@ var kt = {
       "followRedirects",
       "catch",
     ),
-    HttpClientRequest: M(
+    HttpClientRequest: L(
       "modify",
       "setMethod",
       "setHeader",
@@ -8746,7 +8770,7 @@ var kt = {
       "bodyFile",
       "toUrl",
     ),
-    HttpClientResponse: M(
+    HttpClientResponse: L(
       "toWeb",
       "schemaJson",
       "schemaNoBody",
@@ -8754,7 +8778,7 @@ var kt = {
       "filterStatus",
       "filterStatusOk",
     ),
-    HttpServerResponse: M(
+    HttpServerResponse: L(
       "setHeader",
       "removeHeader",
       "setHeaders",
@@ -8771,7 +8795,7 @@ var kt = {
       "setBody",
       "setStatus",
     ),
-    Headers: M(
+    Headers: L(
       "has",
       "get",
       "set",
@@ -8783,7 +8807,7 @@ var kt = {
       "formatHttpDate",
       "formatRetryAfter",
     ),
-    Cookies: M(
+    Cookies: L(
       "isEmpty",
       "setCookie",
       "setAllCookie",
@@ -8804,7 +8828,7 @@ var kt = {
       "mergeIntoArray",
       "toRequestCookieHeader",
     ),
-    UrlParams: M(
+    UrlParams: L(
       "getAll",
       "getFirst",
       "getLast",
@@ -9214,8 +9238,8 @@ var Tt = new Set([
     ["hasOwn", "Record.has(...)"],
   ]),
   Sn = new Set(["Date"]),
-  Ki = new Set(["Number", "String", "Boolean", "Array"]);
-var Ha = new Set([...Se.String, "lines"]),
+  Qi = new Set(["Number", "String", "Boolean", "Array"]);
+var Za = new Set([...Se.String, "lines"]),
   $n = new Set([
     "isGreaterThan",
     "isGreaterThanOrEqualTo",
@@ -9258,8 +9282,8 @@ var Ha = new Set([...Se.String, "lines"]),
   _e = new Set(["clamp", "round", "inRange"]),
   Ye = new Set(["sum", "mean", "median"]),
   $t = new Set(["debounce", "throttle"]),
-  Zi = new Set([..._e, ...$t]),
-  Pe = new Set([...Me, ..._e, ...Ye, ...$t]);
+  er = new Set([..._e, ...$t]),
+  ve = new Set([...Me, ..._e, ...Ye, ...$t]);
 function Nn(t, e) {
   return t === "lines"
     ? "linesIterator"
@@ -9269,12 +9293,12 @@ function Nn(t, e) {
         ? de[t]
         : t;
 }
-function us(t) {
+function ms(t) {
   if (t.kind === "Identifier") return t.name;
   if (t.kind === "CallExpression" && t.callee.kind === "Identifier")
     return t.callee.name;
 }
-var Qi = [
+var Yi = [
   "Array",
   "Effect",
   "Option",
@@ -9290,10 +9314,10 @@ var Qi = [
   "Cause",
   "Exit",
 ];
-function ls(t, e) {
+function hs(t, e) {
   let i = [
-    ...Qi.filter((r) => e.includes(r)),
-    ...e.filter((r) => !Qi.includes(r)),
+    ...Yi.filter((r) => e.includes(r)),
+    ...e.filter((r) => !Yi.includes(r)),
   ]
     .slice(0, 3)
     .map((r) => `${r}.${t}(...)`);
@@ -9303,7 +9327,7 @@ function ls(t, e) {
       ? `${i[0]} or ${i[1]}`
       : `${i[0]}, ${i[1]}, or ${i[2]}`;
 }
-function fs(t, e, n = {}) {
+function gs(t, e, n = {}) {
   let i = (n.matched ?? []).filter((s) => e.includes(s));
   if (i.length > 0) {
     let s = n.receiverType
@@ -9319,7 +9343,7 @@ function fs(t, e, n = {}) {
   let r = n.receiverType
     ? `the receiver type ${n.receiverType} does not match a unique companion`
     : "the receiver type does not prove a companion";
-  return `${t} is ambiguous for this pipeline; ${r}. Type or decode the receiver, or write a qualified stage such as ${ls(t, e)}.`;
+  return `${t} is ambiguous for this pipeline; ${r}. Type or decode the receiver, or write a qualified stage such as ${hs(t, e)}.`;
 }
 var ie = class extends Error {
   constructor(n, i) {
@@ -9340,7 +9364,7 @@ function Rn(t, e) {
           ? e === "Function"
           : !1;
 }
-function Yi(t) {
+function Zi(t) {
   return (
     t in Se ||
     t === "Number" ||
@@ -9364,7 +9388,7 @@ var St = class {
   applyEsToolkitStage(e, n) {
     if ((this.context.esToolkitImports.add(n), e.kind === "CallExpression")) {
       if (e.args.length === 0) return e.callee;
-      if (Zi.has(n) && !this.hasPlaceholder(e))
+      if (er.has(n) && !this.hasPlaceholder(e))
         return {
           ...e,
           args: [{ kind: "Placeholder", span: e.span }, ...e.args],
@@ -9394,7 +9418,7 @@ var St = class {
         if (r.typeAnnotation.kind === "TypeReferenceNode") {
           let s = r.typeAnnotation.name.name;
           if (s === "ReadonlyArray") return "Array";
-          if (Yi(s)) return s;
+          if (Zi(s)) return s;
         }
       }
       if (r && r.init !== e) return this.inferPipelineCompanion(r.init);
@@ -9402,7 +9426,7 @@ var St = class {
     let i = e.kind === "CallExpression" ? e.callee : e;
     if (i.kind === "MemberExpression" && i.object.kind === "UpperIdentifier") {
       let r = i.object.name;
-      if (Yi(r)) return r;
+      if (Zi(r)) return r;
     }
   }
   hasPlaceholder(e) {
@@ -9503,23 +9527,23 @@ var St = class {
     ) {
       let a = e.args[0],
         p,
-        d,
         c,
+        l,
         u = [];
-      for (let l of a.entries)
-        l.kind === "FieldEntry"
-          ? l.key.name === "backoff"
-            ? (p = l.value)
-            : l.key.name === "max" || l.key.name === "times"
-              ? (d = l.value)
-              : l.key.name === "jitter"
-                ? (c = l.value)
-                : u.push(l)
-          : u.push(l);
+      for (let d of a.entries)
+        d.kind === "FieldEntry"
+          ? d.key.name === "backoff"
+            ? (p = d.value)
+            : d.key.name === "max" || d.key.name === "times"
+              ? (c = d.value)
+              : d.key.name === "jitter"
+                ? (l = d.value)
+                : u.push(d)
+          : u.push(d);
       if (p) {
         (this.context.effectImports.add("Effect"),
           this.context.effectImports.add("Schedule"));
-        let l = c?.kind === "BooleanLiteral" && c.value === !1,
+        let d = l?.kind === "BooleanLiteral" && l.value === !1,
           m = {
             kind: "CallExpression",
             callee: {
@@ -9539,7 +9563,7 @@ var St = class {
             args: [p],
             span: e.span,
           };
-        l ||
+        d ||
           (m = {
             kind: "CallExpression",
             callee: {
@@ -9562,12 +9586,12 @@ var St = class {
             value: m,
             span: e.span,
           },
-          ...(d
+          ...(c
             ? [
                 {
                   kind: "FieldEntry",
                   key: { kind: "Identifier", name: "times", span: e.span },
-                  value: d,
+                  value: c,
                   span: e.span,
                 },
               ]
@@ -9634,7 +9658,7 @@ var St = class {
       if (
         this.context.isUserBinding(a) &&
         !this.context.bindings.has(a) &&
-        Pe.has(a)
+        ve.has(a)
       )
         return this.applyEsToolkitStage(e, a);
     }
@@ -9660,11 +9684,11 @@ var St = class {
             this.context.esToolkitImports.add(p.name),
             e.args.length === 0 ? p : { ...e, callee: p }
           );
-        let d = a.name;
-        if (this.isCompanionOperation(d, p.name)) {
+        let c = a.name;
+        if (this.isCompanionOperation(c, p.name)) {
           if (
-            (this.context.effectImports.add(d),
-            d === "Schema" && p.name === "decode")
+            (this.context.effectImports.add(c),
+            c === "Schema" && p.name === "decode")
           )
             return (
               this.context.requireDecodeUnknown(),
@@ -9677,7 +9701,7 @@ var St = class {
               }
             );
           if (
-            d === "Struct" &&
+            c === "Struct" &&
             Qe.has(p.name) &&
             !(e.args.length === 1 && e.args[0].kind === "ArrayExpression")
           )
@@ -9719,7 +9743,7 @@ var St = class {
       if (
         this.context.isUserBinding(a) &&
         !this.context.bindings.has(a) &&
-        Pe.has(a)
+        ve.has(a)
       )
         return this.applyEsToolkitStage(e, a);
     }
@@ -9738,7 +9762,7 @@ var St = class {
     if (Qe.has(e)) return n === "Struct" || n === "Record" ? "Struct" : void 0;
     if (bn.has(e)) return n === "Number" ? "Duration" : void 0;
     if (n && this.isCompanionOperation(n, e)) return n;
-    if ($n.has(e) || e in de || Pe.has(e)) return;
+    if ($n.has(e) || e in de || ve.has(e)) return;
     let i = En(e).filter(
       (r) => r !== "Schema" || e === "decode" || n === "Schema",
     );
@@ -9761,7 +9785,7 @@ var St = class {
   }
   assertPipelineStageIsNotAmbiguous(e, n) {
     if (this.context.allowAmbiguousPipeline) return;
-    let i = us(e);
+    let i = ms(e);
     if (
       !i ||
       i === "js" ||
@@ -9810,7 +9834,7 @@ var St = class {
         e.span,
       );
     }
-    if (Pe.has(i)) {
+    if (ve.has(i)) {
       if (
         Rn(i, r) ||
         (i === "clamp" && r === "DateTime") ||
@@ -9835,10 +9859,10 @@ var St = class {
     }
     if (r) return;
     let s = En(i);
-    if (s.length > 1) throw new ie(fs(i, s), e.span);
+    if (s.length > 1) throw new ie(gs(i, s), e.span);
   }
 };
-function er(t) {
+function tr(t) {
   let e = "";
   return (
     t.referenceEquality &&
@@ -9854,7 +9878,7 @@ function er(t) {
     e
   );
 }
-function tr(t) {
+function nr(t) {
   let e = [];
   return (
     t.fromNullishOrElse && e.push("fromNullishOrElse"),
@@ -9864,6 +9888,32 @@ function tr(t) {
     e.sort()
   );
 }
+function ir(t) {
+  let e = new Map();
+  for (let n of t) {
+    let i = n.kind === "ExportDeclaration" ? n.declaration : n;
+    i.kind === "ErrorDeclaration" && e.set(i.id.name, i);
+  }
+  return e;
+}
+function rr(t, e) {
+  let { body: n } = t;
+  if (
+    t.typeParams?.length ||
+    n.kind !== "TaggedUnionSchema" ||
+    n.variants.length < 2
+  )
+    return;
+  let i = new Set(),
+    r = [];
+  for (let s of n.variants) {
+    let o = s.name.name,
+      a = e.get(o);
+    if (!a || a.typeParams?.length || s.fields.length || i.has(o)) return;
+    (i.add(o), r.push(a));
+  }
+  return r;
+}
 var Ue = {
     String: "string",
     Number: "number",
@@ -9872,7 +9922,7 @@ var Ue = {
     Unknown: "unknown",
     Never: "never",
   },
-  ms = new Set([
+  ys = new Set([
     "Option",
     "Duration",
     "Result",
@@ -9890,7 +9940,7 @@ var Ue = {
     "Exit",
     "Brand",
   ]),
-  Ie = new Set([
+  Ce = new Set([
     "Array",
     "BigDecimal",
     "BigInt",
@@ -9957,12 +10007,12 @@ var Ue = {
     "Tracer",
     "Tuple",
   ]);
-function V(t) {
+function G(t) {
   return /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(t)
     ? t
     : JSON.stringify(t);
 }
-function nr(t, e, n = !1) {
+function sr(t, e, n = !1) {
   if (!e || e.length === 0) return "";
   let i = e.map((s) =>
       s.constraint
@@ -9972,7 +10022,7 @@ function nr(t, e, n = !1) {
     r = n && e.length === 1 && !e[0].constraint;
   return `<${i.join(", ")}${r ? "," : ""}>`;
 }
-function ir(t, e) {
+function ar(t, e) {
   switch (e.kind) {
     case "QualifiedTypeReferenceNode": {
       let n = e.parts.map((i) => i.name).join(".");
@@ -10042,7 +10092,7 @@ function ir(t, e) {
                   : n === "Record" && !t.declaredTypeNames.has(n)
                     ? (t.isUserBinding(n) || t.addEffectImport("Record"),
                       (n = "Record.ReadonlyRecord"))
-                    : ms.has(n) &&
+                    : ys.has(n) &&
                       !t.declaredTypeNames.has(n) &&
                       (t.isUserBinding(n) || t.addEffectImport(n),
                       (n = `${n}.${n}`)),
@@ -10073,7 +10123,7 @@ function ir(t, e) {
       );
     }
     case "RecordTypeNode":
-      return `{ ${e.fields.map((i) => `readonly ${V(i.name.name)}${i.optional || i.defaultValue ? "?" : ""}: ${t.emitTypeNode(i.typeAnnotation)}`).join("; ")} }`;
+      return `{ ${e.fields.map((i) => `readonly ${G(i.name.name)}${i.optional || i.defaultValue ? "?" : ""}: ${t.emitTypeNode(i.typeAnnotation)}`).join("; ")} }`;
     case "ArrayTypeNode":
       return `ReadonlyArray<${t.emitTypeNode(e.elementType)}>`;
     case "UnionTypeNode":
@@ -10097,15 +10147,15 @@ function ge(t) {
     ? [...ge(t.left), ...ge(t.right)]
     : [t];
 }
-function rr(t) {
+function or(t) {
   let e = [];
   for (let n of t) {
-    let i = sr(n);
+    let i = pr(n);
     i && e.push(i);
   }
   return e;
 }
-function sr(t) {
+function pr(t) {
   if (t.kind !== "CallExpression") return null;
   let e = t.callee,
     n = !1;
@@ -10126,7 +10176,7 @@ function sr(t) {
     ? i.parts.map((r) => (r.kind === "StringRawPart" ? r.value : "")).join("")
     : null;
 }
-function ar(t, e) {
+function cr(t, e) {
   if (e.kind === "Identifier" || e.kind === "UpperIdentifier") {
     let n = e.name;
     return !t.bindings.has(n) && !t.userImportBindings.has(n)
@@ -10134,7 +10184,7 @@ function ar(t, e) {
       : n;
   }
   if (e.kind === "CallExpression") {
-    let n = e.args.map((i) => ar(t, i)).join(", ");
+    let n = e.args.map((i) => cr(t, i)).join(", ");
     if (e.callee.kind === "Identifier" || e.callee.kind === "UpperIdentifier") {
       let i = e.callee.name;
       return !t.bindings.has(i) && !t.userImportBindings.has(i)
@@ -10148,15 +10198,15 @@ function ar(t, e) {
   return e.kind === "PipelineExpression"
     ? (t.addEffectImport("pipe"),
       `pipe(${ge(e)
-        .map((i) => ve(t, i))
+        .map((i) => we(t, i))
         .join(", ")})`)
     : t.emitExpression(e);
 }
-function ve(t, e) {
-  let n = sr(e);
+function we(t, e) {
+  let n = pr(e);
   return n !== null
     ? (t.addEffectImport("Schema"), `Schema.brand(${JSON.stringify(n)})`)
-    : ar(t, e);
+    : cr(t, e);
 }
 function Ze(t, e) {
   return (
@@ -10194,17 +10244,17 @@ function F(t, e, n = {}) {
   if (e.kind === "RecordTypeNode")
     return `Schema.Struct({
 ${e.fields.map((o) => {
-  let a = V(o.name.name),
+  let a = G(o.name.name),
     p = o.defaultValue ? void 0 : $e(o.typeAnnotation);
   if (p) {
-    let c = F(t, p, n);
-    return `  ${a}: Schema.OptionFromOptionalNullOr(${c}, { onNoneEncoding: "omit" })`;
+    let l = F(t, p, n);
+    return `  ${a}: Schema.OptionFromOptionalNullOr(${l}, { onNoneEncoding: "omit" })`;
   }
-  let d = F(t, o.typeAnnotation, n);
+  let c = F(t, o.typeAnnotation, n);
   return o.defaultValue
     ? (t.addEffectImport("Effect"),
-      `  ${a}: ${d}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression(o.defaultValue)})))`)
-    : `  ${a}: ${d}`;
+      `  ${a}: ${c}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression(o.defaultValue)})))`)
+    : `  ${a}: ${c}`;
 }).join(`,
 `)}
 })`;
@@ -10244,7 +10294,7 @@ ${e.fields.map((o) => {
           `Generic data schema '${s}' requires ${o} schema argument(s).`,
           e.span,
         );
-      let a = `${s}(${e.typeArgs.map((p) => or(t, p, t.options.importedGenericDataSchemas?.has(s) === !0, n.onUnsupported)).join(", ")})`;
+      let a = `${s}(${e.typeArgs.map((p) => dr(t, p, t.options.importedGenericDataSchemas?.has(s) === !0, n.onUnsupported)).join(", ")})`;
       return t.genericDataSchemas.has(s) ? r(a) : a;
     }
     if (t.runtimeSchemaNames.has(s)) return r(s);
@@ -10271,8 +10321,8 @@ ${e.fields.map((o) => {
   }
   return n.onUnsupported ? n.onUnsupported(e) : t.emitTypeNode(e);
 }
-function or(t, e, n = !1, i) {
-  let r = (s, o = n) => or(t, s, o, i);
+function dr(t, e, n = !1, i) {
+  let r = (s, o = n) => dr(t, s, o, i);
   if (e.kind === "ParenthesizedTypeNode") return r(e.typeNode);
   if (e.kind === "LiteralTypeNode")
     return `Schema.Literal(${JSON.stringify(e.value)})`;
@@ -10314,10 +10364,13 @@ function or(t, e, n = !1, i) {
   );
 }
 function bt(t, e) {
-  let n = F(t, e.typeAnnotation);
-  if (!e.refinement) return n;
-  let i = ge(e.refinement).map((r) => ve(t, r));
-  return `${n}.pipe(${i.join(", ")})`;
+  let n = F(t, e.typeAnnotation),
+    i = e.refinement
+      ? `${n}.pipe(${ge(e.refinement)
+          .map((r) => we(t, r))
+          .join(", ")})`
+      : n;
+  return e.optional ? `Schema.optionalKey(${i})` : i;
 }
 var re = (t) => (t.kind === "ParenthesizedTypeNode" ? re(t.typeNode) : t),
   Y = (t) => {
@@ -10370,14 +10423,14 @@ var re = (t) => (t.kind === "ParenthesizedTypeNode" ? re(t.typeNode) : t),
         return !1;
     }
   };
-function pr(t, e, n) {
+function lr(t, e, n) {
   if (e.body.kind !== "RecordSchema") return "";
   let i = e.body.fields,
-    r = i.some((b) => je(b.typeAnnotation)),
-    s = (b, k = !0) => (
+    r = i.some(($) => je($.typeAnnotation)),
+    s = ($, k = !0) => (
       k &&
         r &&
-        t.checkedDecoderSkips?.set(e.id.name, { span: e.id.span, reason: b }),
+        t.checkedDecoderSkips?.set(e.id.name, { span: e.id.span, reason: $ }),
       ""
     );
   if (e.typeParams?.length)
@@ -10392,17 +10445,17 @@ function pr(t, e, n) {
     t.userImportBindings.has(o)
   )
     return "";
-  let a = (b) =>
-      ["String", "Number", "Boolean"].includes(b) &&
-      !t.declaredTypeNames.has(b),
-    p = (b) => {
-      let k = b ? re(b) : void 0;
+  let a = ($) =>
+      ["String", "Number", "Boolean"].includes($) &&
+      !t.declaredTypeNames.has($),
+    p = ($) => {
+      let k = $ ? re($) : void 0;
       return (
         k?.kind === "TypeReferenceNode" && !k.typeArgs?.length && a(k.name.name)
       );
     },
-    d = (b) => {
-      let k = re(b);
+    c = ($) => {
+      let k = re($);
       return (
         k.kind === "TypeReferenceNode" &&
         k.name.name === "Void" &&
@@ -10410,13 +10463,13 @@ function pr(t, e, n) {
         !t.declaredTypeNames.has("Void")
       );
     },
-    c = (b, k = new Set()) => {
-      if (!b) return !1;
-      let T = re(b);
+    l = ($, k = new Set()) => {
+      if (!$) return !1;
+      let T = re($);
       if (T.kind === "LiteralTypeNode") return !0;
-      if (T.kind === "ArrayTypeNode") return c(T.elementType, k);
+      if (T.kind === "ArrayTypeNode") return l(T.elementType, k);
       if (T.kind === "UnionTypeNode")
-        return T.types.length > 0 && T.types.every((C) => c(C, k));
+        return T.types.length > 0 && T.types.every((C) => l(C, k));
       if (T.kind !== "TypeReferenceNode") return !1;
       let I = T.name.name;
       return T.typeArgs?.length
@@ -10425,9 +10478,9 @@ function pr(t, e, n) {
           : (I === "Option" && T.typeArgs.length === 1) ||
               ((I === "Array" || I === "ReadonlyArray") &&
                 T.typeArgs.length === 1)
-            ? c(T.typeArgs[0], k)
+            ? l(T.typeArgs[0], k)
             : I === "Record" && T.typeArgs.length === 2
-              ? c(T.typeArgs[0], k) && c(T.typeArgs[1], k)
+              ? l(T.typeArgs[0], k) && l(T.typeArgs[1], k)
               : !1
         : p(T) || t.checkedTaggedSchemas.has(I)
           ? !0
@@ -10438,23 +10491,23 @@ function pr(t, e, n) {
               t.options.importedIdentitySchemas?.has(I) === !0 ||
               t.options.importedDataSchemas?.has(I) === !0;
     },
-    u = (b, k) => {
-      if (t.checkedTaggedSchemas.has(b)) return !0;
+    u = ($, k) => {
+      if (t.checkedTaggedSchemas.has($)) return !0;
       if (
-        k.has(b) ||
-        !t.runtimeSchemaNames.has(b) ||
-        t.recursiveTaggedUnions.has(b)
+        k.has($) ||
+        !t.runtimeSchemaNames.has($) ||
+        t.recursiveTaggedUnions.has($)
       )
         return !1;
-      let T = t.taggedUnionSchemas.get(b);
+      let T = t.taggedUnionSchemas.get($);
       if (!T) return !1;
-      let I = new Set(k).add(b);
+      let I = new Set(k).add($);
       return T.variants.every((C) =>
-        C.fields.every((D) => D.name.name !== "_tag" && c(D.typeAnnotation, I)),
+        C.fields.every((D) => D.name.name !== "_tag" && l(D.typeAnnotation, I)),
       );
     },
-    l = (b) => {
-      let k = re(b);
+    d = ($) => {
+      let k = re($);
       if (k.kind === "FunctionTypeNode") return { fn: k, option: !1 };
       if (
         k.kind === "TypeReferenceNode" &&
@@ -10466,8 +10519,8 @@ function pr(t, e, n) {
         if (T.kind === "FunctionTypeNode") return { fn: T, option: !0 };
       }
     },
-    m = (b) => {
-      let k = re(b);
+    m = ($) => {
+      let k = re($);
       if (k.kind === "ArrayTypeNode") return k.elementType;
       if (
         k.kind === "TypeReferenceNode" &&
@@ -10478,25 +10531,29 @@ function pr(t, e, n) {
         return k.typeArgs[0];
     },
     f = [];
-  for (let b of i) {
-    if (b.name.name === "__proto__")
+  for (let $ of i) {
+    if ($.name.name === "__proto__")
       return s("callback field name '__proto__' is not supported");
-    let k = l(b.typeAnnotation);
+    let k = d($.typeAnnotation);
     if (k) {
-      if (b.defaultValue)
-        return s(`callback field '${b.name.name}' cannot have a default value`);
-      f.push({ field: b, fn: k.fn, option: k.option, kind: "sync" });
-    } else if (!c(b.typeAnnotation))
+      if ($.optional)
+        return s(
+          `checked callbacks with optional keys are not supported; use 'Option' for '${$.name.name}'`,
+        );
+      if ($.defaultValue)
+        return s(`callback field '${$.name.name}' cannot have a default value`);
+      f.push({ field: $, fn: k.fn, option: k.option, kind: "sync" });
+    } else if (!l($.typeAnnotation))
       return s(
-        `field '${b.name.name}' uses unsupported type ${Y(b.typeAnnotation)}`,
+        `field '${$.name.name}' uses unsupported type ${Y($.typeAnnotation)}`,
       );
   }
   if (f.length === 0)
     return s(
       "nested callback fields are not supported; use direct callback or Option<callback> fields",
     );
-  for (let b of f) {
-    let { fn: k, field: T } = b;
+  for (let $ of f) {
+    let { fn: k, field: T } = $;
     if (k.typeParams?.length)
       return s(`callback field '${T.name.name}' uses generic parameters`);
     for (let C = 0; C < k.params.length; C++) {
@@ -10508,23 +10565,23 @@ function pr(t, e, n) {
           return s(
             `callback field '${T.name.name}' has a misplaced rest parameter`,
           );
-        let _ = m(D.typeAnnotation);
-        if (!_ || !c(_))
+        let M = m(D.typeAnnotation);
+        if (!M || !l(M))
           return s(
             `callback field '${T.name.name}' rest parameter uses unsupported type ${Y(D.typeAnnotation)}`,
           );
-      } else if (!c(D.typeAnnotation))
+      } else if (!l(D.typeAnnotation))
         return s(
           `callback field '${T.name.name}' parameter ${C + 1} uses unsupported type ${Y(D.typeAnnotation)}`,
         );
     }
     let I = re(k.returnType);
     if (I.kind === "EffectTypeNode") {
-      if (!d(I.success) && !c(I.success))
+      if (!c(I.success) && !l(I.success))
         return s(
           `callback field '${T.name.name}' Effect success type ${Y(I.success)} is unsupported`,
         );
-      b.kind = "effect";
+      $.kind = "effect";
       continue;
     }
     if (
@@ -10534,43 +10591,43 @@ function pr(t, e, n) {
       I.typeArgs?.length === 1
     ) {
       let C = I.typeArgs[0];
-      if (!d(C) && !c(C))
+      if (!c(C) && !l(C))
         return s(
           `callback field '${T.name.name}' Promise result type ${Y(C)} is unsupported`,
         );
-      b.kind = "promise";
-      continue;
-    }
-    if (d(I)) {
-      b.kind = "void";
+      $.kind = "promise";
       continue;
     }
     if (c(I)) {
-      b.kind = "sync";
+      $.kind = "void";
+      continue;
+    }
+    if (l(I)) {
+      $.kind = "sync";
       continue;
     }
     return s(
       `callback field '${T.name.name}' return type ${Y(k.returnType)} is unsupported`,
     );
   }
-  let h = f.some((b) => b.kind === "effect");
+  let h = f.some(($) => $.kind === "effect");
   if (h) {
-    let b = `${e.id.name}Checked`;
+    let $ = `${e.id.name}Checked`;
     if (
-      t.declaredTypeNames.has(b) ||
-      t.bindings.has(b) ||
-      t.userImportBindings.has(b)
+      t.declaredTypeNames.has($) ||
+      t.bindings.has($) ||
+      t.userImportBindings.has($)
     )
       return "";
   }
-  let y = `$funkscript${e.id.name}DecodeCheckedAdapters`;
-  if (t.bindings.has(y) || t.userImportBindings.has(y))
+  let E = `$funkscript${e.id.name}DecodeCheckedAdapters`;
+  if (t.bindings.has(E) || t.userImportBindings.has(E))
     return s(
-      `generated adapter name '${y}' conflicts with an existing binding`,
+      `generated adapter name '${E}' conflicts with an existing binding`,
     );
   (t.addEffectImport("Schema"), (t.needsCheckedRecordDecoder = !0));
-  let g = (b) => {
-      let k = re(b);
+  let g = ($) => {
+      let k = re($);
       if (k.kind === "ArrayTypeNode")
         return `Schema.Array(${g(k.elementType)})`;
       if (k.kind === "TypeReferenceNode") {
@@ -10581,20 +10638,20 @@ function pr(t, e, n) {
               let D = [
                 `($value as { readonly _tag?: unknown })._tag === ${JSON.stringify(C.name.name)}`,
               ];
-              for (let _ of C.fields) {
-                let U = _.typeAnnotation.name.name,
-                  G = `($value as { readonly [key: string]: unknown })[${JSON.stringify(_.name.name)}]`;
+              for (let M of C.fields) {
+                let U = M.typeAnnotation.name.name,
+                  X = `($value as { readonly [key: string]: unknown })[${JSON.stringify(M.name.name)}]`;
                 t.identityRecordSchemas.has(U) ||
                 t.options.importedIdentitySchemas?.has(U)
-                  ? D.push(`Schema.is(${U})(${G})`)
+                  ? D.push(`Schema.is(${U})(${X})`)
                   : D.push(
-                      `typeof ${G} === ${JSON.stringify(U.toLowerCase())}`,
+                      `typeof ${X} === ${JSON.stringify(U.toLowerCase())}`,
                     );
               }
               return `(${D.join(" && ")})`;
             })
             .join(" || ");
-          return `Schema.declare(($value: unknown): $value is ${t.emitTypeNode(b)} => typeof $value === "object" && $value !== null && !globalThis.Array.isArray($value) && (${I}))`;
+          return `Schema.declare(($value: unknown): $value is ${t.emitTypeNode($)} => typeof $value === "object" && $value !== null && !globalThis.Array.isArray($value) && (${I}))`;
         }
         if (
           t.options.importedIdentitySchemas?.has(k.name.name) ||
@@ -10621,12 +10678,12 @@ function pr(t, e, n) {
         )
           return `Schema.Record(${g(k.typeArgs[0])}, ${g(k.typeArgs[1])})`;
       }
-      return F(t, b);
+      return F(t, $);
     },
-    E = (b) => (d(b) ? "Schema.Void" : g(b)),
-    R = (b) => {
-      let k = b.params.filter((C) => !C.isRest),
-        T = b.params.find((C) => C.isRest),
+    y = ($) => (c($) ? "Schema.Void" : g($)),
+    b = ($) => {
+      let k = $.params.filter((C) => !C.isRest),
+        T = $.params.find((C) => C.isRest),
         I = k.map((C) => g(C.typeAnnotation));
       if (T) {
         let C = m(T.typeAnnotation);
@@ -10634,74 +10691,74 @@ function pr(t, e, n) {
       }
       return `Schema.Tuple([${I.join(", ")}])`;
     },
-    A = (b) =>
-      `${b.isRest ? "..." : ""}${t.emitBindingTarget(b.name)}: ${t.emitTypeNode(b.typeAnnotation)}`,
-    S = i
-      .filter((b) => !l(b.typeAnnotation))
-      .map((b) => {
-        let k = b.defaultValue ? void 0 : $e(b.typeAnnotation),
+    A = ($) =>
+      `${$.isRest ? "..." : ""}${t.emitBindingTarget($.name)}: ${t.emitTypeNode($.typeAnnotation)}`,
+    N = i
+      .filter(($) => !d($.typeAnnotation))
+      .map(($) => {
+        let k = !$.optional && !$.defaultValue ? $e($.typeAnnotation) : void 0,
           T;
         if (k)
           T = `Schema.OptionFromOptionalNullOr(${g(k)}, { onNoneEncoding: "omit" })`;
         else {
-          if (((T = g(b.typeAnnotation)), b.refinement)) {
-            let I = ge(b.refinement).map((C) => ve(t, C));
+          if (((T = g($.typeAnnotation)), $.refinement)) {
+            let I = ge($.refinement).map((C) => we(t, C));
             T = `${T}.pipe(${I.join(", ")})`;
           }
-          b.defaultValue &&
+          $.defaultValue &&
             (t.addEffectImport("Effect"),
-            (T = `${T}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression(b.defaultValue)})))`));
+            (T = `${T}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression($.defaultValue)})))`));
         }
-        return `${V(b.name.name)}: ${T}`;
+        return `${G($.name.name)}: ${$.optional ? `Schema.optionalKey(${T})` : T}`;
       })
       .join(", "),
-    $ = [],
+    S = [],
     v = f
-      .map((b, k) => {
-        let { fn: T, kind: I, option: C, field: D } = b,
-          _ = V(D.name.name),
+      .map(($, k) => {
+        let { fn: T, kind: I, option: C, field: D } = $,
+          M = G(D.name.name),
           U = `$args${k}`,
-          G = `$result${k}`;
-        $.push(`const ${U} = ${R(T)};`);
-        let J;
+          X = `$result${k}`;
+        S.push(`const ${U} = ${b(T)};`);
+        let W;
         if (I === "effect") {
           (t.checkedCallbackKinds.add("effect"), t.addEffectImport("Effect"));
-          let X = re(T.returnType),
-            Z = X.error ? t.emitTypeNode(X.error) : "never",
-            ne = X.requirements ? t.emitTypeNode(X.requirements) : "never";
-          ($.push(`const ${G} = ${E(X.success)};`),
-            (J = `$funkscriptCheckedEffect(($value as (...values: unknown[]) => Effect.Effect<unknown, ${Z}, ${ne}>), ${U}, ${G})`));
+          let q = re(T.returnType),
+            Z = q.error ? t.emitTypeNode(q.error) : "never",
+            ne = q.requirements ? t.emitTypeNode(q.requirements) : "never";
+          (S.push(`const ${X} = ${y(q.success)};`),
+            (W = `$funkscriptCheckedEffect(($value as (...values: unknown[]) => Effect.Effect<unknown, ${Z}, ${ne}>), ${U}, ${X})`));
         } else if (I === "promise") {
           t.checkedCallbackKinds.add("promise");
-          let X = re(T.returnType);
-          if (X.kind !== "TypeReferenceNode") return "";
-          let Z = X.typeArgs?.[0];
+          let q = re(T.returnType);
+          if (q.kind !== "TypeReferenceNode") return "";
+          let Z = q.typeArgs?.[0];
           if (!Z) return "";
-          ($.push(`const ${G} = ${E(Z)};`),
-            (J = `$funkscriptCheckedPromise($value, ${U}, ${G})`));
+          (S.push(`const ${X} = ${y(Z)};`),
+            (W = `$funkscriptCheckedPromise($value, ${U}, ${X})`));
         } else if (I === "void") {
           t.checkedCallbackKinds.add("void");
           let Z = T.params.some((ne) => ne.isRest)
             ? ""
             : `, ${T.params.length}`;
-          J = `$funkscriptCheckedSyncVoid($value, ${U}${Z})`;
+          W = `$funkscriptCheckedSyncVoid($value, ${U}${Z})`;
         } else
           (t.checkedCallbackKinds.add("sync"),
-            $.push(`const ${G} = ${E(T.returnType)};`),
-            (J = `$funkscriptCheckedSync($value, ${U}, ${G})`));
-        let x = C
+            S.push(`const ${X} = ${y(T.returnType)};`),
+            (W = `$funkscriptCheckedSync($value, ${U}, ${X})`));
+        let J = C
           ? (t.addEffectImport("Option"),
-            `$value === null || $value === undefined ? Option.none() : Option.some(${J})`)
-          : J;
-        return `${_}: ($value: unknown) => ${x}`;
+            `$value === null || $value === undefined ? Option.none() : Option.some(${W})`)
+          : W;
+        return `${M}: ($value: unknown) => ${J}`;
       })
       .join(", "),
-    P = f.filter((b) => b.option).map((b) => JSON.stringify(b.field.name.name)),
-    L =
+    P = f.filter(($) => $.option).map(($) => JSON.stringify($.field.name.name)),
+    x =
       P.length > 0 ? `[] as const, [${P.join(", ")}] as const` : "[] as const",
-    z = `const ${y} = (() => {
+    _ = `const ${E} = (() => {
   const build = () => {
-    ${$.join(`
+    ${S.join(`
     `)}
     return { ${v} };
   };
@@ -10709,36 +10766,34 @@ function pr(t, e, n) {
   return () => (adapters ??= build());
 })();`;
   if (h) {
-    let b = f.filter((C) => C.kind === "effect"),
-      k = b.map((C) => JSON.stringify(C.field.name.name)).join(" | "),
-      T = b
-        .map((C) => {
-          let { fn: D, option: _ } = C,
-            U = re(D.returnType),
-            G = D.params.map(A).join(", "),
-            J = t.emitTypeNode(U.success),
-            x = U.error ? t.emitTypeNode(U.error) : "never",
-            X = U.requirements ? t.emitTypeNode(U.requirements) : "never";
-          t.addEffectImport("Effect");
-          let Z = `Effect.Effect<${J}, ${x} | $funkscriptCallbackBoundaryError, ${X}>`,
-            ne = `(${G}) => ${Z}`;
-          return (
-            _ && t.addEffectImport("Option"),
-            `${V(C.field.name.name)}: ${_ ? `Option.Option<${ne}>` : ne}`
-          );
-        })
-        .join("; "),
+    let $ = f.filter((C) => C.kind === "effect"),
+      k = $.map((C) => JSON.stringify(C.field.name.name)).join(" | "),
+      T = $.map((C) => {
+        let { fn: D, option: M } = C,
+          U = re(D.returnType),
+          X = D.params.map(A).join(", "),
+          W = t.emitTypeNode(U.success),
+          J = U.error ? t.emitTypeNode(U.error) : "never",
+          q = U.requirements ? t.emitTypeNode(U.requirements) : "never";
+        t.addEffectImport("Effect");
+        let Z = `Effect.Effect<${W}, ${J} | $funkscriptCallbackBoundaryError, ${q}>`,
+          ne = `(${X}) => ${Z}`;
+        return (
+          M && t.addEffectImport("Option"),
+          `${G(C.field.name.name)}: ${M ? `Option.Option<${ne}>` : ne}`
+        );
+      }).join("; "),
       I = `${e.id.name}Checked`;
     return `
-${z}
+${_}
 ${n}type ${I} = Omit<${e.id.name}, ${k}> & { ${T} };
-${n}const ${o} = ($input: ${e.id.name}): ${I} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${S} }), ${y}(), ${L});`;
+${n}const ${o} = ($input: ${e.id.name}): ${I} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${N} }), ${E}(), ${x});`;
   }
   return `
-${z}
-${n}const ${o} = ($input: unknown): ${e.id.name} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${S} }), ${y}(), ${L});`;
+${_}
+${n}const ${o} = ($input: unknown): ${e.id.name} => $funkscriptDecodeCheckedRecord($input, Schema.Struct({ ${N} }), ${E}(), ${x});`;
 }
-var hs = new Set([
+var Es = new Set([
   "Schema",
   "String",
   "Number",
@@ -10752,7 +10807,7 @@ function Nt(t) {
   let e = new Set();
   for (let n of t.typeParams) {
     let i = n.name.name;
-    if (e.has(i) || n.constraint || i === t.id.name || hs.has(i)) return !1;
+    if (e.has(i) || n.constraint || i === t.id.name || Es.has(i)) return !1;
     e.add(i);
   }
   return !0;
@@ -10781,10 +10836,10 @@ function Pn(t, e, n) {
     let r = i.fields
       .map(
         (s) =>
-          `${V(s.name.name)}: ${F(t, s.typeAnnotation, { opaqueUnsupported: !0, deferRuntimeReferences: !0 })}`,
+          `${G(s.name.name)}: ${F(t, s.typeAnnotation, { opaqueUnsupported: !0, deferRuntimeReferences: !0 })}`,
       )
       .join(", ");
-    return `${n}${V(i.name.name)}: ${r ? `{ ${r} }` : "{}"}`;
+    return `${n}${G(i.name.name)}: ${r ? `{ ${r} }` : "{}"}`;
   }).join(`,
 `);
 }
@@ -10795,7 +10850,7 @@ function In(t, e, n) {
     !e.typeParams?.length
   )
     throw new Error("Expected a generic record or union schema");
-  let i = e.typeParams.map((d) => d.name.name),
+  let i = e.typeParams.map((c) => c.name.name),
     r = new Set(i);
   if (
     t.unsafeSchemaBinding ||
@@ -10811,16 +10866,16 @@ function In(t, e, n) {
       "Generic data schemas require distinct, unconstrained type parameters that do not shadow built-in schema names.",
       e.span,
     );
-  let s = (d, c) => {
-    if (c.has(d)) return !1;
-    let u = t.genericSchemaDeclarations.get(d);
+  let s = (c, l) => {
+    if (l.has(c)) return !1;
+    let u = t.genericSchemaDeclarations.get(c);
     if (
       !u ||
       (u.body.kind !== "RecordSchema" &&
         u.body.kind !== "StructuralUnionSchema")
     )
       return !0;
-    let l = new Set(c).add(d),
+    let d = new Set(l).add(c),
       m = new Set(u.typeParams?.map((h) => h.name.name)),
       f = (h) =>
         h.kind === "ParenthesizedTypeNode"
@@ -10830,12 +10885,12 @@ function In(t, e, n) {
             : h.kind === "UnionTypeNode"
               ? h.types.every(f)
               : h.kind === "RecordTypeNode"
-                ? h.fields.every((y) => f(y.typeAnnotation))
+                ? h.fields.every((E) => f(E.typeAnnotation))
                 : h.kind !== "TypeReferenceNode"
                   ? !0
                   : (m.has(h.name.name) ||
                       !t.genericSchemaDeclarations.has(h.name.name) ||
-                      s(h.name.name, l)) &&
+                      s(h.name.name, d)) &&
                     (h.typeArgs?.every(f) ?? !0);
     return u.body.kind === "RecordSchema"
       ? u.body.fields.every((h) => f(h.typeAnnotation))
@@ -10846,109 +10901,118 @@ function In(t, e, n) {
       `Generic data schema '${e.id.name}' cannot use recursive generic schema factories.`,
       e.span,
     );
-  let o = (d) => {
-      if (d.kind === "ParenthesizedTypeNode") return o(d.typeNode);
-      if (d.kind !== "TypeReferenceNode") return !1;
-      let c = d.name.name;
-      if (r.has(c)) return !d.typeArgs?.length;
-      if (["String", "Number", "Boolean"].includes(c))
-        return !d.typeArgs?.length && !t.declaredTypeNames.has(c);
-      if (c === "Array" || c === "Option")
-        return d.typeArgs?.length === 1 && o(d.typeArgs[0]);
+  let o = (c) => {
+      if (c.kind === "ParenthesizedTypeNode") return o(c.typeNode);
+      if (c.kind !== "TypeReferenceNode") return !1;
+      let l = c.name.name;
+      if (r.has(l)) return !c.typeArgs?.length;
+      if (["String", "Number", "Boolean"].includes(l))
+        return !c.typeArgs?.length && !t.declaredTypeNames.has(l);
+      if (l === "Array" || l === "Option")
+        return c.typeArgs?.length === 1 && o(c.typeArgs[0]);
       let u =
-        t.genericDataSchemas.get(c) ??
-        t.options.importedGenericDataSchemas?.get(c);
+        t.genericDataSchemas.get(l) ??
+        t.options.importedGenericDataSchemas?.get(l);
       return u !== void 0
-        ? d.typeArgs?.length === u && d.typeArgs.every(o)
-        : !d.typeArgs?.length &&
-            ((t.runtimeSchemaNames.has(c) && !t.genericDataSchemas.has(c)) ||
-              t.options.importedDataSchemas?.has(c) === !0);
+        ? c.typeArgs?.length === u && c.typeArgs.every(o)
+        : !c.typeArgs?.length &&
+            ((t.runtimeSchemaNames.has(l) && !t.genericDataSchemas.has(l)) ||
+              t.options.importedDataSchemas?.has(l) === !0);
     },
-    a = (d) => {
-      if (d.kind === "ParenthesizedTypeNode") return a(d.typeNode);
-      if (d.kind === "LiteralTypeNode") return !0;
-      if (d.kind === "ArrayTypeNode") return a(d.elementType);
-      if (d.kind === "UnionTypeNode") return d.types.every(a);
-      if (d.kind === "RecordTypeNode")
-        return d.fields.every(
-          (l) => l.name.name !== "__proto__" && a(l.typeAnnotation),
+    a = (c) => {
+      if (c.kind === "ParenthesizedTypeNode") return a(c.typeNode);
+      if (c.kind === "LiteralTypeNode") return !0;
+      if (c.kind === "ArrayTypeNode") return a(c.elementType);
+      if (c.kind === "UnionTypeNode") return c.types.every(a);
+      if (c.kind === "RecordTypeNode")
+        return c.fields.every(
+          (d) => d.name.name !== "__proto__" && a(d.typeAnnotation),
         );
-      if (d.kind !== "TypeReferenceNode") return !1;
-      let c = d.name.name;
-      if (r.has(c)) return !d.typeArgs?.length;
-      if (["String", "Number", "Boolean"].includes(c))
-        return !d.typeArgs?.length && !t.declaredTypeNames.has(c);
-      if (c === "Array" || c === "Option" || c === "JSNullish")
-        return d.typeArgs?.length === 1 && a(d.typeArgs[0]);
+      if (c.kind !== "TypeReferenceNode") return !1;
+      let l = c.name.name;
+      if (r.has(l)) return !c.typeArgs?.length;
+      if (["String", "Number", "Boolean"].includes(l))
+        return !c.typeArgs?.length && !t.declaredTypeNames.has(l);
+      if (l === "Array" || l === "Option" || l === "JSNullish")
+        return c.typeArgs?.length === 1 && a(c.typeArgs[0]);
       let u =
-        t.genericDataSchemas.get(c) ??
-        t.options.importedGenericDataSchemas?.get(c);
+        t.genericDataSchemas.get(l) ??
+        t.options.importedGenericDataSchemas?.get(l);
       return u !== void 0
-        ? d.typeArgs?.length === u && d.typeArgs.every(o)
-        : !d.typeArgs?.length &&
-            ((t.runtimeSchemaNames.has(c) && !t.genericDataSchemas.has(c)) ||
-              t.options.importedDataSchemas?.has(c) === !0);
+        ? c.typeArgs?.length === u && c.typeArgs.every(o)
+        : !c.typeArgs?.length &&
+            ((t.runtimeSchemaNames.has(l) && !t.genericDataSchemas.has(l)) ||
+              t.options.importedDataSchemas?.has(l) === !0);
     };
   if (e.body.kind === "RecordSchema") {
-    for (let d of e.body.fields)
-      if (d.name.name === "__proto__" || !a(d.typeAnnotation))
+    for (let c of e.body.fields)
+      if (c.name.name === "__proto__" || !a(c.typeAnnotation))
         throw new w(
-          `Generic data schema '${e.id.name}' currently supports required, optional, or defaulted fields with primitive, local data-schema, type-parameter, array, union, verified generic application, or nested record types. Field '${d.name.name}' needs an explicit non-generic schema or contract.`,
-          d.span,
+          `Generic data schema '${e.id.name}' currently supports required, optional, or defaulted fields with primitive, local data-schema, type-parameter, array, union, verified generic application, or nested record types. Field '${c.name.name}' needs an explicit non-generic schema or contract.`,
+          c.span,
         );
   } else
-    for (let d of e.body.members)
-      if (!a(d))
+    for (let c of e.body.members)
+      if (!a(c))
         throw new w(
-          `Generic data schema '${e.id.name}' currently supports primitive, local data-schema, type-parameter, array, union, verified generic application, or nested required-record types in union members. Member '${t.emitTypeNode(d)}' needs an explicit non-generic schema or contract.`,
-          d.span,
+          `Generic data schema '${e.id.name}' currently supports primitive, local data-schema, type-parameter, array, union, verified generic application, or nested required-record types in union members. Member '${t.emitTypeNode(c)}' needs an explicit non-generic schema or contract.`,
+          c.span,
         );
   (t.addEffectImport("Schema"),
     t.addEffectImport("SchemaAST as $funkscriptSchemaAST"));
   let p = e.body;
   return t.withSchemaParameters(r, () => {
-    let { typeParams: d, values: c, checks: u } = An(e.id.name, i);
+    let { typeParams: c, values: l, checks: u } = An(e.id.name, i);
     if (p.kind === "RecordSchema") {
-      let l = p.fields.map((f) => {
-          let h = f.defaultValue ? void 0 : $e(f.typeAnnotation);
+      let d = p.fields.map((f) => {
+          let h =
+            !f.optional && !f.defaultValue ? $e(f.typeAnnotation) : void 0;
           if (h) {
             let g = F(t, h);
-            return `  ${V(f.name.name)}: Schema.OptionFromOptionalNullOr(${g}, { onNoneEncoding: "omit" })`;
+            return `  ${G(f.name.name)}: Schema.OptionFromOptionalNullOr(${g}, { onNoneEncoding: "omit" })`;
           }
-          let y = bt(t, f);
+          let E = bt(t, f);
           return f.defaultValue
             ? (t.addEffectImport("Effect"),
-              `  ${V(f.name.name)}: ${y}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression(f.defaultValue)})))`)
-            : `  ${V(f.name.name)}: ${y}`;
+              `  ${G(f.name.name)}: ${E}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression(f.defaultValue)})))`)
+            : `  ${G(f.name.name)}: ${E}`;
         }).join(`,
 `),
         m = `{ ${p.fields
           .map((f) => {
             let h = t.emitTypeNode(f.typeAnnotation);
-            return `readonly ${V(f.name.name)}: ${h}`;
+            return `readonly ${G(f.name.name)}${f.optional ? "?" : ""}: ${h}`;
           })
           .join("; ")} }`;
-      return `${n}const ${e.id.name} = ${d}(${c}) => {
+      return `${n}const ${e.id.name} = ${c}(${l}) => {
 ${u}
   return Schema.Struct({
-${l}
+${d}
   });
 };
 ${n}type ${e.id.name}<${i.join(", ")}> = ${m};`;
     } else {
-      let l = p.members.map((f) => F(t, f)).join(", "),
+      let d = p.members.map((f) => F(t, f)).join(", "),
         m = p.members.map((f) => t.emitTypeNode(f)).join(" | ");
-      return `${n}const ${e.id.name} = ${d}(${c}) => {
+      return `${n}const ${e.id.name} = ${c}(${l}) => {
 ${u}
-  return Schema.Union([${l}]);
+  return Schema.Union([${d}]);
 };
 ${n}type ${e.id.name}<${i.join(", ")}> = ${m};`;
     }
   });
 }
-function cr(t, e, n) {
+function ur(t, e, n) {
   let i = e.id.name,
-    r = n ? "export " : "";
+    r = n ? "export " : "",
+    s = t.declaredErrorUnions.get(i);
+  if (s) {
+    t.addEffectImport("Schema");
+    let o = s.map((a) => `Schema.suspend(() => ${a.id.name}$Class)`);
+    return `${r}const ${i} = Schema.Union([${o.join(", ")}]);
+${r}type ${i} = typeof ${i}.Type;
+${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`;
+  }
   if (
     e.typeParams?.length &&
     e.body.kind !== "TypeSignatureSchema" &&
@@ -10963,162 +11027,162 @@ function cr(t, e, n) {
   switch (e.body.kind) {
     case "RecordSchema": {
       if (t.recordContracts.has(i)) {
-        let o = `${ji}$${i}`,
-          a = t.emitTypeParameters(e.typeParams);
+        let a = `${xi}$${i}`,
+          p = t.emitTypeParameters(e.typeParams);
         return (
-          `declare const ${o}: unique symbol;
-${r}type ${i}${a} = ${t.emitTypeNode(ut(e.body))} & { readonly [${o}]?: never };` +
-          pr(t, e, r)
+          `declare const ${a}: unique symbol;
+${r}type ${i}${p} = ${t.emitTypeNode(lt(e.body))} & { readonly [${a}]?: never };` +
+          lr(t, e, r)
         );
       }
       if (e.typeParams?.length) return In(t, e, r);
       t.addEffectImport("Schema");
-      let s = e.body.fields.map((o) => {
-        let a = V(o.name.name),
-          p = o.defaultValue ? void 0 : $e(o.typeAnnotation);
-        if (p) {
-          let c = F(t, p);
-          return `  ${a}: Schema.OptionFromOptionalNullOr(${c}, { onNoneEncoding: "omit" })`;
+      let o = e.body.fields.map((a) => {
+        let p = G(a.name.name),
+          c = !a.optional && !a.defaultValue ? $e(a.typeAnnotation) : void 0;
+        if (c) {
+          let u = F(t, c);
+          return `  ${p}: Schema.OptionFromOptionalNullOr(${u}, { onNoneEncoding: "omit" })`;
         }
-        let d = bt(t, o);
-        return o.defaultValue
+        let l = bt(t, a);
+        return a.defaultValue
           ? (t.addEffectImport("Effect"),
-            `  ${a}: ${d}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression(o.defaultValue)})))`)
-          : `  ${a}: ${d}`;
+            `  ${p}: ${l}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${t.emitExpression(a.defaultValue)})))`)
+          : `  ${p}: ${l}`;
       }).join(`,
 `);
       return `${r}const ${i} = Schema.Struct({
-${s}
+${o}
 });
 ${r}type ${i} = typeof ${i}.Type;
 ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`;
     }
     case "TaggedUnionSchema": {
       t.addEffectImport("Data");
-      let s = t.emitTypeParameters(e.typeParams),
-        o = !!(e.typeParams && e.typeParams.length > 0),
-        a = o ? `<${e.typeParams.map(() => "any").join(", ")}>` : "",
-        p = o ? `<${e.typeParams.map(() => "never").join(", ")}>` : "",
-        d = o ? `<${e.typeParams.map((f) => f.name.name).join(", ")}>` : "",
-        c = (f) => {
-          let h = new Set(),
-            y = (g) => {
-              g &&
-                (g.kind === "TypeReferenceNode"
-                  ? (h.add(g.name.name), g.typeArgs && g.typeArgs.forEach(y))
-                  : g.kind === "FunctionTypeNode"
-                    ? (g.params.forEach((E) => y(E.typeAnnotation)),
-                      y(g.returnType))
-                    : g.kind === "EffectTypeNode"
-                      ? (y(g.success), y(g.error), y(g.requirements))
-                      : g.kind === "RecordTypeNode"
-                        ? g.fields.forEach((E) => y(E.typeAnnotation))
-                        : g.kind === "IntersectionTypeNode" &&
-                          g.types.forEach(y));
+      let o = t.emitTypeParameters(e.typeParams),
+        a = !!(e.typeParams && e.typeParams.length > 0),
+        p = a ? `<${e.typeParams.map(() => "any").join(", ")}>` : "",
+        c = a ? `<${e.typeParams.map(() => "never").join(", ")}>` : "",
+        l = a ? `<${e.typeParams.map((h) => h.name.name).join(", ")}>` : "",
+        u = (h) => {
+          let E = new Set(),
+            g = (y) => {
+              y &&
+                (y.kind === "TypeReferenceNode"
+                  ? (E.add(y.name.name), y.typeArgs && y.typeArgs.forEach(g))
+                  : y.kind === "FunctionTypeNode"
+                    ? (y.params.forEach((b) => g(b.typeAnnotation)),
+                      g(y.returnType))
+                    : y.kind === "EffectTypeNode"
+                      ? (g(y.success), g(y.error), g(y.requirements))
+                      : y.kind === "RecordTypeNode"
+                        ? y.fields.forEach((b) => g(b.typeAnnotation))
+                        : y.kind === "IntersectionTypeNode" &&
+                          y.types.forEach(g));
             };
-          return (y(f), h);
+          return (g(h), E);
         },
-        u = e.body.variants.map((f) => {
-          if (f.fields.length === 0) return `  ${f.name.name}: {}`;
-          let h = f.fields
+        d = e.body.variants.map((h) => {
+          if (h.fields.length === 0) return `  ${h.name.name}: {}`;
+          let E = h.fields
             .map(
-              (y) =>
-                `readonly ${y.name.name}: ${t.emitTypeNode(y.typeAnnotation)}`,
+              (g) =>
+                `readonly ${g.name.name}: ${t.emitTypeNode(g.typeAnnotation)}`,
             )
             .join("; ");
-          return `  ${f.name.name}: { ${h} }`;
+          return `  ${h.name.name}: { ${E} }`;
         }).join(`;
 `),
-        l = e.body.variants.map((f) => {
-          if (f.fields.length === 0) {
-            let $ = `${o ? `${i}${p}` : i} & { readonly _tag: ${JSON.stringify(f.name.name)} }`;
-            return `${r}const ${f.name.name}: ${$} = $${i}.${f.name.name}();`;
+        m = e.body.variants.map((h) => {
+          if (h.fields.length === 0) {
+            let v = `${a ? `${i}${c}` : i} & { readonly _tag: ${JSON.stringify(h.name.name)} }`;
+            return `${r}const ${h.name.name}: ${v} = $${i}.${h.name.name}();`;
           }
-          let h = new Set();
-          for (let S of f.fields) for (let $ of c(S.typeAnnotation)) h.add($);
-          let y = "";
-          if (o) {
-            let S = e.typeParams.filter((L) => h.has(L.name.name)),
-              $ = e.typeParams.filter((L) => !h.has(L.name.name)),
-              v = (L, z) => {
-                let b = L.constraint
-                  ? `${L.name.name} extends ${t.emitTypeNode(L.constraint)}`
-                  : L.name.name;
-                return z ? `${b} = never` : b;
+          let E = new Set();
+          for (let S of h.fields) for (let v of u(S.typeAnnotation)) E.add(v);
+          let g = "";
+          if (a) {
+            let S = e.typeParams.filter((_) => E.has(_.name.name)),
+              v = e.typeParams.filter((_) => !E.has(_.name.name)),
+              P = (_, $) => {
+                let k = _.constraint
+                  ? `${_.name.name} extends ${t.emitTypeNode(_.constraint)}`
+                  : _.name.name;
+                return $ ? `${k} = never` : k;
               },
-              P = [...S.map((L) => v(L, !1)), ...$.map((L) => v(L, !0))];
-            y = `<${P.join(", ")}${P.length === 1 ? "," : ""}>`;
+              x = [...S.map((_) => P(_, !1)), ...v.map((_) => P(_, !0))];
+            g = `<${x.join(", ")}${x.length === 1 ? "," : ""}>`;
           }
-          let g = f.fields
+          let y = h.fields
               .map((S) => `${S.name.name}: ${t.emitTypeNode(S.typeAnnotation)}`)
               .join(", "),
-            E = f.fields.map((S) => S.name.name).join(", "),
-            A = `${o ? `${i}${d}` : i} & { readonly _tag: ${JSON.stringify(f.name.name)} }`;
-          return `${r}const ${f.name.name} = ${y}(${g}): ${A} => $${i}.${f.name.name}({ ${E} });`;
+            b = h.fields.map((S) => S.name.name).join(", "),
+            N = `${a ? `${i}${l}` : i} & { readonly _tag: ${JSON.stringify(h.name.name)} }`;
+          return `${r}const ${h.name.name} = ${g}(${y}): ${N} => $${i}.${h.name.name}({ ${b} });`;
         }).join(`
 `),
-        m = "";
-      if (!o && !t.recursiveTaggedUnions.has(i)) {
+        f = "";
+      if (!a && !t.recursiveTaggedUnions.has(i)) {
         t.addEffectImport("Schema");
-        let f = Pn(t, e.body.variants, "  ");
-        m = `
+        let h = Pn(t, e.body.variants, "  ");
+        f = `
 ${r}const ${i} = Schema.TaggedUnion({
-${f}
+${h}
 });
 ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`;
-      } else if (o && t.genericDataSchemas.has(i)) {
+      } else if (a && t.genericDataSchemas.has(i)) {
         (t.addEffectImport("Schema"),
           t.addEffectImport("SchemaAST as $funkscriptSchemaAST"));
-        let f = e.typeParams.map((S) => S.name.name),
-          h = new Set(f),
-          { typeParams: y, values: g, checks: E } = An(i, f),
-          R = e.body.variants,
-          A = t.withSchemaParameters(h, () => Pn(t, R, "    "));
-        m = `
+        let h = e.typeParams.map((S) => S.name.name),
+          E = new Set(h),
+          { typeParams: g, values: y, checks: b } = An(i, h),
+          A = e.body.variants,
+          N = t.withSchemaParameters(E, () => Pn(t, A, "    "));
+        f = `
 
-${r}const ${i} = ${y}(${g}) => {
-${E}
+${r}const ${i} = ${g}(${y}) => {
+${b}
   return Schema.TaggedUnion({
-${A}
+${N}
   });
 };`;
       }
-      return `${r}type ${i}${s} = Data.TaggedEnum<{
-${u}
+      return `${r}type ${i}${o} = Data.TaggedEnum<{
+${d}
 }>;
-const $${i} = Data.taggedEnum<${i}${a}>();
-${l}${m}`;
+const $${i} = Data.taggedEnum<${i}${p}>();
+${m}${f}`;
     }
     case "StructuralUnionSchema": {
       if (e.typeParams?.length) return In(t, e, r);
       t.addEffectImport("Schema");
-      let s = e.body.members.map((o) => F(t, o)).join(", ");
-      return `${r}const ${i} = Schema.Union([${s}]);
+      let o = e.body.members.map((a) => F(t, a)).join(", ");
+      return `${r}const ${i} = Schema.Union([${o}]);
 ${r}type ${i} = typeof ${i}.Type;
 ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`;
     }
     case "RefinementSchema": {
-      let s = ge(e.body.refinement),
-        o = rr(s);
-      if (o.length > 0) {
+      let o = ge(e.body.refinement),
+        a = or(o);
+      if (a.length > 0) {
         (t.addEffectImport("Schema"), t.addEffectImport("Brand"));
-        let d = F(t, e.body.baseType),
-          c = s.map((f) => ve(t, f)),
-          u =
+        let l = F(t, e.body.baseType),
+          u = o.map((h) => we(t, h)),
+          d =
             e.body.baseType.kind === "TypeReferenceNode" &&
             e.body.baseType.name.name === "Int"
               ? "number"
               : t.emitTypeNode(e.body.baseType),
-          l = o.map((f) => `Brand.Brand<${JSON.stringify(f)}>`).join(" & "),
-          m = `${u} & ${l}`;
-        return `${r}const ${i} = ${d}.pipe(${c.join(", ")});
-${r}type ${i} = ${m};
+          m = a.map((h) => `Brand.Brand<${JSON.stringify(h)}>`).join(" & "),
+          f = `${d} & ${m}`;
+        return `${r}const ${i} = ${l}.pipe(${u.join(", ")});
+${r}type ${i} = ${f};
 ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`;
       }
       t.addEffectImport("Schema");
-      let a = F(t, e.body.baseType),
-        p = ge(e.body.refinement).map((d) => ve(t, d));
-      return `${r}const ${i} = ${a}.pipe(${p.join(", ")});
+      let p = F(t, e.body.baseType),
+        c = ge(e.body.refinement).map((l) => we(t, l));
+      return `${r}const ${i} = ${p}.pipe(${c.join(", ")});
 ${r}type ${i} = typeof ${i}.Type;
 ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`;
     }
@@ -11126,40 +11190,40 @@ ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync($
       return `${r}type ${i}${t.emitTypeParameters(e.typeParams)} = ${t.emitTypeNode(e.body.signature)};`;
     case "TsDerivedSchema": {
       t.addEffectImport("Schema");
-      let s,
-        o = e.body.targetType;
+      let o,
+        a = e.body.targetType;
       return (
-        o.kind === "TypeReferenceNode" &&
+        a.kind === "TypeReferenceNode" &&
         t.options.importedSchemas?.has(e.id.name)
-          ? (s = t.options.importedSchemas.get(e.id.name))
-          : o.kind === "TypeReferenceNode" && t.recordContracts.has(o.name.name)
-            ? (s = F(t, o))
-            : o.kind === "TypeReferenceNode" &&
-                !Ue[o.name.name] &&
-                o.name.name !== "Duration" &&
-                o.name.name !== "UUID" &&
-                !t.declaredTypeNames.has(o.name.name) &&
-                o.name.name !== "Option" &&
-                o.name.name !== "Array" &&
-                o.name.name !== "Record"
-              ? (s = t.options.importedSchemas?.get(e.id.name) ?? Ze(t, o))
-              : (s = t.options.importedSchemas?.get(e.id.name) ?? F(t, o)),
-        `${r}const ${i} = ${s};
+          ? (o = t.options.importedSchemas.get(e.id.name))
+          : a.kind === "TypeReferenceNode" && t.recordContracts.has(a.name.name)
+            ? (o = F(t, a))
+            : a.kind === "TypeReferenceNode" &&
+                !Ue[a.name.name] &&
+                a.name.name !== "Duration" &&
+                a.name.name !== "UUID" &&
+                !t.declaredTypeNames.has(a.name.name) &&
+                a.name.name !== "Option" &&
+                a.name.name !== "Array" &&
+                a.name.name !== "Record"
+              ? (o = t.options.importedSchemas?.get(e.id.name) ?? Ze(t, a))
+              : (o = t.options.importedSchemas?.get(e.id.name) ?? F(t, a)),
+        `${r}const ${i} = ${o};
 ${r}type ${i} = typeof ${i}.Type;
 ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`
       );
     }
     case "ImportedTsSchema": {
       t.addEffectImport("Schema");
-      let s =
+      let o =
         t.options.importedSchemas?.get(e.id.name) ?? Ze(t, e.body.typeNode);
-      return `${r}const ${i} = ${s};
+      return `${r}const ${i} = ${o};
 ${r}type ${i} = typeof ${i}.Type;
 ${r}const ${i}FromUnknown = (input: unknown): ${i} => Schema.decodeUnknownSync(${i})(input);`;
     }
   }
 }
-function dr(t) {
+function fr(t) {
   let e = new Set(),
     n = new Map();
   for (let o of t) {
@@ -11167,8 +11231,8 @@ function dr(t) {
     if (a.kind !== "SchemaDeclaration" || a.body.kind !== "TaggedUnionSchema")
       continue;
     let p = new Set();
-    for (let d of a.body.variants)
-      for (let c of d.fields) se(c.typeAnnotation, p);
+    for (let c of a.body.variants)
+      for (let l of c.fields) se(l.typeAnnotation, p);
     n.set(a.id.name, p);
   }
   let i = new Map(),
@@ -11178,7 +11242,7 @@ function dr(t) {
       if (a !== "done") {
         if (a === "visiting") {
           let p = r.indexOf(o);
-          if (p !== -1) for (let d of r.slice(p)) e.add(d);
+          if (p !== -1) for (let c of r.slice(p)) e.add(c);
           return;
         }
         (i.set(o, "visiting"), r.push(o));
@@ -11218,7 +11282,7 @@ function se(t, e) {
         break;
     }
 }
-function ur(t, e) {
+function mr(t, e) {
   let n = t.emitExpression(e);
   return e.kind === "RecordExpression" ? `(${n})` : n;
 }
@@ -11256,7 +11320,7 @@ function At(t, e, n = !1) {
       p.callee.object.kind === "UpperIdentifier" &&
       p.callee.object.name === "Effect" &&
       p.callee.property.name === "fail"
-      ? `if (${i}) return yield* ${Ce(t, p)};`
+      ? `if (${i}) return yield* ${De(t, p)};`
       : `if (${i}) return ${t.emitExpression(p)};`;
   }
   let r = e.consequent,
@@ -11274,18 +11338,18 @@ function At(t, e, n = !1) {
 ${a}
 }`;
 }
-function Ce(t, e) {
+function De(t, e) {
   if (e.kind === "JsExpression") return t.emitJsExpression(e);
   if (e.kind === "ParBlockExpression") return wn(t, e);
   if (e.kind === "EffectBlockExpression") return Cn(t, e);
   if (e.kind === "CallExpression" && e.callee.kind === "MemberExpression") {
     let n = e.callee.object;
     if (n.kind === "UpperIdentifier")
-      return Ie.has(n.name) ||
+      return Ce.has(n.name) ||
         t.effectModuleBindings.has(n.name) ||
         t.isImportedNamespace(n.name) ||
         n.name === "Promise"
-        ? (Ie.has(n.name) &&
+        ? (Ce.has(n.name) &&
             !t.isUserBinding(n.name) &&
             t.addEffectImport(n.name),
           `${n.name}.${t.emitMemberProperty(e.callee)}(${e.args.map((i) => t.emitExpression(i)).join(", ")})`)
@@ -11297,9 +11361,9 @@ function Cn(t, e) {
   t.addEffectImport("Effect");
   let n = e.body.map((o) =>
       o.kind === "EffectBindStatement"
-        ? `  const ${t.emitBindingTarget(o.id)} = yield* ${O(Ce(t, o.effect), 2)};`
+        ? `  const ${t.emitBindingTarget(o.id)} = yield* ${O(De(t, o.effect), 2)};`
         : o.kind === "EffectDiscardStatement"
-          ? `  yield* ${O(Ce(t, o.effect), 2)};`
+          ? `  yield* ${O(De(t, o.effect), 2)};`
           : o.kind === "BindingDeclaration"
             ? O(`  ${t.emitBindingDeclaration(o)}`, 2)
             : o.kind === "AssignmentStatement"
@@ -11335,18 +11399,18 @@ function wn(t, e) {
     if (f.kind === "EffectBindStatement") {
       let h = f.id.kind === "Identifier";
       a ||= !h;
-      let y = h ? f.id.name : `__funkscriptPar${o++}`;
-      for (; !h && s.includes(y);) y = `__funkscriptPar${o++}`;
-      let g = Ce(t, f.effect);
-      (n.push(`      ${h ? y : JSON.stringify(y)}: ${g}`),
-        r.push({ resultKey: y, target: f.id }),
-        h && i.push(y));
+      let E = h ? f.id.name : `__funkscriptPar${o++}`;
+      for (; !h && s.includes(E);) E = `__funkscriptPar${o++}`;
+      let g = De(t, f.effect);
+      (n.push(`      ${h ? E : JSON.stringify(E)}: ${g}`),
+        r.push({ resultKey: E, target: f.id }),
+        h && i.push(E));
     } else if (f.kind === "EffectDiscardStatement") {
-      let h = Ce(t, f.effect);
+      let h = De(t, f.effect);
       n.push(`      _: ${h}`);
     }
   let p = e.concurrency ? t.emitExpression(e.concurrency) : '"inherit"',
-    c = `Effect.all(${`{
+    l = `Effect.all(${`{
 ${n.join(`,
 `)}
     }`}, { concurrency: ${p} })`;
@@ -11365,25 +11429,25 @@ ${n.join(`,
               : !1,
         )))
   )
-    return c;
-  let l = t.emitExpression(e.finalExpression),
-    m = e.finalExpression.kind === "RecordExpression" ? `(${l})` : l;
+    return l;
+  let d = t.emitExpression(e.finalExpression),
+    m = e.finalExpression.kind === "RecordExpression" ? `(${d})` : d;
   if (a) {
     let f = "__funkscriptParResult";
     for (; s.includes(f);) f += "_";
     let h = r.map(
-      ({ resultKey: y, target: g }) =>
-        `  const ${t.emitBindingTarget(g)} = ${f}[${JSON.stringify(y)}];`,
+      ({ resultKey: E, target: g }) =>
+        `  const ${t.emitBindingTarget(g)} = ${f}[${JSON.stringify(E)}];`,
     ).join(`
 `);
-    return `Effect.map(${c}, (${f}) => {
+    return `Effect.map(${l}, (${f}) => {
 ${h}
   return ${m};
 })`;
   }
-  return `Effect.map(${c}, ({ ${i.join(", ")} }) => ${m})`;
+  return `Effect.map(${l}, ({ ${i.join(", ")} }) => ${m})`;
 }
-function lr(t, e) {
+function hr(t, e) {
   t.activeDraftParams.add(e.draftParam.name);
   try {
     let n =
@@ -11408,7 +11472,7 @@ function Dn(t) {
         ? Dn(t.callee)
         : null;
 }
-function fr(t) {
+function gr(t) {
   return Tt.has(t);
 }
 var Pt = {
@@ -11417,10 +11481,10 @@ var Pt = {
   encodeJson: "Schema.encodeEffect",
   encodeJsonSync: "Schema.encodeSync",
 };
-function gs(t) {
+function ks(t) {
   let e = !1;
   return (
-    Re(t, (n) => {
+    Ae(t, (n) => {
       if (e) return !1;
       if (
         n.kind === "JSXElement" ||
@@ -11438,233 +11502,242 @@ var It = class {
     this.options = i;
     ((this.modularEffectImports = i.modularEffectImports ?? !1),
       (this.preserveFunImports = i.preserveFunImports ?? !1));
-    for (let [c, u] of i.importedRecordContracts ?? [])
-      this.recordContracts.set(c, u);
-    for (let [c, u] of i.importedNullishSchemas ?? [])
-      this.nullishSchemaFields.set(c, new Map(u));
-    for (let [c, u] of i.importedSchemaFields ?? [])
-      this.schemaRecordFields.set(c, [...u]);
-    for (let [c, u] of i.importedTaggedUnionVariants ?? []) {
-      "recursiveSchema" in u &&
-        u.recursiveSchema &&
-        this.recursiveTaggedUnions.add(c);
-      let l = u.returnedVariant;
-      if (l) {
-        this.importedTaggedFactories.set(c, l);
+    for (let [u, d] of i.importedRecordContracts ?? [])
+      this.recordContracts.set(u, d);
+    for (let [u, d] of i.importedNullishSchemas ?? [])
+      this.nullishSchemaFields.set(u, new Map(d));
+    for (let [u, d] of i.importedSchemaFields ?? [])
+      this.schemaRecordFields.set(u, [...d]);
+    for (let [u, d] of i.importedTaggedUnionVariants ?? []) {
+      "recursiveSchema" in d &&
+        d.recursiveSchema &&
+        this.recursiveTaggedUnions.add(u);
+      let m = d;
+      if (m.variantFields)
+        for (let [h, E] of m.variantFields)
+          this.variantFields.has(h) || this.variantFields.set(h, [...E]);
+      let f = m.returnedVariant;
+      if (f) {
+        this.importedTaggedFactories.set(u, f);
         continue;
       }
-      (this.taggedUnionVariants.set(c, new Set(u)),
-        this.importedTaggedUnionNames.add(c));
-      let m = u.typeParameters;
-      m && this.taggedUnionParameters.set(c, m);
+      (this.taggedUnionVariants.set(u, new Set(d)),
+        this.importedTaggedUnionNames.add(u),
+        m.typeParameters &&
+          this.taggedUnionParameters.set(u, m.typeParameters));
     }
     let r = !1,
       s = (n ?? e)?.body ?? [];
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-      u.kind === "SchemaDeclaration" &&
-        Re(u, (l) => {
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+      d.kind === "SchemaDeclaration" &&
+        Ae(d, (m) => {
           if (
             i.validateImportedGenericSchemas &&
-            l.kind === "TypeReferenceNode" &&
-            l.typeArgs?.length &&
-            i.importedRecordContracts?.has(l.name.name) &&
-            !i.importedGenericDataSchemas?.has(l.name.name) &&
-            !i.importedGenericContracts?.has(l.name.name)
+            m.kind === "TypeReferenceNode" &&
+            m.typeArgs?.length &&
+            i.importedRecordContracts?.has(m.name.name) &&
+            !i.importedGenericDataSchemas?.has(m.name.name) &&
+            !i.importedGenericContracts?.has(m.name.name)
           )
             throw new w(
-              `Cannot derive a runtime schema for imported generic '${l.name.name}' here. Instantiate its schema factory explicitly.`,
-              l.span,
+              `Cannot derive a runtime schema for imported generic '${m.name.name}' here. Instantiate its schema factory explicitly.`,
+              m.span,
             );
         });
     }
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-      if (c.kind === "ImportDeclaration") {
-        for (let l of c.specifiers)
-          l.local.name === "Schema" &&
-            (c.isTypeOnly ||
-              l.isTypeOnly ||
-              c.source.raw !== '"effect"' ||
-              l.imported.name !== "Schema") &&
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+      if (u.kind === "ImportDeclaration") {
+        for (let m of u.specifiers)
+          m.local.name === "Schema" &&
+            (u.isTypeOnly ||
+              m.isTypeOnly ||
+              u.source.raw !== '"effect"' ||
+              m.imported.name !== "Schema") &&
             (r = !0);
         if (
-          (c.namespaceBinding?.name === "Schema" &&
-            (c.isTypeOnly || c.source.raw !== '"effect/Schema"') &&
+          (u.namespaceBinding?.name === "Schema" &&
+            (u.isTypeOnly || u.source.raw !== '"effect/Schema"') &&
             (r = !0),
-          !c.isTypeOnly)
+          !u.isTypeOnly)
         ) {
-          for (let l of c.specifiers)
-            l.isTypeOnly || this.userImportBindings.add(l.local.name);
-          c.namespaceBinding &&
-            (this.userImportBindings.add(c.namespaceBinding.name),
-            this.moduleNamespaceBindings.add(c.namespaceBinding.name));
+          for (let m of u.specifiers)
+            m.isTypeOnly || this.userImportBindings.add(m.local.name);
+          u.namespaceBinding &&
+            (this.userImportBindings.add(u.namespaceBinding.name),
+            this.moduleNamespaceBindings.add(u.namespaceBinding.name));
         }
       }
-      if (c.kind === "ImportDeclaration" && c.source.raw === '"effect"')
-        for (let l of c.specifiers) this.userEffectBindings.add(l.local.name);
-      if (c.kind === "ImportDeclaration" && c.source.raw === '"es-toolkit"')
-        for (let l of c.specifiers)
-          this.userEsToolkitBindings.add(l.local.name);
+      if (u.kind === "ImportDeclaration" && u.source.raw === '"effect"')
+        for (let m of u.specifiers) this.userEffectBindings.add(m.local.name);
+      if (u.kind === "ImportDeclaration" && u.source.raw === '"es-toolkit"')
+        for (let m of u.specifiers)
+          this.userEsToolkitBindings.add(m.local.name);
       if (
-        c.kind === "ImportDeclaration" &&
-        /^"effect(?:\/|")/.test(c.source.raw)
+        u.kind === "ImportDeclaration" &&
+        /^"effect(?:\/|")/.test(u.source.raw)
       ) {
-        for (let l of c.specifiers) this.effectModuleBindings.add(l.local.name);
-        c.namespaceBinding &&
-          (this.effectModuleBindings.add(c.namespaceBinding.name),
-          c.source.raw === `"effect/${c.namespaceBinding.name}"` &&
-            this.userEffectBindings.add(c.namespaceBinding.name));
+        for (let m of u.specifiers) this.effectModuleBindings.add(m.local.name);
+        u.namespaceBinding &&
+          (this.effectModuleBindings.add(u.namespaceBinding.name),
+          u.source.raw === `"effect/${u.namespaceBinding.name}"` &&
+            this.userEffectBindings.add(u.namespaceBinding.name));
       }
-      ((u.kind === "SchemaDeclaration" ||
-        u.kind === "ErrorDeclaration" ||
-        u.kind === "ServiceDeclaration") &&
-        this.declaredTypeNames.add(u.id.name),
-        u.kind === "BindingDeclaration" &&
-          "name" in u.id &&
-          this.bindings.set(u.id.name, u));
+      ((d.kind === "SchemaDeclaration" ||
+        d.kind === "ErrorDeclaration" ||
+        d.kind === "ServiceDeclaration") &&
+        this.declaredTypeNames.add(d.id.name),
+        d.kind === "BindingDeclaration" &&
+          "name" in d.id &&
+          this.bindings.set(d.id.name, d));
     }
     this.unsafeSchemaBinding = r;
     let o = new Set();
-    for (let [c] of this.recordContracts) o.add(c);
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-      u.kind === "SchemaDeclaration" &&
-        u.body.kind === "TypeSignatureSchema" &&
-        (o.add(u.id.name),
-        u.typeParams?.length ||
-          this.typeSignatureSchemas.set(u.id.name, u.body.signature));
+    for (let [u] of this.recordContracts) o.add(u);
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+      d.kind === "SchemaDeclaration" &&
+        d.body.kind === "TypeSignatureSchema" &&
+        (o.add(d.id.name),
+        d.typeParams?.length ||
+          this.typeSignatureSchemas.set(d.id.name, d.body.signature));
     }
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-      if (u.kind === "SchemaDeclaration" && u.body.kind === "RecordSchema") {
-        let l = new Map();
-        for (let m of u.body.fields) {
-          let f = this.unwrapTypeAlias(m.typeAnnotation);
-          f?.kind === "TypeReferenceNode" &&
-            f.name.name === "JSNullish" &&
-            l.set(m.name.name, f);
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+      if (d.kind === "SchemaDeclaration" && d.body.kind === "RecordSchema") {
+        let m = new Map();
+        for (let f of d.body.fields) {
+          let h = this.unwrapTypeAlias(f.typeAnnotation);
+          h?.kind === "TypeReferenceNode" &&
+            h.name.name === "JSNullish" &&
+            m.set(f.name.name, h);
         }
-        l.size && this.nullishSchemaFields.set(u.id.name, l);
+        m.size && this.nullishSchemaFields.set(d.id.name, m);
       }
     }
-    let a = (c) =>
-        c.kind === "LiteralTypeNode"
+    let a = (u) =>
+        u.kind === "LiteralTypeNode"
           ? !0
-          : c.kind === "UnionTypeNode"
-            ? c.types.every(a)
-            : c.kind === "ParenthesizedTypeNode"
-              ? a(c.typeNode)
-              : c.kind === "TypeReferenceNode" &&
-                !c.typeArgs?.length &&
-                ((["String", "Number", "Boolean"].includes(c.name.name) &&
-                  !this.declaredTypeNames.has(c.name.name)) ||
-                  this.identityRecordSchemas.has(c.name.name)),
+          : u.kind === "UnionTypeNode"
+            ? u.types.every(a)
+            : u.kind === "ParenthesizedTypeNode"
+              ? a(u.typeNode)
+              : u.kind === "TypeReferenceNode" &&
+                !u.typeArgs?.length &&
+                ((["String", "Number", "Boolean"].includes(u.name.name) &&
+                  !this.declaredTypeNames.has(u.name.name)) ||
+                  this.identityRecordSchemas.has(u.name.name)),
       p = !0;
     for (; p;) {
       p = !1;
-      for (let c of s) {
-        let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-        u.kind !== "SchemaDeclaration" ||
-          u.body.kind !== "RecordSchema" ||
-          u.typeParams?.length ||
-          this.identityRecordSchemas.has(u.id.name) ||
-          (u.body.fields.every((l) => !l.defaultValue && a(l.typeAnnotation)) &&
-            (this.identityRecordSchemas.add(u.id.name), (p = !0)));
+      for (let u of s) {
+        let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+        d.kind !== "SchemaDeclaration" ||
+          d.body.kind !== "RecordSchema" ||
+          d.typeParams?.length ||
+          this.identityRecordSchemas.has(d.id.name) ||
+          (d.body.fields.every((m) => !m.defaultValue && a(m.typeAnnotation)) &&
+            (this.identityRecordSchemas.add(d.id.name), (p = !0)));
       }
     }
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
+    let c = ir(s);
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
       if (
-        u.kind === "SchemaDeclaration" &&
-        u.body.kind === "TaggedUnionSchema"
+        d.kind === "SchemaDeclaration" &&
+        d.body.kind === "TaggedUnionSchema"
       ) {
-        (this.taggedUnionNames.add(u.id.name),
-          this.taggedUnionSchemas.set(u.id.name, u.body),
-          this.taggedUnionParameters.set(u.id.name, u.typeParams ?? []),
-          this.importedTaggedUnionNames.delete(u.id.name),
+        let m = rr(d, c);
+        (m
+          ? this.declaredErrorUnions.set(d.id.name, m)
+          : (this.taggedUnionNames.add(d.id.name),
+            this.taggedUnionSchemas.set(d.id.name, d.body)),
+          this.taggedUnionParameters.set(d.id.name, d.typeParams ?? []),
+          this.importedTaggedUnionNames.delete(d.id.name),
           this.taggedUnionVariants.set(
-            u.id.name,
-            new Set(u.body.variants.map((l) => l.name.name)),
+            d.id.name,
+            new Set(d.body.variants.map((f) => f.name.name)),
           ));
-        for (let l of u.body.variants)
+        for (let f of m ?? d.body.variants)
           this.variantFields.set(
-            l.name.name,
-            l.fields.map((m) => m.name.name),
+            ("id" in f ? f.id : f.name).name,
+            f.fields.map((h) => h.name.name),
           );
       }
     }
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-      u.kind === "SchemaDeclaration" &&
-        u.body.kind === "TaggedUnionSchema" &&
-        !u.typeParams?.length &&
-        u.body.variants.length > 0 &&
-        u.body.variants.every((l) =>
-          l.fields.every(
-            (m) =>
-              m.name.name !== "_tag" &&
-              m.typeAnnotation.kind === "TypeReferenceNode" &&
-              !m.typeAnnotation.typeArgs?.length &&
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+      d.kind === "SchemaDeclaration" &&
+        d.body.kind === "TaggedUnionSchema" &&
+        !this.declaredErrorUnions.has(d.id.name) &&
+        !d.typeParams?.length &&
+        d.body.variants.length > 0 &&
+        d.body.variants.every((m) =>
+          m.fields.every(
+            (f) =>
+              f.name.name !== "_tag" &&
+              f.typeAnnotation.kind === "TypeReferenceNode" &&
+              !f.typeAnnotation.typeArgs?.length &&
               ((["String", "Number", "Boolean"].includes(
-                m.typeAnnotation.name.name,
+                f.typeAnnotation.name.name,
               ) &&
-                !this.declaredTypeNames.has(m.typeAnnotation.name.name)) ||
-                this.identityRecordSchemas.has(m.typeAnnotation.name.name) ||
+                !this.declaredTypeNames.has(f.typeAnnotation.name.name)) ||
+                this.identityRecordSchemas.has(f.typeAnnotation.name.name) ||
                 this.options.importedIdentitySchemas?.has(
-                  m.typeAnnotation.name.name,
+                  f.typeAnnotation.name.name,
                 ) === !0),
           ),
         ) &&
-        this.checkedTaggedSchemas.set(u.id.name, u.body);
+        this.checkedTaggedSchemas.set(d.id.name, d.body);
     }
-    let d = !0;
-    for (; d;) {
-      d = !1;
-      for (let c of s) {
-        let u = c.kind === "ExportDeclaration" ? c.declaration : c;
+    let l = !0;
+    for (; l;) {
+      l = !1;
+      for (let u of s) {
+        let d = u.kind === "ExportDeclaration" ? u.declaration : u;
         if (
-          u.kind === "SchemaDeclaration" &&
-          u.body.kind === "RecordSchema" &&
-          !o.has(u.id.name)
+          d.kind === "SchemaDeclaration" &&
+          d.body.kind === "RecordSchema" &&
+          !o.has(d.id.name)
         ) {
-          let l = new Set(o);
-          for (let m of u.typeParams ?? []) l.delete(m.name.name);
-          xi(u.body, l) && (o.add(u.id.name), (d = !0));
+          let m = new Set(o);
+          for (let f of d.typeParams ?? []) m.delete(f.name.name);
+          Ji(d.body, m) && (o.add(d.id.name), (l = !0));
         }
       }
     }
-    for (let c of dr(s)) this.recursiveTaggedUnions.add(c);
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-      u.kind === "SchemaDeclaration" &&
-        (u.body.kind === "RecordSchema" &&
-          this.schemaRecordFields.set(u.id.name, u.body.fields),
-        u.body.kind === "RecordSchema" && o.has(u.id.name)
-          ? this.recordContracts.set(u.id.name, ut(u.body))
-          : ((u.body.kind === "RecordSchema" && !o.has(u.id.name)) ||
-              u.body.kind === "StructuralUnionSchema" ||
-              (u.body.kind === "TaggedUnionSchema" &&
-                !u.typeParams?.length &&
-                !this.recursiveTaggedUnions.has(u.id.name)) ||
-              u.body.kind === "RefinementSchema" ||
-              u.body.kind === "TsDerivedSchema" ||
-              u.body.kind === "ImportedTsSchema") &&
-            this.runtimeSchemaNames.add(u.id.name));
+    for (let u of fr(s)) this.recursiveTaggedUnions.add(u);
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+      d.kind === "SchemaDeclaration" &&
+        (d.body.kind === "RecordSchema" &&
+          this.schemaRecordFields.set(d.id.name, d.body.fields),
+        d.body.kind === "RecordSchema" && o.has(d.id.name)
+          ? this.recordContracts.set(d.id.name, lt(d.body))
+          : ((d.body.kind === "RecordSchema" && !o.has(d.id.name)) ||
+              d.body.kind === "StructuralUnionSchema" ||
+              (d.body.kind === "TaggedUnionSchema" &&
+                !d.typeParams?.length &&
+                !this.recursiveTaggedUnions.has(d.id.name)) ||
+              d.body.kind === "RefinementSchema" ||
+              d.body.kind === "TsDerivedSchema" ||
+              d.body.kind === "ImportedTsSchema") &&
+            this.runtimeSchemaNames.add(d.id.name));
     }
-    for (let c of s) {
-      let u = c.kind === "ExportDeclaration" ? c.declaration : c;
-      u.kind !== "SchemaDeclaration" ||
-        !u.typeParams?.length ||
-        this.recordContracts.has(u.id.name) ||
-        (u.body.kind === "RecordSchema" ||
-        u.body.kind === "StructuralUnionSchema"
-          ? (this.genericDataSchemas.set(u.id.name, u.typeParams.length),
-            this.genericSchemaDeclarations.set(u.id.name, u))
-          : u.body.kind === "TaggedUnionSchema" &&
-            this.canEmitGenericTaggedUnion(u) &&
-            (this.genericDataSchemas.set(u.id.name, u.typeParams.length),
-            this.genericSchemaDeclarations.set(u.id.name, u)));
+    for (let u of s) {
+      let d = u.kind === "ExportDeclaration" ? u.declaration : u;
+      d.kind !== "SchemaDeclaration" ||
+        !d.typeParams?.length ||
+        this.recordContracts.has(d.id.name) ||
+        (d.body.kind === "RecordSchema" ||
+        d.body.kind === "StructuralUnionSchema"
+          ? (this.genericDataSchemas.set(d.id.name, d.typeParams.length),
+            this.genericSchemaDeclarations.set(d.id.name, d))
+          : d.body.kind === "TaggedUnionSchema" &&
+            this.canEmitGenericTaggedUnion(d) &&
+            (this.genericDataSchemas.set(d.id.name, d.typeParams.length),
+            this.genericSchemaDeclarations.set(d.id.name, d)));
     }
   }
   program;
@@ -11712,6 +11785,7 @@ var It = class {
   activeDraftParams = new Set();
   declaredTypeNames = new Set();
   runtimeSchemaNames = new Set();
+  declaredErrorUnions = new Map();
   genericDataSchemas = new Map();
   genericSchemaDeclarations = new Map();
   get activeSchemaParameters() {
@@ -11747,7 +11821,7 @@ var It = class {
   }
   hasJsxSyntax() {
     return (
-      (this.jsxSyntaxCache ??= this.program ? gs(this.program) : !1),
+      (this.jsxSyntaxCache ??= this.program ? ks(this.program) : !1),
       this.jsxSyntaxCache
     );
   }
@@ -11802,31 +11876,31 @@ var It = class {
       n = "",
       i = Array.from(this.effectImports).filter((a) => {
         let p = /^(.+?)\s+as\s+(.+)$/.exec(a),
-          d = p ? p[2] : a;
+          c = p ? p[2] : a;
         return kt[p ? p[1] : a]
-          ? !this.userImportBindings.has(d)
-          : !this.userEffectBindings.has(d);
+          ? !this.userImportBindings.has(c)
+          : !this.userEffectBindings.has(c);
       }),
       r = (a, p) => {
         if (this.modularEffectImports) return p;
-        let d = this.program?.body.find(
-          (l) =>
-            l.kind === "ImportDeclaration" &&
-            (l.source.raw === JSON.stringify(a) || l.source.raw === `'${a}'`) &&
-            !l.isSideEffect &&
-            !l.isTypeOnly &&
-            !l.defaultBinding &&
-            !l.namespaceBinding &&
-            l.specifiers.length > 0,
+        let c = this.program?.body.find(
+          (d) =>
+            d.kind === "ImportDeclaration" &&
+            (d.source.raw === JSON.stringify(a) || d.source.raw === `'${a}'`) &&
+            !d.isSideEffect &&
+            !d.isTypeOnly &&
+            !d.defaultBinding &&
+            !d.namespaceBinding &&
+            d.specifiers.length > 0,
         );
-        if (!d || d.kind !== "ImportDeclaration") return p;
-        let c = this.program.body.indexOf(d);
+        if (!c || c.kind !== "ImportDeclaration") return p;
+        let l = this.program.body.indexOf(c);
         return (
-          (e[c] = ""),
+          (e[l] = ""),
           [
-            ...d.specifiers.map(
-              (l) =>
-                `${l.isTypeOnly ? "type " : ""}${l.imported.name}${l.imported.name === l.local.name ? "" : ` as ${l.local.name}`}`,
+            ...c.specifiers.map(
+              (d) =>
+                `${d.isTypeOnly ? "type " : ""}${d.imported.name}${d.imported.name === d.local.name ? "" : ` as ${d.local.name}`}`,
             ),
             ...p,
           ]
@@ -11836,34 +11910,34 @@ var It = class {
       if (this.modularEffectImports)
         for (let a of i.sort()) {
           let p = /^(.+?)\s+as\s+(.+)$/.exec(a),
-            d = p ? p[1] : a,
-            c = p ? p[2] : a,
-            u = kt[d];
-          if (d === "pipe") {
-            let l = c === d ? "pipe" : `pipe as ${c}`;
-            n += `import { ${l} } from "effect/Function";
+            c = p ? p[1] : a,
+            l = p ? p[2] : a,
+            u = kt[c];
+          if (c === "pipe") {
+            let d = l === c ? "pipe" : `pipe as ${l}`;
+            n += `import { ${d} } from "effect/Function";
 `;
           } else if (u) {
-            let l = c === d ? d : `${d} as ${c}`;
-            n += `import { ${l} } from ${JSON.stringify(u)};
+            let d = l === c ? c : `${c} as ${l}`;
+            n += `import { ${d} } from ${JSON.stringify(u)};
 `;
           } else
-            n += `import * as ${c} from "effect/${d}";
+            n += `import * as ${l} from "effect/${c}";
 `;
         }
       else {
         let a = new Map();
         for (let p of i.sort()) {
-          let d = /^(.+?)\s+as\s+(.+)$/.exec(p),
-            c = d ? d[1] : p,
-            u = kt[c] ?? "effect",
-            l = a.get(u) ?? [];
-          (l.push(p), a.set(u, l));
+          let c = /^(.+?)\s+as\s+(.+)$/.exec(p),
+            l = c ? c[1] : p,
+            u = kt[l] ?? "effect",
+            d = a.get(u) ?? [];
+          (d.push(p), a.set(u, d));
         }
         for (let p of [...a.keys()].sort()) {
-          let d = a.get(p),
-            c = r(p, d);
-          n += `import { ${c.join(", ")} } from ${JSON.stringify(p)};
+          let c = a.get(p),
+            l = r(p, c);
+          n += `import { ${l.join(", ")} } from ${JSON.stringify(p)};
 `;
         }
       }
@@ -11901,7 +11975,7 @@ var It = class {
       this.needsJsInterop &&
         (n += `import { jsInterop as __funkscriptJs } from "funkscript/js";
 `));
-    let o = tr({
+    let o = nr({
       fromNullishOrElse: this.needsFromNullishOrElse,
       fromNullishOr: this.needsFromNullishOr,
       optionTry: this.needsOptionTry,
@@ -11911,7 +11985,7 @@ var It = class {
       o.length > 0 &&
         (n += `import { ${o.join(", ")} } from "funkscript/runtime";
 `),
-      (n += er({
+      (n += tr({
         referenceEquality: this.needsReferenceEquality,
         decodeUnknown: this.needsDecodeUnknown,
       })),
@@ -11931,10 +12005,10 @@ var It = class {
     );
   }
   emitTopLevelDeclaration(e, n = !1) {
-    return un(this, e, n);
+    return ln(this, e, n);
   }
   emitSchemaDeclaration(e, n) {
-    return cr(this, e, n);
+    return ur(this, e, n);
   }
   emitSchemaTypeField(e, n) {
     return F(this, e, n);
@@ -12104,8 +12178,8 @@ var It = class {
         a = o.getCurrentSource();
       if (a !== void 0 && e.kind === "Identifier") {
         if (!this.nativeCategories.has(e.name)) {
-          let d = void 0;
-          this.nativeCategories.set(e.name, d);
+          let c = void 0;
+          this.nativeCategories.set(e.name, c);
         }
         let p = this.nativeCategories.get(e.name);
         if (p) return p.has(n);
@@ -12133,7 +12207,7 @@ var It = class {
     let r = (s, o, a) => {
       if (!s || typeof s != "object") return;
       if (Array.isArray(s)) {
-        for (let d of s) r(d, o, a);
+        for (let c of s) r(c, o, a);
         return;
       }
       let p = s;
@@ -12154,11 +12228,11 @@ var It = class {
             p.span,
           );
       }
-      for (let [d, c] of Object.entries(p))
-        d !== "span" &&
-          d !== "typeAnnotation" &&
-          d !== "returnType" &&
-          r(c, p, d);
+      for (let [c, l] of Object.entries(p))
+        c !== "span" &&
+          c !== "typeAnnotation" &&
+          c !== "returnType" &&
+          r(l, p, c);
     };
     r(e);
   }
@@ -12224,8 +12298,8 @@ var It = class {
         if (e.name === "dbg" && !this.isUserBinding("dbg"))
           return "((__v: any) => { console.log(__v); return __v; })";
         if (
-          (Ie.has(e.name) &&
-            !Ki.has(e.name) &&
+          (Ce.has(e.name) &&
+            !Qi.has(e.name) &&
             !this.isUserBinding(e.name) &&
             this.effectImports.add(e.name),
           !this.emitCtx.suppressRecordDefaults)
@@ -12353,15 +12427,21 @@ var It = class {
     return e.property.name;
   }
   emitMutativeRecipe(e) {
-    return lr(this, e);
+    return hr(this, e);
+  }
+  emitInterpolatedExpression(e) {
+    let n = this.emitExpression(e);
+    return this.options.markStringConversions
+      ? `__funkscriptStringOperand(${e.span.start.offset}, "interpolation", ${n})`
+      : n;
   }
   emitStringLiteral(e) {
     return e.parts.length === 1 && e.parts[0].kind === "StringRawPart"
       ? JSON.stringify(e.parts[0].value)
-      : `\`${e.parts.map((i) => (i.kind === "StringRawPart" ? i.value.replace(/`/g, "\\`").replace(/\${/g, "\\${") : `\${${this.emitExpression(i.expression)}}`)).join("")}\``;
+      : `\`${e.parts.map((i) => (i.kind === "StringRawPart" ? i.value.replace(/`/g, "\\`").replace(/\${/g, "\\${") : `\${${this.emitInterpolatedExpression(i.expression)}}`)).join("")}\``;
   }
-  emitTemplateLiteral(e) {
-    return `\`${e.parts.map((i) => (i.kind === "StringRawPart" ? i.value.replace(/`/g, "\\`").replace(/\${/g, "\\${") : `\${${this.emitExpression(i.expression)}}`)).join("")}\``;
+  emitTemplateLiteral(e, n = !0) {
+    return `\`${e.parts.map((r) => (r.kind === "StringRawPart" ? r.value.replace(/`/g, "\\`").replace(/\${/g, "\\${") : `\${${n ? this.emitInterpolatedExpression(r.expression) : this.emitExpression(r.expression)}}`)).join("")}\``;
   }
   emitTaggedTemplateExpression(e) {
     let n = this.emitExpression(e.tag),
@@ -12373,7 +12453,7 @@ var It = class {
           "<" +
           e.typeArguments.map((r) => this.emitTypeNode(r)).join(", ") +
           ">"),
-      `${n}${i}${this.emitTemplateLiteral(e.template)}`
+      `${n}${i}${this.emitTemplateLiteral(e.template, !1)}`
     );
   }
   emitDbg(e, n = !1) {
@@ -12404,7 +12484,7 @@ var It = class {
     return this.withEmitContext({ currentPlaceholderParam: n }, () => e(n));
   }
   emitCallExpression(e) {
-    if (e.isTailCall) return `new $TailNext(${Bi(this, e)})`;
+    if (e.isTailCall) return `new $TailNext(${Fi(this, e)})`;
     if (
       !this.isUserBinding("dbg") &&
       e.callee.kind === "Identifier" &&
@@ -12536,7 +12616,7 @@ var It = class {
       if (
         !(
           r !== null &&
-          (r[0] === r[0].toUpperCase() || Tt.has(r) || Ie.has(r))
+          (r[0] === r[0].toUpperCase() || Tt.has(r) || Ce.has(r))
         ) &&
         !this.activeDraftParams.has(r ?? "") &&
         kn.has(i)
@@ -12555,7 +12635,7 @@ var It = class {
       }
       (e.callee.object.kind === "Identifier" ||
         e.callee.object.kind === "UpperIdentifier") &&
-        Ie.has(e.callee.object.name) &&
+        Ce.has(e.callee.object.name) &&
         this.effectImports.add(e.callee.object.name);
     }
     if (
@@ -12605,7 +12685,7 @@ var It = class {
           (!this.bindings.has(s) && !this.userEffectBindings.has(s))
         ) {
           let o = this.emitExpression(e.args[0]),
-            a = e.args.slice(1).map((d) => this.emitExpression(d)),
+            a = e.args.slice(1).map((c) => this.emitExpression(c)),
             p = `__funkscriptDirectCall(${e.span.start.offset}, ${o})`;
           return `${s}(${[p, ...a].join(", ")})`;
         }
@@ -12613,13 +12693,13 @@ var It = class {
       if (this.options.directCallResolutions?.has(e.span.start.offset)) {
         let s = this.options.directCallResolutions.get(e.span.start.offset);
         return (
-          fr(s.module) && this.effectImports.add(s.module),
+          gr(s.module) && this.effectImports.add(s.module),
           `${`${s.module}.${s.method ?? e.callee.name}`}(${e.args.map((a) => this.emitExpression(a)).join(", ")})`
         );
       }
       e.callee.kind === "Identifier" &&
         !this.bindings.has(e.callee.name) &&
-        Pe.has(e.callee.name) &&
+        ve.has(e.callee.name) &&
         this.esToolkitImports.add(e.callee.name);
       let i = this.emitExpression(e.callee);
       return `${this.options.markCallCallees && !n ? `__funkscriptCallCallee(${e.callee.span.end.offset}, ${i})` : i}(${e.args
@@ -12643,7 +12723,7 @@ var It = class {
         bindings: this.bindings,
         pipelineCompanions: this.options.pipelineCompanions,
         allowAmbiguousPipeline: this.options.allowAmbiguousPipeline,
-        isUserBinding: (c) => this.isUserBinding(c),
+        isUserBinding: (l) => this.isUserBinding(l),
         effectImports: this.effectImports,
         esToolkitImports: this.esToolkitImports,
         requireDecodeUnknown: () => {
@@ -12662,20 +12742,20 @@ var It = class {
     }
     i.unshift(r);
     let o = n.inferPipelineCompanion(i[0]),
-      a = i.map((c, u) =>
+      a = i.map((l, u) =>
         u === 0
           ? this.withEmitContext({ inPipelineStage: !1 }, () => {
-              let l = this.emitExpression(c),
-                m = s ? `() => (${l})` : l;
+              let d = this.emitExpression(l),
+                m = s ? `() => (${d})` : d;
               return this.options.markPipelineSources
-                ? `__funkscriptPipelineSource(${c.span.start.offset}, ${m})`
+                ? `__funkscriptPipelineSource(${l.span.start.offset}, ${m})`
                 : m;
             })
           : this.withEmitContext({ inPipelineStage: !0 }, () => {
               if (
                 u === 1 &&
                 s &&
-                c.kind === "Identifier" &&
+                l.kind === "Identifier" &&
                 [
                   "sync",
                   "suspend",
@@ -12683,153 +12763,153 @@ var It = class {
                   "try",
                   "tryPromise",
                   "failSync",
-                ].includes(c.name) &&
-                !this.isUserBinding(c.name)
+                ].includes(l.name) &&
+                !this.isUserBinding(l.name)
               )
                 return (
                   this.effectImports.add("Effect"),
-                  c.name === "try" || c.name === "tryPromise"
-                    ? `(__thunk) => Effect.${c.name}(__thunk)`
-                    : `Effect.${c.name}`
+                  l.name === "try" || l.name === "tryPromise"
+                    ? `(__thunk) => Effect.${l.name}(__thunk)`
+                    : `Effect.${l.name}`
                 );
               if (
                 u === 1 &&
                 s &&
-                c.kind === "MemberExpression" &&
-                c.object.kind === "UpperIdentifier" &&
-                c.object.name === "Effect" &&
-                (c.property.name === "try" || c.property.name === "tryPromise")
+                l.kind === "MemberExpression" &&
+                l.object.kind === "UpperIdentifier" &&
+                l.object.name === "Effect" &&
+                (l.property.name === "try" || l.property.name === "tryPromise")
               )
                 return (
                   this.effectImports.add("Effect"),
-                  `(__thunk) => Effect.${c.property.name}(__thunk)`
+                  `(__thunk) => Effect.${l.property.name}(__thunk)`
                 );
-              if (c.kind === "MatchExpression" && c.isCatch)
-                return this.emitMatchExpression(c);
-              if (c.kind === "MutBlockExpression")
+              if (l.kind === "MatchExpression" && l.isCatch)
+                return this.emitMatchExpression(l);
+              if (l.kind === "MutBlockExpression")
                 return (
                   (this.needsMutative = !0),
-                  `(__mutInput) => create(__mutInput, ${this.emitMutativeRecipe(c)})`
+                  `(__mutInput) => create(__mutInput, ${this.emitMutativeRecipe(l)})`
                 );
               if (
                 !this.isUserBinding("fromNullishOr") &&
-                c.kind === "Identifier" &&
-                c.name === "fromNullishOr"
+                l.kind === "Identifier" &&
+                l.name === "fromNullishOr"
               )
                 return this.emitFromNullish("fromNullishOr");
               if (
                 !this.isUserBinding("fromNullishOrElse") &&
-                c.kind === "CallExpression" &&
-                c.callee.kind === "Identifier" &&
-                c.callee.name === "fromNullishOrElse"
+                l.kind === "CallExpression" &&
+                l.callee.kind === "Identifier" &&
+                l.callee.name === "fromNullishOrElse"
               )
-                return this.emitFromNullish("fromNullishOrElse", c.args);
+                return this.emitFromNullish("fromNullishOrElse", l.args);
               if (!this.isUserBinding("dbg")) {
-                if (c.kind === "Identifier" && c.name === "dbg")
+                if (l.kind === "Identifier" && l.name === "dbg")
                   return this.emitDbg(void 0, !0);
                 if (
-                  c.kind === "CallExpression" &&
-                  c.callee.kind === "Identifier" &&
-                  c.callee.name === "dbg"
+                  l.kind === "CallExpression" &&
+                  l.callee.kind === "Identifier" &&
+                  l.callee.name === "dbg"
                 )
-                  return this.emitDbg(c.args, !0);
+                  return this.emitDbg(l.args, !0);
               }
               if (
-                c.kind === "CallExpression" &&
-                c.callee.kind === "Identifier" &&
-                c.callee.name === "test" &&
+                l.kind === "CallExpression" &&
+                l.callee.kind === "Identifier" &&
+                l.callee.name === "test" &&
                 !this.isUserBinding("test")
               ) {
-                if (c.args.length !== 1)
+                if (l.args.length !== 1)
                   throw new w(
                     "The test pipeline stage expects one RegExp argument.",
-                    c.span,
+                    l.span,
                   );
-                let f = this.emitExpression(c.args[0]);
+                let f = this.emitExpression(l.args[0]);
                 return (
                   (o = "Boolean"),
                   `((re: RegExp) => (text: string) => new globalThis.RegExp(re).test(text))(${f})`
                 );
               }
-              if (this.options.stageResolutions?.has(c.span.start.offset)) {
-                let f = this.options.stageResolutions.get(c.span.start.offset);
+              if (this.options.stageResolutions?.has(l.span.start.offset)) {
+                let f = this.options.stageResolutions.get(l.span.start.offset);
                 if (
-                  (fr(f.module) && this.effectImports.add(f.module),
+                  (gr(f.module) && this.effectImports.add(f.module),
                   f.module === "Effect" &&
                     (f.method === "retry" ||
-                      (c.kind === "CallExpression" &&
-                        c.callee.name === "retry")))
+                      (l.kind === "CallExpression" &&
+                        l.callee.name === "retry")))
                 ) {
-                  let h = n.resolvePipelineStage(c, "Effect");
+                  let h = n.resolvePipelineStage(l, "Effect");
                   return this.emitExpression(h);
                 }
-                if (c.kind === "Identifier" || c.kind === "UpperIdentifier")
-                  return `${f.module}.${f.method ?? c.name}`;
-                if (c.kind === "CallExpression") {
-                  let h = c.callee;
+                if (l.kind === "Identifier" || l.kind === "UpperIdentifier")
+                  return `${f.module}.${f.method ?? l.name}`;
+                if (l.kind === "CallExpression") {
+                  let h = l.callee;
                   f.module === "Schema" &&
                     (f.method === "decode" ||
                       (!f.method && h.name === "decode")) &&
                     (this.needsDecodeUnknown = !0);
-                  let y =
+                  let E =
                       f.module === "Schema" &&
                       (f.method === "decode" ||
                         (!f.method && h.name === "decode"))
                         ? "decodeUnknown"
                         : (f.method ?? h.name),
-                    g = `${f.module}.${y}`;
-                  if (n.hasPlaceholder(c))
-                    return this.withPlaceholderParam((R) => {
-                      let A = c.args
-                        .map((S) => this.emitExpression(S))
+                    g = `${f.module}.${E}`;
+                  if (n.hasPlaceholder(l))
+                    return this.withPlaceholderParam((b) => {
+                      let A = l.args
+                        .map((N) => this.emitExpression(N))
                         .join(", ");
-                      return `(${R}) => ${g}(${A})`;
+                      return `(${b}) => ${g}(${A})`;
                     });
-                  let E = c.args.map((R) => this.emitExpression(R)).join(", ");
-                  return `${g}(${E})`;
+                  let y = l.args.map((b) => this.emitExpression(b)).join(", ");
+                  return `${g}(${y})`;
                 }
               }
-              n.assertPipelineStageIsNotAmbiguous(c, o);
-              let l = n.resolvePipelineStage(c, o);
+              n.assertPipelineStageIsNotAmbiguous(l, o);
+              let d = n.resolvePipelineStage(l, o);
               return (
-                ((c.kind === "Identifier" &&
-                  (c.name === "js" ||
-                    c.name === "runPromise" ||
-                    c.name === "runSync")) ||
-                  (c.kind === "CallExpression" &&
-                    c.callee.kind === "Identifier" &&
-                    (c.callee.name === "runPromise" ||
-                      c.callee.name === "runSync") &&
-                    c.args.length === 0)) &&
+                ((l.kind === "Identifier" &&
+                  (l.name === "js" ||
+                    l.name === "runPromise" ||
+                    l.name === "runSync")) ||
+                  (l.kind === "CallExpression" &&
+                    l.callee.kind === "Identifier" &&
+                    (l.callee.name === "runPromise" ||
+                      l.callee.name === "runSync") &&
+                    l.args.length === 0)) &&
                   (o = void 0),
-                n.hasPlaceholder(l)
+                n.hasPlaceholder(d)
                   ? this.withPlaceholderParam((f) => {
-                      let h = this.emitExpression(l),
-                        y = l.kind === "RecordExpression" ? `(${h})` : h;
-                      return `(${f}) => ${y}`;
+                      let h = this.emitExpression(d),
+                        E = d.kind === "RecordExpression" ? `(${h})` : h;
+                      return `(${f}) => ${E}`;
                     })
-                  : u === 1 && c.kind === "MatchExpression" && !c.isCatch
+                  : u === 1 && l.kind === "MatchExpression" && !l.isCatch
                     ? this.emitMatchExpression(
-                        c,
+                        l,
                         this.getTypeNodeForExpression(i[0]),
                         i[0],
                         this.options.pipelineStageInputCompanions?.get(
-                          c.span.start.offset,
+                          l.span.start.offset,
                         ),
                       )
-                    : this.emitExpression(l)
+                    : this.emitExpression(d)
               );
             }),
       );
     return `pipe(
   ${(this.options.markPipelineSources
-    ? a.map((c, u) =>
+    ? a.map((l, u) =>
         u === 0
-          ? c
-          : `(__funkscriptPipelineValue) => __funkscriptPipelineStage(${i[u].span.start.offset}, ${c}, __funkscriptPipelineValue)`,
+          ? l
+          : `(__funkscriptPipelineValue) => __funkscriptPipelineStage(${i[u].span.start.offset}, ${l}, __funkscriptPipelineValue)`,
       )
     : a
-  ).map((c) => O(c, 2)).join(`,
+  ).map((l) => O(l, 2)).join(`,
   `)}
 )`;
   }
@@ -12891,15 +12971,15 @@ var It = class {
       },
       i = n(e.operator),
       r = (o, a, p) => {
-        let d = this.emitExpression(o);
+        let c = this.emitExpression(o);
         if (
-          (o.kind === "FunctionExpression" && (d = `(${d})`),
+          (o.kind === "FunctionExpression" && (c = `(${c})`),
           p && o.kind === "BinaryExpression")
         ) {
-          let c = n(o.operator);
-          (c < i || (c === i && a === "right")) && (d = `(${d})`);
+          let l = n(o.operator);
+          (l < i || (l === i && a === "right")) && (c = `(${c})`);
         }
-        return d;
+        return c;
       },
       s = (o, a) =>
         this.options.markBooleanOperands
@@ -12907,15 +12987,15 @@ var It = class {
           : a;
     switch (e.operator) {
       case "+": {
-        let o = (l) => {
-            if (l.kind === "StringLiteral" || l.kind === "TemplateLiteral")
+        let o = (d) => {
+            if (d.kind === "StringLiteral" || d.kind === "TemplateLiteral")
               return "string";
             if (
-              l.kind === "NumberLiteral" ||
-              (l.kind === "UnaryExpression" && l.operator === "-")
+              d.kind === "NumberLiteral" ||
+              (d.kind === "UnaryExpression" && d.operator === "-")
             )
               return "number";
-            if (l.kind === "BooleanLiteral") return "boolean";
+            if (d.kind === "BooleanLiteral") return "boolean";
           },
           a = o(e.left),
           p = o(e.right);
@@ -12924,10 +13004,14 @@ var It = class {
             "Cannot mix a string and a non-string with '+'. Use string interpolation for text or parse the number first.",
             e.span,
           );
-        let d = r(e.left, "left", !0),
-          c = r(e.right, "right", !0);
-        if (this.options.guardAddition) return `__funkscriptAdd(${d}, ${c})`;
-        let u = `${d} + ${c}`;
+        let c = r(e.left, "left", !0),
+          l = r(e.right, "right", !0);
+        if (this.options.guardAddition) return `__funkscriptAdd(${c}, ${l})`;
+        if (this.options.markStringConversions) {
+          let d = e.span.start.offset;
+          return `__funkscriptStringOperand(${d}, "+", ${c}) + __funkscriptStringOperand(${d}, "+", ${l})`;
+        }
+        let u = `${c} + ${l}`;
         return this.options.markNumericComparisonOperands && !(a && p)
           ? `__funkscriptNumericOperand(${e.span.start.offset}, "+", ${u})`
           : u;
@@ -12972,8 +13056,8 @@ var It = class {
           a = r(e.right, "right", !0);
         if (!this.options.markNumericComparisonOperands)
           return `${o} ${e.operator} ${a}`;
-        let p = (d, c) =>
-          `__funkscriptNumericOperand(${c}, ${JSON.stringify(e.operator)}, ${d})`;
+        let p = (c, l) =>
+          `__funkscriptNumericOperand(${l}, ${JSON.stringify(e.operator)}, ${c})`;
         return `${p(o, e.left.span.start.offset)} ${e.operator} ${p(a, e.right.span.start.offset)}`;
       }
       default: {
@@ -13013,20 +13097,20 @@ var It = class {
     return this.withEmitContext({ pendingTryRecord: !1 }, () => {
       if (e.entries.some((a) => a.kind === "DotPathEntry")) {
         this.needsMutative = !0;
-        let a = e.entries.find((c) => c.kind === "SpreadEntry"),
+        let a = e.entries.find((l) => l.kind === "SpreadEntry"),
           p = a && "argument" in a ? this.emitExpression(a.argument) : "{}",
-          d = e.entries
-            .filter((c) => c.kind !== "SpreadEntry")
-            .map((c) =>
-              c.kind === "DotPathEntry"
-                ? `  draft.${c.path.map((u) => u.name).join(".")} = ${this.emitExpression(c.value)};`
-                : c.kind === "FieldEntry"
-                  ? `  draft${/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(c.key.name) ? `.${c.key.name}` : `[${JSON.stringify(c.key.name)}]`} = ${this.emitExpression(c.value)};`
-                  : `  draft.${c.key.name} = ${c.key.name};`,
+          c = e.entries
+            .filter((l) => l.kind !== "SpreadEntry")
+            .map((l) =>
+              l.kind === "DotPathEntry"
+                ? `  draft.${l.path.map((u) => u.name).join(".")} = ${this.emitExpression(l.value)};`
+                : l.kind === "FieldEntry"
+                  ? `  draft${/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(l.key.name) ? `.${l.key.name}` : `[${JSON.stringify(l.key.name)}]`} = ${this.emitExpression(l.value)};`
+                  : `  draft.${l.key.name} = ${l.key.name};`,
             ).join(`
 `);
         return `create(${p}, (draft) => {
-${d}
+${c}
 })`;
       }
       let r = new Set([
@@ -13044,32 +13128,32 @@ ${d}
             return `...${this.emitExpression(a.argument)}`;
           if (a.kind === "FieldEntry" || a.kind === "ShorthandEntry") {
             let p = a.key.name,
-              d = a.kind === "FieldEntry" ? a.value : a.key,
-              c;
+              c = a.kind === "FieldEntry" ? a.value : a.key,
+              l;
             return (
               n && p === "try"
-                ? (c = this.emitInTryContext(d))
-                : (c = this.emitExpression(d)),
-              this.options.forwardNullProperties?.has(d.span.start.offset)
+                ? (l = this.emitInTryContext(c))
+                : (l = this.emitExpression(c)),
+              this.options.forwardNullProperties?.has(c.span.start.offset)
                 ? (this.effectImports.add("Option"),
-                  `[${JSON.stringify(p)}]: Option.getOrNull(${c})`)
+                  `[${JSON.stringify(p)}]: Option.getOrNull(${l})`)
                 : this.options.forwardOptionalProperties?.has(
-                      d.span.start.offset,
+                      c.span.start.offset,
                     )
                   ? (this.effectImports.add("Option"),
-                    `...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(p)}]: __value.value } : {})(${c})`)
+                    `...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(p)}]: __value.value } : {})(${l})`)
                   : (this.options.markCallArguments &&
-                      (c = `__funkscriptCallArgument(${d.span.start.offset}, ${c})`),
-                    (d.kind === "BooleanLiteral" ||
-                      ((d.kind === "StringLiteral" ||
-                        d.kind === "NumberLiteral") &&
+                      (l = `__funkscriptCallArgument(${c.span.start.offset}, ${l})`),
+                    (c.kind === "BooleanLiteral" ||
+                      ((c.kind === "StringLiteral" ||
+                        c.kind === "NumberLiteral") &&
                         r.has(p))) &&
                       !this.emitCtx.contextualRecord &&
-                      (c = `${c} as const`),
+                      (l = `${l} as const`),
                     a.kind === "ShorthandEntry" &&
                     !this.options.markCallArguments
                       ? p
-                      : `${V(p)}: ${c}`)
+                      : `${G(p)}: ${l}`)
             );
           }
           return "";
@@ -13101,228 +13185,228 @@ ${s.map((a) => `  ${O(a, 2)}`).join(`,
           contextualRecord: !1,
         },
         () => {
-          for (let l of e.params) {
-            let m = this.isPrimitiveType(l.typeAnnotation);
-            for (let f of this.collectBindingNames(l.name))
+          for (let d of e.params) {
+            let m = this.isPrimitiveType(d.typeAnnotation);
+            for (let f of this.collectBindingNames(d.name))
               m
                 ? this.primitiveIdentifiers.add(f)
                 : this.primitiveIdentifiers.delete(f);
           }
           let s = e.params
-              .map((l, m) => {
-                let f = l.isRest ? "..." : "",
-                  h = this.emitBindingTarget(l.name);
-                if (l.name.kind === "RecordPattern") {
-                  let E = l.typeAnnotation;
-                  E?.kind === "TypeReferenceNode" &&
-                    (E = this.getRecordTypeNode(E.name.name));
-                  let R =
-                    E?.kind === "RecordTypeNode"
-                      ? ke(E, (A) => this.getRecordTypeNode(A))
+              .map((d, m) => {
+                let f = d.isRest ? "..." : "",
+                  h = this.emitBindingTarget(d.name);
+                if (d.name.kind === "RecordPattern") {
+                  let y = d.typeAnnotation;
+                  y?.kind === "TypeReferenceNode" &&
+                    (y = this.getRecordTypeNode(y.name.name));
+                  let b =
+                    y?.kind === "RecordTypeNode"
+                      ? ke(y, (A) => this.getRecordTypeNode(A))
                       : void 0;
-                  q(l.name, R) && (h = `$funkscriptParam${m}`);
+                  H(d.name, b) && (h = `$funkscriptParam${m}`);
                 }
-                let y = "";
-                l.typeAnnotation &&
-                  (y = `: ${this.emitTypeNode(l.typeAnnotation)}`);
-                let g = l.defaultValue
-                  ? ` = ${this.emitExpression(l.defaultValue)}`
+                let E = "";
+                d.typeAnnotation &&
+                  (E = `: ${this.emitTypeNode(d.typeAnnotation)}`);
+                let g = d.defaultValue
+                  ? ` = ${this.emitExpression(d.defaultValue)}`
                   : "";
-                return `${f}${h}${y}${g}`;
+                return `${f}${h}${E}${g}`;
               })
               .join(", "),
             o = this.emitTypeParameters(e.typeParams, !0),
             a = e.returnType ? `: ${this.emitTypeNode(e.returnType)}` : "",
             p = new Map(),
-            d = [];
+            c = [];
           if (
-            (e.params.forEach((l, m) => {
-              if (l.name.kind === "RecordPattern") {
-                let A = l.typeAnnotation;
+            (e.params.forEach((d, m) => {
+              if (d.name.kind === "RecordPattern") {
+                let A = d.typeAnnotation;
                 A?.kind === "TypeReferenceNode" &&
                   (A = this.getRecordTypeNode(A.name.name));
-                let S =
+                let N =
                   A?.kind === "RecordTypeNode"
-                    ? ke(A, ($) => this.getRecordTypeNode($))
+                    ? ke(A, (S) => this.getRecordTypeNode(S))
                     : void 0;
-                q(l.name, S) &&
-                  d.push(
+                H(d.name, N) &&
+                  c.push(
                     ...Le({
-                      pat: l.name,
+                      pat: d.name,
                       basePath: `$funkscriptParam${m}`,
-                      fieldsMap: S,
-                      emitBindingTarget: ($) => this.emitBindingTarget($),
-                      addEffectImport: ($) => this.effectImports.add($),
+                      fieldsMap: N,
+                      emitBindingTarget: (S) => this.emitBindingTarget(S),
+                      addEffectImport: (S) => this.effectImports.add(S),
                       indent: "  ",
-                      onRecordBinding: ($, v) => {
-                        p.set($, v);
+                      onRecordBinding: (S, v) => {
+                        p.set(S, v);
                       },
                     }),
                   );
                 return;
               }
-              if (l.name.kind !== "Identifier") return;
-              let f = l.name.name,
-                h = l.typeAnnotation;
+              if (d.name.kind !== "Identifier") return;
+              let f = d.name.name,
+                h = d.typeAnnotation;
               if (this.isHtmlPropsType(h)) {
                 p.set(f, void 0);
                 return;
               }
-              let y =
+              let E =
                 h?.kind === "TypeReferenceNode"
                   ? this.getRecordTypeNode(h.name.name)
                   : h;
               if (
-                ((y ??= this.propsRecordType(h)), y?.kind !== "RecordTypeNode")
+                ((E ??= this.propsRecordType(h)), E?.kind !== "RecordTypeNode")
               ) {
                 p.set(f, void 0);
                 return;
               }
-              let g = y.fields,
-                E = (A) => {
+              let g = E.fields,
+                y = (A) => {
                   if (A.kind !== "RecordTypeNode") return;
-                  let S = new Map();
-                  for (let $ of A.fields) {
-                    let v = E($.typeAnnotation);
-                    S.set($.name.name, { optional: !!$.optional, fields: v });
+                  let N = new Map();
+                  for (let S of A.fields) {
+                    let v = y(S.typeAnnotation);
+                    N.set(S.name.name, { optional: !!S.optional, fields: v });
                   }
-                  return [...S.values()].some(($) => $.optional || $.fields)
-                    ? S
+                  return [...N.values()].some((S) => S.optional || S.fields)
+                    ? N
                     : void 0;
                 };
               if (
                 !g.some(
-                  (A) => A.optional || A.defaultValue || E(A.typeAnnotation),
+                  (A) => A.optional || A.defaultValue || y(A.typeAnnotation),
                 )
               ) {
                 p.set(f, void 0);
                 return;
               }
-              let R = new Map();
+              let b = new Map();
               (g.forEach((A) => {
-                let S = A.defaultValue ? `${f}$${A.name.name}` : void 0;
+                let N = A.defaultValue ? `${f}$${A.name.name}` : void 0;
                 if (A.defaultValue) {
                   let v = new Set(this.collectBindingNames(e.params[m].name)),
                     P = new Set(
                       e.params
                         .slice(m + 1)
-                        .flatMap((L) => this.collectBindingNames(L.name)),
+                        .flatMap((x) => this.collectBindingNames(x.name)),
                     );
                   (this.validateRecordDefault(A.defaultValue, v, P),
                     (this.needsWithDefault = !0),
-                    d.push(
-                      `  const ${S} = withDefault(${f}.${A.name.name}, ${this.emitExpression(A.defaultValue)});`,
+                    c.push(
+                      `  const ${N} = withDefault(${f}.${A.name.name}, ${this.emitExpression(A.defaultValue)});`,
                     ));
                 }
-                let $ = E(A.typeAnnotation);
-                R.set(A.name.name, {
+                let S = y(A.typeAnnotation);
+                b.set(A.name.name, {
                   optional: !!A.optional,
-                  defaultBinding: S,
-                  fields: $,
+                  defaultBinding: N,
+                  fields: S,
                 });
               }),
-                p.set(f, R));
+                p.set(f, b));
             }),
             e.body.kind === "BlockStatement")
           ) {
-            for (let l of e.body.statements)
+            for (let d of e.body.statements)
               if (!(
-                l.kind !== "BindingDeclaration" ||
-                l.isMut ||
-                l.isJs ||
-                !("name" in l.id) ||
-                p.has(l.id.name)
+                d.kind !== "BindingDeclaration" ||
+                d.isMut ||
+                d.isJs ||
+                !("name" in d.id) ||
+                p.has(d.id.name)
               )) {
-                if (l.init.kind === "Identifier") {
-                  let m = p.get(l.init.name);
+                if (d.init.kind === "Identifier") {
+                  let m = p.get(d.init.name);
                   if (!m || [...m.values()].some((f) => f.defaultBinding))
                     continue;
-                  p.set(l.id.name, m);
-                } else if (l.init.kind === "RecordExpression") {
+                  p.set(d.id.name, m);
+                } else if (d.init.kind === "RecordExpression") {
                   let m = new Map(),
                     f = !1;
-                  for (let h of l.init.entries)
+                  for (let h of d.init.entries)
                     if (h.kind === "SpreadEntry") {
                       if (h.argument.kind === "Identifier") {
-                        let y = p.get(h.argument.name);
-                        if (y)
-                          for (let [g, E] of y)
-                            (E.optional && (f = !0),
+                        let E = p.get(h.argument.name);
+                        if (E)
+                          for (let [g, y] of E)
+                            (y.optional && (f = !0),
                               m.set(g, {
-                                optional: E.optional,
+                                optional: y.optional,
                                 defaultBinding: void 0,
-                                fields: E.fields,
+                                fields: y.fields,
                               }));
                       }
                     } else if (
                       h.kind === "FieldEntry" ||
                       h.kind === "ShorthandEntry"
                     ) {
-                      let y = h.key.name;
-                      y &&
-                        m.set(y, {
+                      let E = h.key.name;
+                      E &&
+                        m.set(E, {
                           optional: !1,
                           defaultBinding: void 0,
                           fields: void 0,
                         });
                     }
-                  f && p.set(l.id.name, m);
+                  f && p.set(d.id.name, m);
                 }
               }
           }
-          let c = [],
+          let l = [],
             u = [];
-          for (let l of e.params) {
-            if (l.name.kind === "RecordPattern") {
-              let m = l.typeAnnotation;
+          for (let d of e.params) {
+            if (d.name.kind === "RecordPattern") {
+              let m = d.typeAnnotation;
               m?.kind === "TypeReferenceNode" &&
                 (m = this.getRecordTypeNode(m.name.name));
               let f =
                 m?.kind === "RecordTypeNode"
                   ? ke(m, (h) => this.getRecordTypeNode(h))
                   : void 0;
-              if (q(l.name, f)) {
-                let h = (y, g, E, R = !1) => {
-                  for (let A of y.fields) {
+              if (H(d.name, f)) {
+                let h = (E, g, y, b = !1) => {
+                  for (let A of E.fields) {
                     if (A.isRest) {
-                      (c.push([A.key.name, R]), u.push([A.key.name, void 0]));
+                      (l.push([A.key.name, b]), u.push([A.key.name, void 0]));
                       continue;
                     }
-                    let S = g?.get(A.key.name),
-                      $ = R || S?.optional === !0,
+                    let N = g?.get(A.key.name),
+                      S = b || N?.optional === !0,
                       v =
-                        E?.kind === "RecordTypeNode"
-                          ? E.fields.find((P) => P.name.name === A.key.name)
+                        y?.kind === "RecordTypeNode"
+                          ? y.fields.find((P) => P.name.name === A.key.name)
                               ?.typeAnnotation
                           : void 0;
                     if (A.pattern?.kind === "RecordPattern") {
                       let P = v;
                       (P?.kind === "TypeReferenceNode" &&
                         (P = this.getRecordTypeNode(P.name.name)),
-                        h(A.pattern, S?.fields, P, $));
+                        h(A.pattern, N?.fields, P, S));
                     } else if (A.pattern?.kind === "ArrayPattern") {
                       let P =
                         v?.kind === "ArrayTypeNode" ? v.elementType : void 0;
-                      for (let L of A.pattern.elements)
-                        for (let z of this.collectBindingNames(L))
-                          (c.push([z, $]), u.push([z, P]));
+                      for (let x of A.pattern.elements)
+                        for (let _ of this.collectBindingNames(x))
+                          (l.push([_, S]), u.push([_, P]));
                     } else {
                       let P =
                         A.pattern?.kind === "VariablePattern"
                           ? A.pattern.name.name
                           : A.key.name;
-                      (c.push([P, $]), u.push([P, v]));
+                      (l.push([P, S]), u.push([P, v]));
                     }
                   }
                 };
-                h(l.name, f, m);
+                h(d.name, f, m);
                 continue;
               }
             }
-            for (let m of this.collectBindingNames(l.name))
-              (c.push([m, !1]), u.push([m, l.typeAnnotation]));
+            for (let m of this.collectBindingNames(d.name))
+              (l.push([m, !1]), u.push([m, d.typeAnnotation]));
           }
-          (this.parameterScopes.push(new Map(c)),
+          (this.parameterScopes.push(new Map(l)),
             this.variableTypeScopes.push(new Map(u)),
             this.recordScopes.push(p),
             this.localBindingScopes.push(
@@ -13331,12 +13415,12 @@ ${s.map((a) => `  ${O(a, 2)}`).join(`,
           try {
             if (e.isTailrec)
               return `${o}(${s})${a} => {
-${Fi(this, e)}
+${Li(this, e)}
 }`;
-            if (n && (e.params.some((m) => m.defaultValue) || d.length > 0)) {
+            if (n && (e.params.some((m) => m.defaultValue) || c.length > 0)) {
               let m = this.emitFunctionBody(e.body),
-                f = d.length
-                  ? `${d.join(`
+                f = c.length
+                  ? `${c.join(`
 `)}
 `
                   : "";
@@ -13346,15 +13430,15 @@ ${f}  return Effect.fn(${JSON.stringify(n)})(() => {
   })();
 }`;
             }
-            let l;
-            if (e.body.kind === "BlockStatement" || d.length) {
+            let d;
+            if (e.body.kind === "BlockStatement" || c.length) {
               let m = this.emitFunctionBody(e.body);
-              l = `${o}(${s})${a} => {
-${[...d, m].filter(Boolean).join(`
+              d = `${o}(${s})${a} => {
+${[...c, m].filter(Boolean).join(`
 `)}
 }`;
-            } else l = `${o}(${s})${a} => ${this.emitArrowExpression(e.body)}`;
-            return n ? `Effect.fn(${JSON.stringify(n)})(${l})` : l;
+            } else d = `${o}(${s})${a} => ${this.emitArrowExpression(e.body)}`;
+            return n ? `Effect.fn(${JSON.stringify(n)})(${d})` : d;
           } finally {
             (this.localBindingScopes.pop(),
               this.recordScopes.pop(),
@@ -13394,7 +13478,7 @@ ${s}`
     return O(this.emitExpression(e), 2);
   }
   emitArrowExpression(e) {
-    return ur(this, e);
+    return mr(this, e);
   }
   emitIndexTarget(e) {
     return Rt(this, e);
@@ -13424,19 +13508,19 @@ ${s}`
       addEffectImport: (s) => this.addEffectImport(s),
       getTypeNodeForExpression: (s) => this.getTypeNodeForExpression(s),
       emitTaggedMatch: (s, o, a, p) =>
-        Mi(
+        _i(
           {
             taggedUnionVariants: this.taggedUnionVariants,
             taggedUnionParameters: this.taggedUnionParameters,
             localBindingScopes: this.localBindingScopes,
             importedTaggedUnionNames: this.importedTaggedUnionNames,
-            getTypeNodeForExpression: (d) => this.getTypeNodeForExpression(d),
+            getTypeNodeForExpression: (c) => this.getTypeNodeForExpression(c),
             parameterScopes: this.parameterScopes,
             bindings: this.bindings,
             importedTaggedFactories: this.importedTaggedFactories,
-            collectBindingNames: (d) => this.collectBindingNames(d),
-            emitExpression: (d) => this.emitExpression(d),
-            emitTypeParameters: (d, c) => this.emitTypeParameters(d, c),
+            collectBindingNames: (c) => this.collectBindingNames(c),
+            emitExpression: (c) => this.emitExpression(c),
+            emitTypeParameters: (c, l) => this.emitTypeParameters(c, l),
           },
           s,
           o,
@@ -13457,47 +13541,47 @@ ${s}`
           this.recordScopes.pop());
       },
       enterOptionalRecordPattern: (s, o, a, p) => {
-        let d = new Map(),
-          c = new Map(),
+        let c = new Map(),
+          l = new Map(),
           u = new Map(),
-          l;
-        if (p?.kind === "RecordTypeNode") l = p.fields;
+          d;
+        if (p?.kind === "RecordTypeNode") d = p.fields;
         else if (p?.kind === "TypeReferenceNode") {
           let f =
             this.getRecordTypeNode(p.name.name) ??
             this.recordContracts.get(p.name.name);
-          f?.kind === "RecordTypeNode" && (l = f.fields);
+          f?.kind === "RecordTypeNode" && (d = f.fields);
         }
-        let m = (f, h, y) => {
+        let m = (f, h, E) => {
           for (let g of f.fields) {
             if (g.isRest) {
-              c.set(g.key.name, !1);
+              l.set(g.key.name, !1);
               continue;
             }
             if (g.pattern?.kind === "WildcardPattern") continue;
-            let E = h?.get(g.key.name),
-              R = E?.optional === !0,
-              A = y?.find((S) => S.name.name === g.key.name)?.typeAnnotation;
+            let y = h?.get(g.key.name),
+              b = y?.optional === !0,
+              A = E?.find((N) => N.name.name === g.key.name)?.typeAnnotation;
             if (g.pattern?.kind === "RecordPattern") {
-              let S;
-              if (A?.kind === "RecordTypeNode") S = A.fields;
+              let N;
+              if (A?.kind === "RecordTypeNode") N = A.fields;
               else if (A?.kind === "TypeReferenceNode") {
-                let $ =
+                let S =
                   this.getRecordTypeNode(A.name.name) ??
                   this.recordContracts.get(A.name.name);
-                $?.kind === "RecordTypeNode" && (S = $.fields);
+                S?.kind === "RecordTypeNode" && (N = S.fields);
               }
-              m(g.pattern, E?.fields, S);
+              m(g.pattern, y?.fields, N);
             } else {
-              let S =
+              let N =
                 g.pattern?.kind === "VariablePattern"
                   ? g.pattern.name.name
                   : g.key.name;
-              (c.set(S, R),
-                E?.fields && d.set(S, E.fields),
+              (l.set(N, b),
+                y?.fields && c.set(N, y.fields),
                 A &&
-                  (R
-                    ? u.set(S, {
+                  (b
+                    ? u.set(N, {
                         kind: "TypeReferenceNode",
                         name: {
                           kind: "Identifier",
@@ -13507,13 +13591,13 @@ ${s}`
                         typeArgs: [A],
                         span: g.span,
                       })
-                    : u.set(S, A)));
+                    : u.set(N, A)));
             }
           }
         };
-        (m(s, o, l),
-          this.recordScopes.push(d),
-          this.parameterScopes.push(c),
+        (m(s, o, d),
+          this.recordScopes.push(c),
+          this.parameterScopes.push(l),
           this.variableTypeScopes.push(u));
       },
       leaveOptionalRecordPattern: () => {
@@ -13535,13 +13619,13 @@ ${s}`
     return wn(this, e);
   }
   emitEffectCall(e) {
-    return Ce(this, e);
+    return De(this, e);
   }
   emitTypeParameters(e, n = !1) {
-    return nr(this, e, n);
+    return sr(this, e, n);
   }
   emitTypeNode(e) {
-    return ir(this, e);
+    return ar(this, e);
   }
   emitJsxElement(e) {
     return hn(this, e);
@@ -13556,7 +13640,7 @@ ${s}`
     return ht(this, e);
   }
   emitJsxExpressionContainer(e) {
-    return ln(this, e);
+    return un(this, e);
   }
   emitJsxText(e) {
     return fn(e);
@@ -13565,7 +13649,7 @@ ${s}`
     return mn(this, e);
   }
 };
-function mr() {
+function yr() {
   throw new Error(
     "Pipeline style conversion is not supported in the browser playground.",
   );
@@ -13607,22 +13691,22 @@ var vt = class {
     let a = o ? "/>" : ">";
     if (n.length === 0) return o ? `<${e} />` : `<${e}>`;
     let p = s + this.context.getIndentSize(),
-      d = n.map((f) => this.formatJsxAttribute(f, p));
+      c = n.map((f) => this.formatJsxAttribute(f, p));
     if (!(
       r > i ||
-      d.some((f) =>
+      c.some((f) =>
         f.includes(`
 `),
       )
     ))
-      return o ? `<${e} ${d.join(" ")} />` : `<${e} ${d.join(" ")}>`;
+      return o ? `<${e} ${c.join(" ")} />` : `<${e} ${c.join(" ")}>`;
     let u = this.context.spaces(p),
-      l = this.context.spaces(s),
-      m = d.map((f) => `${u}${f}`).join(`
+      d = this.context.spaces(s),
+      m = c.map((f) => `${u}${f}`).join(`
 `);
     return `<${e}
 ${m}
-${l}${a}`;
+${d}${a}`;
   }
   formatJsxSelfClosingElement(e, n = 0) {
     let i = me(e.name);
@@ -13686,39 +13770,39 @@ ${l}${a}`;
       )
     ))
       return `${r}${a.map((f) => f.text).join("")}${s}`;
-    let d = this.context.spaces(o),
-      c = this.context.spaces(n),
+    let c = this.context.spaces(o),
+      l = this.context.spaces(n),
       u = [],
-      l = "",
+      d = "",
       m = () => {
-        l.length > 0 && (u.push(`${d}${l}`), (l = ""));
+        d.length > 0 && (u.push(`${c}${d}`), (d = ""));
       };
     for (let f = 0; f < a.length; f++) {
       let h = a[f];
       if (f === 0) {
-        l = h.text;
+        d = h.text;
         continue;
       }
-      let y = a[f - 1],
-        g = this.getJsxChildLineGap(y.node, h.node);
+      let E = a[f - 1],
+        g = this.getJsxChildLineGap(E.node, h.node);
       g === 0 &&
-      !y.text.includes(`
+      !E.text.includes(`
 `) &&
       !h.text.includes(`
 `)
-        ? (l += h.text)
-        : (m(), g > 1 && u.push(""), (l = h.text));
+        ? (d += h.text)
+        : (m(), g > 1 && u.push(""), (d = h.text));
     }
     return (
       m(),
       `${r}
 ${u.join(`
 `)}
-${c}${s}`
+${l}${s}`
     );
   }
 };
-var hr = {
+var Er = {
     or: { precedence: 1, associativity: "left" },
     and: { precedence: 2, associativity: "left" },
     "#=": { precedence: 4, associativity: "left" },
@@ -13737,10 +13821,10 @@ var hr = {
     "**": { precedence: 8, associativity: "right" },
   },
   On = Object.fromEntries(
-    Object.entries(hr).map(([t, e]) => [t, e.precedence]),
+    Object.entries(Er).map(([t, e]) => [t, e.precedence]),
   ),
-  gr = Object.fromEntries(
-    Object.entries(hr).map(([t, e]) => [t, e.associativity]),
+  kr = Object.fromEntries(
+    Object.entries(Er).map(([t, e]) => [t, e.associativity]),
   );
 function wt(t, e) {
   let n = [],
@@ -13750,16 +13834,16 @@ function wt(t, e) {
     o = 1,
     a = 1,
     p = !1,
-    d = [];
-  for (let c = 0; c < t.length; c++) {
-    let u = e?.get(c);
+    c = [];
+  for (let l = 0; l < t.length; l++) {
+    let u = e?.get(l);
     if (u !== void 0) {
-      ((a += u - c), (c = u - 1), (p = !0));
+      ((a += u - l), (l = u - 1), (p = !0));
       continue;
     }
-    let l = t[c];
+    let d = t[l];
     if (
-      l ===
+      d ===
       `
 `
     ) {
@@ -13769,58 +13853,58 @@ function wt(t, e) {
     if (i) {
       (s
         ? (s = !1)
-        : l === "\\"
+        : d === "\\"
           ? (s = !0)
-          : l === '"'
+          : d === '"'
             ? ((i = !1),
-              d.length > 0 && d[d.length - 1] === "string" && d.pop())
-            : l === "{" && (d.push("interpolation"), (i = !1)),
+              c.length > 0 && c[c.length - 1] === "string" && c.pop())
+            : d === "{" && (c.push("interpolation"), (i = !1)),
         a++);
       continue;
     }
     if (r) {
       (s
         ? (s = !1)
-        : l === "\\"
+        : d === "\\"
           ? (s = !0)
-          : l === "`"
+          : d === "`"
             ? ((r = !1),
-              d.length > 0 && d[d.length - 1] === "template" && d.pop())
-            : l === "$" && t[c + 1] === "{"
-              ? (d.push("template_interpolation"), (r = !1), c++, a++)
-              : l === "{" && (d.push("template_interpolation"), (r = !1)),
+              c.length > 0 && c[c.length - 1] === "template" && c.pop())
+            : d === "$" && t[l + 1] === "{"
+              ? (c.push("template_interpolation"), (r = !1), l++, a++)
+              : d === "{" && (c.push("template_interpolation"), (r = !1)),
         a++);
       continue;
     }
-    if (l === '"') {
-      ((i = !0), d.push("string"), (p = !0), a++);
+    if (d === '"') {
+      ((i = !0), c.push("string"), (p = !0), a++);
       continue;
     }
-    if (l === "`") {
-      ((r = !0), d.push("template"), (p = !0), a++);
+    if (d === "`") {
+      ((r = !0), c.push("template"), (p = !0), a++);
       continue;
     }
-    if (l === "{") {
-      (d.push("brace"), (p = !0), a++);
+    if (d === "{") {
+      (c.push("brace"), (p = !0), a++);
       continue;
     }
-    if (l === "}" && d.length > 0) {
-      let m = d[d.length - 1];
+    if (d === "}" && c.length > 0) {
+      let m = c[c.length - 1];
       if (m === "brace") {
-        (d.pop(), (p = !0), a++);
+        (c.pop(), (p = !0), a++);
         continue;
       }
       if (m === "interpolation") {
-        (d.pop(), (i = !0), a++);
+        (c.pop(), (i = !0), a++);
         continue;
       }
       if (m === "template_interpolation") {
-        (d.pop(), (r = !0), a++);
+        (c.pop(), (r = !0), a++);
         continue;
       }
     }
-    if (l === "/" && t[c + 1] === "/") {
-      let m = c;
+    if (d === "/" && t[l + 1] === "/") {
+      let m = l;
       for (
         ;
         m < t.length &&
@@ -13830,18 +13914,18 @@ function wt(t, e) {
         t[m] !== "\r";
       )
         m++;
-      let f = t.slice(c, m).trimEnd(),
+      let f = t.slice(l, m).trimEnd(),
         h = f;
       if (f.startsWith("//")) {
-        let y = f.slice(2);
-        y.length > 0 && !y.startsWith(" ") && (h = "// " + y);
+        let E = f.slice(2);
+        E.length > 0 && !E.startsWith(" ") && (h = "// " + E);
       }
       (n.push({ text: h, line: o, col: a, isTrailing: p }),
-        (a += m - c),
-        (c = m - 1));
+        (a += m - l),
+        (l = m - 1));
       continue;
     }
-    (l !== " " && l !== "	" && l !== "\r" && (p = !0), a++);
+    (d !== " " && d !== "	" && d !== "\r" && (p = !0), a++);
   }
   return n;
 }
@@ -13858,7 +13942,7 @@ var Ct = class {
     let n = new Map(),
       i = [],
       r = [];
-    Re(this.ast, (s) => {
+    Ae(this.ast, (s) => {
       if (
         (s.kind === "RegexLiteral" &&
           n.set(s.span.start.offset, s.span.end.offset),
@@ -13955,13 +14039,14 @@ var Ct = class {
     }
   }
 };
-var Bn = new Set([...Object.keys(Ne), ...Object.keys(Ge)]),
-  Fn = class {
+var Ts = new Set([...Object.keys(Ne), ...Object.keys(Ge)]),
+  Bn = class {
     constructor(e, n, i) {
       this.source = e;
       this.ast = n;
       ((this.indentSize = i?.indentSize ?? 2),
-        (this.lineWidth = i?.lineWidth ?? 100));
+        (this.lineWidth = i?.lineWidth ?? 100),
+        (this.filename = i?.filename));
       let r = new Ct(n, e);
       ((this.leadingComments = r.leadingComments),
         (this.trailingComments = r.trailingComments),
@@ -13972,6 +14057,7 @@ var Bn = new Set([...Object.keys(Ne), ...Object.keys(Ge)]),
     ast;
     indentSize;
     lineWidth;
+    filename;
     inlinePipelineDepth = 0;
     leadingComments = new Map();
     trailingComments = new Map();
@@ -13998,14 +14084,22 @@ var Bn = new Set([...Object.keys(Ne), ...Object.keys(Ge)]),
         .replace(/\t/g, "\\t")
         .replace(/\{/g, "\\{");
     }
+    formatRecordKey(e, { quoteReserved: n = !0 } = {}) {
+      let i = this.source.slice(e.span.start.offset, e.span.end.offset);
+      return i.startsWith('"')
+        ? i
+        : n && Ts.has(e.name)
+          ? `"${e.name}"`
+          : e.name;
+    }
     formatLeadingComments(e, n) {
       let i = this.leadingComments.get(e);
       if (!i || i.length === 0) return "";
       let r = [];
       for (let p = 0; p < i.length; p++) {
-        let d = i[p];
-        (p > 0 && d.line - i[p - 1].line > 1 && r.push(""),
-          r.push(`${n}${d.text}`));
+        let c = i[p];
+        (p > 0 && c.line - i[p - 1].line > 1 && r.push(""),
+          r.push(`${n}${c.text}`));
       }
       let s = i[i.length - 1],
         o = "span" in e ? e.span : void 0,
@@ -14054,7 +14148,7 @@ var Bn = new Set([...Object.keys(Ne), ...Object.keys(Ge)]),
               (o.kind === "ExportDefaultDeclaration" &&
                 o.expression.span &&
                 o.expression.span.end.line > o.expression.span.start.line),
-            d =
+            c =
               a.kind === "ServiceDeclaration" ||
               (a.kind === "SchemaDeclaration" &&
                 a.body.kind !== "TypeSignatureSchema" &&
@@ -14066,7 +14160,7 @@ var Bn = new Set([...Object.keys(Ne), ...Object.keys(Ge)]),
               (a.kind === "ExportDefaultDeclaration" &&
                 a.expression.span &&
                 a.expression.span.end.line > a.expression.span.start.line);
-          p || d || s.span.start.line - r.span.end.line > 1
+          p || c || s.span.start.line - r.span.end.line > 1
             ? (n += `
 
 `)
@@ -14141,46 +14235,46 @@ ${e.code}
         i = e.source.parts[0],
         r = i && i.kind === "StringRawPart" ? i.value : "",
         s = `"${this.escapeStringPart(r)}"`,
-        o = lt(e, s).slice(0, -1),
+        o = ut(e, s).slice(0, -1),
         a = wt(n);
       if (a.length === 0) return o;
       let p = o.indexOf("{"),
-        d = o.indexOf("}", p);
-      if (p < 0 || d < 0) return n;
-      let c = [o.slice(0, p + 1)],
+        c = o.indexOf("}", p);
+      if (p < 0 || c < 0) return n;
+      let l = [o.slice(0, p + 1)],
         u = this.spaces(this.indentSize),
-        l = 0,
+        d = 0,
         m = (h) => ({
           line: h.line + e.span.start.line - 1,
           column: h.line === 1 ? h.col + e.span.start.column - 1 : h.col,
         }),
-        f = (h, y, g) => {
-          let E = m(h);
-          return E.line < y || (E.line === y && E.column < g);
+        f = (h, E, g) => {
+          let y = m(h);
+          return y.line < E || (y.line === E && y.column < g);
         };
       for (let h of e.specifiers) {
         for (
           ;
-          l < a.length && f(a[l], h.span.start.line, h.span.start.column);
+          d < a.length && f(a[d], h.span.start.line, h.span.start.column);
         ) {
-          let R = a[l++];
-          R.isTrailing && m(R).line === e.span.start.line
-            ? (c[0] += `  ${R.text}`)
-            : c.push(`${u}${R.text}`);
+          let b = a[d++];
+          b.isTrailing && m(b).line === e.span.start.line
+            ? (l[0] += `  ${b.text}`)
+            : l.push(`${u}${b.text}`);
         }
-        let y = h.imported.name,
-          g = h.local.name === y ? "" : ` as ${h.local.name}`,
-          E = `${u}${h.isTypeOnly ? "type " : ""}${y}${g},`;
-        (l < a.length &&
-          a[l].isTrailing &&
-          m(a[l]).line === h.span.end.line &&
-          (E += `  ${a[l++].text}`),
-          c.push(E));
+        let E = h.imported.name,
+          g = h.local.name === E ? "" : ` as ${h.local.name}`,
+          y = `${u}${h.isTypeOnly ? "type " : ""}${E}${g},`;
+        (d < a.length &&
+          a[d].isTrailing &&
+          m(a[d]).line === h.span.end.line &&
+          (y += `  ${a[d++].text}`),
+          l.push(y));
       }
-      for (; l < a.length;) c.push(`${u}${a[l++].text}`);
+      for (; d < a.length;) l.push(`${u}${a[d++].text}`);
       return (
-        c.push(o.slice(d)),
-        c.join(`
+        l.push(o.slice(c)),
+        l.join(`
 `)
       );
     }
@@ -14233,13 +14327,14 @@ ${e.code}
 ${e.fields.map((o) => {
   let a = this.formatLeadingComments(o, i),
     p = this.getTrailingComment(o.span.end.line),
-    d = o.refinement
+    c = o.refinement
       ? ` |> ${this.formatExpression(o.refinement, n + this.indentSize)}`
       : "",
-    c = o.defaultValue
+    l = o.defaultValue
       ? ` = ${this.formatExpression(o.defaultValue, n + this.indentSize)}`
-      : "";
-  return `${a}${i}${o.name.name}: ${this.formatType(o.typeAnnotation, n + this.indentSize)}${d}${c}${p}`;
+      : "",
+    u = this.formatRecordKey(o.name, { quoteReserved: !1 });
+  return `${a}${i}${u}${o.optional ? "?" : ""}: ${this.formatType(o.typeAnnotation, n + this.indentSize)}${c}${l}${p}`;
 }).join(`
 `)}
 ${r}}`;
@@ -14252,7 +14347,7 @@ ${e.variants.map((s) => {
     a = this.getTrailingComment(s.span.end.line),
     p =
       s.fields.length > 0
-        ? `(${s.fields.map((d) => `${d.name.name}: ${this.formatType(d.typeAnnotation)}`).join(", ")})`
+        ? `(${s.fields.map((c) => `${c.name.name}: ${this.formatType(c.typeAnnotation)}`).join(", ")})`
         : "";
   return `${o}${i}| ${s.name.name}${p}${a}`;
 }).join(`
@@ -14283,8 +14378,8 @@ ${r}
         s = this.spaces(n + this.indentSize),
         o = e.members.map((a) => {
           let p = this.formatLeadingComments(a, s),
-            d = this.getTrailingComment(a.span.end.line);
-          return `${p}${s}${a.name.name}: ${this.formatType(a.typeAnnotation)}${d}`;
+            c = this.getTrailingComment(a.span.end.line);
+          return `${p}${s}${a.name.name}: ${this.formatType(a.typeAnnotation)}${c}`;
         }).join(`
 `);
       return e.members.length === 0
@@ -14319,19 +14414,19 @@ ${this.spaces(n)}}`;
       if (i.kind === "FunctionExpression") {
         let s = this.formatTypeParameters(i.typeParams),
           o = i.params
-            .map((l) => {
-              let m = l.isRest ? "..." : "",
-                f = l.typeAnnotation
-                  ? `: ${this.formatType(l.typeAnnotation)}`
+            .map((u) => {
+              let d = u.isRest ? "..." : "",
+                m = u.typeAnnotation
+                  ? `: ${this.formatType(u.typeAnnotation)}`
                   : "",
-                h = l.defaultValue
-                  ? ` = ${this.formatExpression(l.defaultValue, n)}`
+                f = u.defaultValue
+                  ? ` = ${this.formatExpression(u.defaultValue, n)}`
                   : "";
-              return `${m}${this.formatBindingTarget(l.name)}${f}${h}`;
+              return `${d}${this.formatBindingTarget(u.name)}${m}${f}`;
             })
             .join(", "),
           a = i.returnType ? `: ${this.formatType(i.returnType)}` : "",
-          d =
+          c =
             i.params.length === 0 &&
             !i.returnType &&
             i.span &&
@@ -14340,16 +14435,15 @@ ${this.spaces(n)}}`;
               ? " =>"
               : ` ${s}(${o})${a} =>`;
         if (i.body.kind === "BlockStatement") {
-          let l = this.formatBlockStatement(i.body, n + this.indentSize);
-          return `${d}
-${l}`;
+          let u = this.formatBlockStatement(i.body, n + this.indentSize);
+          return `${c}
+${u}`;
         }
-        let c = this.tryFormatExpandedPipeline(i.body, n);
-        if (c !== null)
-          return `${d}
-${this.spaces(n + this.indentSize)}${c}`;
-        let u = this.formatExpression(i.body, n);
-        return `${d} ${u}`;
+        let l = this.tryFormatExpandedPipeline(i.body, n);
+        return l !== null
+          ? `${c}
+${this.spaces(n + this.indentSize)}${l}`
+          : this.formatArrowBody(c, i.body, n);
       }
       if (i.kind === "RecordExpression" && this.shouldExpandRecord(i, n))
         return ` ${this.formatRecordExpression(i, n)}`;
@@ -14429,6 +14523,11 @@ ${this.spaces(n + this.indentSize)}${s}`
 ${this.spaces(i + this.indentSize)}${r}`
         : `${e} ${this.formatExpression(n, i)}`;
     }
+    formatArrowBody(e, n, i) {
+      return n.kind === "RecordExpression"
+        ? `${e} (${this.formatRecordExpression(n, i)})`
+        : this.formatPrefixedRhs(e, n, i);
+    }
     formatPipelineExpression(e, n = 0) {
       let i = this.unrollPipeline(e),
         r = this.shouldExpandPipeline(i, n),
@@ -14436,17 +14535,17 @@ ${this.spaces(i + this.indentSize)}${r}`
       if (!r) {
         let p = i.steps
           .map(
-            (d) =>
-              `${d.deferred ? "|>>" : "|>"} ${this.formatExpression(d.expr, n)}`,
+            (c) =>
+              `${c.deferred ? "|>>" : "|>"} ${this.formatExpression(c.expr, n)}`,
           )
           .join(" ");
         return `${s} ${p}`;
       }
       let o = this.spaces(n),
         a = i.steps.map((p) => {
-          let d = p.deferred ? "|>>" : "|>",
-            c = this.getTrailingComment(p.expr.span.end.line);
-          return `${o}${d} ${this.formatExpression(p.expr, n)}${c}`;
+          let c = p.deferred ? "|>>" : "|>",
+            l = this.getTrailingComment(p.expr.span.end.line);
+          return `${o}${c} ${this.formatExpression(p.expr, n)}${l}`;
         }).join(`
 `);
       return `${s}
@@ -14494,10 +14593,10 @@ ${this.spaces(n)}}`;
         let o = e[s],
           a = "span" in o ? o.span : void 0,
           p = this.formatLeadingComments(o, n),
-          d = a ? this.getTrailingComment(a.end.line) : "";
-        if ((r.push(`${p}${n}${i(o, s)}${d}`), s < e.length - 1)) {
-          let c = e[s + 1],
-            u = "span" in c ? c.span : void 0;
+          c = a ? this.getTrailingComment(a.end.line) : "";
+        if ((r.push(`${p}${n}${i(o, s)}${c}`), s < e.length - 1)) {
+          let l = e[s + 1],
+            u = "span" in l ? l.span : void 0;
           u && a && u.start.line - a.end.line > 1 && r.push("");
         }
       }
@@ -14518,10 +14617,10 @@ ${this.spaces(n)}}`;
           : e.statements;
       return (
         r.push(
-          ...this.formatCommentedList(p, s, (d, c) => {
-            if (c >= e.statements.length)
+          ...this.formatCommentedList(p, s, (c, l) => {
+            if (l >= e.statements.length)
               return this.formatExpression(e.finalExpression, n);
-            let u = e.statements[c];
+            let u = e.statements[l];
             return a && u.kind === "ReturnStatement"
               ? this.formatExpression(u.argument, n)
               : this.formatStatement(u, n);
@@ -14535,9 +14634,9 @@ ${this.spaces(n)}}`;
       let i = n + this.indentSize,
         r = this.spaces(i),
         s = [...e.body, e.finalExpression],
-        o = this.formatCommentedList(s, r, (p, d) =>
-          d < e.body.length
-            ? this.formatEffectStatement(e.body[d], i)
+        o = this.formatCommentedList(s, r, (p, c) =>
+          c < e.body.length
+            ? this.formatEffectStatement(e.body[c], i)
             : `=> ${this.formatExpression(e.finalExpression, i)}`,
         );
       return `${e.unscoped ? "effect (unscoped)" : "effect"} {
@@ -14549,9 +14648,9 @@ ${this.spaces(n)}}`;
       let i = n + this.indentSize,
         r = this.spaces(i),
         s = e.hasExplicitReturn ? [...e.body, e.finalExpression] : e.body,
-        o = this.formatCommentedList(s, r, (p, d) =>
-          d < e.body.length
-            ? this.formatEffectStatement(e.body[d], i)
+        o = this.formatCommentedList(s, r, (p, c) =>
+          c < e.body.length
+            ? this.formatEffectStatement(e.body[c], i)
             : `=> ${this.formatExpression(e.finalExpression, i)}`,
         );
       return `par${e.concurrency ? ` (${this.formatExpression(e.concurrency)})` : ""} {
@@ -14583,7 +14682,7 @@ ${this.spaces(n)}}`;
         e.arms.every((a) => a.body.kind !== "BlockStatement")
       ) {
         let a = e.scrutinee ? ` ${this.formatExpression(e.scrutinee, n)}` : "",
-          p = e.arms.map((d) => this.formatMatchArmInline(d)).join(" ");
+          p = e.arms.map((c) => this.formatMatchArmInline(c)).join(" ");
         return `${i}${a} ${p}`;
       }
       let s = e.scrutinee ? ` ${this.formatExpression(e.scrutinee, n)}` : "",
@@ -14603,21 +14702,21 @@ ${o}`;
           : "";
       if (e.body.kind === "BlockStatement") {
         let p = n + this.indentSize * 2,
-          d = this.formatBlockStatement(e.body, p);
+          c = this.formatBlockStatement(e.body, p);
         return `${r}${i}| ${o}${a} =>
-${d}${s}`;
+${c}${s}`;
       } else {
         if (e.body.kind === "PipelineExpression") {
-          let d = n + this.indentSize,
-            c = this.formatExpression(e.body, d);
+          let c = n + this.indentSize,
+            l = this.formatExpression(e.body, c);
           if (
-            c.includes(`
+            l.includes(`
 `)
           )
             return `${r}${i}| ${o}${a} =>
-${this.spaces(d)}${c}${s}`;
+${this.spaces(c)}${l}${s}`;
         }
-        let p = this.formatExpression(e.body, n);
+        let p = this.formatMatchArmExpression(e.body, n);
         return `${r}${i}| ${o}${a} => ${p}${s}`;
       }
     }
@@ -14627,8 +14726,21 @@ ${this.spaces(d)}${c}${s}`;
         r =
           e.body.kind === "BlockStatement"
             ? this.formatBlockStatement(e.body, 0)
-            : this.formatExpression(e.body, 0);
+            : this.formatMatchArmExpression(e.body, 0);
       return `| ${n}${i} => ${r}`;
+    }
+    formatMatchArmExpression(e, n) {
+      let i = this.formatExpression(e, n);
+      if (e.kind !== "RecordExpression") return i;
+      let r = i.replaceAll(
+        `
+${this.spaces(n)}`,
+        `
+`,
+      );
+      return new Ie(new Re(r, this.filename).tokenize()).isBraceBlock()
+        ? `(${i})`
+        : i;
     }
     formatPattern(e) {
       switch (e.kind) {
@@ -14694,7 +14806,7 @@ ${r}}`;
         case "SpreadEntry":
           return `...${this.formatExpression(e.argument, n)}`;
         case "FieldEntry":
-          return `${Bn.has(e.key.name) ? `"${e.key.name}"` : e.key.name}: ${this.formatExpression(e.value, n)}`;
+          return `${this.formatRecordKey(e.key)}: ${this.formatExpression(e.value, n)}`;
         case "DotPathEntry":
           return `${e.path.map((i) => i.name).join(".")}: ${this.formatExpression(e.value, n)}`;
         case "ShorthandEntry":
@@ -14730,21 +14842,21 @@ ${o}]`;
       if (i) {
         if (s < o) a = !0;
         else if (s === o) {
-          let m = gr[i] ?? "left";
+          let m = kr[i] ?? "left";
           ((m === "left" && r) || (m === "right" && !r)) && (a = !0);
         }
       }
       let p = this.formatBinaryOperand(e.left, n, e.operator, !1),
-        d = this.formatBinaryOperand(e.right, n, e.operator, !0),
-        c = `${p} ${e.operator} ${d}`,
+        c = this.formatBinaryOperand(e.right, n, e.operator, !0),
+        l = `${p} ${e.operator} ${c}`,
         u = e.operator === "and" || e.operator === "or",
-        l = e.left.span.end.line < e.right.span.start.line;
-      if (u && l) {
+        d = e.left.span.end.line < e.right.span.start.line;
+      if (u && d) {
         let m = `${p}
-${this.spaces(n)}${e.operator} ${d}`;
+${this.spaces(n)}${e.operator} ${c}`;
         return a ? `(${m})` : m;
       }
-      return a ? `(${c})` : c;
+      return a ? `(${l})` : l;
     }
     formatBinaryOperand(e, n, i, r) {
       return e.kind === "BinaryExpression"
@@ -14787,17 +14899,17 @@ ${this.spaces(n)}${e.operator} ${d}`;
           p =
             a.split(`
 `)[0] ?? "",
-          d =
+          c =
             a.endsWith("}") && p.includes("{")
               ? ")"
               : `
 ${this.spaces(n)})`;
-        if (e.args.length === 1) return `${i}(${a}${d}`;
-        let c = e.args
+        if (e.args.length === 1) return `${i}(${a}${c}`;
+        let l = e.args
           .slice(0, -1)
           .map((u) => this.formatExpression(u, n))
           .join(", ");
-        return `${i}(${c}, ${a}${d}`;
+        return `${i}(${l}, ${a}${c}`;
       }
       let o = e.args.map((a) => this.formatExpression(a, n)).join(", ");
       return `${i}(${o})`;
@@ -14925,14 +15037,14 @@ ${this.formatFunctionBody(e.body, n + this.indentSize)}`;
       let i = this.formatTypeParameters(e.typeParams),
         r = e.params
           .map((p) => {
-            let d = p.isRest ? "..." : "",
-              c = p.typeAnnotation
+            let c = p.isRest ? "..." : "",
+              l = p.typeAnnotation
                 ? `: ${this.formatType(p.typeAnnotation)}`
                 : "",
               u = p.defaultValue
                 ? ` = ${this.formatExpression(p.defaultValue, n)}`
                 : "";
-            return `${d}${this.formatBindingTarget(p.name)}${c}${u}`;
+            return `${c}${this.formatBindingTarget(p.name)}${l}${u}`;
           })
           .join(", "),
         s = e.returnType ? `: ${this.formatType(e.returnType)}` : "",
@@ -14946,19 +15058,19 @@ ${this.formatFunctionBody(e.body, n + this.indentSize)}`;
             : `${i}(${r})${s} =>`;
       if (e.body.kind === "BlockStatement") {
         if (e.body.statements.length === 1 && !e.body.finalExpression) {
-          let d = e.body.statements[0],
-            c =
-              d?.kind === "ReturnStatement"
-                ? d.argument
-                : d?.kind === "ExpressionStatement"
-                  ? d.expression
+          let c = e.body.statements[0],
+            l =
+              c?.kind === "ReturnStatement"
+                ? c.argument
+                : c?.kind === "ExpressionStatement"
+                  ? c.expression
                   : null;
-          if (c) return this.formatPrefixedRhs(a, c, n);
+          if (l) return this.formatArrowBody(a, l, n);
         } else if (e.body.statements.length === 0 && e.body.finalExpression) {
-          let d = this.tryFormatExpandedPipeline(e.body.finalExpression, n);
-          if (d !== null)
+          let c = this.tryFormatExpandedPipeline(e.body.finalExpression, n);
+          if (c !== null)
             return `${a}
-${this.spaces(n + this.indentSize)}${d}`;
+${this.spaces(n + this.indentSize)}${c}`;
           if (!(
             this.source.length === 0 ||
             this.source[e.body.span?.start.offset ?? -1] === "{"
@@ -14977,7 +15089,7 @@ ${this.spaces(n)}}`
             : `${a} {}`
           : `${a}
 ${p}`;
-      } else return this.formatPrefixedRhs(a, e.body, n);
+      } else return this.formatArrowBody(a, e.body, n);
     }
     formatType(e, n = 0) {
       switch (e.kind) {
@@ -15022,8 +15134,8 @@ ${p}`;
           let i = e.fields.length >= 3 || e.span.start.line !== e.span.end.line,
             r = e.fields
               .map(
-                (d) =>
-                  `${Bn.has(d.name.name) ? `"${d.name.name}"` : d.name.name}: ${this.formatType(d.typeAnnotation, n)}${d.defaultValue ? ` = ${this.formatExpression(d.defaultValue, n)}` : ""}`,
+                (c) =>
+                  `${this.formatRecordKey(c.name)}: ${this.formatType(c.typeAnnotation, n)}${c.defaultValue ? ` = ${this.formatExpression(c.defaultValue, n)}` : ""}`,
               )
               .join(", "),
             s = Math.min(60, this.lineWidth);
@@ -15037,9 +15149,9 @@ ${p}`;
           let o = this.spaces(n + this.indentSize),
             a = this.spaces(n);
           return `{
-${e.fields.map((d) => {
-  let c = Bn.has(d.name.name) ? `"${d.name.name}"` : d.name.name;
-  return `${o}${c}: ${this.formatType(d.typeAnnotation, n + this.indentSize)}${d.defaultValue ? ` = ${this.formatExpression(d.defaultValue, n + this.indentSize)}` : ""}`;
+${e.fields.map((c) => {
+  let l = this.formatRecordKey(c.name);
+  return `${o}${l}: ${this.formatType(c.typeAnnotation, n + this.indentSize)}${c.defaultValue ? ` = ${this.formatExpression(c.defaultValue, n + this.indentSize)}` : ""}`;
 }).join(`
 `)}
 ${a}}`;
@@ -15071,18 +15183,24 @@ ${e}
         : `ts { ${e} }`;
     }
   };
-function yr(t, e) {
-  let n = e?.filename ?? "<anonymous>",
-    i = t;
-  try {
-    i = mr(t, n, e?.pipelineStyle ?? "bare").text;
-  } catch {}
-  let s = new De(i, n).tokenize(),
-    a = new Be(s, n).parse();
-  return new Fn(i, a, e).format();
+function Tr(t, e) {
+  return Ss(t, e).text;
 }
-var Tp = "0.2.31";
-function Er(t, e, n) {
+function Ss(t, e, n) {
+  let i = e?.filename ?? "<anonymous>",
+    r = (c) => new Ie(new Re(c, i).tokenize(), i).parse(),
+    s = r(t),
+    o = t,
+    a = [];
+  try {
+    let c = yr(t, i, e?.pipelineStyle ?? "bare", { ast: s, compile: n });
+    ((o = c.text), (a = c.skippedStages));
+  } catch {}
+  for (let c of a) e?.onPipelineSkip?.(c);
+  return { text: new Bn(o, o === t ? s : r(o), e).format(), skippedStages: a };
+}
+var Pp = "0.2.34";
+function Sr(t, e, n) {
   if (t instanceof j)
     return {
       phase: "lex",
@@ -15091,7 +15209,7 @@ function Er(t, e, n) {
       column: t.span?.start.column,
       formatted: t.format(e, { highlightCode: !1 }),
     };
-  if (t instanceof N)
+  if (t instanceof R)
     return {
       phase: "parse",
       message: t.rawMessage ?? t.message,
@@ -15110,34 +15228,34 @@ function Er(t, e, n) {
   let i = t instanceof Error ? t.message : String(t);
   return { phase: n, message: i, formatted: i };
 }
-function Sp(t, e = {}) {
+function Ip(t, e = {}) {
   let n = e.filename ?? (e.jsx ? "playground.funx" : "playground.fun"),
     i = "lex";
   try {
-    let s = new De(t, n).tokenize();
+    let s = new Re(t, n).tokenize();
     i = "parse";
-    let a = new Be(s, n, t).parse();
+    let a = new Ie(s, n, t).parse();
     i = "emit";
-    let d = new It(a, void 0, {
+    let c = new It(a, void 0, {
         modularEffectImports: e.modularEffectImports ?? !1,
         guardAddition: e.guardAddition ?? !1,
       }).emit(),
-      c = n.endsWith(".funx") ? ".tsx" : ".ts";
-    return { ok: !0, typescript: d, targetExtension: c, ast: a, tokens: s };
+      l = n.endsWith(".funx") ? ".tsx" : ".ts";
+    return { ok: !0, typescript: c, targetExtension: l, ast: a, tokens: s };
   } catch (r) {
-    return { ok: !1, error: Er(r, t, i) };
+    return { ok: !1, error: Sr(r, t, i) };
   }
 }
-function $p(t, e = {}) {
+function vp(t, e = {}) {
   let n = e.filename ?? (e.jsx ? "playground.funx" : "playground.fun");
   try {
-    return { ok: !0, formatted: yr(t, { filename: n }) };
+    return { ok: !0, formatted: Tr(t, { filename: n }) };
   } catch (i) {
-    return { ok: !1, error: Er(i, t, "parse") };
+    return { ok: !1, error: Sr(i, t, "parse") };
   }
 }
 export {
-  Tp as FUNKSCRIPT_VERSION,
-  Sp as compileFunkScript,
-  $p as formatFunkScript,
+  Pp as FUNKSCRIPT_VERSION,
+  Ip as compileFunkScript,
+  vp as formatFunkScript,
 };

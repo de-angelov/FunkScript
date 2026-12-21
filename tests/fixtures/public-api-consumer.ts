@@ -69,6 +69,26 @@ type PublicTypes =
 void values;
 export type { PublicTypes };
 
+function verifyTestingTypes() {
+  testing.describe("suite", () => {
+    testing.it("passes", () => {
+      testing.expect("value").toBe("value");
+      testing.expect({ count: 1 }).toEqual({ count: 1 });
+      testing.expect([1, 2]).toHaveLength(2);
+      testing.expect("value").not.toBe("other");
+      testing.expect(Promise.resolve(1)).resolves.toBe(1);
+    });
+    testing.test.skip("skipped", () => {});
+    testing.beforeEach(() => {});
+    testing.afterEach(() => {});
+    const mock = testing.vi.fn((value: number) => value * 2);
+    mock.mockReturnValue(4);
+    testing.expect(mock).toHaveBeenCalledTimes(0);
+    testing.assert(true);
+  });
+}
+void verifyTestingTypes;
+
 function verifyValibotTypes() {
   const amount = valibot.toValibotSchema(Schema.NumberFromString);
   const encoded: InferInput<typeof amount> = "42";

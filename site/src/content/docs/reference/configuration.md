@@ -54,6 +54,21 @@ inside audited directories. Project-wide rules such as `noTs`, `noGlobalThis`,
 `barePipelines`, `noDeepDestructure`, and `effectOnly` are configured in
 `funkscript.config.fun` and applied by `check`, `build`, `run`, the LSP, and the plugins.
 
+### Formatting
+
+Set formatter options under `format`:
+
+```funkscript
+export config = {
+  format: { indentSize: 2, lineWidth: 100, pipelineStyle: "bare" }
+}
+```
+
+`indentSize` is an integer from 1 to 8 (default 2), `lineWidth` from 40 to 240
+(default 100), and `pipelineStyle` is `"bare"` or `"qualified"`. Project
+indentation controls formatter output for the file. See the
+[formatter guide](../../guides/tooling/#formatter) for examples.
+
 ### Optional authoring rules
 
 Add `strict: true` inside `rules` to enable twelve opt-in project-wide warnings.

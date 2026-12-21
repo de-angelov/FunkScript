@@ -56,17 +56,19 @@ export const area = (shape: Shape) =>
 
 ### Layout and indentation
 
-FunkScript is indentation-sensitive.
+Indent each block farther than its parent. Align statements in the same block.
+Tabs advance to the next four-column stop, regardless of the editor's tab-width
+setting; mixed tabs and spaces are measured with the same rule. The formatter
+uses two spaces per level by default. Change the output indentation with
+[`format.indentSize`](../../reference/configuration/#formatting).
 
-- Indentation is **2 spaces per level**. Tabs and mixed tabs/spaces are errors.
-- A block is opened by a construct that expects one: `=>`, `match`, `effect`, `schema`,
-  `service`, `par`, and similar forms.
-- Each level is exactly two spaces deeper than its parent. Blank lines and comment-only lines do
-  not affect indentation.
-- Dedenting closes the current block. The lexer emits pending `DEDENT` tokens before applying
-  leading-operator continuation, so a pipeline aligned with an outer block attaches to that
-  outer block.
-- The formatter always emits 2-space indentation. There is no indentation configuration.
+Blocks open after constructs such as `=>`, `match`, `effect`, `schema`, and
+`service`. The first line of a block establishes its indentation level; blank
+lines and comment-only lines do not affect indentation. Dedenting closes the
+current block, and the lexer emits pending `DEDENT` tokens before applying
+leading-operator continuation such as `|>` or `.`. See the
+[language manual](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#12-indentation)
+for the full continuation and dedent rules.
 
 ### Comments
 

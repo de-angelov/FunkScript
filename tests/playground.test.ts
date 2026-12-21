@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   compileFunkScript,
@@ -13,8 +14,11 @@ import {
 } from "../site/src/lib/playground-helpers.js";
 
 describe("playground browser compiler", () => {
-  it("exports a semantic version string", () => {
-    expect(FUNKSCRIPT_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+  it("matches the package version", () => {
+    const pkg = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ) as { version: string };
+    expect(FUNKSCRIPT_VERSION).toBe(pkg.version);
   });
 
   it("compiles a .fun program and returns TypeScript, AST, and tokens", () => {
