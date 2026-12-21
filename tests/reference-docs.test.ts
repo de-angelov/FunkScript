@@ -362,12 +362,34 @@ describe("generated reference documentation", () => {
         "utf8",
       );
 
+      expect(cliContent).toContain("## Command index");
       for (const cmd of CLI_COMMANDS) {
         expect(
           cliContent,
           `docs/reference/cli.md must document command 'funkscript ${cmd.name}'`,
         ).toContain(`### \`funkscript ${cmd.name}\``);
+        expect(
+          cliContent,
+          `docs/reference/cli.md must link to 'funkscript ${cmd.name}'`,
+        ).toContain(`[\`funkscript ${cmd.name}\`](#funkscript-${cmd.name})`);
       }
+      expect(cliContent).toContain(
+        "| `--json` | Emit machine-readable JSON output. |",
+      );
+      expect(cliContent).toContain(
+        "| `--against <value>` | Compare exported types, error channels and escapes with a Git ref. |",
+      );
+    });
+
+    it("presents the hover catalogue as a keyword and operator index", async () => {
+      const languageContent = await readFile(
+        resolve(root, "docs/reference/language.md"),
+        "utf8",
+      );
+      expect(languageContent).toContain("# Keyword and operator index");
+      expect(languageContent).toMatch(
+        /For authoritative language rules, read the\s+\[language manual\]\(\.\.\/syntax\.md\)\./,
+      );
     });
   });
 });

@@ -13,11 +13,11 @@ Start with the [feature coverage map](feature-coverage.md) to find what FunkScri
 whether each feature is shipped, partial, or planned. It links to the authoritative source for each
 item and does not repeat language rules.
 
-The [language syntax guide](syntax.md) is the authoritative reference for language rules
+The [language rules](syntax.md) guide is the authoritative reference for language rules
 implemented by the current compiler. It also includes explicitly marked **Planned** material;
-those sections describe future work, not accepted syntax. The [generated language catalogue](reference/language.md)
-is the catalogue of editor hover documentation, generated from `src/lsp/docs.ts` and used
-by the language server. It complements the syntax guide; it does not define implemented
+those sections describe future work, not accepted syntax. The [keyword and operator index](reference/language.md)
+is the editor hover documentation index, generated from `src/lsp/docs.ts` and used
+by the language server. It complements the language rules; it does not define implemented
 language rules.
 
 - [Feature coverage map](feature-coverage.md) — categorized inventory of language, tooling, LSP, integration, and planned features.
@@ -28,9 +28,9 @@ language rules.
 - [Checked foreign callbacks](callback-boundaries.md) — explicit runtime boundary adapters and their limits.
 - [Zod interoperability](interop-zod.md) — decode a customer or use Effect validation inside a Zod form.
 - [Valibot interoperability](interop-valibot.md) — synchronous and asynchronous decoding, transformations and error paths.
-- [Language syntax guide](syntax.md) — authoritative guide to implemented syntax, with clearly marked planned material.
-- [Numeric comparison contributor walkthrough](language-change-journey.md) — implementation guide for contributors; `syntax.md` remains the authoritative language reference.
-- [Language catalogue](reference/language.md) — generated from the LSP documentation source and used for editor hover help.
+- [Language rules](syntax.md) — authoritative guide to implemented syntax, with clearly marked planned material.
+- [Numeric comparison contributor walkthrough](language-change-journey.md) — implementation guide for contributors; `syntax.md` remains the authoritative language rules.
+- [Keyword and operator index](reference/language.md) — generated from the LSP documentation source and used for editor hover help.
 - [Runnable example inventory](reference/examples.md) — generated from the `examples/` tree; every entry is compiled by `npm run test:examples`.
 - [Tested language examples](reference/tested-examples.md) — generated from tested compiler contract snippets.
 - [CI and release operations](ci-release.md) — operational workflow.

@@ -237,10 +237,12 @@ proprietary project layout or package format.
 
 The repository's own scripts are defined in `package.json`: `build`, `check`, `typecheck`, `typecheck:ts7`, `benchmark`, `benchmark:signature-help`, `test`,
 `test:fast`, `test:unit`, `test:examples`, `test:init`, `test:bun`, `test:watch`, `fmt`, `fmt:check`, `fmt:ts`, `fmt:ts:check`, `lint`, `lint:fix`, `prettier:check`, `docs:generate`,
-`docs:check`, `docs:test`, `site:check`, `playground:build`, `check:idiomatic`, `knip`, `package:check`, `verify`, `pr:check`, and `prepare`. They are repository scripts,
+`docs:check`, `docs:test`, `site:check`, `playground:build`, `playground:check`, `check:idiomatic`, `knip`, `package:check`, `verify`, `pr:check`, and `prepare`. They are repository scripts,
 not additional `funkscript` CLI commands. `test:init` exercises generated projects and is also run by `test:examples`.
 `test:bun` runs the Bun executable smoke test plus the Bun loader and in-process run regressions. `site:check` installs the
 site dependencies, builds the Astro site, and verifies every internal link and anchor.
+
+`playground:check` verifies that the browser compiler reports the package version.
 
 The [AI coding benchmark](../benchmarks/ai/README.md) scores single-file model
 submissions against compiler diagnostics and runtime assertions. Run

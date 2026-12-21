@@ -9,8 +9,10 @@ and [pattern matching](#control-flow-with-match). The snippets illustrate syntax
 Some depend on declarations from earlier sections.
 
 For a complete program, try the [first app](../overview/). For a specific task,
-jump to [language in depth](../language-overview/). To look up one keyword,
-use the [language reference](../../reference/language/).
+jump to [language in depth](../language-overview/). To look up one keyword or
+operator, use the [keyword and operator index](../../reference/language/). See
+the [language rules](../../reference/language-rules/) for authoritative syntax
+and semantics.
 
 ## Lexical basics
 
@@ -379,8 +381,9 @@ export { Circle, Rect, Shape } from "./shapes.fun"
 
 ## Full reference
 
-- [Language Reference](../../reference/language/) — the complete generated catalogue of keywords,
-  constructs, types, and operators.
+- [Language rules](../../reference/language-rules/) — authoritative syntax and semantics implemented
+  by the compiler.
+- [Keyword and operator index](../../reference/language/) — look up one keyword or operator.
 - [CLI Reference](../../reference/cli/) — every command, flag, and usage example.
 
 ## Learn more

@@ -1,37 +1,25 @@
 ---
 title: FunkScript
-description: Write typed, functional programs for Effect and compile them to readable TypeScript.
+description: Compile FunkScript to TypeScript. Use pattern matching, pipelines, and typed errors to build programs with Effect.
 template: splash
 hero:
   title: FunkScript
-  tagline: Write functional TypeScript with pipelines, pattern matching and typed errors. Keep your existing Effect, Node.js, Bun and Vite tools.
+  tagline: Compile FunkScript to TypeScript. Use pattern matching, pipelines, and typed errors to build programs with Effect.
   image:
     file: ../../assets/mascotv2.svg
     alt: FunkScript's purple chameleon
   actions:
-    - text: Build your first app
+    - text: Run your first program
       link: ./guides/overview/
       icon: right-arrow
-    - text: All documentation
-      link: ./docs/
-      variant: secondary
-    - text: Use a coding agent
-      link: ./guides/agents/
+    - text: Try the playground
+      link: ./playground/
       variant: secondary
 ---
 
-## Run your first program
+## Why use FunkScript?
 
-Use Node.js 20 or later and npm 10 or later.
-
-```sh
-npx funkscript init my-app
-cd my-app
-npm install
-npm start
-```
-
-Open `src/main.fun`. The starter transforms a list of names into one line of output.
+The starter transforms a list of names into one line of output:
 
 ```funkscript
 import { Array, Console } from "effect"
@@ -49,8 +37,6 @@ export main =
 ```text
 Hello, World! Hello, FunkScript! Hello, Effect!
 ```
-
-## Why use FunkScript?
 
 Follow the data from top to bottom. In the example above, FunkScript infers
 the `Array` companion for `map` and `join`. Here is the equivalent TypeScript
@@ -78,8 +64,9 @@ to inspect the generated TypeScript.
 
 Browse [all documentation](./docs/) or start with a task.
 
+- **Run locally.** Follow [Your first FunkScript app](./guides/overview/) to install, run, edit, check, and test a project.
 - **Try it in the browser.** Open the [Playground](./playground/) to run a program, see console output and inspect the generated TypeScript.
-- **Learn the language.** Take the [syntax tour](./guides/syntax/) or explore [tested snippets](./reference/tested-examples/).
+- **Learn the language.** Take the [syntax tour](./guides/syntax/), check the [language rules](./reference/language-rules/), or explore [tested snippets](./reference/tested-examples/).
 - **Validate input.** [Choose a schema](./guides/schemas/) or connect [Zod](./guides/interop-zod/) or [Valibot](./guides/interop-valibot/) to Effect.
 - **Build an app.** Start a [Bun server or Vite app](./guides/applications/) and explore authentication and database examples.
 - **Work with an agent.** Share [llms.txt](./llms.txt) and use the [agent workflow](./guides/agents/) to check its changes.

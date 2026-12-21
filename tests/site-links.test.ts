@@ -17,6 +17,7 @@ describe("site link checker", () => {
           '<a href="/about/">about</a>',
           '<a href="/about/#team">team</a>',
           '<a href="https://example.com">external</a>',
+          '<link rel="canonical" href="https://example.com/missing/">',
         ].join("\n"),
       );
       await writeFile(
@@ -53,6 +54,43 @@ describe("site link checker", () => {
       });
       expect(result.failures).toEqual([
         "index.html: outside /FunkScript/: '/llms.txt'",
+      ]);
+    } finally {
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+
+  it("checks same-page fragments and absolute same-origin links", async () => {
+    const dist = await makeDist();
+    try {
+      await mkdir(join(dist, "about"), { recursive: true });
+      await writeFile(
+        join(dist, "index.html"),
+        [
+          '<h1 id="top">Top</h1>',
+          '<a href="#top">top</a>',
+          '<a href="#missing-self">missing self</a>',
+          '<a href="https://denisangelov.xyz/FunkScript/about/#team">absolute</a>',
+          '<a href="https://denisangelov.xyz/FunkScript/about/#missing-team">absolute missing</a>',
+          '<a href="https://example.com/#elsewhere">external</a>',
+        ].join("\n"),
+      );
+      await writeFile(
+        join(dist, "about", "index.html"),
+        '<h1 id="team">Team</h1>',
+      );
+
+      const result = await checkSiteLinks({
+        dist,
+        base: "/FunkScript",
+        log: () => {},
+        errorLog: () => {},
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.failures).toEqual([
+        "index.html: missing anchor '#missing-self' in index.html",
+        "index.html: missing anchor 'https://denisangelov.xyz/FunkScript/about/#missing-team' in about/index.html",
       ]);
     } finally {
       await rm(dist, { recursive: true, force: true });

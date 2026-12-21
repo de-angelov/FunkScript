@@ -5,7 +5,7 @@
 
 This guide covers syntax accepted by the current compiler and also includes planned
 material. Sections marked **Planned** describe future work, not syntax currently accepted
-by the compiler. The [generated language catalogue](reference/language.md) is the editor
+by the compiler. The [keyword and operator index](reference/language.md) is the editor
 documentation reference used for language-server hover help. For design rationale and the
 roadmap, see the [archived language proposal](archive/language-proposal.md). For safety guarantees and their intended
 enforcement, see [pit-of-success.md](pit-of-success.md).
@@ -704,7 +704,7 @@ Schema defaults apply during **decoding** for data. React never decodes props, s
 in a `.funx` component whose parameter is `SchemaInput<Props>` for a **local or
 imported record schema**, the compiler lowers each defaulted prop to a defaulted field read:
 
-```funscript
+```funkscript
 export schema CardProps = {
   title: String
   includeSprite: Boolean = true

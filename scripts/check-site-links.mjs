@@ -6,8 +6,6 @@ const ROOT = resolve(import.meta.dirname, "..");
 const DIST = resolve(ROOT, "site", "dist");
 
 const EXTERNAL_PREFIXES = [
-  "http://",
-  "https://",
   "//",
   "mailto:",
   "tel:",
@@ -15,6 +13,23 @@ const EXTERNAL_PREFIXES = [
   "javascript:",
   "blob:",
 ];
+
+const DEFAULT_ORIGIN = "https://denisangelov.xyz";
+
+const normalizeLocalHref = (href, origin) => {
+  if (href.startsWith("http://") || href.startsWith("https://")) {
+    try {
+      const target = new URL(href);
+      const site = new URL(origin);
+      if (target.origin !== site.origin) return null;
+      return target.pathname + target.search + target.hash;
+    } catch {
+      return null;
+    }
+  }
+  if (EXTERNAL_PREFIXES.some((prefix) => href.startsWith(prefix))) return null;
+  return href;
+};
 
 const htmlFiles = async (directory) => {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -86,6 +101,7 @@ const hasAnchor = async (file, fragment, cache) => {
 export const checkSiteLinks = async ({
   dist = DIST,
   base = "",
+  origin = DEFAULT_ORIGIN,
   log = console.log,
   errorLog = console.error,
 } = {}) => {
@@ -103,25 +119,32 @@ export const checkSiteLinks = async ({
 
   for (const file of files) {
     const html = await readFile(file, "utf8");
-    for (const match of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
+    const content = html.replace(
+      /<link\b[^>]*\brel="(?:canonical|alternate)"[^>]*>/gi,
+      "",
+    );
+    for (const match of content.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
       const href = match[1].trim();
-      if (
-        !href ||
-        href.startsWith("#") ||
-        EXTERNAL_PREFIXES.some((prefix) => href.startsWith(prefix))
-      )
-        continue;
+      if (!href) continue;
+      const localHref = normalizeLocalHref(href, origin);
+      if (localHref === null) continue;
       const key = `${file}\0${href}`;
       if (seen.has(key)) continue;
       seen.add(key);
 
-      if (base && href.startsWith("/") && !href.startsWith(base + "/")) {
+      if (
+        base &&
+        localHref.startsWith("/") &&
+        !localHref.startsWith(base + "/")
+      ) {
         failures.push(
           `${relative(resolvedDist, file)}: outside ${base}/: '${href}'`,
         );
         continue;
       }
-      const local = href.startsWith("/") ? href.slice(base.length) : href;
+      const local = localHref.startsWith("/")
+        ? localHref.slice(base.length)
+        : localHref;
       const resolved = await resolveLocal(resolvedDist, file, local);
       const page =
         relative(resolvedDist, file).replaceAll("\\", "/") || "index.html";

@@ -1,13 +1,15 @@
 ---
-title: "Language Reference"
-description: "Alphabetical catalogue of FunkScript keywords, constructs, types, and operators, generated from the language server's hover documentation."
+title: "Keyword and operator index"
+description: "Look up one FunkScript keyword, construct, type or operator in the generated editor index."
 tableOfContents:
   minHeadingLevel: 2
   maxHeadingLevel: 2
 ---
 
-This catalogue is the same metadata used by Language Server hover help. For runnable
-programs, use the [validated example inventory](../../reference/examples/) and [behavior-tested language examples](../../reference/tested-examples/).
+Use this index to look up one keyword, construct, type, or operator. It is the same metadata
+used by Language Server hover help. For authoritative language rules, read the
+[language manual](../language-rules/). For runnable programs, use the
+[validated example inventory](../../reference/examples/) and [behavior-tested language examples](../../reference/tested-examples/).
 Where useful, entries also link related constructs in other languages. These are
 comparisons to help readers transfer familiar concepts, not claims of identical semantics.
 

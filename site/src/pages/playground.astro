@@ -300,6 +300,19 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     overflow: hidden;
   }
 
+  /* The context menu inherits these tokens through Monaco's shadow root. */
+  :global(html) {
+    --vscode-menu-background: var(--sl-color-bg-nav);
+    --vscode-menu-foreground: var(--sl-color-text);
+    --vscode-menu-border: var(--sl-color-hairline);
+    --vscode-menu-separatorBackground: var(--sl-color-hairline);
+    --vscode-menu-selectionBorder: var(--sl-color-accent);
+    --vscode-list-hoverBackground: var(--sl-color-accent-low);
+    --vscode-list-hoverForeground: var(--sl-color-accent-high);
+    --vscode-cornerRadius-large: 0.5rem;
+    --vscode-shadow-lg: 0 6px 24px rgb(0 0 0 / 35%);
+  }
+
   .pg-statusbar {
     display: flex;
     flex-wrap: wrap;

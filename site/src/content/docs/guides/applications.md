@@ -19,7 +19,7 @@ Try a wrong password and check that no session is created.
 With Bun installed, scaffold a server and start it locally.
 
 ```sh
-npx funkscript init my-server --template bun-server
+npx --yes funkscript@latest init my-server --template bun-server
 cd my-server
 bun install
 bun run dev
@@ -39,7 +39,7 @@ session and PostgreSQL code. Both render `.funx` pages.
 ## React and Vite
 
 ```sh
-npx funkscript init my-web --template vite-react
+npx --yes funkscript@latest init my-web --template vite-react
 cd my-web
 npm install
 npm run dev

@@ -11,9 +11,10 @@ const groups = sections.map(({ label, items }) => ({
     const path = item.slug ? `/${item.slug}/` : item.link;
     const slug = path.split("#")[0].slice(1, -1);
     const page = pages.get(slug);
-    if (!page?.description) throw new Error(`Missing docs page or description: ${slug}`);
-    listed.add(slug);
-    return { label: item.label, href: base + path, description: item.link?.includes("#compare-a-change-with-git") ? "Review changes to exported types and error channels against a Git revision." : page.description };
+    const description = item.description ?? page?.description;
+    if (!description) throw new Error(`Missing docs page or description: ${slug}`);
+    if (item.slug) listed.add(slug);
+    return { label: item.label, href: base + path, description };
   })
 }));
 for (const slug of pages.keys()) {

@@ -1,10 +1,12 @@
 ---
 title: Language in depth
-description: Work through a type, handle a failure or trace a service from declaration to use.
+description: Work through a type, handle a failure or trace a service with examples and links to the authoritative language rules.
 ---
 
-Choose a task below. The [syntax tour](../syntax/) introduces the notation
-and the [language reference](../../reference/language/) indexes individual terms.
+Choose a task below. The [syntax tour](../syntax/) introduces the notation,
+the [keyword and operator index](../../reference/language/) looks up individual
+terms, and the [language rules](../../reference/language-rules/) are authoritative
+for syntax and semantics.
 
 | Task                         | Read                                        | Try it                                                                                           |
 | ---------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -1620,8 +1622,9 @@ Pre-1.0 guarantees:
 
 ## Full reference
 
-- [Language Reference](../../reference/language/) — the complete generated catalogue of keywords,
-  constructs, types, and operators.
+- [Language rules](../../reference/language-rules/) — authoritative syntax and semantics implemented
+  by the compiler.
+- [Keyword and operator index](../../reference/language/) — look up one keyword or operator.
 - [CLI Reference](../../reference/cli/) — every command, flag, and usage example.
 
 ## Learn more

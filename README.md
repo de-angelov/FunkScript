@@ -30,7 +30,7 @@ remaining work, and release gates.
 - Source extensions: `.fun`, `.funx`
 - Example source files: 30
 
-The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The language catalogue used by editor hover help is generated in the [language reference](docs/reference/language.md).
+The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The keyword and operator index used by editor hover help is generated in the [language index](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
 
 ## Why FunkScript?
@@ -57,12 +57,14 @@ and the VS Code settings use the `funkscript.` prefix.
 ## Create your first app
 
 ```sh
-npx funkscript init my-app
+npx --yes funkscript@latest init my-app
 cd my-app
 npm install
 npm start
 ```
 
+The `@latest` tag avoids reusing an older cached starter. To pin the release
+shown in the documentation header, replace `@latest` with that version.
 If you scaffolded with FunkScript 0.2.28, use `npm run run` instead of `npm start`.
 
 Open `src/main.fun` and add a name to the list. Run the app again to see the

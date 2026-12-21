@@ -110,21 +110,67 @@ const pages = [
       ),
   },
   {
+    source: "docs/syntax.md",
+    target: "site/src/content/docs/reference/language-rules.md",
+    title: "Language rules",
+    description:
+      "Authoritative syntax and semantics rules implemented by the compiler, including indentation, operators, types and compilation.",
+    toc: { minHeadingLevel: 2, maxHeadingLevel: 2 },
+    transform: (body) =>
+      body
+        .replaceAll(/^```ebnf$/gm, "```text")
+        .replaceAll("](reference/language.md)", "](../language/)")
+        .replaceAll(
+          "](tooling.md#project-and-folder-policies)",
+          `](${GITHUB}/docs/tooling.md#project-and-folder-policies)`,
+        )
+        .replaceAll("](tooling.md)", `](${GITHUB}/docs/tooling.md)`)
+        .replaceAll(
+          "](rejected-syntax.md)",
+          `](${GITHUB}/docs/rejected-syntax.md)`,
+        )
+        .replaceAll(
+          "](pit-of-success.md)",
+          `](${GITHUB}/docs/pit-of-success.md)`,
+        )
+        .replaceAll(
+          "](callback-boundaries.md)",
+          `](${GITHUB}/docs/callback-boundaries.md)`,
+        )
+        .replaceAll(
+          "](archive/language-proposal.md)",
+          `](${GITHUB}/docs/archive/language-proposal.md)`,
+        )
+        .replaceAll(
+          "](../examples/tailrec.fun)",
+          `](${GITHUB}/examples/tailrec.fun)`,
+        )
+        .replaceAll(
+          "](../src/compiler/pipelines/catalog.ts)",
+          `](${GITHUB}/src/compiler/pipelines/catalog.ts)`,
+        ),
+  },
+  {
     source: "docs/reference/language.md",
     target: "site/src/content/docs/reference/language.md",
-    title: "Language Reference",
+    title: "Keyword and operator index",
     description:
-      "Alphabetical catalogue of FunkScript keywords, constructs, types, and operators, generated from the language server's hover documentation.",
+      "Look up one FunkScript keyword, construct, type or operator in the generated editor index.",
     toc: { minHeadingLevel: 2, maxHeadingLevel: 2 },
     featureMapNote: true,
-    transform: adaptLanguageHeadings,
+    transform: (body) =>
+      adaptLanguageHeadings(
+        body
+          .replaceAll("](../syntax.md)", "](../language-rules/)")
+          .replaceAll(`](${GITHUB}/syntax.md)`, "](../language-rules/)"),
+      ),
   },
   {
     source: "docs/reference/cli.md",
     target: "site/src/content/docs/reference/cli.md",
     title: "CLI Reference",
     description:
-      "The generated funkscript command catalogue, with usage lines and short examples for each command.",
+      "Compact command index, flag tables and exact usage examples for the generated funkscript command catalogue.",
     transform: (body) =>
       removeReleaseVersions(body).replace(
         "## Commands",

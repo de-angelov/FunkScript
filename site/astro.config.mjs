@@ -12,6 +12,11 @@ const funkscriptGrammar = () =>
     ),
   );
 
+const searchFocusScript = readFileSync(
+  new URL("./src/scripts/search-focus.js", import.meta.url),
+  "utf8",
+);
+
 export default defineConfig({
   site: "https://denisangelov.xyz",
   base: "/FunkScript",
@@ -39,10 +44,22 @@ export default defineConfig({
           href: "https://github.com/de-angelov/FunkScript",
         },
       ],
+      components: {
+        SiteTitle: "./src/components/SiteTitle.astro",
+      },
+      head: [
+        {
+          tag: "script",
+          content: searchFocusScript,
+        },
+      ],
       sidebar: [
         { label: "All documentation", slug: "docs" },
         { label: "Playground", link: "/playground/" },
-        ...sections,
+        ...sections.map(({ label, items }) => ({
+          label,
+          items: items.map(({ description: _description, ...item }) => item),
+        })),
       ],
     }),
   ],

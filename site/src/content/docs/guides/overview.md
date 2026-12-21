@@ -9,17 +9,21 @@ fourth and test the function that formats each one.
 ## Install and run
 
 Use Node.js 20 or later and npm 10 or later. Run these commands in a directory
-where you want to create a new project.
+where you want to create a new project. The `@latest` tag asks npm for the current
+release instead of reusing an older cached starter.
 
 ```sh
-npx funkscript init my-app
+npx --yes funkscript@latest init my-app
 cd my-app
 npm install
 npm start
 ```
 
 You should see `Hello, World! Hello, FunkScript! Hello, Effect!`.
-Run `npx funkscript doctor` inside the app if startup fails.
+Run `npx funkscript doctor` inside the app if startup fails. Check
+`npx funkscript --version` against the version shown in the site header; if
+`npx` reused an older package, pass that exact version instead of `latest`
+(for example, `npx --yes funkscript@<version> init my-app`).
 
 ## Make your first change
 
