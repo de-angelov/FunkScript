@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node ../scripts/build-playground-runtime.mjs && astro dev",
     "build": "node ../scripts/build-playground-runtime.mjs && astro build && node ../scripts/version-site.mjs",
+    "test:playground": "node --test tests/playground-types.test.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

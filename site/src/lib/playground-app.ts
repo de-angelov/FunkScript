@@ -87,25 +87,29 @@ export function initPlayground(root: HTMLElement): void {
 
   if (!inputMount || !outputMount) return;
 
-  ensureMonacoConfigured();
+  const typesReady = ensureMonacoConfigured();
 
   if (versionEl) {
     versionEl.textContent = `v${FUNKSCRIPT_VERSION}`;
   }
 
   const shared = decodeShareState(window.location.hash);
-  const stored = shared ? null : loadStoredState();
+  const initialUrl = new URL(window.location.href);
+  const linkedExample = shared
+    ? undefined
+    : PLAYGROUND_EXAMPLES.find(
+        (example) => example.id === initialUrl.searchParams.get("example"),
+      );
+  const stored = loadStoredState();
+  const draft = shared ?? (linkedExample ? null : stored);
   const initialExample =
+    linkedExample ??
     PLAYGROUND_EXAMPLES.find((ex) => ex.id === stored?.exampleId) ??
     PLAYGROUND_EXAMPLES[0]!;
 
-  let isJsx = shared ? shared.jsx : stored ? stored.jsx : initialExample.jsx;
-  const initialCode = shared
-    ? shared.code
-    : stored
-      ? stored.code
-      : initialExample.code;
-  if (modularCheckbox && stored?.modular !== undefined) {
+  let isJsx = draft?.jsx ?? initialExample.jsx;
+  const initialCode = draft?.code ?? initialExample.code;
+  if (!shared && modularCheckbox && stored?.modular !== undefined) {
     modularCheckbox.checked = stored.modular;
   }
 
@@ -172,7 +176,7 @@ export function initPlayground(root: HTMLElement): void {
     ...sharedEditorOptions,
     model: inputModel,
     quickSuggestions: true,
-    hover: { enabled: true, delay: 200 },
+    hover: { enabled: "on", delay: 200 },
   });
 
   const outputEditor = monaco.editor.create(outputMount, {
@@ -180,8 +184,11 @@ export function initPlayground(root: HTMLElement): void {
     model: tsModel,
     readOnly: true,
     domReadOnly: true,
-    hover: { enabled: true, delay: 200 },
+    hover: { enabled: "off", delay: 200 },
   });
+  void typesReady.then(() =>
+    outputEditor.updateOptions({ hover: { enabled: "on" } }),
+  );
 
   let activeTab: OutputTab = "typescript";
   let latestTs = "";
@@ -230,6 +237,20 @@ export function initPlayground(root: HTMLElement): void {
   };
 
   const persist = (code: string) => {
+    if (linkedExample) {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("example")) {
+        if (
+          code === linkedExample.code &&
+          isJsx === linkedExample.jsx &&
+          exampleSelect?.value === linkedExample.id
+        ) {
+          return;
+        }
+        url.searchParams.delete("example");
+        window.history.replaceState(null, "", url);
+      }
+    }
     saveStoredState({
       exampleId: exampleSelect?.value,
       code,

@@ -102,6 +102,14 @@ export deliverFromUnknown = (input: Unknown) =>
 - **Exhaustive branches and specific recovery.** Adding an audience variant requires another `match` arm. Within the `Team` arm, only `DirectoryUnavailable` triggers the cache fallback. [Pattern matching](./guides/syntax/) and [typed recovery](./guides/pipelines/)
 - **A pipeline that reads top to bottom.** After `<-` binds the resolved addresses, FunkScript infers the array operations for `map`, `filter`, and `dedupe`. [Pipelines](./guides/pipelines/)
 
+## Run an example
+
+- [Clean up labels](./playground/?example=pipelines) with a pipeline that trims, filters, and removes duplicates.
+- [Validate an order](./playground/?example=schema-validation) with an Effect schema. Try changing the quantity to a string.
+- [Recover from an empty name](./playground/?example=typed-recovery) with a handler for one typed error.
+- [Price an order](./playground/?example=service-layer) by supplying a service implementation through a layer.
+- [Sum 100,000 numbers](./playground/?example=tail-recursion) with recursion the compiler turns into a loop.
+
 ## Choose a path
 
 Browse [all documentation](./docs/) or start with a task.

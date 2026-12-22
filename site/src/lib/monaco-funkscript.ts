@@ -1,6 +1,25 @@
 import * as monaco from "monaco-editor";
+import typesUrl from "./generated/types.json.gz?url";
 
-let initialized = false;
+let typesReady: Promise<void> | undefined;
+
+async function loadPlaygroundTypes(
+  defaults: typeof monaco.typescript.typescriptDefaults,
+): Promise<void> {
+  const response = await fetch(typesUrl);
+  if (!response.ok || !response.body) {
+    throw new Error("Cannot load playground TypeScript declarations.");
+  }
+  const decoded = response.body.pipeThrough(new DecompressionStream("gzip"));
+  const { paths, libs } = (await new Response(decoded).json()) as {
+    paths: Record<string, string[]>;
+    libs: Record<string, string>;
+  };
+  defaults.setCompilerOptions({ ...defaults.getCompilerOptions(), paths });
+  defaults.setExtraLibs(
+    Object.entries(libs).map(([filePath, content]) => ({ filePath, content })),
+  );
+}
 
 export function registerFunkScriptSymbolHover(
   source: monaco.editor.ITextModel,
@@ -22,6 +41,8 @@ export function registerFunkScriptSymbolHover(
       const sourceVersion = model.getVersionId();
       const outputVersion = output.getVersionId();
       try {
+        await typesReady;
+        if (token.isCancellationRequested || output.isDisposed()) return null;
         const getWorker = await monaco.typescript.getTypeScriptWorker();
         const worker = await getWorker(output.uri);
         const info:
@@ -142,9 +163,8 @@ const HOVER_DOCS: Record<string, { signature: string; doc: string }> = {
   },
 };
 
-export function ensureMonacoConfigured(): void {
-  if (initialized) return;
-  initialized = true;
+export function ensureMonacoConfigured(): Promise<void> {
+  if (typesReady) return typesReady;
 
   (globalThis as { MonacoEnvironment?: unknown }).MonacoEnvironment = {
     getWorker(_moduleId: string, label: string) {
@@ -178,20 +198,24 @@ export function ensureMonacoConfigured(): void {
 
   const tsApi = monaco.typescript;
   tsApi.typescriptDefaults.setCompilerOptions({
-    target: tsApi.ScriptTarget.ES2022,
+    target: tsApi.ScriptTarget.ESNext,
     module: tsApi.ModuleKind.ESNext,
     moduleResolution: tsApi.ModuleResolutionKind.NodeJs,
     jsx: tsApi.JsxEmit.ReactJSX,
     strict: true,
+    skipLibCheck: true,
     allowNonTsExtensions: true,
   });
 
   tsApi.typescriptDefaults.setDiagnosticsOptions({
     noSemanticValidation: false,
     noSyntaxValidation: false,
-    // Ignore missing external npm package declarations (effect, ts-pattern, etc.) in browser.
+    // The browser only has declarations for packages shipped with the playground.
     diagnosticCodesToIgnore: [2307, 2792],
   });
+  typesReady = loadPlaygroundTypes(tsApi.typescriptDefaults).catch((error) =>
+    console.warn("Playground type declarations could not be loaded.", error),
+  );
 
   monaco.languages.register({
     id: "funkscript",
@@ -458,4 +482,6 @@ export function ensureMonacoConfigured(): void {
       "editor.lineHighlightBackground": "#f1e8ee",
     },
   });
+
+  return typesReady;
 }

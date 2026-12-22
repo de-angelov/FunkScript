@@ -65,7 +65,7 @@
     "playground:build": "node scripts/build-playground-compiler.mjs",
     "playground:check": "node scripts/build-playground-compiler.mjs --check",
     "docs:test": "node scripts/check-doc-examples.mjs",
-    "site:check": "npm run playground:check && npm --prefix site ci --no-audit --no-fund && npm --prefix site run build && node scripts/check-site-links.mjs",
+    "site:check": "npm run playground:check && npm --prefix site ci --no-audit --no-fund && npm --prefix site run build && npm --prefix site run test:playground && node scripts/check-site-links.mjs",
     "check:idiomatic": "node scripts/check-idiomatic.mjs",
     "verify": "npm run build && npm run fmt:check && npm test",
     "pr:check": "node scripts/validate-pr.js",
