@@ -4,6 +4,10 @@
 
 - Member hovers reuse exported type aliases from imported project modules,
   keeping generic return types such as UI element message unions compact.
+- The Playground uses package declarations to show inferred hover types for
+  Effect programs, schemas, pattern matches, and JSX.
+- Five new runnable examples are available in the Playground and linked from the
+  homepage.
 
 ## 0.2.36
 
