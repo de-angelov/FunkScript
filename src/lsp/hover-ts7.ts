@@ -14,6 +14,7 @@ import {
   editorProbeFiles,
   inspectEditorTypeScript,
 } from "./typescript7-probe.js";
+import { stripImportQualifiers } from "./hover-format.js";
 
 /** Identify emitted schema declarations without the legacy TypeScript parser. */
 export function schemaDeclarationShapeTypeScript7(
@@ -183,10 +184,6 @@ function extractCallSignature(
 
 const TYPE_SHORTEN_MIN_LENGTH = 120;
 const ALIAS_MIN_EXPANDED_LENGTH = 60;
-
-function stripImportQualifiers(typeText: string): string {
-  return typeText.replace(/\bimport\((?:"[^"]*"|'[^']*')\)\./g, "");
-}
 
 /**
  * TypeScript loses alias names when it expands generic instantiations such as

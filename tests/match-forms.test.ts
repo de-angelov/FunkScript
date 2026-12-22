@@ -905,7 +905,12 @@ export headOrEmpty = (optList: Option<Array<String>>) =>
 
     it("matches and destructures record rest properties", async () => {
       const source = `
-export inspectEvent = (event) =>
+schema Event =
+  | { type: "order", id: String, priority: String, source: String }
+  | { type: "ping", timestamp: String }
+  | { type: "other" }
+
+export inspectEvent = (event: Event) =>
   match event
     | { type: "order", id, ...meta } => "{id}:{meta.priority}"
     | { type: "ping", ...rest } => rest.timestamp

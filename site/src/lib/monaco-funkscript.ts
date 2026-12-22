@@ -23,11 +23,12 @@ async function loadPlaygroundTypes(
 
 export function registerFunkScriptSymbolHover(
   source: monaco.editor.ITextModel,
-  output: monaco.editor.ITextModel,
+  getOutputModel: () => monaco.editor.ITextModel,
   getOutputOffset: (sourceOffset: number) => number | undefined,
 ): void {
   const provider = monaco.languages.registerHoverProvider("funkscript", {
     async provideHover(model, position, token) {
+      const output = getOutputModel();
       if (model !== source || output.isDisposed()) return null;
       const word = model.getWordAtPosition(position);
       if (!word) return null;
@@ -58,6 +59,7 @@ export function registerFunkScriptSymbolHover(
           token.isCancellationRequested ||
           model.isDisposed() ||
           output.isDisposed() ||
+          output !== getOutputModel() ||
           model.getVersionId() !== sourceVersion ||
           output.getVersionId() !== outputVersion
         )

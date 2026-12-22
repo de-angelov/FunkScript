@@ -1115,6 +1115,7 @@ export function emitTopLevelDeclaration(
         decl,
         ctx.preserveFunImports ? decl.source.raw : undefined,
         ctx.modularEffectImports,
+        (name) => ctx.emitBindingTarget(name),
       );
     case "ExportFromDeclaration":
       return renderExportFrom(

@@ -7,7 +7,10 @@ export class TypeScriptCompilationContext {
   private source: string | undefined;
   private auxiliarySources = new Map<string, string>();
 
-  constructor(filename: string) {
+  constructor(
+    filename: string,
+    readonly dependencySources?: ReadonlyMap<string, string>,
+  ) {
     this.setFilename(filename);
   }
 

@@ -19,10 +19,17 @@ import type {
 import { formatBindingTarget, formatTypeNode } from "./format-type.js";
 import { createTextDocument, lineTextAt } from "./text-document.js";
 
+export function stripImportQualifiers(type: string): string {
+  return type.replace(
+    /\bimport\((?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\)\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g,
+    (token) => (token.startsWith("import(") ? "" : token),
+  );
+}
+
 /** Normalize a native TypeScript type into FunkScript spelling for the FunkScript view. */
 export function formatTsTypeForFun(type: string): string {
   const quoted: string[] = [];
-  let result = type.replace(
+  let result = stripImportQualifiers(type).replace(
     /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g,
     (match) => {
       quoted.push(match);
@@ -31,7 +38,6 @@ export function formatTsTypeForFun(type: string): string {
     },
   );
   result = result
-    .replace(/\bimport\(\uE000\d+\uE000\)\./g, "")
     .replace(/\bEffect\.Effect\s*</g, "Effect<")
     .replace(/\bOption\.Option\s*</g, "Option<")
     .replace(/\bResult\.Result\s*</g, "Result<")
@@ -52,11 +58,13 @@ export function formatTsTypeForFun(type: string): string {
     /\b(string|number|boolean|bigint|symbol|never|unknown|void|any)\b/g,
     (word) => primitives[word] ?? word,
   );
-  result = result.replace(
-    /\uE000(\d+)\uE000/g,
-    (_match, index: string) => quoted[Number(index)] ?? "",
-  );
-  return result.replace(/\s+/g, " ").trim();
+  return result
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(
+      /\uE000(\d+)\uE000/g,
+      (_match, index: string) => quoted[Number(index)] ?? "",
+    );
 }
 
 export function isCoarseInferredType(type: string): boolean {

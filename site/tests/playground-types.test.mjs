@@ -5,7 +5,10 @@ import { gunzipSync } from "node:zlib";
 import { ModuleResolutionKind, JsxEmit, ScriptTarget } from "typescript";
 import { TypeScriptWorker } from "monaco-editor/languages/features/typescript/tsWorker.js";
 import { compileFunkScript } from "../src/lib/funkscript-browser.js";
-import { PLAYGROUND_EXAMPLES } from "../src/lib/playground-examples.ts";
+import {
+  PLAYGROUND_EXAMPLES,
+  restorePresetSource,
+} from "../src/lib/playground-examples.ts";
 
 test("the playground worker preserves inferred types in every preset", async () => {
   const { paths, libs } = JSON.parse(
@@ -15,10 +18,12 @@ test("the playground worker preserves inferred types in every preset", async () 
       ),
     ),
   );
-  const file = "file:///playground.tsx";
+  let file = "file:///playground.ts";
   let output;
   const model = {
-    uri: { path: "/playground.tsx", toString: () => file },
+    get uri() {
+      return { path: new URL(file).pathname, toString: () => file };
+    },
     version: 0,
     getValue: () => output,
   };
@@ -43,18 +48,28 @@ test("the playground worker preserves inferred types in every preset", async () 
   );
 
   for (const modularEffectImports of [false, true]) {
-    for (const { id, code, jsx } of PLAYGROUND_EXAMPLES) {
+    const examples = [
+      ...PLAYGROUND_EXAMPLES,
+      {
+        id: "generic-arrow",
+        code: "ts { const identity = <T>(value: T) => value; }\nexport main = identity(7)",
+        jsx: false,
+      },
+    ];
+    for (const { id, code, jsx } of examples) {
       const result = compileFunkScript(code, {
         jsx,
         modularEffectImports,
         includeIdentifierOffsets: true,
       });
       assert.ok(result.ok, id);
+      file = `file:///playground${result.targetExtension}`;
       output = result.typescript;
       model.version++;
 
       const diagnostics = await worker.getSemanticDiagnostics(file);
       assert.deepEqual(diagnostics, [], id);
+      assert.deepEqual(await worker.getSyntacticDiagnostics(file), [], id);
 
       const [symbol, expected] =
         id === "effect-service"
@@ -66,6 +81,47 @@ test("the playground worker preserves inferred types in every preset", async () 
       const signature =
         info?.displayParts.map((part) => part.text).join("") ?? "";
       assert.match(signature, expected, id);
+      if (id === "shapes") {
+        const patternOffset = result.identifierOffsets.get(
+          code.indexOf("Circle(r)") + 7,
+        );
+        assert.notEqual(patternOffset, undefined);
+        const binding = await worker.getQuickInfoAtPosition(
+          file,
+          patternOffset,
+        );
+        assert.equal(
+          binding?.displayParts.map((part) => part.text).join(""),
+          "(parameter) r: number",
+        );
+      }
     }
   }
+});
+
+test("upgrades the legacy registration preset while preserving edited drafts", () => {
+  const preset = PLAYGROUND_EXAMPLES.find(({ id }) => id === "effect-service");
+  assert.ok(preset);
+  const previous = preset.code
+    .replace("Typed errors and", "Typed errors, services, and")
+    .replace("User.make({ id, email })", "User({ id, email })");
+  assert.equal(restorePresetSource(preset, previous), preset.code);
+  const draft = previous + "\n// My notes";
+  assert.equal(restorePresetSource(preset, draft), draft);
+});
+
+test("homepage example links select existing presets", () => {
+  const homepage = readFileSync(
+    new URL("../dist/index.html", import.meta.url),
+    "utf8",
+  );
+  const linkedPresets = [
+    ...homepage.matchAll(/href="[^"]*playground\/\?example=([^"]+)"/g),
+  ].map((match) => match[1]);
+  assert.ok(linkedPresets.length > 0);
+  for (const id of linkedPresets)
+    assert.ok(
+      PLAYGROUND_EXAMPLES.some((preset) => preset.id === id),
+      id,
+    );
 });

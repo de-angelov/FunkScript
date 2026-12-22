@@ -16,6 +16,7 @@ import { compileString, CompilerError } from "../compiler.js";
 import { toErrorMessage } from "../errors.js";
 import { TypeScript7Context } from "./typescript7-context.js";
 import { assertLocalImportsResolvable } from "./modules/import-validation.js";
+import { TypeScriptCompilationContext } from "./typescript-context.js";
 import { collectFunSourceGraph } from "./modules/source-graph.js";
 import {
   collectImports,
@@ -179,7 +180,10 @@ export const queryVirtualFiles = (
       const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
       const entries = Object.entries(virtualInputFiles);
       if (!entries.length) return { schemaVersion: 1, files: [] };
-      const context = new TypeScript7Context({ cwd });
+      const context = new TypeScript7Context({
+        cwd,
+        dependencySources: options?.auxiliaryTypeScript,
+      });
       try {
         const virtualTsFiles = new Map<string, string>();
         const compiledFiles: CompiledVirtualFile[] = [];
@@ -192,6 +196,12 @@ export const queryVirtualFiles = (
             ? path.normalize(filePath)
             : path.normalize(path.join(cwd, filePath));
           const virtualTsPath = toVirtualTsPath(fullFunPath);
+          const probeContext = options?.auxiliaryTypeScript?.size
+            ? new TypeScriptCompilationContext(
+                fullFunPath,
+                options.auxiliaryTypeScript,
+              )
+            : undefined;
 
           let compiled;
           try {
@@ -203,6 +213,7 @@ export const queryVirtualFiles = (
                 preserveFunImports: true,
                 sourcePath: fullFunPath,
                 virtualSources,
+                context: probeContext,
               }),
             );
           } catch (err: unknown) {
@@ -218,16 +229,6 @@ export const queryVirtualFiles = (
             );
           }
 
-          assertLocalImportsResolvable({
-            filePath,
-            fullFunPath,
-            virtualTsPath,
-            ast: compiled.ast,
-            virtualSources,
-            context,
-            cwd,
-          });
-
           virtualTsFiles.set(virtualTsPath, compiled.typescript);
           compiledFiles.push({
             funPath: filePath,
@@ -237,6 +238,17 @@ export const queryVirtualFiles = (
         }
 
         const program = context.update(virtualTsFiles);
+        for (const { funPath, virtualTsPath, ast } of compiledFiles) {
+          assertLocalImportsResolvable({
+            filePath: funPath,
+            fullFunPath: path.resolve(cwd, funPath),
+            virtualTsPath,
+            ast,
+            virtualSources,
+            context,
+            cwd,
+          });
+        }
         const checker = context.getChecker();
         return {
           schemaVersion: 1,

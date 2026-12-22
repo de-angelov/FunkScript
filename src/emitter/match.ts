@@ -489,7 +489,7 @@ ${handler("Success", "onSuccess")}
       if (fields?.length === pat.args.length) {
         const bindings = pat.args.flatMap((arg, index) =>
           arg.kind === "VariablePattern"
-            ? [`${fields[index]}: ${arg.name.name}`]
+            ? [`${fields[index]}: ${this.context.emitBindingTarget(arg)}`]
             : [],
         );
         const parameter = `({ ${bindings.join(", ")} })`;
@@ -548,7 +548,7 @@ ${handler("Success", "onSuccess")}
       ) {
         const bindings = pat.elements.flatMap((element, index) =>
           element.kind === "VariablePattern"
-            ? [`${index}: ${element.name.name}`]
+            ? [`${index}: ${this.context.emitBindingTarget(element)}`]
             : [],
         );
         const parameter = `({ ${bindings.join(", ")} }${scrutineeName ? `, ${scrutineeName}` : ""})`;

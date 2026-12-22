@@ -11,6 +11,7 @@ export function collectPlaygroundTypes() {
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     strict: true,
     skipLibCheck: true,
+    preserveSymlinks: true,
     types: [],
     declaration: true,
     emitDeclarationOnly: true,

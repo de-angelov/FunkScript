@@ -519,6 +519,7 @@ export function parseEffectBlock(
       kind: "EffectBlockExpression",
       body,
       finalExpression,
+      closingBraceEnd: ctx.previous().span.end,
       ...(returnBindSpan ? { hasReturnBind: true } : {}),
       unscoped,
       span: { start, end: (returnBindSpan ?? finalExpression.span).end },

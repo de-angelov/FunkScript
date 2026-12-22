@@ -69,6 +69,18 @@ export mixedUnion = (value: String | Number) => "value={value}"`;
     expect(result.mixedUnion("x")).toBe("value=x");
   }, 60000);
 
+  it("rejects unknown and nested coercions without an unrelated interpolation", async () => {
+    for (const source of [
+      'export show = (value: Unknown) => "Value: {value}"',
+      `ts { const tag = (parts: TemplateStringsArray, value: string) => value }
+export schema User = { name: String }
+export show = (user: User) => tag\`\${"User: {user}"}\``,
+    ]) {
+      const result = await typeCheck(source, "unsafe-interpolation.fun");
+      expect(conversionDiagnostics(result)).toHaveLength(1);
+    }
+  });
+
   it.each([
     [
       "record interpolation",

@@ -76,6 +76,9 @@ export example = effect { => value <- Effect.succeed(42) }
     const emitted = run(dir, ["emit", "sample.fun"]);
     expect(emitted.status).toBe(1);
     expect(emitted.stderr).toContain("Final effect bind shorthand");
+    const tsc = run(dir, ["tsc", "--noEmit"]);
+    expect(tsc.status).toBe(1);
+    expect(tsc.stderr).toContain("Final effect bind shorthand");
 
     writeFileSync(
       sourceFile,

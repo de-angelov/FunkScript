@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as v from "valibot";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema, SchemaIssue } from "effect";
 import { fromValibotSchema, toValibotSchema } from "../src/interop/valibot.js";
 
 describe("Effect Schema and Valibot interop", () => {
@@ -69,6 +69,23 @@ describe("Effect Schema and Valibot interop", () => {
 });
 
 describe("decoder-backed Valibot interoperability", () => {
+  it("honors Effect's requested issue count in both Valibot modes", async () => {
+    const fields = { name: v.string(), count: v.number() };
+    const format = SchemaIssue.makeFormatterStandardSchemaV1();
+    for (const source of [v.object(fields), v.objectAsync(fields)]) {
+      const decode = Schema.decodeUnknownEffect(fromValibotSchema(source));
+      for (const errors of ["first", "all"] as const) {
+        const result = await Effect.runPromise(
+          Effect.result(decode({}, { errors })),
+        );
+        expect(Result.isFailure(result)).toBe(true);
+        if (Result.isFailure(result))
+          expect(format(result.failure.issue).issues).toHaveLength(
+            errors === "first" ? 1 : 2,
+          );
+      }
+    }
+  });
   it("decodes transformations, defaults, tuples, records and nulls", () => {
     const schema = Schema.Struct({
       count: Schema.FiniteFromString,

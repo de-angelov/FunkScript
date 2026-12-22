@@ -65,7 +65,9 @@ try {
   const failure = spawnSync(process.execPath, [cli, "check", area, "--json"], {
     encoding: "utf8",
   });
+  if (failure.error) throw failure.error;
   assert.equal(failure.status, 1, failure.stderr);
+  assert.ok(failure.stdout, failure.stderr || "Expected a JSON diagnostic");
   assert.equal(
     JSON.parse(failure.stdout).diagnostics[0].code,
     "FS_NON_EXHAUSTIVE_MATCH",

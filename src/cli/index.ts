@@ -162,6 +162,8 @@ const program = Effect.gen(function* () {
           projectPolicy.noDeepDestructure.length > 0) ||
         projectPolicy.maxMatchDepth !== undefined ||
         projectPolicy.maxDestructureDepth !== undefined ||
+        projectPolicy.allowEffectReturnBind === false ||
+        projectPolicy.ruleSettings !== undefined ||
         !!projectPolicy.effectOnly?.length;
       if (hasSourcePolicy) {
         const hasSrc = yield* Effect.tryPromise({

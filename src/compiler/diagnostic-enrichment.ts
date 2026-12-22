@@ -101,7 +101,7 @@ export function enrichTypeScriptDiagnostic(
   }
   const effects = effectTypesInDiagnostic(message);
   if (
-    (typeScriptCode === 2322 || typeScriptCode === 2345) &&
+    [2322, 2345, 2375, 2379].includes(typeScriptCode) &&
     /^(?:Type|Argument of type) 'Effect(?:\.Effect)?\s*</.test(message) &&
     /is not assignable to (?:parameter of )?type 'Effect(?:\.Effect)?\s*</.test(
       message,

@@ -118,10 +118,6 @@ function checkDirectParameters(generated: string, source: string): boolean {
         const binary = node.parent;
         if (!ts.isNumericLiteral(offset) || !ts.isStringLiteral(operator)) {
           unresolved = true;
-        } else if (operator.text === "+" && ts.isBinaryExpression(value)) {
-          const left = directPrimitive(value.left, node);
-          const right = directPrimitive(value.right, node);
-          if (!left || left !== right) unresolved = true;
         } else if (
           !ts.isBinaryExpression(binary) ||
           (binary.left !== node && binary.right !== node)
@@ -211,27 +207,6 @@ export function validateNumericComparisons(
       return Boolean(type.flags & TypeFlags.NumberLike);
     };
 
-    const stringKind = (type: Type): "string" | "other" | "unknown" => {
-      if (type.flags & (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.Never))
-        return "unknown";
-      if (type.isUnionType()) {
-        const kinds = new Set(type.getTypes().map(stringKind));
-        if (kinds.has("unknown")) return "unknown";
-        if (kinds.size > 1) return "other";
-        return kinds.has("string") ? "string" : "other";
-      }
-      if (
-        type.isIntersectionType() &&
-        type.getTypes().some((t) => stringKind(t) === "string")
-      )
-        return "string";
-      if (type.flags & TypeFlags.TypeParameter) {
-        const base = checker.getBaseConstraintOfType(type);
-        return base && base.id !== type.id ? stringKind(base) : "unknown";
-      }
-      return type.flags & TypeFlags.StringLike ? "string" : "other";
-    };
-
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
@@ -242,23 +217,6 @@ export function validateNumericComparisons(
         ts.isStringLiteral(node.arguments[1])
       ) {
         const operand = node.arguments[2];
-        if (node.arguments[1].text === "+" && ts.isBinaryExpression(operand)) {
-          const left = checker.getTypeAtLocation(operand.left);
-          const right = checker.getTypeAtLocation(operand.right);
-          const a = stringKind(left);
-          const b = stringKind(right);
-          if (
-            (a === "string" && b === "other") ||
-            (a === "other" && b === "string")
-          ) {
-            throw new NumericComparisonError(
-              `Cannot mix ${checker.typeToString(left)} and ${checker.typeToString(right)} with '+'. Use string interpolation for text or parse the number first.`,
-              spanAtOffset(source, Number(node.arguments[0].text)),
-            );
-          }
-          operand.forEachChild(visit);
-          return;
-        }
         const type = checker.getTypeAtLocation(operand);
         if (!isDefinitelyNumber(type)) {
           const operator = node.arguments[1].text;

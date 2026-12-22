@@ -3,6 +3,7 @@ import type {
   Expression,
   Identifier,
   RecordEntry,
+  TypeNode,
 } from "../../ast/types.js";
 import {
   PIPELINE_COMPANION_CATALOG,
@@ -194,6 +195,8 @@ interface PipelineResolutionContext {
     readonly stageInputCompanions?: ReadonlyMap<number, string>;
   };
   allowAmbiguousPipeline?: boolean;
+  sourceType(source: Expression): TypeNode | undefined;
+  isLocalName(name: string): boolean;
   isUserBinding(name: string): boolean;
   effectImports: Set<string>;
   esToolkitImports: Set<string>;
@@ -268,6 +271,7 @@ export class PipelineResolver {
 
   public inferPipelineCompanion(
     source: Expression,
+    seen = new Set<string>(),
   ): CompanionModule | undefined {
     const inferred = this.context.pipelineCompanions?.get(
       source.span.start.offset,
@@ -285,24 +289,35 @@ export class PipelineResolver {
       source.kind === "JsExpression"
     )
       return "Effect";
-    if (source.kind === "Identifier") {
-      const binding = this.context.bindings.get(source.name);
-      if (binding?.typeAnnotation) {
-        if (binding.typeAnnotation.kind === "EffectTypeNode") return "Effect";
-        if (binding.typeAnnotation.kind === "ArrayTypeNode") return "Array";
-        if (binding.typeAnnotation.kind === "RecordTypeNode") return "Record";
-        if (binding.typeAnnotation.kind === "FunctionTypeNode")
-          return "Function";
-        if (binding.typeAnnotation.kind === "TypeReferenceNode") {
-          const module = binding.typeAnnotation.name.name;
-          if (module === "ReadonlyArray") return "Array";
-          if (isKnownCompanionModule(module)) return module;
+    const type = this.context.sourceType(source);
+    if (type?.kind === "EffectTypeNode") return "Effect";
+    if (type?.kind === "ArrayTypeNode") return "Array";
+    if (type?.kind === "RecordTypeNode") return "Record";
+    if (type?.kind === "FunctionTypeNode") return "Function";
+    if (type?.kind === "TypeReferenceNode") {
+      const module = type.name.name;
+      if (module === "ReadonlyArray") return "Array";
+      if (isKnownCompanionModule(module)) return module;
+    }
+    const symbol = source.kind === "CallExpression" ? source.callee : source;
+    if (
+      symbol.kind === "Identifier" &&
+      !this.context.isLocalName(symbol.name) &&
+      !seen.has(symbol.name)
+    ) {
+      const init = this.context.bindings.get(symbol.name)?.init;
+      if (init) {
+        seen.add(symbol.name);
+        if (source.kind !== "CallExpression")
+          return this.inferPipelineCompanion(init, seen);
+        if (
+          init.kind === "FunctionExpression" &&
+          init.params.length === 0 &&
+          init.body.kind !== "BlockStatement"
+        ) {
+          return this.inferPipelineCompanion(init.body, seen);
         }
       }
-      // Local bindings preserve enough AST to prove ordinary initializers even
-      // before the TypeScript checker handles imported values in the next pass.
-      if (binding && binding.init !== source)
-        return this.inferPipelineCompanion(binding.init);
     }
     const member = source.kind === "CallExpression" ? source.callee : source;
     if (

@@ -253,11 +253,12 @@ export function checkAuthoringRules(
     names: Name[],
     declaration?: BindingDeclaration,
     effectImport?: string,
+    tracksUnused = declaration !== undefined,
   ): void {
     for (const name of names) {
       const binding: Binding = { name, declaration, effectImport };
       scope.bindings.set(name.name, binding);
-      if (trackUnused && declaration && !name.name.startsWith("_")) {
+      if (trackUnused && tracksUnused && !name.name.startsWith("_")) {
         unusedCandidates.push(binding);
       }
     }
@@ -273,6 +274,8 @@ export function checkAuthoringRules(
           scope,
           bindingNames(node.id),
           node.kind === "BindingDeclaration" ? node : undefined,
+          undefined,
+          true,
         );
       }
     }
@@ -481,7 +484,7 @@ export function checkAuthoringRules(
     }
   }
   for (const { name, declaration, used } of unusedCandidates) {
-    if (!used && declaration && !exportedBindings.has(declaration)) {
+    if (!used && (!declaration || !exportedBindings.has(declaration))) {
       report(
         "noUnusedBindings",
         name.span,

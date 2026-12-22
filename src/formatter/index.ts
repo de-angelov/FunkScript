@@ -767,15 +767,17 @@ export class Formatter {
     items: readonly T[],
     itemIndent: string,
     formatItem: (item: T, index: number) => string,
+    closingLine?: number,
   ): string[] {
     const lines: string[] = [];
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const itemSpan = "span" in item ? item.span : undefined;
       const leading = this.formatLeadingComments(item, itemIndent);
-      const trailing = itemSpan
-        ? this.getTrailingComment(itemSpan.end.line)
-        : "";
+      const trailing =
+        itemSpan && itemSpan.end.line !== closingLine
+          ? this.getTrailingComment(itemSpan.end.line)
+          : "";
       lines.push(`${leading}${itemIndent}${formatItem(item, i)}${trailing}`);
       if (i < items.length - 1) {
         const next = items[i + 1];
@@ -835,27 +837,42 @@ export class Formatter {
       ? expr.body
       : [...expr.body, expr.finalExpression];
     const prefix = expr.unscoped ? "effect (unscoped)" : "effect";
+    const end = expr.closingBraceEnd ?? expr.span.end;
+    const comment = this.trailingComments.get(end.line);
+    const closingComment =
+      comment &&
+      comment.col >= end.column &&
+      this.source
+        .slice(end.offset, end.offset + comment.col - end.column)
+        .trim() === ""
+        ? this.getTrailingComment(end.line)
+        : "";
     const keepInline =
       expr.hasReturnBind &&
       expr.body.length === 1 &&
-      expr.span.start.line === expr.span.end.line &&
-      !this.trailingComments.has(expr.span.end.line);
+      expr.span.start.line === end.line;
 
-    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) => {
-      if (i === expr.body.length) {
-        return `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`;
-      }
-      const arrow =
-        expr.hasReturnBind && i === expr.body.length - 1 ? "=> " : "";
-      return arrow + this.formatEffectStatement(expr.body[i], innerIndent);
-    });
+    const lines = this.formatCommentedList(
+      items,
+      stmtIndent,
+      (_item, i) => {
+        if (i === expr.body.length) {
+          return `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`;
+        }
+        const arrow =
+          expr.hasReturnBind && i === expr.body.length - 1 ? "=> " : "";
+        return arrow + this.formatEffectStatement(expr.body[i], innerIndent);
+      },
+      end.line,
+    );
 
     if (keepInline && !lines[0].includes("\n")) {
       const inline = `${prefix} { ${lines[0].trimStart()} }`;
-      if (indent + inline.length <= this.lineWidth) return inline;
+      if (indent + inline.length + closingComment.length <= this.lineWidth)
+        return inline + closingComment;
     }
 
-    return `${prefix} {\n${lines.join("\n")}\n${this.spaces(indent)}}`;
+    return `${prefix} {\n${lines.join("\n")}\n${this.spaces(indent)}}${closingComment}`;
   }
 
   private formatParBlock(expr: ParBlockExpression, indent = 0): string {

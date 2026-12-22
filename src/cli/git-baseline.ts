@@ -25,7 +25,10 @@ export function readBaseline(ref: string) {
     .toString()
     .split("\0")
     .flatMap((row) => {
-      const match = /^100[0-7]{3} blob ([a-f0-9]+)\t(.+\.funx?)$/s.exec(row);
+      const match =
+        /^100[0-7]{3} blob ([a-f0-9]+)\t(.+\.(?:funx?|tsx?|mts|cts))$/s.exec(
+          row,
+        );
       if (
         !match ||
         /(^|\/)(\.[^/]*|node_modules|dist|build|coverage)\//.test(match[2])

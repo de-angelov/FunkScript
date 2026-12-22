@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The Playground restores updated presets for untouched examples, preserves
+  drafts, and uses the correct TypeScript mode for hovers and diagnostics.
+- Checked callbacks on typed Effect contracts preserve decoded arguments and
+  results. The checker rejects explicit `undefined` for exact optional keys.
+- String interpolation consistently rejects unknown and nested composite values.
+  Effect block formatting preserves comments after the closing brace.
+- Git baseline checks include local TypeScript dependencies. CLI type checking
+  honors authoring policy, and formatting respects bare-pipeline rules.
+
 - Member hovers reuse exported type aliases from imported project modules,
   keeping generic return types such as UI element message unions compact.
 - The Playground uses package declarations to show inferred hover types for

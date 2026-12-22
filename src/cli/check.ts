@@ -1,4 +1,5 @@
 import { readBaseline, underTarget } from "./git-baseline.js";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { compareProject, withChanges } from "./compare-project.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -12,12 +13,12 @@ import {
 } from "../compiler/diagnostics-json.js";
 import { FunkScriptError, toErrorMessage } from "../errors.js";
 import {
+  isPathPolicyEnabled,
   loadFormatConfigForFile,
   type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
 import { format } from "../formatter/index.js";
 import { auditIdiomaticFunkScript } from "../tooling/idiomatic.js";
-import { convertPipelineStyle } from "../tooling/pipeline-style.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { checkNoTsPaths, findFunFiles } from "./io.js";
 import { collectCliFiles } from "./typecheck.js";
@@ -80,7 +81,8 @@ export const checkCommand = (
       )
         throw new Error("--against targets must be inside the project");
       for (const file of baseline.keys())
-        if (underTarget(file, target)) oldFiles.add(file);
+        if (isFunSourceFile(file) && underTarget(file, target))
+          oldFiles.add(file);
     }
     let filesToCheck: string[] = [];
     if (rawFileArgs.length === 0) {
@@ -93,7 +95,9 @@ export const checkCommand = (
       const searchDir =
         hasSrc ||
         (baseline &&
-          [...baseline.keys()].some((file) => underTarget(file, "src")))
+          [...baseline.keys()].some(
+            (file) => isFunSourceFile(file) && underTarget(file, "src"),
+          ))
           ? "src"
           : ".";
       includeBaseline(searchDir);
@@ -169,25 +173,17 @@ export const checkCommand = (
           });
           if (!original) continue;
 
-          let updated = original;
-
-          if (
-            policyFlags.barePipelines ||
-            projectPolicy.barePipelines === true
-          ) {
-            const pipeRes = convertPipelineStyle(
-              updated,
-              path.resolve(target),
-              "bare",
-            );
-            if (pipeRes.changed) {
-              updated = pipeRes.text;
-            }
-          }
-
           const formatConfig = loadFormatConfigForFile(path.resolve(target));
-          const formatted = format(updated, {
+          const requireBarePipelines =
+            policyFlags.barePipelines ||
+            isPathPolicyEnabled(
+              projectPolicy.barePipelines,
+              process.cwd(),
+              target,
+            );
+          const formatted = format(original, {
             ...formatConfig,
+            ...(requireBarePipelines ? { pipelineStyle: "bare" } : {}),
             filename: path.resolve(target),
           });
           if (formatted !== original) {

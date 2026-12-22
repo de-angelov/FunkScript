@@ -1,24 +1,12 @@
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import * as esbuild from "esbuild";
+import { writeGeneratedOutputs } from "./generated-outputs.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT_FILE = resolve(ROOT, "site", "src", "lib", "funkscript-browser.js");
 const PKG = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
 const CHECK = process.argv.includes("--check");
-
-async function verifyBuiltVersion(suffix = "") {
-  const { FUNKSCRIPT_VERSION } = await import(
-    `${pathToFileURL(OUT_FILE).href}${suffix}`
-  );
-  if (FUNKSCRIPT_VERSION !== PKG.version) {
-    throw new Error(
-      `Playground compiler version ${FUNKSCRIPT_VERSION} does not match package.json version ${PKG.version}. Run: npm run playground:build`,
-    );
-  }
-  return FUNKSCRIPT_VERSION;
-}
 
 const BROWSER_INDENT_SHIM = `
 function findProtectedRanges(code) {
@@ -309,43 +297,27 @@ export function formatFunkScript(source, options = {}) {
 }
 `;
 
-if (CHECK) {
-  if (!existsSync(OUT_FILE)) {
-    console.error(
-      `Browser playground compiler is missing at ${OUT_FILE}. Run: npm run playground:build`,
-    );
-    process.exit(1);
-  }
-  try {
-    const version = await verifyBuiltVersion();
-    console.log(`Verified browser playground compiler version -> v${version}`);
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
-} else {
-  mkdirSync(dirname(OUT_FILE), { recursive: true });
+const { outputFiles } = await esbuild.build({
+  stdin: {
+    contents: ENTRY_SOURCE,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: ["es2022"],
+  minify: true,
+  outfile: OUT_FILE,
+  write: false,
+  define: {
+    __FUNKSCRIPT_VERSION__: JSON.stringify(PKG.version),
+    "process.env.NODE_ENV": '"production"',
+  },
+  plugins: [browserShimsPlugin],
+});
 
-  await esbuild.build({
-    stdin: {
-      contents: ENTRY_SOURCE,
-      resolveDir: ROOT,
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
-    platform: "browser",
-    target: ["es2022"],
-    minify: true,
-    outfile: OUT_FILE,
-    define: {
-      __FUNKSCRIPT_VERSION__: JSON.stringify(PKG.version),
-      "process.env.NODE_ENV": '"production"',
-    },
-    plugins: [browserShimsPlugin],
-  });
-
-  const dtsContent = `export declare const FUNKSCRIPT_VERSION: string;
+const dtsContent = `export declare const FUNKSCRIPT_VERSION: string;
 
 export interface PlaygroundErrorInfo {
   phase: "lex" | "parse" | "emit";
@@ -390,7 +362,16 @@ export declare function formatFunkScript(
 ): FormatPlaygroundResult;
 `;
 
-  writeFileSync(OUT_FILE.replace(/\.js$/, ".d.ts"), dtsContent, "utf8");
-  const version = await verifyBuiltVersion(`?t=${Date.now()}`);
-  console.log(`Built browser playground compiler v${version} -> ${OUT_FILE}`);
-}
+if (!CHECK) mkdirSync(dirname(OUT_FILE), { recursive: true });
+const { stale } = await writeGeneratedOutputs(
+  [
+    [OUT_FILE, outputFiles[0].text],
+    [OUT_FILE.replace(/\.js$/, ".d.ts"), dtsContent],
+  ],
+  {
+    check: CHECK,
+    staleMessage:
+      "Browser playground compiler is stale. Run npm run playground:build.",
+  },
+);
+if (CHECK && stale) process.exitCode = 1;

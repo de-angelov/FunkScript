@@ -447,7 +447,7 @@ export function emitPatternUnpackLines(
   }
 
   if (pat.kind === "VariablePattern") {
-    return [`const ${pat.name.name} = ${targetExpr};`];
+    return [`const ${context.emitBindingTarget(pat)} = ${targetExpr};`];
   }
 
   if (pat.kind === "RestPattern") {
@@ -538,7 +538,9 @@ export function emitPatternUnpackLines(
         ].filter(Boolean);
       }
       if (arg.kind === "VariablePattern") {
-        return [`const { value: ${arg.name.name} } = ${targetExpr}${cast};`];
+        return [
+          `const { value: ${context.emitBindingTarget(arg)} } = ${targetExpr}${cast};`,
+        ];
       }
       if (
         (arg.kind === "RecordPattern" || arg.kind === "ArrayPattern") &&
@@ -569,7 +571,7 @@ export function emitPatternUnpackLines(
         const arg = pat.args[i];
         if (collectPatternVariables(arg).length === 0) continue;
         if (arg.kind === "VariablePattern") {
-          parts.push(`${fieldNames[i]}: ${arg.name.name}`);
+          parts.push(`${fieldNames[i]}: ${context.emitBindingTarget(arg)}`);
         } else if (
           arg.kind === "RecordPattern" &&
           isSimpleBindingPattern(arg)

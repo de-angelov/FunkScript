@@ -160,7 +160,9 @@ normal Effect behavior.
 
 Synchronous, Void, Promise, and Effect callbacks may be mixed in one contract. A
 contract containing any Effect callback uses the statically typed `Name` input and
-returns `NameChecked`; other fields and callbacks are still checked and wrapped.
+returns `NameChecked`. Its callback arguments, success values, and data fields
+are validated in their decoded form. For example, an `Option<String>` inside an
+argument remains an `Option` when the callback receives it.
 Optional callback fields (`Option<(args) => result>`) decode omitted, `null`, or
 `undefined` JavaScript properties to `Option.none()` and callable values to
 `Option.some(wrapped)`. Optional data fields typed as `Option<T>` accept omitted,

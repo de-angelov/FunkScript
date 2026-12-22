@@ -92,7 +92,7 @@ describe("grouped project configuration", () => {
         effectOnly: ["app/domain"],
       },
       compiler: { modularEffectImports: true },
-      format: { indentSize: 4, lineWidth: 100, pipelineStyle: "qualified" },
+      format: { indentSize: 4, lineWidth: 100, pipelineStyle: "bare" },
     });
   });
 

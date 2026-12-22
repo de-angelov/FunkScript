@@ -22,6 +22,11 @@ export const CHECKS = [
     args: ["run", "docs:check"],
   },
   {
+    name: "Run Documentation Examples",
+    cmd: "npm",
+    args: ["run", "docs:test"],
+  },
+  {
     name: "Site Build and Link Check",
     cmd: "npm",
     args: ["run", "site:check"],

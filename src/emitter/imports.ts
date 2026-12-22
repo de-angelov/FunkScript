@@ -1,4 +1,9 @@
-import type { ExportFromDeclaration, ImportDeclaration } from "../ast/types.js";
+import type {
+  ExportFromDeclaration,
+  Identifier,
+  ImportDeclaration,
+  UpperIdentifier,
+} from "../ast/types.js";
 import { emittedModuleSource } from "../compiler/modules/resolution.js";
 
 /** Render an import while preserving the distinction between `import {}` and a bare import. */
@@ -6,6 +11,8 @@ export function renderImport(
   decl: ImportDeclaration,
   source = emittedModuleSource(decl.source.raw),
   modularEffectImports = false,
+  renderName: (name: Identifier | UpperIdentifier) => string = (name) =>
+    name.name,
 ): string {
   if (decl.isSideEffect) return `import ${source};`;
   if (
@@ -35,15 +42,18 @@ export function renderImport(
       const local = spec.local.name;
       const isTypeOnly = decl.isTypeOnly || spec.isTypeOnly;
       const typePrefix = isTypeOnly ? "type " : "";
+      const localName = renderName(spec.local);
+      const alias =
+        imported === local
+          ? localName
+          : `${renderName(spec.imported)} as ${localName}`;
 
       if (effectFunctionNames.has(imported)) {
-        const alias = imported === local ? imported : `${imported} as ${local}`;
         functionSpecifiers.push(`${typePrefix}${alias}`);
       } else if (isTypeOnly) {
-        const alias = imported === local ? imported : `${imported} as ${local}`;
         lines.push(`import type { ${alias} } from "effect/${imported}";`);
       } else {
-        lines.push(`import * as ${local} from "effect/${imported}";`);
+        lines.push(`import * as ${localName} from "effect/${imported}";`);
       }
     }
 
@@ -59,14 +69,18 @@ export function renderImport(
   }
 
   const parts: string[] = [];
-  if (decl.defaultBinding) parts.push(decl.defaultBinding.name);
+  if (decl.defaultBinding) parts.push(renderName(decl.defaultBinding));
   if (decl.namespaceBinding) {
-    parts.push(`* as ${decl.namespaceBinding.name}`);
+    parts.push(`* as ${renderName(decl.namespaceBinding)}`);
   } else if (!decl.defaultBinding || decl.specifiers.length > 0) {
     const specs = decl.specifiers
       .map((spec) => {
         const prefix = spec.isTypeOnly ? "type " : "";
-        return `${prefix}${spec.imported.name}${spec.imported.name === spec.local.name ? "" : ` as ${spec.local.name}`}`;
+        const names =
+          spec.imported.name === spec.local.name
+            ? renderName(spec.local)
+            : `${renderName(spec.imported)} as ${renderName(spec.local)}`;
+        return `${prefix}${names}`;
       })
       .join(", ");
     parts.push(specs ? `{ ${specs} }` : "{}");

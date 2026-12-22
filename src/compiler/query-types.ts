@@ -51,6 +51,8 @@ export interface QueryOptions {
   includeModuleExports?: boolean;
   cwd?: string;
   symbol?: string;
+  /** Override local TypeScript dependencies for a historical snapshot. @internal */
+  auxiliaryTypeScript?: ReadonlyMap<string, string>;
 }
 
 export interface CompiledVirtualFile {

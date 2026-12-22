@@ -29,6 +29,7 @@ export class TypeScript7Context {
   private readonly fileExists: (file: string) => boolean;
   private readonly cwd: string;
   private readonly options: RawCompilerOptions;
+  private readonly dependencySources: ReadonlyMap<string, string>;
   private snapshot?: Snapshot;
   private programId?: SyntheticProjectId;
   private files = new Map<string, string>();
@@ -41,6 +42,7 @@ export class TypeScript7Context {
       useProjectConfig?: boolean;
       api?: API;
       fileExists?: (file: string) => boolean;
+      dependencySources?: ReadonlyMap<string, string>;
     } = {},
   ) {
     if (isBunRuntime() && !process.env.FUNKSCRIPT_BUN_PRELOADED)
@@ -48,6 +50,12 @@ export class TypeScript7Context {
         "TypeScript 7's native API requires the FunkScript Bun preload. Run with `bun --preload funkscript/bun/preload ...` or use the FunkScript CLI.",
       );
     this.cwd = path.resolve(settings.cwd ?? process.cwd());
+    this.dependencySources = new Map(
+      [...(settings.dependencySources ?? [])].map(([file, text]) => [
+        path.resolve(this.cwd, file),
+        text,
+      ]),
+    );
     let hostCwd = this.cwd;
     while (!existsSync(hostCwd)) {
       const parent = path.dirname(hostCwd);
@@ -200,6 +208,10 @@ export class TypeScript7Context {
       this.getDefaultResolver().resolveModuleName(
         specifier,
         path.dirname(importer),
+        undefined,
+        this.dependencySources.size && this.snapshot
+          ? { snapshot: this.snapshot }
+          : undefined,
       ).resolvedModule !== undefined
     );
   }
@@ -225,10 +237,13 @@ export class TypeScript7Context {
     this.updateResolutions = new Map();
     try {
       const roots = [...this.files.keys()];
+      // Dependencies are visible to module resolution without making unrelated
+      // TypeScript files roots in a historical program.
+      const sources = [...this.dependencySources, ...this.files];
       if (this.snapshot && this.programId !== undefined) {
         const previous = this.snapshot;
         const removedPaths = [...previousFiles.keys()].filter(
-          (file) => !this.files.has(file),
+          (file) => !this.files.has(file) && !this.dependencySources.has(file),
         );
         const sortedRoots = [...roots].sort();
         const sortedPreviousRoots = [...previousFiles.keys()].sort();
@@ -238,7 +253,7 @@ export class TypeScript7Context {
             (file, index) => file !== sortedPreviousRoots[index],
           );
         const next = previous.update({
-          fileSystem: createFileSystemLayer([...this.files], { removedPaths }),
+          fileSystem: createFileSystemLayer(sources, { removedPaths }),
           ...(rootsChanged
             ? {
                 reconfigurePrograms: [
@@ -262,7 +277,7 @@ export class TypeScript7Context {
         return program;
       }
       const next = this.api.createSnapshot({
-        fileSystem: createFileSystemLayer([...this.files]),
+        fileSystem: createFileSystemLayer(sources),
         createPrograms: [
           {
             rootFiles: roots,

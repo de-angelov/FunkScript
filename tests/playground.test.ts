@@ -82,6 +82,23 @@ describe("playground browser compiler", () => {
     ).toEqual(outputOffsets);
   });
 
+  it("loads the companion for annotated parameters and local Effect functions", () => {
+    const source = `import { Effect } from "effect"
+
+export clean = (names: Array<String>) =>
+  names |> map((name) => name |> trim)
+
+greeting = () => Effect.succeed("Ada")
+
+export main = greeting() |> map((name) => name |> trim)`;
+    const result = compileFunkScript(source);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.typescript).toContain("Array.map");
+    expect(result.typescript).toContain("String.trim");
+    expect(result.typescript).toContain("Effect.map");
+  });
+
   it("supports modularEffectImports option", () => {
     const source = [
       'import { Console } from "effect"',

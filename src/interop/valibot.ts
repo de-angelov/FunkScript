@@ -152,13 +152,14 @@ export function fromValibotSchema(schema: ValibotSchema) {
         result.success
           ? Effect.succeed(result.output)
           : Effect.fail(toEffectIssue(result.issues, ast, input, options));
+      const config = { abortEarly: options.errors !== "all" };
       if (schema.async) {
         return Effect.flatMap(
-          Effect.promise(() => v.safeParseAsync(schema, input)),
+          Effect.promise(() => v.safeParseAsync(schema, input, config)),
           finish,
         );
       }
-      return finish(v.safeParse(schema, input));
+      return finish(v.safeParse(schema, input, config));
     },
   );
   return schema.async ? wrapped : wrapCallableEffectSchema(wrapped);

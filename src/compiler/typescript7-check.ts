@@ -240,13 +240,26 @@ export async function checkTypeScript7(
       ),
     cwd,
   );
+  const exactKeys = [...sources.values()].some(({ ast }) =>
+    ast.body.some((item) => {
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+      return (
+        decl.kind === "SchemaDeclaration" &&
+        decl.body.kind === "RecordSchema" &&
+        decl.body.fields.some((field) => field.optional)
+      );
+    }),
+  );
+  const compilerOptions = exactKeys
+    ? { exactOptionalPropertyTypes: true, ...options?.compilerOptions }
+    : options?.compilerOptions;
   const checkStart = sourceTiming ? performance.now() : 0;
-  const project = session?.prepare(files, options?.compilerOptions);
+  const project = session?.prepare(files, compilerOptions);
   const context =
     project?.context ??
     new TypeScript7Context({
       cwd,
-      compilerOptions: options?.compilerOptions,
+      compilerOptions,
       api: options?.cache ? (incrementalCheckApi ??= new API()) : undefined,
     });
   let snapshotMs = 0;

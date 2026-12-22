@@ -242,7 +242,8 @@ not additional `funkscript` CLI commands. `test:init` exercises generated projec
 `test:bun` runs the Bun executable smoke test plus the Bun loader and in-process run regressions. `site:check` installs the
 site dependencies, builds the Astro site, and verifies every internal link and anchor.
 
-`playground:check` verifies that the browser compiler reports the package version.
+`playground:check` regenerates the browser compiler and declarations in memory
+and checks them against the committed files.
 
 The [AI coding benchmark](../benchmarks/ai/README.md) scores single-file model
 submissions against compiler diagnostics and runtime assertions. Run
@@ -522,7 +523,8 @@ for CI or `"off"` to skip them. `--warnings-as-errors` also applies.
 
 The checker compares type strings from the query engine. A parameter rename
 can trigger review, and changes behind an unchanged alias can be missed.
-Both snapshots use the installed dependencies and current TypeScript settings.
+The baseline includes tracked local TypeScript sources. Both snapshots use the
+installed dependencies and current TypeScript settings.
 File renames count as removals and additions. Escape comparisons use the
 full source span, so edits inside an escape can trigger review even when
 behavior stays the same.

@@ -77,6 +77,7 @@ export function probeCompilerOptions(
 export interface TypeScriptProbeSources {
   getNormalizedFilename(): string;
   getAuxiliarySources(): ReadonlyMap<string, string>;
+  readonly dependencySources?: ReadonlyMap<string, string>;
 }
 
 export type TypeScriptProbeContext = (
@@ -131,6 +132,7 @@ export function createTypeScript7Probe(
           api: (api ??= new API()),
           useProjectConfig: false,
           compilerOptions: options,
+          dependencySources: sources.dependencySources,
         });
         nativeKey = key;
       }

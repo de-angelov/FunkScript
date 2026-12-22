@@ -377,7 +377,10 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
     format: {
       indentSize: config.format?.indentSize ?? 2,
       lineWidth: config.format?.lineWidth ?? 100,
-      pipelineStyle: config.format?.pipelineStyle ?? "bare",
+      pipelineStyle:
+        config.barePipelines === true
+          ? "bare"
+          : (config.format?.pipelineStyle ?? "bare"),
     },
   };
 }
@@ -428,12 +431,8 @@ export function isEffectOnlyFile(
 export function loadFormatConfigForFile(
   filename: string,
 ): FunkScriptProjectConfig["format"] {
-  let dir = path.dirname(path.resolve(filename));
-  for (;;) {
-    if (fs.existsSync(path.join(dir, "funkscript.config.fun")))
-      return loadProjectConfig(dir).format;
-    const parent = path.dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
-  }
+  const { root, config } = loadProjectConfigForFile(filename);
+  return isPathPolicyEnabled(config.barePipelines, root, filename)
+    ? { ...config.format, pipelineStyle: "bare" }
+    : config.format;
 }

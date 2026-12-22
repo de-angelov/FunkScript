@@ -9,7 +9,10 @@ import {
   ensureMonacoConfigured,
   registerFunkScriptSymbolHover,
 } from "./monaco-funkscript.js";
-import { PLAYGROUND_EXAMPLES } from "./playground-examples.js";
+import {
+  PLAYGROUND_EXAMPLES,
+  restorePresetSource,
+} from "./playground-examples.js";
 import {
   decodeShareState,
   encodeShareState,
@@ -22,7 +25,7 @@ export type OutputTab = "typescript" | "ast" | "tokens";
 
 interface StoredPlaygroundState {
   exampleId?: string;
-  code: string;
+  code?: string;
   jsx: boolean;
   modular?: boolean;
 }
@@ -40,11 +43,12 @@ function loadStoredState(): StoredPlaygroundState | null {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredPlaygroundState>;
-    if (typeof parsed.code !== "string") return null;
+    if (typeof parsed.code !== "string" && typeof parsed.exampleId !== "string")
+      return null;
     return {
       exampleId:
         typeof parsed.exampleId === "string" ? parsed.exampleId : undefined,
-      code: parsed.code,
+      code: typeof parsed.code === "string" ? parsed.code : undefined,
       jsx: Boolean(parsed.jsx),
       modular: Boolean(parsed.modular),
     };
@@ -108,7 +112,11 @@ export function initPlayground(root: HTMLElement): void {
     PLAYGROUND_EXAMPLES[0]!;
 
   let isJsx = draft?.jsx ?? initialExample.jsx;
-  const initialCode = draft?.code ?? initialExample.code;
+  const initialCode =
+    shared?.code ??
+    (draft?.code !== undefined
+      ? restorePresetSource(initialExample, draft.code)
+      : initialExample.code);
   if (!shared && modularCheckbox && stored?.modular !== undefined) {
     modularCheckbox.checked = stored.modular;
   }
@@ -132,14 +140,17 @@ export function initPlayground(root: HTMLElement): void {
   }
 
   const inputModel = monaco.editor.createModel(initialCode, "funkscript");
-  const tsModel = monaco.editor.createModel(
-    "",
-    "typescript",
-    monaco.Uri.parse("file:///playground.tsx"),
+  const tsModels = [".ts", ".tsx"].map((extension) =>
+    monaco.editor.createModel(
+      "",
+      "typescript",
+      monaco.Uri.parse(`file:///playground${extension}`),
+    ),
   );
+  const outputTypeScript = () => tsModels[isJsx ? 1 : 0]!;
   let hoverPositions:
     { version: number; offsets: ReadonlyMap<number, number> } | undefined;
-  registerFunkScriptSymbolHover(inputModel, tsModel, (offset) =>
+  registerFunkScriptSymbolHover(inputModel, outputTypeScript, (offset) =>
     hoverPositions?.version === inputModel.getVersionId()
       ? hoverPositions.offsets.get(offset)
       : undefined,
@@ -181,7 +192,7 @@ export function initPlayground(root: HTMLElement): void {
 
   const outputEditor = monaco.editor.create(outputMount, {
     ...sharedEditorOptions,
-    model: tsModel,
+    model: outputTypeScript(),
     readOnly: true,
     domReadOnly: true,
     hover: { enabled: "off", delay: 200 },
@@ -198,7 +209,7 @@ export function initPlayground(root: HTMLElement): void {
 
   const renderOutputTab = () => {
     if (activeTab === "typescript") {
-      outputEditor.setModel(tsModel);
+      outputEditor.setModel(outputTypeScript());
     } else if (activeTab === "ast") {
       outputEditor.setModel(astModel);
     } else {
@@ -251,9 +262,13 @@ export function initPlayground(root: HTMLElement): void {
         window.history.replaceState(null, "", url);
       }
     }
+    const exampleId = exampleSelect?.value;
+    const preset = PLAYGROUND_EXAMPLES.find(
+      (example) => example.id === exampleId,
+    );
     saveStoredState({
-      exampleId: exampleSelect?.value,
-      code,
+      exampleId,
+      code: preset?.code === code ? undefined : code,
       jsx: isJsx,
       modular: Boolean(modularCheckbox?.checked),
     });
@@ -302,6 +317,7 @@ export function initPlayground(root: HTMLElement): void {
       latestAst = JSON.stringify(result.ast, null, 2);
       latestTokens = formatTokens(result.tokens);
 
+      const tsModel = outputTypeScript();
       if (tsModel.getValue() !== latestTs) tsModel.setValue(latestTs);
       if (astModel.getValue() !== latestAst) astModel.setValue(latestAst);
       if (tokensModel.getValue() !== latestTokens)
@@ -321,7 +337,7 @@ export function initPlayground(root: HTMLElement): void {
     } else {
       hoverPositions = undefined;
       latestTs = latestAst = latestTokens = "";
-      for (const model of [tsModel, astModel, tokensModel]) {
+      for (const model of [...tsModels, astModel, tokensModel]) {
         if (model.getValue()) model.setValue("");
       }
       lastErrorLocation = {

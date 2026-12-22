@@ -429,6 +429,8 @@ export function emitCheckedRecordDecoder(
   };
   const emitResultSchema = (type: TypeNode): string =>
     isVoidType(type) ? "Schema.Void" : checkedCodec(type);
+  const callbackCodec = (codec: string): string =>
+    hasEffect ? `Schema.toType(${codec})` : codec;
   const emitArgsSchema = (fn: FunctionTypeNode): string => {
     const fixed = fn.params.filter((param) => !param.isRest);
     const rest = fn.params.find((param) => param.isRest);
@@ -468,6 +470,7 @@ export function emitCheckedRecordDecoder(
           schemaExpr = `${schemaExpr}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(field.defaultValue)})))`;
         }
       }
+      schemaExpr = callbackCodec(schemaExpr);
       return `${emitPropertyKey(field.name.name)}: ${field.optional ? `Schema.optionalKey(${schemaExpr})` : schemaExpr}`;
     })
     .join(", ");
@@ -478,7 +481,9 @@ export function emitCheckedRecordDecoder(
       const key = emitPropertyKey(field.name.name);
       const argsName = `$args${index}`;
       const resultName = `$result${index}`;
-      schemaDeclarations.push(`const ${argsName} = ${emitArgsSchema(fn)};`);
+      schemaDeclarations.push(
+        `const ${argsName} = ${callbackCodec(emitArgsSchema(fn))};`,
+      );
       let call: string;
       if (kind === "effect") {
         ctx.checkedCallbackKinds.add("effect");
@@ -489,7 +494,7 @@ export function emitCheckedRecordDecoder(
           ? ctx.emitTypeNode(output.requirements)
           : "never";
         schemaDeclarations.push(
-          `const ${resultName} = ${emitResultSchema(output.success)};`,
+          `const ${resultName} = ${callbackCodec(emitResultSchema(output.success))};`,
         );
         call = `$funkscriptCheckedEffect(($value as (...values: unknown[]) => Effect.Effect<unknown, ${error}, ${requirements}>), ${argsName}, ${resultName})`;
       } else if (kind === "promise") {
@@ -499,7 +504,7 @@ export function emitCheckedRecordDecoder(
         const promiseResult = returnType.typeArgs?.[0];
         if (!promiseResult) return "";
         schemaDeclarations.push(
-          `const ${resultName} = ${emitResultSchema(promiseResult)};`,
+          `const ${resultName} = ${callbackCodec(emitResultSchema(promiseResult))};`,
         );
         call = `$funkscriptCheckedPromise($value, ${argsName}, ${resultName})`;
       } else if (kind === "void") {
@@ -510,17 +515,20 @@ export function emitCheckedRecordDecoder(
       } else {
         ctx.checkedCallbackKinds.add("sync");
         schemaDeclarations.push(
-          `const ${resultName} = ${emitResultSchema(fn.returnType)};`,
+          `const ${resultName} = ${callbackCodec(emitResultSchema(fn.returnType))};`,
         );
         call = `$funkscriptCheckedSync($value, ${argsName}, ${resultName})`;
       }
       const expression = option
         ? (() => {
             ctx.addEffectImport("Option");
-            return `$value === null || $value === undefined ? Option.none() : Option.some(${call})`;
+            const raw = hasEffect
+              ? `const $value = Option.isOption($input) ? Option.getOrUndefined($input) : $input; `
+              : `const $value = $input; `;
+            return `{ ${raw}return $value === null || $value === undefined ? Option.none() : Option.some(${call}); }`;
           })()
         : call;
-      return `${key}: ($value: unknown) => ${expression}`;
+      return `${key}: (${option ? "$input" : "$value"}: unknown) => ${expression}`;
     })
     .join(", ");
   const optionKeys = callbacks

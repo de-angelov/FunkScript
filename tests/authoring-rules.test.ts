@@ -141,6 +141,25 @@ ts { const fromTs = raw; }`;
   expect(unused).toEqual([1, 4, 5, 6, 8]);
 });
 
+it("reports unused Effect binds but permits discards and the shorthand result", async () => {
+  const result = await typeCheck(
+    `import { Effect } from "effect"
+export main = effect {
+  unused <- Effect.succeed(1)
+  _ <- Effect.succeed(2)
+  => result <- Effect.succeed(3)
+}`,
+    "effect-unused.fun",
+    { ruleSettings: { noUnusedBindings: "error" } },
+  );
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({
+      diagnosticCode: "FS_NO_UNUSED_BINDINGS",
+      line: 3,
+    }),
+  ]);
+});
+
 it("warns about unchecked callback contracts and can escalate them to errors", async () => {
   const source = `export schema MapHandler = {
   run: (value: Map<String, Number>) => Void

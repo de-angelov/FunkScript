@@ -785,10 +785,13 @@ export class Emitter {
       if (!decl || decl.kind !== "ImportDeclaration") return names;
       const index = this.program!.body.indexOf(decl);
       bodyParts[index] = "";
-      const userNames = decl.specifiers.map(
-        (spec) =>
-          `${spec.isTypeOnly ? "type " : ""}${spec.imported.name}${spec.imported.name === spec.local.name ? "" : ` as ${spec.local.name}`}`,
-      );
+      const userNames = decl.specifiers.map((spec) => {
+        const names =
+          spec.imported.name === spec.local.name
+            ? this.emitIdentifier(spec.local)
+            : `${this.emitIdentifier(spec.imported)} as ${this.emitIdentifier(spec.local)}`;
+        return `${spec.isTypeOnly ? "type " : ""}${names}`;
+      });
       return [...userNames, ...names];
     };
     if (generatedEffectImports.length > 0) {
@@ -1955,6 +1958,9 @@ export class Emitter {
       bindings: this.bindings,
       pipelineCompanions: this.options.pipelineCompanions,
       allowAmbiguousPipeline: this.options.allowAmbiguousPipeline,
+      sourceType: (source) => this.getTypeNodeForExpression(source),
+      isLocalName: (name) =>
+        this.variableTypeScopes.some((scope) => scope.has(name)),
       isUserBinding: (name) => this.isUserBinding(name),
       effectImports: this.effectImports,
       esToolkitImports: this.esToolkitImports,
@@ -2292,11 +2298,7 @@ export class Emitter {
           const offset = expr.span.start.offset;
           return `__funkscriptStringOperand(${offset}, "+", ${left}) + __funkscriptStringOperand(${offset}, "+", ${right})`;
         }
-        const sum = `${left} + ${right}`;
-        if (this.options.markNumericComparisonOperands && !(a && b)) {
-          return `__funkscriptNumericOperand(${expr.span.start.offset}, "+", ${sum})`;
-        }
-        return sum;
+        return `${left} + ${right}`;
       }
       case "and":
         return `${markBoolean(expr.left, emitOperand(expr.left, "left", true))} && ${markBoolean(expr.right, emitOperand(expr.right, "right", true))}`;

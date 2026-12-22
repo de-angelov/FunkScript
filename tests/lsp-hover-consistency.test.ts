@@ -22,6 +22,11 @@ function hoverAt(source: string, word: string, occurrence = 0): string {
 }
 
 describe("hover consistency", () => {
+  it("preserves literal import-like text and whitespace in inferred types", () => {
+    const source = `export make = () => ts { "import('audit').Foo  bar" as const }`;
+    expect(hoverAt(source, "make")).toContain("\"import('audit').Foo  bar\"");
+  });
+
   it("retains tailrec in declaration and call signatures", () => {
     const source = `export tailrec down = (n: Number): Number =>
   match

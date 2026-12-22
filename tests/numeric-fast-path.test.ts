@@ -2,22 +2,31 @@ import { describe, expect, it, vi } from "vitest";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 import { validateNumericComparisons } from "../src/compiler/numeric-comparisons.js";
+import { validateStringConversions } from "../src/compiler/string-conversions.js";
 import { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
 import { TypeScript7Context } from "../src/compiler/typescript7-context.js";
 import * as path from "node:path";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-function validate(source: string): void {
+function validate(
+  source: string,
+  check: (
+    ast: ReturnType<Parser["parse"]>,
+    source: string,
+    context: TypeScriptCompilationContext,
+  ) => void = validateNumericComparisons,
+): void {
   const ast = new Parser(
     new Lexer(source, "test.fun").tokenize(),
     "test.fun",
     source,
   ).parse();
-  validateNumericComparisons(ast, source, {
-    getNormalizedFilename: () => path.resolve("numeric-fast-path-test.ts"),
-    getAuxiliarySources: () => new Map(),
-  } as unknown as TypeScriptCompilationContext);
+  check(
+    ast,
+    source,
+    new TypeScriptCompilationContext("numeric-fast-path-test.ts"),
+  );
 }
 
 describe("numeric comparison fast path", () => {
@@ -157,11 +166,14 @@ describe("addition without implicit string conversion", () => {
     'export mixed = (n: Number) => effect {\n  => "count: " + n\n}',
     'export mixed = (n: Number) => "n=" + (n + 1)',
   ])("rejects %s", (source) => {
-    expect(() => validate(source)).toThrow(/string interpolation/);
+    expect(() => validate(source, validateStringConversions)).toThrow(
+      /string interpolation/,
+    );
   });
   it("allows explicit interpolation, arithmetic and text concatenation", () => {
     validate(
       'export sum = (n: Number) => n + 2\nexport label = (name: String) => "Hi " + name\nexport text = (n: Number) => "Count: {n}"',
+      validateStringConversions,
     );
   });
 });

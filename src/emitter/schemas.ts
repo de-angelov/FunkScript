@@ -74,7 +74,10 @@ export function emitSchemaDeclaration(
       ctx.addEffectImport("Schema");
       const schemaFields = decl.body.fields
         .map((f) => {
-          const fieldKey = emitPropertyKey(f.name.name);
+          const fieldKey =
+            emitPropertyKey(f.name.name) === f.name.name
+              ? ctx.emitBindingTarget(f.name)
+              : emitPropertyKey(f.name.name);
           const optionInner =
             !f.optional && !f.defaultValue
               ? extractOptionInnerType(f.typeAnnotation)
@@ -89,7 +92,7 @@ export function emitSchemaDeclaration(
           return `  ${fieldKey}: ${schema}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(f.defaultValue)})))`;
         })
         .join(",\n");
-      return `${exp}const ${name} = Schema.Struct({\n${schemaFields}\n});\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
+      return `${exp}const ${ctx.emitBindingTarget(decl.id)} = Schema.Struct({\n${schemaFields}\n});\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
     }
     case "TaggedUnionSchema": {
       ctx.addEffectImport("Data");

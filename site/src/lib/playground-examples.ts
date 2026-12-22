@@ -231,3 +231,14 @@ export main = sumTo(100000, 0)
 `,
   },
 ];
+
+export function restorePresetSource(
+  preset: PlaygroundExample,
+  savedCode: string,
+): string {
+  if (preset.id !== "effect-service") return savedCode;
+  const previous = preset.code
+    .replace("Typed errors and", "Typed errors, services, and")
+    .replace("User.make({ id, email })", "User({ id, email })");
+  return savedCode === previous ? preset.code : savedCode;
+}

@@ -347,6 +347,20 @@ describe("FunkScript Code Formatter", () => {
     expect(onPipelineSkip).toHaveBeenCalledWith(formatted.skippedStages[0]);
   });
 
+  it("preserves comments on the final bind and the effect block's closing brace", () => {
+    const source = `export calculate = effect {
+  => n <- Effect.succeed(1) // result
+} // keep the closing comment`;
+    const formatted = format(source);
+    expect(formatted).toContain("Effect.succeed(1)  // result");
+    expect(formatted).toContain("}  // keep the closing comment");
+    expect(format(formatted)).toBe(formatted);
+    const nested = format(
+      "export main = run(effect { => n <- Effect.succeed(1) }) // call",
+    );
+    expect(nested).toContain("})  // call");
+  });
+
   it("formats Effect blocks and pipelines idempotently", () => {
     const source = `result =\n  effect {\n    value <- fetch()\n    => value |> normalize\n  }`;
     const formatted = format(source);

@@ -116,6 +116,40 @@ ts { const extra = 2; }`,
   }
 }, 120000);
 
+it("compares exports inferred through historical TypeScript helpers", async () => {
+  const { compareProject } = await import("../src/cli/compare-project.js");
+  const root = mkdtempSync(path.resolve(".compare-typescript-"));
+  try {
+    const source = path.join(root, "api.fun");
+    const helper = path.join(root, "helper.ts");
+    const api = 'import { read } from "./helper.js"\nexport answer = read()';
+    writeFileSync(source, api);
+    writeFileSync(helper, 'export const read = (): string => "Ada";');
+    const { changes } = await compareProject(
+      new Map([
+        [source, api],
+        [helper, "export const read = (): number => 42;"],
+      ]),
+      [source],
+      [source],
+      {
+        preservePublicApi: "error",
+        preserveErrorChannels: "off",
+        noNewEscapes: "off",
+      },
+    );
+    expect([...changes.values()]).toEqual([
+      expect.objectContaining({
+        symbol: "answer",
+        before: "binding number",
+        after: "binding string",
+      }),
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it("tracks whole edited escapes, repeated JS calls and unchanged moved escapes", async () => {
   const { compareProject } = await import("../src/cli/compare-project.js");
   const root = mkdtempSync(path.resolve(".compare-escapes-"));

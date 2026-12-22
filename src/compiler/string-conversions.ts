@@ -79,7 +79,10 @@ function isDynamic(type: Type): boolean {
 }
 
 function interpolatableKind(type: Type, checker: Checker): boolean {
-  return isDynamic(type) || primitiveKinds(type, checker) !== undefined;
+  return (
+    Boolean(type.flags & (TypeFlags.Any | TypeFlags.Never)) ||
+    primitiveKinds(type, checker) !== undefined
+  );
 }
 
 function singleKind(
@@ -150,7 +153,6 @@ export function validateStringConversions(
   let hasConversion = false;
   walkAst(ast, (node) => {
     if (hasConversion) return false;
-    if (node.kind === "TaggedTemplateExpression") return false;
     if (
       (node.kind === "StringLiteral" || node.kind === "TemplateLiteral") &&
       node.parts.some((part) => part.kind === "StringInterpolationPart")

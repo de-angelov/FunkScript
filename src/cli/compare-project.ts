@@ -9,6 +9,7 @@ import {
 } from "../compiler/check.js";
 import { auditEscapeHatches } from "../compiler/escape-audit.js";
 import { collectFunSourceGraph } from "../compiler/modules/source-graph.js";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { queryVirtualFiles, type QueriedSymbol } from "../compiler/query.js";
 import {
   resolveRuleSettings,
@@ -35,7 +36,12 @@ async function contracts(targets: string[], sources?: Map<string, string>) {
     graph.map(({ file, source }) => [file, source]),
   );
   const report = await Effect.runPromise(
-    queryVirtualFiles(files, { includeModuleExports: true }),
+    queryVirtualFiles(files, {
+      includeModuleExports: true,
+      auxiliaryTypeScript:
+        sources &&
+        new Map([...sources].filter(([file]) => !isFunSourceFile(file))),
+    }),
   );
   return new Map(
     report.files.map(({ file, symbols }) => [

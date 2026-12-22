@@ -746,7 +746,7 @@ export class Lexer {
 
       if ((c === "$" && this.peekAhead(1) === "{") || c === "{") {
         const isDollar = c === "$";
-        if (buffer.length > 0) {
+        if (!isContinuation || buffer.length > 0) {
           this.tokens.push({
             type: TokenType.TEMPLATE_PART,
             value: buffer,

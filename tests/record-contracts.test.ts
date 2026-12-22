@@ -308,6 +308,37 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
     });
   }, 60000);
 
+  it("preserves decoded Option fields across both sides of checked Effect callbacks", async () => {
+    const source = `export schema Input = { value: Option<String> }
+export schema Handler = { run: (input: Input) => Effect<Input> }
+export decode = (handler: Handler) => HandlerDecodeChecked(handler)`;
+    const checked = await typeCheck(source, "decoded-callback.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { decode } = await execute(source, {
+      filename: "decoded-callback.fun",
+      scope: {
+        $funkscriptCheckedEffect: checkedEffect,
+        $funkscriptDecodeCheckedRecord: decodeCheckedRecord,
+      },
+    });
+    const input = { value: Option.some("Ada") };
+    const handler = decode({
+      run: (received: typeof input) => Effect.succeed(received),
+    });
+    expect(await Effect.runPromise(handler.run(input))).toEqual(input);
+  }, 60000);
+
+  it("rejects explicit undefined for a typed optional key", async () => {
+    const result = await typeCheck(
+      `import { Option } from "effect"
+export schema Wire = { name?: String }
+export accepted: Wire = { name: Option.getOrUndefined(Option.none()) }`,
+      "optional-wire.fun",
+    );
+    expect(result.success).toBe(false);
+    expect(result.formattedOutput).toContain("exactOptionalPropertyTypes");
+  });
+
   it("validates tagged payloads on both sides of an Effect callback", async () => {
     const source = `import { Effect } from "effect"
 export schema Event =
