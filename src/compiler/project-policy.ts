@@ -34,6 +34,7 @@ export function projectCheckOptions(
     allowHoles: !!overrides.allowHoles || policy.allowHoles === true,
     allowEarlyReturns:
       !!overrides.allowEarlyReturns || policy.allowEarlyReturns === true,
+    allowEffectReturnBind: policy.allowEffectReturnBind ?? true,
     noTsPaths: paths(policy.noTs),
     noGlobalThisPaths: paths(policy.noGlobalThis),
     barePipelinesPaths: paths(policy.barePipelines),
@@ -75,6 +76,7 @@ export function fileCompileOptions(
       options.allowEarlyReturns,
       options.allowEarlyReturnsPaths,
     ),
+    allowEffectReturnBind: options.allowEffectReturnBind ?? true,
     maxDestructureDepth:
       options.noDeepDestructurePaths && !noDeepDestructure
         ? undefined

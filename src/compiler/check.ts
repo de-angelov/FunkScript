@@ -115,6 +115,8 @@ export interface CheckOptions {
   /** Allow early returns ('when (...) =>') during type-checking (defaults to false). */
   allowEarlyReturns?: boolean;
   allowEarlyReturnsPaths?: string[];
+  /** Allow the final-effect shorthand `=> name <- operation()` (defaults to true). */
+  allowEffectReturnBind?: boolean;
   compilerOptions?: RawCompilerOptions;
   cwd?: string;
   highlightCode?: boolean;

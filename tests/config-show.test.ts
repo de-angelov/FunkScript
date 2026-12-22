@@ -37,6 +37,63 @@ describe("config show CLI", () => {
     expect(JSON.parse(result.stdout).rules.maxMatchDepth).toBe(0);
   });
 
+  it("can disable the final effect bind shorthand for check and emit", () => {
+    const dir = project();
+    const config = path.join(dir, "funkscript.config.fun");
+    const sourceFile = path.join(dir, "sample.fun");
+    const source = `import { Effect } from "effect"
+export example = effect { => value <- Effect.succeed(42) }
+`;
+
+    writeFileSync(sourceFile, source);
+    expect(run(dir, ["emit", "sample.fun"]).status).toBe(0);
+
+    writeFileSync(
+      config,
+      "export config = { rules: { allowEffectReturnBind: false } }",
+    );
+    const report = JSON.parse(
+      run(dir, ["config", "rules", "--file", "sample.fun", "--json"]).stdout,
+    );
+    expect(report.config.rules.allowEffectReturnBind).toBe(false);
+    const active = report.active.find(
+      (rule: { id: string }) => rule.id === "rules.allowEffectReturnBind",
+    );
+    expect(active).toMatchObject({
+      diagnosticCode: "FS_POLICY",
+      severity: "error",
+    });
+
+    const checked = run(dir, ["check", "sample.fun", "--json"]);
+    expect(checked.status).toBe(1);
+    expect(JSON.parse(checked.stdout).diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "FS_POLICY",
+        line: 2,
+        help: active.action,
+      }),
+    );
+    const emitted = run(dir, ["emit", "sample.fun"]);
+    expect(emitted.status).toBe(1);
+    expect(emitted.stderr).toContain("Final effect bind shorthand");
+
+    writeFileSync(
+      sourceFile,
+      source.replace(
+        "=> value <- Effect.succeed(42)",
+        "value <- Effect.succeed(42)\n  => value",
+      ),
+    );
+    expect(run(dir, ["emit", "sample.fun"]).status).toBe(0);
+
+    writeFileSync(sourceFile, source);
+    writeFileSync(
+      config,
+      "export config = { rules: { allowEffectReturnBind: true } }",
+    );
+    expect(run(dir, ["emit", "sample.fun"]).status).toBe(0);
+  });
+
   it("returns actionable rules for a file before it exists", () => {
     const dir = project();
     writeFileSync(

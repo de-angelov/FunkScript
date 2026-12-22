@@ -26,7 +26,11 @@ import {
   DEFAULT_MAX_MATCH_DEPTH,
   isPathPolicyEnabled,
 } from "./compiler/project-config.js";
-import { checkMatchDepth } from "./compiler/rules/control-flow.js";
+import {
+  checkMatchDepth,
+  EFFECT_RETURN_BIND_ACTION,
+  EFFECT_RETURN_BIND_MESSAGE,
+} from "./compiler/rules/control-flow.js";
 import { generateSourceMap } from "./compiler/source-map.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
@@ -71,6 +75,8 @@ export interface CompileOptions {
   /** Allow early returns ('when (...) =>') during compilation (defaults to false). */
   allowEarlyReturns?: boolean;
   allowEarlyReturnsPaths?: string[];
+  /** Allow the final-effect shorthand `=> name <- operation()` (defaults to true). */
+  allowEffectReturnBind?: boolean;
   policyRoot?: string;
   outputFile?: string;
   context?: TypeScriptCompilationContext;
@@ -224,6 +230,16 @@ function validateSourcePolicies(
       filename,
     );
   if (!allowEarlyReturns) validateNoEarlyReturns(ast);
+  if (options?.allowEffectReturnBind === false) {
+    walkAst(ast, (node) => {
+      if (node.kind === "EffectBlockExpression" && node.hasReturnBind) {
+        throw new FunkScriptError(
+          `${EFFECT_RETURN_BIND_MESSAGE} ${EFFECT_RETURN_BIND_ACTION}`,
+          node.body.at(-1)?.span ?? node.span,
+        );
+      }
+    });
+  }
   if (options?.effectOnly) validateEffectOnly(ast, options, filename);
   else if (options?.noTs) validateNoTs(ast);
   if (options?.noGlobalThis) validateNoGlobalThis(ast);
@@ -902,6 +918,7 @@ export const checkString = (
     | "allowHoles"
     | "allowEarlyReturns"
     | "allowEarlyReturnsPaths"
+    | "allowEffectReturnBind"
   >,
 ): Effect.Effect<Program, CompilerError> =>
   Effect.try({

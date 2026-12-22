@@ -31,6 +31,7 @@ export interface FunkScriptProjectConfig {
   modularEffectImports?: boolean;
   allowHoles?: boolean | string[];
   allowEarlyReturns?: boolean | string[];
+  allowEffectReturnBind?: boolean;
   ruleSettings?: RuleSettings;
 }
 
@@ -40,6 +41,7 @@ const CONFIG_GROUPS = {
     "maxDestructureDepth",
     "noDeepDestructure",
     "allowEarlyReturns",
+    "allowEffectReturnBind",
     "allowHoles",
     "barePipelines",
   ],
@@ -192,6 +194,10 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         (config.ruleSettings ??= {}).strict = entry.value.value;
       } else if (isRuleName(name)) {
         readRuleSetting((config.ruleSettings ??= {}), name, entry.value);
+      } else if (name === "allowEffectReturnBind") {
+        if (entry.value.kind !== "BooleanLiteral")
+          throw new Error("allowEffectReturnBind must be a boolean");
+        config.allowEffectReturnBind = entry.value.value;
       } else if (name === "maxMatchDepth") {
         if (
           entry.value.kind !== "NumberLiteral" ||
@@ -341,6 +347,7 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
         config.maxDestructureDepth ?? (restrictsDestructuring ? 2 : null),
       noDeepDestructure,
       allowEarlyReturns: config.allowEarlyReturns ?? false,
+      allowEffectReturnBind: config.allowEffectReturnBind ?? true,
       allowHoles: config.allowHoles ?? false,
       barePipelines: config.barePipelines ?? false,
       strict: config.ruleSettings?.strict ?? false,

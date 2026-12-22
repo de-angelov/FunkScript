@@ -2591,7 +2591,9 @@ export processFile = (path: String) => effect {
 ```
 
 The shorthand takes a single binding name and must be the last statement in
-the block. Both forms use the same error propagation and scoping. A block with
+the block. Both forms use the same error propagation and scoping. Set
+`rules.allowEffectReturnBind: false` in `funkscript.config.fun` to require
+separate bind and return statements. A block with
 only that step can fit on one line:
 
 ```funkscript

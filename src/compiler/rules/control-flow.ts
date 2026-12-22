@@ -2,6 +2,11 @@ import type { ASTNode, Program } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
+export const EFFECT_RETURN_BIND_MESSAGE =
+  "Final effect bind shorthand ('=> name <- operation()') is disabled.";
+export const EFFECT_RETURN_BIND_ACTION =
+  "Bind the effect with 'name <- operation()' and return it on a separate line with '=> name'.";
+
 interface ControlFlowPolicy {
   allowHoles: boolean;
   allowEarlyReturns: boolean;

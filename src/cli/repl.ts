@@ -247,6 +247,7 @@ export async function compileReplCode(
         maxMatchDepth: policyOptions.maxMatchDepth,
         allowHoles: policyOptions.allowHoles,
         allowEarlyReturns: policyOptions.allowEarlyReturns,
+        allowEffectReturnBind: policyOptions.allowEffectReturnBind,
         cwd: projectRoot,
       },
     ),

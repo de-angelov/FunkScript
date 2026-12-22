@@ -429,6 +429,10 @@ Set `1` for the previous strict limit or `0` for unlimited depth.
 A `catch` arm adds a level, but the `catch` itself is exempt.
 The same limits apply to `tailrec` functions.
 
+`rules.allowEffectReturnBind` defaults to `true`. Set it to `false` to require
+`name <- operation()` followed by `=> name` instead of the combined
+`=> name <- operation()` shorthand.
+
 Older flat keys remain valid. Declare each setting once. For example, using
 both `maxMatchDepth` and `rules.maxMatchDepth` is an error. Keep `entry` at
 the top level. In the report, `entry: null` indicates automatic entry detection

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Set `rules.allowEffectReturnBind: false` in `funkscript.config.fun` to require
+  separate bind and return statements in Effect blocks. The combined
+  `=> name <- operation()` shorthand remains enabled by default.
+
 ## 0.2.34
 
 - Interpolating a renderer result that may be asynchronous now suggests resolving

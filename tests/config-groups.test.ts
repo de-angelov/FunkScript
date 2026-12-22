@@ -22,6 +22,7 @@ function readConfig(record: string) {
 }
 
 const defaultRules = {
+  allowEffectReturnBind: true,
   strict: false,
   noOrDie: "off",
   noSwallowedErrors: "off",
@@ -50,6 +51,7 @@ describe("grouped project configuration", () => {
         maxDestructureDepth: 4,
         noDeepDestructure: ["app"],
         allowEarlyReturns: false,
+        allowEffectReturnBind: false,
         allowHoles: ["app/drafts"],
       },
       barePipelines: true,
@@ -63,6 +65,7 @@ describe("grouped project configuration", () => {
       maxDestructureDepth: 4,
       noDeepDestructure: ["app"],
       allowEarlyReturns: false,
+      allowEffectReturnBind: false,
       allowHoles: ["app/drafts"],
       barePipelines: true,
       noTs: ["app/domain"],
@@ -79,6 +82,7 @@ describe("grouped project configuration", () => {
         maxDestructureDepth: 4,
         noDeepDestructure: ["app"],
         allowEarlyReturns: false,
+        allowEffectReturnBind: false,
         allowHoles: ["app/drafts"],
         barePipelines: true,
       },
@@ -203,6 +207,10 @@ describe("grouped project configuration", () => {
     ["{ rules: { maxMatchDepth: -1 } }", "maxMatchDepth"],
     ["{ maxMatchDepth: 1.5 }", "maxMatchDepth"],
     ['{ rules: { maxMatchDepth: "3" } }', "maxMatchDepth"],
+    [
+      '{ rules: { allowEffectReturnBind: ["app"] } }',
+      "allowEffectReturnBind must be a boolean",
+    ],
     ['{ rules: { strict: "warning" } }', "rules.strict must be a boolean"],
     ['{ rules: { noConsole: "warn" } }', "rules.noConsole must be"],
     ["{ rules: { noConsole: 3 } }", "rules.noConsole must be"],

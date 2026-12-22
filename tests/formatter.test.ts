@@ -479,6 +479,24 @@ export checkNumber = (n: Number) =>
     expect(format(formatted)).toBe(formatted);
   });
 
+  it("preserves inline and multiline catch arms inside a match branch", () => {
+    const inline = `export recipients = (audience: Audience) =>
+  match audience
+    | Team(id) =>
+        teamEmails(id)
+        |> catch | DirectoryUnavailable => cachedEmails(id)
+    | Direct(emails) => Effect.succeed(emails)
+`;
+    const multiline = inline.replace(
+      "|> catch | DirectoryUnavailable",
+      "|> catch\n          | DirectoryUnavailable",
+    );
+
+    assertFormat(inline, inline);
+    assertFormat(multiline, multiline);
+    expect(operatorTree(inline)).toEqual(operatorTree(multiline));
+  });
+
   it("formats effect blocks with bindings and discards", () => {
     const unformatted = `
 export program =

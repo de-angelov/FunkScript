@@ -5,6 +5,10 @@ import {
   toErrorMessage,
 } from "../errors.js";
 import type { TypeCheckDiagnostic } from "./check.js";
+import {
+  EFFECT_RETURN_BIND_ACTION,
+  EFFECT_RETURN_BIND_MESSAGE,
+} from "./rules/control-flow.js";
 import { ImportedSchemaError } from "./schemas/imported-schemas.js";
 import { syntaxGuidance } from "./syntax-guidance.js";
 
@@ -90,6 +94,11 @@ export function compileFailureDiagnostic(
       "In-place mutation is quarantined in FunkScript. Arrays and records are immutable by default outside 'mut (draft) =>' blocks.";
     suggestedAction =
       "Use immutable functional alternatives (e.g. 'Array.append', 'Array.modify') or wrap local mutations in 'mut (draft) => { ... }'.";
+  } else if (compErr.message.startsWith(EFFECT_RETURN_BIND_MESSAGE)) {
+    code = "POLICY";
+    diagnosticCode = "FS_POLICY";
+    explanation = "The project has disabled the final effect bind shorthand.";
+    suggestedAction = EFFECT_RETURN_BIND_ACTION;
   } else if (
     compErr.message.includes("TypeScript escapes are disabled by --no-ts") ||
     compErr.message.includes("AssemblyScript blocks are disabled by --no-ts") ||

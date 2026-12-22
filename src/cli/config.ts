@@ -16,6 +16,10 @@ import {
   fileCompileOptions,
   projectCheckOptions,
 } from "../compiler/project-policy.js";
+import {
+  EFFECT_RETURN_BIND_ACTION,
+  EFFECT_RETURN_BIND_MESSAGE,
+} from "../compiler/rules/control-flow.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 
 function fileConfig(
@@ -87,6 +91,12 @@ export function authoringRules(
       "rules.allowEarlyReturns",
       "Early returns are disabled.",
       "Return a match expression instead of an early when clause.",
+    );
+  if (!rules.allowEffectReturnBind)
+    add(
+      "rules.allowEffectReturnBind",
+      EFFECT_RETURN_BIND_MESSAGE,
+      EFFECT_RETURN_BIND_ACTION,
     );
   if (!rules.allowHoles)
     add(
