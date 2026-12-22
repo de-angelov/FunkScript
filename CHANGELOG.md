@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.36
+
 - Inferred function hovers reuse visible type aliases, drop inline import
   qualifiers, and spell Effect's `Option`/`Result` types in FunkScript style.
 - Hovering members, record keys, imports, comments, strings, or TypeScript
