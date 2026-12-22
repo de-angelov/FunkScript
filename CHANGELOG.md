@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Member hovers reuse exported type aliases from imported project modules,
+  keeping generic return types such as UI element message unions compact.
+
 ## 0.2.36
 
 - Inferred function hovers reuse visible type aliases, drop inline import

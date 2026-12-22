@@ -191,13 +191,15 @@ function stripImportQualifiers(typeText: string): string {
 /**
  * TypeScript loses alias names when it expands generic instantiations such as
  * `Step<AppModel, AppMessage, ...>` into structural object types. Reuse named
- * type aliases visible in the file so hover output stays compact and readable.
- * Also drop inline `import("...")` qualifiers, which have no FunkScript spelling.
+ * type aliases visible in the file or exported by imported project modules so
+ * hover output stays compact and readable. Also drop inline `import("...")`
+ * qualifiers, which have no FunkScript spelling.
  */
 function createTypeShortener(
   sourceFile: ts.SourceFile,
   checker: Checker,
   node: ts.Node,
+  importedSourceFiles: readonly ts.SourceFile[] = [],
 ): (typeText: string) => string {
   let replacements: Array<{ expanded: string; name: string }> | undefined;
   const resolveReplacements = (): Array<{ expanded: string; name: string }> => {
@@ -227,22 +229,44 @@ function createTypeShortener(
         // Ignore symbols the native checker cannot describe.
       }
     };
-    for (const statement of sourceFile.statements) {
-      if (ts.isImportDeclaration(statement)) {
-        const bindings = statement.importClause?.namedBindings;
-        if (bindings && ts.isNamedImports(bindings)) {
-          for (const element of bindings.elements) {
-            consider(
-              checker.getSymbolAtLocation(element.name),
-              element.name.text,
-            );
-          }
+    const isExported = (statement: ts.Statement): boolean => {
+      const getModifiers = (
+        statement as {
+          getModifiers?: () => readonly { kind: ts.SyntaxKind }[] | undefined;
         }
-      } else if (ts.isTypeAliasDeclaration(statement)) {
-        consider(
-          checker.getSymbolAtLocation(statement.name),
-          statement.name.text,
-        );
+      ).getModifiers;
+      return (getModifiers?.call(statement) ?? []).some(
+        (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+      );
+    };
+    const collectAliases = (file: ts.SourceFile, imported: boolean): void => {
+      for (const statement of file.statements) {
+        if (ts.isImportDeclaration(statement)) {
+          if (imported) continue;
+          const bindings = statement.importClause?.namedBindings;
+          if (bindings && ts.isNamedImports(bindings)) {
+            for (const element of bindings.elements) {
+              consider(
+                checker.getSymbolAtLocation(element.name),
+                element.name.text,
+              );
+            }
+          }
+        } else if (
+          ts.isTypeAliasDeclaration(statement) &&
+          (!imported || isExported(statement))
+        ) {
+          consider(
+            checker.getSymbolAtLocation(statement.name),
+            statement.name.text,
+          );
+        }
+      }
+    };
+    collectAliases(sourceFile, false);
+    for (const file of importedSourceFiles) {
+      if (path.resolve(file.fileName) !== path.resolve(sourceFile.fileName)) {
+        collectAliases(file, true);
       }
     }
     replacements = [...aliases.values()].sort(
@@ -296,7 +320,7 @@ export function hoverSymbolTypeScript7(
         nodeImportsFrom: text,
         reuseNativeProcess: true,
       },
-      (sourceFile, checker) => {
+      (sourceFile, checker, _api, program) => {
         const selected = selectSymbolMatch(
           sourceFile,
           checker,
@@ -306,7 +330,23 @@ export function hoverSymbolTypeScript7(
         );
         if (!selected) return null;
         const { symbol, node } = selected;
-        const shorten = createTypeShortener(sourceFile, checker, node);
+        const currentFile = path.resolve(sourceFile.fileName);
+        const importedSourceFiles: ts.SourceFile[] = [];
+        const seenFiles = new Set([currentFile]);
+        for (const filename of files.keys()) {
+          const imported = program.getSourceFile(path.resolve(filename));
+          if (!imported) continue;
+          const resolved = path.resolve(imported.fileName);
+          if (seenFiles.has(resolved)) continue;
+          seenFiles.add(resolved);
+          importedSourceFiles.push(imported);
+        }
+        const shorten = createTypeShortener(
+          sourceFile,
+          checker,
+          node,
+          importedSourceFiles,
+        );
         const valueType = checker.getTypeOfSymbolAtLocation(symbol, node);
         const resolved =
           valueType.flags & TypeFlags.Any &&

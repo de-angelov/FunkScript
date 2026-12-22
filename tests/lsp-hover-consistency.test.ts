@@ -290,6 +290,49 @@ export apply = (step: PersonUpdate, person: Person) => step.set(person)
     }
   });
 
+  it("shortens aliases from imported project modules on member hovers", () => {
+    const directory = mkdtempSync(join(process.cwd(), ".tmp-hover-member-"));
+    try {
+      writeFileSync(
+        join(directory, "messages.fun"),
+        `export schema Message =
+  | First(alpha: String, beta: String, gamma: String)
+  | Second(alpha: String, beta: String, gamma: String)
+  | Third(alpha: String, beta: String, gamma: String)
+  | Fourth(alpha: String, beta: String, gamma: String)
+`,
+      );
+      writeFileSync(
+        join(directory, "box.fun"),
+        `import { Message } from "./messages.fun"
+export schema Box<A> = {
+  value: A
+  set: (value: A) => A
+}
+export schema MessageBox = Box<Message>
+`,
+      );
+      const source = `import { MessageBox } from "./box.fun"
+export read = (box: MessageBox) => box.set
+`;
+      const file = join(directory, "app.fun");
+      writeFileSync(file, source);
+      const match = source.match(/box\.(set)/)!;
+      const before = source.slice(0, match.index! + "box.".length);
+      const hover = findHover(source, pathToFileURL(file).href, {
+        line: before.split("\n").length - 1,
+        character: before.length - before.lastIndexOf("\n") - 1,
+      });
+      const value = (hover?.contents as { value?: string })?.value ?? "";
+
+      expect(value).toContain("box.set: (value: Message) => Message");
+      expect(value).not.toContain("readonly alpha");
+      expect(value.length).toBeLessThan(500);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it("does not report banned syntax for valid member, key, and non-code contexts", () => {
     const hoverTextAt = (source: string, target: string): string => {
       const index = source.indexOf(target);

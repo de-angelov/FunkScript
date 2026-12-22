@@ -235,7 +235,12 @@ export function inspectEditorTypeScript<T>(
     nodeImportsFrom?: string;
     reuseNativeProcess?: boolean;
   },
-  inspect: (sourceFile: SourceFile, checker: Checker, api: API) => T,
+  inspect: (
+    sourceFile: SourceFile,
+    checker: Checker,
+    api: API,
+    program: Program,
+  ) => T,
 ): T | undefined {
   syncJsxProbeIntrinsic(files, options.jsx);
   const includeNodeTypes = [
@@ -257,8 +262,8 @@ export function inspectEditorTypeScript<T>(
       const program = project.snapshot.getProgram(project.programId);
       const activeProject = project.snapshot.getProject(project.programId);
       const sourceFile = program?.getSourceFile(file);
-      if (activeProject && sourceFile)
-        return inspect(sourceFile, activeProject.checker, api);
+      if (activeProject && sourceFile && program)
+        return inspect(sourceFile, activeProject.checker, api, program);
       return undefined;
     }
 
@@ -271,7 +276,7 @@ export function inspectEditorTypeScript<T>(
       const project = snapshot.getProject(program.id);
       const sourceFile = program.getSourceFile(file);
       if (project && sourceFile)
-        return inspect(sourceFile, project.checker, api);
+        return inspect(sourceFile, project.checker, api, program);
     } finally {
       snapshot.dispose();
     }
