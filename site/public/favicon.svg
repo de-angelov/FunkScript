@@ -1,9 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 128 128">
-    <path d="M50.4 78.5a75.1 75.1 0 0 0-28.5 6.9l24.2-65.7c.7-2 1.9-3.2 3.4-3.2h29c1.5 0 2.7 1.2 3.4 3.2l24.2 65.7s-11.6-7-28.5-7L67 45.5c-.4-1.7-1.6-2.8-2.9-2.8-1.3 0-2.5 1.1-2.9 2.7L50.4 78.5Zm-1.1 28.2Zm-4.2-20.2c-2 6.6-.6 15.8 4.2 20.2a17.5 17.5 0 0 1 .2-.7 5.5 5.5 0 0 1 5.7-4.5c2.8.1 4.3 1.5 4.7 4.7.2 1.1.2 2.3.2 3.5v.4c0 2.7.7 5.2 2.2 7.4a13 13 0 0 0 5.7 4.9v-.3l-.2-.3c-1.8-5.6-.5-9.5 4.4-12.8l1.5-1a73 73 0 0 0 3.2-2.2 16 16 0 0 0 6.8-11.4c.3-2 .1-4-.6-6l-.8.6-1.6 1a37 37 0 0 1-22.4 2.7c-5-.7-9.7-2-13.2-6.2Z" />
-    <style>
-        path { fill: #000; }
-        @media (prefers-color-scheme: dark) {
-            path { fill: #FFF; }
-        }
-    </style>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="728" viewBox="306 38 920 728">
+  <title>FunkScript chameleon</title>
+  <defs>
+    <linearGradient id="tail" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#35adc0"/><stop offset="1" stop-color="#60c9bf"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#7932ad"/><stop offset="1" stop-color="#883bbe"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#7c34b3"/><stop offset="1" stop-color="#9746c9"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#f55870"/><stop offset=".57" stop-color="#f54f77"/>
+      <stop offset=".58" stop-color="#ed3985"/><stop offset="1" stop-color="#ef4088"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sunset -->
+  <path fill="#ffce28" d="M453 191C610 -4 915 -4 1072 191Z"/>
+  <path fill="#ff9237" d="M441 205H1082Q1113 247 1132 295H1007L850 238L861 295H387Q409 245 441 205Z"/>
+  <path fill="#fb6e65" d="M381 309H864L869 336L736 370L751 387H357Q365 346 381 309ZM1039 309H1137Q1147 339 1153 371H1126Z"/>
+  <path fill="url(#sky)" d="M354 401H764L796 438Q706 459 632 530L569 438H428L354 524Q344 465 354 401Z"/>
+
+  <!-- Folded tail -->
+  <path fill="#401e50" d="M364 605L419 482H575L609 532L534 651Q532 654 529 654H420Z"/>
+  <path fill="#7e36b2" d="M541 493H582L609 532L602 544Z"/>
+  <path fill="url(#tail)" d="M348 664L313 606Q312 603 314 601L435 459Q437 457 440 457H555Q558 457 560 460L582 493H427Q423 493 422 496L373 603Z"/>
+  <path fill="#fff9f1" d="M464 511H492Q495 511 496 514L532 603H546L533 626H515L492 567L455 626H429L483 544L478 531H457Z"/>
+
+  <!-- Body and feet -->
+  <path fill="url(#body)" d="M348 664L373 603L451 679H545L624 560Q704 479 792 458L882 515L846 469Q844 466 848 464L918 425L965 560L915 667L956 720H999Q1004 720 1007 724L1031 756Q1034 760 1029 760H907Q902 760 899 756L850 690Q846 684 849 678L881 605L818 678L749 688L784 628Q787 623 784 619L773 604H670L614 698L570 756Q567 760 562 760H407Q403 760 401 757Z"/>
+  <path fill="#60cbc3" d="M643 542Q664 522 686 507L755 599ZM715 488Q741 474 768 465L824 581Z"/>
+  <path fill="#9042c7" d="M611 754L683 631Q686 626 692 626H749Q756 626 752 632L701 720H752Q758 720 761 724L785 756Q788 760 783 760H615Q608 760 611 754Z"/>
+
+  <!-- Crest and face -->
+  <path fill="url(#tail)" d="M771 381Q769 378 773 377L892 348L903 398L835 455Z"/>
+  <path fill="#7f35b2" d="M834 452L897 400L873 268Q872 263 876 265L1024 320L1101 374Q1104 376 1102 379H914L904 389L906 400L836 456Z"/>
+  <path fill="url(#face)" d="M898 436L918 425L942 487Q944 492 950 492H1067Q1071 492 1074 487L1101 438Q1103 434 1109 436L1191 507Q1194 510 1191 514L1153 565Q1151 567 1147 567L957 586L912 501Z"/>
+  <path fill="#401e50" d="M1030 514Q1027 509 1040 509L1055 519Q1058 521 1064 521H1186L1178 531H1060Q1054 531 1049 528Z"/>
+  <ellipse fill="#401e50" cx="1146" cy="494" rx="8.5" ry="6.5" transform="rotate(39 1146 494)"/>
+
+  <!-- Sunglasses -->
+  <path fill="#401e50" d="M922 389L1217 387Q1222 387 1220 392L1185 472Q1183 476 1179 476H1171L1113 425H1095L1066 475Q1064 479 1059 479H957Q952 479 950 474L918 396Q916 390 922 389Z"/>
+  <path fill="#fff9f1" d="M1005 405H1025L997 461H976Z"/>
 </svg>

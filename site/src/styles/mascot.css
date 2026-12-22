@@ -96,3 +96,15 @@
   );
   pointer-events: none;
 }
+
+@media (min-width: 76rem) {
+  .sl-markdown-content .homepage-comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .sl-markdown-content .homepage-comparison > .expressive-code {
+    margin-block: 0;
+  }
+}

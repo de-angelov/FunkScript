@@ -1,10 +1,10 @@
 ---
 title: FunkScript
-description: Compile FunkScript to TypeScript. Use pattern matching, pipelines, and typed errors to build programs with Effect.
+description: Compile FunkScript to TypeScript. Build Effect programs with runtime schemas, pattern matching, and pipelines.
 template: splash
 hero:
   title: FunkScript
-  tagline: Compile FunkScript to TypeScript. Use pattern matching, pipelines, and typed errors to build programs with Effect.
+  tagline: Compile FunkScript to TypeScript. Build Effect programs with runtime schemas, pattern matching, and pipelines.
   image:
     file: ../../assets/mascotv2.svg
     alt: FunkScript's purple chameleon
@@ -17,48 +17,90 @@ hero:
       variant: secondary
 ---
 
-## Why use FunkScript?
+## Validate and send a digest
 
-The starter transforms a list of names into one line of output:
+Take an audience from JSON, resolve its email addresses, and send a digest.
+An audience can be a team or a list of addresses. Both versions use the same
+Effect functions to look up team members, read the cache, and send the digest.
 
-```funkscript
-import { Array, Console } from "effect"
+<div class="homepage-comparison">
 
-export greet = (name: String) =>
-  "Hello, {name}!"
+```ts title="TypeScript + Effect"
+import { Array, Effect, Match, Schema, pipe } from "effect";
+import { teamEmails, cachedEmails, sendDigest } from "./mail.js";
 
-export main =
-  ["World", "FunkScript", "Effect"]
-  |> map(greet)
-  |> join(" ")
-  |> Console.log
+export const Audience = Schema.TaggedUnion({
+  Team: { id: Schema.String },
+  Direct: { emails: Schema.Array(Schema.String) },
+});
+export type Audience = typeof Audience.Type;
+
+export const deliverDigest = (audience: Audience) =>
+  Effect.gen(function* () {
+    const raw = yield* Match.value(audience).pipe(
+      Match.tags({
+        Team: ({ id }) =>
+          teamEmails(id).pipe(
+            Effect.catchTag("DirectoryUnavailable", () => cachedEmails(id)),
+          ),
+        Direct: ({ emails }) => Effect.succeed(emails),
+      }),
+      Match.exhaustive,
+    );
+
+    const emails = pipe(
+      raw,
+      Array.map((email) => email.trim()),
+      Array.filter((email) => email !== ""),
+      Array.dedupe,
+    );
+
+    return yield* sendDigest(emails);
+  });
+
+// Validate the request before sending.
+export const deliverFromUnknown = (input: unknown) =>
+  Schema.decodeUnknownEffect(Audience)(input).pipe(
+    Effect.flatMap(deliverDigest),
+  );
 ```
 
-```text
-Hello, World! Hello, FunkScript! Hello, Effect!
+```funkscript title="FunkScript"
+import { Effect, Schema } from "effect"
+import { teamEmails, cachedEmails, sendDigest } from "./mail.js"
+
+export schema Audience =
+  | Team(id: String)
+  | Direct(emails: Array<String>)
+
+export deliverDigest = (audience: Audience) =>
+  effect {
+    raw <- match audience
+      | Team(id) =>
+          teamEmails(id)
+          |> catch | DirectoryUnavailable => cachedEmails(id)
+      | Direct(emails) => Effect.succeed(emails)
+
+    emails =
+      raw
+      |> map((email) => email |> trim)
+      |> filter((email) => email #! "")
+      |> dedupe
+
+    => delivery <- sendDigest(emails)
+  }
+
+// Validate the request before sending.
+export deliverFromUnknown = (input: Unknown) =>
+  Schema.decodeUnknownEffect(Audience)(input)
+  |> flatMap(deliverDigest)
 ```
 
-Follow the data from top to bottom. In the example above, FunkScript infers
-the `Array` companion for `map` and `join`. Here is the equivalent TypeScript
-using the same Effect functions.
+</div>
 
-```ts
-import { Array, Console, pipe } from "effect";
-
-export const greet = (name: string) => `Hello, ${name}!`;
-
-export const main = pipe(
-  ["World", "FunkScript", "Effect"],
-  Array.map(greet),
-  Array.join(" "),
-  Console.log,
-);
-```
-
-A [schema](./guides/syntax/#schemas-and-errors) can define a TypeScript type
-and its runtime validator together. [Typed errors](./guides/pipelines/) let
-callers recover from a specific failure. Use `npx funkscript emit src/main.fun`
-to inspect the generated TypeScript.
+- **One schema, three uses.** `Audience` defines the TypeScript type, the `Team(id)` and `Direct(emails)` constructors, and the Effect schema that checks incoming JSON. A number in `emails` fails validation before anything is sent. [Schemas and validation](./guides/schemas/)
+- **Exhaustive branches and specific recovery.** Adding an audience variant requires another `match` arm. Within the `Team` arm, only `DirectoryUnavailable` triggers the cache fallback. [Pattern matching](./guides/syntax/) and [typed recovery](./guides/pipelines/)
+- **A pipeline that reads top to bottom.** After `<-` binds the resolved addresses, FunkScript infers the array operations for `map`, `filter`, and `dedupe`. [Pipelines](./guides/pipelines/)
 
 ## Choose a path
 

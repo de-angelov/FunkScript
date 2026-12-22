@@ -22,6 +22,7 @@ export default defineConfig({
   base: "/FunkScript",
   integrations: [
     starlight({
+      favicon: "/favicon.svg?v=funkscript",
       title: process.env.DOCS_RELEASE
         ? `FunkScript v${process.env.DOCS_RELEASE}`
         : process.env.DOCS_COMMIT
