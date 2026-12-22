@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.35
+
 - Set `rules.allowEffectReturnBind: false` in `funkscript.config.fun` to require
   separate bind and return statements in Effect blocks. The combined
   `=> name <- operation()` shorthand remains enabled by default.

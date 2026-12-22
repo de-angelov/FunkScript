@@ -19,7 +19,8 @@ export type CompilePlaygroundResult =
   | { ok: false; error: PlaygroundErrorInfo };
 
 export type FormatPlaygroundResult =
-  { ok: true; formatted: string } | { ok: false; error: PlaygroundErrorInfo };
+  | { ok: true; formatted: string }
+  | { ok: false; error: PlaygroundErrorInfo };
 
 export declare function compileFunkScript(
   source: string,
