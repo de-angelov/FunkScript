@@ -152,6 +152,7 @@ function extractCallSignature(
   checker: Checker,
   resolved: Type,
   node: ts.Identifier,
+  shorten: (typeText: string) => string,
 ): { parameterTypes: string[]; returnType: string } | undefined {
   const callSignature = checker.getSignaturesOfType(
     resolved,
@@ -162,17 +163,101 @@ function extractCallSignature(
     parameterTypes: callSignature
       .getParameters()
       .map((parameter) =>
-        checker.typeToString(
-          checker.getTypeOfSymbolAtLocation(parameter, node),
-          node,
-          TypeFormatFlags.NoTruncation,
+        shorten(
+          checker.typeToString(
+            checker.getTypeOfSymbolAtLocation(parameter, node),
+            node,
+            TypeFormatFlags.NoTruncation,
+          ),
         ),
       ),
-    returnType: checker.typeToString(
-      checker.getReturnTypeOfSignature(callSignature),
-      node,
-      TypeFormatFlags.NoTruncation,
+    returnType: shorten(
+      checker.typeToString(
+        checker.getReturnTypeOfSignature(callSignature),
+        node,
+        TypeFormatFlags.NoTruncation,
+      ),
     ),
+  };
+}
+
+const TYPE_SHORTEN_MIN_LENGTH = 120;
+const ALIAS_MIN_EXPANDED_LENGTH = 60;
+
+function stripImportQualifiers(typeText: string): string {
+  return typeText.replace(/\bimport\((?:"[^"]*"|'[^']*')\)\./g, "");
+}
+
+/**
+ * TypeScript loses alias names when it expands generic instantiations such as
+ * `Step<AppModel, AppMessage, ...>` into structural object types. Reuse named
+ * type aliases visible in the file so hover output stays compact and readable.
+ * Also drop inline `import("...")` qualifiers, which have no FunkScript spelling.
+ */
+function createTypeShortener(
+  sourceFile: ts.SourceFile,
+  checker: Checker,
+  node: ts.Node,
+): (typeText: string) => string {
+  let replacements: Array<{ expanded: string; name: string }> | undefined;
+  const resolveReplacements = (): Array<{ expanded: string; name: string }> => {
+    if (replacements) return replacements;
+    const aliases = new Map<number, { expanded: string; name: string }>();
+    const consider = (
+      raw: TypeScriptSymbol | undefined,
+      displayName?: string,
+    ) => {
+      if (!raw) return;
+      try {
+        const symbol =
+          raw.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(raw) : raw;
+        if (!symbol || !(symbol.flags & SymbolFlags.TypeAlias)) return;
+        const name = displayName ?? raw.name;
+        const declared = checker.getDeclaredTypeOfSymbol(symbol);
+        const expanded = stripImportQualifiers(
+          checker.typeToString(declared, node, TypeFormatFlags.NoTruncation),
+        );
+        if (expanded.length < ALIAS_MIN_EXPANDED_LENGTH || expanded === name)
+          return;
+        const existing = aliases.get(declared.id);
+        if (!existing || name.length < existing.name.length) {
+          aliases.set(declared.id, { expanded, name });
+        }
+      } catch {
+        // Ignore symbols the native checker cannot describe.
+      }
+    };
+    for (const statement of sourceFile.statements) {
+      if (ts.isImportDeclaration(statement)) {
+        const bindings = statement.importClause?.namedBindings;
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const element of bindings.elements) {
+            consider(
+              checker.getSymbolAtLocation(element.name),
+              element.name.text,
+            );
+          }
+        }
+      } else if (ts.isTypeAliasDeclaration(statement)) {
+        consider(
+          checker.getSymbolAtLocation(statement.name),
+          statement.name.text,
+        );
+      }
+    }
+    replacements = [...aliases.values()].sort(
+      (a, b) => b.expanded.length - a.expanded.length,
+    );
+    return replacements;
+  };
+  return (typeText) => {
+    let result = stripImportQualifiers(typeText);
+    if (result.length < TYPE_SHORTEN_MIN_LENGTH) return result;
+    for (const { expanded, name } of resolveReplacements()) {
+      if (!result.includes(expanded)) continue;
+      result = result.split(expanded).join(name);
+    }
+    return result;
   };
 }
 
@@ -221,22 +306,26 @@ export function hoverSymbolTypeScript7(
         );
         if (!selected) return null;
         const { symbol, node } = selected;
+        const shorten = createTypeShortener(sourceFile, checker, node);
         const valueType = checker.getTypeOfSymbolAtLocation(symbol, node);
         const resolved =
           valueType.flags & TypeFlags.Any &&
           symbol.flags & SymbolFlags.TypeAlias
             ? checker.getDeclaredTypeOfSymbol(symbol)
             : valueType;
-        const type = checker.typeToString(
-          resolved,
-          node,
-          TypeFormatFlags.NoTruncation,
+        const type = shorten(
+          checker.typeToString(resolved, node, TypeFormatFlags.NoTruncation),
         );
         const documented =
           symbol.flags & SymbolFlags.Alias
             ? checker.getAliasedSymbol(symbol)
             : symbol;
-        const signature = extractCallSignature(checker, resolved, node);
+        const signature = extractCallSignature(
+          checker,
+          resolved,
+          node,
+          shorten,
+        );
         return {
           type,
           needsSchemaFallback:

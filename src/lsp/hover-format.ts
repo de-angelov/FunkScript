@@ -31,7 +31,10 @@ export function formatTsTypeForFun(type: string): string {
     },
   );
   result = result
+    .replace(/\bimport\(\uE000\d+\uE000\)\./g, "")
     .replace(/\bEffect\.Effect\s*</g, "Effect<")
+    .replace(/\bOption\.Option\s*</g, "Option<")
+    .replace(/\bResult\.Result\s*</g, "Result<")
     .replace(/\bReadonlyArray\s*</g, "Array<")
     .replace(/\b([A-Za-z_$][\w$.]*(?:<[^<>]*>)?)\[\]/g, "Array<$1>");
   const primitives: Record<string, string> = {

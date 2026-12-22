@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Inferred function hovers reuse visible type aliases, drop inline import
+  qualifiers, and spell Effect's `Option`/`Result` types in FunkScript style.
+- Hovering members, record keys, imports, comments, strings, or TypeScript
+  escape code no longer shows banned-keyword or banned-symbol warnings for
+  valid text.
+- The Playground shows inferred TypeScript symbol signatures and documentation
+  on hover.
+
 ## 0.2.35
 
 - Set `rules.allowEffectReturnBind: false` in `funkscript.config.fun` to require

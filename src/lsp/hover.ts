@@ -7,6 +7,7 @@ import {
 } from "vscode-languageserver/node";
 import { compileString } from "../compiler.js";
 import { pipelineCompanionCandidates } from "../compiler/pipelines/catalog.js";
+import { Lexer, LexerError } from "../lexer/lexer.js";
 import { inferLspPipelineFacts } from "./pipeline-facts.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import {
@@ -241,17 +242,6 @@ function findHoverInTokens(
     }
   }
 
-  // Check banned keywords
-  if (BANNED_KEYWORDS[token.value]) {
-    return {
-      contents: {
-        kind: MarkupKind.Markdown,
-        value: `**Disallowed in FunkScript**: ${BANNED_KEYWORDS[token.value]}`,
-      },
-      range: spanToRange(token.span),
-    };
-  }
-
   // A bare stage can be legal only when the source proves its companion. Give
   // the user the exact explicit alternatives before they invoke the compiler.
   if (currentLine.slice(0, token.span.start.column - 1).includes("|>")) {
@@ -421,12 +411,92 @@ function isSuppressedInFunxLineFallback(
   return false;
 }
 
+const BANNED_MESSAGES = new Set([
+  ...Object.values(BANNED_KEYWORDS),
+  ...Object.values(BANNED_SYMBOLS),
+]);
+
+/**
+ * Return whether the prefix through the hovered line lexes cleanly once
+ * unrelated lexical errors are masked. An error that covers the cursor is
+ * ignored only when it is not a banned-syntax error, e.g. unterminated
+ * multiline templates or `ts { ... }` blocks in a partial prefix.
+ */
+function lineLexesCleanly(
+  doc: TextDocument,
+  lineIndex: number,
+  charIndex: number,
+  uri: string,
+): boolean {
+  const cursorOffset = doc.offsetAt({ line: lineIndex, character: charIndex });
+  let prefix = doc.getText({
+    start: { line: 0, character: 0 },
+    end: doc.getLineRange(lineIndex).end,
+  });
+
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      new Lexer(prefix, uri).tokenize();
+      return true;
+    } catch (error) {
+      if (!(error instanceof LexerError) || !error.span) return false;
+      const start = error.span.start.offset;
+      const end = error.span.end.offset;
+      if (cursorOffset >= start && cursorOffset <= end) {
+        return !BANNED_MESSAGES.has(error.rawMessage);
+      }
+      if (end <= start || start >= prefix.length) return false;
+      const clampedEnd = Math.min(end, prefix.length);
+      const masked = prefix.slice(start, clampedEnd).replace(/[^\n]/g, " ");
+      const next = prefix.slice(0, start) + masked + prefix.slice(clampedEnd);
+      if (next === prefix) return false;
+      prefix = next;
+    }
+  }
+  return false;
+}
+
+function isInCommentOrStringAt(line: string, index: number): boolean {
+  let quote: '"' | "'" | "`" | null = null;
+  let escaped = false;
+  for (let i = 0; i < index && i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "/" && line[i + 1] === "/") return true;
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+  }
+  return quote !== null;
+}
+
+function isPropertyKeyAt(line: string, end: number): boolean {
+  let index = end;
+  while (index < line.length && (line[index] === " " || line[index] === "\t")) {
+    index++;
+  }
+  if (line[index] === "?") {
+    index++;
+    while (
+      index < line.length &&
+      (line[index] === " " || line[index] === "\t")
+    ) {
+      index++;
+    }
+  }
+  return line[index] === ":";
+}
+
 function findHoverInLineText(
   currentLine: string,
   lineIndex: number,
   charIndex: number,
   doc?: TextDocument,
   uri?: string,
+  suppressBanned = false,
 ): Hover | null {
   if (
     doc &&
@@ -435,6 +505,8 @@ function findHoverInLineText(
   ) {
     return null;
   }
+  const suppressBannedHere =
+    suppressBanned || isInCommentOrStringAt(currentLine, charIndex);
 
   // 1. Check multi-character operators first (e.g. `???`, `|>`, `<-`, `=>`, and banned symbols)
   const bannedOps = Object.keys(BANNED_SYMBOLS);
@@ -461,7 +533,7 @@ function findHoverInLineText(
       if (idx === -1) break;
       const opEnd = idx + op.length;
       if (charIndex >= idx && charIndex < opEnd) {
-        if (BANNED_SYMBOLS[op]) {
+        if (!suppressBannedHere && BANNED_SYMBOLS[op]) {
           return {
             contents: {
               kind: MarkupKind.Markdown,
@@ -549,9 +621,16 @@ function findHoverInLineText(
 
   if (start < end) {
     const word = currentLine.slice(start, end);
+    const isMemberWord = start > 1 && currentLine[start - 1] === ".";
 
-    // Check banned keywords
-    if (BANNED_KEYWORDS[word]) {
+    // Check banned keywords. Dotted member names such as `.class` and record
+    // property keys such as `type:` are normal identifiers, not banned keywords.
+    if (
+      !suppressBannedHere &&
+      !isMemberWord &&
+      !isPropertyKeyAt(currentLine, end) &&
+      BANNED_KEYWORDS[word]
+    ) {
       return {
         contents: {
           kind: MarkupKind.Markdown,
@@ -565,7 +644,7 @@ function findHoverInLineText(
     }
 
     // Check if preceded by a dot: `Prefix.Word`
-    if (start > 1 && currentLine[start - 1] === ".") {
+    if (isMemberWord) {
       let prefixStart = start - 1;
       while (prefixStart > 0 && isWordChar(currentLine[prefixStart - 1])) {
         prefixStart--;
@@ -591,7 +670,6 @@ function findHoverInLineText(
 
     // Check if the word itself has hover docs. A member name without its
     // prefix (e.g. `map` in `values.map`) must not inherit unrelated docs.
-    const isMemberWord = start > 1 && currentLine[start - 1] === ".";
     if (!isMemberWord) {
       const ownDoc = getHoverDocumentation(word);
       if (ownDoc) {
@@ -714,7 +792,17 @@ export function findHover(
   }
 
   // 2. Fallback to line text-based inspection (e.g. if lexer threw or comments/unparsed code)
-  return findHoverInLineText(currentLine, lineIndex, charIndex, doc, uri);
+  const suppressBanned =
+    Boolean(tokens && tokens.length > 0) ||
+    lineLexesCleanly(doc, lineIndex, charIndex, uri);
+  return findHoverInLineText(
+    currentLine,
+    lineIndex,
+    charIndex,
+    doc,
+    uri,
+    suppressBanned,
+  );
 }
 
 /** Async hover retains synchronous behavior for ordinary sources and compiles Wasm blocks when needed. */

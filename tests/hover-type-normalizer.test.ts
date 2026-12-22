@@ -23,6 +23,13 @@ describe("formatTsTypeForFun", () => {
     expect(formatTsTypeForFun("Effect.Effect<string, never, never>")).toBe(
       "Effect<String, Never, Never>",
     );
+    expect(formatTsTypeForFun("Option.Option<string>")).toBe("Option<String>");
+    expect(formatTsTypeForFun("Result.Result<string, Error>")).toBe(
+      "Result<String, Error>",
+    );
+    expect(
+      formatTsTypeForFun('import("effect/ui/Component").Step<string>'),
+    ).toBe("Step<String>");
   });
 
   it("normalizes nested signatures and record shapes", () => {

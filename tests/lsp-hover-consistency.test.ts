@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { findHover } from "../src/lsp/hover.js";
 
@@ -226,6 +229,153 @@ x = Layer.scoped(1)`;
       expect(hover).toContain("**type parameter**");
       expect(hover).toContain("type A");
     }
+  });
+
+  it("shortens expanded generic instantiations with visible type aliases", () => {
+    const directory = mkdtempSync(join(process.cwd(), ".tmp-hover-aliases-"));
+    try {
+      const file = join(directory, "app.fun");
+      const source = `import { Component } from "effect/ui"
+
+export schema Person = {
+  name: String
+  age: Number
+  email: String
+  bio: String
+  image: String
+  city: String
+  country: String
+  phone: String
+  website: String
+  company: String
+  role: String
+  active: Boolean
+  score: Number
+  tags: Array<String>
+}
+
+export schema Msg =
+  | Renamed(name: String)
+  | Aged(age: Number)
+  | Saved(person: Person)
+
+export schema Props = {
+  route: String
+}
+
+export schema PersonUpdate = Component.Update<Person, Msg, Never, Props>
+
+export apply = (step: PersonUpdate, person: Person) => step.set(person)
+`;
+      writeFileSync(file, source);
+      const anchor = source.indexOf("export apply");
+      const before = source.slice(0, anchor);
+      const hover = findHover(source, pathToFileURL(file).href, {
+        line: before.split("\n").length - 1,
+        character: "export ".length,
+      });
+      const value = (hover?.contents as { value?: string })?.value ?? "";
+
+      expect(value).toContain(
+        "export apply = (step: PersonUpdate, person: Person) => Component.Step<Person, Msg, Never, Never, {}>",
+      );
+      expect(value).toContain(
+        "**TypeScript:** `(step: PersonUpdate, person: Person) => Component.Step<Person, Msg, never, never, {}>`",
+      );
+      expect(value).not.toContain('import("');
+      expect(value).not.toContain("readonly name: string");
+      expect(value.length).toBeLessThan(500);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("does not report banned syntax for valid member, key, and non-code contexts", () => {
+    const hoverTextAt = (source: string, target: string): string => {
+      const index = source.indexOf(target);
+      const before = source.slice(0, index);
+      const hover = findHover(source, URI, {
+        line: before.split("\n").length - 1,
+        character: index - before.lastIndexOf("\n") - 1,
+      });
+      return (hover?.contents as { value?: string } | undefined)?.value ?? "";
+    };
+
+    const tsSource = "ts { const x: number = 1; class Box {} }";
+    for (const target of ["const", "class", ";"]) {
+      expect(hoverTextAt(tsSource, target)).not.toContain(
+        "Disallowed in FunkScript",
+      );
+    }
+    const comment = "// class const -- &&";
+    for (const target of ["class", "const", "--", "&&"]) {
+      expect(hoverTextAt(comment, target)).not.toContain(
+        "Disallowed in FunkScript",
+      );
+    }
+    expect(hoverTextAt('import { type Foo } from "pkg"', "type")).not.toContain(
+      "Disallowed in FunkScript",
+    );
+    expect(hoverTextAt("x = |>> try(1)", "try")).not.toContain(
+      "Disallowed in FunkScript",
+    );
+    const record = 'r = { type: "x", data: 1 }';
+    for (const target of ["type", "data"]) {
+      expect(hoverTextAt(record, target)).not.toContain(
+        "Disallowed in FunkScript",
+      );
+    }
+    expect(hoverTextAt("schema S = { type?: String }", "type")).not.toContain(
+      "Disallowed in FunkScript",
+    );
+    expect(
+      hoverTextAt("schema S = { type: String }\nbroken = !", "type"),
+    ).not.toContain("Disallowed in FunkScript");
+    expect(
+      hoverTextAt('view = () => h.class("auth-page")\nbroken = !', "class"),
+    ).not.toContain("Disallowed in FunkScript");
+    expect(hoverTextAt("broken = !\n// class", "class")).not.toContain(
+      "Disallowed in FunkScript",
+    );
+    expect(
+      hoverTextAt('broken = !\nimport type { Foo } from "pkg"', "type"),
+    ).not.toContain("Disallowed in FunkScript");
+    expect(
+      hoverTextAt('broken = !\nimport {\n  type Foo,\n} from "pkg"', "type"),
+    ).not.toContain("Disallowed in FunkScript");
+    const brokenTs = "broken = !\nts {\n  class Box {}\n  const x = 1;\n}";
+    for (const target of ["class", "const"]) {
+      expect(hoverTextAt(brokenTs, target)).not.toContain(
+        "Disallowed in FunkScript",
+      );
+    }
+    const brokenTemplate =
+      "broken = !\ntext = `line one\nclass const -- &&\nline three`";
+    for (const target of ["class", "--", "&&"]) {
+      expect(hoverTextAt(brokenTemplate, target)).not.toContain(
+        "Disallowed in FunkScript",
+      );
+    }
+
+    expect(hoverTextAt("class Foo {}", "class")).toContain(
+      "Disallowed in FunkScript",
+    );
+    expect(hoverTextAt("a && b", "&&")).toContain("Disallowed in FunkScript");
+  });
+
+  it("hovers dotted and record members whose names are banned keywords", () => {
+    const source = `schema Options = { type: String }
+ts {
+declare const h: { class(name: string): { children(value: string): string } };
+}
+
+view = () => h.class("auth-page").children("ok")`;
+    const classHover = hoverAt(source, "class", 1);
+    expect(classHover).not.toContain("Disallowed in FunkScript");
+    expect(classHover).toContain("class: (name: string)");
+    const typeHover = hoverAt(source, "type");
+    expect(typeHover).not.toContain("Disallowed in FunkScript");
+    expect(typeHover).toContain("type: String");
   });
 
   it("keeps declaration hover when unrelated code has a type error", () => {
