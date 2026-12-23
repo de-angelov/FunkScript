@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.37
+
 - The Playground restores updated presets for untouched examples, preserves
   drafts, and uses the correct TypeScript mode for hovers and diagnostics.
 - Checked callbacks on typed Effect contracts preserve decoded arguments and
