@@ -1955,6 +1955,37 @@ See `examples/js-nullish.fun` for a runnable example.
 If both absence cases should be treated alike, `JSOptional<T>` and
 `fromNullishOr` convert them to `Option<T>` for `Some`/`None` matching.
 
+#### Synchronous browser APIs
+
+Call typed browser APIs directly in FunkScript. Handle a nullable result at the
+call site with `fromNullishOr` when the caller needs to distinguish presence
+from absence. Pass an eager fallback value to `fromNullishOrElse` when both
+absence cases share a default. For a lazy fallback, convert to `Option` first
+and use `Option.getOrElse(() => fallback())`. The compiler imports both nullish
+helpers from `funkscript/runtime`.
+
+```funkscript
+export elementById = (id: String): Option<HTMLElement> =>
+  document.getElementById(id) |> fromNullishOr
+
+export readPreference = (key: String): String =>
+  window.localStorage.getItem(key) |> fromNullishOrElse("")
+
+export writePreference = (key: String, value: String): Void =>
+  window.localStorage.setItem(key, value)
+```
+
+Match the result of `elementById` before passing the element to a mount
+function. A bare binding such as `node = document.getElementById("app")`
+reports `FS_UNHANDLED_NULLISH`.
+
+Use `js` when an Effect should own the browser call and its failure. For example,
+`element <- js document.getElementById("app")` binds an `Option<HTMLElement>`
+inside an effect block. A synchronous throw becomes `JsInteropError`. A write
+such as `_ <- js window.localStorage.setItem(key, value)` runs when the enclosing
+Effect runs. The synchronous helpers handle missing values and preserve the
+browser call’s normal exception behavior.
+
 ---
 
 ## 8. Unified `schema` (Schema structs, tagged unions, and aliases) and `error` declarations

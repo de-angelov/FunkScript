@@ -259,6 +259,13 @@ loadName = (id: String) => effect {
 
 ## Boundary Decoding Recipe
 
+Call typed browser APIs directly. Pipe `document.getElementById(id)` through
+`fromNullishOr` and handle `None` before mounting. Pipe
+`window.localStorage.getItem(key)` through `fromNullishOrElse("")` when
+an empty string is the existing fallback. Synchronous writes can call
+`localStorage.setItem` and `removeItem` directly. Bind the browser call with
+`<- js` when the caller runs an Effect and handles `JsInteropError`.
+
 Decode untrusted input once at the edge and pass typed values inward:
 
 1. Model the raw payload as a schema with `Option<Unknown>` fields for keys that may be absent.

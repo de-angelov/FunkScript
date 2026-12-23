@@ -67,6 +67,16 @@ See [services and layers](https://github.com/de-angelov/FunkScript/blob/main/doc
 [pipelines](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#51-type-directed-pipeline-resolution-auto-namespace), and
 [modules](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#11-modules) for full examples.
 
+## Call browser APIs directly
+
+Use `document.getElementById(id) |> fromNullishOr` and handle `None` before
+mounting. Use `window.localStorage.getItem(key) |> fromNullishOrElse("")`
+when the app already uses an empty string for a missing value. Call synchronous
+methods such as `localStorage.setItem` and `removeItem` directly from
+synchronous callers. Use `js` inside an Effect or Effect UI command when that
+workflow owns the call and should handle exceptions as `JsInteropError`.
+See [synchronous browser APIs](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#synchronous-browser-apis).
+
 ## Return the result of the final effect
 
 When an effect block ends with `result <- operation()` followed by
