@@ -29,6 +29,8 @@ export default defineConfig({
     ],
     exclude: [
       ...configDefaults.exclude,
+      // site:check runs the playground suite with node:test.
+      "site/tests/playground-types.test.mjs",
       "slopboss/workspaces/**",
       "*-board/**",
     ],

@@ -166,10 +166,12 @@ const program = Effect.gen(function* () {
         projectPolicy.ruleSettings !== undefined ||
         !!projectPolicy.effectOnly?.length;
       if (hasSourcePolicy) {
-        const hasSrc = yield* Effect.tryPromise({
-          try: async () => (await fs.stat("src")).isDirectory(),
-          catch: () => false,
-        });
+        const hasSrc = yield* Effect.promise(() =>
+          fs.stat("src").then(
+            (stat) => stat.isDirectory(),
+            () => false,
+          ),
+        );
         const sourceRoot = hasSrc ? "src" : ".";
         const files = yield* Effect.tryPromise({
           try: () => findFunFiles(sourceRoot),
