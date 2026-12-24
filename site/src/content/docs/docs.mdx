@@ -52,24 +52,75 @@ resolve to the `Array` companion from the inferred type of the list; the final
 
 ### Make a change
 
-Replace `main` with this version, adding a fourth name:
+Replace `src/main.fun` with this version. A greeting now works for either one
+person or a group, and `match` must handle both cases:
 
 ```funkscript
+import { Console } from "effect"
+
+export schema Name = String
+  |> check(isMinLength(1))
+
+export greet = (name: Name) =>
+  "Hello, {name}!"
+
+export schema Recipient =
+  | Person(name: Name)
+  | Group(members: Array<Name>)
+
+export greetRecipient = (recipient: Recipient) =>
+  match recipient
+    | Person(name) => greet(name)
+    | Group(members) =>
+        members
+        |> map(greet)
+        |> join(" ")
+
 export main =
-  ["World", "FunkScript", "Effect", "Ada"]
-  |> map(greet)
+  [
+    Person("World")
+    Group(["FunkScript", "Effect", "Ada"])
+  ]
+  |> map(greetRecipient)
   |> join(" ")
   |> Console.log
 ```
 
-Run `npm start` again. The line now ends with `Hello, Ada!`. The first two stages
-are pure. The last returns an Effect that prints the message when the CLI runs
-`main`.
+`Name` is refined to reject empty text at schema boundaries, `Recipient` is a
+closed set of two cases, and the bare `map` and `join` stages resolve from their
+receiver types. Run `npm start`; the output is unchanged.
+
+Now delete the `| Group(members) => ...` arm and run `npm run check`. The
+compiler reports a non-exhaustive match and names the missing `Group` case.
+Restore the arm. Add another variant to `Recipient` later and every `match` that
+needs updating will point at the missing case.
 
 ### Test and inspect
 
-In `tests/main.test.fun`, change the existing assertion to
-`expect(greet("Ada")).toBe("Hello, Ada!")`. Then run:
+Replace `tests/main.test.fun` with these tests. They cover the new group branch
+and the `Name` refinement at its generated boundary decoder:
+
+```funkscript
+import { describe, it, expect } from "funkscript/test"
+import { greet, greetRecipient, Group, NameFromUnknown } from "../src/main.fun"
+
+suite = describe("main module", () =>
+  it("formats a single greeting", () =>
+    expect(greet("Ada")).toBe("Hello, Ada!")
+  )
+
+  it("greets every group member", () =>
+    expect(greetRecipient(Group(["Ada", "Grace"]))).toBe("Hello, Ada! Hello, Grace!")
+  )
+
+  => it("rejects an empty name", () =>
+    expect(() => NameFromUnknown("")).toThrow()
+  )
+)
+```
+
+The final `=>` follows FunkScript's explicit-return rule for multi-statement
+blocks. Run the tests with:
 
 ```sh
 npx funkscript check src tests
@@ -77,8 +128,8 @@ npm test
 ```
 
 Try removing the exclamation mark from `greet`. The function still returns a
-string, so type checking succeeds, but the test catches the changed output.
-Restore the exclamation mark and run the test again.
+string, so type checking succeeds, but the first test catches the changed
+output. Restore the exclamation mark and run the tests again.
 
 Inspect the generated TypeScript with:
 
@@ -86,8 +137,9 @@ Inspect the generated TypeScript with:
 npx funkscript emit src/main.fun
 ```
 
-Look for the generated `greet` function and the calls to the Effect library.
-FunkScript compiles `.fun` files to TypeScript and `.funx` files to TSX.
+Look for the generated `greet` function, the `Recipient` tagged enum and schema,
+and the exhaustive `ts-pattern` match with no wildcard fallback. FunkScript
+compiles `.fun` files to TypeScript and `.funx` files to TSX.
 
 ### Choose an application starter
 
@@ -279,21 +331,13 @@ and asks you to qualify that stage.
 ```funkscript
 export cleanLabels = (labels: Array<String>) =>
   labels
-  |> map((label) =>
-    label
-    |> trim
-    |> toLowerCase
-  )
+  |> map((label) => label |> trim |> toLowerCase)
   |> filter((label) => label #! "")
   |> dedupe
 
 export normalizedNames =
   [" Ada ", " Grace "]
-  |> map((value) =>
-    value
-    |> trim
-    |> toLowerCase
-  )
+  |> map((value) => value |> trim |> toLowerCase)
 ```
 
 Keep constructors and ordinary direct calls qualified (`Effect.succeed`,
@@ -365,8 +409,8 @@ Choose the version that makes the policy easiest to review.
 ## Schemas and validation
 
 One `schema` declaration gives you a runtime Effect `Schema`, a static TypeScript
-type, a validating constructor and a generated `NameFromUnknown` helper. A
-FunkScript schema is the single source of truth for the shape and its domain
+type, a validating `.make` constructor and a generated `NameFromUnknown` helper.
+A FunkScript schema is the single source of truth for the shape and its domain
 rules.
 
 ### Refinements and brands
@@ -375,11 +419,11 @@ Refinement pipelines also support bare resolution. Write the checks directly
 after `|>`; qualifiers are only needed when a name is shadowed or ambiguous.
 
 ```funkscript
-export schema Email = String |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
-|> brand("Email")
+export schema Email = String
+  |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
+  |> brand("Email")
 
 export schema PositiveId = Int |> check(isGreaterThan(0))
-
 export schema UserId = PositiveId |> brand("UserId")
 
 export schema Age = Int |> check(isBetween({ minimum: 0, maximum: 150 }))

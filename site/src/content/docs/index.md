@@ -78,8 +78,9 @@ export const deliverFromUnknown = (input: unknown) =>
 import { Effect } from "effect"
 import { teamEmails, cachedEmails, sendDigest, DirectoryUnavailable } from "./mail.js"
 
-export schema Email = String |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
-|> brand("Email")
+export schema Email = String
+  |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
+  |> brand("Email")
 
 export schema Audience =
   | Team(id: String)
@@ -111,7 +112,7 @@ export deliverFromUnknown = (input: Unknown) =>
 
 </div>
 
-- **Validation lives in the type.** One `Email` schema gives the TypeScript type, the validating constructor and the Effect decoder. `Direct(emails: Array<Email>)` rejects an invalid address before `deliverDigest` runs. [Schemas and refinements](./docs/#schemas-and-validation)
+- **Validation lives in the type.** One `Email` schema gives the TypeScript type, the validation rule and the Effect decoder. `Direct(emails: Array<Email>)` rejects an invalid address before `deliverDigest` runs. [Schemas and refinements](./docs/#schemas-and-validation)
 - **Exhaustive branches and specific recovery.** Adding an audience variant requires another `match` arm. Within the `Team` arm, only `DirectoryUnavailable` triggers the cache fallback. [Pattern matching](./docs/#pattern-matching)
 - **Pipelines resolve from the value.** The inferred types select `map`, `filter`, `dedupe`, `trim` and `flatMap`, so no module prefixes clutter the flow. `Console.log` and constructors stay qualified. [Pipelines and bare resolution](./docs/#pipelines-and-bare-resolution)
 
