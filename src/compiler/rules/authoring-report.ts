@@ -97,6 +97,36 @@ export const AUTHORING_RULES = {
     "Broad or primitive error types make failures harder to distinguish.",
     "Use a tagged error and name it in the Effect error channel.",
   ),
+  noBrandWidening: rule(
+    "FS_BRAND_WIDENING",
+    "A branded value widens to its underlying primitive.",
+    "A widened binding, return or field accepts unrelated values with the same representation.",
+    "Keep the branded type in domain contracts. Convert to a primitive only at an intentional boundary.",
+  ),
+  noSentinelValue: rule(
+    "FS_SENTINEL_VALUE",
+    "An absent identifier becomes a placeholder.",
+    "Using zero or empty text for a missing ID hides absence from callers.",
+    "Keep the ID in Option or model the guest case explicitly. Translate storage sentinels in the adapter.",
+  ),
+  noDuplicateSchema: rule(
+    "FS_DUPLICATE_SCHEMA",
+    "Two record schemas have the same fields.",
+    "Identical shapes can drift when the same contract is maintained twice. Distinct domain concepts can share a shape intentionally.",
+    "Reuse a shared schema when the invariants agree. Keep unrelated contracts separate.",
+  ),
+  noInvalidState: rule(
+    "FS_INVALID_STATE",
+    "Boolean fields may represent mutually exclusive states.",
+    "Independent flags can allow conflicting states when they describe one lifecycle.",
+    "Use a tagged union for exclusive states. Keep flags for independent facts.",
+  ),
+  noLossyFallback: rule(
+    "FS_LOSSY_FALLBACK",
+    "A failed decode falls back to empty data.",
+    "The fallback can make malformed input indistinguishable from a successful empty result.",
+    "Handle decode failure explicitly or document why the empty fallback is safe.",
+  ),
   requireCheckedCallbacks: rule(
     "FS_REQUIRE_CHECKED_CALLBACKS",
     "Callback contract has no checked decoder.",

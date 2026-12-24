@@ -1,5 +1,7 @@
 import * as ts7 from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
+import { AUTHORING_RULES } from "./rules/authoring-report.js";
+import type { RuleSeverity } from "./rule-settings.js";
 import { walkAst } from "../ast/walk.js";
 import { collectPatternVars } from "./ast-inspection-dynamic.js";
 
@@ -14,7 +16,9 @@ export function checkTypeScript7EffectRules(
     message: string,
     explanation?: string,
     suggestedAction?: string,
+    category?: "warning" | "error",
   ) => void,
+  brandSeverity: RuleSeverity = "off",
 ): void {
   const unannotatedBindings = new Set<string>();
   const memberAccesses = new Set<string>();
@@ -316,6 +320,39 @@ export function checkTypeScript7EffectRules(
         if (ts7.isBindingElement(element) && element.name)
           checkBinding(element.name, initializer);
   };
+  // Check the value before contextual typing erases its brand. Restrict this
+  // to storage and return sites, since primitive operations consume brands routinely.
+  const checkBrand = (value: ts7.Expression): void => {
+    if (brandSeverity === "off" || isNodeInTsEscape(value)) return;
+    const target = checker.getContextualType(value);
+    if (
+      !target ||
+      !(
+        target.flags &
+        (TypeFlags.Number |
+          TypeFlags.String |
+          TypeFlags.BigInt |
+          TypeFlags.Boolean)
+      )
+    )
+      return;
+    const actual = checker.getTypeAtLocation(value);
+    if (
+      !actual.isIntersectionType() ||
+      !checker.getPropertyOfType(actual, "~effect/Brand") ||
+      !checker.isTypeAssignableTo(actual, target)
+    )
+      return;
+    const rule = AUTHORING_RULES.noBrandWidening;
+    report(
+      value,
+      rule.code.slice(3),
+      `Branded value '${checker.typeToString(actual)}' widens to '${checker.typeToString(target)}'.`,
+      rule.explanation,
+      rule.suggestedAction,
+      brandSeverity,
+    );
+  };
   const visit = (node: ts7.Node): void => {
     if (
       ts7.isFunctionDeclaration(node) &&
@@ -327,6 +364,17 @@ export function checkTypeScript7EffectRules(
       return;
     if (ts7.isClassDeclaration(node) && node.name?.text === "JsInteropError")
       return;
+    if (brandSeverity !== "off") {
+      if (ts7.isVariableDeclaration(node) && node.type && node.initializer)
+        checkBrand(node.initializer);
+      else if (ts7.isPropertyAssignment(node)) checkBrand(node.initializer);
+      else if (
+        ts7.isArrowFunction(node) &&
+        node.type &&
+        !ts7.isBlock(node.body)
+      )
+        checkBrand(node.body);
+    }
     if (ts7.isCallExpression(node) && node.arguments.length >= 1) {
       const callee = node.expression.getText(file);
       if (
@@ -475,6 +523,7 @@ export function checkTypeScript7EffectRules(
             ts7.isGetAccessorDeclaration(enclosing.parent.parent)) &&
           enclosing.parent.parent.type,
         );
+      if (explicitReturnType) checkBrand(node.expression);
       if (enclosing && !explicitReturnType && !isNodeInTsEscape(node))
         reportNullishReturn(node.expression);
     } else if (

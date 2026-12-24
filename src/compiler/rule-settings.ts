@@ -18,6 +18,11 @@ const SIMPLE_RULE_NAMES = [
   "noConsole",
   "preferOption",
   "requireTypedErrors",
+  "noBrandWidening",
+  "noSentinelValue",
+  "noDuplicateSchema",
+  "noInvalidState",
+  "noLossyFallback",
   "requireCheckedCallbacks",
 ] as const;
 
@@ -98,6 +103,13 @@ export function resolveRuleSettings(
     requireTypedErrors: {
       severity: settings?.requireTypedErrors ?? defaultSeverity,
     },
+    noBrandWidening: { severity: settings?.noBrandWidening ?? defaultSeverity },
+    noSentinelValue: { severity: settings?.noSentinelValue ?? defaultSeverity },
+    noDuplicateSchema: {
+      severity: settings?.noDuplicateSchema ?? defaultSeverity,
+    },
+    noInvalidState: { severity: settings?.noInvalidState ?? defaultSeverity },
+    noLossyFallback: { severity: settings?.noLossyFallback ?? defaultSeverity },
     requireCheckedCallbacks: {
       severity: settings?.requireCheckedCallbacks ?? "warning",
     },

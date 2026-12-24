@@ -482,7 +482,14 @@ export async function checkTypeScript7(
           generatedFile,
           checker,
           source.ast,
-          (node, code, message, explanation, suggestedAction) => {
+          (
+            node,
+            code,
+            message,
+            explanation,
+            suggestedAction,
+            category = "error",
+          ) => {
             const start = node.getStart(generatedFile);
             const location = mapGeneratedDiagnosticLocation(
               {
@@ -498,14 +505,14 @@ export async function checkTypeScript7(
             );
             const diagnosticCode = `FS_${code}`;
             const { funCode, repairHints } = classifyDiagnostic(
-              { ...location, code, diagnosticCode, message, category: "error" },
+              { ...location, code, diagnosticCode, message, category },
               source.funSource,
             );
             astDiagnostics.push({
               ...location,
               code,
               message,
-              category: "error",
+              category,
               presentation: {
                 code,
                 diagnosticCode,
@@ -517,6 +524,7 @@ export async function checkTypeScript7(
               },
             });
           },
+          settings.noBrandWidening.severity,
         );
       }
     }

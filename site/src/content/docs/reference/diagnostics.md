@@ -76,6 +76,11 @@ See [configuration](../configuration/), the [agent workflow](../../guides/agents
 | `FS_NO_CONSOLE`                  | `FUN_TYPE_ERROR`           | Direct console access.                                             |
 | `FS_PREFER_OPTION`               | `FUN_TYPE_ERROR`           | Nullish interop type.                                              |
 | `FS_REQUIRE_TYPED_ERRORS`        | `FUN_TYPE_ERROR`           | Unstructured Effect error.                                         |
+| `FS_BRAND_WIDENING`              | `FUN_TYPE_ERROR`           | A branded value widens to its underlying primitive.                |
+| `FS_SENTINEL_VALUE`              | `FUN_TYPE_ERROR`           | An absent identifier becomes a placeholder.                        |
+| `FS_DUPLICATE_SCHEMA`            | `FUN_TYPE_ERROR`           | Two record schemas have the same fields.                           |
+| `FS_INVALID_STATE`               | `FUN_TYPE_ERROR`           | Boolean fields may represent mutually exclusive states.            |
+| `FS_LOSSY_FALLBACK`              | `FUN_TYPE_ERROR`           | A failed decode falls back to empty data.                          |
 | `FS_REQUIRE_CHECKED_CALLBACKS`   | `FUN_TYPE_ERROR`           | Callback contract has no checked decoder.                          |
 | `FS_MAX_FUNCTION_LENGTH`         | `FUN_TYPE_ERROR`           | Function too long.                                                 |
 | `FS_MAX_PARAMETERS`              | `FUN_TYPE_ERROR`           | Too many parameters.                                               |

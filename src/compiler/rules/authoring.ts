@@ -1,3 +1,4 @@
+import { createDomainModelRule } from "./domain-model.js";
 import type {
   ASTNode,
   BindingDeclaration,
@@ -241,6 +242,7 @@ export function checkAuthoringRules(
     );
   }
 
+  const checkDomainModel = createDomainModelRule(settings, report);
   const rootScope: Scope = { bindings: new Map() };
   const contexts = new WeakMap<ASTNode, Context>();
   const unusedCandidates: Binding[] = [];
@@ -396,6 +398,10 @@ export function checkAuthoringRules(
         );
     }
     contexts.set(node, context);
+    checkDomainModel?.(
+      node,
+      (name) => lookup(context.scope, name)?.declaration?.init,
+    );
     if (
       node.kind === "CallExpression" ||
       (parent?.kind === "PipelineExpression" &&
