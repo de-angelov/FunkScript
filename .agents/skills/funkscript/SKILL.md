@@ -10,6 +10,19 @@ description: >-
 
 FunkScript (`.fun`, `.funx` for JSX) is an indentation-based language that compiles to readable TypeScript on the Effect v4 + `ts-pattern` + `Mutative` ecosystem. Use the project’s compiler to verify syntax and types.
 
+## Design the domain before writing code
+
+For each feature, answer these questions before choosing functions or services. For a small fix, check only the affected decisions.
+
+1. Which existing types describe the domain? Decode external data once per boundary. Carry refined values and branded IDs through the application.
+2. Which states and transitions are valid? Put case-specific data on a tagged union. Derive counts, permissions and labels from their source when possible. Keep a server's total distinct from the current page length.
+3. Which decisions can run without I/O? Write pure functions of explicit inputs. Let a handler perform reads, pass the results into those functions and execute the resulting writes or UI commands.
+4. What can be absent, invalid or unavailable? Make lookups total. Preserve expected failures until a caller can choose a meaningful recovery. A malformed feed must never silently become a successful empty feed.
+5. Which operations depend on one another? Validate and authorize before writes. Use one transaction for changes that must succeed together.
+6. Which invariant would expose a bug? Test it across representative inputs, including failure paths. For example, an omitted update preserves the old value and a rejected update performs no writes.
+
+Use the smallest model that preserves these distinctions. Keep pure calculations out of services and `Effect`. Prefer immutable record updates and collection transformations. Extract a shared domain operation when the rules coincide. Similar syntax alone is insufficient reason for a generic helper, pipeline or new dependency.
+
 ## Agent Edit & Verification Loop
 
 Read the project scripts, config and nearby tests. Use the installed CLI
@@ -27,7 +40,7 @@ for a worked example.
 
 Apply this when designing or reviewing Effect UI commands, HTTP and RPC handlers, services, workflows, queues, and other Effect contracts. A passing type check can still accept invalid combinations of fields.
 
-- **Reuse the existing model first.** Find the schema or type that already defines the cases and their payloads. Carry it into the next operation when the cases mean the same thing. For example, an Effect UI page-loader command can take `{ route: AppRoute, token: String }` because `AppRoute` already validates its route-specific params and search fields. Derive values such as the route key from the route when needed. Use a separate type when the operation accepts a different set of cases or enforces different invariants.
+- **Reuse the existing model first.** Find the schema or type that already defines the cases and their payloads. Carry it into the next operation when the cases mean the same thing. For example, an Effect UI page-loader command can take `{ route: AppRoute, auth: AuthState }` because `AppRoute` already validates its route-specific params and search fields. Derive values such as the route key from the route when needed. Use a separate type when the operation accepts a different set of cases or enforces different invariants.
 - **Put case-specific data on the case that owns it.** For a new operation with a closed set of cases, use a FunkScript `schema` tagged union. Give each variant only its payload and keep shared fields in the enclosing record if needed. If each case is an independent operation with its own handler, use separate commands or service methods. Keep actual domain fields such as an article's `tag`. Match FunkScript variants by constructor and use structural `_tag` patterns when an external Effect type exposes its discriminant as a field.
 - **Exhaustively handle closed sets.** Match every case. When a case deliberately does no work, make that outcome explicit. For expected Effect failures with distinct recovery paths, preserve the existing typed errors or declare named `error` cases and carry them in the Effect error channel. Translate at the boundary that owns the external contract.
 - **Use the call sites as the review check.** For every new or changed variant-bearing contract, inspect its producers and consumers. A broad `kind: String`, repeated mode strings, irrelevant optional fields, dummy arguments such as `""`, `0`, or `[]`, and a wildcard that silently succeeds on an unknown case are prompts to check the model. For a fixed wire or storage format, keep its representation at the boundary and decode it into the typed cases before dispatch. The check is complete when each internal case can be constructed with only its real data and adding a case requires a decision at each exhaustive match.
@@ -52,8 +65,36 @@ For runtime decoding, declare a schema with one leading-pipe variant per local n
 Trace one request from input to render. Use the [article page example](https://denisangelov.xyz/FunkScript/guides/article-page/) as a review checklist.
 
 - Decode untrusted input at the boundary with `Schema.decodeUnknownEffect`. Check positive IDs with `Int |> Schema.check(Schema.isGreaterThan(0))` and nonempty text with `String |> Schema.check(Schema.isMinLength(1))`. Give user, article and comment IDs separate brands, e.g. `schema ArticleId = PositiveId |> Schema.brand("ArticleId")` after defining the refined `PositiveId`.
-- Use `description: Option<String>` for absence. Preserve meaningful empty values and apply display defaults in the view. Replace placeholder records and overlapping flags with tagged unions such as `Guest` / `SignedIn(user: UserId)` and `Loading` / `Ready(article: Article)` / `LoadFailed(message: String)`. Match each case.
+- Use `description: Option<String>` for absence. Preserve meaningful empty values and apply display defaults in the view. Use a boolean for an independent yes/no choice. Model mutually exclusive states as shown below.
 - In SSR handlers, call generated accessors such as `Articles.get(id)` directly. Provide the layer at the boundary. After validation and authorization, group independent reads in `par { ... }` (inherited concurrency) or `par (2) { ... }` (up to two). Keep dependent work and ordered writes sequential.
+
+### Model session and request states
+
+Before writing an SPA model or update function, list the valid states. If several fields must change together, put their data on the variant that owns it. For a `User` without a token, start with these schemas.
+
+```funkscript
+schema AuthState =
+  | CheckingSession
+  | Anonymous
+  | Authenticated(user: User, token: String)
+
+schema RemoteData<A> =
+  | NotAsked
+  | Loading
+  | Failed(message: String)
+  | Loaded(value: A)
+```
+
+- Store `auth: AuthState`. Replace the whole state on session restoration, sign-in and logout. Logout sets `Anonymous`. Remove duplicate flags, empty users and token sentinels. If `User` owns the token, use `Authenticated(user: User)` and access `user.token` only in that arm.
+- Use `article: RemoteData<Article>` for a request. Keep the payload in `Loaded` and the error in `Failed`. Give independent requests separate fields. For a feed, distinguish `Loaded([])` from `NotAsked`. Add `Refreshing(previous: A)` if stale data stays visible during refresh.
+- Match every case explicitly in the view. Test logout, failed loads, retry and empty success. See the [worked SPA model](https://denisangelov.xyz/FunkScript/guides/agents/#model-session-and-request-states).
+
+### Preserve intent through updates and effects
+
+- For partial updates, decode the wire format into the actions the field permits. An omitted bio can mean keep, null can mean clear, and a supplied string can mean replace. Reject clearing a required title. Use a named mode such as `WithComments` when a boolean argument would hide a policy choice.
+- Write the state transition as a pure function of the current model and a message. Return the next model and any commands. Keep I/O in command handlers. When requests can overlap, associate responses with their request ID and ignore stale successes and failures.
+- Accumulate independent validation errors when the form should show all problems at once. Stop dependent work on failure. Bound concurrency for input-sized collections. Retry transient failures only when repeating the operation is safe. Preserve cancellation and scope resource cleanup to the work that owns it.
+- Test properties such as route round trips and idempotent normalization. Use ordinary table-driven tests when sufficient. See the [functional design examples](https://denisangelov.xyz/FunkScript/guides/agents/#separate-domain-decisions-from-effects).
 
 ## Railway-Oriented Programming and Pipelines
 

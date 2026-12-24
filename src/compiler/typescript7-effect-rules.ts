@@ -254,6 +254,31 @@ export function checkTypeScript7EffectRules(
       isOptionBoundaryAdapter(declaration.body),
     );
   };
+  // A raw JSNullish match captures its input once. Resolve that reference
+  // to the actual binding so a same-named local elsewhere is still checked.
+  const matchedNullish = new Set<number>();
+  if (file.text.includes("$jsNullish")) {
+    const collect = (node: ts7.Node): void => {
+      if (
+        ts7.isVariableDeclaration(node) &&
+        ts7.isIdentifier(node.name) &&
+        node.name.text === "$jsNullish" &&
+        node.initializer &&
+        ts7.isIdentifier(node.initializer) &&
+        !isNodeInTsEscape(node)
+      ) {
+        const symbol = checker.getSymbolAtLocation(node.initializer);
+        if (symbol) matchedNullish.add(symbol.id);
+      }
+      node.forEachChild(collect);
+    };
+    collect(file);
+  }
+  const isMatched = (name: ts7.BindingName): boolean => {
+    if (!matchedNullish.size || !ts7.isIdentifier(name)) return false;
+    const symbol = checker.getSymbolAtLocation(name);
+    return !!symbol && matchedNullish.has(symbol.id);
+  };
   const checkBinding = (
     binding: ts7.BindingName,
     initializer: ts7.Expression | undefined,
@@ -270,7 +295,8 @@ export function checkTypeScript7EffectRules(
         else if (
           initializer &&
           hasNullishMember(type) &&
-          !isIntentionalUnit(initializer)
+          !isIntentionalUnit(initializer) &&
+          !isMatched(binding)
         )
           report(
             binding,
@@ -333,7 +359,13 @@ export function checkTypeScript7EffectRules(
         !node.typeArguments?.length
       ) {
         const type = checker.getTypeAtLocation(node.arguments[0]);
-        if (hasNullishMember(type))
+        const handled =
+          callee === "Effect.succeed" &&
+          ts7.isYieldExpression(node.parent) &&
+          node.parent.asteriskToken &&
+          ts7.isVariableDeclaration(node.parent.parent) &&
+          isMatched(node.parent.parent.name);
+        if (!handled && hasNullishMember(type))
           reportNullishValue(
             node.arguments[0],
             type,

@@ -75,12 +75,171 @@ to check each decision against a working example.
 - **Optional updates.** When a local service method accepts a schema with
   `title?: JSNullish<String>`, use `match fields.title` in the inline callback.
   Keep a missing key distinct from explicit null. Avoid repeating the field
-  annotation in a temporary binding. See [nullish matches](syntax.md#matching-javascript-nullish-values).
-- **State.** Replace missing-value sentinels with `Option<T>`. Use tagged
-  unions for authentication and page loading. Match each case explicitly.
+  annotation in a temporary binding. Inference also follows nested fields
+  such as `body.article.title`, immutable aliases, destructuring, and binds
+  with a known effect success type. See [nullish matches](syntax.md#matching-javascript-nullish-values).
+- **State.** Replace missing-value sentinels with `Option<T>`. Use [tagged unions for session and request states](#model-session-and-request-states)
+  when several fields must change together.
 - **SSR handlers.** Call generated service accessors such as `Articles.get(id)`.
   Complete validation and authorization before grouping independent reads
   in `par`. Keep dependent operations sequential.
+
+## Separate domain decisions from effects
+
+Before editing, identify the existing domain types, the valid transitions,
+the inputs each decision needs and the failures callers can recover from.
+Sketch one success and one failure. Decide which operations depend on each
+other and name a property the implementation must preserve.
+
+For example, a profile update needs to distinguish an omitted bio, a request
+to clear it and a replacement string. Decode the request at the HTTP boundary.
+Translate the decoded field into an instruction. The function applying the
+instruction needs only the current bio and the requested change.
+
+```funkscript
+import { Option } from "effect"
+
+schema FieldUpdate<A> =
+  | Unchanged
+  | Clear
+  | Replace(value: A)
+
+export bioUpdate = (input: JSNullish<String>): FieldUpdate<String> =>
+  match input
+    | Failure(Undefined) => Unchanged
+    | Failure(Null) => Clear
+    | Success(text) => Replace(text)
+
+export applyBio = (current: Option<String>, change: FieldUpdate<String>): Option<String> =>
+  match change
+    | Unchanged => current
+    | Clear => Option.none()
+    | Replace(text) => Option.some(text)
+```
+
+Here `Replace("")` preserves an empty string. A required article title has
+different rules. Reject null and validate a replacement before creating
+the update. Carry the validated title through the application. Reuse an
+update type only where its cases have the same meaning.
+
+The handler loads the profile, checks permissions and passes the current
+bio to `applyBio`. It can persist the new profile with an immutable record
+update. Test `applyBio` without a database. Test the handler separately
+to verify that a rejected request performs no writes.
+
+### Choose what the model should store
+
+- Derive a route key from the route and a visible count from the current
+  list. Keep the server's total when it describes the entire result set.
+- For mutually exclusive page payloads, use variants such as
+  `FeedPage(articles: Array<Article>, total: Number)` and
+  `ArticlePage(article: Article, comments: Array<Comment>)`. A single
+  `RemoteData<PageData>` can then describe the active page. Keep resources
+  that refresh independently in separate fields.
+- Keep boolean facts such as `favorited`. When a caller must choose a
+  loading policy, `WithComments` and `ArticleOnly` explain the decision at
+  the call site.
+- Make lookups return `Option` for ordinary absence or a typed failure
+  when the reason matters. Preserve malformed responses as failures.
+  If an optional widget can degrade gracefully, choose its fallback in
+  the view that owns that decision.
+
+### Review effects and transitions
+
+Keep UI updates pure. Given a model and message, compute the next model and
+commands. Let command handlers do the work. When requests overlap, record
+the active request ID. Ignore both success and failure from older requests.
+A route key alone cannot distinguish two refreshes of the same route.
+
+Collect independent form errors when users can fix them together. Stop
+dependent work when a prerequisite fails. Validate and authorize before
+writes. If saving an article and replacing its tags must succeed together,
+put both writes in one transaction. Bound concurrency for input-sized
+collections, retry only transient failures when repetition is safe, and
+ensure cancellation releases resources.
+
+Prefer a direct expression for a single calculation. Reach for a pipeline
+when it clarifies a sequence, a service when a dependency needs an
+implementation, and a shared helper when the same domain rule recurs.
+
+### Test properties across inputs
+
+Start with a small table of cases. Add generated inputs where the range of
+possible values warrants it.
+
+| Operation               | Property to check                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| Apply a bio update      | Omission preserves any previous bio. Null clears it. An empty string remains present. |
+| Normalize tags          | A second normalization leaves the result unchanged.                                   |
+| Print and parse a route | A canonical route survives the round trip.                                            |
+| Save an article         | Failed authorization writes nothing. A failed tag replacement rolls back the edit.    |
+| Refresh a page twice    | After the second response wins, the first response cannot change the model.           |
+
+## Model session and request states
+
+Before writing an SPA model, list the states the view must distinguish.
+Can the model say the user is signed out and still hold a session token?
+Can it say an article loaded without an article? Put each value on the
+variant that requires it. Keep independent concerns in separate fields.
+
+```funkscript
+schema User = {
+  username: String
+}
+
+schema Article = {
+  title: String
+}
+
+schema AuthState =
+  | CheckingSession
+  | Anonymous
+  | Authenticated(user: User, token: String)
+
+schema RemoteData<A> =
+  | NotAsked
+  | Loading
+  | Failed(message: String)
+  | Loaded(value: A)
+
+schema Model = {
+  auth: AuthState
+  article: RemoteData<Article>
+}
+
+export accountLabel = (auth: AuthState): String =>
+  match auth
+    | CheckingSession => "Checking session…"
+    | Anonymous => "Sign in"
+    | Authenticated(user, _) => user.username
+
+export articleLabel = (article: RemoteData<Article>): String =>
+  match article
+    | NotAsked => "Select an article"
+    | Loading => "Loading article…"
+    | Failed(message) => message
+    | Loaded(value) => value.title
+```
+
+**Session transitions.** Start in `CheckingSession` while restoring a
+session. A valid session produces `Authenticated(user, token)`. An absent
+session or logout produces `Anonymous`, dropping the credentials from the
+model in one step. If `User` already contains the token, use
+`Authenticated(user: User)` and read `user.token` inside that arm.
+Remove redundant flags, placeholder users and empty token defaults.
+
+**Request transitions.** Start in `NotAsked` until the first request.
+Move to `Loading` on fetch or retry, then `Loaded(article)` or
+`Failed(message)`. For a feed, `Loaded([])` means the request succeeded
+with no articles. If the view keeps old results during a refresh, add
+`Refreshing(previous: A)` and handle it in the view. Give independently
+loaded resources their own `RemoteData` fields.
+
+**Review the update function and view together.** Replace the whole state
+on each transition. Match every case explicitly so a new case forces a
+decision in the view. Test session restoration, logout, failure followed
+by retry, and a successful empty feed. Keep a boolean for an independent
+yes/no choice and `Option<T>` for simple absence.
 
 ## Return the result of the final effect
 

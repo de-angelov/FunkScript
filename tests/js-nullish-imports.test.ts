@@ -94,6 +94,29 @@ export live = Articles {
     expect(result.success, result.formattedOutput).toBe(true);
   });
 
+  it("resolves nested field types in the defining module across re-exports", async () => {
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          [target]: `schema Patch = { title?: JSNullish<String> }
+export schema Body = { article: Patch }`,
+          [bridge]: `export { Body as Update } from "./props.fun"`,
+          [main]: `import { Update } from "./bridge.fun"
+schema Patch = { title: Number }
+export show = (body: Update) =>
+  copy = body.article
+  { title: current } = copy
+  => match current
+    | Success(text) => text
+    | Failure(Null) => "clear"
+    | Failure(Undefined) => "keep"`,
+        },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
   it("allows imported tagged unions with Failure(Null) and Failure(Undefined)", async () => {
     const unionFile = path.join(base, "union.fun");
     const consumerFile = path.join(base, "consumer.fun");

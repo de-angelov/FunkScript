@@ -55,6 +55,11 @@ export interface DeclarationEmitterContext {
   preserveFunImports?: boolean;
   getRecordTypeNode?(name: string): RecordTypeNode | undefined;
   getTypeNodeForExpression?(expr: Expression): TypeNode | undefined;
+  trackBindingType(
+    target: BindingTarget,
+    type: TypeNode | undefined,
+    explicit?: boolean,
+  ): void;
 }
 
 export function isPrimitiveType(type?: TypeNode): boolean {
@@ -737,23 +742,6 @@ export function emitBindingDeclaration(
     if (scope) scope.set(idName, ctx.isOptionalValue(decl.init));
     const aliasedFields = extractRecordFieldsForBinding(ctx, decl);
     ctx.recordScopes.at(-1)?.set(idName, aliasedFields);
-    const inferred = !decl.typeAnnotation
-      ? ctx.getTypeNodeForExpression?.(decl.init)
-      : undefined;
-    const inferredNullish =
-      inferred?.kind === "TypeReferenceNode" &&
-      inferred.name.name === "JSNullish";
-    const inferredNullishFunction =
-      inferred?.kind === "FunctionTypeNode" &&
-      inferred.returnType.kind === "TypeReferenceNode" &&
-      inferred.returnType.name.name === "JSNullish";
-    ctx.variableTypeScopes
-      .at(-1)
-      ?.set(
-        idName,
-        decl.typeAnnotation ??
-          (inferredNullish || inferredNullishFunction ? inferred : undefined),
-      );
     if (isPrimitiveType(decl.typeAnnotation) || ctx.isPrimitive(decl.init)) {
       ctx.primitiveIdentifiers.add(idName);
     } else {
@@ -780,6 +768,15 @@ export function emitBindingDeclaration(
         ctx.recordScopes.at(-1)?.set(varName, info.fields);
       }
     }
+  }
+
+  if (ctx.variableTypeScopes.length) {
+    const inferred =
+      decl.typeAnnotation ??
+      (decl.isMut || decl.isJs
+        ? undefined
+        : ctx.getTypeNodeForExpression?.(decl.init));
+    ctx.trackBindingType(decl.id, inferred, Boolean(decl.typeAnnotation));
   }
 
   const bindingNames = collectBindingNames(decl.id);

@@ -17,9 +17,16 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 
 ## Application review
 
+Before editing, identify domain invariants, valid transitions, recoverable failures and dependencies. [Separate domain decisions from effects](https://denisangelov.xyz/FunkScript/guides/agents/#separate-domain-decisions-from-effects). Test pure decisions with explicit inputs and keep I/O in handlers.
+
 Follow the [article page example](https://denisangelov.xyz/FunkScript/guides/article-page/) before adding boilerplate.
 
-- Decode inputs with schema refinements and distinguish IDs with `Schema.brand`. Use `Option<T>` for absence and tagged unions for auth and page states.
+- Decode inputs with schema refinements and distinguish IDs with `Schema.brand`. Use `Option<T>` for simple absence.
+- [Model session and request states](https://denisangelov.xyz/FunkScript/guides/agents/#model-session-and-request-states) with tagged unions. Put credentials only in `Authenticated`. Logout replaces it with `Anonymous`. Avoid overlapping flags, placeholder users and empty tokens.
+- Give each independent request a `RemoteData<A>` field with `NotAsked`, `Loading`, `Failed(message: String)` and `Loaded(value: A)`. Match every case. Test retry and distinguish `Loaded([])` from `NotAsked`.
+- Derive redundant values. Preserve update intent and typed failures. A malformed response must never silently become an empty success.
+- Check invariants such as route round trips, normalization applied twice, no writes on rejection and ignoring stale responses. Use the smallest abstraction that captures the domain rule.
+- Keep related writes atomic, bound concurrency and retry only transient failures when repetition is safe. Preserve cancellation and resource cleanup.
 - Call service accessors directly in SSR handlers. Use `par` for independent reads after validation and authorization.
 - Return a final effect unchanged with `=> result <- operation()` when enabled. Keep separate statements if `rules.allowEffectReturnBind` is false.
 

@@ -1055,31 +1055,101 @@ export class Emitter {
       if (callee?.kind === "FunctionTypeNode") return callee.returnType;
     }
     if (expr.kind === "MemberExpression") {
-      const objType = this.resolveExpressionTypeNode(expr.object, visited);
-      if (!objType) return undefined;
-      let recordType: TypeNode | undefined = objType;
-      if (recordType.kind === "TypeReferenceNode") {
-        const nullishField = this.nullishSchemaFields
-          .get(recordType.name.name)
-          ?.get(expr.property.name);
-        if (nullishField) return nullishField;
-        if (
-          recordType.name.name === "Option" &&
-          recordType.typeArgs?.length === 1
-        ) {
-          recordType = recordType.typeArgs[0];
-        } else {
-          recordType = this.recordContracts.get(recordType.name.name);
-        }
-      }
-      if (recordType?.kind === "RecordTypeNode") {
-        const field = recordType.fields.find(
-          (f) => f.name.name === expr.property.name,
-        );
-        return field?.typeAnnotation;
-      }
+      return this.fieldType(
+        this.resolveExpressionTypeNode(expr.object, visited),
+        expr.property.name,
+      );
     }
     return undefined;
+  }
+
+  private fieldType(
+    object: TypeNode | undefined,
+    key: string,
+  ): TypeNode | undefined {
+    let record = this.unwrapTypeAlias(object);
+    if (record?.kind === "TypeReferenceNode") {
+      const name = record.name.name;
+      const known = this.nullishSchemaFields.get(name)?.get(key);
+      if (known) return known;
+      // Only resolve local names in this module. Imported field paths are
+      // resolved in the module that owns the schema.
+      if (this.declaredTypeNames.has(name)) {
+        const field = this.schemaRecordFields
+          .get(name)
+          ?.find((f) => f.name.name === key);
+        const child = this.unwrapTypeAlias(field?.typeAnnotation);
+        if (this.isRecordType(child)) return child;
+      }
+      record =
+        name === "Option" && record.typeArgs?.length === 1
+          ? record.typeArgs[0]
+          : this.recordContracts.get(name);
+    }
+    if (record?.kind === "RecordTypeNode")
+      return record.fields.find((f) => f.name.name === key)?.typeAnnotation;
+    return undefined;
+  }
+
+  private isRecordType(type: TypeNode | undefined): boolean {
+    return (
+      type?.kind === "RecordTypeNode" ||
+      (type?.kind === "TypeReferenceNode" &&
+        (this.nullishSchemaFields.has(type.name.name) ||
+          this.schemaRecordFields.has(type.name.name) ||
+          this.recordContracts.has(type.name.name)))
+    );
+  }
+
+  // Retain only facts used for raw nullish matches and their record paths.
+  // An unknown binding must still shadow any outer binding with the same name.
+  public trackBindingType(
+    target: BindingTarget | Pattern,
+    type: TypeNode | undefined,
+    explicit = false,
+  ): void {
+    const scope = this.variableTypeScopes.at(-1);
+    if (!scope) return;
+    if (target.kind === "RecordPattern") {
+      for (const field of target.fields) {
+        this.trackBindingType(
+          field.pattern ?? field.key,
+          field.isRest ? undefined : this.fieldType(type, field.key.name),
+        );
+      }
+      return;
+    }
+    const resolved = this.unwrapTypeAlias(type);
+    const result =
+      resolved?.kind === "FunctionTypeNode" ? resolved.returnType : resolved;
+    const retain =
+      explicit ||
+      this.isRecordType(resolved) ||
+      (result?.kind === "TypeReferenceNode" &&
+        result.name.name === "JSNullish");
+    for (const name of this.collectBindingNames(target))
+      scope.set(
+        name,
+        retain && target.kind !== "ArrayPattern" ? type : undefined,
+      );
+  }
+
+  public trackEffectBinding(target: BindingTarget, effect: Expression): void {
+    const type = this.getTypeNodeForExpression(effect);
+    let success = type?.kind === "EffectTypeNode" ? type.success : undefined;
+    if (
+      effect.kind === "CallExpression" &&
+      effect.callee.kind === "MemberExpression" &&
+      effect.callee.object.kind === "UpperIdentifier" &&
+      effect.callee.object.name === "Effect" &&
+      (!this.isUserBinding("Effect") ||
+        this.effectModuleBindings.has("Effect")) &&
+      effect.callee.property.name === "succeed" &&
+      effect.args.length === 1
+    ) {
+      success = this.getTypeNodeForExpression(effect.args[0]);
+    }
+    this.trackBindingType(target, success);
   }
 
   private isTargetNativeCategory(
@@ -2418,7 +2488,8 @@ export class Emitter {
         if (
           param.typeAnnotation ||
           param.isRest ||
-          param.name.kind !== "Identifier"
+          (param.name.kind !== "Identifier" &&
+            param.name.kind !== "RecordPattern")
         )
           return;
         const expected = member.typeAnnotation.params[index];
@@ -2600,7 +2671,7 @@ export class Emitter {
             if (param.name.kind === "RecordPattern") {
               let recType: TypeNode | undefined = param.typeAnnotation;
               if (recType?.kind === "TypeReferenceNode") {
-                recType = this.getRecordTypeNode(recType.name.name);
+                recType = this.getRecordTypeNode(recType.name.name) ?? recType;
               }
               const recFields =
                 recType?.kind === "RecordTypeNode"
@@ -2767,9 +2838,10 @@ export class Emitter {
           const varTypeEntries: [string, TypeNode | undefined][] = [];
           for (const p of expr.params) {
             if (p.name.kind === "RecordPattern") {
-              let recType: TypeNode | undefined = p.typeAnnotation;
+              let recType: TypeNode | undefined =
+                p.typeAnnotation ?? this.serviceParameterTypes.get(p);
               if (recType?.kind === "TypeReferenceNode") {
-                recType = this.getRecordTypeNode(recType.name.name);
+                recType = this.getRecordTypeNode(recType.name.name) ?? recType;
               }
               const recFields =
                 recType?.kind === "RecordTypeNode"
@@ -2777,7 +2849,10 @@ export class Emitter {
                       this.getRecordTypeNode(name),
                     )
                   : undefined;
-              if (patternHasOptionalField(p.name, recFields)) {
+              if (
+                this.isRecordType(recType) ||
+                patternHasOptionalField(p.name, recFields)
+              ) {
                 const collectParamsFromPattern = (
                   pat: RecordPattern,
                   fieldsMap?: Map<string, RecordFieldInfo>,
@@ -2792,21 +2867,15 @@ export class Emitter {
                     }
                     const info = fieldsMap?.get(f.key.name);
                     const isOpt = parentIsOpt || info?.optional === true;
-                    const matchingFieldType =
-                      typeNode?.kind === "RecordTypeNode"
-                        ? typeNode.fields.find(
-                            (tf) => tf.name.name === f.key.name,
-                          )?.typeAnnotation
-                        : undefined;
+                    const matchingFieldType = this.fieldType(
+                      typeNode,
+                      f.key.name,
+                    );
                     if (f.pattern?.kind === "RecordPattern") {
-                      let subType: TypeNode | undefined = matchingFieldType;
-                      if (subType?.kind === "TypeReferenceNode") {
-                        subType = this.getRecordTypeNode(subType.name.name);
-                      }
                       collectParamsFromPattern(
                         f.pattern,
                         info?.fields,
-                        subType,
+                        matchingFieldType,
                         isOpt,
                       );
                     } else if (f.pattern?.kind === "ArrayPattern") {
@@ -3090,9 +3159,15 @@ export class Emitter {
 
   public emitEffectBlockExpression(expr: EffectBlockExpression): string {
     this.localBindingScopes.push(collectLocalBindings(expr.body));
+    this.variableTypeScopes.push(new Map());
+    this.recordScopes.push(new Map());
+    this.parameterScopes.push(new Map());
     try {
       return emitEffectBlockExpression(this, expr);
     } finally {
+      this.parameterScopes.pop();
+      this.recordScopes.pop();
+      this.variableTypeScopes.pop();
       this.localBindingScopes.pop();
     }
   }

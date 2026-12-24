@@ -20,6 +20,8 @@ import { indentContinuation } from "./indent.js";
 
 export interface StatementEmitterContext {
   emitExpression(expr: Expression): string;
+  emitEffectBlockExpression(expr: EffectBlockExpression): string;
+  trackEffectBinding(target: BindingTarget, effect: Expression): void;
   emitFunctionBody(body: FunctionBody): string;
   emitBindingDeclaration(decl: BindingDeclaration): string;
   emitBindingTarget(target: BindingTarget | Pattern): string;
@@ -132,7 +134,7 @@ export function emitEffectCall(
     return emitParBlockExpression(ctx, effectExpr);
   }
   if (effectExpr.kind === "EffectBlockExpression") {
-    return emitEffectBlockExpression(ctx, effectExpr);
+    return ctx.emitEffectBlockExpression(effectExpr);
   }
   // Check if this is a direct service call: Service.method(args)
   if (
@@ -170,7 +172,9 @@ export function emitEffectBlockExpression(
   const statements = expr.body
     .map((s) => {
       if (s.kind === "EffectBindStatement") {
-        return `  const ${ctx.emitBindingTarget(s.id)} = yield* ${indentContinuation(emitEffectCall(ctx, s.effect), 2)};`;
+        const value = emitEffectCall(ctx, s.effect);
+        ctx.trackEffectBinding(s.id, s.effect);
+        return `  const ${ctx.emitBindingTarget(s.id)} = yield* ${indentContinuation(value, 2)};`;
       }
       if (s.kind === "EffectDiscardStatement") {
         return `  yield* ${indentContinuation(emitEffectCall(ctx, s.effect), 2)};`;

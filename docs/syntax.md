@@ -1960,6 +1960,23 @@ live = Articles {
 
 The matcher follows the parameter position, so `fields` can have a different
 name from `patch`. An explicit parameter annotation takes precedence.
+
+When a schema declares `title?: JSNullish<String>`, the compiler also follows
+the field through these expressions.
+
+| How you access the field | What to match |
+| --- | --- |
+| A nested schema where `body.article` has the patch type | `match body.article.title` |
+| An immutable alias such as `copy = fields` | `match copy.title` |
+| Destructuring with `{ title } = fields` | `match title` |
+| Renaming with `{ title: current } = fields` | `match current` |
+| An effect bind such as `title <- Effect.succeed(fields.title)` | `match title` |
+
+You can also destructure a known effect result. For example, if `load` has
+type `Effect<Patch>`, use `{ title } <- load` and then `match title`.
+In each case a missing key matches `Failure(Undefined)`, explicit null matches
+`Failure(Null)`, and an empty string matches `Success(text)`.
+
 If the compiler cannot establish a `JSNullish<T>` type, for example for an
 imported function result with no visible return type, annotate the value at
 that boundary. The patterns alone cannot distinguish a raw JavaScript value

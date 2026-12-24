@@ -123,13 +123,16 @@ export function resolveImportedRecordFunctions(
   // A schema's decoded nullish fields retain the raw JS representation. Keep
   // this metadata separate from record contracts: schemas still require their
   // own decoding and must not acquire record-forwarding semantics.
-  const resolveNullishSchemaExport = (
+  const nullishRecords = new Map<string, RecordTypeNode | undefined>();
+  const resolveNullishRecord = (
     file: string,
     name: string,
-    seen: Set<string>,
-  ): Map<string, TypeNode> | undefined => {
-    const key = `${file}\0${name}`;
-    if (seen.has(key)) return undefined;
+    local = false,
+  ): RecordTypeNode | undefined => {
+    const key = `${file}\0${local}\0${name}`;
+    if (nullishRecords.has(key)) return nullishRecords.get(key);
+    // Stop recursive references while resolving fields in their defining module.
+    nullishRecords.set(key, undefined);
     const program = programAt(file);
     if (!program) return undefined;
     const found: Array<
@@ -139,7 +142,7 @@ export function resolveImportedRecordFunctions(
         }
       | {
           kind: "reexport";
-          declaration: ExportFromDeclaration;
+          declaration: ExportFromDeclaration | ImportDeclaration;
           spec: import("../../ast/types.js").ImportSpecifier;
         }
       | { kind: "other" }
@@ -156,7 +159,16 @@ export function resolveImportedRecordFunctions(
             ? { kind: "schema", declaration: item.declaration }
             : { kind: "other" },
         );
-      } else if (item.kind === "ExportFromDeclaration") {
+      } else if (
+        local &&
+        item.kind === "SchemaDeclaration" &&
+        item.id.name === name
+      ) {
+        found.push({ kind: "schema", declaration: item });
+      } else if (
+        (local && item.kind === "ImportDeclaration") ||
+        (!local && item.kind === "ExportFromDeclaration")
+      ) {
         for (const spec of item.specifiers)
           if (spec.local.name === name)
             found.push({ kind: "reexport", declaration: item, spec });
@@ -167,28 +179,44 @@ export function resolveImportedRecordFunctions(
     if (candidate.kind === "other") return undefined;
     if (candidate.kind === "reexport") {
       const target = targetOf(candidate.declaration, file);
-      return target
-        ? resolveNullishSchemaExport(
-            target,
-            candidate.spec.imported.name,
-            new Set(seen).add(key),
-          )
+      const record = target
+        ? resolveNullishRecord(target, candidate.spec.imported.name)
         : undefined;
+      nullishRecords.set(key, record);
+      return record;
     }
     const decl = candidate.declaration;
     if (decl.body.kind !== "RecordSchema" || isRecordContract(decl.body))
       return undefined;
-    const fields = new Map<string, TypeNode>();
+    // Keep only field paths. Optional record metadata would cause the
+    // destructuring emitter to wrap raw JavaScript fields in Option.
+    const record: RecordTypeNode = {
+      kind: "RecordTypeNode",
+      fields: [],
+      span: decl.body.span,
+    };
     for (const field of decl.body.fields) {
       const type = field.typeAnnotation;
-      if (
-        type.kind === "TypeReferenceNode" &&
-        type.name.name === "JSNullish" &&
-        type.typeArgs?.length === 1
-      )
-        fields.set(field.name.name, type);
+      if (type.kind !== "TypeReferenceNode") continue;
+      if (decl.typeParams?.some((p) => p.name.name === type.name.name))
+        continue;
+      const resolved =
+        type.name.name === "JSNullish"
+          ? type.typeArgs?.length === 1
+            ? type
+            : undefined
+          : resolveNullishRecord(file, type.name.name, true);
+      if (resolved)
+        record.fields.push({
+          kind: "RecordTypeField",
+          name: field.name,
+          typeAnnotation: resolved,
+          span: field.span,
+        });
     }
-    return fields.size ? fields : undefined;
+    if (!record.fields.length) return undefined;
+    nullishRecords.set(key, record);
+    return record;
   };
   const resolveTaggedUnionExport = (
     file: string,
@@ -958,12 +986,17 @@ export function resolveImportedRecordFunctions(
     if (!target) continue;
     for (const spec of item.specifiers) {
       if (importedNullishSchemas) {
-        const fields = resolveNullishSchemaExport(
-          target,
-          spec.imported.name,
-          new Set(),
-        );
-        if (fields) importedNullishSchemas.set(spec.local.name, fields);
+        const record = resolveNullishRecord(target, spec.imported.name);
+        if (record)
+          importedNullishSchemas.set(
+            spec.local.name,
+            new Map(
+              record.fields.map((field) => [
+                field.name.name,
+                field.typeAnnotation,
+              ]),
+            ),
+          );
       }
       const imported = programAt(target);
       const entry = imported?.body.find(
