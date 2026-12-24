@@ -10,6 +10,16 @@ description: >-
 
 FunkScript (`.fun`, `.funx` for JSX) is an indentation-based language that compiles to readable TypeScript on the Effect v4 + `ts-pattern` + `Mutative` ecosystem. Use the project’s compiler to verify syntax and types.
 
+## Choose the relevant functional programming skill
+
+For a focused task, use the matching sibling skill when present. Each includes an example and checks for preserving behavior.
+
+- [Model the domain](../funkscript-model-domain/SKILL.md) when IDs, shared codecs, partial updates or UI states cross boundaries. Check for primitive IDs even when no existing brand has been lost.
+- [Refactor a function](../funkscript-refactor/SKILL.md) when simplifying bindings, record copies, Option matches and Effect blocks. Preserve when work runs and which fields can leave the service.
+- [Review data access](../funkscript-data-access/SKILL.md) when loading collections, running reads concurrently or making related writes. Trace database calls inside callbacks before adding concurrency.
+
+Inspect the installed compiler's `funkscript config rules --file <file> --json` output. Where available, review `noBrandWidening`, `noSentinelValue`, `noDuplicateSchema`, `noInvalidState` and `noLossyFallback`. These checks cover specific patterns. Review missing brands, redundant transformations, policy booleans, duplicated contracts across modules and query counts manually. Preserve project settings unless asked to change them.
+
 ## Design the domain before writing code
 
 For each feature, answer these questions before choosing functions or services. For a small fix, check only the affected decisions.

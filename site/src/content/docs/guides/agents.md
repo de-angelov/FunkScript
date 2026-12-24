@@ -9,10 +9,16 @@ a chat model that can read pasted source and compiler output.
 
 ## Start with the project
 
-`funkscript init` writes [the authoring skill](https://github.com/de-angelov/FunkScript/blob/main/.agents/skills/funkscript/SKILL.md)
-to `.agents/skills/funkscript/SKILL.md`. Ask the agent to read it explicitly
-if it has not loaded it. For an existing app, open the linked skill or copy
-it into the project. Running `init --force` can overwrite project files.
+`funkscript init` includes [the authoring skill](https://github.com/de-angelov/FunkScript/blob/main/.agents/skills/funkscript/SKILL.md)
+and three focused skills under `.agents/skills/`. Choose one for the work at hand.
+In an existing project, copy the relevant folders or open the linked files.
+Running `init --force` can overwrite project files.
+
+| Skill                                                                                                                         | Example request                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [funkscript-model-domain](https://github.com/de-angelov/FunkScript/blob/main/.agents/skills/funkscript-model-domain/SKILL.md) | Trace a comment ID from JSON to the delete command. Preserve its brand and test malformed IDs.           |
+| [funkscript-refactor](https://github.com/de-angelov/FunkScript/blob/main/.agents/skills/funkscript-refactor/SKILL.md)         | Simplify the article lookup. Preserve the typed failure, authorization check and public response fields. |
+| [funkscript-data-access](https://github.com/de-angelov/FunkScript/blob/main/.agents/skills/funkscript-data-access/SKILL.md)   | Count SQL calls for a feed of ten articles. Batch the tag reads and verify order and pagination.         |
 
 Read `package.json`, `funkscript.config.fun` if present, and a nearby test.
 Use the installed compiler. In an npm app, replace `funkscript` below with

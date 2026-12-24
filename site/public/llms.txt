@@ -18,6 +18,16 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 - [CLI](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/cli.md): commands and flags.
 - [Diagnostics](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/reference/diagnostics.md): diagnostic codes.
 
+## Functional programming skills
+
+Use the relevant skill for the task. New projects include these under `.agents/skills/`.
+
+- [Model the domain](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript-model-domain/SKILL.md) covers missing brands, shared response codecs, partial updates and replacing ambiguous policy booleans with named cases.
+- [Refactor a function](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript-refactor/SKILL.md) covers redundant bindings, identity mappings, manual Option unwrapping and single-operation Effect blocks. Preserve public field allowlists, typed failures and deferred execution.
+- [Review data access](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript-data-access/SKILL.md) covers N+1 queries, batching, bounded parallel reads and transaction boundaries. Measure query counts across page sizes.
+
+Check the installed compiler's rule list. Where available, `noBrandWidening`, `noSentinelValue`, `noDuplicateSchema`, `noInvalidState` and `noLossyFallback` flag specific cases. Review other patterns manually, especially missing brands and duplicate contracts across modules.
+
 ## Application review
 
 Before editing, identify domain invariants, valid transitions, recoverable failures and dependencies. [Separate domain decisions from effects](https://denisangelov.xyz/FunkScript/guides/agents/#separate-domain-decisions-from-effects). Test pure decisions with explicit inputs and keep I/O in handlers.

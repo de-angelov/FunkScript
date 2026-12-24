@@ -74,7 +74,8 @@ new greeting, then run `npm test` to check the greeting function.
 
 Start with the [agent workflow](docs/agents.md) for a starter task, a real JSON
 diagnostic and a typed recovery example. Every template includes the
-[authoring skill](.agents/skills/funkscript/SKILL.md). For chat tools, share
+[authoring skill](.agents/skills/funkscript/SKILL.md) and focused skills for
+domain modeling, functional refactoring and data access. For chat tools, share
 [llms.txt](https://denisangelov.xyz/FunkScript/llms.txt) to find the relevant source.
 
 ## Applications and starters

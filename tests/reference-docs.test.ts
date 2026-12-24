@@ -136,7 +136,14 @@ describe("generated reference documentation", () => {
         .map(([, url]) => url)
         .filter((url) => url.startsWith(prefix))
         .map((url) => url.slice(prefix.length));
-      expect(paths).toContain(".agents/skills/funkscript/SKILL.md");
+      for (const name of [
+        "funkscript",
+        "funkscript-model-domain",
+        "funkscript-refactor",
+        "funkscript-data-access",
+      ]) {
+        expect(paths).toContain(`.agents/skills/${name}/SKILL.md`);
+      }
       expect(paths).toContain("examples/typed-recovery.fun");
       for (const path of paths) {
         await expect(access(resolve(root, path))).resolves.toBeUndefined();
