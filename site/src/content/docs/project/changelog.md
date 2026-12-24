@@ -3,6 +3,20 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.2.38
+
+- The default authoring skill and agent guide now cover pure domain
+  decisions, session and request states, partial updates, safe effect
+  sequencing and tests for application invariants.
+
+- `JSNullish` matches now infer field types through nested schemas,
+  immutable aliases, destructured bindings and parameters, and effect
+  binds with a known success type, including `Effect.succeed`.
+
+- Inline service implementations now infer `JSNullish` fields from the method
+  signature, including fields from imported schemas. You can write
+  `match fields.title` directly in record and effect layers.
+
 ## 0.2.37
 
 - The Playground restores updated presets for untouched examples, preserves

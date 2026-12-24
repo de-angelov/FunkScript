@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.38
+
 - The default authoring skill and agent guide now cover pure domain
   decisions, session and request states, partial updates, safe effect
   sequencing and tests for application invariants.
