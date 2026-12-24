@@ -76,9 +76,16 @@ try {
     area,
     broken.slice(0, broken.indexOf("export area")) + repair,
   );
+  const articlePage = join(dir, "article-page.fun");
+  const parts = await snippets("docs/article-page.md", "funkscript");
+  await writeFile(articlePage, parts.join("\n"));
   const [customer] = await snippets("docs/interop-zod.md", "funkscript");
   await writeFile(join(dir, "customer.fun"), customer);
   execFileSync(process.execPath, [cli, "check", dir], { stdio: "inherit" });
+  const title = execFileSync(process.execPath, [cli, "run", articlePage], {
+    encoding: "utf8",
+  });
+  assert.equal(title.trim(), "First post");
   const output = execFileSync(
     process.execPath,
     [cli, "run", "examples/hello.fun"],

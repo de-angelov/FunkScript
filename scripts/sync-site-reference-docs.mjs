@@ -94,6 +94,13 @@ const pages = [
     transform: adaptSchemaLinks,
   },
   {
+    source: "docs/article-page.md",
+    target: "site/src/content/docs/guides/article-page.md",
+    title: "Load an article page",
+    description:
+      "Validate IDs, model page states and run independent reads with a local service.",
+  },
+  {
     source: "docs/agents.md",
     target: "site/src/content/docs/guides/agents.md",
     title: "Working with AI coding agents",
@@ -103,6 +110,7 @@ const pages = [
       adaptSchemaLinks(
         body
           .replaceAll(/\]\(\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`)
+          .replaceAll("](article-page.md)", "](../article-page/)")
           .replaceAll(
             /\]\(syntax\.md(#[^)]*)?\)/g,
             `](${GITHUB}/docs/syntax.md$1)`,

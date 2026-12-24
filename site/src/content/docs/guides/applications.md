@@ -3,6 +3,9 @@ title: Build an application
 description: Choose a Node.js CLI, Bun server or Vite starter and learn from running applications.
 ---
 
+To practice with a local service, [load an article page](../article-page/).
+Validate an ID, fetch two independent values and render the title without a database.
+
 ## Node.js
 
 Start with the [command-line tutorial](../overview/). The

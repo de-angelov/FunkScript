@@ -159,6 +159,7 @@ describe("generated reference documentation", () => {
         `https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#${anchor}`,
       );
     }
+    expect(siteGuide).toContain("](../article-page/)");
     expect(siteGuide).not.toContain("](syntax.md#");
   });
 

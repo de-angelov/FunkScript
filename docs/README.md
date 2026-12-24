@@ -6,6 +6,9 @@ The published guides and generated references are hosted at
 <https://denisangelov.xyz/FunkScript/>. The site deploys from this repository through the
 `Deploy docs site` GitHub Pages workflow; see [CI and release operations](ci-release.md#documentation-site).
 
+[Load an article page](article-page.md) walks through input validation, tagged unions,
+service accessors and concurrent reads in one runnable module.
+
 For AI-assisted development, start with [Working with AI coding agents](agents.md).
 It covers project setup, a sample prompt, JSON diagnostics and typed recovery.
 

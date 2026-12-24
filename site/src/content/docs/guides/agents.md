@@ -67,10 +67,27 @@ See [services and layers](https://github.com/de-angelov/FunkScript/blob/main/doc
 [pipelines](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#51-type-directed-pipeline-resolution-auto-namespace), and
 [modules](https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md#11-modules) for full examples.
 
+## Review application code
+
+Trace a request from input to render. Use the [article page walkthrough](../article-page/)
+to check each decision against a working example.
+
+- **Inputs.** Decode untrusted values. Use schema refinements for positive
+  integers and nonempty titles. Use separate `Schema.brand` types for user,
+  article and comment IDs.
+- **State.** Replace missing-value sentinels with `Option<T>`. Use tagged
+  unions for authentication and page loading. Match each case explicitly.
+- **SSR handlers.** Call generated service accessors such as `Articles.get(id)`.
+  Complete validation and authorization before grouping independent reads
+  in `par`. Keep dependent operations sequential.
+
 ## Return the result of the final effect
 
 When an effect block ends with `result <- operation()` followed by
 `=> result`, you can write `=> result <- operation()` as the final statement.
+Check the installed compiler's rules first. The shorthand is enabled by
+default. When `rules.allowEffectReturnBind` is `false`, keep the two
+statements, including for the final `par` in the article page walkthrough.
 Use a single binding name. Keep `=> expression` when returning a transformed
 value or a record of several results.
 

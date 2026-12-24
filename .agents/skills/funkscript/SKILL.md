@@ -47,6 +47,14 @@ export schema AppError = NotFound | Conflict
 
 For runtime decoding, declare a schema with one leading-pipe variant per local non-generic error. With the errors above, `schema AppError = | NotFound | Conflict` provides `AppErrorFromUnknown`.
 
+### Review application code before adding boilerplate
+
+Trace one request from input to render. Use the [article page example](https://denisangelov.xyz/FunkScript/guides/article-page/) as a review checklist.
+
+- Decode untrusted input at the boundary with `Schema.decodeUnknownEffect`. Check positive IDs with `Int |> Schema.check(Schema.isGreaterThan(0))` and nonempty text with `String |> Schema.check(Schema.isMinLength(1))`. Give user, article and comment IDs separate brands, e.g. `schema ArticleId = PositiveId |> Schema.brand("ArticleId")` after defining the refined `PositiveId`.
+- Use `description: Option<String>` for absence. Preserve meaningful empty values and apply display defaults in the view. Replace placeholder records and overlapping flags with tagged unions such as `Guest` / `SignedIn(user: UserId)` and `Loading` / `Ready(article: Article)` / `LoadFailed(message: String)`. Match each case.
+- In SSR handlers, call generated accessors such as `Articles.get(id)` directly. Provide the layer at the boundary. After validation and authorization, group independent reads in `par { ... }` (inherited concurrency) or `par (2) { ... }` (up to two). Keep dependent work and ordered writes sequential.
+
 ## Railway-Oriented Programming and Pipelines
 
 - Prefer `|>` for a linear flow of transformations. Read the stages in execution order and keep a named binding when it explains a domain concept or is used more than once. Design as data flow: start from the input shape and make each stage small and pure.
@@ -57,7 +65,7 @@ For runtime decoding, declare a schema with one leading-pipe variant per local n
 - Keep expected failures in `Result<A, E>` for synchronous work or `Effect<A, E, R>` for workflows that need effects or services. Use `Option<A>` for absence when the caller needs no error detail.
 - Use `map` for a pure success transformation and `flatMap` when the next stage returns a `Result` or `Effect` of its own. A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `|> catch` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
 - Use an `effect { ... }` block when later steps need several earlier values. Keep effects composed until the runtime boundary. For cancellable work started by a React effect, `Effect.runCallback` returns the function React can call during cleanup.
-- To bind and immediately return the final effect's success value, you can write `=> result <- operation()` as the last statement. A block with only that step can be written as `effect { => result <- operation() }`. Use `=> expression` to return a computed value.
+- When returning the final effect's success value unchanged, prefer `=> result <- operation()` as the last statement. If `rules.allowEffectReturnBind` is `false`, keep `result <- operation()` and `=> result` on separate lines. Use `=> expression` to return a computed value.
 
 See [typed recovery](https://github.com/de-angelov/FunkScript/blob/main/examples/typed-recovery.fun)
 for a runnable example. The validator exposes `EmptyName` and the caller chooses when to recover.
