@@ -6,7 +6,9 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 
 ## Start here
 
-- [All documentation](https://denisangelov.xyz/FunkScript/docs/)
+- [Documentation](https://denisangelov.xyz/FunkScript/docs/): one handbook covering setup, language, schemas, effects and tooling.
+- [Get started](https://denisangelov.xyz/FunkScript/docs/#get-started)
+- [Playground](https://denisangelov.xyz/FunkScript/playground/)
 - [Agent workflow](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/agents.md): prompt, compiler commands, JSON repair and verification.
 - [Do notation and pipelines](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/do-notation.md) compares two ways to express an ownership check.
 - [Authoring skill](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript/SKILL.md): conventions for applications.
@@ -23,6 +25,7 @@ Before editing, identify domain invariants, valid transitions, recoverable failu
 Follow the [article page example](https://denisangelov.xyz/FunkScript/guides/article-page/) before adding boilerplate.
 
 - Default to do notation (`effect { ... }` and `<-`) for business workflows. Use `|>` for transformations and `|>>` for thunk arguments. Keep `flatMap` optional for short linear flows. Avoid nested callbacks.
+- Use bare pipeline resolution when the receiver type proves a companion: `xs |> map(f) |> filter(predicate)`, `value |> trim |> toLowerCase`, effects `|> map(f) |> catch`, and schema refinements `String |> check(isMinLength(1)) |> brand("Id")`. Keep constructors and ordinary calls qualified (`Effect.succeed`, `Console.log`).
 - Simplify simple success/failure matches with `Effect.fromOption` or `Effect.fromResult`. Keep explicit matches for distinct policies.
 - Decode inputs with schema refinements and distinguish IDs with `Schema.brand`. Use `Option<T>` for simple absence.
 - [Model session and request states](https://denisangelov.xyz/FunkScript/guides/agents/#model-session-and-request-states) with tagged unions. Put credentials only in `Authenticated`. Logout replaces it with `Anonymous`. Avoid overlapping flags, placeholder users and empty tokens.

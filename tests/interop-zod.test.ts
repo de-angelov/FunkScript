@@ -393,7 +393,7 @@ export parseCustomer = (dict: Unknown) =>
 
       const compiled = await Effect.runPromise(compileString(source));
       expect(compiled.typescript).toMatch(
-        /Schema\.decode(Unknown)?\(CustomerSchema\)/,
+        /Schema\.decodeUnknownEffect\(CustomerSchema\)/,
       );
 
       // Transpile and evaluate to verify runtime behavior

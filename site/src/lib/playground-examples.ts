@@ -13,15 +13,15 @@ export const PLAYGROUND_EXAMPLES: PlaygroundExample[] = [
     code: `// FunkScript — hello world
 // Indentation, interpolation, pipelines, and an Effect entry point.
 
-import { Array, Console } from "effect"
+import { Console } from "effect"
 
 export greet = (name: String) =>
   "Hello, {name}!"
 
 export main =
   ["Ada", "Grace", "Alan"]
-  |> Array.map(greet)
-  |> Array.join(", ")
+  |> map(greet)
+  |> join(", ")
   |> Console.log
 `,
   },
@@ -32,7 +32,7 @@ export main =
     code: `// Tagged-union \`schema\` lowers to Effect Schema + Data.TaggedEnum;
 // \`match\` lowers to exhaustive ts-pattern matching.
 
-import { Array, Console, Number } from "effect"
+import { Console } from "effect"
 
 export schema Shape =
   | Circle(radius: Number)
@@ -45,14 +45,14 @@ export area = (shape: Shape) =>
 
 export describe = (shape: Shape) =>
   match shape
-    | Circle(r) when r |> Number.isGreaterThan(10) => "large circle ({r})"
+    | Circle(r) when r > 10 => "large circle ({r})"
     | Circle(r) => "circle ({r})"
     | Rect(w, h) => "rectangle {w}x{h}"
 
 export main =
   [Circle(2), Rect(3, 4), Circle(12)]
-  |> Array.map(describe)
-  |> Array.join(" | ")
+  |> map(describe)
+  |> join(" | ")
   |> Console.log
 `,
   },
@@ -60,23 +60,26 @@ export main =
     id: "effect-service",
     label: "Typed Errors & Effect",
     jsx: false,
-    code: `// Typed errors and \`effect { ... }\` do-notation.
+    code: `// Typed errors, schema refinements and \`effect { ... }\` do-notation.
 
-import { Console, Effect, String } from "effect"
+import { Console, Effect } from "effect"
 
 export error ValidationError = {
   field: String
   reason: String
 }
 
+export schema Email = String
+  |> check(isPattern(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/))
+
 export schema User = {
-  id: String
-  email: String
+  id: String |> check(isMinLength(1))
+  email: Email
 }
 
 export validateEmail = (email: String) =>
-  match email |> String.includes("@")
-    | true => email |> String.trim |> String.toLowerCase |> Effect.succeed
+  match email |> includes("@")
+    | true => email |> trim |> toLowerCase |> Effect.succeed
     | false => Effect.fail(ValidationError({ field: "email", reason: "missing @" }))
 
 export registerUser = (id: String, rawEmail: String) =>
@@ -120,35 +123,35 @@ export main = StatusBadge({ label: "Inbox", tone: "info", count: 3 })
     label: "Pipelines & Inferred Types",
     jsx: false,
     code: `// Clean up a list of labels. Hover over label to see its inferred type.
-import { Array, Console, String } from "effect"
+import { Console } from "effect"
 
-export cleanLabels = (labels: Array<String>) =>
+export cleanLabels = (labels: Array<String>): Array<String> =>
   labels
-  |> Array.map((label) => label |> String.trim |> String.toLowerCase)
-  |> Array.filter((label) => label #! "")
-  |> Array.dedupe
+  |> map((label) => label |> trim |> toLowerCase)
+  |> filter((label) => label #! "")
+  |> dedupe
 
 export main =
   cleanLabels([" Bug ", "Feature", "bug", " "])
-  |> Array.join(", ")
+  |> join(", ")
   |> Console.log
 `,
   },
   {
     id: "schema-validation",
-    label: "Validate Input with a Schema",
+    label: "Refined Schemas & Validation",
     jsx: false,
     code: `// Change quantity to "3" and run again to see the validation error.
-import { Console, Schema } from "effect"
+import { Console } from "effect"
 
 export schema OrderLine = {
-  product: String
-  quantity: Number
+  product: String |> check(isMinLength(1))
+  quantity: Int |> check(isGreaterThan(0))
 }
 
 export readOrder = (input: Unknown) =>
   effect {
-    order <- Schema.decodeUnknownEffect(OrderLine)(input)
+    order <- input |> decode(OrderLine)
     _ <- Console.log("{order.quantity} × {order.product}")
     => order
   }
@@ -160,21 +163,21 @@ export main = readOrder({ product: "Notebook", quantity: 3 })
     id: "typed-recovery",
     label: "Recover from a Typed Error",
     jsx: false,
-    code: `import { Console, Effect, String } from "effect"
+    code: `import { Console, Effect } from "effect"
 
 export error EmptyName = {
   input: String
 }
 
 export validateName = (input: String): Effect<String, EmptyName> =>
-  name = input |> String.trim
+  name = input |> trim
   => match name
     | "" => Effect.fail(EmptyName({ input }))
     | _ => Effect.succeed(name)
 
 export greet = (input: String) =>
   validateName(input)
-  |> Effect.map((name) => "Hello, {name}!")
+  |> map((name) => "Hello, {name}!")
   |> catch
     | EmptyName(_) => Effect.succeed("Hello, guest!")
 
@@ -206,7 +209,7 @@ export PriceListDemo = PriceList {
       | _ => Effect.succeed(2)
 }
 
-export total = (sku: String, quantity: Number) =>
+export total = (sku: String, quantity: Number): Effect<Number, Never, PriceList> =>
   effect {
     price <- PriceList.price(sku)
     => price * quantity
@@ -214,7 +217,7 @@ export total = (sku: String, quantity: Number) =>
 
 export main =
   total("notebook", 3)
-  |> Effect.provide(PriceListDemo)
+  |> provide(PriceListDemo)
 `,
   },
   {

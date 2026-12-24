@@ -8,7 +8,10 @@ build the site and check links.
 To preview the site locally, run `npm --prefix site run dev` and open the
 `/FunkScript/` path on the URL Astro prints.
 
-Edit the guides under `site/src/content/docs`. The [sync script](../scripts/sync-site-reference-docs.mjs)
+The primary handbook is `site/src/content/docs/docs.mdx`, with the landing page
+in `site/src/content/docs/index.md`. Legacy pages under `site/src/content/docs/guides/`
+remain published so existing URLs keep working, but the primary sidebar links to
+the handbook instead. The [sync script](../scripts/sync-site-reference-docs.mjs)
 lists the source for each generated page. The agent guide comes from
 [docs/agents.md](../docs/agents.md). The changelog shows versioned entries
 from [CHANGELOG.md](../CHANGELOG.md).
@@ -22,11 +25,11 @@ to the selected commit. Choose **latest-release** to restore the published docs.
 
 ## Documentation directory
 
-Add each guide, reference or project page to `src/navigation.mjs` and give it a
-short frontmatter description. The sidebar and `/FunkScript/docs/` use the same
-groups. The site build checks that every page in those folders is listed.
-Edit the Zod and Valibot guides in `docs/interop-*.md` at the repository root,
-then run `npm run docs:generate` to refresh the site copies.
+The sidebar in `src/navigation.mjs` exposes Home, Get started, the handbook,
+Playground, and collapsed Reference and Project appendices. Add new appendices
+there with a short frontmatter description. Edit the Zod and Valibot guides in
+`docs/interop-*.md` at the repository root, then run `npm run docs:generate` to
+refresh the site copies.
 
 The example topics and package usage snippets live in
 `scripts/reference-content.mjs`. After building the package, run

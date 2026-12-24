@@ -1,11 +1,801 @@
 ---
 title: Documentation
-description: Find FunkScript tutorials, schema adapters, coding agent workflows, language rules, the keyword and operator index and release notes.
-template: splash
+description: One FunkScript handbook covering setup, the language, schemas, effects, tooling and reference appendices.
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 3
 ---
 
-import Directory from "../../components/Directory.astro";
+This is the complete FunkScript handbook. Read it top to bottom, or jump to the
+section you need. The [reference appendices](#reference-and-next-steps) hold the
+long language rules, CLI catalogue and other lookup material.
 
-Try the [browser playground](../playground/), build [your first app](../guides/overview/), read the [language rules](../reference/language-rules/) or [set up a coding agent](../guides/agents/).
+Try a program without installing anything in the [Playground](../playground/).
 
-<Directory />
+## Get started
+
+### Install and run
+
+Use Node.js 20 or later and npm 10 or later. Run these commands in the directory
+where you want to create a project:
+
+```sh
+npx --yes funkscript@latest init my-app
+cd my-app
+npm install
+npm start
+```
+
+You should see `Hello, World! Hello, FunkScript! Hello, Effect!`. If startup
+fails, run `npx funkscript doctor`. Check `npx funkscript --version` against the
+version in the site header; if `npx` reused an older package, pass that exact
+version instead of `latest`.
+
+Open `src/main.fun`. The starter defines a greeting and prints a list of names:
+
+```funkscript
+import { Console } from "effect"
+
+export greet = (name: String) => "Hello, {name}!"
+
+export main =
+  ["World", "FunkScript", "Effect"]
+  |> map(greet)
+  |> join(" ")
+  |> Console.log
+```
+
+Each `|>` passes the value on the left to the next function. `map` and `join`
+resolve to the `Array` companion from the inferred type of the list; the final
+`Console.log` stays qualified because the receiver is a `String` and has no
+`log` companion.
+
+### Make a change
+
+Replace `main` with this version, adding a fourth name:
+
+```funkscript
+export main =
+  ["World", "FunkScript", "Effect", "Ada"]
+  |> map(greet)
+  |> join(" ")
+  |> Console.log
+```
+
+Run `npm start` again. The line now ends with `Hello, Ada!`. The first two stages
+are pure. The last returns an Effect that prints the message when the CLI runs
+`main`.
+
+### Test and inspect
+
+In `tests/main.test.fun`, change the existing assertion to
+`expect(greet("Ada")).toBe("Hello, Ada!")`. Then run:
+
+```sh
+npx funkscript check src tests
+npm test
+```
+
+Try removing the exclamation mark from `greet`. The function still returns a
+string, so type checking succeeds, but the test catches the changed output.
+Restore the exclamation mark and run the test again.
+
+Inspect the generated TypeScript with:
+
+```sh
+npx funkscript emit src/main.fun
+```
+
+Look for the generated `greet` function and the calls to the Effect library.
+FunkScript compiles `.fun` files to TypeScript and `.funx` files to TSX.
+
+### Choose an application starter
+
+The CLI scaffolds Node.js CLIs, Bun servers and Vite apps:
+
+```sh
+npx --yes funkscript@latest init my-server --template bun-server
+npx --yes funkscript@latest init my-web --template vite-react
+```
+
+For Bun, run `bun install` and `bun run dev`, then request
+`http://localhost:3000/`. For Vite, run `npm install` and `npm run dev`, open the
+printed URL and try the counter. Use `--template vite-solid` for Solid.
+
+See the [application guide](../guides/applications/) for complete walkthroughs
+and external starter repositories.
+
+## Language basics
+
+### Files, layout and comments
+
+- `.fun` files compile to `.ts`; `.funx` files contain JSX and compile to `.tsx`.
+- Indentation defines blocks. Tabs advance to four-column stops.
+- `//` starts a line comment. `///` comments above a declaration become hover
+  documentation in the editor.
+- Modules use ESM syntax. Top-level declarations are private unless exported.
+
+```funkscript
+import { Effect, Console } from "effect"
+import { UserRepo } from "./services/user-repo.fun"
+import type { Lookup } from "./types.fun"
+
+export greet = (name: String) => "Hello, {name}!"
+
+export { Circle, Rect, Shape } from "./shapes.fun"
+```
+
+There is no `require`, `module.exports`, or dynamic `import()`. Use `js` for
+explicit JavaScript and Promise interop, and `ts { ... }` for raw TypeScript
+escapes at a boundary.
+
+### Bindings and functions
+
+Bindings are immutable by default. Add a PascalCase type annotation when it
+clarifies the contract. Functions use arrow syntax; multi-statement bodies end
+with `=> value`.
+
+```funkscript
+count = 3
+name: String = "Ada"
+
+export add = (a: Number, b: Number) => a + b
+
+export classify = (score: Number) =>
+  doubled = score * 2
+  => match doubled
+    | 0 => "zero"
+    | _ when doubled > 100 => "large"
+    | _ => "ordinary"
+```
+
+Use `???` as a typed hole while sketching a program; it fails `check` and
+`build` unless `allowHoles` is enabled. There are no classes, `new`, `this`,
+`if`, `else`, `switch`, loops, `try`, `catch`, `throw`, `async`, `await`, `null`
+or `undefined` in FunkScript source. Use schemas, errors, services, `match`,
+pipelines and `Option` instead.
+
+### Strings, templates and regular expressions
+
+Double-quoted strings interpolate `{value}`. Escape literal braces with `\{`
+and `\}`. Backtick templates support multiple lines and `${expression}`.
+
+```funkscript
+name = "Ada"
+greeting = "Hello, {name}!"
+literal = "Use \{braces} literally"
+
+export digits: RegExp = /^[0-9]+$/
+export isDigits = (text: String) => text |> test(digits)
+```
+
+Tagged templates pass segments and values to a callable tag, as in SQL helpers:
+
+```funkscript
+import { sql } from "./database.fun"
+
+export findUser = (id: Number) => sql<User>`SELECT * FROM users WHERE id = ${id}`
+```
+
+### Pattern matching
+
+`match` is the only branching construct. With no scrutinee it matches boolean
+conditions; with a scrutinee it performs structural matching. Adding a tagged
+union variant without handling it is a compile-time error.
+
+```funkscript
+export schema Shape =
+  | Circle(radius: Number)
+  | Rect(width: Number, height: Number)
+
+export area = (shape: Shape) =>
+  match shape
+    | Circle(radius) => Math.PI * radius * radius
+    | Rect(width, height) => width * height
+```
+
+- Arms start with `|` and are indented one level.
+- `when` adds a guard: `| Circle(r) when r > 10 => ...`.
+- Or-patterns share a handler: `| Admin | Owner => true`.
+- Without `_`, matches must be exhaustive; with `_`, the fallback arm must be last.
+- A pipeline can branch directly with `|> match`.
+- Lowercase pattern names bind values; uppercase names are constructors.
+
+### Records, arrays and updates
+
+Records and arrays are deeply `readonly` at rest. Commas are optional when
+entries are on separate lines and trailing commas are allowed.
+
+```funkscript
+user = {
+  name: "Ada"
+  age: 36
+  address: { city: "London" }
+}
+
+numbers = [1, 2, 3]
+
+older = { ...user, age: user.age + 1 }
+
+relocated = {
+  ...user
+  age: user.age + 1
+  address.city: "Paris"
+}
+```
+
+Use a `mut` draft for multi-step updates:
+
+```funkscript
+nextUser =
+  user
+  |> mut (draft) =>
+    draft.age = draft.age + 1
+    draft.address.city = "Paris"
+```
+
+Use Effect collection modules or bare companion stages for pure transforms, and
+`Effect.forEach` for effectful iteration.
+
+### Checked tail recursion
+
+Use `tailrec` for synchronous recursive algorithms with many steps. The compiler
+turns direct self-calls into a loop and rejects calls with pending work.
+
+```funkscript
+export tailrec sumTo = (remaining: Number, total: Number): Number =>
+  match
+    | remaining <= 0 => total
+    | _ => sumTo(remaining - 1, total + remaining)
+```
+
+### JSX in `.funx`
+
+`.funx` files compile to TSX. Props are typed; fragments are supported.
+
+```funkscript
+export schema BadgeProps = {
+  label: String
+  tone: "info" | "warn"
+}
+
+export Badge = (props: BadgeProps) =>
+  <span className="badge badge-{props.tone}">{props.label}</span>
+```
+
+## Pipelines and bare resolution
+
+`|>` is the data-last pipeline operator. `value |> f` means `f(value)`, and
+`value |> f(a)` means `f(a)(value)`. A single stage lowers to a direct call;
+multiple stages lower to `pipe`.
+
+**Bare pipeline resolution** is the default style: when the receiver's inferred
+type proves a unique companion module, write the operation without the module
+prefix. `Array`, `String`, `Effect`, `Option`, `Record`, `Schema` and other
+catalog companions resolve from the static type. If the receiver is `Unknown`
+or a union and a bare stage is ambiguous, the compiler reports every candidate
+and asks you to qualify that stage.
+
+```funkscript
+export cleanLabels = (labels: Array<String>) =>
+  labels
+  |> map((label) =>
+    label
+    |> trim
+    |> toLowerCase
+  )
+  |> filter((label) => label #! "")
+  |> dedupe
+
+export normalizedNames =
+  [" Ada ", " Grace "]
+  |> map((value) =>
+    value
+    |> trim
+    |> toLowerCase
+  )
+```
+
+Keep constructors and ordinary direct calls qualified (`Effect.succeed`,
+`Option.none()`, `Console.log`, `Schema.decodeUnknownEffect`). Bare names are for
+pipeline stages, deferred stages and schema refinement pipelines.
+
+### Composing Effect pipelines
+
+```funkscript
+export normalizedName =
+  countryName
+  |> trim
+  |> toLowerCase
+
+export loadOrGuest =
+  loadUser(id)
+  |> map((user) => user.name)
+  |> catch
+    | NotFound(_) => Effect.succeed("guest")
+```
+
+`|> catch` recovers selected tagged failures and lets unmatched failures
+propagate. Defects and interruptions are not caught.
+
+### Deferred pipelines
+
+`|>>` passes `() => expression` to the receiving function. The expression is
+evaluated when the function calls the thunk; it is not memoized.
+
+```funkscript
+export requireResource = (resource: String) =>
+  NotFound({ resource }) |>> Effect.fromOption
+
+export program =
+  next()
+  |> addOne
+  |>> sync
+  |> map((value) => value * 2)
+```
+
+Use `|>>` for `try`, `promise`, `sync` and user-defined functions that take a
+thunk. It does not execute an Effect or catch errors by itself.
+
+### Do notation or pipelines
+
+Default to do notation (`effect { ... }` with `<-`) for business workflows.
+Use a pipeline when a single value flows through a short linear sequence of
+transformations.
+
+```funkscript
+export ownedArticle = (load: Effect<Option<Article>>, userId: Number) =>
+  effect {
+    found <- load
+    article <- found |> requireResource("article")
+    => owned <- match article.authorId #= userId
+      | true => Effect.succeed(article)
+      | false => Effect.fail(Forbidden({ resource: "article" }))
+  }
+
+export ownedArticlePipe = (load: Effect<Option<Article>>, userId: Number) =>
+  load
+  |> flatMap(requireResource("article"))
+  |> filterOrFail((article) => article.authorId #= userId, () => Forbidden({ resource: "article" }))
+```
+
+Both versions compose effects without running them and preserve typed failures.
+Choose the version that makes the policy easiest to review.
+
+## Schemas and validation
+
+One `schema` declaration gives you a runtime Effect `Schema`, a static TypeScript
+type, a validating constructor and a generated `NameFromUnknown` helper. A
+FunkScript schema is the single source of truth for the shape and its domain
+rules.
+
+### Refinements and brands
+
+Refinement pipelines also support bare resolution. Write the checks directly
+after `|>`; qualifiers are only needed when a name is shadowed or ambiguous.
+
+```funkscript
+export schema Email = String |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
+|> brand("Email")
+
+export schema PositiveId = Int |> check(isGreaterThan(0))
+
+export schema UserId = PositiveId |> brand("UserId")
+
+export schema Age = Int |> check(isBetween({ minimum: 0, maximum: 150 }))
+
+export schema User = {
+  id: UserId
+  name: String |> check(isMinLength(1))
+  email: Email
+  age: Age
+  role: "admin" | "member" = "member"
+  bio: Option<String>
+}
+```
+
+- `check(...)` adds a validation constraint; `brand(...)` adds a nominal type.
+- `UserId` cannot be confused with another numeric ID at compile time or passed
+  as a raw number without validation.
+- `Option<T>` fields turn omitted, `undefined` or `null` input into `None` and a
+  present value into `Some`. Encoding omits `None`.
+- `field: T = default` applies a pure default during decoding only. An omitted
+  or `undefined` field uses the default; `null` is rejected unless `T` accepts it.
+- Runtime-validating constructors are available as `Email.make("a@b.com")`;
+  untrusted input should use `decode(Email)` at the boundary.
+
+### Tagged unions and decoding
+
+Use leading-pipe variants for closed sets. The compiler generates constructors,
+`Data.TaggedEnum`, a runtime `Schema.TaggedUnion` and an exhaustive TypeScript
+type.
+
+```funkscript
+export schema Audience =
+  | Team(id: String)
+  | Direct(emails: Array<Email>)
+
+export readAudience = (input: Unknown) =>
+  effect {
+    audience <- input |> decode(Audience)
+    => match audience
+      | Team(id) => "team {id}"
+      | Direct(emails) => emails |> join(", ")
+  }
+```
+
+Decode untrusted values once at the boundary. A malformed value fails decoding
+with a structured path instead of reaching domain code. Use
+`decode`/`Schema.decodeUnknownEffect` in Effect code,
+`Schema.decodeUnknownSync` for synchronous boundaries, and
+`Schema.decodeUnknownOption` when absence is enough.
+
+### Errors and typed failures
+
+Use `error` declarations for recoverable failures in the Effect error channel.
+They lower to `Schema.TaggedError` and carry a `_tag` and payload.
+
+```funkscript
+export error NotFound = {
+  resource: String
+}
+
+export error ValidationFailed = {
+  field: String
+  message: String
+}
+
+export findArticle = (id: ArticleId) =>
+  effect {
+    article <- Articles.get(id)
+    => article
+  }
+```
+
+`effect` blocks automatically track the union of possible errors and required
+services. Add `catch` when the caller has a fallback for a specific failure; let
+other failures propagate.
+
+### Imported TypeScript schemas and contracts
+
+Import the structure of an existing TypeScript type when its resolved shape has
+a supported runtime representation:
+
+```funkscript
+export schema UserProfile = from ts<UserProfile>
+```
+
+A `schema` containing functions, effects, services or `Unknown` is a
+compile-time contract only and emits a TypeScript type alias. Use a runtime
+schema at the boundary instead.
+
+### Validator adapters
+
+| What you have             | What to use                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| A new data model          | A FunkScript data `schema` with refinements and brands                                   |
+| A TypeScript type         | `schema User = from ts<UserProfile>` when the shape is runtime-representable             |
+| An existing Effect schema | Use it directly in pipelines or Effect code                                              |
+| A Zod validator           | `fromZod` in FunkScript, `toZod` in TypeScript forms — see [Zod](../guides/interop-zod/) |
+| A Valibot validator       | `fromValibotSchema` or `toValibotSchema` — see [Valibot](../guides/interop-valibot/)     |
+
+The adapters run the original decoder, so refinements, defaults, transforms and
+nested error paths stay consistent. Keep the original codec when you also need
+to encode values.
+
+## Effects, errors and services
+
+### Effect blocks
+
+An `effect` block sequences work with `<-` and ends with `=> value`. It tracks
+the union of possible errors and required services.
+
+```funkscript
+export getUser = (id: String) =>
+  effect {
+    user <- UserRepo.find(id)
+    org <- OrgRepo.find(user.orgId)
+    => { user, org }
+  }
+```
+
+- `name <- effect` binds a success value; `_ <- effect` runs and discards it.
+- A bare expression is a value, not an execution.
+- Blocks are scoped by default. Use `effect (unscoped)` for resource
+  constructors that attach finalizers to the caller's scope.
+- When returning a final effect unchanged, prefer `=> result <- operation()`
+  when enabled by project rules.
+
+Run effects only at entry points such as CLI `main` or server handlers, never
+inside a render or an `effect` block.
+
+### Typed recovery
+
+`catch` matches tagged failures from the error channel. Unmatched failures keep
+propagating.
+
+```funkscript
+export greet = (input: String) =>
+  validateName(input)
+  |> map((name) => "Hello, {name}!")
+  |> catch
+    | EmptyName(_) => Effect.succeed("Hello, guest!")
+```
+
+### Services and layers
+
+Services are the only dependency-injection mechanism. Declare a contract, then
+implement it with the service constructor or standard Effect `Layer`
+constructors. Provide implementations at the boundary with bare `provide`.
+
+```funkscript
+import { Effect } from "effect"
+
+export service PriceList = {
+  price: (sku: String) => Effect<Number>
+}
+
+export PriceListDemo = PriceList {
+  price: (sku) =>
+    match sku
+      | "notebook" => Effect.succeed(4)
+      | _ => Effect.succeed(2)
+}
+
+export total = (sku: String, quantity: Number) =>
+  effect {
+    price <- PriceList.price(sku)
+    => price * quantity
+  }
+
+export main =
+  total("notebook", 3)
+  |> Console.log
+  |> provide(PriceListDemo)
+```
+
+Use `Layer.effect` for layers with dependencies and `Layer.scoped` for resource
+lifecycles. Inside an effect block, calling a service accessor resolves it from
+context and records it in the requirements channel.
+
+### Parallel work
+
+Use `par` after validation and authorization for independent reads. Group
+dependent reads and ordered writes sequentially.
+
+```funkscript
+export loadPage = (id: ArticleId) =>
+  effect {
+    => result <- par (2) {
+      article <- Articles.get(id)
+      latest <- Articles.latestComment(id)
+    }
+  }
+```
+
+`par (2)` allows two concurrent operations and returns `{ article, latest }`.
+Plain `par` inherits the concurrency setting. Early returns are rejected inside
+`par`; preserve cancellation and scope resource cleanup.
+
+## Worked example: load an article page
+
+This complete program validates an ID, models page states, loads independent
+values and runs with a local service.
+
+```funkscript
+import { Console, Effect, Option, Schema } from "effect"
+
+export schema PositiveId = Int |> check(isGreaterThan(0))
+
+export schema UserId = PositiveId |> brand("UserId")
+
+export schema ArticleId = PositiveId |> brand("ArticleId")
+
+export schema CommentId = PositiveId |> brand("CommentId")
+
+export schema Article = {
+  id: ArticleId
+  author: UserId
+  title: String |> check(isMinLength(1))
+  description: Option<String>
+}
+
+export schema Auth =
+  | Guest
+  | SignedIn(user: UserId)
+
+export schema Page =
+  | Loading
+  | Ready(article: Article)
+  | LoadFailed(message: String)
+
+export pageTitle = (page: Page) =>
+  match page
+    | Loading => "Loading…"
+    | Ready(article) => article.title
+    | LoadFailed(message) => message
+
+export service Articles = {
+  get: (id: ArticleId) => Effect<Article>
+  latestComment: (id: ArticleId) => Effect<Option<CommentId>>
+}
+
+export loadPage = (rawId: Unknown) =>
+  effect {
+    id <- rawId |> decode(ArticleId)
+    => result <- par (2) {
+      article <- Articles.get(id)
+      latest <- Articles.latestComment(id)
+    }
+  }
+
+sample = Articles {
+  get: (id) => Effect.sync(() => ArticleFromUnknown({
+    id
+    author: 2
+    title: "First post"
+  }))
+  latestComment: (id) => Effect.succeed(Option.none())
+}
+
+export main =
+  effect {
+    page <- loadPage(1)
+    _ <- Console.log(pageTitle(Ready(page.article)))
+    => page
+  }
+  |> provide(sample)
+```
+
+Run `npx --no-install funkscript run article-page.fun`. Expect one line
+containing `First post`. Try these checks:
+
+| Change                                      | Expected result                              |
+| ------------------------------------------- | -------------------------------------------- |
+| Call `loadPage(0)`                          | Decoding fails before the service runs.      |
+| Pass a `UserId` to `Articles.get`           | The type checker rejects it.                 |
+| Remove the `LoadFailed` arm                 | The compiler reports an incomplete match.    |
+| Set `description: ""` in the sample article | The decoded field is `Some("")`, not `None`. |
+| Change `title` in the sample to `""`        | Runtime decoding rejects it.                 |
+
+## Tooling and project workflow
+
+The `funkscript` CLI stays small and composable. It does not provide `dev`,
+`preview` or `add`; use Vite, your framework and your package manager for those.
+
+```sh
+funkscript check src                     # type-check and report diagnostics
+funkscript check src --json              # machine-readable results
+funkscript fmt src                       # rewrite files in place
+funkscript fmt src --check               # verify formatting in CI
+funkscript run src/main.fun              # compile and execute an entry
+funkscript test                          # Vitest, or --engine bun
+funkscript build src/main.fun            # compile to TypeScript/JavaScript
+funkscript emit src/main.fun             # inspect generated TypeScript
+```
+
+Useful inspection commands:
+
+```sh
+funkscript explain match --json
+funkscript query src/main.fun --symbol greet --json
+funkscript pipeline-style bare src/
+funkscript doctor
+```
+
+### Recommended workflow
+
+1. `funkscript check <path>` catches type and policy errors.
+2. `funkscript fmt <path>` formats; `funkscript fmt <path> --check` runs in CI.
+3. `funkscript run <entry>` runs locally during development.
+4. `funkscript test` runs `.test.fun` files and TypeScript tests.
+5. `funkscript build <entry>` produces output for deployment.
+
+Point package scripts at explicit files or directories:
+
+```json
+{
+  "type": "module",
+  "scripts": {
+    "check": "funkscript check src",
+    "format": "funkscript fmt src",
+    "format:check": "funkscript fmt src --check",
+    "run": "funkscript run src/main.fun",
+    "build": "funkscript build src/main.fun",
+    "test": "vitest run"
+  }
+}
+```
+
+### Formatter and language server
+
+The formatter accepts `.fun` and `.funx` and reads the nearest
+`funkscript.config.fun`. `pipelineStyle` accepts `"bare"` (default) and
+`"qualified"`.
+
+```funkscript
+export config = {
+  format: {
+    indentSize: 4
+    lineWidth: 80
+    pipelineStyle: "bare"
+  }
+}
+```
+
+The language server powers diagnostics, go to definition, rename, hover,
+completion, signature help, inlay hints, formatting and code actions, including
+bare/qualified pipeline refactors. Run `funkscript lsp --stdio` for other
+editors. The VS Code extension is in `editors/vscode`.
+
+For web apps, the Vite plugin (`funkscript/vite`) compiles `.fun`/`.funx` in
+memory during development and production builds. Bun and esbuild projects use
+`funkscript/bun` or `funkscript/esbuild`. All plugins accept the same policy
+options, and `serverBoundary` keeps `*.server` modules out of client bundles.
+
+### Project configuration
+
+`funkscript.config.fun` accepts a literal exported record with `entry`, `format`,
+`rules`, `boundaries` and `compiler`. Use `funkscript config show` for defaults
+and `funkscript config rules --file src/main.fun --json` for the rules affecting
+one file. See the [configuration reference](../reference/configuration/) for
+folder policies, authoring rules and comparing exported contracts against Git.
+
+### Coding agents
+
+Share [llms.txt](../llms.txt) with a coding agent. Ask it to read project rules,
+inspect existing contracts, edit `.fun` source and run project checks before
+reporting back. `funkscript check --json --idiomatic` returns structured
+diagnostics and repair hints. For a full worked guide, see the
+[agent workflow](../guides/agents/).
+
+## Coming from TypeScript
+
+| From TypeScript                              | In FunkScript                                                                                                        |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `const` and inferred types                   | `name = value`; add a PascalCase type annotation when useful                                                         |
+| Template strings                             | `"Hello, {name}"`; escape braces with `\{` and `\}`                                                                  |
+| `T[]`, index access, missing values          | `Array<T>`; indexing returns `Option<T>`                                                                             |
+| Object spreads and updates                   | `{ ...user, age: user.age + 1 }`, dot-path updates or `mut` drafts                                                   |
+| `if`, `switch`, discriminated unions         | `match` and tagged-union `schema` declarations                                                                       |
+| Loops                                        | Array pipelines and `Effect.forEach`; `tailrec` for checked synchronous recursion                                    |
+| `async`/`await`, `try`/`catch`               | `effect { ... }`, typed `error` declarations and `catch` pipelines                                                   |
+| `interface` / `type` with runtime validation | One `schema` gives the type and Effect `Schema`                                                                      |
+| TypeScript types and generic utility types   | Keep complex type expressions in TypeScript and import with `schema Name = from ts<Type>` when runtime-representable |
+| `any`, non-null assertions and `as` casts    | Decode `Unknown` with a schema; use `Option` for absence and branded schemas for IDs                                 |
+| Classes, enums and dependency injection      | Records and tagged unions for data; `service` plus layers for dependencies                                           |
+| JSX                                          | `.funx` files and typed component props                                                                              |
+
+For a longer comparison, see [Coming from TypeScript](../guides/from-typescript/)
+and the [keyword index](../reference/language/).
+
+## Compatibility
+
+FunkScript is pre-1.0 and keeps one active language surface rather than legacy
+syntax shims:
+
+- Functions and `effect` blocks use explicit `=>` returns.
+- Relational operators apply to numbers and dates; use typed pipeline operations
+  such as `isGreaterThan` and `isLessThan` for strings or domain comparisons.
+- Value equality is `#=` / `#!`; reference equality is `@=` / `@!`. JavaScript
+  `==`, `===`, `!=` and `!==` are rejected.
+- Bare pipeline stages resolve only from proven receiver types. Ambiguous stages
+  are compile errors; qualify the stage or annotate the receiver.
+- Prefer bare stages, and run `funkscript pipeline-style bare src/` to shorten
+  eligible pipelines safely.
+
+See the [compatibility guide](../guides/compatibility/) and
+[feature map](../reference/features/) for supported behavior and limits.
+
+## Reference and next steps
+
+- [Playground](../playground/) — run programs and inspect generated TypeScript.
+- [Language rules](../reference/language-rules/) — authoritative syntax and semantics.
+- [Keyword and operator index](../reference/language/) — look up one construct.
+- [CLI reference](../reference/cli/) — every command and flag.
+- [Configuration](../reference/configuration/) — project policies and safe refactoring.
+- [Package entry points](../reference/api/) — imports for compiler tools, plugins, adapters and tests.
+- [Diagnostics](../reference/diagnostics/) — error codes and repairs.
+- [Feature map](../reference/features/) — support status and limits.
+- [Example programs](../reference/examples/) and [tested snippets](../reference/tested-examples/).
+- [Changelog](../project/changelog/), [roadmap](../project/roadmap/) and [contributing](../project/contributing/).

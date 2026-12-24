@@ -276,7 +276,6 @@ export class Emitter {
   private needsMutative = false;
   private needsReferenceEquality = false;
   private needsJsInterop = false;
-  private needsDecodeUnknown = false;
   private needsFromNullishOrElse = false;
   private needsFromNullishOr = false;
   private needsOptionTry = false;
@@ -883,7 +882,6 @@ export class Emitter {
     }
     header += emitRuntimeHelpers({
       referenceEquality: this.needsReferenceEquality,
-      decodeUnknown: this.needsDecodeUnknown,
     });
 
     if (header.length > 0) {
@@ -2048,9 +2046,6 @@ export class Emitter {
       isUserBinding: (name) => this.isUserBinding(name),
       effectImports: this.effectImports,
       esToolkitImports: this.esToolkitImports,
-      requireDecodeUnknown: () => {
-        this.needsDecodeUnknown = true;
-      },
     });
 
     // Flatten left-nested pipelines: a |> b |> c
@@ -2186,18 +2181,11 @@ export class Emitter {
           }
           if (s.kind === "CallExpression") {
             const callee = s.callee as Identifier | UpperIdentifier;
-            if (
-              res.module === "Schema" &&
-              (res.method === "decode" ||
-                (!res.method && callee.name === "decode"))
-            ) {
-              this.needsDecodeUnknown = true;
-            }
             const method =
               res.module === "Schema" &&
               (res.method === "decode" ||
                 (!res.method && callee.name === "decode"))
-                ? "decodeUnknown"
+                ? "decodeUnknownEffect"
                 : (res.method ?? callee.name);
             const calleeName = `${res.module}.${method}`;
             if (resolver.hasPlaceholder(s)) {

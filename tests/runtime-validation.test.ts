@@ -63,7 +63,7 @@ export schema User = {
     expect(() => UserFromUnknown({ name: 42 })).toThrow(/Expected string/);
   });
 
-  it("compiles dict |> decode(TargetSchema) to Schema.decodeUnknown and safely decodes payloads", async () => {
+  it("compiles dict |> decode(TargetSchema) to Schema.decodeUnknownEffect and safely decodes payloads", async () => {
     const source = `
 schema VotePayload = {
   countryCode: String
@@ -74,7 +74,9 @@ export parseVote = (dict: Unknown) =>
   => dict |> decode(VotePayload)
 `;
     const result = await Effect.runPromise(compileString(source));
-    expect(result.typescript).toContain("Schema.decodeUnknown(VotePayload)");
+    expect(result.typescript).toContain(
+      "Schema.decodeUnknownEffect(VotePayload)",
+    );
 
     const { parseVote } = await evaluate(source, ["parseVote"]);
     const valid = await Effect.runPromise(
@@ -111,7 +113,9 @@ export processVote = (dict: Unknown) =>
   }
 `;
     const result = await Effect.runPromise(compileString(source));
-    expect(result.typescript).toContain("Schema.decodeUnknown(VotePayload)");
+    expect(result.typescript).toContain(
+      "Schema.decodeUnknownEffect(VotePayload)",
+    );
 
     const { processVote } = await evaluate(source, ["processVote"]);
     const country = await Effect.runPromise(

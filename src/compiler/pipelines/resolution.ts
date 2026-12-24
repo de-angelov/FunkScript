@@ -99,7 +99,7 @@ function companionOperationName(
   companion: CompanionModule,
 ): string {
   if (name === "lines") return "linesIterator";
-  if (name === "decode") return "decodeUnknown";
+  if (name === "decode") return "decodeUnknownEffect";
   if (
     (companion === "Number" || companion === "DateTime") &&
     name in COMPARISON_METHOD_MAP
@@ -200,7 +200,6 @@ interface PipelineResolutionContext {
   isUserBinding(name: string): boolean;
   effectImports: Set<string>;
   esToolkitImports: Set<string>;
-  requireDecodeUnknown(): void;
 }
 
 function isEsToolkitCompanionMatch(
@@ -584,9 +583,6 @@ export class PipelineResolver {
         const companion = this.getCompanionModule(name, stageCompanion);
         if (companion) {
           this.context.effectImports.add(companion);
-          if (companion === "Schema" && name === "decode") {
-            this.context.requireDecodeUnknown();
-          }
           return {
             ...stage,
             args:
@@ -655,12 +651,11 @@ export class PipelineResolver {
         if (this.isCompanionOperation(companion, prop.name)) {
           this.context.effectImports.add(companion);
           if (companion === "Schema" && prop.name === "decode") {
-            this.context.requireDecodeUnknown();
             return {
               ...stage,
               callee: {
                 ...stage.callee,
-                property: { ...prop, name: "decodeUnknown" },
+                property: { ...prop, name: "decodeUnknownEffect" },
               },
             };
           }

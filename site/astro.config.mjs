@@ -1,7 +1,7 @@
 // @ts-check
 import { readFileSync } from "node:fs";
 import { defineConfig } from "astro/config";
-import { sections } from "./src/navigation.mjs";
+import { sidebar } from "./src/navigation.mjs";
 import starlight from "@astrojs/starlight";
 
 const funkscriptGrammar = () =>
@@ -54,14 +54,7 @@ export default defineConfig({
           content: searchFocusScript,
         },
       ],
-      sidebar: [
-        { label: "All documentation", slug: "docs" },
-        { label: "Playground", link: "/playground/" },
-        ...sections.map(({ label, items }) => ({
-          label,
-          items: items.map(({ description: _description, ...item }) => item),
-        })),
-      ],
+      sidebar,
     }),
   ],
 });

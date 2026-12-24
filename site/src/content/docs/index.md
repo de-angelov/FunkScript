@@ -9,10 +9,13 @@ hero:
     file: ../../assets/mascotv2.svg
     alt: FunkScript's purple chameleon
   actions:
-    - text: Run your first program
-      link: ./guides/overview/
+    - text: Get started
+      link: ./docs/#get-started
       icon: right-arrow
-    - text: Try the playground
+    - text: Documentation
+      link: ./docs/
+      variant: secondary
+    - text: Playground
       link: ./playground/
       variant: secondary
 ---
@@ -29,9 +32,15 @@ Effect functions to look up team members, read the cache, and send the digest.
 import { Array, Effect, Match, Schema, pipe } from "effect";
 import { teamEmails, cachedEmails, sendDigest } from "./mail.js";
 
+export const Email = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)),
+  Schema.brand("Email"),
+);
+export type Email = typeof Email.Type;
+
 export const Audience = Schema.TaggedUnion({
   Team: { id: Schema.String },
-  Direct: { emails: Schema.Array(Schema.String) },
+  Direct: { emails: Schema.Array(Email) },
 });
 export type Audience = typeof Audience.Type;
 
@@ -66,12 +75,15 @@ export const deliverFromUnknown = (input: unknown) =>
 ```
 
 ```funkscript title="FunkScript"
-import { Effect, Schema } from "effect"
-import { teamEmails, cachedEmails, sendDigest } from "./mail.js"
+import { Effect } from "effect"
+import { teamEmails, cachedEmails, sendDigest, DirectoryUnavailable } from "./mail.js"
+
+export schema Email = String |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
+|> brand("Email")
 
 export schema Audience =
   | Team(id: String)
-  | Direct(emails: Array<String>)
+  | Direct(emails: Array<Email>)
 
 export deliverDigest = (audience: Audience) =>
   effect {
@@ -92,34 +104,21 @@ export deliverDigest = (audience: Audience) =>
 
 // Validate the request before sending.
 export deliverFromUnknown = (input: Unknown) =>
-  Schema.decodeUnknownEffect(Audience)(input)
+  input
+  |> decode(Audience)
   |> flatMap(deliverDigest)
 ```
 
 </div>
 
-- **One schema, three uses.** `Audience` defines the TypeScript type, the `Team(id)` and `Direct(emails)` constructors, and the Effect schema that checks incoming JSON. A number in `emails` fails validation before anything is sent. [Schemas and validation](./guides/schemas/)
-- **Exhaustive branches and specific recovery.** Adding an audience variant requires another `match` arm. Within the `Team` arm, only `DirectoryUnavailable` triggers the cache fallback. [Pattern matching](./guides/syntax/) and [typed recovery](./guides/pipelines/)
-- **A pipeline that reads top to bottom.** After `<-` binds the resolved addresses, FunkScript infers the array operations for `map`, `filter`, and `dedupe`. [Pipelines](./guides/pipelines/)
+- **Validation lives in the type.** One `Email` schema gives the TypeScript type, the validating constructor and the Effect decoder. `Direct(emails: Array<Email>)` rejects an invalid address before `deliverDigest` runs. [Schemas and refinements](./docs/#schemas-and-validation)
+- **Exhaustive branches and specific recovery.** Adding an audience variant requires another `match` arm. Within the `Team` arm, only `DirectoryUnavailable` triggers the cache fallback. [Pattern matching](./docs/#pattern-matching)
+- **Pipelines resolve from the value.** The inferred types select `map`, `filter`, `dedupe`, `trim` and `flatMap`, so no module prefixes clutter the flow. `Console.log` and constructors stay qualified. [Pipelines and bare resolution](./docs/#pipelines-and-bare-resolution)
 
-## Run an example
+## Try it in the Playground
 
-- [Clean up labels](./playground/?example=pipelines) with a pipeline that trims, filters, and removes duplicates.
-- [Validate an order](./playground/?example=schema-validation) with an Effect schema. Try changing the quantity to a string.
-- [Recover from an empty name](./playground/?example=typed-recovery) with a handler for one typed error.
-- [Price an order](./playground/?example=service-layer) by supplying a service implementation through a layer.
-- [Sum 100,000 numbers](./playground/?example=tail-recursion) with recursion the compiler turns into a loop.
-
-## Choose a path
-
-Browse [all documentation](./docs/) or start with a task.
-
-- **Run locally.** Follow [Your first FunkScript app](./guides/overview/) to install, run, edit, check, and test a project.
-- **Try it in the browser.** Open the [Playground](./playground/) to run a program, see console output and inspect the generated TypeScript.
-- **Learn the language.** Take the [syntax tour](./guides/syntax/), check the [language rules](./reference/language-rules/), or explore [tested snippets](./reference/tested-examples/).
-- **Validate input.** [Choose a schema](./guides/schemas/) or connect [Zod](./guides/interop-zod/) or [Valibot](./guides/interop-valibot/) to Effect.
-- **Build an app.** Start a [Bun server or Vite app](./guides/applications/) and explore authentication and database examples.
-- **Work with an agent.** Share [llms.txt](./llms.txt) and use the [agent workflow](./guides/agents/) to check its changes.
-- **Upgrade a project.** Read the [release notes](./project/changelog/) and [compatibility policy](./guides/compatibility/).
-
-FunkScript is pre-1.0. Check the [feature map](./reference/features/) for supported behavior and limits.
+Open the [Playground](./playground/?example=schema-validation) to run a refined
+schema, see the validation error and inspect the generated TypeScript. The full
+handbook — setup, language, schemas, effects, tooling and reference links — is
+in [Documentation](./docs/), and [Get started](./docs/#get-started) takes you
+straight to the first project.
