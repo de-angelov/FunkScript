@@ -23,6 +23,16 @@ For each feature, answer these questions before choosing functions or services. 
 
 Use the smallest model that preserves these distinctions. Keep pure calculations out of services and `Effect`. Prefer immutable record updates and collection transformations. Extract a shared domain operation when the rules coincide. Similar syntax alone is insufficient reason for a generic helper, pipeline or new dependency.
 
+### Review the model at each boundary
+
+Trace a read and a write through the schema, storage, service, response decoder, UI model, message and command. Check the actual signatures, including collection elements and map keys. Ask which invalid calls still type-check.
+
+- **Identity.** Refine the representation, then brand each distinct resource ID. Share the schema where the contracts agree. A numeric JSON comment ID decodes to `CommentId` and stays a `CommentId` through `DeleteComment`. Check that passing an `ArticleId` fails type checking. Test invalid raw values separately. A brand cannot prove existence, ownership or membership in the requested article.
+- **Absence and intent.** Represent a guest viewer with `Option<UserId>` or a session variant. Translate a legacy zero sentinel only at the storage boundary. For edits, test omitted, cleared and replaced fields separately.
+- **Ranges and units.** Check business limits on page sizes, positive page numbers and nonnegative counts. Separate values that share a representation but have different units, such as seconds and milliseconds. Derive offsets from validated pagination inputs.
+- **Relationships.** Keep summary and detail records distinct when only the detail requires a body. Keep mutually exclusive filters on separate variants when combinations are invalid. Preserve valid combinations when the API supports them.
+- **Time and scope.** Distinguish a resource key from a request ID. Test opening A, then B, then A again and completing the first A last. Reject stale errors and successes, including responses from a previous session.
+
 ## Agent Edit & Verification Loop
 
 Read the project scripts, config and nearby tests. Use the installed CLI
@@ -261,9 +271,9 @@ See `docs/syntax.md` §5.1 (pipelines), §10 (services and layers), and §11 (mo
 | Binding        | `x = 1` / `x: Number = 1`                                   | Immutable by default                                               |
 | Function       | `add = (a: Number, b: Number) => a + b`                     | Block bodies close with `=> expr`                                  |
 | Pipeline       | `xs \|> map((x) => x * 2)`                                  | bare companion stages; keep constructors qualified                 |
-| Schema / Union | `export schema User = { id: String }`                       | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`               |
+| Schema / Union | `export schema User = { id: UserId }`                       | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`               |
 | TS Schema      | `schema Name = from ts<ImportedTsType>`                     | Wrap external TS types cleanly                                     |
-| Error          | `export error NotFound = { id: String }`                    | Recoverable error in Effect `E` channel                            |
+| Error          | `export error NotFound = { id: UserId }`                    | Recoverable error in Effect `E` channel                            |
 | Service / DI   | `export service Repo = { ... }` + `Repo { effect { ... } }` | Provide with `\|> provide(RepoLive)`; avoids manual `Layer.effect` |
 | Effect block   | `effect { => user <- Repo.find(id) }`                       | Optional final bind and return. Discard values with `_ <- effect`. |
 | Match          | `match x \| Some(v) => v \| None => 0`                      | Omit `\| _ =>` for compile-time exhaustiveness                     |
