@@ -3,6 +3,7 @@ dist
 .funkscript
 .funkscript-cache
 site/.astro
+site/src/lib/funkscript-browser.js
 docs/reference
 site/src/content/docs/reference
 README.md
