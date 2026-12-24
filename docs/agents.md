@@ -64,6 +64,23 @@ See [services and layers](syntax.md#10-services-and-layers),
 [pipelines](syntax.md#51-type-directed-pipeline-resolution-auto-namespace), and
 [modules](syntax.md#11-modules) for full examples.
 
+## Choose a readable workflow
+
+Start with `effect { ... }` and `<-` for sequential business operations.
+Name results that explain a decision or appear in several later steps.
+Use `par` for independent reads. Keep explicit matches when the branches
+have different policies.
+
+For a short linear flow, a pipeline can express the same work. Use `map`
+for pure transformations and consider `flatMap` when the next stage returns
+another Effect. Switch to named bindings if callbacks start nesting.
+Keep the existing style when both forms are clear.
+
+Look for a match that merely succeeds on `Some` and fails on `None`.
+Use `Effect.fromOption` or a named domain helper. A deferred pipe (`|>>`)
+can supply the lazy error constructor. Compare [do notation and pipelines](do-notation.md)
+for the same article ownership check in both styles.
+
 ## Review application code
 
 Trace a request from input to render. Use the [article page walkthrough](article-page.md)

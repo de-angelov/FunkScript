@@ -8,6 +8,7 @@ Run `funkscript config rules --file src/main.fun --json` from the project root w
 
 - [All documentation](https://denisangelov.xyz/FunkScript/docs/)
 - [Agent workflow](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/agents.md): prompt, compiler commands, JSON repair and verification.
+- [Do notation and pipelines](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/do-notation.md) compares two ways to express an ownership check.
 - [Authoring skill](https://raw.githubusercontent.com/de-angelov/FunkScript/main/.agents/skills/funkscript/SKILL.md): conventions for applications.
 - [Syntax](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/syntax.md): use implemented syntax and skip planned sections.
 - [Feature coverage](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/feature-coverage.md): find supported features and links to their rules.
@@ -21,6 +22,8 @@ Before editing, identify domain invariants, valid transitions, recoverable failu
 
 Follow the [article page example](https://denisangelov.xyz/FunkScript/guides/article-page/) before adding boilerplate.
 
+- Default to do notation (`effect { ... }` and `<-`) for business workflows. Use `|>` for transformations and `|>>` for thunk arguments. Keep `flatMap` optional for short linear flows. Avoid nested callbacks.
+- Simplify simple success/failure matches with `Effect.fromOption` or `Effect.fromResult`. Keep explicit matches for distinct policies.
 - Decode inputs with schema refinements and distinguish IDs with `Schema.brand`. Use `Option<T>` for simple absence.
 - [Model session and request states](https://denisangelov.xyz/FunkScript/guides/agents/#model-session-and-request-states) with tagged unions. Put credentials only in `Authenticated`. Logout replaces it with `Anonymous`. Avoid overlapping flags, placeholder users and empty tokens.
 - Give each independent request a `RemoteData<A>` field with `NotAsked`, `Loading`, `Failed(message: String)` and `Loaded(value: A)`. Match every case. Test retry and distinguish `Loaded([])` from `NotAsked`.

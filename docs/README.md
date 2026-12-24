@@ -9,6 +9,8 @@ The published guides and generated references are hosted at
 [Load an article page](article-page.md) walks through input validation, tagged unions,
 service accessors and concurrent reads in one runnable module.
 
+[Choosing between do notation and pipelines](do-notation.md) shows the same ownership check in both styles.
+
 For AI-assisted development, start with [Working with AI coding agents](agents.md).
 It covers project setup, a sample prompt, JSON diagnostics and typed recovery.
 

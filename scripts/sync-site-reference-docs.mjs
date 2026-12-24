@@ -101,6 +101,13 @@ const pages = [
       "Validate IDs, model page states and run independent reads with a local service.",
   },
   {
+    source: "docs/do-notation.md",
+    target: "site/src/content/docs/guides/do-notation.md",
+    title: "Choosing between do notation and pipelines",
+    description:
+      "Compare named effect bindings and a short pipeline for the same article ownership check.",
+  },
+  {
     source: "docs/agents.md",
     target: "site/src/content/docs/guides/agents.md",
     title: "Working with AI coding agents",
@@ -110,6 +117,7 @@ const pages = [
       adaptSchemaLinks(
         body
           .replaceAll(/\]\(\.\.\/([^)]+)\)/g, `](${GITHUB}/$1)`)
+          .replaceAll("](do-notation.md)", "](../do-notation/)")
           .replaceAll("](article-page.md)", "](../article-page/)")
           .replaceAll(
             /\]\(syntax\.md(#[^)]*)?\)/g,

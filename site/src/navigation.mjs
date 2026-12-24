@@ -27,6 +27,7 @@ export const sections = [
   {
     label: "Build and integrate",
     items: [
+      { label: "Do notation and pipelines", slug: "guides/do-notation" },
       { label: "Load an article page", slug: "guides/article-page" },
       { label: "Build, test and edit", slug: "guides/tooling" },
       { label: "Agent workflow", slug: "guides/agents" },

@@ -96,15 +96,25 @@ schema RemoteData<A> =
 - Accumulate independent validation errors when the form should show all problems at once. Stop dependent work on failure. Bound concurrency for input-sized collections. Retry transient failures only when repeating the operation is safe. Preserve cancellation and scope resource cleanup to the work that owns it.
 - Test properties such as route round trips and idempotent normalization. Use ordinary table-driven tests when sufficient. See the [functional design examples](https://denisangelov.xyz/FunkScript/guides/agents/#separate-domain-decisions-from-effects).
 
+## Choosing do notation and pipelines
+
+Default to do notation (`effect { ... }` with `<-`) for sequential business workflows. Give meaningful intermediate results names, especially when later decisions need several earlier values. Keep explicit `match` arms for distinct policies. Avoid nested `flatMap` callbacks and records created solely to carry values between stages.
+
+- For a short linear flow, a pipeline with `flatMap` is an alternative when each stage needs only the previous result. Preserve a clear existing style. Never convert a workflow just to reduce its line count.
+- When `Some(value)` only succeeds and `None` fails, use `Effect.fromOption(found, () => error)`. For repeated lookups, define `requireResource = (resource: String) => NotFound({ resource }) |>> Effect.fromOption` with the project's error constructor. Then write `article <- found |> requireResource("article")`.
+- Use `Effect.fromResult(result)` to lift an existing typed failure. Consider `filterOrFail` for one predicate that preserves the successful value. Keep named arguments and explicit callbacks when they explain intent better than partial application.
+
+See [the same authorization check in both styles](https://denisangelov.xyz/FunkScript/guides/do-notation/).
+
 ## Railway-Oriented Programming and Pipelines
 
 - Prefer `|>` for a linear flow of transformations. Read the stages in execution order and keep a named binding when it explains a domain concept or is used more than once. Design as data flow: start from the input shape and make each stage small and pure.
 - Prefer bare companion stages when the receiver type proves them (`xs |> map(f)`, `name |> trim`). Qualify only when `funkscript check` reports ambiguity or the receiver is `Unknown`/a union (`Array.map`, `Effect.map`, `Option.map`).
 - Keep one runtime boundary per handler or program: `Effect.runPromise`/`Effect.runCallback` at a React Router action/loader or entry point, never inside an `effect { ... }` block or a render.
-- Avoid ceremonial pipes: `x |> f` should be `f(x)` unless the stage needs a placeholder (`x |> add(1, _)`).
+- Prefer a direct call for a single operation. A pipe can help when it makes a data-last helper read in order, as in `found |> requireResource("user")`.
 - Use `|>>` when the next stage takes a thunk. For example, `commitSearch() |>> sync` builds an Effect that invokes `commitSearch` when run. Use `|>` for later stages that take the Effect value itself.
 - Keep expected failures in `Result<A, E>` for synchronous work or `Effect<A, E, R>` for workflows that need effects or services. Use `Option<A>` for absence when the caller needs no error detail.
-- Use `map` for a pure success transformation and `flatMap` when the next stage returns a `Result` or `Effect` of its own. A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `|> catch` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
+- Within a pipeline, use `map` for a pure success transformation and `flatMap` when the next stage returns the same kind of container (`Result` to `Result` or `Effect` to `Effect`). A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `|> catch` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
 - Use an `effect { ... }` block when later steps need several earlier values. Keep effects composed until the runtime boundary. For cancellable work started by a React effect, `Effect.runCallback` returns the function React can call during cleanup.
 - When returning the final effect's success value unchanged, prefer `=> result <- operation()` as the last statement. If `rules.allowEffectReturnBind` is `false`, keep `result <- operation()` and `=> result` on separate lines. Use `=> expression` to return a computed value.
 
