@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Inline service implementations now infer `JSNullish` fields from the method
+  signature, including fields from imported schemas. You can write
+  `match fields.title` directly in record and effect layers.
+
 ## 0.2.37
 
 - The Playground restores updated presets for untouched examples, preserves

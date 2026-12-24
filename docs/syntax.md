@@ -1933,10 +1933,37 @@ export clearFieldInApi = (field: String) => effect {
 matches raw values but does not construct them. An explicitly undefined object
 property is still present, which can differ from omitting the property.
 
-The matcher must be able to identify the scrutinee as `JSNullish<T>` from its
-FunkScript type annotation. A directly annotated parameter or an annotated field
-works; for an inferred value or an imported function result, add a local
-`JSNullish<T>` annotation before matching if its type is not recognized.
+When a service is declared in the same module, its method signature supplies
+the parameter types for inline implementations. Match the field directly,
+even if the record schema is imported. This works in a service record and in
+the record returned by a service layer's `effect` block.
+
+```funkscript
+import { Effect } from "effect"
+
+schema Patch = { title?: JSNullish<String> }
+service Articles = {
+  update: (patch: Patch) => Effect<String>
+}
+
+live = Articles {
+  update: (fields) =>
+    effect {
+      title <- match fields.title
+        | Success(text) => Effect.succeed(text)
+        | Failure(Null) => Effect.succeed("clear")
+        | Failure(Undefined) => Effect.succeed("keep")
+      => title
+    }
+}
+```
+
+The matcher follows the parameter position, so `fields` can have a different
+name from `patch`. An explicit parameter annotation takes precedence.
+If the compiler cannot establish a `JSNullish<T>` type, for example for an
+imported function result with no visible return type, annotate the value at
+that boundary. The patterns alone cannot distinguish a raw JavaScript value
+from a tagged union with the same case names.
 
 Reading a missing property yields `undefined`, so these patterns alone cannot
 distinguish a missing property from an own property set to `undefined`. Use a

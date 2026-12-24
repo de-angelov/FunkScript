@@ -2,7 +2,7 @@ import { Effect, Layer, Ref } from "effect";
 import { describe, expect, it } from "vitest";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
-import { execute, typeCheck } from "./helpers/index.js";
+import { execute, expectCompileError, typeCheck } from "./helpers/index.js";
 
 const greeter = `export service Greeter = {
   greet: (name: String) => Effect<String>
@@ -26,6 +26,61 @@ export main = effect {
       scope: { $funkscriptServiceLayer: Layer },
     });
     await expect(Effect.runPromise(main)).resolves.toBe("Hello, Ada!");
+  });
+
+  it("matches raw optional fields in a direct service implementation", async () => {
+    const source = `import { Effect } from "effect"
+schema Patch = { title?: JSNullish<String> }
+service Articles = {
+  update: (patch: Patch) => Effect<String>
+}
+live = Articles {
+  update: (fields) =>
+    effect {
+      title <- match fields.title
+        | Success(text) => Effect.succeed(text)
+        | Failure(Null) => Effect.succeed("clear")
+        | Failure(Undefined) => Effect.succeed("keep")
+      => title
+    }
+}
+export update = (patch: Patch) =>
+  effect {
+    => result <- Articles.update(patch)
+  } |> provide(live)`;
+    const { update } = await execute(source, {
+      scope: { $funkscriptServiceLayer: Layer },
+    });
+    for (const [patch, expected] of [
+      [{ title: "new" }, "new"],
+      [{ title: "" }, ""],
+      [{ title: null }, "clear"],
+      [{ title: undefined }, "keep"],
+      [{}, "keep"],
+    ] as const) {
+      await expect(Effect.runPromise(update(patch))).resolves.toBe(expected);
+    }
+  });
+
+  it("respects explicit callback types and shadowing inside service methods", async () => {
+    const source = `schema Patch = { title?: JSNullish<String> }
+service Articles = { update: (patch: Patch) => Effect<String> }
+live = Articles {
+  update: (fields) =>
+    match fields.title
+      | Success(text) => Effect.succeed(text)
+      | Failure(Null) => Effect.succeed("clear")
+      | Failure(Undefined) => Effect.succeed("keep")
+}`;
+    for (const params of [
+      "(fields: Unknown)",
+      "(fields) => (fields: Unknown)",
+    ]) {
+      await expectCompileError(
+        source.replace("(fields)", params),
+        /statically known JSNullish/,
+      );
+    }
   });
 
   it("resolves imported aliases and rejects a shadowing non-service binding", async () => {

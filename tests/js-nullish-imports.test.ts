@@ -61,6 +61,39 @@ export show = (props: LocalProps) =>
     expect(result.success, result.formattedOutput).toBe(true);
   });
 
+  it("uses the service signature for imported optional fields in an effect layer", async () => {
+    const service = `import { Effect } from "effect"
+import { Patch } from "./props.fun"
+export service Articles = {
+  update: (slug: String, patch: Patch) => Effect<String>
+}
+export live = Articles {
+  effect {
+    prefix <- Effect.succeed("title: ")
+    => {
+      update: (slug, fields) =>
+        effect {
+          title <- match fields.title
+            | Success(text) => Effect.succeed(prefix + text)
+            | Failure(Null) => Effect.succeed("clear")
+            | Failure(Undefined) => Effect.succeed(slug)
+          => title
+        }
+    }
+  }
+}`;
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          [target]: "export schema Patch = { title?: JSNullish<String> }",
+          [main]: service,
+        },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
   it("allows imported tagged unions with Failure(Null) and Failure(Undefined)", async () => {
     const unionFile = path.join(base, "union.fun");
     const consumerFile = path.join(base, "consumer.fun");

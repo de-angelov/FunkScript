@@ -30,6 +30,7 @@ import {
   type MemberExpression,
   type MutBlockExpression,
   type ParBlockExpression,
+  type Parameter,
   type Pattern,
   type PipelineExpression,
   type Program,
@@ -337,6 +338,8 @@ export class Emitter {
   /** Local record-schema fields, used to lower defaulted component props. */
   private readonly schemaRecordFields = new Map<string, RecordFieldSchema[]>();
   private jsxSyntaxCache: boolean | undefined;
+  private readonly services = new Map<string, ServiceDeclaration>();
+  private readonly serviceParameterTypes = new WeakMap<Parameter, TypeNode>();
   private serviceLayerNameCache: string | undefined;
   public checkedTaggedSchemas = new Map<string, TaggedUnionSchema>();
   public taggedUnionNames = new Set<string>();
@@ -538,6 +541,8 @@ export class Emitter {
       ) {
         this.declaredTypeNames.add(decl.id.name);
       }
+      if (decl.kind === "ServiceDeclaration")
+        this.services.set(decl.id.name, decl);
       if (decl.kind === "BindingDeclaration" && "name" in decl.id)
         this.bindings.set(decl.id.name, decl);
     }
@@ -1413,6 +1418,15 @@ export class Emitter {
       case "CallExpression":
         return this.emitCallExpression(expr);
       case "ServiceLayerExpression": {
+        if (expr.service.kind === "UpperIdentifier") {
+          const service = this.services.get(expr.service.name);
+          const record =
+            expr.implementation.kind === "EffectBlockExpression"
+              ? expr.implementation.finalExpression
+              : expr.implementation;
+          if (service && record.kind === "RecordExpression")
+            this.trackServiceParameters(service, record);
+        }
         const layer = this.serviceLayerName();
         const method =
           expr.implementation.kind === "RecordExpression"
@@ -2384,6 +2398,36 @@ export class Emitter {
     return this.emitInTryContext(arg);
   }
 
+  // Match lowering needs the contextual type before TypeScript sees the
+  // layer. Key by the parameter node so nested callbacks keep their own scope.
+  private trackServiceParameters(
+    service: ServiceDeclaration,
+    record: RecordExpression,
+  ): void {
+    for (const entry of record.entries) {
+      if (
+        entry.kind !== "FieldEntry" ||
+        entry.value.kind !== "FunctionExpression"
+      )
+        continue;
+      const member = service.members.find(
+        (m) => m.name.name === entry.key.name,
+      );
+      if (!member) continue;
+      entry.value.params.forEach((param, index) => {
+        if (
+          param.typeAnnotation ||
+          param.isRest ||
+          param.name.kind !== "Identifier"
+        )
+          return;
+        const expected = member.typeAnnotation.params[index];
+        if (expected?.typeAnnotation && !expected.isRest)
+          this.serviceParameterTypes.set(param, expected.typeAnnotation);
+      });
+    }
+  }
+
   private emitRecordExpression(expr: RecordExpression): string {
     const isTryRecord = this.emitCtx.pendingTryRecord;
     return this.withEmitContext({ pendingTryRecord: false }, () => {
@@ -2792,7 +2836,10 @@ export class Emitter {
             }
             for (const n of this.collectBindingNames(p.name)) {
               paramScopeEntries.push([n, false]);
-              varTypeEntries.push([n, p.typeAnnotation]);
+              varTypeEntries.push([
+                n,
+                p.typeAnnotation ?? this.serviceParameterTypes.get(p),
+              ]);
             }
           }
           this.parameterScopes.push(new Map(paramScopeEntries));

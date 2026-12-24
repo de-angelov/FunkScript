@@ -72,6 +72,10 @@ to check each decision against a working example.
 - **Inputs.** Decode untrusted values. Use schema refinements for positive
   integers and nonempty titles. Use separate `Schema.brand` types for user,
   article and comment IDs.
+- **Optional updates.** When a local service method accepts a schema with
+  `title?: JSNullish<String>`, use `match fields.title` in the inline callback.
+  Keep a missing key distinct from explicit null. Avoid repeating the field
+  annotation in a temporary binding. See [nullish matches](syntax.md#matching-javascript-nullish-values).
 - **State.** Replace missing-value sentinels with `Option<T>`. Use tagged
   unions for authentication and page loading. Match each case explicitly.
 - **SSR handlers.** Call generated service accessors such as `Articles.get(id)`.
