@@ -30,6 +30,7 @@ export interface SchemaEmitterContext {
   genericSchemaDeclarations: Map<string, SchemaDeclaration>;
   readonly activeSchemaParameters?: ReadonlySet<string>;
   readonly unsafeSchemaBinding: boolean;
+  needsCallableSchema: boolean;
   needsCheckedRecordDecoder: boolean;
   checkedCallbackKinds: Set<string>;
   checkedDecoderSkips?: Map<string, CheckedDecoderSkip>;

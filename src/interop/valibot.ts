@@ -142,7 +142,9 @@ export function fromValibot<T extends v.GenericSchema>(
   schema: T,
 ): Wrapped<T> & ((input: unknown) => v.InferOutput<T>);
 export function fromValibot<T extends ValibotSchema>(schema: T): Wrapped<T>;
-export function fromValibot(schema: ValibotSchema) {
+export function fromValibot(
+  schema: ValibotSchema,
+): Schema.Codec<unknown, unknown> {
   const wrapped = Schema.declareConstructor<unknown, unknown>()(
     [],
     () => (input, ast, options) => {

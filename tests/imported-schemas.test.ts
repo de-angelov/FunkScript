@@ -49,7 +49,9 @@ describe("Imported TypeScript Schemas (TASK-096)", () => {
     it("derives schemas for 'User = fromTs(UserType)' syntax", async () => {
       const code = `import { fromTs } from "funkscript/schema"\nimport type { User as UserType } from "${fixturePath}"\n\nUser = fromTs(UserType)`;
       const res = await Effect.runPromise(compileString(code, dummyFile));
-      expect(res.typescript).toContain("const User = Schema.Struct({");
+      expect(res.typescript).toContain(
+        "const User = $funkscriptCallableSchema(Schema.Struct({",
+      );
       expect(res.typescript).not.toContain("funkscript/schema");
     });
 

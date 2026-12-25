@@ -27,6 +27,22 @@ export Product = fromZod(ProductZod)
 export Order = fromValibot(OrderValibot)
 ```
 
+Each uppercase binding above gives you a runtime schema and a type for the
+decoded value. Exporting the binding exports both. For example, if products
+have a numeric price and orders have a numeric count, you can write
+
+```funkscript
+export total = (product: Product, order: Order): Number =>
+  product.price * order.count
+
+export readUser = (input: Unknown): User => User(input)
+export validateOrder = (input: Unknown) => input |> decode(Order)
+```
+
+A direct call throws on invalid input and requires synchronous validation.
+Use `input |> decode(Order)` for asynchronous validators or to handle failures
+in an Effect. The companion type reflects the output after any transformations.
+
 In FunkScript, `fromTs` reads a type at compile time. Its import
 disappears from generated code. In JavaScript and TypeScript, the module
 exports four runtime functions. Use `fromZod` or `fromValibot` to wrap a validator

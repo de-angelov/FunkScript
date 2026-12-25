@@ -1,4 +1,5 @@
 import * as Option from "effect/Option";
+export { wrapCallableEffectSchema as callableSchema } from "./callable-schema.js";
 
 /**
  * Require an immediate value from a JavaScript API that may return a thenable.

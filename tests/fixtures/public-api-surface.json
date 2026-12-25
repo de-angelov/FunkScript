@@ -329,6 +329,7 @@
     "jsInterop"
   ],
   "funkscript/runtime": [
+    "callableSchema",
     "expectSync",
     "fromNullishOr",
     "fromNullishOrElse",

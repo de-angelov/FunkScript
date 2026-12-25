@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Top-level uppercase bindings made with `fromZod` and `fromValibot` now
+  provide the decoded type alongside the validator. A schema created with
+  `User = fromTs(UserType)` also supports direct synchronous calls like
+  `User(input)`. Use `input |> decode(User)` for Effect-based validation.
+
 ## 0.2.39
 
 - Import `fromTs`, `fromZod` and `fromValibot` together from

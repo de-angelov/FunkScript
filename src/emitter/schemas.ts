@@ -303,6 +303,10 @@ export function emitSchemaDeclaration(
       const schemaExpr =
         ctx.options.importedSchemas?.get(decl.id.name) ??
         emitUnknownSchemaCast(ctx, decl.body.typeNode);
+      if (decl.body.adapterName) {
+        ctx.needsCallableSchema = true;
+        return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => ${name}(input);`;
+      }
       return `${exp}const ${name} = ${schemaExpr};\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
     }
   }

@@ -141,9 +141,10 @@ export function fromZod<T extends z.ZodTypeAny>(
     },
   );
 
-  const schema = wrapCallableEffectSchema<z.output<T>, z.input<T>>(
-    rawSchema,
-  ) as ZodEffectSchema<z.output<T>, z.input<T>>;
+  const schema = wrapCallableEffectSchema(rawSchema) as ZodEffectSchema<
+    z.output<T>,
+    z.input<T>
+  >;
 
   if (zodSchema["~standard"]) {
     (schema as { "~standard"?: z.ZodTypeAny["~standard"] })["~standard"] =

@@ -1,3 +1,4 @@
+import { isSchemaAdapter } from "./imports.js";
 import { emitTailLoop, tailArguments } from "./tailrec.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import { collectLocalBindings } from "./local-bindings.js";
@@ -270,6 +271,8 @@ export class Emitter {
   public effectModuleBindings = new Set<string>();
   private moduleNamespaceBindings = new Set<string>();
   private userEsToolkitBindings = new Set<string>();
+  public readonly adapterSchemaNames = new Set<string>();
+  public needsCallableSchema = false;
   public userImportBindings = new Set<string>();
   private esToolkitImports = new Set<string>();
   private needsTsPattern = false;
@@ -462,6 +465,7 @@ export class Emitter {
     // still needs the bindings from the complete source program.
     let unsafeSchemaBinding = false;
     const allItems = (contextProgram ?? program)?.body ?? [];
+    const schemaAdapters = new Set<string>();
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (decl.kind !== "SchemaDeclaration") continue;
@@ -501,7 +505,13 @@ export class Emitter {
           unsafeSchemaBinding = true;
         if (!item.isTypeOnly) {
           for (const spec of item.specifiers) {
-            if (!spec.isTypeOnly) this.userImportBindings.add(spec.local.name);
+            if (spec.isTypeOnly) continue;
+            this.userImportBindings.add(spec.local.name);
+            if (
+              isSchemaAdapter(item.source.raw.slice(1, -1), spec.imported.name)
+            ) {
+              schemaAdapters.add(spec.local.name);
+            }
           }
           if (item.namespaceBinding) {
             this.userImportBindings.add(item.namespaceBinding.name);
@@ -544,6 +554,24 @@ export class Emitter {
         this.services.set(decl.id.name, decl);
       if (decl.kind === "BindingDeclaration" && "name" in decl.id)
         this.bindings.set(decl.id.name, decl);
+    }
+    for (const [name, binding] of this.bindings) {
+      if (
+        binding.id.kind !== "UpperIdentifier" ||
+        binding.isMut ||
+        binding.isJs ||
+        binding.init.kind !== "CallExpression"
+      )
+        continue;
+      const callee = binding.init.callee;
+      if (
+        (callee.kind === "Identifier" || callee.kind === "UpperIdentifier") &&
+        schemaAdapters.has(callee.name)
+      ) {
+        this.adapterSchemaNames.add(name);
+        this.declaredTypeNames.add(name);
+        this.runtimeSchemaNames.add(name);
+      }
     }
     this.unsafeSchemaBinding = unsafeSchemaBinding;
 
@@ -877,6 +905,8 @@ export class Emitter {
       optionTry: this.needsOptionTry,
       withDefault: this.needsWithDefault,
     });
+    if (this.needsCallableSchema)
+      runtimeHelpers.push("callableSchema as $funkscriptCallableSchema");
     if (runtimeHelpers.length > 0) {
       header += `import { ${runtimeHelpers.join(", ")} } from "funkscript/runtime";\n`;
     }

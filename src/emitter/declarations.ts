@@ -51,6 +51,7 @@ export interface DeclarationEmitterContext {
   recordFields(name: string): Map<string, RecordFieldInfo> | undefined;
   recordField?(expr: Expression): RecordFieldInfo | undefined;
   isPrimitive(expr: Expression): boolean;
+  adapterSchemaNames: ReadonlySet<string>;
   modularEffectImports?: boolean;
   preserveFunImports?: boolean;
   getRecordTypeNode?(name: string): RecordTypeNode | undefined;
@@ -1129,8 +1130,16 @@ export function emitTopLevelDeclaration(
       return emitErrorDeclaration(ctx, decl, isExport);
     case "ServiceDeclaration":
       return emitServiceDeclaration(ctx, decl, isExport);
-    case "BindingDeclaration":
-      return emitBindingDeclaration(ctx, decl, isExport);
+    case "BindingDeclaration": {
+      const binding = emitBindingDeclaration(ctx, decl, isExport);
+      if (
+        decl.id.kind !== "UpperIdentifier" ||
+        !ctx.adapterSchemaNames.has(decl.id.name)
+      )
+        return binding;
+      const name = decl.id.name;
+      return `${binding}\n${isExport ? "export " : ""}type ${name} = typeof ${name}.Type;`;
+    }
     case "WhenStatement":
       return ctx.emitWhenStatement(decl);
     case "TsEscapeDeclaration":
