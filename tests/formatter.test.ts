@@ -793,10 +793,10 @@ export updated = {
     | true => ({ method, headers })
     | false => ({ method: "GET", headers })`;
     const formatted = assertFormattingIdempotent(source);
-    expect(formatted).toContain("| true => ({ method, headers })");
+    expect(formatted).toContain("| true => { method, headers }");
     const inline = `export request = (method: String, headers: String) => match true | true => ({ method, headers }) | false => ({ method, headers })`;
     expect(assertFormattingIdempotent(inline)).toContain(
-      "=> ({ method, headers })",
+      "=> { method, headers }",
     );
   });
 
@@ -972,11 +972,11 @@ export schema Config = {
       expect(format(formattedBlock)).toBe(formattedBlock);
     });
 
-    it("parenthesizes record-returning arrow bodies and formats them idempotently", () => {
+    it("keeps parentheses around expanded and explicit record arrow bodies", () => {
       const sources = [
         "fromRow = (username: String, bio: String): Profile => ({\n  username\n  bio\n})\n",
-        "fromRow = (username: String, bio: String): Profile => ({ username, bio })\n",
         "make = (a: Number) => ({ a: 1 })\n",
+        "make = () => ({ match })\n",
         "make = () => ({ a: 1, b: 2 })\n",
         "wrap = (items: Array<Number>) => items |> map((item) => ({ value: item }))\n",
       ];
@@ -1002,7 +1002,8 @@ export schema Config = {
       const compact = format(
         "fromRow = (username: String, bio: String): Profile => ({ username, bio })",
       );
-      expect(compact).toContain("=> ({ username, bio })");
+      expect(compact).toContain("=> { username, bio }");
+      expect(format(compact)).toBe(compact);
       const parsed = new Parser(
         new Lexer(compact, "record-arrow.fun").tokenize(),
         "record-arrow.fun",

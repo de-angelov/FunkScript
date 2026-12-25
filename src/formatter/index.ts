@@ -685,10 +685,16 @@ export class Formatter {
     body: Expression,
     indent: number,
   ): string {
-    // A bare record after `=>` is parsed as a braced function body, which is
-    // rejected. Parenthesize record expression bodies explicitly.
     if (body.kind === "RecordExpression") {
-      return `${sig} (${this.formatRecordExpression(body, indent)})`;
+      const record = this.formatRecordExpression(body, indent);
+      if (
+        body.entries[0]?.kind === "ShorthandEntry" &&
+        !RESERVED_IDENTIFIERS.has(body.entries[0].key.name) &&
+        !record.includes("\n")
+      ) {
+        return `${sig} ${record}`;
+      }
+      return `${sig} (${record})`;
     }
     return this.formatPrefixedRhs(sig, body, indent);
   }

@@ -670,6 +670,31 @@ b = -42
       expect(f.elements.length).toBe(3);
     });
 
+    it("recognizes shorthand first fields after an arrow and rejects statements", () => {
+      for (const body of [
+        "{ name, email }",
+        "{ name, }",
+        "{\n  name\n  email\n}",
+      ]) {
+        const ast = parse(`create = (name, email) => ${body}`);
+        expect(ast.body[0]).toMatchObject({
+          init: {
+            body: {
+              kind: "RecordExpression",
+              entries: expect.arrayContaining([
+                expect.objectContaining({ kind: "ShorthandEntry" }),
+              ]),
+            },
+          },
+        });
+      }
+      for (const body of ["{ name = 1 }", "{ name + 1 }", "{ log(name) }"]) {
+        expect(() => parse(`bad = (name) => ${body}`)).toThrow(
+          "Braced function bodies are not supported",
+        );
+      }
+    });
+
     it("parses record literals: entries, shorthands, spreads, dot-paths", () => {
       const ast = parse(`
 user = {

@@ -24,6 +24,22 @@ import {
 } from "./helpers/index.js";
 
 describe("FunkScript Compiler", () => {
+  it("returns shorthand records directly from inline arrows", async () => {
+    const mod = await execute(`
+export createUser = (name: String, email: String) => { name, email }
+export single = (name: String) => { name }
+export mixed = (name: String) => { name, active: true }
+export nested = (name: String) => [name] |> map((value) => { value })
+`);
+    expect(mod.createUser("Ada", "ada@example.com")).toEqual({
+      name: "Ada",
+      email: "ada@example.com",
+    });
+    expect(mod.single("Ada")).toEqual({ name: "Ada" });
+    expect(mod.mixed("Ada")).toEqual({ name: "Ada", active: true });
+    expect(mod.nested("Ada")).toEqual([{ value: "Ada" }]);
+  });
+
   it("reuses a compilation context across different source files", async () => {
     const context = new TypeScriptCompilationContext("first.fun");
     const first = await Effect.runPromise(

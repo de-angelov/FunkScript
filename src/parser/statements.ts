@@ -704,11 +704,17 @@ export function isBraceBlock(ctx: StatementParserContext): boolean {
     firstTok.type === TokenType.ARROW
   )
     return true;
+  const next = ctx.tokens[ctx.current + i + 1]?.type;
+  if (next === TokenType.EQ) return true;
+  // A shorthand field has no colon to distinguish the record from a block.
   if (
-    ctx.current + i + 1 < ctx.tokens.length &&
-    ctx.tokens[ctx.current + i + 1].type === TokenType.EQ
+    (firstTok.type === TokenType.IDENTIFIER ||
+      firstTok.type === TokenType.UPPER_IDENTIFIER) &&
+    (next === TokenType.COMMA ||
+      next === TokenType.RBRACE ||
+      next === TokenType.NEWLINE)
   )
-    return true;
+    return false;
 
   while (ctx.current + i < ctx.tokens.length) {
     const tok = ctx.tokens[ctx.current + i];

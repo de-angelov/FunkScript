@@ -930,6 +930,13 @@ absolute = (value: Number): Number =>
     | _ => value
 ```
 
+An arrow can return a record directly. In this example the braces contain
+shorthand fields, each of which takes its value from the matching parameter.
+
+```funkscript
+createUser = (name: String, email: String) => { name, email }
+```
+
 `when` has three forms: `when (condition) => value` returns early from a function (requires `allowEarlyReturns: true`; `match` is the default idiomatic form);
 `when (condition) { ... }` (or an indented body) conditionally executes statements
 and then continues; `| Pattern when condition => value` guards a match arm.
