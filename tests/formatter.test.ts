@@ -972,48 +972,43 @@ export schema Config = {
       expect(format(formattedBlock)).toBe(formattedBlock);
     });
 
-    it("keeps parentheses around expanded and explicit record arrow bodies", () => {
-      const sources = [
-        "fromRow = (username: String, bio: String): Profile => ({\n  username\n  bio\n})\n",
-        "make = (a: Number) => ({ a: 1 })\n",
-        "make = () => ({ match })\n",
-        "make = () => ({ a: 1, b: 2 })\n",
-        "wrap = (items: Array<Number>) => items |> map((item) => ({ value: item }))\n",
-      ];
-      for (const source of sources) {
-        const formatted = format(source);
-        expect(formatted).toContain("=> ({");
-        expect(formatted).not.toMatch(/=> \{\n/);
-        expect(() =>
-          new Parser(
-            new Lexer(formatted, "record-arrow.fun").tokenize(),
-            "record-arrow.fun",
-          ).parse(),
-        ).not.toThrow();
-        expect(format(formatted)).toBe(formatted);
-      }
-      expect(
-        format(sources[0]).startsWith(
-          "fromRow = (username: String, bio: String): Profile => ({\n  username\n  bio\n})\n",
-        ),
-      ).toBe(true);
-      const short = format("make = (a: Number) => ({ a: 1 })\n");
-      expect(short).toBe("make = (a: Number) => ({ a: 1 })\n");
-      const compact = format(
-        "fromRow = (username: String, bio: String): Profile => ({ username, bio })",
+    it.each([
+      "{ name, active: true }",
+      "{ active: true, name }",
+      "{ ...user, name }",
+      "{ user.name: name }",
+      "{ name }",
+      "{ active: true }",
+      "{}",
+    ])(
+      "formats an inline record return without extra parentheses: %s",
+      (record) => {
+        const prefix = "export make = (user, name) => ";
+        const bare = prefix + record;
+        const wrapped = prefix + "(" + record + ")";
+        expect(format(wrapped)).toBe(bare + "\n");
+        expect(format(bare)).toBe(bare + "\n");
+        expect(operatorTree(bare)).toEqual(operatorTree(wrapped));
+      },
+    );
+
+    it("formats multiline record returns and nested callbacks without extra parentheses", () => {
+      const multiline =
+        "export make = (name, email) => ({ name, email, active: true })";
+      const result = assertFormattingIdempotent(multiline);
+      expect(result).toBe(
+        "export make = (name, email) => {\n  name\n  email\n  active: true\n}\n",
       );
-      expect(compact).toContain("=> { username, bio }");
-      expect(format(compact)).toBe(compact);
-      const parsed = new Parser(
-        new Lexer(compact, "record-arrow.fun").tokenize(),
-        "record-arrow.fun",
-      ).parse();
-      const decl = parsed.body[0];
-      expect(
-        decl?.kind === "BindingDeclaration" &&
-          decl.init.kind === "FunctionExpression" &&
-          decl.init.body.kind === "RecordExpression",
-      ).toBe(true);
+      expect(operatorTree(result)).toEqual(operatorTree(multiline));
+      assertFormat(
+        "wrap = (items: Array<Number>) => items |> map((item) => ({ value: item }))",
+        "wrap = (items: Array<Number>) => items |> map((item) => { value: item })\n",
+      );
+    });
+
+    it("keeps parentheses when a record would parse as a block", () => {
+      const source = "make = () => ({ match })\n";
+      expect(assertFormattingIdempotent(source)).toBe(source);
     });
 
     it("formats records with 3 or more fields, spreads, and record types vertically", () => {

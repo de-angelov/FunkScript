@@ -686,15 +686,7 @@ export class Formatter {
     indent: number,
   ): string {
     if (body.kind === "RecordExpression") {
-      const record = this.formatRecordExpression(body, indent);
-      if (
-        body.entries[0]?.kind === "ShorthandEntry" &&
-        !RESERVED_IDENTIFIERS.has(body.entries[0].key.name) &&
-        !record.includes("\n")
-      ) {
-        return `${sig} ${record}`;
-      }
-      return `${sig} (${record})`;
+      return `${sig} ${this.formatArrowExpression(body, indent)}`;
     }
     return this.formatPrefixedRhs(sig, body, indent);
   }
@@ -969,7 +961,7 @@ export class Formatter {
           return `${leading}${armIndent}| ${pat}${guard} =>\n${this.spaces(bodyIndent)}${body}${trailing}`;
         }
       }
-      const body = this.formatMatchArmExpression(arm.body, indent);
+      const body = this.formatArrowExpression(arm.body, indent);
       return `${leading}${armIndent}| ${pat}${guard} => ${body}${trailing}`;
     }
   }
@@ -982,11 +974,11 @@ export class Formatter {
     const body =
       arm.body.kind === "BlockStatement"
         ? this.formatBlockStatement(arm.body, 0)
-        : this.formatMatchArmExpression(arm.body, 0);
+        : this.formatArrowExpression(arm.body, 0);
     return `| ${pat}${guard} => ${body}`;
   }
 
-  private formatMatchArmExpression(body: Expression, indent: number): string {
+  private formatArrowExpression(body: Expression, indent: number): string {
     const text = this.formatExpression(body, indent);
     if (body.kind !== "RecordExpression") return text;
     // Keep the parser's record-versus-block decision after changing line breaks.

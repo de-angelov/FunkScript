@@ -4,6 +4,8 @@
 
 - Inline arrows can return shorthand records directly, as in
   `(name, email) => { name, email }`. Parenthesized records still work.
+  The formatter removes unnecessary parentheses around record returns,
+  including spreads and records with explicit fields.
 
 ## 0.2.40
 
