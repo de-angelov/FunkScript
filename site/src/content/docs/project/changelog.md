@@ -3,6 +3,14 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.2.39
+
+- Import `fromTs`, `fromZod` and `fromValibot` together from
+  `funkscript/schema`. Write `User = fromTs(UserType)` with a type-only
+  import of `UserType`. The compiler derives the schema at build time.
+  The shared module also provides `toZod` and `toValibot`. Existing
+  schema declarations, adapter paths and Valibot names still work.
+
 ## 0.2.38
 
 - The default authoring skill and agent guide now cover pure domain

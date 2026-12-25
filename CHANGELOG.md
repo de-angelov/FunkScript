@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.39
+
 - Import `fromTs`, `fromZod` and `fromValibot` together from
   `funkscript/schema`. Write `User = fromTs(UserType)` with a type-only
   import of `UserType`. The compiler derives the schema at build time.
