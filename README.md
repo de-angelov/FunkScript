@@ -95,9 +95,9 @@ In brief:
   `match` and pipelines (`|>`, `|>>`, `|> match`, `|> catch`); `effect` blocks with `par`, `retry`,
   channels, and services/layers; immutable data with `mut` drafts; typed holes (`???`).
 - **Escapes and interop:** `ts { }` and `as { }` (AssemblyScript/WebAssembly) blocks, imported
-  TypeScript schemas (`schema Name = from ts<Type>`), the `js` operator,
-  [`funkscript/zod`](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-zod.md)
-  and [`funkscript/valibot`](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-valibot.md)
+  TypeScript schemas (`Name = fromTs(Type)`), the `js` operator,
+  `funkscript/schema` with [Zod](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-zod.md)
+  and [Valibot](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-valibot.md)
   adapters, and `funkscript/record` and `funkscript/callback` helpers.
 - **CLI:** `build`, `emit`, `run`, `check` (`--json`, `--sarif`, `--fix`), `fmt`, `test`, `init`
   with four templates, `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `tsc`,

@@ -159,6 +159,7 @@ export class Parser {
 
   public parsingBraceEffect = false;
   public hasDefaultExport = false;
+  public readonly fromTsImports = new Set<string>();
   public allowDefaultedRecordFields = false;
   public recordTypeDepth = 0;
   private newlineContinuationDepth = 0;
@@ -196,6 +197,7 @@ export class Parser {
         : (optionsOrThrowOnError ?? {});
     const throwOnError = opts.throwOnError ?? this.options.throwOnError ?? true;
     this.hasDefaultExport = false;
+    this.fromTsImports.clear();
     this.scopeStack.reset();
 
     const start = this.peek().span.start;

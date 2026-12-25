@@ -3,7 +3,7 @@ title: "Zod interoperability"
 description: "Decode Zod objects in FunkScript and reuse Effect decoders inside Zod forms."
 ---
 
-Use `funkscript/zod` to share validation rules between Zod and Effect Schema.
+Use `funkscript/schema` to share validation rules between Zod and Effect Schema.
 In a FunkScript project, install Zod with `npm install zod@4`.
 
 ## Decode a Zod object in FunkScript
@@ -13,7 +13,7 @@ Wrap the validator outside the request handler.
 
 ```funkscript
 import { z } from "zod"
-import { fromZod } from "funkscript/zod"
+import { fromZod } from "funkscript/schema"
 
 export CustomerZod = z.object({
   name: z.string()
@@ -41,7 +41,7 @@ number, then compose it with an existing Zod object.
 ```ts
 import { Schema } from "effect";
 import { z } from "zod";
-import { toZod } from "funkscript/zod";
+import { toZod } from "funkscript/schema";
 
 const Line = Schema.Struct({ quantity: Schema.FiniteFromString });
 const Form = z.object({ line: toZod(Line) });

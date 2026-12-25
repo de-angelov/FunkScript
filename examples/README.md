@@ -76,7 +76,7 @@ examples/
 │   ├── sqlite-repository.fun     # CRUD repository using Node built-in SQLite (Node.js 22+)
 │   ├── todo-http.fun             # HTTP service simulation, effect blocks, retry, layers
 │   ├── todo-service.fun          # In-memory todo repository service and layer injection
-│   ├── ts-schema-validation.fun  # Foreign TypeScript schema import (`from ts<Type>`), validation
+│   ├── ts-schema-validation.fun  # Foreign TypeScript schema import (`fromTs(Type)`), validation
 │   ├── typed-recovery.fun        # Typed validation errors and caller-selected fallback
 │   └── user-login-domain.fun     # Branded login schemas and credential types
 │
@@ -123,7 +123,7 @@ examples/
 | `todo-service.fun`          | Repository service pattern using Effect services, layers, and TypeScript helper escape hatches                                                                  |
 | `http-forms-cookies.fun`    | Form decoding, cookies, and typed HTTP error recovery with pipeline `catch`                                                                                     |
 | `typed-recovery.fun` | Trim input, fail with `EmptyName`, map success and recover with `catch` |
-| `ts-schema-validation.fun`  | Importing external TypeScript type definitions using `from ts<Type>`, Schema decoding, validation error reporting                                               |
+| `ts-schema-validation.fun`  | Importing external TypeScript type definitions using `fromTs(Type)`, Schema decoding, validation error reporting                                               |
 
 ## Running and Verifying Examples
 

@@ -53,7 +53,7 @@ The repository version of this map, with source file links, is
 | Generic tagged unions                                       | Shipped | Type parameters, constructors, matching, imported aliases, and non-recursive, unconstrained schema factories. Recursive and constrained unions are type-only. |
 | `error` declarations                                        | Shipped | Tagged errors for the Effect error channel.                                                                                                                   |
 | Generic data-schema factories (`Page<Country>`)             | Partial | Field defaults are supported; recursive declarations and generic `SchemaInput` applications are not.                                                          |
-| Imported TypeScript schemas (`schema Name = from ts<Type>`) | Shipped | Rejects `any`, `unknown`, functions, classes, and built-in objects with diagnostics.                                                                          |
+| Imported TypeScript schemas (`Name = fromTs(Type)`) | Shipped | Rejects `any`, `unknown`, functions, classes, and built-in objects with diagnostics.                                                                          |
 | Compile-time contracts for callback-bearing records         | Shipped | Callbacks are not validated at runtime unless you use the checked adapters.                                                                                   |
 | JSON codecs (`decodeJson`, `encodeJson`)                    | Shipped | Built on Effect Schema.                                                                                                                                       |
 
@@ -112,6 +112,7 @@ The repository version of this map, with source file links, is
 | `js` operator for Promises and native calls | Shipped | Failures are `JsInteropError`. Needs the `funkscript/js` runtime adapter at runtime.                |
 | `ts { ... }` escapes and TypeScript types   | Shipped | Explicit boundary; `--no-ts` audits it away.                                                        |
 | `as { ... }` AssemblyScript kernels         | Shipped | Compiles to WebAssembly with typed companions `.effect`, `.raw`, and `.scoped`; SIMD on.            |
+| `funkscript/schema` | Shipped | [Import TypeScript, Zod and Valibot adapters together](../../guides/schemas/). |
 | `funkscript/zod`                            | Shipped | [Decode with `fromZod` and `toZod`](../../guides/interop-zod/).                                                                              |
 | `funkscript/record`                         | Shipped | `omit`, `optionalProperty`, and `propertyPresence`.                                                 |
 | `funkscript/callback` | Partial | Checked sync/Void/Promise/Effect adapters and `decodeCheckedRecord`; generated decoders cover mixed callbacks, optional `Option` fields, defaults, rest parameters, `Array`/`Record` containers, richer tagged payloads, and verified data schemas. |

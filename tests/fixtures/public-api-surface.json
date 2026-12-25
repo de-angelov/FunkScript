@@ -244,6 +244,12 @@
     "optionalProperty",
     "propertyPresence"
   ],
+  "funkscript/schema": [
+    "fromValibot",
+    "fromZod",
+    "toValibot",
+    "toZod"
+  ],
   "funkscript/zod": [
     "InteropSchema",
     "ZodEffectSchema",
@@ -255,7 +261,9 @@
     "toZod"
   ],
   "funkscript/valibot": [
+    "fromValibot",
     "fromValibotSchema",
+    "toValibot",
     "toValibotSchema"
   ],
   "funkscript/vite": [

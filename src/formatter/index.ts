@@ -38,7 +38,7 @@ import {
   type UnaryExpression,
   type WhenStatement,
 } from "../ast/types.js";
-import { renderExportFrom, renderImport } from "../emitter/imports.js";
+import { renderExportFrom, renderSourceImport } from "../emitter/imports.js";
 import { Lexer } from "../lexer/lexer.js";
 import { KEYWORDS, BANNED_KEYWORDS } from "../lexer/tokens.js";
 import { Parser } from "../parser/parser.js";
@@ -311,7 +311,7 @@ export class Formatter {
     const rawVal =
       firstPart && firstPart.kind === "StringRawPart" ? firstPart.value : "";
     const source = `"${this.escapeStringPart(rawVal)}"`;
-    const rendered = renderImport(decl, source).slice(0, -1);
+    const rendered = renderSourceImport(decl, source).slice(0, -1);
     const comments = extractComments(original);
     if (comments.length === 0) return rendered;
 
@@ -386,6 +386,9 @@ export class Formatter {
   }
 
   private formatSchemaDeclaration(decl: SchemaDeclaration, indent = 0): string {
+    if (decl.body.kind === "ImportedTsSchema" && decl.body.adapterName) {
+      return `${decl.id.name} = ${decl.body.adapterName}(${this.formatType(decl.body.typeNode, indent)})`;
+    }
     const prefix = decl.isTs ? "ts schema " : "schema ";
     const typeParams = this.formatTypeParameters(decl.typeParams);
     const body = this.formatSchemaBody(decl.body, indent);
@@ -416,7 +419,7 @@ export class Formatter {
       case "TsDerivedSchema":
         return this.formatType(body.targetType, indent);
       case "ImportedTsSchema":
-        return `from ts<${body.typeArguments.map((t) => this.formatType(t, indent)).join(", ")}>`;
+        return `fromTs<${body.typeArguments.map((t) => this.formatType(t, indent)).join(", ")}>`;
     }
   }
 

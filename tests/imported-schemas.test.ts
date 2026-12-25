@@ -46,10 +46,11 @@ describe("Imported TypeScript Schemas (TASK-096)", () => {
       expect(formatted).toBe(code);
     });
 
-    it("derives schemas for 'schema User = from ts<UserType>' syntax", async () => {
-      const code = `import type { User as UserType } from "${fixturePath}"\n\nschema User = from ts<UserType>`;
+    it("derives schemas for 'User = fromTs(UserType)' syntax", async () => {
+      const code = `import { fromTs } from "funkscript/schema"\nimport type { User as UserType } from "${fixturePath}"\n\nUser = fromTs(UserType)`;
       const res = await Effect.runPromise(compileString(code, dummyFile));
       expect(res.typescript).toContain("const User = Schema.Struct({");
+      expect(res.typescript).not.toContain("funkscript/schema");
     });
 
     it("rejects ts modifier on unsupported declarations", async () => {
@@ -714,7 +715,7 @@ export ts schema Tree = TreeType
     });
 
     it("supports optional recursive fields while rejecting invalid nested values", async () => {
-      const source = `import type { OptionalRecursiveTree as NodeType } from "${fixturePath}.js"\nexport schema Node = from ts<NodeType>`;
+      const source = `import type { OptionalRecursiveTree as NodeType } from "${fixturePath}.js"\nexport schema Node = fromTs<NodeType>`;
       const result = await Effect.runPromise(compileString(source, dummyFile));
       const checked = await Effect.runPromise(
         typeCheckVirtualFiles(
@@ -860,7 +861,7 @@ export make = (note: Option<String>): GenericBox<String> => ({ value: "hi", note
       }
     });
   });
-  describe("Local .fun imports with from ts<> schemas", () => {
+  describe("Local .fun imports with fromTs<> schemas", () => {
     it("resolves imported schemas beside a .fun module import", async () => {
       const tempDir = path.resolve(
         process.cwd(),
@@ -884,7 +885,7 @@ ts {
   }
 }
 
-export schema ThingSchema = from ts<Thing>
+export schema ThingSchema = fromTs<Thing>
 export fail = () => Boom({ message: "x" })
 `.trim();
         await fs.writeFile(appFile, source, "utf8");

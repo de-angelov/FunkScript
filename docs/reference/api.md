@@ -35,6 +35,17 @@ import { omit } from "funkscript/record";
 const profile = omit({ name: "Ada", internal: true }, ["internal"]);
 ```
 
+### `funkscript/schema`
+
+Convert validators with `fromZod`, `toZod`, `fromValibot` and `toValibot`. In FunkScript, you can also import `fromTs` here for `User = fromTs(UserType)`. The compiler erases that import.
+
+```ts
+import { z } from "zod";
+import { fromZod, toValibot } from "funkscript/schema";
+const Name = fromZod(z.string().trim());
+const FormName = toValibot(Name);
+```
+
 ### `funkscript/zod`
 
 Decode an existing Zod validator in Effect.
@@ -51,8 +62,8 @@ Expose an Effect decoder to a Valibot form.
 
 ```ts
 import { Schema } from "effect";
-import { toValibotSchema } from "funkscript/valibot";
-const Quantity = toValibotSchema(Schema.FiniteFromString);
+import { toValibot } from "funkscript/valibot";
+const Quantity = toValibot(Schema.FiniteFromString);
 ```
 
 ### `funkscript/vite`
@@ -145,6 +156,7 @@ const readName = requireSomeOr(Option.some("Ada"), { _tag: "MissingName" });
 | `funkscript` | `./dist/index.js` |
 | `funkscript/prettier` | `./dist/formatter/prettier.js` |
 | `funkscript/record` | `./dist/interop/record.js` |
+| `funkscript/schema` | `./dist/interop/schema.js` |
 | `funkscript/zod` | `./dist/interop/zod.js` |
 | `funkscript/valibot` | `./dist/interop/valibot.js` |
 | `funkscript/vite` | `./dist/plugins/vite.js` |

@@ -433,14 +433,14 @@ ts schema Config = {
 import { User as UserType } from "./model"
 
 schema User = from ts<UserType>
-export schema Admin = from ts<AdminType>
-schema Container<T> = from ts<ContainerType<T>>
-schema Pair = from ts<FirstType, SecondType>
+export schema Admin = fromTs<AdminType>
+schema Container<T> = fromTs<ContainerType<T>>
+schema Pair = fromTs<FirstType, SecondType>
 `.trim();
 
     const formatted = format(unformatted);
     expect(formatted).toBe(
-      `import { User as UserType } from "./model"\n\nschema User = from ts<UserType>\nexport schema Admin = from ts<AdminType>\nschema Container<T> = from ts<ContainerType<T>>\nschema Pair = from ts<FirstType, SecondType>\n`,
+      `import { User as UserType } from "./model"\n\nschema User = fromTs<UserType>\nexport schema Admin = fromTs<AdminType>\nschema Container<T> = fromTs<ContainerType<T>>\nschema Pair = fromTs<FirstType, SecondType>\n`,
     );
     expect(format(formatted)).toBe(formatted);
   });

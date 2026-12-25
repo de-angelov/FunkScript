@@ -9,9 +9,28 @@ import { omit } from "funkscript/record"
 export buttonProps = omit(props, ["internal"])
 ```
 
+## Import schema adapters
+
+```funkscript
+import { fromTs, fromZod, fromValibot } from "funkscript/schema"
+import type { UserProfile } from "./models.js"
+import { ProductZod, OrderValibot } from "./validators.js"
+
+export User = fromTs(UserProfile)
+export Product = fromZod(ProductZod)
+export Order = fromValibot(OrderValibot)
+```
+
+In FunkScript, `fromTs` reads a type at compile time. Its import
+disappears from generated code. In JavaScript and TypeScript, the module
+exports four runtime functions. Use `fromZod` or `fromValibot` to wrap a validator
+and `toZod` or `toValibot` to expose an Effect decoder to a form.
+
+The existing `funkscript/zod` and `funkscript/valibot` paths remain available.
+
 ## Zod Interop
 
-`funkscript/zod` provides a bidirectional interop adapter between
+`funkscript/schema` provides a bidirectional interop adapter between
 Effect's `Schema` (`effect/Schema`) and external `zod` schemas.
 
 - `fromZod(zodSchema)`: Wraps an external Zod schema into an Effect `Schema` for use in FunkScript
@@ -21,7 +40,7 @@ Effect's `Schema` (`effect/Schema`) and external `zod` schemas.
 
 ```funkscript
 import { z } from "zod"
-import { fromZod, toZod } from "funkscript/zod"
+import { fromZod, toZod } from "funkscript/schema"
 
 # Wrap third-party Zod schema into FunkScript/Effect schema:
 ThirdPartyUser = z.object({

@@ -12,13 +12,17 @@ const entryPoints = {
     "Remove an internal field without changing the source record.",
     'import { omit } from "funkscript/record";\nconst profile = omit({ name: "Ada", internal: true }, ["internal"]);',
   ],
+  "./schema": [
+    "Convert validators with `fromZod`, `toZod`, `fromValibot` and `toValibot`. In FunkScript, you can also import `fromTs` here for `User = fromTs(UserType)`. The compiler erases that import.",
+    'import { z } from "zod";\nimport { fromZod, toValibot } from "funkscript/schema";\nconst Name = fromZod(z.string().trim());\nconst FormName = toValibot(Name);',
+  ],
   "./zod": [
     "Decode an existing Zod validator in Effect.",
     'import { z } from "zod";\nimport { fromZod } from "funkscript/zod";\nconst Name = fromZod(z.string().trim().min(1));',
   ],
   "./valibot": [
     "Expose an Effect decoder to a Valibot form.",
-    'import { Schema } from "effect";\nimport { toValibotSchema } from "funkscript/valibot";\nconst Quantity = toValibotSchema(Schema.FiniteFromString);',
+    'import { Schema } from "effect";\nimport { toValibot } from "funkscript/valibot";\nconst Quantity = toValibot(Schema.FiniteFromString);',
   ],
   "./vite": [
     "Add the compiler to vite.config.ts for development and production builds.",

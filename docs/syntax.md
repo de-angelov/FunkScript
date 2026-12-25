@@ -42,7 +42,7 @@ The design rule is simple:
 | Or-pattern                   | `\| Admin \| Owner => "elevated"`                                                                |
 | Tagged union schema          | `schema Shape =` newline `\| Circle(radius: Number)`                                             |
 | Record schema                | `schema User = { id: UUID, name: NonEmptyString, role: String = "member", bio: Option<String> }` |
-| Imported TS schema           | `schema User = from ts<UserProfile>` (derives Effect Schema from TypeScript type)                |
+| Imported TS schema           | `User = fromTs(UserProfile)` (derives Effect Schema from TypeScript type)                |
 | Refined schema               | `schema Age = Int \|> Schema.between(0, 150)`                                                    |
 | Schema constructor           | `UUID("1")`, `Age(36)`, `User({ id, name })` (`Name.make` runtime validation + branding)         |
 | Compile-time type alias      | `schema Lookup = (id: String) => Effect<User, NotFound>`                                         |
@@ -2004,7 +2004,7 @@ declarations:
    positional constructors + Effect `Schema.Union` + static TypeScript `type`.
 3. **Compile-time `schema` aliases and contracts** (functions `=>`, `Effect<...>`, and callback-bearing records) → pure
    TypeScript `type`.
-4. **Imported TypeScript schemas** (`schema Name = from ts<Type>`) → compile-time derived
+4. **Imported TypeScript schemas** (`Name = fromTs(Type)`) → compile-time derived
    Effect `Schema` + static TypeScript `type` + `NameFromUnknown` decoder.
 
 All three named declarations — `schema`, `service`, and `error` — share one header
@@ -2403,23 +2403,29 @@ position with a suggestion to drop the parentheses.
 Error constructor names share the value namespace with tagged-union `schema` constructors.
 The compiler rejects collisions.
 
-### 8.4 Imported TypeScript schemas (`schema Name = from ts<Type>`)
+### 8.4 Imported TypeScript schemas
 
 When interoperating with existing TypeScript libraries, SDK models, or external type definitions,
 FunkScript allows automatically deriving Effect `Schema` values and companion static types directly
-from imported TypeScript types using the `schema Name = from ts<Type>` syntax:
+from imported TypeScript types using the `Name = fromTs(Type)` syntax.
 
 ```funkscript
+import { fromTs } from "funkscript/schema"
 import type { UserProfile } from "./schema-types.js"
 
-export schema User = from ts<UserProfile>
+export User = fromTs(UserProfile)
 ```
 
-(The alternative modifier form `export ts schema User = UserProfile` is also supported for backwards compatibility.)
+Import `fromTs` from `funkscript/schema` and assign its result to an uppercase
+name at the top level. The compiler reads the type argument at build time
+and removes the adapter import. You can group it with `fromZod` and
+`fromValibot`, which accept runtime validators. The older declarations
+`schema User = from ts<UserProfile>` and `ts schema User = UserProfile`
+remain supported without an adapter import.
 
 #### Generated code and exports
 
-For `export schema User = from ts<UserProfile>`, the compiler emits:
+For `export User = fromTs(UserProfile)`, the compiler emits:
 
 1. **A runtime Effect `Schema`:** `export const User = Schema.Struct({ ... });`
 2. **A static TypeScript type alias:** `export type User = typeof User.Type;`
@@ -2506,11 +2512,12 @@ export interface UserProfile {
 ##### 2. FunkScript schema and validation logic (`examples/ts-schema-validation.fun`)
 
 ```funkscript
+import { fromTs } from "funkscript/schema"
 import type { UserProfile } from "./schema-types.js"
 import { Console, Option, Schema } from "effect"
 
 // Declare Effect Schema from the external TypeScript interface
-export schema User = from ts<UserProfile>
+export User = fromTs(UserProfile)
 
 // Decode unknown input returning Option<User> via Schema.decodeUnknownOption
 export decodeUserOption = (raw: Unknown) =>
@@ -3363,7 +3370,7 @@ export save = (body: UserBody) =>
   }
 ```
 
-Schemas derived from TypeScript interfaces (`schema Name = from ts<Type>`)
+Schemas derived from TypeScript interfaces (`Name = fromTs(Type)`)
 work alongside `.fun` imports. Keeping raw boundary schemas in their own
 module (for example `payloads.fun` with only a local `ts { ... }` block) is a
 clean way to separate transport shapes from domain logic.
@@ -3491,7 +3498,7 @@ Primitive parameters receive runtime type checks; schema-backed parameters use
 their schema validator. An invalid foreign argument fails at that boundary.
 Complex `ts` aliases have no runtime validator merely because they have a static
 type; provide a boundary schema and decode those values explicitly (or use
-`schema Name = from ts<Type>` (§8.4) to derive runtime schemas from imported TypeScript types).
+`Name = fromTs(Type)` (§8.4) to derive runtime schemas from imported TypeScript types).
 
 ```funkscript
 export js greet = (name: String) =>

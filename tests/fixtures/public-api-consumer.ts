@@ -12,6 +12,7 @@ import {
 import * as root from "funkscript";
 import * as prettier from "funkscript/prettier";
 import * as record from "funkscript/record";
+import * as adapters from "funkscript/schema";
 import * as zod from "funkscript/zod";
 import * as valibot from "funkscript/valibot";
 import * as vite from "funkscript/vite";
@@ -40,6 +41,10 @@ const values = [
   prettier.default,
   record.optionalProperty,
   record.omit,
+  adapters.fromZod,
+  adapters.toZod,
+  adapters.fromValibot,
+  adapters.toValibot,
   zod.fromZod,
   zod.toZod,
   valibot.fromValibotSchema,
@@ -106,20 +111,20 @@ function verifyTestingTypes() {
 void verifyTestingTypes;
 
 function verifyValibotTypes() {
-  const amount = valibot.toValibotSchema(Schema.NumberFromString);
+  const amount = valibot.toValibot(Schema.NumberFromString);
   const encoded: InferInput<typeof amount> = "42";
   const decoded: number = parse(amount, encoded);
   // @ts-expect-error The input is the encoded string, before decoding.
   const invalid: InferInput<typeof amount> = 42;
-  const asyncAmount = valibot.toValibotSchema(Schema.NumberFromString, {
+  const asyncAmount = valibot.toValibot(Schema.NumberFromString, {
     async: true,
   });
   const pending: Promise<number> = parseAsync(asyncAmount, encoded);
-  const syncWrapped = valibot.fromValibotSchema(
+  const syncWrapped = valibot.fromValibot(
     pipe(string(), transform(Number)),
   );
   const syncValue: number = syncWrapped("42");
-  const asyncWrapped = valibot.fromValibotSchema(
+  const asyncWrapped = valibot.fromValibot(
     pipeAsync(
       string(),
       transformAsync(async (s) => Number(s)),

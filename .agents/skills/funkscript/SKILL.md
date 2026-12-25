@@ -224,7 +224,7 @@ These three conventions are easy to miss when translating TypeScript habits:
 - **Local imports use source paths:** `import { Database } from "./database.fun"`,
   `import { Page } from "./page.funx"`, `import { UserBody } from "./payloads.fun"`.
   The compiler emits `.js` specifiers for runtime modules; `.js` specifiers are also
-  accepted when needed for TypeScript tooling. Keep `from ts<...>` boundary schemas in
+  accepted when needed for TypeScript tooling. Keep `fromTs(...)` boundary schemas in
   a module of their own when separating wire payloads from domain records.
 - **Use the service-layer sugar:** define the contract with `export service S = { ... }`,
   then implement with `S { ... }` (pure) or `S { effect { ... } }` (acquires services
@@ -282,7 +282,7 @@ See `docs/syntax.md` §5.1 (pipelines), §10 (services and layers), and §11 (mo
 | Function       | `add = (a: Number, b: Number) => a + b`                     | Block bodies close with `=> expr`                                  |
 | Pipeline       | `xs \|> map((x) => x * 2)`                                  | bare companion stages; keep constructors qualified                 |
 | Schema / Union | `export schema User = { id: UserId }`                       | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`               |
-| TS Schema      | `schema Name = from ts<ImportedTsType>`                     | Wrap external TS types cleanly                                     |
+| TS Schema      | `Name = fromTs(ImportedTsType)`                             | Wrap external TS types cleanly                                     |
 | Error          | `export error NotFound = { id: UserId }`                    | Recoverable error in Effect `E` channel                            |
 | Service / DI   | `export service Repo = { ... }` + `Repo { effect { ... } }` | Provide with `\|> provide(RepoLive)`; avoids manual `Layer.effect` |
 | Effect block   | `effect { => user <- Repo.find(id) }`                       | Optional final bind and return. Discard values with `_ <- effect`. |

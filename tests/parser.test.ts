@@ -328,7 +328,7 @@ export ts schema Users = Array<UserType>
     });
 
     it("parses ImportedTsSchema with type parameters and generic type arguments", () => {
-      const ast = parse(`schema Container<T> = from ts<TargetType<T>>`);
+      const ast = parse(`schema Container<T> = fromTs<TargetType<T>>`);
       const decl = ast.body[0] as SchemaDeclaration;
       expect(decl.id.name).toBe("Container");
       expect(decl.typeParams?.length).toBe(1);
@@ -340,6 +340,16 @@ export ts schema Users = Array<UserType>
       expect(ref.name.name).toBe("TargetType");
       expect(ref.typeArgs?.length).toBe(1);
       expect((ref.typeArgs?.[0] as TypeReferenceNode).name.name).toBe("T");
+    });
+
+    it("recognizes fromTs only in schema bodies", () => {
+      expect(parse("fromTs = (x) => x\ny = fromTs(1)").body).toHaveLength(2);
+      expect(() => parse("schema User = fromTs(UserType)")).toThrow(
+        "Expected '<' after 'fromTs'",
+      );
+      expect(() => parse("schema User = fromTs<>")).toThrow(
+        "Expected type argument inside 'fromTs<...>'",
+      );
     });
 
     it("parses exported ImportedTsSchema", () => {

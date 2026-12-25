@@ -6,8 +6,39 @@ import type {
 } from "../ast/types.js";
 import { emittedModuleSource } from "../compiler/modules/resolution.js";
 
-/** Render an import while preserving the distinction between `import {}` and a bare import. */
+/** Lower schema imports for both emitted programs and TypeScript probes. */
 export function renderImport(
+  decl: ImportDeclaration,
+  source = emittedModuleSource(decl.source.raw),
+  modularEffectImports = false,
+  renderName?: (name: Identifier | UpperIdentifier) => string,
+): string {
+  if (
+    source.slice(1, -1) === "funkscript/schema" &&
+    decl.specifiers.length > 0 &&
+    !decl.defaultBinding &&
+    !decl.namespaceBinding
+  ) {
+    const specifiers = decl.specifiers.filter(
+      (spec) => spec.imported.name !== "fromTs",
+    );
+    if (!specifiers.length) return "";
+    decl = { ...decl, specifiers };
+    // Avoid loading the other validator for single-library imports.
+    const names = specifiers.map((spec) => spec.imported.name);
+    if (names.every((name) => name === "fromZod" || name === "toZod")) {
+      source = '"funkscript/zod"';
+    } else if (
+      names.every((name) => name === "fromValibot" || name === "toValibot")
+    ) {
+      source = '"funkscript/valibot"';
+    }
+  }
+  return renderSourceImport(decl, source, modularEffectImports, renderName);
+}
+
+/** Render an import while preserving the distinction between `import {}` and a bare import. */
+export function renderSourceImport(
   decl: ImportDeclaration,
   source = emittedModuleSource(decl.source.raw),
   modularEffectImports = false,

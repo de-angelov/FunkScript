@@ -1,11 +1,12 @@
 // FunkScript — Imported TypeScript schema declarations, validation, and error reporting.
-// Converts external TypeScript types into Effect Schemas at compile time using 'schema Name = from ts<Type>'.
+// Converts external TypeScript types into Effect Schemas at compile time using 'Name = fromTs(Type)'.
 
 import type { UserProfile } from "./schema-types.js"
+import { fromTs } from "funkscript/schema"
 import { Console, Option, Schema } from "effect"
 
 // Declare runtime Effect Schema from external TypeScript interface
-export schema User = from ts<UserProfile>
+export User = fromTs(UserProfile)
 
 // Safe decoder returning Option<User> via Schema.decodeUnknownOption
 export decodeUserOption = (raw: Unknown) =>

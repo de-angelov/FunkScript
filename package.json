@@ -26,6 +26,7 @@
     ".": "./dist/index.js",
     "./prettier": "./dist/formatter/prettier.js",
     "./record": "./dist/interop/record.js",
+    "./schema": "./dist/interop/schema.js",
     "./zod": "./dist/interop/zod.js",
     "./valibot": "./dist/interop/valibot.js",
     "./vite": "./dist/plugins/vite.js",

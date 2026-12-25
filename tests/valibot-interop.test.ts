@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { Effect, Result, Schema, SchemaIssue } from "effect";
-import { fromValibotSchema, toValibotSchema } from "../src/interop/valibot.js";
+import {
+  fromValibot,
+  toValibot,
+  fromValibotSchema,
+  toValibotSchema,
+} from "../src/interop/valibot.js";
 
 describe("Effect Schema and Valibot interop", () => {
+  it("keeps the original adapter names as aliases", () => {
+    expect(fromValibotSchema).toBe(fromValibot);
+    expect(toValibotSchema).toBe(toValibot);
+  });
+
   it("converts Effect primitives, structs, arrays, and optional fields to Valibot", () => {
     const effectSchema = Schema.Struct({
       name: Schema.String,
       scores: Schema.Array(Schema.Number),
       note: Schema.optional(Schema.String),
     });
-    const valibotSchema = toValibotSchema(effectSchema);
+    const valibotSchema = toValibot(effectSchema);
     expect(
       v.safeParse(valibotSchema, { name: "Ada", scores: [1, 2] }).success,
     ).toBe(true);
@@ -24,7 +34,7 @@ describe("Effect Schema and Valibot interop", () => {
       Schema.Struct({ kind: Schema.Literal("text"), value: Schema.String }),
       Schema.Struct({ kind: Schema.Literal("count"), value: Schema.Number }),
     ]);
-    const valibotSchema = toValibotSchema(effectSchema);
+    const valibotSchema = toValibot(effectSchema);
     expect(
       v.safeParse(valibotSchema, { kind: "count", value: 4 }).success,
     ).toBe(true);
@@ -39,7 +49,7 @@ describe("Effect Schema and Valibot interop", () => {
       values: v.array(v.number()),
       alias: v.optional(v.string()),
     });
-    const effectSchema = fromValibotSchema(valibotSchema);
+    const effectSchema = fromValibot(valibotSchema);
     const value = { profile: { name: "Ada" }, values: [1, 2] };
     await expect(
       Effect.runPromise(Schema.decodeUnknownEffect(effectSchema)(value)),
@@ -53,7 +63,7 @@ describe("Effect Schema and Valibot interop", () => {
   });
 
   it("converts Valibot unions and variants to Effect decoders", () => {
-    const schema = fromValibotSchema(
+    const schema = fromValibot(
       v.variant("kind", [
         v.object({ kind: v.literal("text"), value: v.string() }),
         v.object({ kind: v.literal("count"), value: v.number() }),
@@ -73,7 +83,7 @@ describe("decoder-backed Valibot interoperability", () => {
     const fields = { name: v.string(), count: v.number() };
     const format = SchemaIssue.makeFormatterStandardSchemaV1();
     for (const source of [v.object(fields), v.objectAsync(fields)]) {
-      const decode = Schema.decodeUnknownEffect(fromValibotSchema(source));
+      const decode = Schema.decodeUnknownEffect(fromValibot(source));
       for (const errors of ["first", "all"] as const) {
         const result = await Effect.runPromise(
           Effect.result(decode({}, { errors })),
@@ -97,7 +107,7 @@ describe("decoder-backed Valibot interoperability", () => {
         Schema.Tuple([Schema.Int, Schema.NullOr(Schema.String)]),
       ),
     });
-    const adapter = toValibotSchema(schema);
+    const adapter = toValibot(schema);
     const input = { count: "12", data: { row: [1, null] }, extra: true };
     expect(v.parse(adapter, input)).toEqual({
       count: 12,
@@ -112,7 +122,7 @@ describe("decoder-backed Valibot interoperability", () => {
     ).toBe(false);
   });
   it("keeps required undefined values distinct from optional keys", () => {
-    const adapter = toValibotSchema(
+    const adapter = toValibot(
       Schema.Struct({
         required: Schema.Union([Schema.Undefined, Schema.String]),
         optional: Schema.optionalKey(Schema.String),
@@ -128,7 +138,7 @@ describe("decoder-backed Valibot interoperability", () => {
     const inner = Schema.Struct({
       scores: Schema.Array(Schema.Number.check(Schema.isGreaterThan(0))),
     });
-    const schema = v.object({ profile: toValibotSchema(inner) });
+    const schema = v.object({ profile: toValibot(inner) });
     const input = { profile: { scores: [-1, "bad"] } };
     const result = v.safeParse(schema, input);
     expect(result.issues?.map((issue) => v.getDotPath(issue))).toEqual([
@@ -146,7 +156,7 @@ describe("decoder-backed Valibot interoperability", () => {
       label: Schema.String,
       children: Schema.Array(Schema.suspend(() => tree)),
     });
-    const adapter = toValibotSchema(tree);
+    const adapter = toValibot(tree);
     const input = {
       label: "parent",
       children: [{ label: "child", children: [] }],
@@ -167,7 +177,7 @@ describe("decoder-backed Valibot interoperability", () => {
       ),
       count: Schema.NumberFromString,
     });
-    const schema = toValibotSchema(source, { async: true });
+    const schema = toValibot(source, { async: true });
     const result = await v.parseAsync(schema, { count: "invalid" });
     expect(result.enabled).toBe(true);
     expect(result.count).toBeNaN();
@@ -184,11 +194,11 @@ describe("decoder-backed Valibot interoperability", () => {
         v.transformAsync(async (value) => value.toUpperCase()),
       ),
     });
-    const effect = fromValibotSchema(source);
+    const effect = fromValibot(source);
     const decode = Schema.decodeUnknownPromise(effect);
     await expect(decode({ code: "ok" })).resolves.toEqual({ code: "OK" });
     await expect(decode({ code: "bad" })).rejects.toThrow(/Invalid code/);
-    const adapter = toValibotSchema(effect, { async: true });
+    const adapter = toValibot(effect, { async: true });
     await expect(v.parseAsync(adapter, { code: "ok" })).resolves.toEqual({
       code: "OK",
     });
@@ -200,11 +210,11 @@ describe("decoder-backed Valibot interoperability", () => {
     expect(calls).toBe(4);
   });
   it("keeps synchronous Valibot schemas callable and preserves all issues", () => {
-    const wrapped = fromValibotSchema(
+    const wrapped = fromValibot(
       v.object({ a: v.pipe(v.string(), v.transform(Number)), b: v.number() }),
     );
     expect(wrapped({ a: "3", b: 2 })).toEqual({ a: 3, b: 2 });
-    const result = v.safeParse(toValibotSchema(wrapped), { a: 3, b: null });
+    const result = v.safeParse(toValibot(wrapped), { a: 3, b: null });
     expect(result.issues?.map((issue) => v.getDotPath(issue))).toEqual([
       "a",
       "b",

@@ -506,7 +506,10 @@ Import the structure of an existing TypeScript type when its resolved shape has
 a supported runtime representation:
 
 ```funkscript
-export schema UserProfile = from ts<UserProfile>
+import { fromTs } from "funkscript/schema"
+import type { UserProfile } from "./models.js"
+
+export User = fromTs(UserProfile)
 ```
 
 A `schema` containing functions, effects, services or `Unknown` is a
@@ -515,13 +518,15 @@ schema at the boundary instead.
 
 ### Validator adapters
 
+Import adapters from [`funkscript/schema`](../guides/schemas/). The compiler removes `fromTs` and keeps the runtime adapters.
+
 | What you have             | What to use                                                                              |
 | ------------------------- | ---------------------------------------------------------------------------------------- |
 | A new data model          | A FunkScript data `schema` with refinements and brands                                   |
-| A TypeScript type         | `schema User = from ts<UserProfile>` when the shape is runtime-representable             |
+| A TypeScript type         | `User = fromTs(UserProfile)` when the shape is runtime-representable             |
 | An existing Effect schema | Use it directly in pipelines or Effect code                                              |
 | A Zod validator           | `fromZod` in FunkScript, `toZod` in TypeScript forms — see [Zod](../guides/interop-zod/) |
-| A Valibot validator       | `fromValibotSchema` or `toValibotSchema` — see [Valibot](../guides/interop-valibot/)     |
+| A Valibot validator       | `fromValibot` or `toValibot` — see [Valibot](../guides/interop-valibot/)     |
 
 The adapters run the original decoder, so refinements, defaults, transforms and
 nested error paths stay consistent. Keep the original codec when you also need
@@ -805,7 +810,7 @@ diagnostics and repair hints. For a full worked guide, see the
 | Loops                                        | Array pipelines and `Effect.forEach`; `tailrec` for checked synchronous recursion                                    |
 | `async`/`await`, `try`/`catch`               | `effect { ... }`, typed `error` declarations and `catch` pipelines                                                   |
 | `interface` / `type` with runtime validation | One `schema` gives the type and Effect `Schema`                                                                      |
-| TypeScript types and generic utility types   | Keep complex type expressions in TypeScript and import with `schema Name = from ts<Type>` when runtime-representable |
+| TypeScript types and generic utility types   | Keep complex type expressions in TypeScript and import with `Name = fromTs(Type)` when runtime-representable |
 | `any`, non-null assertions and `as` casts    | Decode `Unknown` with a schema; use `Option` for absence and branded schemas for IDs                                 |
 | Classes, enums and dependency injection      | Records and tagged unions for data; `service` plus layers for dependencies                                           |
 | JSX                                          | `.funx` files and typed component props                                                                              |

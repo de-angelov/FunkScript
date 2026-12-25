@@ -55,15 +55,15 @@ function forwardResult<A>(
 type Decoder = Schema.ConstraintDecoder<unknown>;
 
 /** Run the original Effect decoder, including its checks, defaults and transformations. */
-export function toValibotSchema<S extends Decoder>(
+export function toValibot<S extends Decoder>(
   schema: S,
   options?: { async?: false },
 ): v.GenericSchema<S["Encoded"], S["Type"]>;
-export function toValibotSchema<S extends Decoder>(
+export function toValibot<S extends Decoder>(
   schema: S,
   options: { async: true },
 ): v.GenericSchemaAsync<S["Encoded"], S["Type"]>;
-export function toValibotSchema(
+export function toValibot(
   schema: Decoder,
   options?: { async?: boolean },
 ): v.GenericSchema | v.GenericSchemaAsync {
@@ -138,13 +138,11 @@ type Wrapped<T extends ValibotSchema> = Schema.Codec<
 >;
 
 /** Synchronous schemas retain the callable shorthand. Async schemas require an Effect or Promise decoder. */
-export function fromValibotSchema<T extends v.GenericSchema>(
+export function fromValibot<T extends v.GenericSchema>(
   schema: T,
 ): Wrapped<T> & ((input: unknown) => v.InferOutput<T>);
-export function fromValibotSchema<T extends ValibotSchema>(
-  schema: T,
-): Wrapped<T>;
-export function fromValibotSchema(schema: ValibotSchema) {
+export function fromValibot<T extends ValibotSchema>(schema: T): Wrapped<T>;
+export function fromValibot(schema: ValibotSchema) {
   const wrapped = Schema.declareConstructor<unknown, unknown>()(
     [],
     () => (input, ast, options) => {
@@ -164,3 +162,6 @@ export function fromValibotSchema(schema: ValibotSchema) {
   );
   return schema.async ? wrapped : wrapCallableEffectSchema(wrapped);
 }
+
+// Preserve the original public names for existing consumers.
+export { fromValibot as fromValibotSchema, toValibot as toValibotSchema };

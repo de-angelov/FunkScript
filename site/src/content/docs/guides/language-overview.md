@@ -932,13 +932,14 @@ has no `FromUnknown` decoder or `SchemaInput` type.
 
 ### Imported TypeScript schemas
 
-`schema Name = from ts<Type>` derives an Effect `Schema`, a static type, and a `NameFromUnknown`
+`Name = fromTs(Type)` derives an Effect `Schema`, a static type, and a `NameFromUnknown`
 decoder from an imported TypeScript type:
 
 ```funkscript
+import { fromTs } from "funkscript/schema"
 import type { UserProfile } from "./schema-types.js"
 
-export schema User = from ts<UserProfile>
+export User = fromTs(UserProfile)
 ```
 
 Supported constructs include primitives, literals, arrays, records, object types, optional
@@ -1353,13 +1354,14 @@ Use `funkscript escape-audit` to find explicit escapes in a project.
 
 ### Imported TypeScript types as schemas
 
-`schema Name = from ts<Type>` derives a runtime Effect `Schema` and a `NameFromUnknown` decoder
+`Name = fromTs(Type)` derives a runtime Effect `Schema` and a `NameFromUnknown` decoder
 from an imported TypeScript type:
 
 ```funkscript
+import { fromTs } from "funkscript/schema"
 import type { UserProfile } from "./schema-types.js"
 
-export schema User = from ts<UserProfile>
+export User = fromTs(UserProfile)
 
 export decodeUser = (raw: Unknown) => UserFromUnknown(raw)
 ```

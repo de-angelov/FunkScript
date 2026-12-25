@@ -167,6 +167,8 @@ export interface TypeSignatureSchema extends NodeBase {
 
 export interface ImportedTsSchema extends NodeBase {
   kind: "ImportedTsSchema";
+  /** Local adapter name for a declaration written as User = fromTs(UserType). */
+  adapterName?: string;
   typeNode: TypeNode;
   typeArgs: TypeNode[];
   typeArguments: TypeNode[];

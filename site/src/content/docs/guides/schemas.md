@@ -10,10 +10,29 @@ server decodes the request. This keeps both checks in sync when the rules change
 | What you have             | What to use                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | A new data model          | [Declare a FunkScript schema](../syntax/#schemas-and-errors) to get a type and an Effect validator together.         |
-| A TypeScript type         | [Import its structure](../language-overview/#imported-typescript-schemas) with `schema User = from ts<UserProfile>`. |
+| A TypeScript type         | [Import its structure](../language-overview/#imported-typescript-schemas) with `User = fromTs(UserProfile)`. |
 | An existing Effect schema | Use it directly in a [pipeline](../pipelines/) or expose it to another validator below.                              |
 | A Zod validator           | Wrap it with [`fromZod`](../interop-zod/).                                                                           |
-| A Valibot validator       | Wrap it with [`fromValibotSchema`](../interop-valibot/).                                                             |
+| A Valibot validator       | Wrap it with [`fromValibot`](../interop-valibot/).                                                             |
+
+## Import schema adapters
+
+```funkscript
+import { fromTs, fromZod, fromValibot } from "funkscript/schema"
+import type { UserProfile } from "./models.js"
+import { ProductZod, OrderValibot } from "./validators.js"
+
+export User = fromTs(UserProfile)
+export Product = fromZod(ProductZod)
+export Order = fromValibot(OrderValibot)
+```
+
+In FunkScript, `fromTs` reads a type at compile time. Its import
+disappears from generated code. In JavaScript and TypeScript, the module
+exports four runtime functions. Use `fromZod` or `fromValibot` to wrap a validator
+and `toZod` or `toValibot` to expose an Effect decoder to a form.
+
+The existing `funkscript/zod` and `funkscript/valibot` paths remain available.
 
 A TypeScript field declared as `email: string` only tells you to expect a string.
 To check the email format, keep the validator that implements that rule.
@@ -27,7 +46,7 @@ Here `Line` is an Effect schema such as `Schema.Struct({ quantity: Schema.Finite
 | Form library                   | Synchronous decoder                         | Decoder that can suspend                                                |
 | ------------------------------ | ------------------------------------------- | ----------------------------------------------------------------------- |
 | [Zod](../interop-zod/)         | `toZod(Line).safeParse(input)`              | `await toZod(Line).safeParseAsync(input)`                               |
-| [Valibot](../interop-valibot/) | `v.safeParse(toValibotSchema(Line), input)` | `await v.safeParseAsync(toValibotSchema(Line, { async: true }), input)` |
+| [Valibot](../interop-valibot/) | `v.safeParse(toValibot(Line), input)` | `await v.safeParseAsync(toValibot(Line, { async: true }), input)` |
 
 These adapters decode input. Keep the original codec if you also need to
 encode a value for storage. When testing a form, check the decoded value

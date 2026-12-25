@@ -220,6 +220,25 @@ export function parseDeclaration(
   if (ctx.check(TokenType.WHEN)) {
     return ctx.parseWhenStatement();
   }
+  // Only an imported adapter in a top-level binding can consume a type as its argument.
+  if (
+    !isJs &&
+    ctx.check(TokenType.UPPER_IDENTIFIER) &&
+    ctx.peekAhead(1).type === TokenType.EQ &&
+    ctx.fromTsImports.size
+  ) {
+    let offset = 2;
+    if (ctx.peekAhead(offset).type === TokenType.NEWLINE) {
+      offset++;
+      if (ctx.peekAhead(offset).type === TokenType.INDENT) offset++;
+    }
+    if (
+      ctx.fromTsImports.has(ctx.peekAhead(offset).value) &&
+      ctx.peekAhead(offset + 1).type === TokenType.LPAREN
+    ) {
+      return parseFromTsBinding(ctx);
+    }
+  }
   return parseBindingDeclaration(ctx, isJs);
 }
 
@@ -355,6 +374,13 @@ export function parseImportDeclaration(
   ctx.consume(TokenType.FROM, "Expected 'from' after import specifiers");
   const source = parseImportSource(ctx);
   ctx.consumeNewlineOrEof("Expected newline after import declaration");
+  if (!isTypeOnly && source.raw.slice(1, -1) === "funkscript/schema") {
+    for (const spec of specifiers) {
+      if (!spec.isTypeOnly && spec.imported.name === "fromTs") {
+        ctx.fromTsImports.add(spec.local.name);
+      }
+    }
+  }
   return {
     kind: "ImportDeclaration",
     isTypeOnly,
@@ -466,11 +492,48 @@ export function parseTsDerivedSchema(
   };
 }
 
+function parseFromTsBinding(ctx: DeclarationParserContext): SchemaDeclaration {
+  const id = ctx.parseUpperIdentifier();
+  ctx.consume(TokenType.EQ, "Expected '=' after schema name");
+  const indented = ctx.match(TokenType.NEWLINE) && ctx.match(TokenType.INDENT);
+  const adapter = ctx.advance();
+  ctx.consume(TokenType.LPAREN, "Expected '(' after schema adapter");
+  const typeNode = ctx.parseTypeNode();
+  const end = ctx.consume(
+    TokenType.RPAREN,
+    "Expected ')' after TypeScript type",
+  ).span.end;
+  if (indented) {
+    ctx.skipNewlines();
+    if (!ctx.isAtEnd())
+      ctx.consume(TokenType.DEDENT, "Expected unindent after schema");
+  }
+  ctx.consumeNewlineOrEof("Expected newline after schema declaration");
+  const typeArgs = [typeNode];
+  return {
+    kind: "SchemaDeclaration",
+    id,
+    body: {
+      kind: "ImportedTsSchema",
+      adapterName: adapter.value,
+      typeNode,
+      typeArgs,
+      typeArguments: typeArgs,
+      span: { start: adapter.span.start, end },
+    },
+    span: { start: id.span.start, end },
+  };
+}
+
+function isFromTs(ctx: DeclarationParserContext): boolean {
+  return ctx.check(TokenType.IDENTIFIER) && ctx.peek().value === "fromTs";
+}
+
 export function parseSchemaBody(ctx: DeclarationParserContext): SchemaBody {
   ctx.skipNewlines();
 
-  // 0. Imported TypeScript Schema: from ts<Type>
-  if (ctx.check(TokenType.FROM)) {
+  // Contextual only: fromTs remains an ordinary identifier in expressions.
+  if (isFromTs(ctx) || ctx.check(TokenType.FROM)) {
     return parseImportedTsSchema(ctx);
   }
 
@@ -523,13 +586,19 @@ export function parseSchemaBody(ctx: DeclarationParserContext): SchemaBody {
 export function parseImportedTsSchema(
   ctx: DeclarationParserContext,
 ): ImportedTsSchema {
-  const fromToken = ctx.consume(TokenType.FROM, "Expected 'from'");
-  ctx.consume(TokenType.TS, "Expected 'ts' after 'from'");
-  ctx.consume(TokenType.LT, "Expected '<' after 'ts'");
+  const fromToken = ctx.peek();
+  if (isFromTs(ctx)) {
+    ctx.advance();
+  } else {
+    ctx.consume(TokenType.FROM, "Expected 'fromTs' or 'from'");
+    ctx.consume(TokenType.TS, "Expected 'ts' after 'from'");
+  }
+  const name = ctx.previous().value;
+  ctx.consume(TokenType.LT, `Expected '<' after '${name}'`);
 
   if (ctx.check(TokenType.GT)) {
     throw new ParseError(
-      "Expected type argument inside 'ts<...>'",
+      `Expected type argument inside '${name}<...>'`,
       ctx.peek().span,
     );
   }
