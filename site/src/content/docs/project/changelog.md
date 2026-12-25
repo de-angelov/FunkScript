@@ -3,6 +3,17 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.2.41
+
+- Derive record schemas with `mapFields` in schema pipelines. For example,
+  `schema Patch = Editable |> mapFields(map(optionalKey))` makes each field
+  optional while keeping its validator.
+
+- Inline arrows can return shorthand records directly, as in
+  `(name, email) => { name, email }`. Parenthesized records still work.
+  The formatter removes unnecessary parentheses around record returns,
+  including spreads and records with explicit fields.
+
 ## 0.2.40
 
 - Top-level uppercase bindings made with `fromZod` and `fromValibot` now

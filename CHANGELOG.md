@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.41
+
 - Derive record schemas with `mapFields` in schema pipelines. For example,
   `schema Patch = Editable |> mapFields(map(optionalKey))` makes each field
   optional while keeping its validator.
