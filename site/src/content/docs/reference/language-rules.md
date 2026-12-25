@@ -2184,6 +2184,44 @@ Rules:
      decoding. The encoded field is optional; the decoded field is required. Defaults
      are not applied until decoding occurs.
 
+#### Derive record schemas with mapFields
+
+Use `mapFields` in a `schema` pipeline to derive another Effect struct. Start
+with an explicit list of public fields so adding a private field to the account
+cannot expose it through the public profile.
+
+```funkscript
+export schema Account = {
+  id: String
+  name: String |> check(isMinLength(1))
+  bio: String
+  internalNote: String
+}
+
+export schema PublicProfile = Account |> mapFields(pick(["id", "name", "bio"]))
+
+export schema EditableProfile = PublicProfile |> mapFields(omit(["id"]))
+
+export schema ProfilePatch = EditableProfile |> mapFields(map(optionalKey))
+```
+
+Decoding an account with `PublicProfile` drops `internalNote`. The next step
+removes `id` from the editable fields. A patch can supply just `{ name: "Ada" }`
+or omit both keys. The original name check still rejects an empty string.
+Here `optionalKey` allows omission and rejects explicit `undefined` or `null`.
+
+The compiler emits `Account.mapFields(Struct.pick(["id", "name", "bio"]))`
+and `EditableProfile.mapFields(Struct.map(Schema.optionalKey))`. It supplies
+the Effect imports. Named imports and local bindings take precedence.
+Each derived schema has its own inferred type and decoder.
+
+Field validators survive projection. Effect drops checks on the whole record
+by default. Reapply any cross-field rules that still hold after changing the
+fields. Use `pick` for editable fields too if the public view may gain new
+read-only fields.
+
+[Run the complete example](https://github.com/de-angelov/FunkScript/blob/main/examples/schema-derivation.fun) with `funkscript run examples/schema-derivation.fun`.
+
 #### Defaults and absent values
 
 Defaults are explicit boundary behavior, not a substitute for required data:

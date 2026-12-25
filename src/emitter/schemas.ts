@@ -16,7 +16,8 @@ import {
   emitRecordFieldSchema,
 } from "./schema-fields.js";
 import {
-  emitRefinementStage,
+  emitSchemaPipeline,
+  isMapFieldsStage,
   emitUnknownSchemaCast,
   extractBrandNames,
   extractOptionInnerType,
@@ -232,14 +233,17 @@ export function emitSchemaDeclaration(
     }
     case "RefinementSchema": {
       const stages = flattenPipelineStages(decl.body.refinement);
+      ctx.addEffectImport("Schema");
+      const baseSchema = emitSchemaTypeField(ctx, decl.body.baseType);
+      const refined = emitSchemaPipeline(ctx, baseSchema, stages);
       const brands = extractBrandNames(stages);
-
-      if (brands.length > 0) {
-        ctx.addEffectImport("Schema");
+      // A projection changes the base type. Infer its branded output from the schema.
+      let typeDef = `typeof ${name}.Type`;
+      if (
+        brands.length > 0 &&
+        !stages.some((stage) => isMapFieldsStage(ctx, stage))
+      ) {
         ctx.addEffectImport("Brand");
-        const baseSchema = emitSchemaTypeField(ctx, decl.body.baseType);
-        const emittedStages = stages.map((s) => emitRefinementStage(ctx, s));
-
         const baseTypeName =
           decl.body.baseType.kind === "TypeReferenceNode" &&
           decl.body.baseType.name.name === "Int"
@@ -249,17 +253,9 @@ export function emitSchemaDeclaration(
         const brandTypeStr = brands
           .map((b) => `Brand.Brand<${JSON.stringify(b)}>`)
           .join(" & ");
-        const typeDef = `${baseTypeName} & ${brandTypeStr}`;
-
-        return `${exp}const ${name} = ${baseSchema}.pipe(${emittedStages.join(", ")});\n${exp}type ${name} = ${typeDef};\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
+        typeDef = `${baseTypeName} & ${brandTypeStr}`;
       }
-
-      ctx.addEffectImport("Schema");
-      const baseSchema = emitSchemaTypeField(ctx, decl.body.baseType);
-      const refinementStages = flattenPipelineStages(decl.body.refinement).map(
-        (stage) => emitRefinementStage(ctx, stage),
-      );
-      return `${exp}const ${name} = ${baseSchema}.pipe(${refinementStages.join(", ")});\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
+      return `${exp}const ${name} = ${refined};\n${exp}type ${name} = ${typeDef};\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
     }
     case "TypeSignatureSchema": {
       return `${exp}type ${name}${ctx.emitTypeParameters(decl.typeParams)} = ${ctx.emitTypeNode(decl.body.signature)};`;

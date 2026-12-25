@@ -125,3 +125,21 @@ test("homepage example links select existing presets", () => {
       id,
     );
 });
+
+test("homepage size comparison matches the two digest listings", () => {
+  const page = readFileSync(
+    new URL("../src/content/docs/index.md", import.meta.url),
+    "utf8",
+  );
+  const sizes = [
+    ...page.matchAll(/^```(?:ts|funkscript) title=[^\n]*\n([\s\S]*?)^```/gm),
+  ].map(
+    ([, code]) => code.replace(/^\s*\/\/.*$/gm, "").replace(/\s/g, "").length,
+  );
+  assert.equal(sizes.length, 2);
+  const [ts, fun] = sizes;
+  assert.ok(page.includes(`${Math.round(100 * (1 - fun / ts))}% less code`));
+  assert.ok(
+    page.includes(`${fun} characters and TypeScript with Effect uses ${ts}`),
+  );
+});

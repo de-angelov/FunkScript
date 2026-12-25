@@ -48,13 +48,108 @@ function getBrandNameFromStage(stage: Expression): string | null {
   return null;
 }
 
+const fieldTransforms = new Set([
+  "pick",
+  "omit",
+  "map",
+  "mapPick",
+  "mapOmit",
+  "assign",
+]);
+const fieldWrappers = new Set([
+  "optionalKey",
+  "requiredKey",
+  "optional",
+  "required",
+]);
+
+function isUnbound(ctx: SchemaEmitterContext, name: string): boolean {
+  return !ctx.bindings.has(name) && !ctx.userImportBindings.has(name);
+}
+
+function emitFieldTransform(
+  ctx: SchemaEmitterContext,
+  expr: Expression,
+): string {
+  if (expr.kind !== "CallExpression") return ctx.emitExpression(expr);
+  const { callee } = expr;
+  let transform: string;
+  if (
+    callee.kind === "Identifier" &&
+    fieldTransforms.has(callee.name) &&
+    isUnbound(ctx, callee.name)
+  ) {
+    ctx.addEffectImport("Struct");
+    transform = `Struct.${callee.name}`;
+  } else if (
+    callee.kind === "MemberExpression" &&
+    callee.object.kind === "UpperIdentifier" &&
+    callee.object.name === "Struct"
+  ) {
+    transform = ctx.emitExpression(callee);
+  } else {
+    return ctx.emitExpression(expr);
+  }
+  const args = expr.args.map((arg) => {
+    if (
+      arg.kind === "Identifier" &&
+      fieldWrappers.has(arg.name) &&
+      isUnbound(ctx, arg.name)
+    ) {
+      ctx.addEffectImport("Schema");
+      return `Schema.${arg.name}`;
+    }
+    return ctx.emitExpression(arg);
+  });
+  return `${transform}(${args.join(", ")})`;
+}
+
+export function isMapFieldsStage(
+  ctx: SchemaEmitterContext,
+  stage: Expression,
+): boolean {
+  return (
+    stage.kind === "CallExpression" &&
+    stage.callee.kind === "Identifier" &&
+    stage.callee.name === "mapFields" &&
+    isUnbound(ctx, "mapFields")
+  );
+}
+
+/** mapFields is a struct method. Keep ordinary stages grouped in schema.pipe(). */
+export function emitSchemaPipeline(
+  ctx: SchemaEmitterContext,
+  base: string,
+  stages: Expression[],
+): string {
+  let schema = base;
+  const pending: string[] = [];
+  function flush() {
+    if (pending.length) schema += `.pipe(${pending.join(", ")})`;
+    pending.length = 0;
+  }
+  for (const stage of stages) {
+    if (stage.kind === "CallExpression" && isMapFieldsStage(ctx, stage)) {
+      flush();
+      const args = stage.args.map((arg, index) =>
+        index === 0 ? emitFieldTransform(ctx, arg) : ctx.emitExpression(arg),
+      );
+      schema += `.mapFields(${args.join(", ")})`;
+    } else {
+      pending.push(emitRefinementStage(ctx, stage));
+    }
+  }
+  flush();
+  return schema;
+}
+
 function emitRefinementExpression(
   ctx: SchemaEmitterContext,
   expr: Expression,
 ): string {
   if (expr.kind === "Identifier" || expr.kind === "UpperIdentifier") {
     const name = expr.name;
-    if (!ctx.bindings.has(name) && !ctx.userImportBindings.has(name)) {
+    if (isUnbound(ctx, name)) {
       ctx.addEffectImport("Schema");
       return `Schema.${name}`;
     }
@@ -69,7 +164,7 @@ function emitRefinementExpression(
       expr.callee.kind === "UpperIdentifier"
     ) {
       const name = expr.callee.name;
-      if (!ctx.bindings.has(name) && !ctx.userImportBindings.has(name)) {
+      if (isUnbound(ctx, name)) {
         ctx.addEffectImport("Schema");
         return `Schema.${name}(${args})`;
       }
@@ -90,7 +185,7 @@ function emitRefinementExpression(
   return ctx.emitExpression(expr);
 }
 
-export function emitRefinementStage(
+function emitRefinementStage(
   ctx: SchemaEmitterContext,
   stage: Expression,
 ): string {

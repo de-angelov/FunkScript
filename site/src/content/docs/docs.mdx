@@ -157,6 +157,10 @@ printed URL and try the counter. Use `--template vite-solid` for Solid.
 See the [application guide](../guides/applications/) for complete walkthroughs
 and external starter repositories.
 
+For a full-stack example, [run RealWorld Conduit](../guides/applications/#realworld-conduit).
+Publish an article on the server-rendered site, then open it in the Effect UI
+app and compare how each frontend loads the article and its comments.
+
 ## Language basics
 
 ### Files, layout and comments
@@ -499,6 +503,29 @@ export findArticle = (id: ArticleId) =>
 `effect` blocks automatically track the union of possible errors and required
 services. Add `catch` when the caller has a fallback for a specific failure; let
 other failures propagate.
+
+### Derive record schemas
+
+In a `schema` pipeline, use Effect's `mapFields` with bare `pick`, `omit` and
+`map(optionalKey)`. Pass field names as an array. Keep public fields explicit
+and reuse field validators. Reapply any checks on the whole record.
+
+```funkscript
+export schema Account = {
+  id: String
+  name: String |> check(isMinLength(1))
+  bio: String
+  internalNote: String
+}
+
+export schema PublicProfile = Account |> mapFields(pick(["id", "name", "bio"]))
+
+export schema EditableProfile = PublicProfile |> mapFields(omit(["id"]))
+
+export schema ProfilePatch = EditableProfile |> mapFields(map(optionalKey))
+```
+
+See [how field checks and omitted keys behave](../guides/schemas/#derive-record-schemas-with-mapfields).
 
 ### Imported TypeScript schemas and contracts
 

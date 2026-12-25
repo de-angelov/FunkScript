@@ -49,6 +49,7 @@ The catalog is generated from the repository. CI checks selected programs, inclu
 | Language | [Preserve raw text](../../examples/raw-strings.fun) | Node | Run | `raw-strings.fun` |
 | SQL | [Decode repository rows](../../examples/sqlite-repository.fun) | Node 22.16+ SQLite | Run | `sqlite-repository.fun` |
 | SQL | [Parameterize a SQLite query](../../examples/sql-tagged-templates.fun) | Node 22.16+ SQLite | Run | `sql-tagged-templates.fun` |
+| Schemas | [Derive a public profile and partial update](../../examples/schema-derivation.fun) | Node | Run | `schema-derivation.fun` |
 | Services | [Hash and verify a password](../../examples/crypto-password.fun) | Node platform | Run | `crypto-password.fun` |
 | Services | [Inject a greeting layer](../../examples/greeter-service.fun) | Node | Run | `greeter-service.fun` |
 | Services | [Provide a todo service](../../examples/todo-service.fun) | Node | Run | `todo-service.fun` |

@@ -108,3 +108,38 @@
     margin-block: 0;
   }
 }
+
+.hero .funk-promise {
+  display: block;
+  margin-bottom: 0.6rem;
+  color: var(--sl-color-text-accent);
+  font-size: 1.2em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.sl-markdown-content .funk-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.75rem 2rem;
+  margin-block: 1.5rem 2.5rem;
+}
+
+.funk-features > section {
+  margin: 0;
+  border-top: 2px solid var(--sl-color-accent);
+  padding-top: 1rem;
+}
+
+.funk-features h3 {
+  font-size: 1.18rem;
+  line-height: 1.3;
+}
+
+.funk-features h3 a {
+  text-decoration: none;
+}
+
+.funk-features h3 a:hover {
+  text-decoration: underline;
+}

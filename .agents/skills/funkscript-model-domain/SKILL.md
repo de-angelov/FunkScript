@@ -36,6 +36,29 @@ export schema Comment = {
 
 Here the required JSON key `bio` contains text or null. Use the same schema to decode and encode. Check that null round-trips through `None` and empty text through `Some("")`. In a FunkScript record, plain `Option<String>` also accepts an absent key and encodes absence by omitting it. Choose the policy the API requires.
 
+## Derive record schemas
+
+In a `schema` pipeline, use Effect's `mapFields` with bare `pick`, `omit` and
+`map(optionalKey)`. Pass field names as an array. Keep public fields explicit
+and reuse field validators. Reapply any checks on the whole record.
+
+```funkscript
+export schema Account = {
+  id: String
+  name: String |> check(isMinLength(1))
+  bio: String
+  internalNote: String
+}
+
+export schema PublicProfile = Account |> mapFields(pick(["id", "name", "bio"]))
+
+export schema EditableProfile = PublicProfile |> mapFields(omit(["id"]))
+
+export schema ProfilePatch = EditableProfile |> mapFields(map(optionalKey))
+```
+
+Use `pick` for an independent edit allowlist. Check a missing key, a valid update and an invalid value with the derived decoder.
+
 ## Preserve choices and transitions
 
 - For edits, preserve omission, explicit null and a supplied value with `field?: JSNullish<String>` when the contract distinguishes them. Translate these into keep, clear and replace at the boundary. Reject clearing a required field. Normalize before checking nonblank input.

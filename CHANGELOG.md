@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Derive record schemas with `mapFields` in schema pipelines. For example,
+  `schema Patch = Editable |> mapFields(map(optionalKey))` makes each field
+  optional while keeping its validator.
+
 - Inline arrows can return shorthand records directly, as in
   `(name, email) => { name, email }`. Parenthesized records still work.
   The formatter removes unnecessary parentheses around record returns,

@@ -1,10 +1,12 @@
 ---
 title: FunkScript
-description: Compile FunkScript to TypeScript. Build Effect programs with runtime schemas, pattern matching, and pipelines.
+description: Build full-stack applications with FunkScript, a functional language built on Effect that compiles to readable TypeScript. Explore runtime schemas, typed errors and parallel workflows.
 template: splash
 hero:
   title: FunkScript
-  tagline: Compile FunkScript to TypeScript. Build Effect programs with runtime schemas, pattern matching, and pipelines.
+  tagline: |
+    <strong class="funk-promise">Functional programming, made practical.</strong>
+    Build full-stack apps with Effect. Define your data once, handle failures by name, and run independent tasks in parallel. FunkScript compiles to readable TypeScript.
   image:
     file: ../../assets/mascotv2.svg
     alt: FunkScript's purple chameleon
@@ -12,19 +14,21 @@ hero:
     - text: Get started
       link: ./docs/#get-started
       icon: right-arrow
-    - text: Documentation
-      link: ./docs/
-      variant: secondary
     - text: Playground
       link: ./playground/
       variant: secondary
+    - text: RealWorld demo
+      link: ./guides/applications/#realworld-conduit
+      variant: secondary
 ---
 
-## Validate and send a digest
+## One email digest, 34% less code
 
 Take an audience from JSON, resolve its email addresses, and send a digest.
 An audience can be a team or a list of addresses. Both versions use the same
 Effect functions to look up team members, read the cache, and send the digest.
+
+<small>In this example, FunkScript uses 626 characters and TypeScript with Effect uses 953, excluding whitespace and comments in both.</small>
 
 <div class="homepage-comparison">
 
@@ -112,9 +116,59 @@ export deliverFromUnknown = (input: Unknown) =>
 
 </div>
 
-- **Validation lives in the type.** One `Email` schema gives the TypeScript type, the validation rule and the Effect decoder. `Direct(emails: Array<Email>)` rejects an invalid address before `deliverDigest` runs. [Schemas and refinements](./docs/#schemas-and-validation)
-- **Exhaustive branches and specific recovery.** Adding an audience variant requires another `match` arm. Within the `Team` arm, only `DirectoryUnavailable` triggers the cache fallback. [Pattern matching](./docs/#pattern-matching)
-- **Pipelines resolve from the value.** The inferred types select `map`, `filter`, `dedupe`, `trim` and `flatMap`, so no module prefixes clutter the flow. `Console.log` and constructors stay qualified. [Pipelines and bare resolution](./docs/#pipelines-and-bare-resolution)
+## What FunkScript gives you
+
+<div class="funk-features">
+
+<section>
+
+### [One schema for types and validation](./docs/#schemas-and-validation)
+
+Declare `Email` once. You get a TypeScript type and a decoder that rejects invalid addresses before the digest runs.
+
+</section>
+
+<section>
+
+### [Pipelines that follow the data](./docs/#pipelines-and-bare-resolution)
+
+Write `emails |> map((email) => email |> trim) |> dedupe`. FunkScript uses the input type to resolve each operation.
+
+</section>
+
+<section>
+
+### [Recovery for specific failures](./docs/#pattern-matching)
+
+Use cached addresses when the directory is unavailable. Other failures stay visible. Add a new audience variant and the compiler points out the missing match arm.
+
+</section>
+
+<section>
+
+### [Parallel work with explicit limits](./docs/#parallel-work)
+
+Load an article and its comments together with `par (2)`. Use `<-` when the next operation needs the previous result.
+
+</section>
+
+<section>
+
+### [Immutable updates](./docs/#records-arrays-and-updates)
+
+Return `{ ...user, name }` to rename a user. For nested edits, change a draft with `mut` and keep the original value intact.
+
+</section>
+
+<section>
+
+### [Compiler feedback for coding agents](./docs/#coding-agents)
+
+Leave a typed hole with `???` to ask what belongs there. Agents can inspect the expected type, read JSON diagnostics and check a proposed fix.
+
+</section>
+
+</div>
 
 ## Try it in the Playground
 
@@ -123,3 +177,10 @@ schema, see the validation error and inspect the generated TypeScript. The full
 handbook — setup, language, schemas, effects, tooling and reference links — is
 in [Documentation](./docs/), and [Get started](./docs/#get-started) takes you
 straight to the first project.
+
+## Explore a full-stack app
+
+[Run RealWorld Conduit](./guides/applications/#realworld-conduit) to see how
+FunkScript fits together across an application. Publish an article on the
+server-rendered site, comment on it in the Effect UI app, and trace both
+requests through the same backend.

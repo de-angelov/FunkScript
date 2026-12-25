@@ -54,8 +54,30 @@ Follow the [article page example](https://denisangelov.xyz/FunkScript/guides/art
 - [Zod](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/interop-zod.md)
 - [Valibot](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/interop-valibot.md)
 
+In a `schema` pipeline, use Effect's `mapFields` with bare `pick`, `omit` and
+`map(optionalKey)`. Pass field names as an array. Keep public fields explicit
+and reuse field validators. Reapply any checks on the whole record.
+
+```funkscript
+export schema Account = {
+  id: String
+  name: String |> check(isMinLength(1))
+  bio: String
+  internalNote: String
+}
+
+export schema PublicProfile = Account |> mapFields(pick(["id", "name", "bio"]))
+
+export schema EditableProfile = PublicProfile |> mapFields(omit(["id"]))
+
+export schema ProfilePatch = EditableProfile |> mapFields(map(optionalKey))
+```
+
+[Full example with decoding](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/schema-derivation.fun)
+
 ## Examples
 
+- [RealWorld Conduit walkthrough](https://denisangelov.xyz/FunkScript/guides/applications/#realworld-conduit) and [source](https://github.com/de-angelov/realworld-funkscript). Compare `renderArticle` in `fe/ssr/web.fun` with `loadArticle` in `fe/spa/src/page-load.fun`. Both read the article and comments with `par (2)`. See `common/http.fun` for the shared API.
 - [Article loader with a local service](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/article-page.md)
 - [Pipelines](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/hello.fun)
 - [Typed failures and recovery](https://raw.githubusercontent.com/de-angelov/FunkScript/main/examples/typed-recovery.fun)

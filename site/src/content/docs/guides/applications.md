@@ -6,6 +6,49 @@ description: Choose a Node.js CLI, Bun server or Vite starter and learn from run
 To practice with a local service, [load an article page](../article-page/).
 Validate an ID, fetch two independent values and render the title without a database.
 
+## RealWorld Conduit
+
+[RealWorld Conduit](https://github.com/de-angelov/realworld-funkscript) is a
+publishing app with accounts, articles, comments, favorites and feeds. Its
+server-rendered pages and Effect UI single-page app share one SQLite database.
+
+### Run both frontends
+
+Use Node.js 22.19 or newer and npm 10 or newer. In one terminal, start the JSON API and
+server-rendered site.
+
+```sh
+git clone https://github.com/de-angelov/realworld-funkscript.git
+cd realworld-funkscript
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000), register an account and publish
+an article. Leave that server running. In a second terminal in the same
+repository, start the Effect UI frontend.
+
+```sh
+npm run spa:dev
+```
+
+Open [localhost:5173](http://localhost:5173) and find the article in the
+global feed. The Vite server forwards `/api` requests to port 3000.
+Sign in separately in the SPA to post a comment. Refresh the article on
+port 3000 to see the same comment.
+
+### Follow an article request
+
+- In [the server-rendered routes](https://github.com/de-angelov/realworld-funkscript/blob/master/fe/ssr/web.fun),
+  find `renderArticle`. It reads the article and comments in a `par (2)` block
+  and passes both results to the page renderer.
+- In [the SPA page loader](https://github.com/de-angelov/realworld-funkscript/blob/master/fe/spa/src/page-load.fun),
+  find `loadArticle`. It makes the same two reads through the API client and
+  sends a `PageLoaded` message with the request ID.
+- Compare [the shared HTTP endpoints](https://github.com/de-angelov/realworld-funkscript/blob/master/common/http.fun)
+  with [the request and response schemas](https://github.com/de-angelov/realworld-funkscript/blob/master/common/contract.fun).
+  Follow `getArticle` from its slug parameter to the returned article.
+
 ## Node.js
 
 Start with the [command-line tutorial](../overview/). The

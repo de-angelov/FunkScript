@@ -10,7 +10,7 @@ import type {
 import { emitPropertyKey } from "./types.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import {
-  emitRefinementStage,
+  emitSchemaPipeline,
   extractOptionInnerType,
   flattenPipelineStages,
 } from "./schema-utils.js";
@@ -22,12 +22,8 @@ export function emitRecordFieldSchema(
   field: RecordFieldSchema,
 ): string {
   const base = emitSchemaTypeField(ctx, field.typeAnnotation);
-  // Use the schema's `.pipe()` method rather than the generic `pipe` helper:
-  // it preserves the precise schema type through each refinement stage.
   const schema = field.refinement
-    ? `${base}.pipe(${flattenPipelineStages(field.refinement)
-        .map((stage) => emitRefinementStage(ctx, stage))
-        .join(", ")})`
+    ? emitSchemaPipeline(ctx, base, flattenPipelineStages(field.refinement))
     : base;
   return field.optional ? `Schema.optionalKey(${schema})` : schema;
 }
@@ -460,10 +456,11 @@ export function emitCheckedRecordDecoder(
       } else {
         schemaExpr = checkedCodec(field.typeAnnotation);
         if (field.refinement) {
-          const stages = flattenPipelineStages(field.refinement).map((stage) =>
-            emitRefinementStage(ctx, stage),
+          schemaExpr = emitSchemaPipeline(
+            ctx,
+            schemaExpr,
+            flattenPipelineStages(field.refinement),
           );
-          schemaExpr = `${schemaExpr}.pipe(${stages.join(", ")})`;
         }
         if (field.defaultValue) {
           ctx.addEffectImport("Effect");

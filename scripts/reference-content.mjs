@@ -115,6 +115,10 @@ const examples = {
   "reactive-widget.funx": ["JSX", "Render widget states", "Node JSX factory"],
   "regex.fun": ["Language", "Match and replace text with regex"],
   "rest-api-server.fun": ["HTTP", "Serve REST routes", "Node 22.19+ server"],
+  "schema-derivation.fun": [
+    "Schemas",
+    "Derive a public profile and partial update",
+  ],
   "service-shape.fun": ["Services", "Type a service dependency"],
   "shapes.fun": ["Language", "Match every union variant"],
   "solid-demo/app.funx": [

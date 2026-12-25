@@ -28,7 +28,7 @@ remaining work, and release gates.
 - Package: `funkscript` `0.2.40`
 - Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
-- Example source files: 30
+- Example source files: 31
 
 The exact command surface is generated from the implementation in the [CLI reference](docs/reference/cli.md). The keyword and operator index used by editor hover help is generated in the [language index](docs/reference/language.md).
 <!-- /GENERATED: project-facts -->
@@ -82,6 +82,7 @@ domain modeling, functional refactoring and data access. For chat tools, share
 
 | Example | What to explore |
 | --- | --- |
+| [RealWorld Conduit](https://github.com/de-angelov/realworld-funkscript) | Run a publishing app with an Effect API, SQLite, server-rendered pages and an Effect UI SPA. [Trace an article request](https://denisangelov.xyz/FunkScript/guides/applications/#realworld-conduit). |
 | [FunkScript User Login](https://github.com/de-angelov/FunkScript-user-login) | Compare the [Bun](https://github.com/de-angelov/FunkScript-user-login/tree/main/bun) and [Node.js](https://github.com/de-angelov/FunkScript-user-login/tree/main/node) servers. Both render `.funx` pages and share PostgreSQL sessions. |
 | [Country Rank 2](https://github.com/de-angelov/country-rank2) | See how the FunkScript Vite plugin connects React Router loaders in `.fun` to searchable rankings in `.funx`. |
 | Bun HTTP server | Run `npx funkscript init my-server --template bun-server`, then `cd my-server`, `bun install` and `bun run dev`. Open [localhost:3000](http://localhost:3000) and edit `src/index.fun`. |
@@ -198,6 +199,7 @@ For the current, verified contract and runnable source examples, read the
 | [`examples/reactive-widget.funx`](examples/reactive-widget.funx) | `FunkScript JSX` |
 | [`examples/regex.fun`](examples/regex.fun) | `FunkScript` |
 | [`examples/rest-api-server.fun`](examples/rest-api-server.fun) | `FunkScript` |
+| [`examples/schema-derivation.fun`](examples/schema-derivation.fun) | `FunkScript` |
 | [`examples/service-shape.fun`](examples/service-shape.fun) | `FunkScript` |
 | [`examples/shapes.fun`](examples/shapes.fun) | `FunkScript` |
 | [`examples/solid-demo/app.funx`](examples/solid-demo/app.funx) | `FunkScript JSX` |
