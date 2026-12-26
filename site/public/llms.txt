@@ -52,7 +52,9 @@ Follow the [article page example](https://denisangelov.xyz/FunkScript/guides/art
 
 Use `JSNullish<T>` at JavaScript boundaries and `Option<T>` in domain code.
 Use `bio: JSNullish<String>` in schemas and inline React props to accept omission,
-null, undefined or a string. Use `bio: String |> optionalKey` for omission alone. Match `Some(text)` for a supplied string and `None`
+null, undefined or a string. Use `bio: String |> optionalKey` for omission alone.
+Use `bio: String |> NullishOr` for a required key that accepts nullish values.
+Both nullish forms support direct matching. Match `Some(text)` for a supplied string and `None`
 for either absence, or distinguish `None(Null)` from `None(Undefined)` for edits.
 
 - [Choose a schema](https://denisangelov.xyz/FunkScript/guides/schemas/)

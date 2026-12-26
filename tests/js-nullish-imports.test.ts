@@ -61,6 +61,20 @@ export show = (props: LocalProps) =>
     expect(result.success, result.formattedOutput).toBe(true);
   });
 
+  it("follows required NullishOr fields through re-exports", async () => {
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          [target]: "export schema Props = { text: String |> NullishOr }",
+          [bridge]: reexport,
+          [main]: input,
+        },
+        { compilerOptions: { rootDir: process.cwd() } },
+      ),
+    );
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
   it("uses the service signature for imported optional fields in an effect layer", async () => {
     const service = `import { Effect } from "effect"
 import { Patch } from "./props.fun"

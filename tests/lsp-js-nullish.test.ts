@@ -25,6 +25,17 @@ describe("JSNullish match completion", () => {
     ).toEqual([]);
   });
 
+  it("offers both nullish arms on required NullishOr fields", () => {
+    const source = `schema Props = { text: String |> NullishOr }
+export show = (props: Props) =>
+  match props.text
+    | Some(text) => text`;
+    const action = findFillMatchArmsCodeActions(source, uri, range)[0];
+    const inserted = action.edit!.changes![uri][0].newText;
+    expect(inserted).toContain("| None(Null) => ???");
+    expect(inserted).toContain("| None(Undefined) => ???");
+  });
+
   it("suggests each missing nullish case", () => {
     const source = `export show = (value: JSNullish<String>) =>
   match value

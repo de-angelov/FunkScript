@@ -1,3 +1,4 @@
+import { nullishRefinementType } from "../../ast/fields.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type {
@@ -123,12 +124,15 @@ export function resolveImportedRecordFunctions(
   // A schema's decoded nullish fields retain the raw JS representation. Keep
   // this metadata separate from record contracts: schemas still require their
   // own decoding and must not acquire record-forwarding semantics.
-  const nullishRecords = new Map<string, RecordTypeNode | undefined>();
+  const nullishRecords = new Map<
+    string,
+    RecordTypeNode | TypeReferenceNode | undefined
+  >();
   const resolveNullishRecord = (
     file: string,
     name: string,
     local = false,
-  ): RecordTypeNode | undefined => {
+  ): RecordTypeNode | TypeReferenceNode | undefined => {
     const key = `${file}\0${local}\0${name}`;
     if (nullishRecords.has(key)) return nullishRecords.get(key);
     // Stop recursive references while resolving fields in their defining module.
@@ -186,6 +190,15 @@ export function resolveImportedRecordFunctions(
       return record;
     }
     const decl = candidate.declaration;
+    if (decl.body.kind === "RefinementSchema" && !decl.typeParams?.length) {
+      const alias = nullishRefinementType(
+        decl.body.baseType,
+        decl.body.refinement,
+        program.body,
+      );
+      nullishRecords.set(key, alias);
+      return alias;
+    }
     if (decl.body.kind !== "RecordSchema" || isRecordContract(decl.body))
       return undefined;
     // Keep only field paths. Optional record metadata would cause the
@@ -196,7 +209,12 @@ export function resolveImportedRecordFunctions(
       span: decl.body.span,
     };
     for (const field of decl.body.fields) {
-      const type = field.typeAnnotation;
+      const type =
+        nullishRefinementType(
+          field.typeAnnotation,
+          field.refinement,
+          program.body,
+        ) ?? field.typeAnnotation;
       if (type.kind !== "TypeReferenceNode") continue;
       if (decl.typeParams?.some((p) => p.name.name === type.name.name))
         continue;
@@ -987,7 +1005,7 @@ export function resolveImportedRecordFunctions(
     for (const spec of item.specifiers) {
       if (importedNullishSchemas) {
         const record = resolveNullishRecord(target, spec.imported.name);
-        if (record)
+        if (record?.kind === "RecordTypeNode")
           importedNullishSchemas.set(
             spec.local.name,
             new Map(

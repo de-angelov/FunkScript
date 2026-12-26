@@ -1910,6 +1910,20 @@ export Label = (props: { text: JSNullish<String> }) =>
     | None(Undefined) => <span>Not provided</span>
 ```
 
+A required field whose schema pipeline ends with `NullishOr` or
+`Schema.NullishOr` supports the same patterns. The decoder still rejects an
+omitted key. No extra annotation is needed to match the decoded field.
+
+```funkscript
+schema Account = { bio: String |> NullishOr }
+
+export showBio = (account: Account) =>
+  match account.bio
+    | Some(text) => text
+    | None(Null) => "Cleared"
+    | None(Undefined) => "Unavailable"
+```
+
 Use `Some(value)` for a present value and `None` for either absence case.
 Use `None(Null)` and `None(Undefined)` separately when the distinction matters.
 The compiler tests the raw value directly. A present value such as `""` stays
@@ -2006,8 +2020,7 @@ FunkScript 0.3 rejects the old spellings. Update the source before formatting.
 - Replace `name?: String` with `name: String |> optionalKey` in a named schema.
 - Replace `bio?: JSNullish<String>` with `bio: JSNullish<String>`. If a
   previous `bio: JSNullish<String>` field must remain required, write
-  `bio: String |> NullishOr` and annotate the value as `JSNullish<String>`
-  before using the specialized nullish patterns.
+  `bio: String |> NullishOr`. Match `bio` directly in either form.
 - When matching a `JSNullish` value, replace `Success(x)` with `Some(x)`,
   `Failure(Null)` with `None(Null)` and `Failure(Undefined)` with
   `None(Undefined)`. Use a bare `None` to handle either absence.

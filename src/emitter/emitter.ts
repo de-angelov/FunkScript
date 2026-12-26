@@ -1,3 +1,4 @@
+import { nullishRefinementType } from "../ast/fields.js";
 import { isSchemaAdapter } from "./imports.js";
 import { emitTailLoop, tailArguments } from "./tailrec.js";
 import { emitTaggedMatch } from "./tagged-match.js";
@@ -587,6 +588,17 @@ export class Emitter {
         if (!decl.typeParams?.length) {
           this.typeSignatureSchemas.set(decl.id.name, decl.body.signature);
         }
+      } else if (
+        decl.kind === "SchemaDeclaration" &&
+        decl.body.kind === "RefinementSchema" &&
+        !decl.typeParams?.length
+      ) {
+        const inferred = nullishRefinementType(
+          decl.body.baseType,
+          decl.body.refinement,
+          allItems,
+        );
+        if (inferred) this.typeSignatureSchemas.set(decl.id.name, inferred);
       }
     }
     for (const item of allItems) {
@@ -597,7 +609,12 @@ export class Emitter {
       ) {
         const fields = new Map<string, TypeNode>();
         for (const field of decl.body.fields) {
-          const resolvedFieldType = this.unwrapTypeAlias(field.typeAnnotation);
+          const resolvedFieldType =
+            nullishRefinementType(
+              field.typeAnnotation,
+              field.refinement,
+              allItems,
+            ) ?? this.unwrapTypeAlias(field.typeAnnotation);
           if (
             resolvedFieldType?.kind === "TypeReferenceNode" &&
             resolvedFieldType.name.name === "JSNullish"

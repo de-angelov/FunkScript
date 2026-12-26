@@ -33,7 +33,8 @@ absence cases should render the same way.
 In a named request schema, use `text: JSNullish<String>` to accept a missing
 key, `null`, `undefined` or a string. Use `text: String |> optionalKey` for
 a key that must be a string when present. Use `text: String |> NullishOr`
-when the key must exist and its value may be nullish.
+when the key must exist and its value may be nullish. Both nullish forms
+support the same `Some` and `None` patterns without a type annotation.
 
 ## Derive record schemas
 

@@ -5,6 +5,7 @@
 - **Breaking change** — Replace `JSOptional<T>` with `JSNullish<T>`. A direct
   `JSNullish<T>` record field or React prop can now be omitted. For a required
   schema key that accepts nullish values, use `field: T |> NullishOr`.
+  Match fields ending in `NullishOr` directly with `Some` and `None`.
   Standalone function parameters keep their arity.
 - **Breaking change** — Replace `name?: String` with `name: String |> optionalKey`
   and `bio?: JSNullish<String>` with `bio: JSNullish<String>`.

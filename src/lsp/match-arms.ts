@@ -1,3 +1,4 @@
+import { nullishRefinementType } from "../ast/fields.js";
 import {
   type CodeAction,
   CodeActionKind,
@@ -90,6 +91,7 @@ export function findFillMatchArmsCodeActions(
 
   // 1. Collect all declared tagged union schemas in the module
   const schemas = new Map<string, VariantInfo[]>(BUILTIN_SCHEMAS);
+  const nullishAliases = new Set<string>();
   const recordSchemas = new Map<string, RecordSchema>();
   const variantToSchema = new Map<string, string>();
 
@@ -108,6 +110,16 @@ export function findFillMatchArmsCodeActions(
       decl.body.kind === "RecordSchema"
     ) {
       recordSchemas.set(decl.id.name, decl.body);
+    } else if (
+      decl.kind === "SchemaDeclaration" &&
+      decl.body.kind === "RefinementSchema" &&
+      nullishRefinementType(
+        decl.body.baseType,
+        decl.body.refinement,
+        program.body,
+      )
+    ) {
+      nullishAliases.add(decl.id.name);
     }
     if (
       decl.kind === "SchemaDeclaration" &&
@@ -201,15 +213,25 @@ export function findFillMatchArmsCodeActions(
             scrutinee?.kind === "MemberExpression" &&
             type.kind === "TypeReferenceNode"
           ) {
-            type = recordSchemas
+            const field = recordSchemas
               .get(type.name.name)
               ?.fields.find(
                 (field) => field.name.name === scrutinee.property.name,
-              )?.typeAnnotation;
+              );
+            type =
+              field &&
+              (nullishRefinementType(
+                field.typeAnnotation,
+                field.refinement,
+                program.body,
+              ) ??
+                field.typeAnnotation);
           } else if (scrutinee?.kind === "MemberExpression") {
             type = undefined;
           }
-          if (getTypeName(type) === "JSNullish") nullishMatches.add(expr);
+          const name = getTypeName(type);
+          if (name && (name === "JSNullish" || nullishAliases.has(name)))
+            nullishMatches.add(expr);
         }
       }
     }

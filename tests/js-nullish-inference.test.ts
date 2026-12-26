@@ -50,6 +50,57 @@ export bound = (fields: Patch) =>
   }`;
 
 describe("JSNullish inference across bindings", () => {
+  it("infers required NullishOr fields without making their keys optional", async () => {
+    const code = `import { Schema } from "effect"
+schema Text = String |> NullishOr
+export schema Props = {
+  name: String |> NullishOr
+  nickname: String |> Schema.NullishOr
+  bio: Text
+}
+export read = (props: Props) =>
+  { name } = props
+  => match name
+    | Some(text) => text
+    | None(Null) => "clear"
+    | None(Undefined) => "keep"
+export nickname = (props: Props) =>
+  match props.nickname
+    | Some(text) => text
+    | None => "none"
+export bio = (props: Props) =>
+  match props.bio
+    | Some(text) => text
+    | None => "none"`;
+    const checked = await typeCheck(code, "required-nullish.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { PropsFromUnknown, read, nickname, bio } = await execute(code);
+    const data = { nickname: null, bio: undefined };
+    expect(() => PropsFromUnknown(data)).toThrow();
+    for (const [name, expected] of [
+      ["", ""],
+      [null, "clear"],
+      [undefined, "keep"],
+    ]) {
+      const props = PropsFromUnknown({ ...data, name });
+      expect(read(props)).toBe(expected);
+      expect(nickname(props)).toBe("none");
+      expect(bio(props)).toBe("none");
+    }
+  });
+
+  it("does not assume user imports named NullishOr are Effect helpers", async () => {
+    await expectCompileError(
+      `import { NullishOr } from "./custom.js"
+schema Props = { name: String |> NullishOr }
+export read = (p: Props) =>
+  match p.name
+    | None(Null) => "clear"
+    | _ => "other"`,
+      /statically known JSNullish/,
+    );
+  });
+
   it("keeps raw values through member access, aliases, destructuring and effect binds", async () => {
     const checked = await typeCheck(source, "inferred-nullish.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
