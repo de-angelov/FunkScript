@@ -40,7 +40,7 @@
     "./effect": "./dist/effect/guards.js"
   },
   "scripts": {
-    "build": "node ./node_modules/typescript71/bin/tsc && node -e \"import('node:fs').then((fs) => fs.chmodSync('dist/cli/index.js', 0o755))\" && npm --prefix editors/vscode run build",
+    "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && node ./node_modules/typescript71/bin/tsc && node -e \"import('node:fs').then((fs) => fs.chmodSync('dist/cli/index.js', 0o755))\" && npm --prefix editors/vscode run build",
     "check": "node ./node_modules/typescript71/bin/tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "typecheck": "node ./node_modules/typescript71/bin/tsc --noEmit",
     "typecheck:ts7": "node ./node_modules/typescript71/bin/tsc --noEmit && node ./node_modules/typescript71/bin/tsc --noEmit -p editors/vscode",
