@@ -6,11 +6,11 @@ import { findHover } from "../src/lsp/hover.js";
 describe("TypeScript schema hover", () => {
   it("shows imported TypeScript properties and derived Effect schema", () => {
     const source =
-      'import type { User as UserType } from "./fixtures/imported-schemas/model.js"\nexport schema User = from ts<UserType>';
+      'import { fromTs } from "funkscript/schema"\nimport type { User as UserType } from "./fixtures/imported-schemas/model.js"\nexport User = fromTs(UserType)';
     const uri = pathToFileURL(
       path.resolve("tests/__ts7_schema_hover__.fun"),
     ).href;
-    const hover = findHover(source, uri, { line: 1, character: 15 });
+    const hover = findHover(source, uri, { line: 2, character: 8 });
     const text =
       (hover?.contents as { value?: string } | undefined)?.value ?? "";
     expect(text).toContain("TypeScript type:");
@@ -22,11 +22,11 @@ describe("TypeScript schema hover", () => {
 
   it("resolves extensionless relative TypeScript schema imports", () => {
     const source =
-      'import type { User as UserType } from "./fixtures/imported-schemas/model"\nexport schema User = from ts<UserType>';
+      'import { fromTs } from "funkscript/schema"\nimport type { User as UserType } from "./fixtures/imported-schemas/model"\nexport User = fromTs(UserType)';
     const uri = pathToFileURL(
       path.resolve("tests/__ts7_schema_hover__.fun"),
     ).href;
-    const hover = findHover(source, uri, { line: 1, character: 15 });
+    const hover = findHover(source, uri, { line: 2, character: 8 });
     const text =
       (hover?.contents as { value?: string } | undefined)?.value ?? "";
     expect(text).toContain("id: string");
@@ -35,11 +35,11 @@ describe("TypeScript schema hover", () => {
 
   it("retains type arguments when showing an imported generic schema", () => {
     const source =
-      'import type { NamedValue } from "./fixtures/imported-schemas/model.js"\nexport schema NumericValue = from ts<NamedValue<Number>>';
+      'import { fromTs } from "funkscript/schema"\nimport type { NamedValue } from "./fixtures/imported-schemas/model.js"\nexport NumericValue = fromTs(NamedValue<Number>)';
     const uri = pathToFileURL(
       path.resolve("tests/__ts7_schema_hover__.fun"),
     ).href;
-    const hover = findHover(source, uri, { line: 1, character: 16 });
+    const hover = findHover(source, uri, { line: 2, character: 10 });
     const text =
       (hover?.contents as { value?: string } | undefined)?.value ?? "";
     expect(text).toContain("value: number");

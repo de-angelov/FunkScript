@@ -200,7 +200,6 @@ export class Formatter {
           currInner.kind === "ServiceDeclaration" ||
           (currInner.kind === "SchemaDeclaration" &&
             currInner.body.kind !== "TypeSignatureSchema" &&
-            currInner.body.kind !== "TsDerivedSchema" &&
             currInner.body.kind !== "ImportedTsSchema") ||
           (currInner.kind === "BindingDeclaration" &&
             currInner.init.span &&
@@ -213,7 +212,6 @@ export class Formatter {
           nextInner.kind === "ServiceDeclaration" ||
           (nextInner.kind === "SchemaDeclaration" &&
             nextInner.body.kind !== "TypeSignatureSchema" &&
-            nextInner.body.kind !== "TsDerivedSchema" &&
             nextInner.body.kind !== "ImportedTsSchema") ||
           (nextInner.kind === "BindingDeclaration" &&
             nextInner.init.span &&
@@ -387,17 +385,20 @@ export class Formatter {
   }
 
   private formatSchemaDeclaration(decl: SchemaDeclaration, indent = 0): string {
-    if (decl.body.kind === "ImportedTsSchema" && decl.body.adapterName) {
+    if (decl.body.kind === "ImportedTsSchema") {
       return `${decl.id.name} = ${decl.body.adapterName}(${this.formatType(decl.body.typeNode, indent)})`;
     }
-    const prefix = decl.isTs ? "ts schema " : "schema ";
+    const prefix = "schema ";
     const typeParams = this.formatTypeParameters(decl.typeParams);
     const body = this.formatSchemaBody(decl.body, indent);
     const sep = body.startsWith("\n") ? " =" : " = ";
     return `${prefix}${decl.id.name}${typeParams}${sep}${body}`;
   }
 
-  private formatSchemaBody(body: SchemaBody, indent = 0): string {
+  private formatSchemaBody(
+    body: Exclude<SchemaBody, { kind: "ImportedTsSchema" }>,
+    indent = 0,
+  ): string {
     switch (body.kind) {
       case "RecordSchema":
         return this.formatRecordSchema(body, indent);
@@ -417,10 +418,6 @@ export class Formatter {
         return `${this.formatType(body.baseType)} |> ${this.formatExpression(body.refinement, indent)}`;
       case "TypeSignatureSchema":
         return this.formatType(body.signature);
-      case "TsDerivedSchema":
-        return this.formatType(body.targetType, indent);
-      case "ImportedTsSchema":
-        return `fromTs<${body.typeArguments.map((t) => this.formatType(t, indent)).join(", ")}>`;
     }
   }
 

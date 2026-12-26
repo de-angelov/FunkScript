@@ -18,7 +18,6 @@ import {
   type FunctionExpression,
   type Identifier,
   type ImportDeclaration,
-  type ImportedTsSchema,
   type IndexExpression,
   type JSXElement,
   type JSXSelfClosingElement,
@@ -43,7 +42,6 @@ import {
   type TaggedUnionSchema,
   type TemplateLiteral,
   type TopLevelDeclaration,
-  type TsDerivedSchema,
   type TypeNode,
   type TypeParameter,
   type UpperIdentifier,
@@ -58,7 +56,6 @@ import {
   parseExportDefaultDeclaration as parseExportDefaultDeclarationImpl,
   parseExportFrom as parseExportFromImpl,
   parseImportDeclaration as parseImportDeclarationImpl,
-  parseImportedTsSchema as parseImportedTsSchemaImpl,
   parseImportSource as parseImportSourceImpl,
   parseRecordSchema as parseRecordSchemaImpl,
   parseSchemaBody as parseSchemaBodyImpl,
@@ -67,7 +64,6 @@ import {
   parseStructuralUnionSchema as parseStructuralUnionSchemaImpl,
   parseTaggedUnionSchema as parseTaggedUnionSchemaImpl,
   parseTopLevelDeclaration as parseTopLevelDeclarationImpl,
-  parseTsDerivedSchema as parseTsDerivedSchemaImpl,
 } from "./declarations.js";
 import { parseJsxElement } from "./jsx.js";
 import {
@@ -290,8 +286,8 @@ export class Parser {
     return parseExportDefaultDeclarationImpl(this, start);
   }
 
-  public parseDeclaration(isJs = false, isTs = false): TopLevelDeclaration {
-    return parseDeclarationImpl(this, isJs, isTs);
+  public parseDeclaration(isJs = false): TopLevelDeclaration {
+    return parseDeclarationImpl(this, isJs);
   }
 
   /** Consumes the raw TypeScript payload the lexer captured after 'ts'. */
@@ -307,23 +303,12 @@ export class Parser {
     return parseImportSourceImpl(this);
   }
 
-  public parseSchemaDeclaration(
-    isTs = false,
-    tsStart?: Position,
-  ): SchemaDeclaration {
-    return parseSchemaDeclarationImpl(this, isTs, tsStart);
-  }
-
-  public parseTsDerivedSchema(): TsDerivedSchema {
-    return parseTsDerivedSchemaImpl(this);
+  public parseSchemaDeclaration(): SchemaDeclaration {
+    return parseSchemaDeclarationImpl(this);
   }
 
   public parseSchemaBody(): SchemaBody {
     return parseSchemaBodyImpl(this);
-  }
-
-  public parseImportedTsSchema(): ImportedTsSchema {
-    return parseImportedTsSchemaImpl(this);
   }
 
   public parseRecordSchema(): RecordSchema {

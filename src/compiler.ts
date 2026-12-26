@@ -593,7 +593,7 @@ function validateEffectOnly(
       );
     if (
       node.kind === "SchemaDeclaration" &&
-      node.body.kind === "TsDerivedSchema"
+      node.body.kind === "ImportedTsSchema"
     )
       throw new FunkScriptError(
         "Effect-only policy disallows TypeScript-derived schemas",

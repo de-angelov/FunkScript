@@ -35,10 +35,27 @@ const jsConsumer = [
   'export const message = greet("Ada");',
   'export const badge = Badge("Status");',
 ].join("\n");
+const schema = [
+  'import { fromTs } from "funkscript/schema"',
+  'import type { User as UserType } from "./schema-types.js"',
+  "",
+  "export User = fromTs(UserType)",
+  "",
+].join("\n");
+const typeConsumer = [
+  'import type { User } from "./schema.fun";',
+  'export const valid: User = { id: "1", name: "Ada" };',
+  'export const invalid: User = { id: "1" };',
+].join("\n");
 
 try {
   await mkdir(join(root, "node_modules"));
   await symlink(repo, join(root, "node_modules", "funkscript"), "junction");
+  await symlink(
+    join(repo, "node_modules", "effect"),
+    join(root, "node_modules", "effect"),
+    "junction",
+  );
   await mkdir(join(root, ".funkscript/types"), { recursive: true });
   const files = {
     "tsconfig.json": JSON.stringify({
@@ -63,6 +80,9 @@ try {
     "without-shim.fun": greet,
     "consumer.ts": consumer,
     "js-consumer.ts": jsConsumer,
+    "schema-types.ts": "export interface User { id: string; name: string }\n",
+    "schema.fun": schema,
+    "type-consumer.ts": typeConsumer,
     "missing-shim.ts": 'export { greet } from "./without-shim.js";\n',
     "jsx.d.ts":
       "declare namespace JSX { interface IntrinsicElements { span: { children?: unknown } } }",
@@ -114,6 +134,7 @@ try {
     for (const [name, text, languageId] of [
       ["consumer.ts", consumer, "typescript"],
       ["js-consumer.ts", jsConsumer, "typescript"],
+      ["type-consumer.ts", typeConsumer, "typescript"],
       ["missing-shim.ts", files["missing-shim.ts"], "typescript"],
       ["greet.fun", greet, "funkscript"],
       ["badge.funx", badge, "funkscriptx"],
@@ -124,6 +145,7 @@ try {
     }
     assert.deepEqual(await codes("consumer.ts"), []);
     assert.deepEqual(await codes("js-consumer.ts"), []);
+    assert.deepEqual(await codes("type-consumer.ts"), [2741]);
     assert.deepEqual(await codes("missing-shim.ts"), [2307]);
     await edit("greet.fun", 2, greet.replace("name: String", "name: Number"));
     assert.deepEqual(await codes("consumer.ts"), [2345]);

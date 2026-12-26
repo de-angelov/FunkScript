@@ -65,7 +65,7 @@ describe("static ESM imports", () => {
 
   it("derives a schema from a default type import", async () => {
     const source =
-      'import type UserType from "./fixtures/imported-schemas/default-model"\nexport ts schema User = UserType';
+      'import { fromTs } from "funkscript/schema"\nimport type UserType from "./fixtures/imported-schemas/default-model"\nexport User = fromTs(UserType)';
     const compiled = await Effect.runPromise(
       compileString(source, resolve("tests/imported-default.fun")),
     );

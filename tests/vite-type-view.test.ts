@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import ts from "typescript";
@@ -62,6 +69,64 @@ describe("Vite type view", () => {
         "utf8",
       ),
     ).toContain("export { default }");
+  });
+
+  it("exposes exported fromTs schema types to plain TypeScript type imports", async () => {
+    const root = await project();
+    await mkdir(path.join(root, "node_modules"));
+    await symlink(
+      path.resolve("node_modules/effect"),
+      path.join(root, "node_modules", "effect"),
+      "dir",
+    );
+    await symlink(
+      path.resolve("."),
+      path.join(root, "node_modules", "funkscript"),
+      "dir",
+    );
+    await writeFile(
+      path.join(root, "app/user-types.ts"),
+      "export interface User { id: string; name: string }\n",
+    );
+    await writeFile(
+      path.join(root, "app/model.fun"),
+      'import { fromTs } from "funkscript/schema"\nimport type { User as UserType } from "./user-types.js"\n\nexport User = fromTs(UserType)\n',
+    );
+    await writeFile(
+      path.join(root, "app/consumer.ts"),
+      'import type { User } from "./model.fun";\nconst valid: User = { id: "1", name: "Ada" };\nconst invalid: User = { id: "1" };\nvoid valid;\nvoid invalid;\n',
+    );
+    await new TypeView(root).generate();
+    expect(
+      await readFile(path.join(root, ".funkscript/types/app/model.ts"), "utf8"),
+    ).toContain("export type User = typeof User.Type;");
+    expect(
+      await readFile(
+        path.join(root, ".funkscript/types/app/model.d.fun.ts"),
+        "utf8",
+      ),
+    ).toContain('export * from "./model.js"');
+    const program = ts.createProgram([path.join(root, "app/consumer.ts")], {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: [],
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      allowArbitraryExtensions: true,
+      rootDirs: [root, path.join(root, ".funkscript/types")],
+    });
+    const diagnostics = ts.getPreEmitDiagnostics(program);
+    expect(
+      diagnostics.map((diagnostic) =>
+        ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+      ),
+    ).toEqual([
+      expect.stringContaining(
+        "Property 'name' is missing in type '{ id: string; }' but required in type",
+      ),
+    ]);
   });
 
   it("resolves generated imports from the original source location before falling back to the cache", async () => {

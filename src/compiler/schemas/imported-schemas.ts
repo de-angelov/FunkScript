@@ -611,17 +611,12 @@ export function resolveImportedSchemas(
   context: TypeScriptCompilationContext,
 ): ReadonlyMap<string, string> {
   const tsSchemas: Array<{ decl: SchemaDeclaration; rhsName: string }> = [];
-  const localContractNames = new Set<string>();
   const importedLocals = new Set<string>();
   for (const item of ast.body) {
     if (item.kind === "ImportDeclaration") {
       for (const spec of item.specifiers) importedLocals.add(spec.local.name);
       if (item.defaultBinding) importedLocals.add(item.defaultBinding.name);
       if (item.namespaceBinding) importedLocals.add(item.namespaceBinding.name);
-    }
-    const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-    if (decl.kind === "SchemaDeclaration") {
-      localContractNames.add(decl.id.name);
     }
   }
 
@@ -640,50 +635,16 @@ export function resolveImportedSchemas(
     ref.typeArgs?.length ? emitTypeNode(typeCtx, ref) : ref.name.name;
 
   for (const item of ast.body) {
-    if (item.kind === "SchemaDeclaration") {
-      if (
-        item.isTs &&
-        item.body.kind === "TsDerivedSchema" &&
-        item.body.targetType.kind === "TypeReferenceNode" &&
-        !localContractNames.has(item.body.targetType.name.name)
-      ) {
-        tsSchemas.push({
-          decl: item,
-          rhsName: renderProbeRef(item.body.targetType),
-        });
-      } else if (
-        item.body.kind === "ImportedTsSchema" &&
-        item.body.typeNode.kind === "TypeReferenceNode"
-      ) {
-        tsSchemas.push({
-          decl: item,
-          rhsName: renderProbeRef(item.body.typeNode),
-        });
-      }
-    } else if (
-      item.kind === "ExportDeclaration" &&
-      item.declaration.kind === "SchemaDeclaration"
+    const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+    if (
+      decl.kind === "SchemaDeclaration" &&
+      decl.body.kind === "ImportedTsSchema" &&
+      decl.body.typeNode.kind === "TypeReferenceNode"
     ) {
-      const decl = item.declaration;
-      if (
-        decl.isTs &&
-        decl.body.kind === "TsDerivedSchema" &&
-        decl.body.targetType.kind === "TypeReferenceNode" &&
-        !localContractNames.has(decl.body.targetType.name.name)
-      ) {
-        tsSchemas.push({
-          decl,
-          rhsName: renderProbeRef(decl.body.targetType),
-        });
-      } else if (
-        decl.body.kind === "ImportedTsSchema" &&
-        decl.body.typeNode.kind === "TypeReferenceNode"
-      ) {
-        tsSchemas.push({
-          decl,
-          rhsName: renderProbeRef(decl.body.typeNode),
-        });
-      }
+      tsSchemas.push({
+        decl,
+        rhsName: renderProbeRef(decl.body.typeNode),
+      });
     }
   }
 

@@ -9,7 +9,6 @@ import type {
   Expression,
   Identifier,
   ImportDeclaration,
-  ImportedTsSchema,
   ImportSpecifier,
   Position,
   RecordFieldSchema,
@@ -19,10 +18,10 @@ import type {
   ServiceDeclaration,
   ServiceMember,
   StringLiteral,
+  Span,
   StructuralUnionSchema,
   TaggedUnionSchema,
   TopLevelDeclaration,
-  TsDerivedSchema,
   TypeNode,
   TypeParameter,
   UpperIdentifier,
@@ -46,8 +45,17 @@ export function parseTopLevelDeclaration(
     }
     if (isExportFrom(ctx)) return parseExportFrom(ctx, exportStart);
     const isJs = ctx.match(TokenType.JS);
-    const isTs = !isJs && ctx.match(TokenType.TS);
-    const decl = parseDeclaration(ctx, isJs, isTs);
+    if (!isJs && ctx.match(TokenType.TS)) {
+      const tsToken = ctx.previous();
+      if (ctx.check(TokenType.SCHEMA)) {
+        throw removedTsSchemaSyntax("ts schema Name = Type", tsToken.span);
+      }
+      throw new ParseError(
+        "Expected 'schema' after 'export ts'",
+        ctx.peek().span,
+      );
+    }
+    const decl = parseDeclaration(ctx, isJs);
     if (
       decl.kind !== "SchemaDeclaration" &&
       decl.kind !== "ErrorDeclaration" &&
@@ -165,19 +173,9 @@ export function parseExportDefaultDeclaration(
 export function parseDeclaration(
   ctx: DeclarationParserContext,
   isJs = false,
-  isTs = false,
 ): TopLevelDeclaration {
   if (ctx.check(TokenType.IMPORT)) {
     return parseImportDeclaration(ctx);
-  }
-  if (isTs) {
-    if (ctx.check(TokenType.SCHEMA)) {
-      return parseSchemaDeclaration(ctx, true);
-    }
-    throw new ParseError(
-      "Expected 'schema' after 'export ts'",
-      ctx.peek().span,
-    );
   }
   if (ctx.match(TokenType.AS)) {
     const start = ctx.previous().span.start;
@@ -194,10 +192,11 @@ export function parseDeclaration(
     };
   }
   if (ctx.match(TokenType.TS)) {
-    const start = ctx.previous().span.start;
+    const tsToken = ctx.previous();
     if (ctx.check(TokenType.SCHEMA)) {
-      return parseSchemaDeclaration(ctx, true, start);
+      throw removedTsSchemaSyntax("ts schema Name = Type", tsToken.span);
     }
+    const start = tsToken.span.start;
     const code = ctx.consumeTsCode();
     ctx.consumeNewlineOrEof("Expected newline after ts declaration");
     return {
@@ -461,14 +460,11 @@ function parseDeclarationHeader(
 
 export function parseSchemaDeclaration(
   ctx: DeclarationParserContext,
-  isTs = false,
-  tsStart?: Position,
 ): SchemaDeclaration {
   const header = parseDeclarationHeader(ctx, TokenType.SCHEMA, {
-    start: tsStart,
     requireEquals: true,
   });
-  const body = isTs ? parseTsDerivedSchema(ctx) : parseSchemaBody(ctx);
+  const body = parseSchemaBody(ctx);
   ctx.consumeNewlineOrEof("Expected newline after schema declaration");
 
   return {
@@ -476,21 +472,15 @@ export function parseSchemaDeclaration(
     id: header.id,
     typeParams: header.typeParams,
     body,
-    isTs: isTs ? true : undefined,
     span: { start: header.start, end: body.span.end },
   };
 }
 
-export function parseTsDerivedSchema(
-  ctx: DeclarationParserContext,
-): TsDerivedSchema {
-  ctx.skipNewlines();
-  const targetType = ctx.parseTypeNode();
-  return {
-    kind: "TsDerivedSchema",
-    targetType,
-    span: targetType.span,
-  };
+function removedTsSchemaSyntax(spelling: string, span: Span): ParseError {
+  return new ParseError(
+    `Legacy \`${spelling}\` syntax was removed. Use \`Name = fromTs(Type)\` with \`import { fromTs } from "funkscript/schema"\`.`,
+    span,
+  );
 }
 
 function parseFromTsBinding(ctx: DeclarationParserContext): SchemaDeclaration {
@@ -510,7 +500,6 @@ function parseFromTsBinding(ctx: DeclarationParserContext): SchemaDeclaration {
       ctx.consume(TokenType.DEDENT, "Expected unindent after schema");
   }
   ctx.consumeNewlineOrEof("Expected newline after schema declaration");
-  const typeArgs = [typeNode];
   return {
     kind: "SchemaDeclaration",
     id,
@@ -518,8 +507,6 @@ function parseFromTsBinding(ctx: DeclarationParserContext): SchemaDeclaration {
       kind: "ImportedTsSchema",
       adapterName: adapter.value,
       typeNode,
-      typeArgs,
-      typeArguments: typeArgs,
       span: { start: adapter.span.start, end },
     },
     span: { start: id.span.start, end },
@@ -534,8 +521,15 @@ export function parseSchemaBody(ctx: DeclarationParserContext): SchemaBody {
   ctx.skipNewlines();
 
   // Contextual only: fromTs remains an ordinary identifier in expressions.
-  if (isFromTs(ctx) || ctx.check(TokenType.FROM)) {
-    return parseImportedTsSchema(ctx);
+  if (ctx.check(TokenType.FROM)) {
+    throw removedTsSchemaSyntax("schema Name = from ts<Type>", ctx.peek().span);
+  }
+  if (
+    isFromTs(ctx) &&
+    (ctx.peekAhead(1).type === TokenType.LT ||
+      ctx.peekAhead(1).type === TokenType.LPAREN)
+  ) {
+    throw removedTsSchemaSyntax("schema Name = fromTs<Type>", ctx.peek().span);
   }
 
   // 1. Tagged Union: | Variant(...)
@@ -581,42 +575,6 @@ export function parseSchemaBody(ctx: DeclarationParserContext): SchemaBody {
     kind: "TypeSignatureSchema",
     signature: typeNode,
     span: typeNode.span,
-  };
-}
-
-export function parseImportedTsSchema(
-  ctx: DeclarationParserContext,
-): ImportedTsSchema {
-  const fromToken = ctx.peek();
-  if (isFromTs(ctx)) {
-    ctx.advance();
-  } else {
-    ctx.consume(TokenType.FROM, "Expected 'fromTs' or 'from'");
-    ctx.consume(TokenType.TS, "Expected 'ts' after 'from'");
-  }
-  const name = ctx.previous().value;
-  ctx.consume(TokenType.LT, `Expected '<' after '${name}'`);
-
-  if (ctx.check(TokenType.GT)) {
-    throw new ParseError(
-      `Expected type argument inside '${name}<...>'`,
-      ctx.peek().span,
-    );
-  }
-
-  const typeArgs: TypeNode[] = [];
-  do {
-    typeArgs.push(ctx.parseTypeNode());
-  } while (ctx.match(TokenType.COMMA) && !ctx.check(TokenType.GT));
-
-  const gtToken = ctx.consume(TokenType.GT, "Expected '>' after type argument");
-
-  return {
-    kind: "ImportedTsSchema",
-    typeNode: typeArgs[0],
-    typeArgs,
-    typeArguments: typeArgs,
-    span: { start: fromToken.span.start, end: gtToken.span.end },
   };
 }
 

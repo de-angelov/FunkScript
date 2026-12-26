@@ -5,6 +5,7 @@ import ts from "typescript";
 import { compileString, CompilerError } from "../src/compiler.js";
 import { typeCheckSource } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
+import * as runtime from "../src/interop/runtime.js";
 
 function evaluateTsFunction(tsCode: string, fnName: string) {
   return evaluateTsExports(tsCode)[fnName];
@@ -24,6 +25,7 @@ function evaluateTsExports(tsCode: string) {
     (mod: string) => {
       if (mod === "effect") return require("effect");
       if (mod === "ts-pattern") return require("ts-pattern");
+      if (mod === "funkscript/runtime") return runtime;
       return require(mod);
     },
     module,
@@ -687,16 +689,18 @@ export check = (act: Action) =>
     });
   });
 
-  describe("10. Match Form 8: External TypeScript Discriminated Unions ('ts schema') (TASK-176)", () => {
+  describe("10. Match Form 8: External TypeScript Discriminated Unions (canonical fromTs) (TASK-176)", () => {
     it("compiles and executes match with record patterns and sub-property access", async () => {
       const code = `
+import { fromTs } from "funkscript/schema"
+
 ts {
   export type StripeEvent =
     | { type: "checkout.session.completed"; data: { object: { id: string; amount_total: number } } }
     | { type: "payment_intent.payment_failed"; data: { object: { id: string; last_payment_error: string } } };
 }
 
-export ts schema Event = StripeEvent
+export Event = fromTs(StripeEvent)
 
 export handle = (event: Event) =>
   match event
@@ -738,13 +742,15 @@ export handle = (event: Event) =>
 
     it("compiles and executes match with destructured and nested record patterns", async () => {
       const code = `
+import { fromTs } from "funkscript/schema"
+
 ts {
   export type WebhookEvent =
     | { type: "order.created"; payload: { customerId: string; total: number } }
     | { type: "order.cancelled"; payload: { customerId: string; reason: string } };
 }
 
-export ts schema Webhook = WebhookEvent
+export Webhook = fromTs(WebhookEvent)
 
 export summarize = (event: Webhook) =>
   match event
@@ -777,13 +783,15 @@ export summarize = (event: Webhook) =>
 
     it("compiles and executes match with when guards on narrowed union variants", async () => {
       const code = `
+import { fromTs } from "funkscript/schema"
+
 ts {
   export type StripeEvent =
     | { type: "checkout.session.completed"; data: { object: { id: string; amount_total: number } } }
     | { type: "payment_intent.payment_failed"; data: { object: { id: string; last_payment_error: string } } };
 }
 
-export ts schema Event = StripeEvent
+export Event = fromTs(StripeEvent)
 
 export classify = (event: Event) =>
   match event
@@ -826,6 +834,8 @@ export classify = (event: Event) =>
 
     it("compiles or-patterns combining record pattern variants", async () => {
       const code = `
+import { fromTs } from "funkscript/schema"
+
 ts {
   export type Notification =
     | { channel: "email"; recipient: string; subject: string }
@@ -833,7 +843,7 @@ ts {
     | { channel: "push"; deviceToken: string };
 }
 
-export ts schema Notice = Notification
+export Notice = fromTs(Notification)
 
 export getTarget = (n: Notice) =>
   match n

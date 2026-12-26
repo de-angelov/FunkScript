@@ -143,28 +143,22 @@ defined.
 
 ## Human decision (TASK-095)
 
-**Adopted: Declaration Modifier Syntax (`ts schema User = UserType`).**
+**Superseded:** the original declaration-modifier proposal was replaced by the
+canonical `Name = fromTs(Type)` binding. Current usage imports `fromTs` from
+`funkscript/schema`:
 
-### 1. Approved and Rejected Syntax
+```funkscript
+import { fromTs } from "funkscript/schema"
+import type { User as UserType } from "./model"
 
-- **Approved Syntax (Declaration Modifier `ts schema`):**
-  Uses `ts` as a declaration modifier directly in front of `schema`, aligning with FunkScript's existing `js` declaration modifier (`export js greet = ...`):
-  ```funkscript
-  import type { User as UserType } from "./model"
-  
-  ts schema User = UserType
-  export ts schema User = UserType
-  ```
-  - **LHS:** The runtime Effect `Schema` binding to produce in FunkScript (`User`).
-  - **RHS:** The source TypeScript type symbol (`UserType`).
-  - **Zero Syntax Clutter:** No generic wrappers (`< >`), no prepositions (`from`), and no unnecessary braces (`{ }`).
-- **Rejected Syntax:**
-  - **`schema User = from ts<UserType>`:** Rejected as overly verbose and un-aesthetic with generic syntax noise.
-  - **Option B (Import-site derivation `schemaOf<T>()`):** Rejected. Type-only imports have no runtime presence in TypeScript; converting them at call sites requires synthetic compiler reflection and checker-driven expression rewrites rather than declarative schema bindings.
-  - **Illustrative `TypeScript<T>` wrapper:** Rejected in favor of FunkScript's existing `ts` keyword.
-  - **Implicit derivation:** Rejected. Conversion must be opt-in and explicitly stated via `ts schema Name = Type`.
+export User = fromTs(UserType)
+```
 
-### 2. Supported and Rejected Examples
+The binding exports the runtime Effect schema and the derived TypeScript type.
+See [Imported TypeScript schemas](../syntax.md#84-imported-typescript-schemas)
+for the current syntax and diagnostics. Derivation remains explicit and opt-in.
+
+### 1. Supported and Rejected Examples
 
 - **Supported Types (Initial Subset):**
   - **Primitives:**
@@ -184,7 +178,7 @@ defined.
   - **`any`:** Statically rejected with an actionable diagnostic. No silent widening to `Schema.Unknown` or permissive passthrough.
   - **Complex and Advanced Types:** Conditional types (`T extends U ? X : Y`), mapped types with dynamic keys, and template literal types are rejected at compile time.
 
-### 3. Runtime and Encoded Semantics
+### 2. Runtime and Encoded Semantics
 
 - **Dual-Type Mapping:** The derived schema produces an Effect `Schema.Schema<A, I>` where:
   - Runtime type (`A` / `Schema.Schema.Type`): Matches the imported TypeScript static type `T`.
@@ -192,14 +186,14 @@ defined.
 - **Decoder Behavior:** Serves strictly as a structural validation boundary for untrusted inputs. It verifies primitive shapes, array element shapes, and struct field shapes.
 - **No Inferred Domain Refinements:** Static TypeScript types cannot communicate semantic domain constraints (such as integer ranges, non-empty strings, or branded invariants); no such validations are inferred.
 
-### 4. Remaining Limitations and Unresolved Points
+### 3. Remaining Limitations and Unresolved Points
 
 - **Unknown Keys Policy:** Whether unexpected keys in decoded structs are preserved, stripped, or rejected remains an unresolved configuration decision to be aligned with Effect 4.x defaults.
 - **Recursive Types:** Support for recursive types via `Schema.suspend` is deferred and unresolved for the initial subset.
 - **General Unions:** General unions (`A | B`) beyond simple `T | null` require discriminator disambiguation and remain unresolved.
 - **Symbol Resolution Across Packages:** Type resolution relies strictly on the TypeScript compiler `TypeChecker` on source files; ambient untyped modules or missing `.d.ts` declarations cannot be synthesized.
 - **Upstream Schema Preference:** Upstream runtime Effect schemas remain preferred whenever available from library authors; type derivation is only intended for un-schematized third-party TypeScript interfaces.
-- **Implementation Status:** TASK-095 records the human architectural decision only; parser grammar (`from ts<...>`) and compiler code generation will be implemented in subsequent tasks.
+- **Implementation Status:** TASK-095 recorded the initial architectural direction; the current compiler implements `fromTs` derivation and its diagnostics.
 
 ## Recursive imported schemas investigation (TASK-171)
 

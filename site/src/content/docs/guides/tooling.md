@@ -176,6 +176,8 @@ For web apps, the FunkScript Vite plugin compiles `.fun`/`.funx` in memory durin
 development and production builds; relative `.js` imports fall back to matching `.fun` and
 `.funx` files. For tools that run outside Vite, enable the generated TypeScript view with
 `funkscriptPlugin({ types: { include: ["app"] } })` and add `.funkscript/types` to `rootDirs`.
+The view exposes exported types, including generated `fromTs` schema types, to
+`import type { User } from "./model.fun"` consumers.
 
 Bun and esbuild projects use `funkscript/bun` (or `funkscript/bun/preload`) and `funkscript/esbuild`.
 All three plugins accept the same project policy options, and `serverBoundary` keeps `*.server`

@@ -11,7 +11,6 @@ import {
   TaggedUnionSchema,
   RefinementSchema,
   TypeSignatureSchema,
-  TsDerivedSchema,
   ImportedTsSchema,
   TypeReferenceNode,
   ErrorDeclaration,
@@ -255,125 +254,74 @@ schema Action = (id: String) => Effect<User, NotFound, Database>
       expect(eff.requirements?.kind).toBe("TypeReferenceNode");
     });
 
-    it("parses ts schema declaration modifier syntax", () => {
-      const ast = parse(`ts schema User = UserType`);
-      expect(ast.body.length).toBe(1);
-      const decl = ast.body[0] as SchemaDeclaration;
-      expect(decl.kind).toBe("SchemaDeclaration");
-      expect(decl.isTs).toBe(true);
-      expect(decl.id.name).toBe("User");
-      expect(decl.body.kind).toBe("TsDerivedSchema");
-      const derived = decl.body as TsDerivedSchema;
-      expect(derived.targetType.kind).toBe("TypeReferenceNode");
-      expect((derived.targetType as any).name.name).toBe("UserType");
+    it("rejects legacy ts schema declaration modifier syntax", () => {
+      for (const source of [
+        "ts schema User = UserType",
+        "export ts schema User = UserType<String>",
+        "ts schema Config = { timeout: Number }",
+      ]) {
+        expect(() => parse(source)).toThrowError(
+          'Legacy `ts schema Name = Type` syntax was removed. Use `Name = fromTs(Type)` with `import { fromTs } from "funkscript/schema"`.',
+        );
+      }
     });
 
-    it("parses export ts schema with generic type arguments", () => {
-      const ast = parse(`export ts schema User = UserType<String>`);
-      expect(ast.body.length).toBe(1);
-      const exp = ast.body[0] as ExportDeclaration;
+    it("rejects legacy schema-body TypeScript adapter spellings", () => {
+      for (const source of [
+        "schema User = from ts<UserType>",
+        "export schema Admin = from ts<AdminType>",
+        "schema Container<T> = fromTs<TargetType<T>>",
+        "schema Pair = fromTs<FirstType, SecondType>",
+      ]) {
+        expect(() => parse(source)).toThrowError(
+          /Legacy `schema Name = (?:fromTs|from ts)<Type>` syntax was removed\. Use `Name = fromTs\(Type\)` with `import \{ fromTs \} from "funkscript\/schema"`\./,
+        );
+      }
+    });
+
+    it("parses canonical fromTs bindings with imported adapters", () => {
+      const ast = parse(`
+import { fromTs } from "funkscript/schema"
+import type { UserType } from "./model"
+
+export User = fromTs(UserType)
+`);
+      expect(ast.body).toHaveLength(3);
+      const exp = ast.body[2] as ExportDeclaration;
       expect(exp.kind).toBe("ExportDeclaration");
       const decl = exp.declaration as SchemaDeclaration;
       expect(decl.kind).toBe("SchemaDeclaration");
-      expect(decl.isTs).toBe(true);
       expect(decl.id.name).toBe("User");
-      expect(decl.body.kind).toBe("TsDerivedSchema");
-      const derived = decl.body as TsDerivedSchema;
-      expect(derived.targetType.kind).toBe("TypeReferenceNode");
-      expect((derived.targetType as any).typeArgs?.length).toBe(1);
-      expect((derived.targetType as any).typeArgs[0].name.name).toBe("String");
-    });
-
-    it("parses ts schema with struct and array types", () => {
-      const ast = parse(`
-ts schema Config = { timeout: Number }
-export ts schema Users = Array<UserType>
-`);
-      expect(ast.body.length).toBe(2);
-
-      const decl1 = ast.body[0] as SchemaDeclaration;
-      expect(decl1.isTs).toBe(true);
-      expect(decl1.id.name).toBe("Config");
-      expect(decl1.body.kind).toBe("TsDerivedSchema");
-      expect((decl1.body as TsDerivedSchema).targetType.kind).toBe(
-        "RecordTypeNode",
-      );
-
-      const exp2 = ast.body[1] as ExportDeclaration;
-      const decl2 = exp2.declaration as SchemaDeclaration;
-      expect(decl2.isTs).toBe(true);
-      expect(decl2.id.name).toBe("Users");
-      expect(decl2.body.kind).toBe("TsDerivedSchema");
-      expect((decl2.body as TsDerivedSchema).targetType.kind).toBe(
-        "TypeReferenceNode",
-      );
-    });
-
-    it("parses ImportedTsSchema declarations from ts<Type>", () => {
-      const ast = parse(`schema User = from ts<UserType>`);
-      expect(ast.body.length).toBe(1);
-      const decl = ast.body[0] as SchemaDeclaration;
-      expect(decl.kind).toBe("SchemaDeclaration");
-      expect(decl.id.name).toBe("User");
-
+      expect(decl.typeParams).toBeUndefined();
       const body = decl.body as ImportedTsSchema;
       expect(body.kind).toBe("ImportedTsSchema");
+      expect(body.adapterName).toBe("fromTs");
       expect(body.typeNode.kind).toBe("TypeReferenceNode");
       expect((body.typeNode as TypeReferenceNode).name.name).toBe("UserType");
-      expect(body.typeArgs.length).toBe(1);
-      expect(body.typeArguments.length).toBe(1);
-      expect(body.typeArgs[0]).toBe(body.typeNode);
-      expect(body.span.start.offset).toBe(14); // start of 'from'
-      expect(body.span.end.offset).toBe(31); // end of '>'
+      expect(body.span.start.line).toBe(5);
     });
 
-    it("parses ImportedTsSchema with type parameters and generic type arguments", () => {
-      const ast = parse(`schema Container<T> = fromTs<TargetType<T>>`);
-      const decl = ast.body[0] as SchemaDeclaration;
+    it("parses canonical fromTs bindings with generic arguments and aliases", () => {
+      const ast = parse(`
+import { fromTs as derive } from "funkscript/schema"
+import type { Box, TargetType } from "./model"
+
+Container = derive(Box<TargetType>)
+`);
+      const decl = ast.body[2] as SchemaDeclaration;
       expect(decl.id.name).toBe("Container");
-      expect(decl.typeParams?.length).toBe(1);
-      expect(decl.typeParams?.[0].name.name).toBe("T");
-
       const body = decl.body as ImportedTsSchema;
-      expect(body.kind).toBe("ImportedTsSchema");
+      expect(body.adapterName).toBe("derive");
       const ref = body.typeNode as TypeReferenceNode;
-      expect(ref.name.name).toBe("TargetType");
+      expect(ref.name.name).toBe("Box");
       expect(ref.typeArgs?.length).toBe(1);
-      expect((ref.typeArgs?.[0] as TypeReferenceNode).name.name).toBe("T");
-    });
-
-    it("recognizes fromTs only in schema bodies", () => {
-      expect(parse("fromTs = (x) => x\ny = fromTs(1)").body).toHaveLength(2);
-      expect(() => parse("schema User = fromTs(UserType)")).toThrow(
-        "Expected '<' after 'fromTs'",
-      );
-      expect(() => parse("schema User = fromTs<>")).toThrow(
-        "Expected type argument inside 'fromTs<...>'",
-      );
-    });
-
-    it("parses exported ImportedTsSchema", () => {
-      const ast = parse(`export schema User = from ts<UserType>`);
-      const exp = ast.body[0] as ExportDeclaration;
-      expect(exp.kind).toBe("ExportDeclaration");
-      const decl = exp.declaration as SchemaDeclaration;
-      expect(decl.kind).toBe("SchemaDeclaration");
-      expect(decl.id.name).toBe("User");
-      expect(decl.body.kind).toBe("ImportedTsSchema");
-    });
-
-    it("parses ImportedTsSchema with multiple type arguments", () => {
-      const ast = parse(`schema Mapping = from ts<SourceType, TargetType>`);
-      const decl = ast.body[0] as SchemaDeclaration;
-      const body = decl.body as ImportedTsSchema;
-      expect(body.kind).toBe("ImportedTsSchema");
-      expect(body.typeArguments.length).toBe(2);
-      expect((body.typeArguments[0] as TypeReferenceNode).name.name).toBe(
-        "SourceType",
-      );
-      expect((body.typeArguments[1] as TypeReferenceNode).name.name).toBe(
+      expect((ref.typeArgs?.[0] as TypeReferenceNode).name.name).toBe(
         "TargetType",
       );
+    });
+
+    it("keeps fromTs contextual outside imported adapter bindings", () => {
+      expect(parse("fromTs = (x) => x\ny = fromTs(1)").body).toHaveLength(2);
     });
   });
 
@@ -1058,45 +1006,18 @@ increment = (value) =>
       expect(() => parse(`ts 123`)).toThrow("Expected '{ ... }' after 'ts'");
     });
 
-    it("throws actionable ParseErrors with source locations for imported TypeScript schemas", () => {
-      // Missing 'ts' after 'from'
-      expect(() => parse(`schema User = from`)).toThrowError(
-        /Expected 'ts' after 'from'/,
-      );
-      expect(() => parse(`schema User = from other<Type>`)).toThrowError(
-        /Expected 'ts' after 'from'/,
-      );
-
-      // Missing '<' after 'ts'
-      expect(() => parse(`schema User = from ts`)).toThrowError(
-        /Expected '<' after 'ts'/,
-      );
-      expect(() => parse(`schema User = from ts(Type)`)).toThrowError(
-        /Expected '<' after 'ts'/,
-      );
-
-      // Empty type arguments in ts<>
-      expect(() => parse(`schema User = from ts<>`)).toThrowError(
-        /Expected type argument inside 'ts<...>'/,
-      );
-
-      // Missing closing '>'
-      expect(() => parse(`schema User = from ts<Type`)).toThrowError(
-        /Expected '>' after type argument/,
-      );
-
-      // Invalid lowercase type name inside ts<...>
-      expect(() => parse(`schema User = from ts<lowercase>`)).toThrowError(
-        /Type names must begin with an uppercase letter/,
-      );
-
-      // Accurate source location verification
-      try {
-        parse(`schema User = from ts<>`);
-        expect.unreachable("should have thrown ParseError");
-      } catch (err: any) {
-        expect(err).toBeInstanceOf(ParseError);
-        expect(err.span.start.offset).toBe(22); // offset of '>'
+    it("throws actionable ParseErrors for removed legacy TypeScript schema syntax", () => {
+      for (const source of [
+        "ts schema User = UserType",
+        "export ts schema User = UserType",
+        "schema User = from ts<UserType>",
+        "export schema User = from ts<UserType>",
+        "schema User = fromTs<UserType>",
+        "schema User = fromTs(UserType)",
+      ]) {
+        expect(() => parse(source)).toThrowError(
+          /was removed\. Use `Name = fromTs\(Type\)` with `import \{ fromTs \} from "funkscript\/schema"`\./,
+        );
       }
     });
   });

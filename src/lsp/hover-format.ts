@@ -291,7 +291,6 @@ function isContractType(
             );
           case "RefinementSchema":
             return isContractType(target.body.baseType, schemas, next);
-          case "TsDerivedSchema":
           case "ImportedTsSchema":
             return false;
         }
@@ -408,7 +407,6 @@ function schemaHoverSummary(
       return `**Refined schema** \`${decl.id.name}\`\n\nThis declaration applies a runtime refinement to a base type.`;
     case "TypeSignatureSchema":
       return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
-    case "TsDerivedSchema":
     case "ImportedTsSchema":
       return `**TypeScript-derived schema** \`${decl.id.name}\`\n\nThis declaration derives its runtime schema from TypeScript type information.`;
     case "RecordSchema":

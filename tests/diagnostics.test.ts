@@ -361,8 +361,9 @@ compute = effect {
 
     it("surfaces actionable schema conversion diagnostics in compiler and LSP", async () => {
       const code = `
+import { fromTs } from "funkscript/schema"
 ts { type User = { created: Date } }
-export ts schema UserSchema = User
+export UserSchema = fromTs(User)
 `.trim();
 
       let error: any;
@@ -378,7 +379,7 @@ export ts schema UserSchema = User
       expect(error.message).toContain(
         "Provide an explicit runtime schema that defines how this value is validated or decoded.",
       );
-      expect(error.span.start.line).toBe(2);
+      expect(error.span.start.line).toBe(3);
 
       const diagnostics = validateFunkScript(code, "file:///schema.fun");
       expect(diagnostics).toHaveLength(1);
@@ -388,7 +389,7 @@ export ts schema UserSchema = User
       expect(diagnostics[0].message).toContain(
         "Provide an explicit runtime schema that defines how this value is validated or decoded.",
       );
-      expect(diagnostics[0].range.start.line).toBe(1);
+      expect(diagnostics[0].range.start.line).toBe(2);
     });
 
     it("publishes enhanced diagnostics over LSP server textDocument/didOpen and clears them on didChange", async () => {

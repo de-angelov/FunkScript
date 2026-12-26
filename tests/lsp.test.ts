@@ -2530,8 +2530,9 @@ export schema Config = {
       });
       const uri = "file:///workspace/imported-hover.fun";
       const text = [
+        'import { fromTs } from "funkscript/schema"',
         "ts { type Imported = { name: string; active: boolean } }",
-        "schema User = from ts<Imported>",
+        "User = fromTs(Imported)",
       ].join("\n");
       await server.handleMessage({
         jsonrpc: "2.0",
@@ -2544,7 +2545,7 @@ export schema Config = {
         jsonrpc: "2.0",
         id: 99,
         method: "textDocument/hover",
-        params: { textDocument: { uri }, position: { line: 1, character: 8 } },
+        params: { textDocument: { uri }, position: { line: 2, character: 2 } },
       })) as ResponseMessage;
       const value = (response.result as Hover).contents as { value: string };
       expect(value.value).toContain("name: string");
@@ -2562,12 +2563,13 @@ export schema Config = {
       });
       const uri = "file:///workspace/simplify-hover.fun";
       const text = [
+        'import { fromTs } from "funkscript/schema"',
         "ts {",
         "  type Identity = { id: string }",
         "  type Details = { name: string; age: number }",
         "  type Profile = Simplify<Identity & Details>",
         "}",
-        "schema User = from ts<Profile>",
+        "User = fromTs(Profile)",
       ].join("\n");
       await server.handleMessage({
         jsonrpc: "2.0",
@@ -2580,7 +2582,7 @@ export schema Config = {
         jsonrpc: "2.0",
         id: 100,
         method: "textDocument/hover",
-        params: { textDocument: { uri }, position: { line: 5, character: 8 } },
+        params: { textDocument: { uri }, position: { line: 6, character: 2 } },
       })) as ResponseMessage;
       const value = (response.result as Hover).contents as { value: string };
       expect(value.value).toContain(
@@ -2599,8 +2601,9 @@ export schema Config = {
       });
       const uri = "file:///workspace/optional-hover.fun";
       const text = [
+        'import { fromTs } from "funkscript/schema"',
         "ts { type ButtonProps = { label: string; className?: string; count?: number } }",
-        "schema Button = from ts<ButtonProps>",
+        "Button = fromTs(ButtonProps)",
       ].join("\n");
       await server.handleMessage({
         jsonrpc: "2.0",
@@ -2613,7 +2616,7 @@ export schema Config = {
         jsonrpc: "2.0",
         id: 100,
         method: "textDocument/hover",
-        params: { textDocument: { uri }, position: { line: 1, character: 8 } },
+        params: { textDocument: { uri }, position: { line: 2, character: 2 } },
       })) as ResponseMessage;
       const value = (response.result as Hover).contents as { value: string };
       expect(value.value).toContain("label: string");

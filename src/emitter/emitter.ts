@@ -769,7 +769,6 @@ export class Emitter {
             !decl.typeParams?.length &&
             !this.recursiveTaggedUnions.has(decl.id.name)) ||
           decl.body.kind === "RefinementSchema" ||
-          decl.body.kind === "TsDerivedSchema" ||
           decl.body.kind === "ImportedTsSchema"
         ) {
           this.runtimeSchemaNames.add(decl.id.name);

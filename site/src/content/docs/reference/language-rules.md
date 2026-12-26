@@ -2506,8 +2506,9 @@ Import `fromTs` from `funkscript/schema` and assign its result to an uppercase
 name at the top level. The compiler reads the type argument at build time
 and removes the adapter import. You can group it with `fromZod` and
 `fromValibot`, which accept runtime validators. The older declarations
-`schema User = from ts<UserProfile>` and `ts schema User = UserProfile`
-remain supported without an adapter import.
+`schema User = from ts<UserProfile>`, `schema User = fromTs<UserProfile>`,
+and `ts schema User = UserProfile` were removed; the parser reports an
+actionable error with this canonical form.
 
 #### Generated code and exports
 
@@ -2516,6 +2517,14 @@ For `export User = fromTs(UserProfile)`, the compiler emits:
 1. **A callable Effect schema** that decodes synchronously with `User(input)`.
 2. **A static TypeScript type alias:** `export type User = typeof User.Type;`
 3. **A compatibility helper** named `UserFromUnknown` that calls `User(input)`.
+
+The exported type is available to other tooling. With a generated type view
+(`funkscript typegen` or the Vite `types` option) or the TypeScript 7 content
+mapper, a TypeScript consumer can import it with a type-only import:
+
+```ts
+import type { User } from "./model.fun";
+```
 
 Top-level uppercase bindings created with named imports of `fromZod` and
 `fromValibot` also provide a schema and its decoded type. For example,

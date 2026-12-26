@@ -280,14 +280,12 @@ export class CommentAttachments {
         return [node.init];
       case "SchemaDeclaration":
         return this.getNodeChildren(node.body);
-      case "TsDerivedSchema":
-        return [node.targetType];
       case "RecordSchema":
         return node.fields;
       case "TaggedUnionSchema":
         return node.variants;
       case "ImportedTsSchema":
-        return node.typeArguments ?? [];
+        return [node.typeNode];
       case "ServiceDeclaration":
         return node.members;
       case "ErrorDeclaration":

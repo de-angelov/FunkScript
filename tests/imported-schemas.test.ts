@@ -7,6 +7,7 @@ import { compileString } from "../src/compiler.js";
 import { format } from "../src/formatter/index.js";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { validateFunkScript } from "../src/lsp/server.js";
+import * as runtime from "../src/interop/runtime.js";
 
 function evaluateSchemaModule(tsCode: string): any {
   const cjs = ts.transpileModule(tsCode, {
@@ -22,6 +23,7 @@ function evaluateSchemaModule(tsCode: string): any {
     (mod: string) => {
       if (mod === "effect") return require("effect");
       if (mod === "ts-pattern") return require("ts-pattern");
+      if (mod === "funkscript/runtime") return runtime;
       return require(mod);
     },
     module,
@@ -34,14 +36,14 @@ describe("Imported TypeScript Schemas (TASK-096)", () => {
   const dummyFile = path.resolve(process.cwd(), "tests/imported-test.fun");
 
   describe("Syntax, Parsing, and Formatting", () => {
-    it("parses and formats ts schema declaration without export", () => {
-      const code = `import type { User as UserType } from "${fixturePath}"\n\nts schema User = UserType\n`;
+    it("parses and formats canonical fromTs declaration without export", () => {
+      const code = `import { fromTs } from "funkscript/schema"\nimport type { User as UserType } from "${fixturePath}"\n\nUser = fromTs(UserType)\n`;
       const formatted = format(code);
       expect(formatted).toBe(code);
     });
 
-    it("parses and formats export ts schema declaration", () => {
-      const code = `import type { User as UserType } from "${fixturePath}"\n\nexport ts schema User = UserType\n`;
+    it("parses and formats exported canonical fromTs declaration", () => {
+      const code = `import { fromTs } from "funkscript/schema"\nimport type { User as UserType } from "${fixturePath}"\n\nexport User = fromTs(UserType)\n`;
       const formatted = format(code);
       expect(formatted).toBe(code);
     });
@@ -61,19 +63,36 @@ describe("Imported TypeScript Schemas (TASK-096)", () => {
         Effect.runPromise(compileString(code, dummyFile)),
       ).rejects.toThrow("Expected '{ ... }' after 'ts'");
     });
+
+    it("rejects removed legacy TypeScript schema spellings with canonical guidance", async () => {
+      for (const code of [
+        "ts schema User = UserType",
+        "export ts schema User = UserType",
+        "schema User = from ts<UserType>",
+        "export schema User = fromTs<UserType>",
+        "schema User = fromTs(UserType)",
+      ]) {
+        await expect(
+          Effect.runPromise(compileString(code, dummyFile)),
+        ).rejects.toThrow(
+          /was removed\. Use `Name = fromTs\(Type\)` with `import \{ fromTs \} from "funkscript\/schema"`\./,
+        );
+      }
+    });
   });
 
   describe("Record / Struct Schema Derivation and Runtime Decoding", () => {
     it("generates Effect schema for struct with primitives, optionals, nullables, arrays, and unions", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { User as UserType } from "${fixturePath}"
 
-export ts schema User = UserType
+export User = fromTs(UserType)
 `.trim();
 
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain(
-        "export const User = Schema.Struct({",
+        "export const User = $funkscriptCallableSchema(Schema.Struct({",
       );
       expect(result.typescript).toContain("id: Schema.String");
       expect(result.typescript).toContain("name: Schema.String");
@@ -98,7 +117,7 @@ export ts schema User = UserType
         "export type User = typeof User.Type;",
       );
       expect(result.typescript).toContain(
-        "export const UserFromUnknown = (input: unknown): User => Schema.decodeUnknownSync(User)(input);",
+        "export const UserFromUnknown = (input: unknown): User => User(input);",
       );
 
       // Verify runtime decoding
@@ -188,20 +207,21 @@ export ts schema User = UserType
 
   describe("Primitive, Array, Record, and Union Schemas", () => {
     it("preserves tuple positions, optional elements, and instantiated generic arguments", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { FixedTuple, OptionalTuple, InstantiatedPair, InstantiatedValue } from "${fixturePath}"
 
-export ts schema Fixed = FixedTuple
-export ts schema Optional = OptionalTuple
-export ts schema PairValue = InstantiatedPair
-export ts schema GenericValue = InstantiatedValue
+export Fixed = fromTs(FixedTuple)
+export Optional = fromTs(OptionalTuple)
+export PairValue = fromTs(InstantiatedPair)
+export GenericValue = fromTs(InstantiatedValue)
 `.trim();
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain(
-        "Fixed = Schema.Tuple([Schema.String, Schema.Number])",
+        "Fixed = $funkscriptCallableSchema(Schema.Tuple([Schema.String, Schema.Number]))",
       );
       expect(result.typescript).toContain(
-        "Optional = Schema.Tuple([Schema.String, Schema.optional(Schema.Number)])",
+        "Optional = $funkscriptCallableSchema(Schema.Tuple([Schema.String, Schema.optional(Schema.Number)]))",
       );
       const mod = evaluateSchemaModule(result.typescript);
       expect(mod.FixedFromUnknown(["x", 2])).toEqual(["x", 2]);
@@ -215,12 +235,13 @@ export ts schema GenericValue = InstantiatedValue
     });
 
     it("preserves string, boolean, and numeric discriminated union variants", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { StringTagged, BooleanTagged, NumericTagged } from "${fixturePath}"
 
-export ts schema StringChoice = StringTagged
-export ts schema BooleanChoice = BooleanTagged
-export ts schema NumericChoice = NumericTagged
+export StringChoice = fromTs(StringTagged)
+export BooleanChoice = fromTs(BooleanTagged)
+export NumericChoice = fromTs(NumericTagged)
 `.trim();
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain('kind: Schema.Literal("text")');
@@ -275,10 +296,11 @@ export ts schema NumericChoice = NumericTagged
     });
 
     it("preserves nested discriminated union structures and supports exhaustive narrowing in match arms (TASK-176)", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { StripeEvent } from "${fixturePath}"
 
-export ts schema Event = StripeEvent
+export Event = fromTs(StripeEvent)
 
 export handle = (event: Event) =>
   match event
@@ -321,10 +343,11 @@ export handle = (event: Event) =>
       expect(mod.handle(failedEv)).toBe("card_declined");
 
       // Verify end-to-end type check passes cleanly
-      const checkSource = `
+      const checkSource = `import { fromTs } from "funkscript/schema"
+
 import type { StripeEvent } from "../tests/fixtures/imported-schemas/model.js"
 
-export ts schema Event = StripeEvent
+export Event = fromTs(StripeEvent)
 
 export handle = (event: Event) =>
   match event
@@ -342,10 +365,11 @@ export handle = (event: Event) =>
     });
 
     it("provides source-mapped diagnostic when match arm references non-existent variant property (TASK-176)", async () => {
-      const checkSource = `
+      const checkSource = `import { fromTs } from "funkscript/schema"
+
 import type { StripeEvent } from "../tests/fixtures/imported-schemas/model.js"
 
-export ts schema Event = StripeEvent
+export Event = fromTs(StripeEvent)
 
 export handle = (event: Event) =>
   match event
@@ -367,17 +391,18 @@ export handle = (event: Event) =>
       );
       expect(err).toBeDefined();
       expect(err!.file).toBe("src/test-imported.fun");
-      expect(err!.line).toBe(7);
+      expect(err!.line).toBe(9);
       expect(err!.message).toContain(
         "Property 'non_existent_field' does not exist",
       );
     });
 
     it("exhaustiveness checking flags missing union variants with a source-mapped error (TASK-176)", async () => {
-      const checkSource = `
+      const checkSource = `import { fromTs } from "funkscript/schema"
+
 import type { StripeEvent } from "../tests/fixtures/imported-schemas/model.js"
 
-export ts schema Event = StripeEvent
+export Event = fromTs(StripeEvent)
 
 export handle = (event: Event) =>
   match event
@@ -402,23 +427,28 @@ export handle = (event: Event) =>
       );
       expect(err).toBeDefined();
       expect(err!.file).toBe("src/test-imported.fun");
-      expect(err!.line).toBe(6);
+      expect(err!.line).toBe(8);
     });
 
     it("generates and decodes primitive schemas", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { StringAlias, NumberAlias, BooleanAlias } from "${fixturePath}"
 
-export ts schema Str = StringAlias
-export ts schema Num = NumberAlias
-export ts schema Bool = BooleanAlias
+export Str = fromTs(StringAlias)
+export Num = fromTs(NumberAlias)
+export Bool = fromTs(BooleanAlias)
 `.trim();
 
       const result = await Effect.runPromise(compileString(source, dummyFile));
-      expect(result.typescript).toContain("export const Str = Schema.String;");
-      expect(result.typescript).toContain("export const Num = Schema.Number;");
       expect(result.typescript).toContain(
-        "export const Bool = Schema.Boolean;",
+        "export const Str = $funkscriptCallableSchema(Schema.String);",
+      );
+      expect(result.typescript).toContain(
+        "export const Num = $funkscriptCallableSchema(Schema.Number);",
+      );
+      expect(result.typescript).toContain(
+        "export const Bool = $funkscriptCallableSchema(Schema.Boolean);",
       );
 
       const mod = evaluateSchemaModule(result.typescript);
@@ -431,16 +461,19 @@ export ts schema Bool = BooleanAlias
     });
 
     it("keeps boolean literal schemas exact", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { TrueLiteral, FalseLiteral } from "${fixturePath}"
 
-export ts schema AlwaysTrue = TrueLiteral
-export ts schema AlwaysFalse = FalseLiteral
+export AlwaysTrue = fromTs(TrueLiteral)
+export AlwaysFalse = fromTs(FalseLiteral)
 `.trim();
       const result = await Effect.runPromise(compileString(source, dummyFile));
-      expect(result.typescript).toContain("AlwaysTrue = Schema.Literal(true)");
       expect(result.typescript).toContain(
-        "AlwaysFalse = Schema.Literal(false)",
+        "AlwaysTrue = $funkscriptCallableSchema(Schema.Literal(true))",
+      );
+      expect(result.typescript).toContain(
+        "AlwaysFalse = $funkscriptCallableSchema(Schema.Literal(false))",
       );
       const mod = evaluateSchemaModule(result.typescript);
       expect(mod.AlwaysTrueFromUnknown(true)).toBe(true);
@@ -450,10 +483,11 @@ export ts schema AlwaysFalse = FalseLiteral
     });
 
     it("documents optional undefined and extra-key decode behavior", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { OptionalUndefined } from "${fixturePath}"
 
-export ts schema OptionalValue = OptionalUndefined
+export OptionalValue = fromTs(OptionalUndefined)
 `.trim();
       const result = await Effect.runPromise(compileString(source, dummyFile));
       const mod = evaluateSchemaModule(result.typescript);
@@ -468,19 +502,20 @@ export ts schema OptionalValue = OptionalUndefined
     });
 
     it("generates and decodes array schemas", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { StringArray, ReadonlyNumberArray } from "${fixturePath}"
 
-export ts schema Strings = StringArray
-export ts schema Numbers = ReadonlyNumberArray
+export Strings = fromTs(StringArray)
+export Numbers = fromTs(ReadonlyNumberArray)
 `.trim();
 
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain(
-        "export const Strings = Schema.Array(Schema.String);",
+        "export const Strings = $funkscriptCallableSchema(Schema.Array(Schema.String));",
       );
       expect(result.typescript).toContain(
-        "export const Numbers = Schema.Array(Schema.Number);",
+        "export const Numbers = $funkscriptCallableSchema(Schema.Array(Schema.Number));",
       );
 
       const mod = evaluateSchemaModule(result.typescript);
@@ -491,15 +526,16 @@ export ts schema Numbers = ReadonlyNumberArray
     });
 
     it("generates and decodes record / index-signature schemas", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { StringNumberRecord } from "${fixturePath}"
 
-export ts schema Dict = StringNumberRecord
+export Dict = fromTs(StringNumberRecord)
 `.trim();
 
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain(
-        "export const Dict = Schema.Record(Schema.String, Schema.Number);",
+        "export const Dict = $funkscriptCallableSchema(Schema.Record(Schema.String, Schema.Number));",
       );
 
       const mod = evaluateSchemaModule(result.typescript);
@@ -508,19 +544,20 @@ export ts schema Dict = StringNumberRecord
     });
 
     it("generates and decodes union schemas", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { StatusUnion, MixedUnion } from "${fixturePath}"
 
-export ts schema Status = StatusUnion
-export ts schema Mixed = MixedUnion
+export Status = fromTs(StatusUnion)
+export Mixed = fromTs(MixedUnion)
 `.trim();
 
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain(
-        'export const Status = Schema.Union([Schema.Literal("active"), Schema.Literal("inactive")]);',
+        'export const Status = $funkscriptCallableSchema(Schema.Union([Schema.Literal("active"), Schema.Literal("inactive")]));',
       );
       expect(result.typescript).toContain(
-        "export const Mixed = Schema.NullOr(Schema.Union([Schema.String, Schema.Number]));",
+        "export const Mixed = $funkscriptCallableSchema(Schema.NullOr(Schema.Union([Schema.String, Schema.Number])));",
       );
 
       const mod = evaluateSchemaModule(result.typescript);
@@ -535,15 +572,16 @@ export ts schema Mixed = MixedUnion
     });
 
     it("generates and decodes nested struct schemas", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { NestedUser } from "${fixturePath}"
 
-export ts schema Nested = NestedUser
+export Nested = fromTs(NestedUser)
 `.trim();
 
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain(
-        "export const Nested = Schema.Struct({",
+        "export const Nested = $funkscriptCallableSchema(Schema.Struct({",
       );
       expect(result.typescript).toContain("avatar: Schema.String");
       expect(result.typescript).toContain(
@@ -562,11 +600,11 @@ export ts schema Nested = NestedUser
 
   describe("Rejection of Unsupported Types", () => {
     it("reports the nested path and actionable schema diagnostics in the editor and check command", async () => {
-      const source = `import type { NestedUnsupported } from "${fixturePath}.js"\nexport ts schema Bad = NestedUnsupported`;
+      const source = `import { fromTs } from "funkscript/schema"\nimport type { NestedUnsupported } from "${fixturePath}.js"\nexport Bad = fromTs(NestedUnsupported)`;
       const editorDiagnostic = validateFunkScript(source, dummyFile)[0];
       expect(editorDiagnostic).toMatchObject({
         code: "FS_IMPORTED_SCHEMA",
-        range: { start: { line: 1 } },
+        range: { start: { line: 2 } },
         data: {
           suggestedAction: expect.stringContaining("concrete data type"),
         },
@@ -597,7 +635,7 @@ export ts schema Nested = NestedUser
       );
       expect(result.diagnostics[0]).toMatchObject({
         diagnosticCode: "FS_IMPORTED_SCHEMA",
-        line: 2,
+        line: 3,
         suggestedAction: expect.stringContaining("concrete data type"),
       });
       expect(result.formattedOutput).toContain(
@@ -609,10 +647,11 @@ export ts schema Nested = NestedUser
     });
 
     it("rejects function types with actionable diagnostic", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { TypeWithFunction } from "${fixturePath}"
 
-ts schema Bad = TypeWithFunction
+Bad = fromTs(TypeWithFunction)
 `.trim();
 
       await expect(
@@ -621,10 +660,11 @@ ts schema Bad = TypeWithFunction
     });
 
     it("rejects 'any' with actionable diagnostic without silent widening", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { TypeWithAny } from "${fixturePath}"
 
-ts schema Bad = TypeWithAny
+Bad = fromTs(TypeWithAny)
 `.trim();
 
       await expect(
@@ -633,10 +673,11 @@ ts schema Bad = TypeWithAny
     });
 
     it("rejects 'unknown' with actionable diagnostic", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { TypeWithUnknown } from "${fixturePath}"
 
-ts schema Bad = TypeWithUnknown
+Bad = fromTs(TypeWithUnknown)
 `.trim();
 
       await expect(
@@ -647,10 +688,11 @@ ts schema Bad = TypeWithUnknown
     });
 
     it("rejects Date and built-in instances with actionable diagnostic", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { TypeWithDate } from "${fixturePath}"
 
-ts schema Bad = TypeWithDate
+Bad = fromTs(TypeWithDate)
 `.trim();
 
       await expect(
@@ -661,10 +703,11 @@ ts schema Bad = TypeWithDate
     });
 
     it("rejects class instances with actionable diagnostic", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { UserClass } from "${fixturePath}"
 
-ts schema Bad = UserClass
+Bad = fromTs(UserClass)
 `.trim();
 
       await expect(
@@ -673,10 +716,11 @@ ts schema Bad = UserClass
     });
 
     it("derives recursive record schemas and validates nested values", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { RecursiveTree as TreeType } from "${fixturePath}.js"
 
-export ts schema Tree = TreeType
+export Tree = fromTs(TreeType)
 `.trim();
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain("Schema.suspend(");
@@ -717,7 +761,7 @@ export ts schema Tree = TreeType
     });
 
     it("supports optional recursive fields while rejecting invalid nested values", async () => {
-      const source = `import type { OptionalRecursiveTree as NodeType } from "${fixturePath}.js"\nexport schema Node = fromTs<NodeType>`;
+      const source = `import { fromTs } from "funkscript/schema"\nimport type { OptionalRecursiveTree as NodeType } from "${fixturePath}.js"\nexport Node = fromTs(NodeType)`;
       const result = await Effect.runPromise(compileString(source, dummyFile));
       const checked = await Effect.runPromise(
         typeCheckVirtualFiles(
@@ -746,21 +790,22 @@ export ts schema Tree = TreeType
     });
 
     it("continues rejecting functions and non-root recursive cycles", async () => {
-      const unsupported = `import type { RecursiveWithFunction } from "${fixturePath}"\nts schema Bad = RecursiveWithFunction`;
+      const unsupported = `import { fromTs } from "funkscript/schema"\nimport type { RecursiveWithFunction } from "${fixturePath}"\nBad = fromTs(RecursiveWithFunction)`;
       await expect(
         Effect.runPromise(compileString(unsupported, dummyFile)),
       ).rejects.toThrow(/Method 'RecursiveWithFunction.callback'/);
-      const nested = `import type { NestedRecursiveRoot } from "${fixturePath}"\nts schema Bad = NestedRecursiveRoot`;
+      const nested = `import { fromTs } from "funkscript/schema"\nimport type { NestedRecursiveRoot } from "${fixturePath}"\nBad = fromTs(NestedRecursiveRoot)`;
       await expect(
         Effect.runPromise(compileString(nested, dummyFile)),
       ).rejects.toThrow(/Recursive type 'NestedRecursiveNode'/);
     });
 
     it("rejects non-existent types with diagnostic", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import type { NonExistent } from "${fixturePath}"
 
-ts schema Bad = NonExistent
+Bad = fromTs(NonExistent)
 `.trim();
 
       await expect(
@@ -786,7 +831,7 @@ ts schema Bad = NonExistent
           "export interface Config { timeout: number }\n",
           "utf8",
         );
-        const funSource = `import type { Config as ConfigType } from "./dynamic"\n\nexport ts schema Config = ConfigType\n`;
+        const funSource = `import { fromTs } from "funkscript/schema"\nimport type { Config as ConfigType } from "./dynamic"\n\nexport Config = fromTs(ConfigType)\n`;
         const res1 = await Effect.runPromise(compileString(funSource, funFile));
         expect(res1.typescript).toContain("timeout: Schema.Number");
         expect(res1.typescript).not.toContain("retries: Schema.Number");
@@ -808,7 +853,8 @@ ts schema Bad = NonExistent
 
   describe("Option<T> and generic TypeReferenceNode probing", () => {
     it("derives Schema.Option for Option<T> fields and preserves typeArgs when probing generic types", async () => {
-      const source = `
+      const source = `import { fromTs } from "funkscript/schema"
+
 import { Option } from "effect"
 
 ts {
@@ -819,7 +865,7 @@ ts {
   }
 }
 
-export ts schema StringBox = Box<String>
+export StringBox = fromTs(Box<String>)
 `.trim();
       const result = await Effect.runPromise(compileString(source, dummyFile));
       expect(result.typescript).toContain("value: Schema.String");
@@ -863,7 +909,7 @@ export make = (note: Option<String>): GenericBox<String> => ({ value: "hi", note
       }
     });
   });
-  describe("Local .fun imports with fromTs<> schemas", () => {
+  describe("Local .fun imports with canonical fromTs schemas", () => {
     it("resolves imported schemas beside a .fun module import", async () => {
       const tempDir = path.resolve(
         process.cwd(),
@@ -878,7 +924,8 @@ export make = (note: Option<String>): GenericBox<String> => ({ value: "hi", note
           "export error Boom = { message: String }\n",
           "utf8",
         );
-        const source = `
+        const source = `import { fromTs } from "funkscript/schema"
+
 import { Boom } from "./errors.fun"
 
 ts {
@@ -887,7 +934,7 @@ ts {
   }
 }
 
-export schema ThingSchema = fromTs<Thing>
+export ThingSchema = fromTs(Thing)
 export fail = () => Boom({ message: "x" })
 `.trim();
         await fs.writeFile(appFile, source, "utf8");

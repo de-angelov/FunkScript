@@ -811,7 +811,7 @@ export renderTable = (props: { columns: Array<{ width: Option<Number> }>, title:
   it("automatically derives runtime schema fields from compile-time record contracts", async () => {
     const source = `
 schema Address = { street: String, suite: Option<String> }
-export ts schema User = { name: String, address: Address }
+export schema User = { name: String, address: Address }
 export readStreet = (user: User) => user.address.street
 `;
     const checked = await typeCheck(source, "contract-in-schema.fun");
@@ -855,28 +855,16 @@ export readPointX = (env: PointEnvelope) => env.box.value.x
     expect(readPointX(ptEnv)).toBe(42);
   });
 
-  it("derives runtime schema when aliasing record contracts via export ts schema", async () => {
+  it("rejects removed ts schema alias syntax for local record contracts", async () => {
     const source = `
 schema Address = { street: String, zip: Option<String> }
 export ts schema AddressSchema = Address
 export readZip = (addr: AddressSchema) => addr.zip
 `;
-    const checked = await typeCheck(source, "contract-alias-schema.fun");
-    expect(checked.success, checked.formattedOutput).toBe(true);
-    const compiled = await compile(source, "contract-alias-schema.fun");
-    expect(compiled.typescript).toContain("const Address = Schema.Struct({");
-    expect(compiled.typescript).toContain(
-      "export const AddressSchema = Address;",
+    await expectCompileError(
+      source,
+      'Legacy `ts schema Name = Type` syntax was removed. Use `Name = fromTs(Type)` with `import { fromTs } from "funkscript/schema"`.',
     );
-    const { AddressSchemaFromUnknown, readZip } = await execute(source);
-    const decoded = AddressSchemaFromUnknown({
-      street: "789 Pine Rd",
-      zip: "90210",
-    });
-    expect(readZip(decoded)).toEqual(Option.some("90210"));
-    const decodedNoZip = AddressSchemaFromUnknown({ street: "789 Pine Rd" });
-    expect(readZip(decodedNoZip)).toEqual(Option.none());
-    expect(() => AddressSchemaFromUnknown({ zip: "90210" })).toThrow();
   });
   it("decodes Option callback fields, defaults, literal fields, and Promise callbacks", async () => {
     const source = `export schema Props = {

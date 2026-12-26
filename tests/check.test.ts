@@ -343,6 +343,8 @@ x = (
 
     it("makes ambient type-fest utility types available in .fun source files and passes type checking", async () => {
       const code = `
+import { fromTs } from "funkscript/schema"
+
 ts {
   type Base = { id: string } & { name: string; age: number }
   type Flattened = Simplify<Base>
@@ -352,9 +354,9 @@ ts {
   type UserId = Tagged<string, "UserId">
 }
 
-export schema User = from ts<Flattened>
-export schema UserWithoutAge = from ts<WithoutAge>
-export schema UserOptAge = from ts<OptAge>
+export User = fromTs(Flattened)
+export UserWithoutAge = fromTs(WithoutAge)
+export UserOptAge = fromTs(OptAge)
 `.trim();
 
       const result = await Effect.runPromise(

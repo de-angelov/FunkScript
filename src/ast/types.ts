@@ -102,7 +102,6 @@ export interface SchemaDeclaration extends NodeBase {
   id: UpperIdentifier;
   typeParams?: TypeParameter[];
   body: SchemaBody;
-  isTs?: boolean;
 }
 
 export type SchemaBody =
@@ -111,13 +110,7 @@ export type SchemaBody =
   | StructuralUnionSchema
   | RefinementSchema
   | TypeSignatureSchema
-  | TsDerivedSchema
   | ImportedTsSchema;
-
-export interface TsDerivedSchema extends NodeBase {
-  kind: "TsDerivedSchema";
-  targetType: TypeNode;
-}
 
 export interface RecordSchema extends NodeBase {
   kind: "RecordSchema";
@@ -168,10 +161,8 @@ export interface TypeSignatureSchema extends NodeBase {
 export interface ImportedTsSchema extends NodeBase {
   kind: "ImportedTsSchema";
   /** Local adapter name for a declaration written as User = fromTs(UserType). */
-  adapterName?: string;
+  adapterName: string;
   typeNode: TypeNode;
-  typeArgs: TypeNode[];
-  typeArguments: TypeNode[];
 }
 
 export interface ErrorDeclaration extends NodeBase {

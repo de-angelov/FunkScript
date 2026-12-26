@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Breaking change** — Remove legacy TypeScript schema adapter spellings
+  `schema User = from ts<UserProfile>`, `schema User = fromTs<UserProfile>`,
+  and `ts schema User = UserProfile`. Derive schemas with
+  `User = fromTs(UserProfile)` after
+  `import { fromTs } from "funkscript/schema"`. The removed forms now fail
+  with an actionable diagnostic pointing to the canonical syntax.
+- Exported `fromTs` schemas expose their generated TypeScript types to
+  TypeScript tooling. With a type view or the TypeScript 7 content mapper,
+  consumers can use `import type { User } from "./model.fun"`.
+
 ## 0.3.0
 
 - **Breaking change** — Replace `JSOptional<T>` with `JSNullish<T>`. A direct

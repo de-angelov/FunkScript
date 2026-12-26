@@ -411,36 +411,31 @@ export schema Shape =
     expect(format(formatted)).toBe(formatted);
   });
 
-  it("formats ts schema declaration modifier syntax and preserves idempotence", () => {
-    const unformatted = `
-ts schema User = UserType
-export ts schema Admin = AdminType<String>
-ts schema Point = { x: Number, y: Number }
-
-ts schema Config = {
-  timeout: Number
-}
-`.trim();
-    const formatted = format(unformatted);
-    expect(formatted).toBe(
-      `ts schema User = UserType\nexport ts schema Admin = AdminType<String>\nts schema Point = { x: Number, y: Number }\n\nts schema Config = {\n  timeout: Number\n}\n`,
-    );
-    expect(format(formatted)).toBe(formatted);
+  it("rejects removed legacy TypeScript schema spellings", () => {
+    for (const source of [
+      "ts schema User = UserType",
+      "export ts schema User = UserType",
+      "schema User = from ts<UserType>",
+      "export schema User = fromTs<UserType>",
+    ]) {
+      expect(() => format(source)).toThrowError(/was removed/);
+    }
   });
 
-  it("formats imported TypeScript schema declarations idempotently", () => {
+  it("formats canonical imported TypeScript schema bindings idempotently", () => {
     const unformatted = `
+import { fromTs } from "funkscript/schema"
 import { User as UserType } from "./model"
 
-schema User = from ts<UserType>
-export schema Admin = fromTs<AdminType>
-schema Container<T> = fromTs<ContainerType<T>>
-schema Pair = fromTs<FirstType, SecondType>
+User = fromTs(UserType)
+export Admin = fromTs(AdminType)
+Container = fromTs(ContainerType<Number>)
+Pair = fromTs(PairType<String, Number>)
 `.trim();
 
     const formatted = format(unformatted);
     expect(formatted).toBe(
-      `import { User as UserType } from "./model"\n\nschema User = fromTs<UserType>\nexport schema Admin = fromTs<AdminType>\nschema Container<T> = fromTs<ContainerType<T>>\nschema Pair = fromTs<FirstType, SecondType>\n`,
+      `import { fromTs } from "funkscript/schema"\nimport { User as UserType } from "./model"\n\nUser = fromTs(UserType)\nexport Admin = fromTs(AdminType)\nContainer = fromTs(ContainerType<Number>)\nPair = fromTs(PairType<String, Number>)\n`,
     );
     expect(format(formatted)).toBe(formatted);
   });

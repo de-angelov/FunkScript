@@ -320,17 +320,8 @@ class EscapeAuditVisitor {
       case "TypeSignatureSchema":
         this.visitTypeNode(body.signature, declaration);
         return;
-      case "TsDerivedSchema":
-        this.visitTypeNode(body.targetType, declaration);
-        return;
       case "ImportedTsSchema":
         this.visitTypeNode(body.typeNode, declaration);
-        for (const arg of body.typeArgs) {
-          this.visitTypeNode(arg, declaration);
-        }
-        for (const arg of body.typeArguments) {
-          this.visitTypeNode(arg, declaration);
-        }
         return;
     }
   }

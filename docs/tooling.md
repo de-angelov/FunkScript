@@ -186,6 +186,8 @@ files; `outDir` changes the cache directory and must also be reflected in `rootD
 Use distinct output directories for configurations with different source sets. The cache
 is generated and must not contain hand-edited files. A `.fun` and `.funx` with the same
 stem in the source set are rejected because their JavaScript-style import is ambiguous.
+The view exposes exported TypeScript types, including types generated for `fromTs`
+schemas, so TypeScript consumers can use `import type { User } from "./model.fun"`.
 
 When framework type generation runs without starting Vite, generate the view explicitly
 with the CLI before the framework's generator and TypeScript check:

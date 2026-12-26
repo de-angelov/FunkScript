@@ -786,25 +786,32 @@ export describeMade = match makeAuth("u", "t")
     });
   });
 
-  it("compiles ts schema declarations for imported TypeScript types and structural types", async () => {
+  it("compiles canonical fromTs schemas for TypeScript types and structural schema declarations", async () => {
     const code = `
+import { fromTs } from "funkscript/schema"
+
 ts { type UserType = { id: string } }
-export ts schema User = UserType
-export ts schema Config = { timeout: Number }
+export User = fromTs(UserType)
+export schema Config = { timeout: Number }
 `.trim();
 
     const res = await compile(code);
     expect(res.typescript).toContain(`import { Schema } from "effect";`);
-    expect(res.typescript).toContain(`export const User = Schema.Struct({`);
+    expect(res.typescript).toContain(
+      `export const User = $funkscriptCallableSchema(Schema.Struct({`,
+    );
     expect(res.typescript).toContain(`export type User = typeof User.Type;`);
     expect(res.typescript).toContain(
-      `export const UserFromUnknown = (input: unknown): User => Schema.decodeUnknownSync(User)(input);`,
+      `export const UserFromUnknown = (input: unknown): User => User(input);`,
     );
     expect(res.typescript).toContain(`export const Config = Schema.Struct({`);
     expect(res.typescript).toContain(`timeout: Schema.Number`);
 
-    const { ConfigFromUnknown } = evalTypescript(res.typescript).exports;
+    const { ConfigFromUnknown, UserFromUnknown } = evalTypescript(
+      res.typescript,
+    ).exports;
     expect(ConfigFromUnknown({ timeout: 5000 })).toEqual({ timeout: 5000 });
+    expect(UserFromUnknown({ id: "u1" })).toEqual({ id: "u1" });
   });
 
   it("compiles 'js' keyword for interop (export js and effect ingress)", async () => {

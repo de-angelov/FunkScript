@@ -9,7 +9,7 @@ import {
   recordContractType,
 } from "../compiler/record-contracts.js";
 import { FunkScriptError } from "../errors.js";
-import { PRIMITIVE_TYPES, emitPropertyKey } from "./types.js";
+import { emitPropertyKey } from "./types.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import {
   emitCheckedRecordDecoder,
@@ -260,50 +260,13 @@ export function emitSchemaDeclaration(
     case "TypeSignatureSchema": {
       return `${exp}type ${name}${ctx.emitTypeParameters(decl.typeParams)} = ${ctx.emitTypeNode(decl.body.signature)};`;
     }
-    case "TsDerivedSchema": {
-      ctx.addEffectImport("Schema");
-      let schemaExpr: string;
-      const targetType = decl.body.targetType;
-      if (
-        targetType.kind === "TypeReferenceNode" &&
-        ctx.options.importedSchemas?.has(decl.id.name)
-      ) {
-        schemaExpr = ctx.options.importedSchemas.get(decl.id.name)!;
-      } else if (
-        targetType.kind === "TypeReferenceNode" &&
-        ctx.recordContracts.has(targetType.name.name)
-      ) {
-        schemaExpr = emitSchemaTypeField(ctx, targetType);
-      } else if (
-        targetType.kind === "TypeReferenceNode" &&
-        !PRIMITIVE_TYPES[targetType.name.name] &&
-        targetType.name.name !== "Duration" &&
-        targetType.name.name !== "UUID" &&
-        !ctx.declaredTypeNames.has(targetType.name.name) &&
-        targetType.name.name !== "Option" &&
-        targetType.name.name !== "Array" &&
-        targetType.name.name !== "Record"
-      ) {
-        schemaExpr =
-          ctx.options.importedSchemas?.get(decl.id.name) ??
-          emitUnknownSchemaCast(ctx, targetType);
-      } else {
-        schemaExpr =
-          ctx.options.importedSchemas?.get(decl.id.name) ??
-          emitSchemaTypeField(ctx, targetType);
-      }
-      return `${exp}const ${name} = ${schemaExpr};\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
-    }
     case "ImportedTsSchema": {
       ctx.addEffectImport("Schema");
       const schemaExpr =
         ctx.options.importedSchemas?.get(decl.id.name) ??
         emitUnknownSchemaCast(ctx, decl.body.typeNode);
-      if (decl.body.adapterName) {
-        ctx.needsCallableSchema = true;
-        return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => ${name}(input);`;
-      }
-      return `${exp}const ${name} = ${schemaExpr};\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => Schema.decodeUnknownSync(${name})(input);`;
+      ctx.needsCallableSchema = true;
+      return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => ${name}(input);`;
     }
   }
 }

@@ -28,7 +28,6 @@ const DATA_SCHEMA_BODIES = new Set([
   "TaggedUnionSchema",
   "StructuralUnionSchema",
   "ImportedTsSchema",
-  "TsDerivedSchema",
 ]);
 
 function dataSchemas(
