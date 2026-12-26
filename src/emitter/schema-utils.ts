@@ -57,6 +57,9 @@ const fieldTransforms = new Set([
   "assign",
 ]);
 const fieldWrappers = new Set([
+  "NullOr",
+  "NullishOr",
+  "UndefinedOr",
   "optionalKey",
   "requiredKey",
   "optional",
@@ -92,7 +95,7 @@ function emitFieldTransform(
   }
   const args = expr.args.map((arg) => {
     if (
-      arg.kind === "Identifier" &&
+      (arg.kind === "Identifier" || arg.kind === "UpperIdentifier") &&
       fieldWrappers.has(arg.name) &&
       isUnbound(ctx, arg.name)
     ) {
@@ -119,7 +122,14 @@ export function isMapFieldsStage(
   return (
     name === "pick" ||
     name === "omit" ||
-    (name === "map" && arg.kind === "Identifier" && fieldWrappers.has(arg.name))
+    (name === "map" &&
+      (((arg.kind === "Identifier" || arg.kind === "UpperIdentifier") &&
+        (fieldWrappers.has(arg.name) || arg.name === "JSNullish") &&
+        isUnbound(ctx, arg.name)) ||
+        (arg.kind === "MemberExpression" &&
+          arg.object.kind === "UpperIdentifier" &&
+          arg.object.name === "Schema" &&
+          fieldWrappers.has(arg.property.name))))
   );
 }
 
@@ -142,6 +152,18 @@ export function emitSchemaPipeline(
         stage.callee.kind === "Identifier" &&
         stage.callee.name !== "mapFields"
       ) {
+        const [wrapper] = stage.args;
+        if (
+          stage.callee.name === "map" &&
+          wrapper.kind === "UpperIdentifier" &&
+          wrapper.name === "JSNullish"
+        ) {
+          ctx.addEffectImport("Struct");
+          ctx.addEffectImport("Schema");
+          schema +=
+            ".mapFields(Struct.map(Schema.NullishOr)).mapFields(Struct.map(Schema.optionalKey))";
+          continue;
+        }
         schema += `.mapFields(${emitFieldTransform(ctx, stage)})`;
         continue;
       }

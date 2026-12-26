@@ -86,3 +86,69 @@ schema Changed = Person |> mapFields(map(optionalKey))
     expect(typescript).not.toContain("Struct.");
   });
 });
+
+describe("schema decoders and nullish field transformations", () => {
+  it("rejects unresolved pipeline bases instead of decoding through Unknown", async () => {
+    await expect(
+      Effect.runPromise(
+        compileString(
+          "schema Bad = Schema.NoSuchDecoder |> check(isMinLength(2))",
+        ),
+      ),
+    ).rejects.toThrow(/runtime schema/);
+  });
+
+  it("uses the actual qualified decoder before checks and branding", async () => {
+    const { typescript } = await Effect.runPromise(
+      compileString(`
+import { Schema } from "effect"
+export schema Name = Schema.Trim |> check(isMinLength(2)) |> brand("Name")
+export schema Profile = { name: Schema.Trim |> check(isMinLength(2)) }
+`),
+    );
+    expect(typescript).not.toContain("Schema.Unknown");
+    expect(typescript).toContain("type Name = typeof Name.Type");
+    const { NameFromUnknown, ProfileFromUnknown } =
+      evalTypescript(typescript).exports;
+    expect(NameFromUnknown("  Ada  ")).toBe("Ada");
+    expect(ProfileFromUnknown({ name: " Ada " })).toEqual({ name: "Ada" });
+    expect(() => NameFromUnknown(" a ")).toThrow();
+    expect(() => ProfileFromUnknown({ name: "  " })).toThrow();
+  });
+
+  it("keeps required nullable keys distinct from optional JSNullish keys", async () => {
+    const { typescript } = await Effect.runPromise(
+      compileString(`
+import { Schema } from "effect"
+schema Base = { name: String |> check(isMinLength(2)) }
+export schema Nullable = Base |> map(NullOr)
+export schema Nullish = Base |> map(NullishOr)
+export schema Missing = Base |> map(Schema.UndefinedOr)
+export schema Form = Base |> map(JSNullish)
+`),
+    );
+    const {
+      NullableFromUnknown,
+      NullishFromUnknown,
+      MissingFromUnknown,
+      FormFromUnknown,
+    } = evalTypescript(typescript, { scope: { Struct } }).exports;
+    expect(() => NullableFromUnknown({})).toThrow();
+    expect(() => NullableFromUnknown({ name: undefined })).toThrow();
+    expect(NullableFromUnknown({ name: null })).toEqual({ name: null });
+    expect(() => NullishFromUnknown({})).toThrow();
+    expect(NullishFromUnknown({ name: undefined })).toStrictEqual({
+      name: undefined,
+    });
+    expect(() => MissingFromUnknown({ name: null })).toThrow();
+    for (const input of [
+      {},
+      { name: undefined },
+      { name: null },
+      { name: "Ada" },
+    ]) {
+      expect(FormFromUnknown(input)).toStrictEqual(input);
+    }
+    expect(() => FormFromUnknown({ name: "x" })).toThrow();
+  });
+});

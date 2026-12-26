@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Struct } from "effect";
 import { z } from "zod";
 import * as v from "valibot";
 import { fromZod, toZod, fromValibot, toValibot } from "funkscript/schema";
@@ -133,4 +133,102 @@ export Page = derive(PageType<UserType>)
       expect(typescript).not.toContain("fromTs");
     },
   );
+});
+
+describe("external object projections", () => {
+  it("preserves field transformations, validation and optional keys", () => {
+    const zod = fromZod(
+      z.object({
+        name: z.string().trim().min(2),
+        secret: z.string(),
+        bio: z.string().optional(),
+      }),
+    );
+    const valibot = fromValibot(
+      v.object({
+        name: v.pipe(v.string(), v.trim(), v.minLength(2)),
+        secret: v.string(),
+        bio: v.optional(v.string()),
+      }),
+    );
+    for (const original of [zod, valibot]) {
+      const view = original.mapFields(Struct.omit(["secret"]));
+      const decode = Schema.decodeUnknownSync(view);
+      expect(decode({ name: " Ada ", secret: "hidden" })).toEqual({
+        name: "Ada",
+      });
+      expect(() => decode({ name: " x " })).toThrow();
+      expect(() => original({ name: " Ada " })).toThrow();
+      const patch = Schema.decodeUnknownSync(
+        view.mapFields(Struct.map(Schema.optionalKey)),
+      );
+      expect(patch({})).toEqual({});
+      expect(() => patch({ name: undefined })).toThrow();
+      expect(() => patch({ name: "x" })).toThrow();
+      expect(patch({ name: " Ada " })).toEqual({ name: "Ada" });
+    }
+  });
+
+  it("keeps async field decoding and rejects unsafe whole-object projections", async () => {
+    const remote = fromValibot(
+      v.objectAsync({
+        name: v.pipeAsync(
+          v.string(),
+          v.transformAsync(async (s) => s.trim()),
+        ),
+      }),
+    );
+    const view = remote.mapFields(Struct.pick(["name"]));
+    expect(await Schema.decodeUnknownPromise(view)({ name: " Ada " })).toEqual({
+      name: "Ada",
+    });
+    const checked = fromZod(z.object({ name: z.string() }).refine(() => false));
+    expect(() => checked.mapFields(Struct.pick(["name"]))).toThrow(
+      /plain Zod object/,
+    );
+    const piped = fromValibot(
+      v.pipe(
+        v.object({ name: v.string() }),
+        v.check(() => false),
+      ),
+    );
+    expect(() => piped.mapFields(Struct.pick(["name"]))).toThrow(
+      /plain Valibot object/,
+    );
+    const defaults = fromZod(z.object({ name: z.string().default("guest") }));
+    expect(() => defaults.mapFields(Struct.pick(["name"]))).toThrow(/default/);
+    expect(defaults({})).toEqual({ name: "guest" });
+    expect("mapFields" in fromValibot(v.string())).toBe(false);
+    expect("mapFields" in fromZod(z.string())).toBe(false);
+  });
+
+  it("type checks projected fields from both adapters and rejects removed keys", async () => {
+    const source = `import { fromZod, fromValibot } from "funkscript/schema"
+import { z } from "zod"
+import * as v from "valibot"
+
+Account = fromZod(z.object({ name: z.string(), secret: z.string() }))
+Product = fromValibot(v.object({ name: v.string(), secret: v.string() }))
+export schema PublicAccount = Account |> pick(["name"])
+export schema PublicProduct = Product |> omit(["secret"])
+export schema Patch = Product |> map(optionalKey)
+export schema Form = Account |> map(JSNullish)
+export read = (a: PublicAccount, p: PublicProduct): String => a.name + p.name
+`;
+    const check = (code: string) =>
+      Effect.runPromise(
+        typeCheckVirtualFiles(
+          { "tests/derive.fun": code },
+          { compilerOptions: { rootDir: "." } },
+        ),
+      );
+    expect((await check(source)).diagnostics).toEqual([]);
+    const invalid = await check(
+      source +
+        "export leak = (a: PublicAccount, p: PublicProduct) => a.secret + p.secret\n",
+    );
+    expect(
+      invalid.diagnostics.filter((d) => d.message.includes("secret")),
+    ).toHaveLength(2);
+  });
 });

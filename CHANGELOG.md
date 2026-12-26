@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Preserve qualified Effect decoders such as `Schema.Trim` in schema
+  pipelines and record fields so checks run on the decoded value.
+- Derive fields with `map(NullOr)`, `map(UndefinedOr)`, `map(NullishOr)`
+  and `map(JSNullish)`. Only the last also makes required keys optional.
+- Derive Effect structs from plain Zod and Valibot objects with `pick`,
+  `omit` and field maps. Project before adding whole-object rules or defaults.
+
 - **Breaking change** — Remove legacy TypeScript schema adapter spellings
   `schema User = from ts<UserProfile>`, `schema User = fromTs<UserProfile>`,
   and `ts schema User = UserProfile`. Derive schemas with

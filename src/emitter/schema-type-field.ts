@@ -1,3 +1,4 @@
+import { isEffectSchemaValue } from "../compiler/record-contracts.js";
 import { isJSNullishType } from "../ast/fields.js";
 import type { TypeNode } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
@@ -25,6 +26,14 @@ export function emitSchemaTypeField(
     options.deferRuntimeReferences
       ? `Schema.suspend(() => ${expression})`
       : expression;
+  // Effect schema values such as Schema.Trim are decoders, not opaque TS types.
+  if (
+    typeNode.kind === "QualifiedTypeReferenceNode" &&
+    isEffectSchemaValue(typeNode)
+  ) {
+    ctx.addEffectImport("Schema");
+    return typeNode.parts.map((part) => part.name).join(".");
+  }
   if (
     typeNode.kind === "QualifiedTypeReferenceNode" ||
     typeNode.kind === "TypeQueryNode" ||

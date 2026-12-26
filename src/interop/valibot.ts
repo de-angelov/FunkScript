@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as v from "valibot";
+import { attachObjectFields, type ObjectProjection } from "./object-fields.js";
 import { wrapCallableEffectSchema } from "./callable-schema.js";
 
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
@@ -135,7 +136,10 @@ type ValibotSchema = v.GenericSchema | v.GenericSchemaAsync;
 type Wrapped<T extends ValibotSchema> = Schema.Codec<
   v.InferOutput<T>,
   v.InferInput<T>
->;
+> &
+  (T extends { type: "object"; entries: v.ObjectEntriesAsync }
+    ? ObjectProjection<v.InferOutput<T>, v.InferInput<T>>
+    : unknown);
 
 /** Synchronous schemas retain the callable shorthand. Async schemas require an Effect or Promise decoder. */
 export function fromValibot<T extends v.GenericSchema>(
@@ -162,7 +166,33 @@ export function fromValibot(
       return finish(v.safeParse(schema, input, config));
     },
   );
-  return schema.async ? wrapped : wrapCallableEffectSchema(wrapped);
+  const result = schema.async ? wrapped : wrapCallableEffectSchema(wrapped);
+  if (schema.type === "object" && "entries" in schema) {
+    attachObjectFields(result, () => {
+      if ("pipe" in schema || "fallback" in schema) {
+        throw new TypeError(
+          "Derive fields from a plain Valibot object before adding object pipelines or fallbacks.",
+        );
+      }
+      return Object.fromEntries(
+        Object.entries(schema.entries as v.ObjectEntriesAsync).map(
+          ([key, field]) => {
+            if ("default" in field && field.default !== undefined) {
+              throw new TypeError(
+                `Derive fields before adding a default to Valibot field '${key}'.`,
+              );
+            }
+            const codec = fromValibot(field);
+            const optional = ["optional", "exact_optional", "nullish"].includes(
+              field.type,
+            );
+            return [key, optional ? Schema.optionalKey(codec) : codec];
+          },
+        ),
+      );
+    });
+  }
+  return result;
 }
 
 // Preserve the original public names for existing consumers.

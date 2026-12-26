@@ -234,13 +234,21 @@ export function emitSchemaDeclaration(
     case "RefinementSchema": {
       const stages = flattenPipelineStages(decl.body.refinement);
       ctx.addEffectImport("Schema");
-      const baseSchema = emitSchemaTypeField(ctx, decl.body.baseType);
+      const baseSchema = emitSchemaTypeField(ctx, decl.body.baseType, {
+        onUnsupported(type) {
+          throw new FunkScriptError(
+            `Cannot resolve '${ctx.emitTypeNode(type)}' to a runtime schema. Start the pipeline with a decoder or a schema binding.`,
+            type.span,
+          );
+        },
+      });
       const refined = emitSchemaPipeline(ctx, baseSchema, stages);
       const brands = extractBrandNames(stages);
       // A projection changes the base type. Infer its branded output from the schema.
       let typeDef = `typeof ${name}.Type`;
       if (
         brands.length > 0 &&
+        decl.body.baseType.kind !== "QualifiedTypeReferenceNode" &&
         !stages.some((stage) => isMapFieldsStage(ctx, stage))
       ) {
         ctx.addEffectImport("Brand");

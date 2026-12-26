@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
 import * as SchemaIssue from "effect/SchemaIssue";
 import { z } from "zod";
+import { attachObjectFields, type ObjectProjection } from "./object-fields.js";
 import { wrapCallableEffectSchema } from "./callable-schema.js";
 
 /**
@@ -96,6 +97,13 @@ function isEffectAsyncDecodeError(err: unknown): boolean {
  * @param zodSchema Any Zod schema (z.ZodTypeAny)
  * @returns An Effect Schema with type inference, callable constructor, and error preservation
  */
+export function fromZod<T extends z.ZodObject>(
+  zodSchema: T,
+): ZodEffectSchema<z.output<T>, z.input<T>> &
+  ObjectProjection<z.output<T>, z.input<T>>;
+export function fromZod<T extends z.ZodTypeAny>(
+  zodSchema: T,
+): ZodEffectSchema<z.output<T>, z.input<T>>;
 export function fromZod<T extends z.ZodTypeAny>(
   zodSchema: T,
 ): ZodEffectSchema<z.output<T>, z.input<T>> {
@@ -151,6 +159,28 @@ export function fromZod<T extends z.ZodTypeAny>(
       zodSchema["~standard"];
   }
 
+  if (zodSchema instanceof z.ZodObject) {
+    attachObjectFields(schema, () => {
+      if (zodSchema.def.checks?.length || zodSchema.def.catchall) {
+        throw new TypeError(
+          "Derive fields from a plain Zod object before adding object checks or a catchall policy.",
+        );
+      }
+      return Object.fromEntries(
+        Object.entries(zodSchema.shape).map(([key, field]) => {
+          if (!(field instanceof z.ZodType))
+            throw new TypeError("Expected a Zod field validator.");
+          if (field._zod.optin && !field._zod.optout) {
+            throw new TypeError(
+              `Derive fields before adding a default to Zod field '${key}'.`,
+            );
+          }
+          const codec = fromZod(field);
+          return [key, field._zod.optout ? Schema.optionalKey(codec) : codec];
+        }),
+      );
+    });
+  }
   return schema;
 }
 

@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import { isJSNullishType } from "../ast/fields.js";
 import type {
   RecordSchema,
@@ -13,6 +14,17 @@ export interface CheckedDecoderSkip {
   reason: string;
 }
 
+/** Keep qualified Effect decoders distinct from static types such as Schema.Codec<A>. */
+export function isEffectSchemaValue(type: TypeNode): boolean {
+  return (
+    type.kind === "QualifiedTypeReferenceNode" &&
+    type.parts.length === 2 &&
+    type.parts[0].name === "Schema" &&
+    !type.typeArgs?.length &&
+    Schema.isSchema(Reflect.get(Schema, type.parts[1].name))
+  );
+}
+
 /** A record containing callable or Effect types is a static contract, not a codec. */
 export function isRecordContract(
   schema: RecordSchema,
@@ -22,7 +34,8 @@ export function isRecordContract(
     if (
       type.kind === "FunctionTypeNode" ||
       type.kind === "EffectTypeNode" ||
-      type.kind === "QualifiedTypeReferenceNode" ||
+      (type.kind === "QualifiedTypeReferenceNode" &&
+        !isEffectSchemaValue(type)) ||
       type.kind === "TypeQueryNode" ||
       type.kind === "IndexedAccessTypeNode"
     )
