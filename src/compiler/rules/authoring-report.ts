@@ -88,7 +88,7 @@ export const AUTHORING_RULES = {
   preferOption: rule(
     "FS_PREFER_OPTION",
     "Nullish interop type.",
-    "JSOptional and JSNullish expose missing JavaScript values.",
+    "JSNullish exposes missing JavaScript values.",
     "Convert missing values at the boundary and use Option<T> in domain code.",
   ),
   requireTypedErrors: rule(

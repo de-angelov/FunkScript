@@ -4,7 +4,7 @@ import { typeCheck } from "./helpers/index.js";
 
 it("checks explicit interop types and only the error channel of an Effect", async () => {
   const result = await typeCheck(
-    `export read = (v: JSOptional<String>) => v
+    `export read = (v: JSNullish<String>) => v
 export fail = (eff: Effect<String, Unknown>) => eff
 export ok = (eff: Effect<Unknown, Never>) => eff
 export mixed = (eff: Effect<String, (String | Never)>) => eff

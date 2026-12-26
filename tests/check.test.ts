@@ -1054,22 +1054,22 @@ export unsafeReflectCall = (obj: Record<String, Unknown>): Unknown =>
       expect(reflectWarn?.category).toBe("warning");
     });
 
-    it("supports JSOptional<T> with fromNullishOr and match Some / None / None(null) / None(undefined)", async () => {
+    it("supports JSNullish<T> with fromNullishOr and match Some / None / None(null) / None(undefined)", async () => {
       const result = await Effect.runPromise(
         typeCheckSource(
           `
-export toLenViaPipe = (x: JSOptional<String>): Number =>
+export toLenViaPipe = (x: JSNullish<String>): Number =>
   x
   |> fromNullishOr
   |> Option.map((s) => s.length)
   |> Option.getOrElse(() => 0)
 
-export matchJSOptional = (x: JSOptional<String>): Number =>
+export matchJSNullish = (x: JSNullish<String>): Number =>
   match x
   | Some(s) => s.length
   | None => 0
 
-export matchJSOptionalVariants = (x: JSOptional<String>): String =>
+export matchJSNullishVariants = (x: JSNullish<String>): String =>
   match x
   | Some(s) => s
   | None(Null) => "null"
@@ -1084,11 +1084,11 @@ export matchJSOptionalVariants = (x: JSOptional<String>): String =>
       );
     });
 
-    it("enforces exhaustive JSOptional match and rejects redundant Option wrapping", async () => {
+    it("enforces exhaustive JSNullish match and rejects redundant Option wrapping", async () => {
       const result = await Effect.runPromise(
         typeCheckSource(
           `
-export missingNone = (x: JSOptional<String>): Number =>
+export missingNone = (x: JSNullish<String>): Number =>
   match x
   | Some(s) => s.length
 
@@ -2188,12 +2188,12 @@ export calculateTax = (amount: Number): Number => ???
       ).toBe(true);
     });
 
-    it("supports bare fromNullishOrElse in pipelines and direct calls with JSOptional params", async () => {
+    it("supports bare fromNullishOrElse in pipelines and direct calls with JSNullish params", async () => {
       const code = `
-export greetWithFallback = (name: JSOptional<String>): String =>
+export greetWithFallback = (name: JSNullish<String>): String =>
   name |> fromNullishOrElse("stranger")
 
-export greetDirect = (name: JSOptional<String>): String =>
+export greetDirect = (name: JSNullish<String>): String =>
   fromNullishOrElse(name, "stranger")
 `.trim();
 
@@ -2305,7 +2305,7 @@ export runDefault = () => effect {
   => lookup("a") |> fromNullishOrElse("fallback")
 }
 
-export runExplicit = (): JSOptional<String> =>
+export runExplicit = (): JSNullish<String> =>
   => lookup("a")
 `.trim();
 
@@ -2571,7 +2571,7 @@ export badSucceed = () => Effect.succeed(maybe())
 
 export okEscaped = ts { ({ a: maybe() }) }
 export okAnnotated: NullableBox = { a: maybe() }
-export okAnnotatedArr: Array<JSOptional<String>> = [maybe()]
+export okAnnotatedArr: Array<JSNullish<String>> = [maybe()]
 `.trim(),
           "src/nullish-containers.fun",
         ),

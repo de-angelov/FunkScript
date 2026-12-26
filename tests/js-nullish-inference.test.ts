@@ -3,50 +3,50 @@ import { describe, expect, it } from "vitest";
 import { execute, expectCompileError, typeCheck } from "./helpers/index.js";
 
 const source = `import { Effect } from "effect"
-schema Patch = { title?: JSNullish<String> }
+schema Patch = { title: JSNullish<String> }
 schema Body = { article: Patch }
 
 export nested = (body: Body) =>
   match body.article.title
-    | Success(text) => text
-    | Failure(Null) => "clear"
-    | Failure(Undefined) => "keep"
+    | Some(text) => text
+    | None(Null) => "clear"
+    | None(Undefined) => "keep"
 
 export alias = (fields: Patch) =>
   copy = fields
   => match copy.title
-    | Success(text) => text
-    | Failure(_) => "missing"
+    | Some(text) => text
+    | None(_) => "missing"
 
 export unpack = (fields: Patch) =>
   { title } = fields
   => match title
-    | Success(text) => text
-    | Failure(Null) => "clear"
-    | Failure(Undefined) => "keep"
+    | Some(text) => text
+    | None(Null) => "clear"
+    | None(Undefined) => "keep"
 
 export parameter = ({ title: value }: Patch) =>
   match value
-    | Success(text) => text
-    | Failure(Null) => "clear"
-    | Failure(Undefined) => "keep"
+    | Some(text) => text
+    | None(Null) => "clear"
+    | None(Undefined) => "keep"
 
 export typed = (load: Effect<Patch>) =>
   effect {
     { title: value } <- load
     => match value
-      | Success(text) => text
-      | Failure(Null) => "clear"
-      | Failure(Undefined) => "keep"
+      | Some(text) => text
+      | None(Null) => "clear"
+      | None(Undefined) => "keep"
   }
 
 export bound = (fields: Patch) =>
   effect {
     title <- Effect.succeed(fields.title)
     => match title
-      | Success(text) => text
-      | Failure(Null) => "clear"
-      | Failure(Undefined) => "keep"
+      | Some(text) => text
+      | None(Null) => "clear"
+      | None(Undefined) => "keep"
   }`;
 
 describe("JSNullish inference across bindings", () => {
@@ -101,9 +101,9 @@ export check = (title: JSNullish<String>, input: Unknown) =>
   effect {
     title <- Effect.succeed(input)
     => match title
-      | Success(text) => text
-      | Failure(Null) => "clear"
-      | Failure(Undefined) => "keep"
+      | Some(text) => text
+      | None(Null) => "clear"
+      | None(Undefined) => "keep"
   }`,
       /statically known JSNullish/,
     );

@@ -662,7 +662,7 @@ const answer = () => 42;
 - Functions use `name = (params) => ...`. Neither `fn` nor `function` is supported; there is no second function keyword, no method
   shorthand, and no class method syntax. An object field that holds a function uses the
   same lambda: `{ greet: (name) => ... }`.
-- Model domain absence with `Option<T>`. At JavaScript boundaries, use `JSOptional<T>` or `JSNullish<T>` for raw values. In named record schemas, use `field?: T` when the key itself can be omitted. Function parameters and inline record types use explicit optionality types.
+- Model domain absence with `Option<T>`. A `JSNullish<T>` record field accepts omission, `null`, `undefined` or a value of type `T`. Use `field: T |> optionalKey` in a named schema for omission alone.
 - A defaulted parameter, such as `(count: Number = 5)`, accepts omission or
   `undefined` and is a plain `Number` inside the function. Its default is evaluated
   once at each function call when needed, and does not replace `false`, `0`, empty
@@ -706,14 +706,17 @@ property set to `null` mean different things, such as in a PATCH request.
 
 ```funkscript
 export schema UpdateProfile = {
-  displayName?: String
-  bio?: JSNullish<String>
+  displayName: String |> optionalKey
+  bio: JSNullish<String>
 }
 ```
 
 `displayName` can be absent or a string. `bio` can also be present with a value
 of `null` or `undefined`. Decoding and encoding preserve whether the key exists.
-An optional key cannot have a default. Use `field: Option<T>` when omission
+Use `bio: String |> NullishOr` when the key must exist even if the value is
+nullish. A standalone `JSNullish<T>` function parameter still requires an
+argument. An `Array<JSNullish<T>>` field requires the array and allows nullish
+elements. Use `field: Option<T>` when omission
 and nullish values should all decode to `Option.none()`.
 
 For JSON response fields, `Option.getOrNull` produces an explicit null from
@@ -1891,28 +1894,26 @@ the original values. Use it at an interop boundary when the two absence cases ma
 ```funkscript
 describe = (value: JSNullish<String>) =>
   match value
-    | Success(text) => "Hello, {text}!"
-    | Failure(Null) => "Explicitly empty"
-    | Failure(Undefined) => "Not provided"
+    | Some(text) => "Hello, {text}!"
+    | None(Null) => "Explicitly empty"
+    | None(Undefined) => "Not provided"
 ```
 
-The same annotation can describe a component prop. In a `.funx` file with React
-available, `Label` accepts a raw `string | null | undefined` prop from TypeScript:
+React callers can omit a `JSNullish` prop. In this example, `<Label />` shows
+“Not provided”, while `<Label text="" />` renders the empty string.
 
 ```funkscript
 export Label = (props: { text: JSNullish<String> }) =>
   match props.text
-    | Success(text) => <span>{text}</span>
-    | Failure(Null) => <span>Explicitly empty</span>
-    | Failure(Undefined) => <span>Not provided</span>
+    | Some(text) => <span>{text}</span>
+    | None(Null) => <span>Explicitly empty</span>
+    | None(Undefined) => <span>Not provided</span>
 ```
 
-On `JSNullish` values these patterns inspect the raw value, rather than matching
-the `_tag` of an Effect `Result`. `Failure(Null)` matches only `null`, and
-`Failure(Undefined)` matches only `undefined`; the success binding is narrowed
-to the non-nullish part of `T`.
-Ordinary `Result` values continue to use their Effect representation. `Null` and
-`Undefined` here are match patterns, not JavaScript expression literals.
+Use `Some(value)` for a present value and `None` for either absence case.
+Use `None(Null)` and `None(Undefined)` separately when the distinction matters.
+The compiler tests the raw value directly. A present value such as `""` stays
+present. Use `Success` and `Failure` for Effect or Result matches.
 
 When a JavaScript API requires an explicit `null` or `undefined` value, use a
 `ts` escape at that boundary. This makes the interop workaround visible in
@@ -1948,7 +1949,7 @@ the record returned by a service layer's `effect` block.
 ```funkscript
 import { Effect } from "effect"
 
-schema Patch = { title?: JSNullish<String> }
+schema Patch = { title: JSNullish<String> }
 service Articles = {
   update: (patch: Patch) => Effect<String>
 }
@@ -1957,9 +1958,9 @@ live = Articles {
   update: (fields) =>
     effect {
       title <- match fields.title
-        | Success(text) => Effect.succeed(text)
-        | Failure(Null) => Effect.succeed("clear")
-        | Failure(Undefined) => Effect.succeed("keep")
+        | Some(text) => Effect.succeed(text)
+        | None(Null) => Effect.succeed("clear")
+        | None(Undefined) => Effect.succeed("keep")
       => title
     }
 }
@@ -1968,7 +1969,7 @@ live = Articles {
 The matcher follows the parameter position, so `fields` can have a different
 name from `patch`. An explicit parameter annotation takes precedence.
 
-When a schema declares `title?: JSNullish<String>`, the compiler also follows
+When a schema declares `title: JSNullish<String>`, the compiler also follows
 the field through these expressions.
 
 | How you access the field | What to match |
@@ -1981,8 +1982,8 @@ the field through these expressions.
 
 You can also destructure a known effect result. For example, if `load` has
 type `Effect<Patch>`, use `{ title } <- load` and then `match title`.
-In each case a missing key matches `Failure(Undefined)`, explicit null matches
-`Failure(Null)`, and an empty string matches `Success(text)`.
+In each case a missing key matches `None(Undefined)`, explicit null matches
+`None(Null)`, and an empty string matches `Some(text)`.
 
 If the compiler cannot establish a `JSNullish<T>` type, for example for an
 imported function result with no visible return type, annotate the value at
@@ -1995,8 +1996,22 @@ presence-preserving interop helper when that distinction matters. A type annotat
 does not validate untrusted JavaScript input; decode it separately when needed.
 See `examples/js-nullish.fun` for a runnable example.
 
-If both absence cases should be treated alike, `JSOptional<T>` and
-`fromNullishOr` convert them to `Option<T>` for `Some`/`None` matching.
+Use `fromNullishOr` when you need an Effect `Option<T>` in your domain.
+
+### Migrating nullish inputs from 0.2
+
+FunkScript 0.3 rejects the old spellings. Update the source before formatting.
+
+- Replace `JSOptional<T>` with `JSNullish<T>` for raw JavaScript input.
+- Replace `name?: String` with `name: String |> optionalKey` in a named schema.
+- Replace `bio?: JSNullish<String>` with `bio: JSNullish<String>`. If a
+  previous `bio: JSNullish<String>` field must remain required, write
+  `bio: String |> NullishOr` and annotate the value as `JSNullish<String>`
+  before using the specialized nullish patterns.
+- When matching a `JSNullish` value, replace `Success(x)` with `Some(x)`,
+  `Failure(Null)` with `None(Null)` and `Failure(Undefined)` with
+  `None(Undefined)`. Use a bare `None` to handle either absence.
+  Leave Effect, Result and user-defined tagged union matches unchanged.
 
 ---
 
@@ -4000,7 +4015,7 @@ These are the choices that came out of checking the surface for ambiguity:
 | Decision                                                                      | Why                                                                                                                                                                                                                                                      |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unified `schema` = Effect `Schema` + Tagged Unions (`\| Variant`) + TS `type` | Naming the keyword `schema` (instead of `type` or `data`) makes it explicit that declarations compile to runtime Effect `Schema` validators + `Data.TaggedEnum` + static TypeScript types.                                                               |
-| Schema refinements, optional keys, and defaults | Refinements constrain values. `field?: T` allows an omitted key on a named record schema, `Option<T>` models absence, and `field: T = default` fills in a value during decoding. |
+| Schema refinements, optional keys, and defaults | Refinements constrain values. `field: T \|> optionalKey` allows an omitted key on a named record schema, `Option<T>` models absence, and `field: T = default` fills in a value during decoding. |
 | `{ ...x, a.b: 1 }` and `mut` for immutable updates (no `with`)                | Shallow spreads emit `{ ...x, k: v }`, while nested dot-paths (`a.b: 1`) and `mut draft = x` / `\|> mut (d) => ...` lower to Mutative's `create(...)` with fast structural sharing on plain `Schema`/`ts-pattern` objects.                               |
 | Local `mut` + `=` with copy-on-write                                          | `mut` marks local mutable bindings and `\|> mut (d) =>` drafts explicitly up front; reassignment uses normal `=` (no extra `:=` operator) and path updates on a `mut` binding lower to `create(...)`.                                                    |
 | `\|> f(a, _)` pipeline argument placeholder                                   | Lets uncurried multi-argument functions participate in pipelines without throwaway lambdas, while banning nested `_` (`_.x`, `f(g(_))`) to prevent scope ambiguity.                                                                                      |

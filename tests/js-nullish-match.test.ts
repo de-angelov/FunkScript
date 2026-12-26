@@ -1,15 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { compile, execute, typeCheck } from "./helpers/index.js";
+import {
+  compile,
+  execute,
+  typeCheck,
+  expectCompileError,
+} from "./helpers/index.js";
 
 const source = `export show = (value: JSNullish<String>) =>
   match value
-    | Success(text) => text + "!"
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) => text + "!"
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
 
 describe("JSNullish patterns", () => {
-  it("binds JSOptional values before evaluating a guarded Some arm", async () => {
-    const code = `export show = (value: JSOptional<String>): String =>
+  it("rejects Result patterns on raw JSNullish values", async () => {
+    for (const arm of [
+      "Success(text)",
+      "Failure(Null)",
+      "Failure(Undefined)",
+    ]) {
+      await expectCompileError(
+        `export read = (x: JSNullish<String>) =>
+  match x
+    | ${arm} => "old"
+    | _ => "other"`,
+        /Match JSNullish using Some/,
+      );
+    }
+  });
+
+  it("matches raw JSNullish with Some and either form of None", async () => {
+    const code = `export show = (value: JSNullish<String>) =>
+  match value
+    | Some(text) => text
+    | None(Null) => "clear"
+    | None(Undefined) => "keep"
+export fallback = (value: JSNullish<String>) =>
+  value
+  |> match
+    | Some(text) => text
+    | None => "missing"`;
+    const checked = await typeCheck(code, "nullish-some.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { show, fallback } = await execute(code);
+    expect(["", "Ada", null, undefined].map(show)).toEqual([
+      "",
+      "Ada",
+      "clear",
+      "keep",
+    ]);
+    expect(["", null, undefined].map(fallback)).toEqual([
+      "",
+      "missing",
+      "missing",
+    ]);
+  });
+
+  it("binds JSNullish values before evaluating a guarded Some arm", async () => {
+    const code = `export show = (value: JSNullish<String>): String =>
   match value
     | Some(text) when text #= "yes" => text
     | Some(text) => text + "!"
@@ -25,7 +73,7 @@ describe("JSNullish patterns", () => {
 
   it("uses the pattern binding in guards instead of an outer variable", async () => {
     const code = `text = "outer"
-export show = (value: JSOptional<String>): String =>
+export show = (value: JSNullish<String>): String =>
   match value
     | Some(text) when text #= "yes" => text
     | Some(text) => text + "!"
@@ -37,9 +85,9 @@ export show = (value: JSOptional<String>): String =>
     expect(show("no")).toBe("no!");
   });
 
-  it("binds a guarded JSOptional variable pattern before evaluating it", async () => {
+  it("binds a guarded JSNullish variable pattern before evaluating it", async () => {
     const code = `selected = "outer"
-export show = (value: JSOptional<String>): String =>
+export show = (value: JSNullish<String>): String =>
   match value
     | selected when selected #= "yes" => "matched"
     | Some(other) => other
@@ -80,15 +128,15 @@ export missing = show(Failure(Missing))`;
     expect(show(undefined)).toBe("undefined");
     const { typescript } = await compile(source);
     expect(typescript).toContain("=== null");
-    expect(typescript).not.toContain('_tag: "Success"');
+    expect(typescript).not.toContain('_tag: "Some"');
   });
 
   it("supports typed props and reads getters once", async () => {
     const code = `export show = (props: { text: JSNullish<String> }) =>
   match props.text
-    | Success(text) => text + "!"
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) => text + "!"
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
     const checked = await typeCheck(code, "js-nullish-props.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { show } = await execute(code);
@@ -108,9 +156,9 @@ export missing = show(Failure(Missing))`;
     const code = `schema Props = { text: JSNullish<String> }
 export show = (props: Props) =>
   match props.text
-    | Success(text) => text + "!"
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) => text + "!"
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
     const checked = await typeCheck(code, "js-nullish-schema-props.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { show } = await execute(code);
@@ -121,7 +169,7 @@ export show = (props: Props) =>
 
   it("rejects unhandled cases and unsupported patterns", async () => {
     const missing = await typeCheck(
-      source.replace('    | Failure(Undefined) => "undefined"', ""),
+      source.replace('    | None(Undefined) => "undefined"', ""),
       "js-nullish-missing.fun",
     );
     expect(missing.success).toBe(false);
@@ -131,7 +179,7 @@ export show = (props: Props) =>
     );
     expect(badBinding.success).toBe(false);
     const invalid = await typeCheck(
-      source.replace("Failure(Null)", "Failure(Other)"),
+      source.replace("None(Null)", "None(Other)"),
       "js-nullish-invalid.fun",
     );
     expect(invalid.success).toBe(false);
@@ -140,7 +188,7 @@ export show = (props: Props) =>
   it("throws on an unhandled nullish value even without type checking", async () => {
     const code = `export show = (value: JSNullish<String>) =>
   match value
-    | Success(text) => text`;
+    | Some(text) => text`;
     const { show } = await execute(code);
     expect(() => show(null)).toThrow("Non-exhaustive JSNullish match");
     expect(() => show(undefined)).toThrow("Non-exhaustive JSNullish match");
@@ -149,9 +197,9 @@ export show = (props: Props) =>
   it("supports guards and fallback bindings", async () => {
     const code = `export show = (value: JSNullish<String>) =>
   match value
-    | Success(text) when text.length #= 0 => "empty"
-    | Success(text) => text
-    | Failure(reason) => "missing"`;
+    | Some(text) when text.length #= 0 => "empty"
+    | Some(text) => text
+    | None(reason) => "missing"`;
     const checked = await typeCheck(code, "js-nullish-guard.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { show } = await execute(code);
@@ -163,21 +211,21 @@ export show = (props: Props) =>
   it("refuses special patterns when the scrutinee type cannot be proven", async () => {
     const code = `export show = (value: Unknown) =>
   match value
-    | Success(text) => text
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) => text
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
     const checked = await typeCheck(code, "js-nullish-unproven.fun");
     expect(checked.success).toBe(false);
     expect(checked.formattedOutput).toContain("statically known JSNullish");
   });
 
-  it("tracks annotated local aliases and function results, including generic failure arms", async () => {
+  it("tracks annotated local aliases and function results, including catch-all None arms", async () => {
     const code = `get = (value: JSNullish<String>): JSNullish<String> => value
 export show = (value: JSNullish<String>) =>
   copy: JSNullish<String> = get(value)
   => match copy
-    | Success(text) => text + "!"
-    | Failure(_) => "missing"`;
+    | Some(text) => text + "!"
+    | None(_) => "missing"`;
     const checked = await typeCheck(code, "js-nullish-alias.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { show } = await execute(code);
@@ -190,8 +238,8 @@ export show = (value: JSNullish<String>) =>
     const code = `get = (value: JSNullish<String>): JSNullish<String> => value
 export show = (value: JSNullish<String>) =>
   match get(value)
-    | Success(text) => text + "!"
-    | Failure(_) => "missing"`;
+    | Some(text) => text + "!"
+    | None(_) => "missing"`;
     const checked = await typeCheck(code, "js-nullish-call.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { show } = await execute(code);
@@ -203,9 +251,9 @@ export show = (value: JSNullish<String>) =>
     const code = `get = (): JSNullish<String> => "hello"
 export show = (get: () => Unknown) =>
   match get()
-    | Success(text) => text
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) => text
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
     const checked = await typeCheck(code, "js-nullish-shadow.fun");
     expect(checked.success).toBe(false);
     expect(checked.formattedOutput).toContain("statically known JSNullish");
@@ -223,10 +271,10 @@ export show = (get: () => Unknown) =>
   it("type-checks guarded JSNullish arms without implicit any", async () => {
     const code = `export show = (value: JSNullish<String>) =>
   match value
-    | Success(text) when text.length > 0 => text
-    | Success(_) => "empty"
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) when text.length > 0 => text
+    | Some(_) => "empty"
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
     const checked = await typeCheck(code, "js-nullish-guard.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { show } = await execute(code);
@@ -241,14 +289,14 @@ export show = (get: () => Unknown) =>
 schema Box<T> = { value: JSNullish<T> }
 export showAlias = (value: NullishStr) =>
   match value
-    | Success(text) => text
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"
+    | Some(text) => text
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"
 export showBox = (box: Box<String>) =>
   match box.value
-    | Success(text) => text
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) => text
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
     const checked = await typeCheck(code, "js-nullish-alias-generic.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { showAlias, showBox } = await execute(code);
@@ -261,9 +309,9 @@ export showBox = (box: Box<String>) =>
     const code = `export show = (value: JSNullish<String>) =>
   value
   |> match
-    | Success(text) => text
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(text) => text
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
     const checked = await typeCheck(code, "js-nullish-pipeline.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { show } = await execute(code);

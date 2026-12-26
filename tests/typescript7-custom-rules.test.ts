@@ -71,7 +71,7 @@ it("preserves nullable return diagnostics and skips explicit annotations", async
   const file = "src/__ts7_rules__/nullable-return.fun";
   const source = `ts { declare function maybe(): string | undefined; }
 export bad = () => maybe()
-export annotated = (): JSOptional<String> => maybe()`;
+export annotated = (): JSNullish<String> => maybe()`;
   const diagnostics = (await checkTypeScript7({ [file]: source })).filter(
     ({ code }) => code === "UNHANDLED_NULLISH",
   );
@@ -108,7 +108,7 @@ export badSucceed = () => Effect.succeed(maybe())
 export redundant = (x: Option<String>) => Option.fromNullable(x)
 export okEscaped = ts { ({ a: maybe() }) }
 export okAnnotated: NullableBox = { a: maybe() }
-export okAnnotatedArr: Array<JSOptional<String>> = [maybe()]`;
+export okAnnotatedArr: Array<JSNullish<String>> = [maybe()]`;
   const diagnostics = await checkTypeScript7({ [file]: source });
   const nullish = diagnostics.filter(
     ({ code }) => code === "UNHANDLED_NULLISH",

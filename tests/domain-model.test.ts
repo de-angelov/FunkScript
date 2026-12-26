@@ -34,7 +34,7 @@ it("compares data schemas independently of field order and preserves domain diff
   const source = `schema User = { id: UserId, names: Array<String> }
 schema Copy = { names: Array<String>, id: UserId }
 schema Article = { id: ArticleId, names: Array<String> }
-schema PartialUser = { id: UserId, names?: Array<String> }
+schema PartialUser = { id: UserId, names: Array<String> |> optionalKey }
 schema WithDefault = { id: UserId, names: Array<String> = [] }
 schema One = { value: String }
 schema Two = { value: String }`;

@@ -1,3 +1,4 @@
+import { isJSNullishType } from "../ast/fields.js";
 import type {
   BindingTarget,
   Expression,
@@ -209,12 +210,6 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
         const inner = ctx.emitTypeNode(node.typeArgs[0]);
         return `(${node.typeArgs[0].kind === "FunctionTypeNode" ? `(${inner})` : inner} | null | undefined)`;
       }
-      if (name === "JSOptional") {
-        if (node.typeArgs && node.typeArgs.length === 1) {
-          return `(${ctx.emitTypeNode(node.typeArgs[0])} | null | undefined)`;
-        }
-        return "unknown";
-      }
       if (PRIMITIVE_TYPES[name]) return PRIMITIVE_TYPES[name];
       if (name === "Array" && !ctx.declaredTypeNames.has(name))
         name = "ReadonlyArray";
@@ -264,7 +259,7 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
       const fields = node.fields
         .map(
           (f) =>
-            `readonly ${emitPropertyKey(f.name.name)}${f.optional || f.defaultValue ? "?" : ""}: ${ctx.emitTypeNode(f.typeAnnotation)}`,
+            `readonly ${emitPropertyKey(f.name.name)}${f.optional || f.defaultValue || isJSNullishType(f.typeAnnotation) ? "?" : ""}: ${ctx.emitTypeNode(f.typeAnnotation)}`,
         )
         .join("; ");
       return `{ ${fields} }`;

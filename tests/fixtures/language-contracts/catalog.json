@@ -162,7 +162,7 @@
       "title": "Optional fields and schema defaults",
       "description": "Decoding fills a default when its input key is absent. An optional field can stay omitted.",
       "file": "optional-schema-fields.fun",
-      "tokens": ["?"],
+      "tokens": ["|>"],
       "behavior": {
         "export": "readSettings",
         "cases": [
@@ -260,7 +260,7 @@
     "service",
     "true",
     "when",
-    "|>",
+    "?",
     "|>>"
   ]
 }

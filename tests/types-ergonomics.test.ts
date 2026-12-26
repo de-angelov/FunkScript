@@ -883,9 +883,9 @@ export manageCollections = (map: Object, set: Object) =>
     expect(res.typescript).toContain("HashSet.add");
   });
 
-  it("supports JSOptional parameters on export js entry bindings", async () => {
+  it("supports JSNullish parameters on export js entry bindings", async () => {
     const src = `
-export js greet = (name: JSOptional<String>) => effect {
+export js greet = (name: JSNullish<String>) => effect {
   => match (fromNullishOr(name))
     | Some(n) => "Hello, " + n
     | None => "Hello, stranger"

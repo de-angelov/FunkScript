@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Breaking change** — Replace `JSOptional<T>` with `JSNullish<T>`. A direct
+  `JSNullish<T>` record field or React prop can now be omitted. For a required
+  schema key that accepts nullish values, use `field: T |> NullishOr`.
+  Standalone function parameters keep their arity.
+- **Breaking change** — Replace `name?: String` with `name: String |> optionalKey`
+  and `bio?: JSNullish<String>` with `bio: JSNullish<String>`.
+- **Breaking change** — Match raw `JSNullish<T>` values with `Some(value)` and
+  `None`, or distinguish `None(Null)` from `None(Undefined)`. The compiler
+  rejects `Success` and `Failure` on these values. Effect, Result and tagged
+  union patterns are unchanged.
 - Use `pick`, `omit` and `map(optionalKey)` directly in schema pipelines, as in
   `schema Patch = Profile |> omit(["id"]) |> map(optionalKey)`.
   Explicit `mapFields` remains supported.

@@ -61,7 +61,7 @@ Use `pick` for an independent edit allowlist. Check a missing key, a valid updat
 
 ## Preserve choices and transitions
 
-- For edits, preserve omission, explicit null and a supplied value with `field?: JSNullish<String>` when the contract distinguishes them. Translate these into keep, clear and replace at the boundary. Reject clearing a required field. Normalize before checking nonblank input.
+- For edits, preserve omission, explicit null and a supplied value with `field: JSNullish<String>` when the contract distinguishes them. Translate these into keep, clear and replace at the boundary. Reject clearing a required field. Normalize before checking nonblank input.
 - Replace a policy argument such as `loadArticle(slug, true)` with named cases or separate operations when the modes require different data. Keep independent facts such as `favorited` as booleans.
 - Put data on the state that owns it. A loaded feed owns its page and server total. A failed request owns its error. Separate independently retryable requests. A missing response, malformed response and valid empty page must remain distinguishable.
 - For overlapping work, use a request ID and invalidate prior work on session change. Test A → B → A with the first A finishing last, for both success and failure.

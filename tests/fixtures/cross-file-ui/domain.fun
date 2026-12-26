@@ -3,5 +3,5 @@ export schema Message =
   | ArticleMissing(slug: String)
 
 export schema ProfilePatch = {
-  bio?: JSNullish<String>
+  bio: JSNullish<String>
 }

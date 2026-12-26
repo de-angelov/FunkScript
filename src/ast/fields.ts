@@ -5,6 +5,7 @@ import type {
   RecordSchema,
   ServiceDeclaration,
   ServiceMember,
+  TypeNode,
 } from "./types.js";
 
 /**
@@ -30,4 +31,10 @@ export function declarationFields(
     default:
       return undefined;
   }
+}
+
+/** A direct JSNullish field can be omitted. Containers and parameters keep their own presence rules. */
+export function isJSNullishType(type: TypeNode): boolean {
+  while (type.kind === "ParenthesizedTypeNode") type = type.typeNode;
+  return type.kind === "TypeReferenceNode" && type.name.name === "JSNullish";
 }

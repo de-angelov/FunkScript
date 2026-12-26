@@ -17,9 +17,9 @@ describe("imported JSNullish schema provenance", () => {
   const input = `import { PublicProps as LocalProps } from "./bridge.js"
 export show = (props: LocalProps) =>
   match props.text
-    | Success(value) => value
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"`;
+    | Some(value) => value
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"`;
 
   it("recovers a renamed, re-exported nullish field separately from record contracts", () => {
     const ast = new Parser(
@@ -74,9 +74,9 @@ export live = Articles {
       update: (slug, fields) =>
         effect {
           title <- match fields.title
-            | Success(text) => Effect.succeed(prefix + text)
-            | Failure(Null) => Effect.succeed("clear")
-            | Failure(Undefined) => Effect.succeed(slug)
+            | Some(text) => Effect.succeed(prefix + text)
+            | None(Null) => Effect.succeed("clear")
+            | None(Undefined) => Effect.succeed(slug)
           => title
         }
     }
@@ -85,7 +85,7 @@ export live = Articles {
     const result = await Effect.runPromise(
       typeCheckVirtualFiles(
         {
-          [target]: "export schema Patch = { title?: JSNullish<String> }",
+          [target]: "export schema Patch = { title: JSNullish<String> }",
           [main]: service,
         },
         { compilerOptions: { rootDir: process.cwd() } },
@@ -98,7 +98,7 @@ export live = Articles {
     const result = await Effect.runPromise(
       typeCheckVirtualFiles(
         {
-          [target]: `schema Patch = { title?: JSNullish<String> }
+          [target]: `schema Patch = { title: JSNullish<String> }
 export schema Body = { article: Patch }`,
           [bridge]: `export { Body as Update } from "./props.fun"`,
           [main]: `import { Update } from "./bridge.fun"
@@ -107,9 +107,9 @@ export show = (body: Update) =>
   copy = body.article
   { title: current } = copy
   => match current
-    | Success(text) => text
-    | Failure(Null) => "clear"
-    | Failure(Undefined) => "keep"`,
+    | Some(text) => text
+    | None(Null) => "clear"
+    | None(Undefined) => "keep"`,
         },
         { compilerOptions: { rootDir: process.cwd() } },
       ),

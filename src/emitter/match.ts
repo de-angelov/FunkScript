@@ -102,40 +102,26 @@ export class MatchEmitter {
     ) {
       return this.emitJSNullishMatch(expr.scrutinee, expr.arms);
     }
-    const hasNullishFailurePattern = expr.arms.some((arm) => {
-      const p = arm.pattern;
-      return (
-        p.kind === "ConstructorPattern" &&
-        p.constructorName.name === "Failure" &&
-        p.args.some(
-          (arg) =>
-            arg.kind === "ConstructorPattern" &&
-            (arg.constructorName.name === "Null" ||
-              arg.constructorName.name === "Undefined"),
-        )
-      );
-    });
-    const isKnownTaggedFailure =
-      scrutineeType?.kind === "TypeReferenceNode" &&
-      (scrutineeType.name.name === "Result" ||
-        (this.context.isTaggedUnionVariant?.(
-          scrutineeType.name.name,
-          "Failure",
-        ) ??
-          false));
-    if (hasNullishFailurePattern && !isKnownTaggedFailure) {
+    for (const { pattern } of expr.arms) {
+      if (pattern.kind !== "ConstructorPattern") continue;
+      const name = pattern.constructorName.name;
+      if (name !== "None") continue;
+      const [arg] = pattern.args;
+      if (
+        arg?.kind !== "ConstructorPattern" ||
+        !["Null", "Undefined"].includes(arg.constructorName.name)
+      )
+        continue;
+      if (
+        scrutineeType?.kind === "TypeReferenceNode" &&
+        this.context.isTaggedUnionVariant?.(scrutineeType.name.name, name)
+      )
+        continue;
       throw new FunkScriptError(
-        "Failure(Null) and Failure(Undefined) require a statically known JSNullish<T> scrutinee; add a JSNullish annotation before matching",
+        `${name}(Null) and ${name}(Undefined) require a statically known JSNullish<T> scrutinee; add a JSNullish annotation before matching`,
         expr.span,
       );
     }
-    if (
-      scrutineeType?.kind === "TypeReferenceNode" &&
-      scrutineeType.name.name === "JSOptional"
-    ) {
-      return this.emitJSOptionalMatch(expr.scrutinee!, expr.arms);
-    }
-
     // Scrutinee match or pipeline match => ts-pattern
     this.context.requireTsPattern();
     const isPipe = Boolean(expr.isPipeline);
@@ -855,7 +841,7 @@ ${handler("Success", "onSuccess")}
         if (pat.kind === "VariablePattern") binding = pat.name.name;
       } else if (
         pat.kind === "ConstructorPattern" &&
-        pat.constructorName.name === "Success"
+        pat.constructorName.name === "Some"
       ) {
         const arg = pat.args[0];
         if (
@@ -863,7 +849,7 @@ ${handler("Success", "onSuccess")}
           (arg.kind !== "VariablePattern" && arg.kind !== "WildcardPattern")
         ) {
           throw new FunkScriptError(
-            "JSNullish Success expects one variable or '_' pattern",
+            `JSNullish ${pat.constructorName.name} expects one variable or '_' pattern`,
             pat.span,
           );
         }
@@ -872,12 +858,19 @@ ${handler("Success", "onSuccess")}
         if (arg.kind === "VariablePattern") binding = arg.name.name;
       } else if (
         pat.kind === "ConstructorPattern" &&
-        pat.constructorName.name === "Failure"
+        pat.constructorName.name === "None" &&
+        pat.args.length === 0
+      ) {
+        condition = `(${value} === null || ${value} === undefined)`;
+        caseKind = "failure";
+      } else if (
+        pat.kind === "ConstructorPattern" &&
+        pat.constructorName.name === "None"
       ) {
         const arg = pat.args[0];
         if (pat.args.length !== 1) {
           throw new FunkScriptError(
-            "JSNullish Failure expects Null, Undefined, a variable, or '_'",
+            `JSNullish ${pat.constructorName.name} expects Null, Undefined, a variable, or '_'`,
             pat.span,
           );
         }
@@ -904,13 +897,13 @@ ${handler("Success", "onSuccess")}
           if (arg.kind === "VariablePattern") binding = arg.name.name;
         } else {
           throw new FunkScriptError(
-            "JSNullish Failure expects Null, Undefined, a variable, or '_'",
+            `JSNullish ${pat.constructorName.name} expects Null, Undefined, a variable, or '_'`,
             pat.span,
           );
         }
       } else {
         throw new FunkScriptError(
-          "Match JSNullish using Success(value), Failure(Null), Failure(Undefined), or '_'",
+          "Match JSNullish using Some(value), None, None(Null), None(Undefined), or '_'",
           pat.span,
         );
       }
@@ -974,147 +967,5 @@ ${handler("Success", "onSuccess")}
     return scrutinee
       ? `(() => {\n${bodyLines}\n})()`
       : `(${value}) => {\n${bodyLines}\n}`;
-  }
-
-  private emitJSOptionalMatch(scrutinee: Expression, arms: MatchArm[]): string {
-    const scrutineeId =
-      scrutinee.kind === "Identifier" ? scrutinee.name : "$jsOpt";
-    const preamble =
-      scrutinee.kind === "Identifier"
-        ? ""
-        : `const $jsOpt = ${this.context.emitExpression(scrutinee)};\n  `;
-
-    const hasWildcard = arms.some(
-      (a) =>
-        (a.pattern.kind === "WildcardPattern" ||
-          a.pattern.kind === "VariablePattern") &&
-        !a.guard,
-    );
-    const hasSome = arms.some(
-      (a) =>
-        a.pattern.kind === "ConstructorPattern" &&
-        a.pattern.constructorName.name === "Some" &&
-        !a.guard,
-    );
-    const hasFullNone = arms.some(
-      (a) =>
-        a.pattern.kind === "ConstructorPattern" &&
-        a.pattern.constructorName.name === "None" &&
-        !a.guard &&
-        ((a.pattern.args ?? []).length === 0 ||
-          a.pattern.args[0]?.kind === "WildcardPattern"),
-    );
-    const hasNull = arms.some(
-      (a) =>
-        a.pattern.kind === "ConstructorPattern" &&
-        a.pattern.constructorName.name === "None" &&
-        !a.guard &&
-        ((a.pattern.args?.[0]?.kind === "VariablePattern" &&
-          a.pattern.args[0].name.name === "null") ||
-          (a.pattern.args?.[0]?.kind === "ConstructorPattern" &&
-            a.pattern.args[0].constructorName.name === "Null")),
-    );
-    const hasUndefined = arms.some(
-      (a) =>
-        a.pattern.kind === "ConstructorPattern" &&
-        a.pattern.constructorName.name === "None" &&
-        !a.guard &&
-        ((a.pattern.args?.[0]?.kind === "VariablePattern" &&
-          a.pattern.args[0].name.name === "undefined") ||
-          (a.pattern.args?.[0]?.kind === "ConstructorPattern" &&
-            a.pattern.args[0].constructorName.name === "Undefined")),
-    );
-    const isExhaustive =
-      hasWildcard || (hasSome && (hasFullNone || (hasNull && hasUndefined)));
-
-    const branches: string[] = [];
-    for (let i = 0; i < arms.length; i++) {
-      const arm = arms[i];
-      const pat = arm.pattern;
-      const isWildcard =
-        (pat.kind === "WildcardPattern" || pat.kind === "VariablePattern") &&
-        !arm.guard;
-      const bindings: string[] = [];
-      let cond = "true";
-
-      if (pat.kind === "ConstructorPattern") {
-        if (pat.constructorName.name === "Some") {
-          cond = `(${scrutineeId} !== null && ${scrutineeId} !== undefined)`;
-          if (pat.args.length === 1 && pat.args[0].kind === "VariablePattern") {
-            bindings.push(`const ${pat.args[0].name.name} = ${scrutineeId};`);
-          }
-        } else if (pat.constructorName.name === "None") {
-          const arg = pat.args[0];
-          if (
-            (arg?.kind === "VariablePattern" &&
-              arg.name.name === "undefined") ||
-            (arg?.kind === "ConstructorPattern" &&
-              arg.constructorName.name === "Undefined")
-          ) {
-            cond = `(${scrutineeId} === undefined)`;
-          } else if (
-            (arg?.kind === "VariablePattern" && arg.name.name === "null") ||
-            (arg?.kind === "ConstructorPattern" &&
-              arg.constructorName.name === "Null")
-          ) {
-            cond = `(${scrutineeId} === null)`;
-          } else {
-            cond = `(${scrutineeId} === null || ${scrutineeId} === undefined)`;
-          }
-        }
-      } else if (pat.kind === "VariablePattern") {
-        bindings.push(`const ${pat.name.name} = ${scrutineeId};`);
-      }
-
-      if (arm.guard) {
-        const g = this.context.emitExpression(arm.guard);
-        const guard = bindings.length
-          ? `(() => { ${bindings.join(" ")} return (${g}); })()`
-          : `(${g})`;
-        cond = cond === "true" ? guard : `(${cond} && ${guard})`;
-      }
-
-      const bodyCode =
-        arm.body.kind === "BlockStatement"
-          ? this.context.emitFunctionBody(arm.body)
-          : `  return ${this.context.emitExpression(arm.body)};`;
-      const inner =
-        bindings.length > 0
-          ? `  ${bindings.join("\n  ")}\n${bodyCode}`
-          : bodyCode;
-
-      const isLast = i === arms.length - 1;
-      if (i === 0) {
-        if (isWildcard) {
-          branches.push(inner);
-          break;
-        }
-        branches.push(`if (${cond}) {\n${inner}\n}`);
-      } else if (
-        isWildcard ||
-        (isLast && !arm.guard && pat.kind !== "ConstructorPattern")
-      ) {
-        branches.push(`else {\n${inner}\n}`);
-        break;
-      } else if (
-        isExhaustive &&
-        isLast &&
-        !arm.guard &&
-        pat.kind === "ConstructorPattern"
-      ) {
-        branches.push(`else {\n${inner}\n}`);
-        break;
-      } else {
-        branches.push(`else if (${cond}) {\n${inner}\n}`);
-      }
-    }
-
-    if (!isExhaustive) {
-      branches.push(
-        `else {\n  const __nonExhaustive: never = ${scrutineeId};\n  return __nonExhaustive;\n}`,
-      );
-    }
-
-    return `(() => {\n  ${preamble}${branches.join(" ")}\n})()`;
   }
 }

@@ -285,14 +285,21 @@ export function findFillMatchArmsCodeActions(
         }
         if (pattern.kind !== "ConstructorPattern") return;
         if (
-          pattern.constructorName.name === "Success" &&
+          pattern.constructorName.name === "Some" &&
           pattern.args.length === 1 &&
           (pattern.args[0].kind === "VariablePattern" ||
             pattern.args[0].kind === "WildcardPattern")
         )
           success = true;
         if (
-          pattern.constructorName.name !== "Failure" ||
+          pattern.constructorName.name === "None" &&
+          pattern.args.length === 0
+        ) {
+          nullValue = undefinedValue = true;
+          return;
+        }
+        if (
+          pattern.constructorName.name !== "None" ||
           pattern.args.length !== 1
         )
           return;
@@ -313,15 +320,13 @@ export function findFillMatchArmsCodeActions(
         }
       };
       for (const arm of matchExpr.arms) {
-        if (arm.guard) continue;
-        markNullishPattern(arm.pattern);
+        if (!arm.guard) markNullishPattern(arm.pattern);
       }
+
       missing = [
-        ...(!success ? [{ name: "Success", fields: ["value"] }] : []),
-        ...(!nullValue ? [{ name: "Failure(Null)", fields: [] }] : []),
-        ...(!undefinedValue
-          ? [{ name: "Failure(Undefined)", fields: [] }]
-          : []),
+        ...(!success ? [{ name: "Some", fields: ["value"] }] : []),
+        ...(!nullValue ? [{ name: "None(Null)", fields: [] }] : []),
+        ...(!undefinedValue ? [{ name: "None(Undefined)", fields: [] }] : []),
       ];
     } else {
       if (!targetSchema || !schemas.has(targetSchema)) continue;

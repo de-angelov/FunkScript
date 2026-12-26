@@ -1,3 +1,4 @@
+import { isJSNullishType } from "../ast/fields.js";
 import type {
   BindingDeclaration,
   BindingTarget,
@@ -635,7 +636,12 @@ export function parseRecordSchema(ctx: DeclarationParserContext): RecordSchema {
     if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
 
     const fieldName: Identifier = ctx.parseRecordKeyIdentifier();
-    const optional = ctx.match(TokenType.QUESTION);
+    if (ctx.match(TokenType.QUESTION)) {
+      throw new ParseError(
+        "Optional '?' field syntax was removed in 0.3. Use 'field: T |> optionalKey' for omission or 'field: JSNullish<T>' for raw nullish values.",
+        ctx.previous().span,
+      );
+    }
     ctx.consume(TokenType.COLON, "Expected ':' after field name");
     const previous = ctx.allowDefaultedRecordFields;
     ctx.allowDefaultedRecordFields = true;
@@ -652,18 +658,15 @@ export function parseRecordSchema(ctx: DeclarationParserContext): RecordSchema {
     let defaultValue: Expression | undefined;
 
     if (ctx.match(TokenType.EQ)) {
-      if (optional)
-        throw new ParseError(
-          "An optional schema field cannot also have a default",
-          ctx.previous().span,
-        );
       defaultValue = ctx.parseExpression();
     }
 
     fields.push({
       kind: "RecordFieldSchema",
       name: fieldName,
-      ...(optional ? { optional } : {}),
+      ...(!defaultValue && isJSNullishType(fieldType)
+        ? { optional: true }
+        : {}),
       typeAnnotation: fieldType,
       refinement,
       defaultValue,

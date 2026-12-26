@@ -1,3 +1,4 @@
+import { isJSNullishType } from "../ast/fields.js";
 import {
   type ASTNode,
   type ArrayExpression,
@@ -438,7 +439,9 @@ export class Formatter {
           ? ` = ${this.formatExpression(f.defaultValue, indent + this.indentSize)}`
           : "";
         const key = this.formatRecordKey(f.name, { quoteReserved: false });
-        return `${leading}${fieldIndent}${key}${f.optional ? "?" : ""}: ${this.formatType(f.typeAnnotation, indent + this.indentSize)}${refinement}${def}${trailing}`;
+        const explicitKey = f.optional && !isJSNullishType(f.typeAnnotation);
+        const suffix = explicitKey ? " |> optionalKey" : "";
+        return `${leading}${fieldIndent}${key}: ${this.formatType(f.typeAnnotation, indent + this.indentSize)}${refinement}${suffix}${def}${trailing}`;
       })
       .join("\n");
     return `{\n${fields}\n${closingIndent}}`;

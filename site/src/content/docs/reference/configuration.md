@@ -99,7 +99,7 @@ export config = {
 | `noWildcardMatch`        | Top-level wildcard arms in value matches. Guards in subjectless matches and `catch` defaults are allowed.                                                                                          |
 | `requireTailrec`         | Direct self-calls in named functions missing `tailrec`. The compiler always validates annotated functions.                                                                                         |
 | `noConsole`              | Direct references to global `console` or `globalThis.console` in FunkScript. Raw escapes are opaque.                                                                                               |
-| `preferOption`           | Explicit `JSOptional` and `JSNullish` types, including interop signatures. Keep this off if the project needs those signatures.                                                                    |
+| `preferOption`           | Explicit `JSNullish` types, including interop signatures. Keep this off if the project needs those signatures.                                                                    |
 | `requireTypedErrors`     | String or number literals passed to `Effect.fail` and explicit broad `Unknown`, `String`, `Number` or `Boolean` error types, including union members. Aliases and inferred types are not expanded. |
 | `noBrandWidening` | Effect-branded primitives stored in explicitly typed primitive bindings, returned through primitive annotations or assigned to contextually typed record fields. |
 | `noSentinelValue` | A two-arm Option match returns an ID in `Some` and zero or empty text in `None`. |

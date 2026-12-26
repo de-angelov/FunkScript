@@ -79,7 +79,7 @@
       "patterns": [
         {
           "name": "support.type.funkscript",
-          "match": "\\b(?:String|Number|Boolean|Int|UUID|Duration|Array|Option|Either|Effect|Layer|Stream|Unknown|Never|Void|NonEmptyString|NonNegativeInt|PositiveInt|JSNullish|JSOptional|SchemaInput)\\b"
+          "match": "\\b(?:String|Number|Boolean|Int|UUID|Duration|Array|Option|Either|Effect|Layer|Stream|Unknown|Never|Void|NonEmptyString|NonNegativeInt|PositiveInt|JSNullish|SchemaInput)\\b"
         },
         {
           "name": "entity.name.type.funkscript",

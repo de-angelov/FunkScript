@@ -1,56 +1,28 @@
 # Optional arguments and Effect Option
 
-For a raw JavaScript value where `null` and `undefined` must be handled
-separately, use `JSNullish<T>` and its `Success`, `Failure(Null)`, and
-`Failure(Undefined)` match patterns; see [Matching JavaScript nullish values](syntax.md#matching-javascript-nullish-values).
-`JSNullish<T>` emits `T | null | undefined`, not a tagged Effect `Result`.
-Similarly, `js` (`jsInterop` in `funkscript/js`) wraps known nullish return types in
-`Option<T>`, but preserves raw `unknown` when the foreign TypeScript return type is `any`
-or `unknown`.
-
-Use `?` when omission matters, a default when the callee should always receive
-one concrete value, and `Option<T>` when absence is itself a value in the domain.
+Use a default when an omitted argument should produce a concrete value.
+Use `Option<T>` for domain absence and `JSNullish<T>` for raw JavaScript values.
+A standalone parameter of either type still requires an argument.
 
 ```funkscript
-import { Option } from "effect"
-
-// Omitted or undefined input is None; a supplied string is Some(string).
-export inspect = (name?: String) => name
-
-// Missing input is replaced at the call boundary. The body sees a Number.
 export pageSize = (size: Number = 20) => size
-
-// The caller must provide an Option, and the body sees it unchanged.
 export useNickname = (nickname: Option<String>) => nickname
 
-// Omission and an explicitly supplied None are distinct.
-export inspectNickname = (nickname?: Option<String>) => nickname
-
-// An Option<String> can be forwarded to an optional String parameter.
-export forwardName = (name?: String) => inspect(name)
+export inspect = (props: { name: JSNullish<String> }) =>
+  match props.name
+    | Some(name) => name
+    | None(Null) => "cleared"
+    | None(Undefined) => "missing"
 ```
 
-`inspectNickname()` produces `None`, `inspectNickname(Option.some(Option.none()))`
-produces `Some(None)`, and `inspectNickname(Option.some(Option.some("Ada")))`
-produces `Some(Some("Ada"))` in FunkScript. JavaScript callers continue to pass
-the inner Option directly. A bare Option passed to an optional `Unknown` or
-`Option<T>` parameter can mean either a value or a forwarded argument, and is
-rejected as ambiguous. Use `Option.getOrUndefined(value)` to forward explicitly,
-or `Option.some(value)` to pass the Option itself as the supplied value.
-Forwarding maps `None` to `undefined`.
-Automatic parameter forwarding is rejected when the Option may contain
-`undefined`, because it would also turn `Some(undefined)` into `None`. Use an
-explicit normalization such as `Option.getOrUndefined(value)` when that loss
-is intentional, or use a presence-preserving record boundary.
+Calling `inspect({})` returns `"missing"`. A single `None` arm can handle
+both absence cases. See [Matching JavaScript nullish values](syntax.md#matching-javascript-nullish-values).
 
-Optional arguments and defaults recognize `undefined`, not `null`. They do not
-validate values from JavaScript. Use an Effect Schema decoder at untrusted
-boundaries (for `funkscript/zod`, direct `schema(input)` calls require synchronous Zod
-schemas; use `Schema.decodeUnknown` for async Zod schemas, and see
-[Checked foreign callbacks](callback-boundaries.md#generated-checked-decoder-for-simple-contracts)
-for shipped `NameDecodeChecked` support on simple sync/Effect callback contracts). Default expressions run when the function is called, which can be
-before a returned Effect is executed. Optional schema fields become Options
-when decoded; `SchemaInput<...>` alone does not perform that decoding.
+In named schemas, `name: String |> optionalKey` accepts a missing key and
+rejects a present `null` or `undefined`. Use `name: JSNullish<String>` to
+accept all three. Use `name: String |> NullishOr` to require the key while
+accepting nullish values. Decoding a field declared as `Option<String>`
+converts all three absence cases to `None`.
 
 For a statically known optional JavaScript record field or JSX attribute, an
 `Option<T>` can be forwarded directly. The compiler omits the property for
@@ -58,13 +30,13 @@ For a statically known optional JavaScript record field or JSX attribute, an
 `Unknown` or `Option<T>`, require an explicit choice.
 
 For an explicit boundary conversion, `optionalProperty` builds a spreadable
-record from an Option. `None` omits the property;
+record from an Option. `None` omits the property and
 `Some(value)` includes it, even when the value is `undefined`.
 
 ```funkscript
 import { optionalProperty } from "funkscript/record"
 
-export View = (label?: String) =>
+export View = (label: Option<String>) =>
   <Target {...optionalProperty("label", label)} />
 ```
 
@@ -78,19 +50,3 @@ It returns `None` for a missing own property and `Some(value)` for a present one
 including `Some(undefined)` or `Some(null)`. Combine it with `optionalProperty`
 for a presence-preserving round trip. It reads a present property once and does
 not validate its value; validate untrusted inputs with a schema first.
-
-Ordinary FunkScript `?` parameters still convert an omitted or `undefined`
-argument to `None`. JavaScript-shaped record parameter fields currently also
-collapse missing and `undefined`. Optional schema fields preserve the
-distinction: a missing field becomes `None`, while a present `undefined` field
-becomes `Some(undefined)`.
-
-When the application intentionally treats both states as absent, normalize
-the decoded field once with Effect's existing combinators:
-
-```funkscript
-normalized = Option.flatMap(props.label, Option.fromUndefinedOr)
-```
-
-This converts `Some(undefined)` to `None` while leaving `null` distinct if the
-schema permits it.

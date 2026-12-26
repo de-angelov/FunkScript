@@ -1,3 +1,4 @@
+import { isJSNullishType } from "../ast/fields.js";
 import type { TypeNode } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
 import { PRIMITIVE_TYPES, emitPropertyKey } from "./types.js";
@@ -63,6 +64,8 @@ export function emitSchemaTypeField(
           ctx.addEffectImport("Effect");
           return `  ${fieldKey}: ${schema}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(f.defaultValue)})))`;
         }
+        if (isJSNullishType(f.typeAnnotation))
+          return `  ${fieldKey}: Schema.optionalKey(${schema})`;
         return `  ${fieldKey}: ${schema}`;
       })
       .join(",\n");
@@ -92,10 +95,7 @@ export function emitSchemaTypeField(
     if (tName === "Option" && typeNode.typeArgs) {
       return `Schema.Option(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
-    if (
-      (tName === "JSOptional" || tName === "JSNullish") &&
-      typeNode.typeArgs?.length === 1
-    ) {
+    if (tName === "JSNullish" && typeNode.typeArgs?.length === 1) {
       return `Schema.NullishOr(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
     if (tName === "JSNullish") {

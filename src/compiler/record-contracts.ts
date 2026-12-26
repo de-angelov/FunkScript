@@ -1,3 +1,4 @@
+import { isJSNullishType } from "../ast/fields.js";
 import type {
   RecordSchema,
   RecordTypeNode,
@@ -48,7 +49,9 @@ export function recordContractType(schema: RecordSchema): RecordTypeNode {
       kind: "RecordTypeField",
       name: field.name,
       typeAnnotation: field.typeAnnotation,
-      optional: field.optional,
+      // Contract access uses this flag to wrap optional reads in Option.
+      // JSNullish properties keep raw values and get their ? in type emission.
+      optional: field.optional && !isJSNullishType(field.typeAnnotation),
       defaultValue: field.defaultValue,
       span: field.span,
     })),

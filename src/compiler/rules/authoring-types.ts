@@ -23,10 +23,7 @@ function checkError(type: TypeNode, report: AuthoringReport): void {
   }
 }
 export function checkAuthoringTypes(node: ASTNode, report: AuthoringReport) {
-  if (
-    node.kind === "TypeReferenceNode" &&
-    ["JSNullish", "JSOptional"].includes(node.name.name)
-  )
+  if (node.kind === "TypeReferenceNode" && node.name.name === "JSNullish")
     report("preferOption", node.span);
   if (node.kind === "EffectTypeNode" && node.error)
     checkError(node.error, report);

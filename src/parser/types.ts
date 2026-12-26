@@ -190,7 +190,7 @@ export function parsePrimaryType(ctx: TypesParserContext): TypeNode {
         const fName: Identifier = ctx.parseRecordKeyIdentifier();
         if (ctx.match(TokenType.QUESTION)) {
           throw new ParseError(
-            "Optional '?' field syntax is disabled in FunkScript; use 'Option<T>' or a default value '= default'",
+            "Optional '?' field syntax is disabled in FunkScript; use 'JSNullish<T>' for raw optional props, 'Option<T>' for domain values, or a default value '= default'",
             ctx.previous().span,
           );
         }
@@ -306,6 +306,13 @@ export function parsePrimaryType(ctx: TypesParserContext): TypeNode {
       typeArgs.push(parseTypeNode(ctx));
     } while (ctx.match(TokenType.COMMA) && !ctx.check(TokenType.GT));
     ctx.consume(TokenType.GT, "Expected '>' after type arguments");
+  }
+
+  if (parts.length === 1 && typeId.name === "JSOptional") {
+    throw new ParseError(
+      "JSOptional was removed in 0.3. Use JSNullish<T> for raw JavaScript values.",
+      typeId.span,
+    );
   }
 
   let resultType: TypeNode =

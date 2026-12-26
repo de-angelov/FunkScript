@@ -162,7 +162,7 @@ Decoding fills a default when its input key is absent. An optional field can sta
 
 ```funkscript
 schema Settings = {
-  label?: String
+  label: String |> optionalKey
   retries: Number = 3
 }
 

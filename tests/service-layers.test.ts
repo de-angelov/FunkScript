@@ -30,7 +30,7 @@ export main = effect {
 
   it("matches raw optional fields in a direct service implementation", async () => {
     const source = `import { Effect } from "effect"
-schema Patch = { title?: JSNullish<String> }
+schema Patch = { title: JSNullish<String> }
 service Articles = {
   update: (patch: Patch) => Effect<String>
 }
@@ -38,9 +38,9 @@ live = Articles {
   update: (fields) =>
     effect {
       title <- match fields.title
-        | Success(text) => Effect.succeed(text)
-        | Failure(Null) => Effect.succeed("clear")
-        | Failure(Undefined) => Effect.succeed("keep")
+        | Some(text) => Effect.succeed(text)
+        | None(Null) => Effect.succeed("clear")
+        | None(Undefined) => Effect.succeed("keep")
       => title
     }
 }
@@ -63,14 +63,14 @@ export update = (patch: Patch) =>
   });
 
   it("respects explicit callback types and shadowing inside service methods", async () => {
-    const source = `schema Patch = { title?: JSNullish<String> }
+    const source = `schema Patch = { title: JSNullish<String> }
 service Articles = { update: (patch: Patch) => Effect<String> }
 live = Articles {
   update: (fields) =>
     match fields.title
-      | Success(text) => Effect.succeed(text)
-      | Failure(Null) => Effect.succeed("clear")
-      | Failure(Undefined) => Effect.succeed("keep")
+      | Some(text) => Effect.succeed(text)
+      | None(Null) => Effect.succeed("clear")
+      | None(Undefined) => Effect.succeed("keep")
 }`;
     for (const params of [
       "(fields: Unknown)",

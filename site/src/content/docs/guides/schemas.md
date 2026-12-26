@@ -15,6 +15,26 @@ server decodes the request. This keeps both checks in sync when the rules change
 | A Zod validator           | Wrap it with [`fromZod`](../interop-zod/).                                                                           |
 | A Valibot validator       | Wrap it with [`fromValibot`](../interop-valibot/).                                                             |
 
+## Optional props and request fields
+
+A React component can accept a missing prop without a separate `Partial` type.
+
+```funkscript
+export Label = (props: { text: JSNullish<String> }) =>
+  match props.text
+    | Some(text) => <span>{text}</span>
+    | None(Null) => <span>Cleared</span>
+    | None(Undefined) => <span>Not provided</span>
+```
+
+`<Label />` renders “Not provided”. Use a single `None` arm when both
+absence cases should render the same way.
+
+In a named request schema, use `text: JSNullish<String>` to accept a missing
+key, `null`, `undefined` or a string. Use `text: String |> optionalKey` for
+a key that must be a string when present. Use `text: String |> NullishOr`
+when the key must exist and its value may be nullish.
+
 ## Derive record schemas
 
 Use `pick`, `omit` and `map(optionalKey)` directly in a `schema` pipeline. Start

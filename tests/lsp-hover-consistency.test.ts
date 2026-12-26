@@ -373,9 +373,9 @@ export read = (box: MessageBox) => box.set
         "Disallowed in FunkScript",
       );
     }
-    expect(hoverTextAt("schema S = { type?: String }", "type")).not.toContain(
-      "Disallowed in FunkScript",
-    );
+    expect(
+      hoverTextAt("schema S = { type: String |> optionalKey }", "type"),
+    ).not.toContain("Disallowed in FunkScript");
     expect(
       hoverTextAt("schema S = { type: String }\nbroken = !", "type"),
     ).not.toContain("Disallowed in FunkScript");

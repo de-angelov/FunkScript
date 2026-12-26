@@ -96,7 +96,7 @@ to check each decision against a working example.
   integers and nonempty titles. Use separate `Schema.brand` types for user,
   article and comment IDs.
 - **Optional updates.** When a local service method accepts a schema with
-  `title?: JSNullish<String>`, use `match fields.title` in the inline callback.
+  `title: JSNullish<String>`, use `match fields.title` in the inline callback.
   Keep a missing key distinct from explicit null. Avoid repeating the field
   annotation in a temporary binding. Inference also follows nested fields
   such as `body.article.title`, immutable aliases, destructuring, and binds
@@ -129,9 +129,9 @@ schema FieldUpdate<A> =
 
 export bioUpdate = (input: JSNullish<String>): FieldUpdate<String> =>
   match input
-    | Failure(Undefined) => Unchanged
-    | Failure(Null) => Clear
-    | Success(text) => Replace(text)
+    | None(Undefined) => Unchanged
+    | None(Null) => Clear
+    | Some(text) => Replace(text)
 
 export applyBio = (current: Option<String>, change: FieldUpdate<String>): Option<String> =>
   match change

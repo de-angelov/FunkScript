@@ -331,7 +331,7 @@ export decode = (handler: Handler) => HandlerDecodeChecked(handler)`;
   it("rejects explicit undefined for a typed optional key", async () => {
     const result = await typeCheck(
       `import { Option } from "effect"
-export schema Wire = { name?: String }
+export schema Wire = { name: String |> optionalKey }
 export accepted: Wire = { name: Option.getOrUndefined(Option.none()) }`,
       "optional-wire.fun",
     );

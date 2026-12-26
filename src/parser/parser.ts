@@ -1,3 +1,4 @@
+import { hasModuleBinding } from "../ast/bindings.js";
 import { OperatorParser } from "./operator-expressions.js";
 import { parsePipeline } from "./pipeline-expressions.js";
 import {
@@ -228,6 +229,38 @@ export class Parser {
       const err = this.diagnostics[0];
       err.diagnostics = this.diagnostics;
       throw err;
+    }
+
+    // Keep optionality in the field metadata for generic schemas, imported
+    // records and SchemaInput. A user-defined optionalKey stays a normal stage.
+    if (!hasModuleBinding(body, "optionalKey")) {
+      for (const item of body) {
+        const decl =
+          item.kind === "ExportDeclaration" ? item.declaration : item;
+        if (
+          decl.kind !== "SchemaDeclaration" ||
+          decl.body.kind !== "RecordSchema"
+        )
+          continue;
+        for (const field of decl.body.fields) {
+          const stage = field.refinement;
+          const last =
+            stage?.kind === "PipelineExpression" ? stage.right : stage;
+          if (last?.kind !== "Identifier" || last.name !== "optionalKey")
+            continue;
+          if (field.defaultValue) {
+            const error = new ParseError(
+              "An optional schema field cannot also have a default",
+              last.span,
+            );
+            if (throwOnError) throw error;
+            this.diagnostics.push(error);
+          }
+          field.optional = true;
+          field.refinement =
+            stage?.kind === "PipelineExpression" ? stage.left : undefined;
+        }
+      }
     }
 
     return {

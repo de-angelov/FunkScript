@@ -106,7 +106,7 @@ export show = (value: Option<String>) => "Value: {value}"`,
     ],
     [
       "nullable interpolation",
-      `export show = (value: JSOptional<String>) => "Value: {value}"`,
+      `export show = (value: JSNullish<String>) => "Value: {value}"`,
       "String interpolation requires",
     ],
     [

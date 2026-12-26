@@ -1387,16 +1387,16 @@ A raw JavaScript value that can be null or undefined.
 type JSNullish<A> = A | null | undefined
 ```
 
-Use at JavaScript boundaries where null and undefined must remain distinct. Matching uses Success(value), Failure(Null), and Failure(Undefined); generated JavaScript retains its raw representation. It is not an Effect Result and does not validate input.
+Record fields and React props of this type can be omitted. A standalone parameter still requires an argument. Match Some(value) for a present value and None for either absence. Use None(Null) and None(Undefined) for separate cases. Matching preserves the raw JavaScript representation.
 
 ### Syntax-checked example
 
 ```funkscript
 show = (value: JSNullish<String>) =>
   match value
-    | Success(text) => text
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"
+    | Some(text) => text
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"
 ```
 
 
@@ -1753,7 +1753,7 @@ Data type modeling the presence or absence of a value.
 type Option<A> = Some<A> | None
 ```
 
-Domain absence can be represented with Effect `Option<A>`, containing `Some(value)` or `None`. At JavaScript boundaries, `JSOptional<A>` and `JSNullish<A>` represent raw nullish values; convert explicitly when an Option is needed.
+Domain absence can be represented with Effect `Option<A>`, containing `Some(value)` or `None`. At JavaScript boundaries, `JSNullish<A>` represents raw nullish values; convert explicitly when an Option is needed.
 
 ### Syntax-checked example
 

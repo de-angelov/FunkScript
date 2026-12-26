@@ -1,3 +1,5 @@
+import { collectBindingNames } from "../ast/bindings.js";
+export { collectBindingNames };
 import type {
   ArrayPattern,
   BindingDeclaration,
@@ -76,23 +78,6 @@ export function isPrimitiveType(type?: TypeNode): boolean {
     );
   }
   return false;
-}
-
-export function collectBindingNames(target: BindingTarget | Pattern): string[] {
-  if (target.kind === "Identifier" || target.kind === "UpperIdentifier")
-    return [target.name];
-  if (target.kind === "VariablePattern") return [target.name.name];
-  if (target.kind === "RestPattern")
-    return collectBindingNames(target.argument);
-  if (target.kind === "RecordPattern") {
-    return target.fields.flatMap((f) =>
-      f.pattern ? collectBindingNames(f.pattern) : [f.key.name],
-    );
-  }
-  if (target.kind === "ArrayPattern") {
-    return target.elements.flatMap((el) => collectBindingNames(el));
-  }
-  return [];
 }
 
 /** Whether a type annotation refers to one of a declaration's type parameters. */

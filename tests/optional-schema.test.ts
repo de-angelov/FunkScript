@@ -125,8 +125,8 @@ describe("named schemas with Option fields", () => {
   });
 
   it("preserves omitted, null, and undefined keys in wire records", async () => {
-    const code = `export schema Wire = { bio?: JSNullish<String>, name?: String }
-export schema Generic<A> = { value?: JSNullish<A> }
+    const code = `export schema Wire = { bio: JSNullish<String>, name: String |> optionalKey }
+export schema Generic<A> = { value: JSNullish<A> }
 export empty: Wire = {}
 export encoded: SchemaInput<Wire> = { bio: "Ada" }`;
     const checked = await typeCheck(code, "wire.fun");
@@ -149,19 +149,55 @@ export encoded: SchemaInput<Wire> = { bio: "Ada" }`;
     expect(
       Schema.decodeUnknownSync(Generic(Schema.String))({ value: null }),
     ).toStrictEqual({ value: null });
-    expect(format(code)).toContain("bio?: JSNullish<String>");
+    expect(format(code)).toContain("bio: JSNullish<String>");
+    expect(format(code)).not.toContain("JSNullish<String> |> optionalKey");
+    expect((await compile(format(code))).typescript).toBe(
+      (await compile(code)).typescript,
+    );
     expect(format(format(code))).toBe(format(code));
+  });
+
+  it("formats refined keys and removes redundant nullish optionalKey", async () => {
+    const source = `schema Wire = { bio: JSNullish<String> |> optionalKey, label: String |> check(isMinLength(1)) |> optionalKey }`;
+    const migrated = format(source);
+    expect(migrated).toContain("bio: JSNullish<String>");
+    expect(migrated).not.toContain("JSNullish<String> |> optionalKey");
+    expect(migrated).toContain(
+      "label: String |> check(isMinLength(1)) |> optionalKey",
+    );
+    expect(format(migrated)).toBe(migrated);
+    expect((await compile(migrated)).typescript).toBe(
+      (await compile(source)).typescript,
+    );
+  });
+
+  it("keeps user-defined optionalKey stages separate from omitted keys", async () => {
+    const source = `import { optionalKey } from "./helpers.js"
+schema Wire = { bio: JSNullish<String>, label: String |> optionalKey }`;
+    const migrated = format(source);
+    expect(migrated).toContain("bio: JSNullish<String>");
+    expect((await compile(migrated)).typescript).toContain(
+      "Schema.String.pipe(optionalKey)",
+    );
   });
 
   it("rejects defaults on optional schema keys", async () => {
     await expectCompileError(
-      'schema Bad = { label?: String = "x" }',
+      'schema Bad = { label: String |> optionalKey = "x" }',
       /optional schema field.*default/i,
     );
   });
 
+  it("rejects removed field syntax and JSOptional with migration guidance", async () => {
+    await expectCompileError("schema Bad = { label?: String }", /optionalKey/);
+    await expectCompileError(
+      "schema Bad = { label: JSOptional<String> }",
+      /Use JSNullish/,
+    );
+  });
+
   it("uses a wire schema and existing Effect helpers across a module boundary", async () => {
-    const model = "export schema ProfilePatch = { bio?: JSNullish<String> }";
+    const model = "export schema ProfilePatch = { bio: JSNullish<String> }";
     const consumer = `import { Option, Record } from "effect"
 import { ProfilePatch } from "./model.fun"
 export response = (bio: Option<String>): ProfilePatch => { bio: Option.getOrNull(bio) }

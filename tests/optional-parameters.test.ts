@@ -43,9 +43,9 @@ describe("optional and defaulted parameters", () => {
     };
     try {
       for (const parameterType of [
-        "JSOptional<String>",
+        "JSNullish<String>",
         "Option<String>",
-        "JSOptional<String>",
+        "JSNullish<String>",
       ]) {
         const source = `export read = (_value: ${parameterType}) => 1\nexport forward = (value: Option<String>) => read(value)`;
         const checked = await Effect.runPromise(
@@ -55,7 +55,7 @@ describe("optional and defaulted parameters", () => {
         const output = cache.compiledFiles.get(resolve(cwd, file))?.compiled
           .typescript;
         expect(output?.includes("Option.getOrUndefined(value)")).toBe(
-          parameterType.startsWith("JSOptional"),
+          parameterType.startsWith("JSNullish"),
         );
       }
       expect(probe).toHaveBeenCalledTimes(3);
@@ -81,7 +81,7 @@ describe("optional and defaulted parameters", () => {
       compilerOptions: { rootDir: cwd, types: [] },
     };
     try {
-      for (const parameterType of ["JSOptional<String>", "Option<String>"]) {
+      for (const parameterType of ["JSNullish<String>", "Option<String>"]) {
         const files: Record<string, string> = {
           [shared]: `export read = (_value: ${parameterType}) => 1`,
         };
@@ -98,7 +98,7 @@ describe("optional and defaulted parameters", () => {
           const output = cache.compiledFiles.get(resolve(cwd, consumer))
             ?.compiled.typescript;
           expect(output?.includes("Option.getOrUndefined(value)")).toBe(
-            parameterType.startsWith("JSOptional"),
+            parameterType.startsWith("JSNullish"),
           );
         }
       }
@@ -122,13 +122,13 @@ describe("optional and defaulted parameters", () => {
     expect(choose(false)).toEqual({ value: 2 });
   });
 
-  it("rejects '?' optional parameter syntax and supports Option<T> / JSOptional<T>", async () => {
+  it("rejects '?' optional parameter syntax and supports Option<T> / JSNullish<T>", async () => {
     await expectCompileError(
       "export inspect = (value?: String) => value",
       /Optional '\?' parameter syntax is disabled/,
     );
     const { inspect, toOpt } = await execute(
-      "export inspect = (value: JSOptional<String>) => value\nexport toOpt = (value: JSOptional<String>) => value |> fromNullishOr",
+      "export inspect = (value: JSNullish<String>) => value\nexport toOpt = (value: JSNullish<String>) => value |> fromNullishOr",
     );
     expect(inspect(undefined)).toBeUndefined();
     expect(inspect("hello")).toBe("hello");
@@ -159,7 +159,7 @@ export forwardedNone = forward(Option.none())`;
   it("forwards Option<String> to foreign optional TS parameters", async () => {
     const source = `import { Option } from "effect"
 ts { declare function read(value?: string): string | undefined }
-export forward = (value: Option<String>): JSOptional<String> => read(value)`;
+export forward = (value: Option<String>): JSNullish<String> => read(value)`;
     const checked = await typeCheck(source, "optional-forward.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { forward } = await execute(source, {
@@ -228,7 +228,7 @@ export forward = (value: Option<String>): JSOptional<String> => read(value)`;
 
   it("does not silently erase a present undefined when forwarding", async () => {
     const source =
-      "ts { type MaybeText = string | undefined; declare function read(value?: string): string | undefined }\nexport forward = (value: Option<MaybeText>): JSOptional<String> => read(value)";
+      "ts { type MaybeText = string | undefined; declare function read(value?: string): string | undefined }\nexport forward = (value: Option<MaybeText>): JSNullish<String> => read(value)";
     await expectCompileError(source, /may contain undefined/);
     const normalized =
       'import { Option } from "effect"\n' +
@@ -251,22 +251,22 @@ export forward = (value: Option<String>): JSOptional<String> => read(value)`;
 
   it("requires explicit handling via fromNullishOr / fromNullishOrElse and retains the contained type", async () => {
     const unsafe = await typeCheck(
-      "export use = (name: JSOptional<String>) => name.toUpperCase()",
+      "export use = (name: JSNullish<String>) => name.toUpperCase()",
       "optional-unsafe.fun",
     );
     expect(unsafe.success).toBe(false);
     const invalid = await typeCheck(
-      'export use = (name: JSOptional<String>) =>\n  match (fromNullishOr(name))\n    | Some(value) => value.notAStringMethod()\n    | None => "none"',
+      'export use = (name: JSNullish<String>) =>\n  match (fromNullishOr(name))\n    | Some(value) => value.notAStringMethod()\n    | None => "none"',
       "optional-match.fun",
     );
     expect(invalid.success).toBe(false);
     const valid = await typeCheck(
-      'export use = (name: JSOptional<String>) =>\n  match (fromNullishOr(name))\n    | Some(value) => value + "!"\n    | None => "none"',
+      'export use = (name: JSNullish<String>) =>\n  match (fromNullishOr(name))\n    | Some(value) => value + "!"\n    | None => "none"',
       "optional-match.fun",
     );
     expect(valid.success, valid.formattedOutput).toBe(true);
     const { use, fallback } = await execute(
-      'export use = (name: JSOptional<String>) =>\n  match (fromNullishOr(name))\n    | Some(value) => value + "!"\n    | None => "none"\nexport fallback = (name: JSOptional<String>) => name |> fromNullishOrElse("stranger")',
+      'export use = (name: JSNullish<String>) =>\n  match (fromNullishOr(name))\n    | Some(value) => value + "!"\n    | None => "none"\nexport fallback = (name: JSNullish<String>) => name |> fromNullishOrElse("stranger")',
     );
     expect(use(undefined)).toBe("none");
     expect(use("ada")).toBe("ada!");

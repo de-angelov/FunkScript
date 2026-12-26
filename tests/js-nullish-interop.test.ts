@@ -13,9 +13,52 @@ export pass = (value: JSNullish<String>): JSNullish<String> => value`;
     expect(pass("hello")).toBe("hello");
     expect(pass(null)).toBeNull();
     expect(pass(undefined)).toBeUndefined();
+    expect(PropsFromUnknown({})).toStrictEqual({});
+    expect(PropsFromUnknown({ text: undefined })).toStrictEqual({
+      text: undefined,
+    });
     expect(PropsFromUnknown({ text: null }).text).toBeNull();
     expect(PropsFromUnknown({ text: undefined }).text).toBeUndefined();
     expect(PropsFromUnknown({ text: "hello" }).text).toBe("hello");
+  });
+
+  it("allows omitted fields in nested and generic records while keeping required keys strict", async () => {
+    const source = `export schema Box<A> = { value: JSNullish<A> }
+export schema Patch = { profile: { bio: JSNullish<String> }, tags: Array<JSNullish<String>>, required: String |> NullishOr }
+export empty: Box<String> = {}
+export input: SchemaInput<Patch> = { profile: {}, tags: [], required: "x" }`;
+    const checked = await typeCheck(source, "nullish-keys.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { PatchFromUnknown } = await execute(source);
+    const valid = { profile: {}, tags: [null, "ok"], required: null };
+    expect(PatchFromUnknown(valid)).toStrictEqual(valid);
+    expect(() => PatchFromUnknown({ profile: {}, tags: [] })).toThrow();
+    expect(() => PatchFromUnknown({ profile: {}, required: null })).toThrow();
+  });
+
+  it("keeps raw values when reading React props with a callback", async () => {
+    const source = `schema Props = { text: JSNullish<String>, onClick: () => String }
+export read = (props: Props) =>
+  match props.text
+    | Some(text) => text
+    | None(Null) => "clear"
+    | None(Undefined) => "keep"
+export empty = read({ onClick: () => "ok" })`;
+    const checked = await typeCheck(source, "nullish-contract.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { read, empty } = await execute(source);
+    expect(empty).toBe("keep");
+    expect(read({ text: null })).toBe("clear");
+    expect(read({ text: "" })).toBe("");
+  });
+
+  it("keeps standalone JSNullish parameters required", async () => {
+    const checked = await typeCheck(
+      "read = (text: JSNullish<String>) => text\nexport invalid = read()",
+      "nullish-required.fun",
+    );
+    expect(checked.success).toBe(false);
+    expect(checked.formattedOutput).toMatch(/Expected 1 argument/i);
   });
 
   it("requires one type argument", async () => {
@@ -53,11 +96,13 @@ export pass = (value: JSNullish<String>): JSNullish<String> => value`;
 
   it("preserves raw nullish values when forwarding JSX props", async () => {
     const source = `export Target = (props: { text: JSNullish<String> }) => <div />
-export Wrapper = (props: { text: JSNullish<String> }) => <Target {...props} />`;
+export Wrapper = (props: { text: JSNullish<String> }) => <Target {...props} />
+export Empty = () => <Target />
+export Explicit = () => <Target text={ts { null }} />`;
     const checked = await typeCheck(source, "js-nullish-jsx.funx");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const compiled = await compile(source, "js-nullish-jsx.funx");
-    expect(compiled.typescript).toContain("text: (string | null | undefined)");
+    expect(compiled.typescript).toContain("text?: (string | null | undefined)");
     expect(compiled.typescript).toContain("<Target {...props} />");
   });
 
@@ -75,9 +120,9 @@ export Wrapper = (props: { text: JSNullish<String> }) => <Foreign text={props.te
   it("matches generic and unknown payloads without claiming nullish values succeed", async () => {
     const source = `export inspect = <A>(value: JSNullish<A>) =>
   match value
-    | Success(payload) => "value"
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"
+    | Some(payload) => "value"
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"
 export inspectUnknown = (value: JSNullish<Unknown>) => inspect(value)`;
     const checked = await typeCheck(source, "js-nullish-generic.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
@@ -90,9 +135,9 @@ export inspectUnknown = (value: JSNullish<Unknown>) => inspect(value)`;
   it("narrows the success payload when absence branches come first", async () => {
     const source = `export inspect = (value: JSNullish<String>) =>
   match value
-    | Failure(Null) => "null"
-    | Failure(Undefined) => "undefined"
-    | Success(payload) => payload`;
+    | None(Null) => "null"
+    | None(Undefined) => "undefined"
+    | Some(payload) => payload`;
     const checked = await typeCheck(source, "js-nullish-order.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { inspect } = await execute(source);

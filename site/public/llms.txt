@@ -50,6 +50,11 @@ Follow the [article page example](https://denisangelov.xyz/FunkScript/guides/art
 
 ## Schemas
 
+Use `JSNullish<T>` at JavaScript boundaries and `Option<T>` in domain code.
+Use `bio: JSNullish<String>` in schemas and inline React props to accept omission,
+null, undefined or a string. Use `bio: String |> optionalKey` for omission alone. Match `Some(text)` for a supplied string and `None`
+for either absence, or distinguish `None(Null)` from `None(Undefined)` for edits.
+
 - [Choose a schema](https://denisangelov.xyz/FunkScript/guides/schemas/)
 - [Zod](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/interop-zod.md)
 - [Valibot](https://raw.githubusercontent.com/de-angelov/FunkScript/main/docs/interop-valibot.md)

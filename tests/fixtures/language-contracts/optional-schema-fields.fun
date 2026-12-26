@@ -1,5 +1,5 @@
 schema Settings = {
-  label?: String
+  label: String |> optionalKey
   retries: Number = 3
 }
 

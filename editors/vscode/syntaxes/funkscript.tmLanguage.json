@@ -502,7 +502,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.funkscript",
-          "match": "\\b(number|string|boolean|unknown|never|void|any|Record|Array|Effect|Option|Result|JSOptional|JSNullish)\\b"
+          "match": "\\b(number|string|boolean|unknown|never|void|any|Record|Array|Effect|Option|Result|JSNullish)\\b"
         },
         {
           "name": "entity.name.type.funkscript",
