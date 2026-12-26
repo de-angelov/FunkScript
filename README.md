@@ -25,7 +25,7 @@ remaining work, and release gates.
 <!-- GENERATED: project-facts -->
 ## Generated project facts
 
-- Package: `funkscript` `0.2.41`
+- Package: `funkscript` `0.3.0`
 - Runtime: Effect `^4.2.1`
 - Source extensions: `.fun`, `.funx`
 - Example source files: 31

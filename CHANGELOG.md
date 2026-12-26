@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 - **Breaking change** — Replace `JSOptional<T>` with `JSNullish<T>`. A direct
   `JSNullish<T>` record field or React prop can now be omitted. For a required
   schema key that accepts nullish values, use `field: T |> NullishOr`.
