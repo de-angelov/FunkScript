@@ -108,11 +108,18 @@ export function isMapFieldsStage(
   ctx: SchemaEmitterContext,
   stage: Expression,
 ): boolean {
+  if (stage.kind !== "CallExpression" || stage.callee.kind !== "Identifier") {
+    return false;
+  }
+  const { name } = stage.callee;
+  if (!isUnbound(ctx, name)) return false;
+  if (name === "mapFields") return true;
+  if (stage.args.length !== 1) return false;
+  const [arg] = stage.args;
   return (
-    stage.kind === "CallExpression" &&
-    stage.callee.kind === "Identifier" &&
-    stage.callee.name === "mapFields" &&
-    isUnbound(ctx, "mapFields")
+    name === "pick" ||
+    name === "omit" ||
+    (name === "map" && arg.kind === "Identifier" && fieldWrappers.has(arg.name))
   );
 }
 
@@ -131,6 +138,13 @@ export function emitSchemaPipeline(
   for (const stage of stages) {
     if (stage.kind === "CallExpression" && isMapFieldsStage(ctx, stage)) {
       flush();
+      if (
+        stage.callee.kind === "Identifier" &&
+        stage.callee.name !== "mapFields"
+      ) {
+        schema += `.mapFields(${emitFieldTransform(ctx, stage)})`;
+        continue;
+      }
       const args = stage.args.map((arg, index) =>
         index === 0 ? emitFieldTransform(ctx, arg) : ctx.emitExpression(arg),
       );

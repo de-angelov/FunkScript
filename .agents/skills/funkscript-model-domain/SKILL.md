@@ -38,9 +38,9 @@ Here the required JSON key `bio` contains text or null. Use the same schema to d
 
 ## Derive record schemas
 
-In a `schema` pipeline, use Effect's `mapFields` with bare `pick`, `omit` and
-`map(optionalKey)`. Pass field names as an array. Keep public fields explicit
-and reuse field validators. Reapply any checks on the whole record.
+Use `pick`, `omit` and `map(optionalKey)` directly in a `schema` pipeline.
+Pass field names as an array. List public fields explicitly with `pick`.
+Field validators carry over. Reapply any checks on the whole record.
 
 ```funkscript
 export schema Account = {
@@ -50,11 +50,11 @@ export schema Account = {
   internalNote: String
 }
 
-export schema PublicProfile = Account |> mapFields(pick(["id", "name", "bio"]))
+export schema PublicProfile = Account |> pick(["id", "name", "bio"])
 
-export schema EditableProfile = PublicProfile |> mapFields(omit(["id"]))
+export schema EditableProfile = PublicProfile |> omit(["id"])
 
-export schema ProfilePatch = EditableProfile |> mapFields(map(optionalKey))
+export schema ProfilePatch = EditableProfile |> map(optionalKey)
 ```
 
 Use `pick` for an independent edit allowlist. Check a missing key, a valid update and an invalid value with the derived decoder.

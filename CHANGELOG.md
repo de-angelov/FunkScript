@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Use `pick`, `omit` and `map(optionalKey)` directly in schema pipelines, as in
+  `schema Patch = Profile |> omit(["id"]) |> map(optionalKey)`.
+  Explicit `mapFields` remains supported.
+
 ## 0.2.41
 
 - Derive record schemas with `mapFields` in schema pipelines. For example,

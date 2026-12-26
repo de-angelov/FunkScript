@@ -7,11 +7,11 @@ export schema Account = {
   internalNote: String
 }
 
-export schema PublicProfile = Account |> mapFields(pick(["id", "name", "bio"]))
+export schema PublicProfile = Account |> pick(["id", "name", "bio"])
 
-export schema EditableProfile = PublicProfile |> mapFields(omit(["id"]))
+export schema EditableProfile = PublicProfile |> omit(["id"])
 
-export schema ProfilePatch = EditableProfile |> mapFields(map(optionalKey))
+export schema ProfilePatch = EditableProfile |> map(optionalKey)
 
 export main =
   effect {

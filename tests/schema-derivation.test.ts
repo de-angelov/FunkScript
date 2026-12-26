@@ -50,6 +50,23 @@ export schema Required = Person |> mapFields(map(Schema.optionalKey)) |> mapFiel
     );
   });
 
+  it("chains direct transforms with explicit mapFields and infers branded projections", async () => {
+    const { typescript } = await Effect.runPromise(
+      compileString(`
+schema Person = { name: String, id: String, secret: String }
+export schema Patch = Person |> pick(["id", "name"]) |> omit(["id"]) |> map(optionalKey) |> brand("Patch")
+export schema View = Person |> omit(["secret"]) |> mapFields(pick(["name"]))
+`),
+    );
+    expect(typescript).toContain(
+      'Person.mapFields(Struct.pick(["id", "name"])).mapFields(Struct.omit(["id"])).mapFields(Struct.map(Schema.optionalKey)).pipe(Schema.brand("Patch"))',
+    );
+    expect(typescript).toContain("type Patch = typeof Patch.Type;");
+    expect(typescript).toContain(
+      'Person.mapFields(Struct.omit(["secret"])).mapFields(Struct.pick(["name"]))',
+    );
+  });
+
   it("respects locally bound names and imports", async () => {
     const { typescript } = await Effect.runPromise(
       compileString(`
@@ -57,11 +74,15 @@ import { pick, optionalKey } from "./custom.js"
 map = (f) => f
 schema Person = { name: String }
 schema View = Person |> mapFields(pick(["name"]))
+schema Direct = Person |> pick(["name"]) |> map(optionalKey)
 schema Changed = Person |> mapFields(map(optionalKey))
 `),
     );
     expect(typescript).toContain('Person.mapFields(pick(["name"]))');
     expect(typescript).toContain("Person.mapFields(map(optionalKey))");
+    expect(typescript).toContain(
+      'Person.pipe(pick(["name"]), map(optionalKey))',
+    );
     expect(typescript).not.toContain("Struct.");
   });
 });
