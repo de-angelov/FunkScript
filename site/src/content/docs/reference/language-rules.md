@@ -2249,6 +2249,31 @@ You can chain the steps in one declaration.
 schema Patch = PublicProfile |> omit(["id"]) |> map(optionalKey)
 ```
 
+For required fields, `map(NullOr)` accepts null, `map(UndefinedOr)` accepts
+undefined, and `map(NullishOr)` accepts either. The key must still be present.
+Use `map(JSNullish)` to allow omission as well. This applies `NullishOr`
+to each field and then marks each key optional.
+
+```funkscript
+schema RequiredAnswers = EditableProfile |> map(NullishOr)
+schema FormInput = EditableProfile |> map(JSNullish)
+schema Name = Schema.Trim |> check(isMinLength(2))
+```
+
+The `Name` decoder trims the input before checking its length. Qualified
+Effect schema values such as `Schema.Trim` also work in record fields.
+
+Plain `fromZod(z.object(...))` and `fromValibot(v.object(...))` bindings
+support the same projections. The derived Effect struct uses each retained
+field's external decoder, including field checks and transformations.
+Use an asynchronous decoder for asynchronous validators. The original
+binding still runs the complete external validator.
+
+Derive from the plain object before adding Zod object checks, catchall
+policies, Valibot object pipelines or fallbacks, or field defaults.
+Unsupported projections can throw when the derived schema is constructed.
+Apply cross-field checks to the resulting shape.
+
 Explicit `mapFields` still works. Use it for custom field transformations
 such as `Account |> mapFields(transformFields)`.
 
