@@ -20,8 +20,7 @@ export type CompilePlaygroundResult =
   | { ok: false; error: PlaygroundErrorInfo };
 
 export type FormatPlaygroundResult =
-  | { ok: true; formatted: string }
-  | { ok: false; error: PlaygroundErrorInfo };
+  { ok: true; formatted: string } | { ok: false; error: PlaygroundErrorInfo };
 
 export declare function compileFunkScript(
   source: string,
@@ -29,6 +28,7 @@ export declare function compileFunkScript(
     filename?: string;
     jsx?: boolean;
     modularEffectImports?: boolean;
+    exportFromUnknown?: boolean;
     guardAddition?: boolean;
     includeIdentifierOffsets?: boolean;
   },
