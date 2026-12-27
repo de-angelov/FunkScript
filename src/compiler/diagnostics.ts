@@ -1,9 +1,6 @@
 import { type TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
+import { escapeRegExp } from "../regex.js";
 import type { DiagnosticLocation, TypeCheckDiagnostic } from "./check.js";
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 function findTokenInLine(
   line: string,

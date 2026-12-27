@@ -9,6 +9,7 @@ import type {
   TypeNode,
 } from "../ast/types.js";
 import { isExpectedUriError, isFileNotFoundError } from "../errors.js";
+import { escapeRegExp } from "../regex.js";
 import type { IndexedDocument } from "./completion-types.js";
 import {
   formatBindingTarget,
@@ -26,10 +27,6 @@ const COMPLETION_TYPE_FORMAT: FormatTypeOptions = {
 
 export const formatCompletionType = (typeNode: TypeNode): string =>
   formatTypeNode(typeNode, COMPLETION_TYPE_FORMAT);
-
-export function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 export function tryParse(
   source: string,

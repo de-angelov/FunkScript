@@ -19,6 +19,7 @@ import {
   collectPascalCaseComponents,
   collectComponentProps,
 } from "./completion-props.js";
+import { escapeRegExp } from "../regex.js";
 import {
   collectExportedSymbolsFromText,
   collectImportedSymbols,
@@ -26,7 +27,6 @@ import {
   collectRecordBindingMembersFromText,
   collectSchemaMembersFromText,
   collectServiceMembersFromText,
-  escapeRegExp,
   formatCompletionType,
   tryParse,
 } from "./completion-text.js";

@@ -1,13 +1,10 @@
+import { stripVTControlCharacters } from "node:util";
 import type { TypeCheckDiagnostic } from "../check.js";
 
-const ANSI_ESCAPE_RE = new RegExp(
-  `${String.fromCharCode(0x1b)}\\[[0-9;]*m`,
-  "g",
-);
 const LOCATION_SUFFIX_RE = /\s+at line \d+, col \d+$/;
 
 export function stripAnsi(text: string): string {
-  return text.replace(ANSI_ESCAPE_RE, "");
+  return stripVTControlCharacters(text);
 }
 
 export function stripLocationSuffix(message: string): string {

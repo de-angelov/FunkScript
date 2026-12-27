@@ -1,10 +1,10 @@
 import type { BindingDeclaration, Program, TypeNode } from "../ast/types.js";
 import type { IndexedDocument } from "./completion-types.js";
+import { escapeRegExp } from "../regex.js";
 import {
   collectImportedSymbols,
   collectNamespaceImports,
   collectSchemaMembersFromText,
-  escapeRegExp,
   formatCompletionType,
   tryParse,
 } from "./completion-text.js";

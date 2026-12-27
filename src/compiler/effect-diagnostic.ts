@@ -1,48 +1,4 @@
-function splitTopLevel(text: string, delimiter: string): string[] {
-  const parts: string[] = [];
-  let angle = 0;
-  let brace = 0;
-  let paren = 0;
-  let bracket = 0;
-  let quote: string | undefined;
-  let start = 0;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quote) {
-      if (ch === "\\" && i + 1 < text.length) {
-        i++;
-        continue;
-      }
-      if (ch === quote) quote = undefined;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-      continue;
-    }
-    if (ch === "<") angle++;
-    else if (ch === ">" && text[i - 1] !== "=") angle = Math.max(0, angle - 1);
-    else if (ch === "{") brace++;
-    else if (ch === "}") brace = Math.max(0, brace - 1);
-    else if (ch === "(") paren++;
-    else if (ch === ")") paren = Math.max(0, paren - 1);
-    else if (ch === "[") bracket++;
-    else if (ch === "]") bracket = Math.max(0, bracket - 1);
-    else if (
-      ch === delimiter &&
-      angle === 0 &&
-      brace === 0 &&
-      paren === 0 &&
-      bracket === 0
-    ) {
-      parts.push(text.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  parts.push(text.slice(start).trim());
-  return parts.filter(Boolean);
-}
+import { splitTopLevel } from "./diagnostics-json/common.js";
 
 /** Services present in the actual requirements channel but absent from the expected one. */
 export function missingServicesFromEffectChannels(

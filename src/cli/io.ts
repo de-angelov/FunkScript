@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import fg from "fast-glob";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { text } from "node:stream/consumers";
 import {
   isEffectOnlyFile,
   isPathPolicyEnabled,
@@ -62,17 +63,7 @@ export const findFormatFiles = async (
     .map((file) => (isDirectory ? path.join(target, file) : file));
 };
 
-export const readStdin = () =>
-  new Promise<string>((resolve, reject) => {
-    let input = "";
-    process.stdin.setEncoding("utf8");
-    process.stdin.on("data", (chunk) => {
-      input += String(chunk);
-    });
-    process.stdin.once("end", () => resolve(input));
-    process.stdin.once("error", reject);
-    process.stdin.resume();
-  });
+export const readStdin = (): Promise<string> => text(process.stdin);
 
 /** Audit source paths for standalone JS/TS, including declarations and symlinks. */
 const findNonFunkScriptSources = async (

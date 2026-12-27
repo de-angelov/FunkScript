@@ -1,9 +1,11 @@
 import { TraceMap } from "@jridgewell/trace-mapping";
 import * as Effect from "effect/Effect";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import { text } from "node:stream/consumers";
 import { API } from "typescript71/sync";
 import { loadProjectConfig } from "../compiler/project-config.js";
 import {
@@ -41,26 +43,16 @@ export async function runTsc(
     );
   const policy = projectCheckOptions(loadProjectConfig(cwd));
   const tsc = resolveTypeScriptCompiler(cwd);
-  const output = await new Promise<{
-    stdout: string;
-    stderr: string;
-    code: number;
-  }>((resolve, reject) => {
-    const child = spawn(process.execPath, [tsc, ...args, "--pretty", "false"], {
-      cwd,
-      stdio: ["inherit", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on("error", reject);
-    child.on("close", (code) => resolve({ stdout, stderr, code: code ?? 1 }));
+  const child = spawn(process.execPath, [tsc, ...args, "--pretty", "false"], {
+    cwd,
+    stdio: ["inherit", "pipe", "pipe"],
   });
+  const [stdout, stderr, close] = await Promise.all([
+    text(child.stdout),
+    text(child.stderr),
+    once(child, "close") as Promise<[number | null]>,
+  ]);
+  const output = { stdout, stderr, code: close[0] ?? 1 };
 
   const outDir = path.join(cwd, DEFAULT_TYPE_VIEW_DIR);
   const manifest: unknown = await fs

@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { uniq } from "es-toolkit";
 import { IncrementalBuildSession } from "../compiler/incremental-build.js";
 import { incrementalDependencyKeys } from "../compiler/incremental-dependencies.js";
@@ -258,17 +259,10 @@ export async function watchBuild(
     } catch (cause) {
       report(cause instanceof Error ? cause.message : String(cause));
     }
-    await new Promise<void>((resolve) => {
-      if (signal.aborted) return resolve();
-      const timer = setTimeout(() => {
-        signal.removeEventListener("abort", stop);
-        resolve();
-      }, interval);
-      const stop = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      signal.addEventListener("abort", stop, { once: true });
-    });
+    try {
+      await delay(interval, undefined, { signal });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) throw error;
+    }
   }
 }

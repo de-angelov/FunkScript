@@ -4,6 +4,7 @@ import {
   type Diagnostic,
   type Range,
 } from "vscode-languageserver/node";
+import { escapeRegExp } from "../regex.js";
 import { createTextDocument, lineRangeAt } from "./text-document.js";
 
 export function findErrorChannelCodeActions(
@@ -54,8 +55,4 @@ export function findErrorChannelCodeActions(
     });
   }
   return actions;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

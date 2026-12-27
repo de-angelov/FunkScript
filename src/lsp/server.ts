@@ -5,16 +5,12 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
-import { FunkScriptError, toErrorMessage } from "../errors.js";
+import {
+  isExpectedSyntaxError,
+  isExpectedUriError,
+  toErrorMessage,
+} from "../errors.js";
 import type { DiagnosticTiming } from "./diagnostics-worker.js";
-
-function isExpectedUriError(error: unknown): boolean {
-  return error instanceof URIError || error instanceof TypeError;
-}
-
-function isExpectedSyntaxError(error: unknown): boolean {
-  return error instanceof FunkScriptError || isExpectedUriError(error);
-}
 
 import {
   createConnection,

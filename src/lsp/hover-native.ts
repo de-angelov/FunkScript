@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { MarkupKind, type Hover } from "vscode-languageserver/node";
 import type { BindingDeclaration, Parameter } from "../ast/types.js";
+import { splitTopLevel } from "../compiler/diagnostics-json/common.js";
 import type { Token } from "../lexer/tokens.js";
 import { spanToRange } from "./definition.js";
 import { formatTypeNode } from "./format-type.js";
@@ -93,51 +94,6 @@ export function nativeArrayMemberHover(
   );
 }
 
-function splitTopLevelSemicolons(text: string): string[] {
-  const parts: string[] = [];
-  let angle = 0;
-  let brace = 0;
-  let paren = 0;
-  let bracket = 0;
-  let quote: string | undefined;
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quote) {
-      if (ch === "\\") {
-        i++;
-        continue;
-      }
-      if (ch === quote) quote = undefined;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-      continue;
-    }
-    if (ch === "<") angle++;
-    else if (ch === ">" && text[i - 1] !== "=") angle = Math.max(0, angle - 1);
-    else if (ch === "{") brace++;
-    else if (ch === "}") brace = Math.max(0, brace - 1);
-    else if (ch === "(") paren++;
-    else if (ch === ")") paren = Math.max(0, paren - 1);
-    else if (ch === "[") bracket++;
-    else if (ch === "]") bracket = Math.max(0, bracket - 1);
-    else if (
-      ch === ";" &&
-      angle === 0 &&
-      brace === 0 &&
-      paren === 0 &&
-      bracket === 0
-    ) {
-      parts.push(text.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  parts.push(text.slice(start).trim());
-  return parts.filter(Boolean);
-}
-
 export function collapseNativeOverloads(type: string): {
   display: string;
   note: string | null;
@@ -146,7 +102,7 @@ export function collapseNativeOverloads(type: string): {
   if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
     return { display: type, note: null };
   }
-  const parts = splitTopLevelSemicolons(trimmed.slice(1, -1).trim());
+  const parts = splitTopLevel(trimmed.slice(1, -1).trim(), ";");
   if (parts.length <= 1) return { display: type, note: null };
   // Only call signatures overload; a record with several properties is not an
   // overload set and must keep its full shape.
