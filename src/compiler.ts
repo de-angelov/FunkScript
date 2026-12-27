@@ -16,14 +16,13 @@ import { resolveImportedSchemas } from "./compiler/schemas/imported-schemas.js";
 import { applyJsInteropNullability } from "./compiler/js-interop-nullability.js";
 import { applyEffectScopeElision } from "./compiler/effect-scope.js";
 import { applyEffectFnFlattening } from "./compiler/effect-fn-flatten.js";
-import { validateBooleanOperators } from "./compiler/boolean-operators.js";
-import { validateNumericComparisons } from "./compiler/numeric-comparisons.js";
-import { validateStringConversions } from "./compiler/string-conversions.js";
+import { validateOperators } from "./compiler/operator-validation.js";
 import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
 import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
 import { collectProbeImportSources } from "./compiler/modules/probe-sources.js";
 import {
   DEFAULT_MAX_MATCH_DEPTH,
+  DEFAULT_MAX_DESTRUCTURE_DEPTH,
   isPathPolicyEnabled,
 } from "./compiler/project-config.js";
 import {
@@ -255,7 +254,7 @@ function validateSourcePolicies(
     );
   const effectiveMaxDepth =
     options?.maxDestructureDepth ??
-    (isDeepDestructureRestricted ? 2 : undefined);
+    (isDeepDestructureRestricted ? DEFAULT_MAX_DESTRUCTURE_DEPTH : undefined);
   if (effectiveMaxDepth !== undefined) {
     validateMaxDestructureDepth(ast, effectiveMaxDepth);
   }
@@ -762,69 +761,26 @@ export const compileString = (
               barePipelineStageResolutions: bareStageResolutions,
             };
           }
-          const pipelineFacts = {
-            importedSchemaFields,
+          const facts = {
             pipelineCompanions,
             pipelineStageInputCompanions: stageInputCompanions,
             stageResolutions,
             directCallResolutions,
             constructorCalls,
+            importedRecordFunctions,
+            importedRecordContracts,
+            importedIdentitySchemas,
+            importedGenericDataSchemas,
+            importedDataSchemas,
+            importedNullishSchemas,
+            importedTaggedUnionVariants,
+            importedSchemaFields,
           };
-          validateStringConversions(
-            ast,
-            source,
-            context,
-            importedRecordFunctions,
-            importedRecordContracts,
-            importedGenericDataSchemas,
-            importedIdentitySchemas,
-            importedDataSchemas,
-            importedNullishSchemas,
-            importedTaggedUnionVariants,
-            pipelineFacts,
-          );
-          validateNumericComparisons(
-            ast,
-            source,
-            context,
-            importedRecordFunctions,
-            importedRecordContracts,
-            importedGenericDataSchemas,
-            importedIdentitySchemas,
-            importedDataSchemas,
-            importedNullishSchemas,
-            importedTaggedUnionVariants,
-            pipelineFacts,
-          );
-          validateBooleanOperators(
-            ast,
-            source,
-            context,
-            importedRecordFunctions,
-            importedRecordContracts,
-            importedGenericDataSchemas,
-            importedIdentitySchemas,
-            importedDataSchemas,
-            importedNullishSchemas,
-            importedTaggedUnionVariants,
-            pipelineFacts,
-          );
+          validateOperators({ ast, source, context, facts });
           const importedSchemas = resolveImportedSchemas(ast, context);
           const emitterOptions: EmitterOptions = {
-            pipelineCompanions,
-            pipelineStageInputCompanions: stageInputCompanions,
-            stageResolutions,
-            directCallResolutions,
-            constructorCalls,
+            ...facts,
             importedSchemas,
-            importedRecordFunctions,
-            importedRecordContracts,
-            importedIdentitySchemas,
-            importedGenericDataSchemas,
-            importedDataSchemas,
-            importedNullishSchemas,
-            importedTaggedUnionVariants,
-            importedSchemaFields,
             importedGenericContracts,
             validateImportedGenericSchemas: true,
             modularEffectImports: options?.modularEffectImports,

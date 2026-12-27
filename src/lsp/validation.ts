@@ -8,9 +8,7 @@ import {
   ImportedSchemaError,
   resolveImportedSchemas,
 } from "../compiler/schemas/imported-schemas.js";
-import { validateBooleanOperators } from "../compiler/boolean-operators.js";
-import { validateNumericComparisons } from "../compiler/numeric-comparisons.js";
-import { validateStringConversions } from "../compiler/string-conversions.js";
+import { validateOperators } from "../compiler/operator-validation.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
@@ -217,45 +215,9 @@ export function validateFunkScript(
             openSources,
             prepared,
           );
-      validateStringConversions(
-        ast,
-        source,
-        context,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        pipelineFacts,
-      );
-      if (!hasAssemblyScript)
-        validateNumericComparisons(
-          ast,
-          source,
-          context,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          pipelineFacts,
-        );
-      validateBooleanOperators(
-        ast,
-        source,
-        context,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        pipelineFacts,
+      validateOperators(
+        { ast, source, context, facts: pipelineFacts },
+        { skipNumeric: hasAssemblyScript },
       );
       resolveImportedSchemas(ast, context);
     } catch (error: unknown) {

@@ -1,8 +1,8 @@
 import * as ts from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
-import type { Program, RecordTypeNode, Span, TypeNode } from "../ast/types.js";
-import { walkAst } from "../ast/walk.js";
-import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
+import type { Span } from "../ast/types.js";
+import { Emitter } from "../emitter/emitter.js";
+import type { OperatorValidation } from "./operator-validation.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 import { ASYNC_STRING_INTERPOLATION_GUIDANCE } from "./syntax-guidance.js";
 
@@ -127,55 +127,16 @@ function plusError(
  * convenient, while objects, arrays, Options, unknown values and nullish values
  * require an explicit conversion or field access.
  */
-export function validateStringConversions(
-  ast: Program,
-  source: string,
-  context: {
-    getNormalizedFilename(): string;
-    getAuxiliarySources(): ReadonlyMap<string, string>;
-  },
-  importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>,
-  importedRecordContracts?: ReadonlyMap<string, RecordTypeNode>,
-  importedGenericDataSchemas?: ReadonlyMap<string, number>,
-  importedIdentitySchemas?: ReadonlySet<string>,
-  importedDataSchemas?: ReadonlySet<string>,
-  importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>,
-  importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
-  pipelineFacts?: Pick<
-    EmitterOptions,
-    | "importedSchemaFields"
-    | "pipelineCompanions"
-    | "pipelineStageInputCompanions"
-    | "stageResolutions"
-    | "directCallResolutions"
-    | "constructorCalls"
-  >,
-): void {
-  let hasConversion = false;
-  walkAst(ast, (node) => {
-    if (hasConversion) return false;
-    if (
-      (node.kind === "StringLiteral" || node.kind === "TemplateLiteral") &&
-      node.parts.some((part) => part.kind === "StringInterpolationPart")
-    ) {
-      hasConversion = true;
-    } else if (node.kind === "BinaryExpression" && node.operator === "+") {
-      hasConversion = true;
-    }
-  });
-  if (!hasConversion) return;
-
+export function validateStringConversions({
+  ast,
+  source,
+  context,
+  facts,
+}: OperatorValidation): void {
   const marked = new Emitter(ast, undefined, {
-    ...pipelineFacts,
+    ...facts,
     allowAmbiguousPipeline: true,
     markStringConversions: true,
-    importedRecordFunctions,
-    importedRecordContracts,
-    importedGenericDataSchemas,
-    importedIdentitySchemas,
-    importedDataSchemas,
-    importedNullishSchemas,
-    importedTaggedUnionVariants,
   }).emit();
   if (!marked.includes("__funkscriptStringOperand(")) return;
 

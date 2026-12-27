@@ -58,6 +58,7 @@ const CONFIG_FIELDS = [
   ...Object.values(CONFIG_GROUPS).flat(),
 ];
 export const DEFAULT_MAX_MATCH_DEPTH = 2;
+export const DEFAULT_MAX_DESTRUCTURE_DEPTH = 2;
 const MIN_DESTRUCTURE_DEPTH = 1;
 const MAX_DESTRUCTURE_DEPTH = 10;
 const FORMAT_BOUNDS = {
@@ -347,7 +348,8 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
     rules: {
       maxMatchDepth: config.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,
       maxDestructureDepth:
-        config.maxDestructureDepth ?? (restrictsDestructuring ? 2 : null),
+        config.maxDestructureDepth ??
+        (restrictsDestructuring ? DEFAULT_MAX_DESTRUCTURE_DEPTH : null),
       noDeepDestructure,
       allowEarlyReturns: config.allowEarlyReturns ?? false,
       allowEffectReturnBind: config.allowEffectReturnBind ?? true,

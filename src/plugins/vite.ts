@@ -13,19 +13,15 @@ import {
   createServerBoundary,
   type ServerBoundaryOptions,
 } from "./server-boundary.js";
-import { assertServerBoundary, resolvePluginCompileOptions } from "./shared.js";
+import {
+  assertServerBoundary,
+  type PluginCompilePolicyInput,
+  resolvePluginCompileOptions,
+} from "./shared.js";
 
 export type { ServerBoundaryOptions } from "./server-boundary.js";
 
-export interface FunkScriptPluginOptions {
-  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
-  noTs?: boolean;
-  noGlobalThis?: boolean;
-  barePipelines?: boolean;
-  noDeepDestructure?: boolean;
-  maxDestructureDepth?: number;
-  maxMatchDepth?: number;
-  allowEarlyReturns?: boolean;
+export interface FunkScriptPluginOptions extends PluginCompilePolicyInput {
   /**
    * Filter pattern(s) for files to include. Defaults to [/\.fun$/, /\.funx$/].
    */
@@ -34,10 +30,6 @@ export interface FunkScriptPluginOptions {
    * Filter pattern(s) for files to exclude.
    */
   exclude?: string | RegExp | readonly (string | RegExp)[];
-  /**
-   * Whether to generate source maps. Defaults to true.
-   */
-  sourcemap?: boolean;
   /** Generate a disk-backed type view for tools outside Vite. */
   types?: TypeViewOptions;
   /**

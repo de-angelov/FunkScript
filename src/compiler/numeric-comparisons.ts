@@ -1,8 +1,8 @@
 import * as ts from "typescript71/ast";
 import { API, TypeFlags, type Type } from "typescript71/sync";
-import { type Program, type RecordTypeNode, type Span } from "../ast/types.js";
-import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
-import { type TypeScriptCompilationContext } from "./typescript-context.js";
+import type { Span } from "../ast/types.js";
+import { Emitter } from "../emitter/emitter.js";
+import type { OperatorValidation } from "./operator-validation.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 
 // Reuse the native parser across the fast-path probes in a process. The API
@@ -152,41 +152,16 @@ function checkDirectParameters(generated: string, source: string): boolean {
  * JavaScript: both operands must be proven numbers. This keeps string,
  * locale, and domain ordering explicit through Effect's Order API.
  */
-export function validateNumericComparisons(
-  ast: Program,
-  source: string,
-  context: TypeScriptCompilationContext,
-  importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>,
-  importedRecordContracts?: ReadonlyMap<string, RecordTypeNode>,
-  importedGenericDataSchemas?: ReadonlyMap<string, number>,
-  importedIdentitySchemas?: ReadonlySet<string>,
-  importedDataSchemas?: ReadonlySet<string>,
-  importedNullishSchemas?: ReadonlyMap<
-    string,
-    ReadonlyMap<string, import("../ast/types.js").TypeNode>
-  >,
-  importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
-  pipelineFacts?: Pick<
-    EmitterOptions,
-    | "importedSchemaFields"
-    | "pipelineCompanions"
-    | "pipelineStageInputCompanions"
-    | "stageResolutions"
-    | "directCallResolutions"
-    | "constructorCalls"
-  >,
-): void {
+export function validateNumericComparisons({
+  ast,
+  source,
+  context,
+  facts,
+}: OperatorValidation): void {
   const marked = new Emitter(ast, undefined, {
-    ...pipelineFacts,
+    ...facts,
     allowAmbiguousPipeline: true,
     markNumericComparisonOperands: true,
-    importedRecordFunctions,
-    importedRecordContracts,
-    importedGenericDataSchemas,
-    importedIdentitySchemas,
-    importedDataSchemas,
-    importedNullishSchemas,
-    importedTaggedUnionVariants,
   }).emit();
   if (!marked.includes("__funkscriptNumericOperand(")) return;
 

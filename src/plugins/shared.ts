@@ -10,6 +10,7 @@ import { matchesAnyPattern } from "./server-boundary.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
 
 export interface PluginCompilePolicyInput {
+  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
   noTs?: boolean;
   noGlobalThis?: boolean;
   barePipelines?: boolean;
@@ -17,6 +18,7 @@ export interface PluginCompilePolicyInput {
   maxDestructureDepth?: number;
   maxMatchDepth?: number;
   allowEarlyReturns?: boolean;
+  /** Generate source maps by default. */
   sourcemap?: boolean;
 }
 

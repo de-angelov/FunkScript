@@ -16,21 +16,14 @@ import {
   createLazyTypeView,
   formatServerBoundaryError,
   resolveCompanionFunFile,
+  type PluginCompilePolicyInput,
   resolvePluginCompileOptions,
   shouldProcessFile,
 } from "./shared.js";
 
 export { TypeView, type ServerBoundaryOptions, type TypeViewOptions };
 
-export interface EsbuildPluginOptions {
-  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
-  noTs?: boolean;
-  noGlobalThis?: boolean;
-  barePipelines?: boolean;
-  noDeepDestructure?: boolean;
-  maxDestructureDepth?: number;
-  maxMatchDepth?: number;
-  allowEarlyReturns?: boolean;
+export interface EsbuildPluginOptions extends PluginCompilePolicyInput {
   /** Working directory for resolving project configs and files. Defaults to process.cwd(). */
   cwd?: string;
   /** Filter pattern for onResolve/onLoad. Defaults to /\.funx?$/ */
@@ -39,8 +32,6 @@ export interface EsbuildPluginOptions {
   include?: string | RegExp | readonly (string | RegExp)[];
   /** Filter pattern(s) for files to exclude. */
   exclude?: string | RegExp | readonly (string | RegExp)[];
-  /** Whether to generate sourcemaps. Defaults to true. */
-  sourcemap?: boolean;
   /** Whether to resolve .js imports to companion .fun or .funx files. Defaults to true. */
   resolveJsToFun?: boolean;
   /** Generate a disk-backed type view for external tools and IDEs. */

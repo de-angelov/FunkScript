@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { validateOperators } from "../src/compiler/operator-validation.js";
+import { Emitter } from "../src/emitter/emitter.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 import { validateNumericComparisons } from "../src/compiler/numeric-comparisons.js";
@@ -9,27 +11,34 @@ import * as path from "node:path";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-function validate(
-  source: string,
-  check: (
-    ast: ReturnType<Parser["parse"]>,
-    source: string,
-    context: TypeScriptCompilationContext,
-  ) => void = validateNumericComparisons,
-): void {
+function validate(source: string, check = validateNumericComparisons): void {
   const ast = new Parser(
     new Lexer(source, "test.fun").tokenize(),
     "test.fun",
     source,
   ).parse();
-  check(
+  check({
     ast,
     source,
-    new TypeScriptCompilationContext("numeric-fast-path-test.ts"),
-  );
+    context: new TypeScriptCompilationContext("numeric-fast-path-test.ts"),
+  });
 }
 
 describe("numeric comparison fast path", () => {
+  it("skips operator emission for files without relevant expressions", () => {
+    const emit = vi.spyOn(Emitter.prototype, "emit");
+    try {
+      validate("export x = 1", validateOperators);
+      expect(emit).not.toHaveBeenCalled();
+      validate(
+        "export compare = (a: Number, b: Number) => a <= b",
+        validateOperators,
+      );
+      expect(emit).toHaveBeenCalledTimes(1);
+    } finally {
+      emit.mockRestore();
+    }
+  });
   it("checks unsaved imported types and enforces strict nullability", () => {
     const root = mkdtempSync(path.join(tmpdir(), "funkscript-ts7-numeric-"));
     const previousCwd = process.cwd();
@@ -53,14 +62,14 @@ describe("numeric comparison fast path", () => {
         new Map([[imported, "export const value = (): number => 42;"]]),
       );
       expect(() =>
-        validateNumericComparisons(ast, source, context),
+        validateNumericComparisons({ ast, source, context }),
       ).not.toThrow();
       context.setAuxiliarySources(
         new Map([[imported, 'export const value = (): string => "bad";']]),
       );
-      expect(() => validateNumericComparisons(ast, source, context)).toThrow(
-        /operand has type string/,
-      );
+      expect(() =>
+        validateNumericComparisons({ ast, source, context }),
+      ).toThrow(/operand has type string/);
       context.setAuxiliarySources(
         new Map([
           [
@@ -69,9 +78,9 @@ describe("numeric comparison fast path", () => {
           ],
         ]),
       );
-      expect(() => validateNumericComparisons(ast, source, context)).toThrow(
-        /only available for numbers/,
-      );
+      expect(() =>
+        validateNumericComparisons({ ast, source, context }),
+      ).toThrow(/only available for numbers/);
       const aliasedSource =
         'import { value } from "@value"\nexport compare = () => value() < 5';
       const aliasedAst = new Parser(
@@ -83,7 +92,11 @@ describe("numeric comparison fast path", () => {
         new Map([[imported, "export const value = (): number => 42;"]]),
       );
       expect(() =>
-        validateNumericComparisons(aliasedAst, aliasedSource, context),
+        validateNumericComparisons({
+          ast: aliasedAst,
+          source: aliasedSource,
+          context,
+        }),
       ).toThrow(/only available for numbers/);
     } finally {
       process.chdir(previousCwd);

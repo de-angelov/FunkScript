@@ -1,6 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { CompletionItemKind } from "vscode-languageserver/node";
 import type {
   Expression,
@@ -8,7 +5,7 @@ import type {
   RecordExpression,
   TypeNode,
 } from "../ast/types.js";
-import { isExpectedUriError, isFileNotFoundError } from "../errors.js";
+import { resolveModuleDoc } from "./module-document.js";
 import { escapeRegExp } from "../regex.js";
 import type { IndexedDocument } from "./completion-types.js";
 import {
@@ -34,58 +31,6 @@ export function tryParse(
   cache?: ParsedDocumentCache,
 ): Program | null {
   return getParsedDocument(source, uri, cache).ast;
-}
-
-function resolveModuleDoc(
-  fromUri: string,
-  modulePath: string,
-  documents: IndexedDocument[],
-): IndexedDocument | null {
-  if (!modulePath.startsWith(".")) return null;
-
-  let base: string;
-  try {
-    base = resolve(dirname(fileURLToPath(fromUri)), modulePath);
-  } catch (error) {
-    if (!isExpectedUriError(error)) throw error;
-    return null;
-  }
-
-  const candidates = [
-    base,
-    `${base}.fun`,
-    `${base}.funs`,
-    `${base}.funx`,
-    `${base}.ts`,
-    `${base}.tsx`,
-    resolve(base, "index.fun"),
-    resolve(base, "index.funs"),
-    resolve(base, "index.funx"),
-  ];
-
-  for (const doc of documents) {
-    try {
-      if (candidates.includes(fileURLToPath(doc.uri))) return doc;
-    } catch (error) {
-      if (!isExpectedUriError(error)) throw error;
-    }
-  }
-
-  for (const candidate of candidates) {
-    try {
-      if (existsSync(candidate)) {
-        return {
-          uri: pathToFileURL(candidate).href,
-          text: readFileSync(candidate, "utf8"),
-        };
-      }
-    } catch (error) {
-      if (!isFileNotFoundError(error) && !isExpectedUriError(error))
-        throw error;
-    }
-  }
-
-  return null;
 }
 
 export function collectServiceMembersFromText(

@@ -20,6 +20,7 @@ import {
   assertServerBoundary,
   createLazyTypeView,
   resolveCompanionFunFileSync,
+  type PluginCompilePolicyInput,
   resolvePluginCompileOptions,
   shouldProcessFile,
 } from "./shared.js";
@@ -28,15 +29,7 @@ export { TypeView, type TypeViewOptions };
 
 export type { ServerBoundaryOptions } from "./server-boundary.js";
 
-export interface BunPluginOptions {
-  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
-  noTs?: boolean;
-  noGlobalThis?: boolean;
-  barePipelines?: boolean;
-  noDeepDestructure?: boolean;
-  maxDestructureDepth?: number;
-  maxMatchDepth?: number;
-  allowEarlyReturns?: boolean;
+export interface BunPluginOptions extends PluginCompilePolicyInput {
   /** Working directory for resolving project configs and files. Defaults to process.cwd(). */
   cwd?: string;
   /**
@@ -52,11 +45,6 @@ export interface BunPluginOptions {
    * Filter pattern(s) for files to exclude.
    */
   exclude?: string | RegExp | readonly (string | RegExp)[];
-  /**
-   * Whether to generate sourcemaps.
-   * Defaults to true.
-   */
-  sourcemap?: boolean;
   /**
    * Whether to resolve .js imports to .fun or .funx files when a companion exists.
    * Defaults to true.

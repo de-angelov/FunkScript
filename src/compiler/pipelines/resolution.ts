@@ -26,20 +26,6 @@ export type CompanionModule =
   | "Boolean"
   | "Function";
 
-export const NUMBER_COMPANION_METHODS = new Set([
-  "isGreaterThan",
-  "isGreaterThanOrEqualTo",
-  "isLessThan",
-  "isLessThanOrEqualTo",
-  "greaterThan",
-  "greaterThanOrEqualTo",
-  "lessThan",
-  "lessThanOrEqualTo",
-  "between",
-  "increment",
-  "decrement",
-]);
-
 export const COMPARISON_METHOD_MAP: Readonly<Record<string, string>> = {
   lessThan: "isLessThan",
   lessThanOrEqualTo: "isLessThanOrEqualTo",
@@ -51,6 +37,12 @@ export const COMPARISON_METHOD_MAP: Readonly<Record<string, string>> = {
   isGreaterThan: "isGreaterThan",
   isGreaterThanOrEqualTo: "isGreaterThanOrEqualTo",
 };
+
+export const NUMBER_COMPANION_METHODS = new Set([
+  ...Object.keys(COMPARISON_METHOD_MAP),
+  "increment",
+  "decrement",
+]);
 
 export const DURATION_COMPANION_METHODS = new Set([
   "seconds",

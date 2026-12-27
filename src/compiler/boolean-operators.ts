@@ -1,9 +1,8 @@
 import * as ts from "typescript71/ast";
 import { TypeFlags, type Type } from "typescript71/sync";
-import type { Program, RecordTypeNode, TypeNode } from "../ast/types.js";
-import { walkAst } from "../ast/walk.js";
-import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
 import { FunkScriptError } from "../errors.js";
+import { Emitter } from "../emitter/emitter.js";
+import type { OperatorValidation } from "./operator-validation.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 
 function spanAtOffset(source: string, offset: number) {
@@ -25,52 +24,16 @@ function spanAtOffset(source: string, offset: number) {
  * Enforce boolean-only operands for FunkScript `and` and `or` operators so
  * JavaScript truthiness fallbacks (e.g. `x or ""`) are rejected at compile time.
  */
-export function validateBooleanOperators(
-  ast: Program,
-  source: string,
-  context: {
-    getNormalizedFilename(): string;
-    getAuxiliarySources(): ReadonlyMap<string, string>;
-  },
-  importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>,
-  importedRecordContracts?: ReadonlyMap<string, RecordTypeNode>,
-  importedGenericDataSchemas?: ReadonlyMap<string, number>,
-  importedIdentitySchemas?: ReadonlySet<string>,
-  importedDataSchemas?: ReadonlySet<string>,
-  importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>,
-  importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
-  pipelineFacts?: Pick<
-    EmitterOptions,
-    | "importedSchemaFields"
-    | "pipelineCompanions"
-    | "pipelineStageInputCompanions"
-    | "stageResolutions"
-    | "directCallResolutions"
-    | "constructorCalls"
-  >,
-): void {
-  let hasBoolOp = false;
-  walkAst(ast, (node) => {
-    if (
-      node.kind === "BinaryExpression" &&
-      (node.operator === "and" || node.operator === "or")
-    ) {
-      hasBoolOp = true;
-    }
-  });
-  if (!hasBoolOp) return;
-
+export function validateBooleanOperators({
+  ast,
+  source,
+  context,
+  facts,
+}: OperatorValidation): void {
   const marked = new Emitter(ast, undefined, {
-    ...pipelineFacts,
+    ...facts,
     allowAmbiguousPipeline: true,
     markBooleanOperands: true,
-    importedRecordFunctions,
-    importedRecordContracts,
-    importedGenericDataSchemas,
-    importedIdentitySchemas,
-    importedDataSchemas,
-    importedNullishSchemas,
-    importedTaggedUnionVariants,
   }).emit();
   if (!marked.includes("__funkscriptBooleanOperand(")) return;
 
