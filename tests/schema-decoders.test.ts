@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   compile,
@@ -87,6 +88,69 @@ export js other = (p: Person) => p |> decode(Other)
 });
 
 describe("codec call forms", () => {
+  it("preserves ordinary JSON methods, references and pipeline stages", async () => {
+    const source = `
+tools = {
+  decodeJson: (s: String) => s
+  encodeJson: (a: String, b: String) => b
+  decodeJsonSync: (s: String) => s
+  encodeJsonSync: (s: String) => s
+}
+export direct = tools.decodeJson("hi")
+export pair = tools.encodeJson("first", "second")
+export field = tools.decodeJsonSync
+export stage = "piped" |> tools.encodeJsonSync
+`;
+    const api = await execute(source);
+    expect(api.direct).toBe("hi");
+    expect(api.pair).toBe("second");
+    expect(api.field("value")).toBe("value");
+    expect(api.stage).toBe("piped");
+  });
+
+  it("does not infer a schema from capitalization", async () => {
+    const { typescript } = await compile(`
+Tools = { decodeJson: (s: String) => s }
+export read = Tools.decodeJson("hi")
+`);
+    expect(typescript).toContain('Tools.decodeJson("hi")');
+    expect(typescript).not.toContain("Schema.fromJsonString");
+  });
+
+  it("respects a default import named Schema", async () => {
+    const { typescript } = await compile(`
+import Schema from "./tools.ts"
+export read = Schema.Tools.decodeJson("hi")
+`);
+    expect(typescript).toContain('Schema.Tools.decodeJson("hi")');
+    expect(typescript).not.toContain("Schema.fromJsonString");
+  });
+
+  it("keeps JSON member syntax on Effect schemas", async () => {
+    const api = await execute(`
+import { Schema } from "effect"
+export read = Schema.String.decodeJsonSync
+alias = Schema.String
+export viaAlias = alias.decodeJsonSync
+export write = (value: String) => Schema.String.encodeJsonSync(value)
+`);
+    expect(api.read('"hi"')).toBe("hi");
+    expect(api.viaAlias('"hi"')).toBe("hi");
+    expect(api.write("hi")).toBe('"hi"');
+  });
+
+  it("recognizes an imported schema under its local name", async () => {
+    const { typescript } = await compile(
+      `import { Person as User } from "./person.fun"
+export read = (s: String) => s |> User.decodeJsonSync`,
+      resolve("read.fun"),
+      {
+        virtualSources: new Map([[resolve("person.fun"), "export " + person]]),
+      },
+    );
+    expect(typescript).toContain("Schema.fromJsonString(User)");
+  });
+
   it.each(["toString", "valueOf", "hasOwnProperty", "constructor"])(
     "does not dispatch inherited %s properties as JSON codecs",
     async (name) => {

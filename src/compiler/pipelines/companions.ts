@@ -86,6 +86,7 @@ export interface PipelineCompanionMap extends ReadonlyMap<
   readonly bareStageResolutions: ReadonlyMap<number, StageResolution>;
   readonly directCallResolutions: ReadonlyMap<number, StageResolution>;
   readonly constructorCalls: ReadonlySet<number>;
+  readonly schemaCodecMembers: ReadonlySet<number>;
 }
 
 function unrollPipeline(expr: PipelineExpression): Expression[] {
@@ -211,6 +212,7 @@ export function inferPipelineCompanions(
     }
   }
 
+  const schemaCodecMembers = new Set<number>();
   const buildMarkedSource = (
     prevCompanions?: PipelineCompanionMap,
     prevStageResolutions?: ReadonlyMap<number, StageResolution>,
@@ -219,6 +221,7 @@ export function inferPipelineCompanions(
       allowAmbiguousPipeline: true,
       markPipelineSources: true,
       markCallCallees: true,
+      schemaCodecMembers,
       pipelineCompanions: prevCompanions,
       stageResolutions: prevStageResolutions,
       importedRecordFunctions,
@@ -243,6 +246,7 @@ export function inferPipelineCompanions(
     bareStageResolutions: ReadonlyMap<number, StageResolution>;
     directCallResolutions: ReadonlyMap<number, StageResolution>;
     constructorCalls: ReadonlySet<number>;
+    schemaCodecMembers: ReadonlySet<number>;
   };
   emptyResult.pipelineCompanions = emptyResult;
   emptyResult.stageResolutions = new Map();
@@ -250,11 +254,13 @@ export function inferPipelineCompanions(
   emptyResult.bareStageResolutions = new Map();
   emptyResult.directCallResolutions = new Map();
   emptyResult.constructorCalls = new Set();
+  emptyResult.schemaCodecMembers = schemaCodecMembers;
 
   if (
     !initialMarked.includes("__funkscriptPipelineSource(") &&
     !initialMarked.includes("__funkscriptDirectCall(") &&
-    !initialMarked.includes("__funkscriptCallCallee(")
+    !initialMarked.includes("__funkscriptCallCallee(") &&
+    !initialMarked.includes("__funkscriptCodecReceiver(")
   ) {
     return emptyResult;
   }
@@ -307,6 +313,7 @@ export function inferPipelineCompanions(
 const __funkscriptPipelineSource = <T,>(_id: number, value: T): T => value;
 const __funkscriptPipelineStage = <A, B>(_id: number, stage: (value: A) => B, input: A): B => stage(input);
 const __funkscriptDirectCall = <T,>(_id: number, value: T): T => value;
+const __funkscriptCodecReceiver = <T,>(_id: number, value: T): T => value;
 const __funkscriptCallCallee = <T,>(_id: number, value: T): T => value;
 ${checkerMarked}`;
   };
@@ -721,6 +728,7 @@ ${checkerMarked}`;
         return Boolean(type.flags & TypeFlags.Object);
       };
 
+      const knownCodecs = schemaCodecMembers.size;
       const visitNodes = (node: ts.Node): void => {
         if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
           if (
@@ -747,11 +755,22 @@ ${checkerMarked}`;
             ts.isNumericLiteral(node.arguments[0])
           ) {
             callCalleeNodes.set(Number(node.arguments[0].text), node);
+          } else if (
+            node.expression.text === "__funkscriptCodecReceiver" &&
+            node.arguments.length === 2 &&
+            ts.isNumericLiteral(node.arguments[0])
+          ) {
+            const type = checker.getTypeAtLocation(node.arguments[1]);
+            if (checker.getPropertyOfType(type, "~effect/Schema/Schema"))
+              schemaCodecMembers.add(Number(node.arguments[0].text));
           }
         }
         node.forEachChild(visitNodes);
       };
       visitNodes(sourceFile);
+      // Recheck only newly discovered schema expressions so downstream stages
+      // see the codec result instead of an unresolved property.
+      if (schemaCodecMembers.size > knownCodecs && pass < 3) continue;
 
       let pendingDiagnostic: PipelineResolutionError | undefined;
 
@@ -1618,6 +1637,7 @@ ${checkerMarked}`;
         bareStageResolutions,
         directCallResolutions,
         constructorCalls,
+        schemaCodecMembers,
       });
       prevCompanions = snapshot;
     }
@@ -1703,6 +1723,7 @@ ${checkerMarked}`;
       bareStageResolutions: ReadonlyMap<number, StageResolution>;
       directCallResolutions: ReadonlyMap<number, StageResolution>;
       constructorCalls: ReadonlySet<number>;
+      schemaCodecMembers: ReadonlySet<number>;
     };
     result.pipelineCompanions = companions;
     result.stageResolutions = stageResolutions;
@@ -1710,6 +1731,7 @@ ${checkerMarked}`;
     result.bareStageResolutions = bareStageResolutions;
     result.directCallResolutions = directCallResolutions;
     result.constructorCalls = constructorCalls;
+    result.schemaCodecMembers = schemaCodecMembers;
     return result;
   } finally {
     probe.close();

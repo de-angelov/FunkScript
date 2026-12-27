@@ -173,6 +173,8 @@ export interface EmitterOptions {
   markCallCallees?: boolean;
   /** Call offsets resolved as `new Callee(...)` via TypeScript construct signatures. */
   constructorCalls?: ReadonlySet<number>;
+  /** Property offsets whose receiver was verified as a schema by the checker. */
+  schemaCodecMembers?: ReadonlySet<number>;
   /** Preserve source locations of ordinary call arguments during checker analysis. */
   markCallArguments?: boolean;
   forwardOptionalArguments?: ReadonlySet<number>;
@@ -528,6 +530,7 @@ export class Emitter {
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (item.kind === "ImportDeclaration") {
+        if (item.defaultBinding?.name === "Schema") unsafeSchemaBinding = true;
         for (const spec of item.specifiers) {
           if (
             spec.local.name === "Schema" &&
@@ -1652,7 +1655,8 @@ export class Emitter {
       }
       case "MemberExpression": {
         const prop = expr.property.name;
-        if (prop !== "decodeSync" && codecMethods.has(prop))
+        const jsonMember = prop !== "decodeSync" && codecMethods.has(prop);
+        if (jsonMember && this.isSchemaReceiver(expr))
           return this.emitCodec(prop, expr.object);
         const field = this.recordField(expr);
         if (field?.defaultBinding) return field.defaultBinding;
@@ -1665,7 +1669,11 @@ export class Emitter {
           expr.object.kind === "UnaryExpression"
             ? `(${object})`
             : object;
-        const raw = `${objectText}.${this.emitMemberProperty(expr)}`;
+        const receiver =
+          jsonMember && this.options.markCallCallees
+            ? `__funkscriptCodecReceiver(${expr.property.span.start.offset}, ${objectText})`
+            : objectText;
+        const raw = `${receiver}.${this.emitMemberProperty(expr)}`;
         if (field?.optional) {
           this.effectImports.add("Option");
           return `Option.fromNullishOr(${raw})`;
@@ -1860,6 +1868,35 @@ export class Emitter {
     );
   }
 
+  private isSchemaReceiver(member: MemberExpression): boolean {
+    if (this.options.schemaCodecMembers?.has(member.property.span.start.offset))
+      return true;
+    const receiver = member.object;
+    // Keep built-in Schema.String etc. available in the checker-free playground.
+    const root =
+      receiver.kind === "MemberExpression" ? receiver.object : receiver;
+    if (root.kind !== "UpperIdentifier" && root.kind !== "Identifier")
+      return false;
+    const name = root.name;
+    if (
+      this.parameterScopes.some((scope) => scope.has(name)) ||
+      this.localBindingScopes.some((scope) => scope.has(name))
+    )
+      return false;
+    if (receiver.kind === "MemberExpression")
+      return (
+        name === "Schema" &&
+        !this.unsafeSchemaBinding &&
+        !this.bindings.has(name) &&
+        !this.declaredTypeNames.has(name) &&
+        /^[A-Z]/.test(receiver.property.name)
+      );
+    return (
+      this.runtimeSchemaNames.has(name) ||
+      this.options.importedDataSchemas?.has(name) === true
+    );
+  }
+
   private emitCodec(
     name: string,
     schema: Expression,
@@ -1883,7 +1920,9 @@ export class Emitter {
     const name = member ? callee.property.name : callee.name;
     if (
       !codecMethods.has(name) ||
-      (member ? name === "decodeSync" : this.isUserBinding(name))
+      (member
+        ? name === "decodeSync" || !this.isSchemaReceiver(callee)
+        : this.isUserBinding(name))
     )
       return;
 

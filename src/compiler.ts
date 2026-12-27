@@ -735,6 +735,7 @@ export const compileString = (
             bareStageResolutions,
             directCallResolutions,
             constructorCalls,
+            schemaCodecMembers,
           } = inferPipelineCompanions(
             ast,
             context,
@@ -767,6 +768,7 @@ export const compileString = (
             stageResolutions,
             directCallResolutions,
             constructorCalls,
+            schemaCodecMembers,
             importedRecordFunctions,
             importedRecordContracts,
             importedIdentitySchemas,

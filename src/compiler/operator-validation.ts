@@ -18,6 +18,7 @@ export interface OperatorValidation {
     | "stageResolutions"
     | "directCallResolutions"
     | "constructorCalls"
+    | "schemaCodecMembers"
     | "importedRecordFunctions"
     | "importedRecordContracts"
     | "importedGenericDataSchemas"
