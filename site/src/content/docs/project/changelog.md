@@ -3,6 +3,45 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.4.0
+
+- **Breaking change** — Removed `InteropSchema` and the four `decodeUnknown*`
+  aliases from `funkscript/zod`. Import `Schema` from `effect` and use
+  `Schema.decodeUnknownEffect`, `Schema.decodeUnknownSync`,
+  `Schema.decodeUnknownPromise` or `Schema.decodeUnknownResult` on the
+  schema returned by `fromZod`.
+- Use `raw |> decodeSync(User)` for synchronous validation. The compiler
+  rejects direct repeated decoding of typed JS parameters and invalid codec
+  argument counts. Private `NameFromUnknown` helpers are emitted on demand.
+  Set `compiler.exportFromUnknown` to `false` to do the same for exports.
+
+- Share a record schema between tagged errors with `error ValidationError = FieldIssue`.
+  Each error retains its own tag and reuses the record's field validators.
+
+- **Breaking change** — Reject missing runtime field decoders instead of
+  accepting unchecked inputs. Tagged unions containing static contracts
+  retain their constructors and types without an unsafe decoder.
+- Match fields derived with `map(JSNullish)` or `map(NullishOr)` directly,
+  including through literal `pick` and `omit` projections and re-exports.
+  This also works for records from `fromTs`, `fromZod` and `fromValibot`.
+
+- Preserve qualified Effect decoders such as `Schema.Trim` in schema
+  pipelines and record fields so checks run on the decoded value.
+- Derive fields with `map(NullOr)`, `map(UndefinedOr)`, `map(NullishOr)`
+  and `map(JSNullish)`. Only the last also makes required keys optional.
+- Derive Effect structs from plain Zod and Valibot objects with `pick`,
+  `omit` and field maps. Project before adding whole-object rules or defaults.
+
+- **Breaking change** — Remove legacy TypeScript schema adapter spellings
+  `schema User = from ts<UserProfile>`, `schema User = fromTs<UserProfile>`,
+  and `ts schema User = UserProfile`. Derive schemas with
+  `User = fromTs(UserProfile)` after
+  `import { fromTs } from "funkscript/schema"`. The removed forms now fail
+  with an actionable diagnostic pointing to the canonical syntax.
+- Exported `fromTs` schemas expose their generated TypeScript types to
+  TypeScript tooling. With a type view or the TypeScript 7 content mapper,
+  consumers can use `import type { User } from "./model.fun"`.
+
 ## 0.3.0
 
 - **Breaking change** — Replace `JSOptional<T>` with `JSNullish<T>`. A direct

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0
+
 - **Breaking change** — Removed `InteropSchema` and the four `decodeUnknown*`
   aliases from `funkscript/zod`. Import `Schema` from `effect` and use
   `Schema.decodeUnknownEffect`, `Schema.decodeUnknownSync`,
