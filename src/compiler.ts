@@ -88,6 +88,8 @@ export interface CompileOptions {
   sourcePath?: string;
   /** Emit modular subpath imports (e.g. 'effect/Effect', 'effect/Option') instead of barrel imports from 'effect'. */
   modularEffectImports?: boolean;
+  /** Export compatibility decoders even without local references (default true). */
+  exportFromUnknown?: boolean;
   /** Preserve direct FunkScript specifiers for runtime loaders. @internal */
   preserveFunImports?: boolean;
   /** Accumulate compiler pass timings for diagnostic benchmarks. @internal */
@@ -826,6 +828,7 @@ export const compileString = (
             importedGenericContracts,
             validateImportedGenericSchemas: true,
             modularEffectImports: options?.modularEffectImports,
+            exportFromUnknown: options?.exportFromUnknown,
             preserveFunImports: options?.preserveFunImports,
             context,
           };

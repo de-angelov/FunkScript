@@ -15,6 +15,7 @@ type PolicyOverrides = Pick<
   | "allowEarlyReturns"
   | "maxMatchDepth"
   | "maxDestructureDepth"
+  | "exportFromUnknown"
   | "modularEffectImports"
 >;
 
@@ -49,6 +50,7 @@ export function projectCheckOptions(
       overrides.maxMatchDepth ??
       policy.maxMatchDepth ??
       DEFAULT_MAX_MATCH_DEPTH,
+    exportFromUnknown: overrides.exportFromUnknown ?? policy.exportFromUnknown,
     modularEffectImports:
       overrides.modularEffectImports ?? policy.modularEffectImports,
   } satisfies CheckOptions;
@@ -82,6 +84,7 @@ export function fileCompileOptions(
         ? undefined
         : options.maxDestructureDepth,
     maxMatchDepth: options.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,
+    exportFromUnknown: options.exportFromUnknown,
     modularEffectImports: options.modularEffectImports,
     effectOnly: isPathPolicyEnabled(options.effectOnly, root, file),
     effectOnlyDirectories: options.effectOnly,

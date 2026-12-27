@@ -2042,6 +2042,11 @@ declarations:
 4. **Imported TypeScript schemas** (`Name = fromTs(Type)`) → compile-time derived
    Effect `Schema` + static TypeScript `type` + `NameFromUnknown` decoder.
 
+The compiler emits a private `NameFromUnknown` helper only when the module
+references it. Exported schemas keep their compatibility helpers by default.
+Applications can set `compiler.exportFromUnknown` to `false` to apply the
+same local-use rule to exported schemas. Migrate external imports first.
+
 All three named declarations — `schema`, `service`, and `error` — share one header
 shape: `keyword Name [<typeParams>] [tag] = body`. The body is braced when it is a
 record-like list of fields or members:
@@ -3670,8 +3675,12 @@ export js greet = (name: String) =>
   }
 ```
 
-Schema constructors such as `User({ name: "Ada", age: 36 })` also validate their
-payloads at runtime. Keep the runtime validator and static type derived from the
+A parameter annotated as `user: User` has already been decoded when the body
+starts. The compiler rejects a direct second decode such as `user |> decode(User)`.
+Use the decoded value directly, or accept `raw: Unknown` and decode in the body
+to handle failures in the Effect.
+
+Keep the runtime validator and static type derived from the
 same schema. Use `Option<T>` for absence, and `ts { ... }` for complex TypeScript
 types; a type escape hatch does not replace boundary decoding. Neither a cast
 nor `Unknown` itself proves that an external value satisfies a schema.
@@ -3710,6 +3719,21 @@ When interacting with third-party JavaScript libraries that require `Date`, raw 
 To maintain idiomatic Effect code without boilerplates, common Effect modules (`Effect`, `Option`, `Result`, `Duration`, `Clock`, `Console`, `Random`, `Config`, `Schedule`, `Queue`, `Ref`, `Fiber`, `Layer`, `HashMap`, `HashSet`, `Stream`, `Chunk`) are ambiently available in FunkScript files without manual `import { ... } from "effect"` declarations. The compiler automatically tracks referenced Effect modules and generates optimal TypeScript header imports.
 
 In type positions, types such as `Option<T>`, `Result<A, E>`, `Duration`, `Config<T>`, `Queue<T>`, `Ref<T>`, `Fiber<E, A>`, and `HashMap<K, V>` automatically resolve to their canonical Effect types (`Option.Option<T>`, `Duration.Duration`, etc.).
+
+#### Decoding unknown values
+
+Use `decode(User)` in a pipeline to get an Effect. Use `decodeSync(User)` when
+the schema is synchronous and the caller can handle thrown errors.
+
+```funkscript
+export schema User = { name: String }
+export read = (raw: Unknown) => raw |> decode(User)
+export readSync = (raw: Unknown) => raw |> decodeSync(User)
+export readDirect = (raw: Unknown) => decodeSync(User, raw)
+export parseUser = decodeSync(User)
+```
+
+These functions accept an already parsed value. For JSON text, use the JSON codecs below.
 
 #### Ambient JSON Codecs (`decodeJson` / `encodeJson`)
 

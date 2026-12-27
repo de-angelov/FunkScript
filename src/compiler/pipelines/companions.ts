@@ -1034,6 +1034,7 @@ ${checkerMarked}`;
               fnName === "js" ||
               fnName === "runPromise" ||
               fnName === "runSync" ||
+              fnName === "decodeSync" ||
               fnName === "decodeJson" ||
               fnName === "decodeJsonSync" ||
               fnName === "encodeJson" ||

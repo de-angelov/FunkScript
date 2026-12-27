@@ -29,6 +29,8 @@ export interface FunkScriptProjectConfig {
   maxMatchDepth?: number;
   effectOnly?: string[];
   modularEffectImports?: boolean;
+  /** Export compatibility decoders even without local references (default true). */
+  exportFromUnknown?: boolean;
   allowHoles?: boolean | string[];
   allowEarlyReturns?: boolean | string[];
   allowEffectReturnBind?: boolean;
@@ -46,7 +48,7 @@ const CONFIG_GROUPS = {
     "barePipelines",
   ],
   boundaries: ["noTs", "noGlobalThis", "effectOnly"],
-  compiler: ["modularEffectImports"],
+  compiler: ["modularEffectImports", "exportFromUnknown"],
 } as const satisfies Record<string, readonly (keyof FunkScriptProjectConfig)[]>;
 const RULE_FIELDS = [...CONFIG_GROUPS.rules, "strict", ...RULE_NAMES];
 const CONFIG_FIELDS = [
@@ -270,7 +272,7 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         }
         config.format = format;
       } else if (entry.value.kind === "ArrayExpression") {
-        if (name === "modularEffectImports")
+        if (name === "modularEffectImports" || name === "exportFromUnknown")
           throw new Error(`${name} must be a boolean`);
         const directories: string[] = [];
         for (const item of entry.value.elements) {
@@ -310,13 +312,14 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
           entry.value.kind !== "BooleanLiteral"
         )
           throw new Error(
-            `${name} must be ${name === "entry" || name === "effectOnly" ? "an array of paths" : name === "modularEffectImports" ? "a boolean" : "a boolean or an array of paths"}`,
+            `${name} must be ${name === "entry" || name === "effectOnly" ? "an array of paths" : name === "modularEffectImports" || name === "exportFromUnknown" ? "a boolean" : "a boolean or an array of paths"}`,
           );
         config[
           name as
             | "noTs"
             | "noGlobalThis"
             | "barePipelines"
+            | "exportFromUnknown"
             | "modularEffectImports"
             | "noDeepDestructure"
             | "allowHoles"
@@ -378,7 +381,10 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
       noGlobalThis: config.noGlobalThis ?? false,
       effectOnly: config.effectOnly ?? [],
     },
-    compiler: { modularEffectImports: config.modularEffectImports ?? false },
+    compiler: {
+      exportFromUnknown: config.exportFromUnknown ?? true,
+      modularEffectImports: config.modularEffectImports ?? false,
+    },
     format: {
       indentSize: config.format?.indentSize ?? 2,
       lineWidth: config.format?.lineWidth ?? 100,

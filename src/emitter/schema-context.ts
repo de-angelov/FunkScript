@@ -19,6 +19,7 @@ export interface SchemaEmitterContext {
   declaredTypeNames: Set<string>;
   bindings: { has(name: string): boolean };
   userImportBindings: Set<string>;
+  shouldEmitFromUnknown(name: string, exported: boolean): boolean;
   runtimeSchemaNames: Set<string>;
   declaredErrorUnions: ReadonlyMap<string, readonly ErrorDeclaration[]>;
   identityRecordSchemas: Set<string>;

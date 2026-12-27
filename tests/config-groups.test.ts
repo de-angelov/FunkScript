@@ -61,7 +61,7 @@ describe("grouped project configuration", () => {
       },
       barePipelines: true,
       boundaries: { noTs: ["app/domain"], noGlobalThis: true, effectOnly: ["app/domain"] },
-      compiler: { modularEffectImports: true },
+      compiler: { modularEffectImports: true, exportFromUnknown: false },
       format: { indentSize: 4, pipelineStyle: "qualified" },
 }`);
     expect(config).toEqual({
@@ -77,6 +77,7 @@ describe("grouped project configuration", () => {
       noGlobalThis: true,
       effectOnly: ["app/domain"],
       modularEffectImports: true,
+      exportFromUnknown: false,
       format: { indentSize: 4, pipelineStyle: "qualified" },
     });
     expect(effectiveProjectConfig(config)).toEqual({
@@ -96,7 +97,7 @@ describe("grouped project configuration", () => {
         noGlobalThis: true,
         effectOnly: ["app/domain"],
       },
-      compiler: { modularEffectImports: true },
+      compiler: { exportFromUnknown: false, modularEffectImports: true },
       format: { indentSize: 4, lineWidth: 100, pipelineStyle: "bare" },
     });
   });
@@ -116,7 +117,7 @@ describe("grouped project configuration", () => {
         barePipelines: false,
       },
       boundaries: { noTs: false, noGlobalThis: false, effectOnly: [] },
-      compiler: { modularEffectImports: false },
+      compiler: { exportFromUnknown: true, modularEffectImports: false },
       format: { indentSize: 2, lineWidth: 100, pipelineStyle: "bare" },
     });
     expect(

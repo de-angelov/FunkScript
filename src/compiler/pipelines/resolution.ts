@@ -569,6 +569,7 @@ export class PipelineResolver {
     if (stage.kind === "CallExpression" && stage.callee.kind === "Identifier") {
       const name = stage.callee.name;
       if (
+        name === "decodeSync" ||
         name === "decodeJson" ||
         name === "decodeJsonSync" ||
         name === "encodeJson" ||
@@ -815,6 +816,7 @@ export class PipelineResolver {
       name === "js" ||
       name === "runPromise" ||
       name === "runSync" ||
+      name === "decodeSync" ||
       name === "decodeJson" ||
       name === "decodeJsonSync" ||
       name === "encodeJson" ||

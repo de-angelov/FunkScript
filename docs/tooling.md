@@ -410,9 +410,13 @@ export config = {
     noGlobalThis: true
     effectOnly: ["app/domain"]
   }
-  compiler: { modularEffectImports: false }
+  compiler: { modularEffectImports: false, exportFromUnknown: true }
 }
 ```
+
+Set `compiler.exportFromUnknown` to `false` to omit unused compatibility
+decoders on exported schemas. Only references in the declaring module count.
+Keep the default for libraries with callers that import `NameFromUnknown`.
 
 Run these commands from the project root. `show` includes defaults and
 directory lists. Add `--file` to resolve those lists for a specific file,

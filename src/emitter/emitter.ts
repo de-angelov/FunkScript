@@ -199,6 +199,8 @@ export interface EmitterOptions {
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>;
   context?: import("../compiler/typescript-context.js").TypeScriptCompilationContext;
   modularEffectImports?: boolean;
+  /** Export compatibility decoders even without local references (default true). */
+  exportFromUnknown?: boolean;
   preserveFunImports?: boolean;
 }
 
@@ -354,6 +356,16 @@ export class Emitter {
   private taggedUnionParameters = new Map<string, TypeParameter[]>();
   private importedTaggedUnionNames = new Set<string>();
   private importedTaggedFactories = new Map<string, string>();
+  private readonly decoderReferences = new Set<string>();
+  private readonly decodedJsParameters = new WeakSet<TypeNode>();
+
+  public shouldEmitFromUnknown(name: string, exported: boolean): boolean {
+    return (
+      (exported && this.options.exportFromUnknown !== false) ||
+      this.decoderReferences.has(name + "FromUnknown")
+    );
+  }
+
   public modularEffectImports: boolean;
   public preserveFunImports: boolean;
 
@@ -467,6 +479,31 @@ export class Emitter {
     // still needs the bindings from the complete source program.
     let unsafeSchemaBinding = false;
     const allItems = (contextProgram ?? program)?.body ?? [];
+    walkAst(allItems, (node) => {
+      if (
+        (node.kind === "UpperIdentifier" || node.kind === "Identifier") &&
+        node.name.endsWith("FromUnknown")
+      ) {
+        this.decoderReferences.add(node.name);
+      } else if (
+        node.kind === "TsEscapeExpression" ||
+        node.kind === "TsEscapeDeclaration" ||
+        node.kind === "TsEscapeTypeNode"
+      ) {
+        for (const name of node.code.match(
+          /[\p{ID_Continue}$]+FromUnknown/gu,
+        ) ?? [])
+          this.decoderReferences.add(name);
+      } else if (
+        node.kind === "BindingDeclaration" &&
+        node.isJs &&
+        node.init.kind === "FunctionExpression"
+      ) {
+        for (const p of node.init.params)
+          if (p.name.kind === "Identifier" && p.typeAnnotation)
+            this.decodedJsParameters.add(p.typeAnnotation);
+      }
+    });
     if (!options.importedNullishSchemas)
       collectNullishSchemas(allItems, this.nullishSchemaFields);
     const schemaAdapters = new Set<string>();
@@ -1827,6 +1864,29 @@ export class Emitter {
   }
 
   private emitCallExpression(expr: CallExpression): string {
+    if (expr.args.length === 1)
+      this.checkRepeatedDecode(expr.args[0], expr.callee);
+    if (
+      expr.callee.kind === "Identifier" &&
+      expr.callee.name === "decodeSync" &&
+      !this.isUserBinding("decodeSync")
+    ) {
+      if (expr.args.length < 1 || expr.args.length > 2)
+        throw new FunkScriptError(
+          "decodeSync expects a schema and optionally an input.",
+          expr.span,
+        );
+      if (expr.args.length === 2)
+        this.checkRepeatedDecode(expr.args[1], {
+          ...expr,
+          args: [expr.args[0]],
+        });
+      this.effectImports.add("Schema");
+      const decoder = `Schema.decodeUnknownSync(${this.emitExpression(expr.args[0])})`;
+      return expr.args.length === 2
+        ? `${decoder}(${this.emitExpression(expr.args[1])})`
+        : decoder;
+    }
     if (expr.isTailCall) return `new $TailNext(${tailArguments(this, expr)})`;
     if (
       !this.isUserBinding("dbg") &&
@@ -2134,6 +2194,53 @@ export class Emitter {
     });
   }
 
+  private checkRepeatedDecode(input: Expression, stage: Expression): void {
+    if (input.kind !== "Identifier") return;
+    const type = this.getTypeNodeForIdentifier(input.name);
+    if (
+      type?.kind !== "TypeReferenceNode" ||
+      type.typeArgs?.length ||
+      !this.decodedJsParameters.has(type) ||
+      this.recordContracts.has(type.name.name)
+    )
+      return;
+    const name = type.name.name;
+    if (
+      stage.kind === "CallExpression" &&
+      stage.args.length === 1 &&
+      stage.args[0].kind === "UpperIdentifier" &&
+      stage.args[0].name === name
+    ) {
+      const callee = stage.callee;
+      if (callee.kind === "Identifier") {
+        if (
+          !["decode", "decodeSync"].includes(callee.name) ||
+          this.isUserBinding(callee.name)
+        )
+          return;
+      } else if (
+        callee.kind !== "MemberExpression" ||
+        callee.object.kind !== "UpperIdentifier" ||
+        callee.object.name !== "Schema" ||
+        this.unsafeSchemaBinding ||
+        !["decodeUnknownEffect", "decodeUnknownSync"].includes(
+          callee.property.name,
+        )
+      )
+        return;
+    } else if (
+      stage.kind !== "UpperIdentifier" ||
+      stage.name !== name + "FromUnknown" ||
+      !this.runtimeSchemaNames.has(name) ||
+      this.isUserBinding(stage.name)
+    )
+      return;
+    throw new FunkScriptError(
+      `The js parameter '${input.name}' is already decoded as ${name}. Use '${input.name}' directly or annotate it as Unknown to decode explicitly.`,
+      stage.span,
+    );
+  }
+
   private emitPipelineExpression(expr: PipelineExpression): string {
     this.effectImports.add("pipe");
 
@@ -2164,6 +2271,7 @@ export class Emitter {
       curr = curr.left;
     }
     stages.unshift(curr);
+    if (!deferredSource && stages[1]) this.checkRepeatedDecode(curr, stages[1]);
 
     let preferredCompanion = resolver.inferPipelineCompanion(stages[0]);
     const emittedStages = stages.map((s, idx) => {
