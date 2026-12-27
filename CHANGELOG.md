@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0
+
 - **Breaking change** — Removed the built-in comparison names `lessThan`,
   `lessThanOrEqualTo`, `greaterThan` and `greaterThanOrEqualTo`. Use
   `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThan` and
