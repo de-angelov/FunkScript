@@ -250,12 +250,7 @@
     "toZod"
   ],
   "funkscript/zod": [
-    "InteropSchema",
     "ZodEffectSchema",
-    "decodeUnknown",
-    "decodeUnknownPromise",
-    "decodeUnknownResult",
-    "decodeUnknownSync",
     "fromZod",
     "toZod"
   ],

@@ -30,7 +30,7 @@ flagged by `funkscript check`, not left as style advice.
 | Configuration                          | `Config.*` / `Schema.Config`                                                                     | `process.env`, `import.meta.env`                                 |
 | Time & randomness                      | `Clock`, `DateTime`, `Random`                                                                    | `Date.now()`, `new Date()`, `Math.random()`, `performance.now()` |
 | Running effects                        | `export main` in an entry module (`runMain`)                                                     | `Effect.runPromise` / `runSync` / `runFork` in library code      |
-| Validated values                       | schema constructors `UUID("1")` / `Schema.decodeUnknown`                                         | `x as T` casts                                                   |
+| Validated values                       | schema constructors `UUID("1")` / `Schema.decodeUnknownEffect`                                   | `x as T` casts                                                   |
 | Default data & bindings                | immutable `=` and `readonly` fields                                                              | `let`, `var`, unannotated reassignment                           |
 | Copy-on-write & local `mut`            | `{ ...x, a.b: 1 }` or explicit `mut` + `=` (Mutative)                                            | implicit mutation, `:=`, `with`, `++`, `--`, top-level `mut`     |
 | Shared/concurrent state                | `Effect.Ref` / `SynchronizedRef` / `Queue`                                                       | closure-captured `mut`, module globals                           |
@@ -315,7 +315,7 @@ export lookup: Lookup = (id) =>
   effect {
     repo <- UserRepo
     raw <- repo.findRaw(id)
-    => raw |> Schema.decodeUnknown(User)
+    => raw |> Schema.decodeUnknownEffect(User)
   }
 ```
 
@@ -333,7 +333,7 @@ errors at runtime boundaries, mapped back to `.fun` spans. `strict` is the defau
 **The escape hatch:** raw TypeScript is explicit and greppable (`as T` casts are not in the
 surface; see §1.12). `any`
 from an npm package is still `any`; FunkScript cannot fix a bad dependency, so decode it at the
-boundary with `raw |> Schema.decodeUnknown(MyType)`.
+boundary with `raw |> Schema.decodeUnknownEffect(MyType)`.
 
 **Enforced by:** `Schema` emitter + `tsc` + `funkscript check`.
 
@@ -595,15 +595,15 @@ export schema User = {
 ada = User({ id: UserId("0b9e…"), name: NonEmptyString("Ada"), age: 36 })
 
 # Untrusted values: decode, with a typed ParseError in the E channel.
-load = (raw: Unknown) => raw |> Schema.decodeUnknown(User)
+load = (raw: Unknown) => raw |> Schema.decodeUnknownEffect(User)
 ```
 
 **The mechanism:**
 
 - `Name(value)` lowers to `Name.make(value)` (`Schema.UUID.make("…")`, `User.make({ … })`),
   which validates refinements and applies brands at runtime (throwing on invalid input).
-- For untrusted input (`Unknown`, request bodies, files), `Schema.decodeUnknown(Name)` keeps
-  validation failures as typed `ParseError` values in the Effect error channel.
+- For untrusted input (`Unknown`, request bodies, files), `Schema.decodeUnknownEffect(Name)` keeps
+  validation failures as typed `SchemaError` values in the Effect error channel.
 - There is no `as T` casting in FunkScript (Option C). `x as T`, `as const`,
   `as unknown as T`, and `as any` are rejected. Exact tuples and narrowed values use
   schema constructors (`Pair([1, "ok"])`, `Role("admin")`).
@@ -612,14 +612,14 @@ load = (raw: Unknown) => raw |> Schema.decodeUnknown(User)
 
 ```text
 src/seed.fun:3:22  error  TypeScript 'as' type assertions are not supported
-  use a schema constructor or Schema.decodeUnknown
+  use a schema constructor or Schema.decodeUnknownEffect
   try: UUID("1")
 ```
 
 **The escape hatch:** raw TypeScript (`ts { x as T }`) — visible in review and `funkscript query --escapes`, which is the
 point.
 
-**Enforced by:** parser (no `as T` casts) + `Schema.make` / `Schema.decodeUnknown`.
+**Enforced by:** parser (no `as T` casts) + `Schema.make` / `Schema.decodeUnknownEffect`.
 
 ---
 
@@ -762,7 +762,7 @@ or Decimal for exact math; invalid external input fails schema decoding.
 | Accidental mutation                | `let`, `++`, mutable fields/arrays          | immutable by default; `{ ...x, a.b: 1 }`, explicit local `mut`, or `Effect.Ref`        | parser + resolver + `tsc`               |
 | Type/validator drift               | separate TS `type` and runtime schema       | data & tagged-union `schema` compile to both `Schema` and TS `type`                    | emitter + `tsc`                         |
 | Loose equality                     | coercing `#=`                               | value equality via `Equal.equals` for structures and strict JS equality for primitives | emitter                                 |
-| Null/`undefined`/`any` soup        | `null`/`undefined` checks, `any`            | `Option`; `Unknown` + `Schema.decodeUnknown(MyType)`                                   | parser + `tsc`                          |
+| Null/`undefined`/`any` soup        | `null`/`undefined` checks, `any`            | `Option`; `Unknown` + `Schema.decodeUnknownEffect(MyType)`                             | parser + `tsc`                          |
 | Ad-hoc OOP                         | `class`, `new`, `this`                      | records, `type`, `service`                                                             | parser                                  |
 | Promise concurrency                | `async`/`await`, `Promise.all`              | Effect fibers                                                                          | parser                                  |
 | Loop smorgasbord                   | `for`, `while`, `forEach`, comprehensions   | `Array` pipelines or `Effect.forEach`                                                  | parser + check                          |
@@ -773,7 +773,7 @@ or Decimal for exact math; invalid external input fails schema decoding.
 | Flaky time/random logic            | `Date.now()`, `Math.random()`               | `Clock` / `DateTime` / `Random` + `TestClock`                                          | `funkscript check`                      |
 | Effect run mid-program             | `Effect.runPromise` in a helper             | `run*` only in `entry` modules; `export main` + `runMain`                              | `funkscript check`                      |
 | Missing/malformed config           | `process.env.X` (`String \| undefined`)     | `Config` + `Schema` + `Redacted`                                                       | `funkscript check` + `ConfigError`      |
-| Unvalidated brand/cast             | `"1" as UUID`, `input as User`              | schema constructors `UUID("1")` + `Schema.decodeUnknown`                               | parser + compile-time literal check     |
+| Unvalidated brand/cast             | `"1" as UUID`, `input as User`              | schema constructors `UUID("1")` + `Schema.decodeUnknownEffect`                         | parser + compile-time literal check     |
 | Leaked goroutine / fire-and-forget | detached promises, goroutines without `ctx` | `Effect.forEach`/`all` with `concurrency`, `forkScoped`; `forkDetach` flagged          | Effect supervision + `funkscript check` |
 | Bad formatting                     | Prettier/ESLint/config drift                | one canonical formatter                                                                | `funkscript fmt --check`                |
 | Vite/Vitest/Bun setup drift        | per-project config                          | `funkscript init` + `funkscript build/test` + `funkscript.config.fun`                  | CLI                                     |

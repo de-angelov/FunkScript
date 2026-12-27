@@ -1,3 +1,4 @@
+import { codecMethods } from "../compiler/pipelines/codecs.js";
 import { collectNullishSchemas } from "../compiler/schemas/nullish-projection.js";
 import { nullishRefinementType } from "../ast/fields.js";
 import { isSchemaAdapter } from "./imports.js";
@@ -233,13 +234,6 @@ interface EmitContext {
   /** The record initializes an annotated binding, so literal types are contextual. */
   readonly contextualRecord?: boolean;
 }
-
-const JSON_CODECS: Record<string, string> = {
-  decodeJson: "Schema.decodeUnknownEffect",
-  decodeJsonSync: "Schema.decodeUnknownSync",
-  encodeJson: "Schema.encodeEffect",
-  encodeJsonSync: "Schema.encodeSync",
-};
 
 function programContainsJsx(program: Program): boolean {
   let found = false;
@@ -617,14 +611,20 @@ export class Emitter {
     this.unsafeSchemaBinding = unsafeSchemaBinding;
 
     const staticTypeNames = new Set<string>();
+    const unverifiedTypeImports = new Set<string>();
+    const addTypeImport = (name: string) => {
+      staticTypeNames.add(name);
+      if (!options.importedGenericContracts?.has(name))
+        unverifiedTypeImports.add(name);
+    };
     for (const [name] of this.recordContracts) staticTypeNames.add(name);
     for (const item of allItems) {
       if (item.kind === "ImportDeclaration") {
         for (const spec of item.specifiers)
           if (item.isTypeOnly || spec.isTypeOnly)
-            staticTypeNames.add(spec.local.name);
+            addTypeImport(spec.local.name);
         if (item.isTypeOnly && item.defaultBinding)
-          staticTypeNames.add(item.defaultBinding.name);
+          addTypeImport(item.defaultBinding.name);
         continue;
       }
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
@@ -790,7 +790,9 @@ export class Emitter {
           const visibleStatics = new Set(staticTypeNames);
           for (const param of decl.typeParams ?? [])
             visibleStatics.delete(param.name.name);
-          if (isRecordContract(decl.body, visibleStatics)) {
+          if (
+            isRecordContract(decl.body, visibleStatics, unverifiedTypeImports)
+          ) {
             staticTypeNames.add(decl.id.name);
             changed = true;
           }
@@ -1642,21 +1644,8 @@ export class Emitter {
       }
       case "MemberExpression": {
         const prop = expr.property.name;
-        if (
-          prop === "decodeJson" ||
-          prop === "decodeJsonSync" ||
-          prop === "encodeJson" ||
-          prop === "encodeJsonSync"
-        ) {
-          this.effectImports.add("Schema");
-          const schema = this.emitExpression(expr.object);
-          let combinator = "Schema.decodeUnknownEffect";
-          if (prop === "decodeJsonSync")
-            combinator = "Schema.decodeUnknownSync";
-          else if (prop === "encodeJson") combinator = "Schema.encodeEffect";
-          else if (prop === "encodeJsonSync") combinator = "Schema.encodeSync";
-          return `${combinator}(Schema.fromJsonString(${schema}))`;
-        }
+        if (prop !== "decodeSync" && codecMethods.has(prop))
+          return this.emitCodec(prop, expr.object);
         const field = this.recordField(expr);
         if (field?.defaultBinding) return field.defaultBinding;
         const object = this.withEmitContext(
@@ -1863,30 +1852,54 @@ export class Emitter {
     );
   }
 
+  private emitCodec(
+    name: string,
+    schema: Expression,
+    input?: Expression,
+  ): string {
+    this.effectImports.add("Schema");
+    const target = this.emitExpression(schema);
+    const codec =
+      name === "decodeSync" ? target : `Schema.fromJsonString(${target})`;
+    const fn = `Schema.${codecMethods.get(name)}(${codec})`;
+    return input ? `${fn}(${this.emitExpression(input)})` : fn;
+  }
+
+  private emitCodecCall(
+    expr: CallExpression,
+    piped: boolean,
+  ): string | undefined {
+    const { callee, args } = expr;
+    const member = callee.kind === "MemberExpression";
+    if (!member && callee.kind !== "Identifier") return;
+    const name = member ? callee.property.name : callee.name;
+    if (
+      !codecMethods.has(name) ||
+      (member ? name === "decodeSync" : this.isUserBinding(name))
+    )
+      return;
+
+    // Normalize schema.method(input) and method(schema, input) before checking arity.
+    const schema = member ? callee.object : args[0];
+    const inputs = member ? args : args.slice(1);
+    if (!schema || inputs.length > (piped ? 0 : 1)) {
+      const expected = piped
+        ? "its input from the pipeline"
+        : member
+          ? "at most one input"
+          : "a schema and optionally an input";
+      throw new FunkScriptError(`${name} expects ${expected}.`, expr.span);
+    }
+    if (name === "decodeSync" && inputs.length)
+      this.checkRepeatedDecode(inputs[0], { ...expr, args: [schema] });
+    return this.emitCodec(name, schema, inputs[0]);
+  }
+
   private emitCallExpression(expr: CallExpression): string {
     if (expr.args.length === 1)
       this.checkRepeatedDecode(expr.args[0], expr.callee);
-    if (
-      expr.callee.kind === "Identifier" &&
-      expr.callee.name === "decodeSync" &&
-      !this.isUserBinding("decodeSync")
-    ) {
-      if (expr.args.length < 1 || expr.args.length > 2)
-        throw new FunkScriptError(
-          "decodeSync expects a schema and optionally an input.",
-          expr.span,
-        );
-      if (expr.args.length === 2)
-        this.checkRepeatedDecode(expr.args[1], {
-          ...expr,
-          args: [expr.args[0]],
-        });
-      this.effectImports.add("Schema");
-      const decoder = `Schema.decodeUnknownSync(${this.emitExpression(expr.args[0])})`;
-      return expr.args.length === 2
-        ? `${decoder}(${this.emitExpression(expr.args[1])})`
-        : decoder;
-    }
+    const codec = this.emitCodecCall(expr, false);
+    if (codec !== undefined) return codec;
     if (expr.isTailCall) return `new $TailNext(${tailArguments(this, expr)})`;
     if (
       !this.isUserBinding("dbg") &&
@@ -1894,38 +1907,6 @@ export class Emitter {
       expr.callee.name === "dbg"
     ) {
       return this.emitDbg(expr.args);
-    }
-
-    if (
-      expr.callee.kind === "Identifier" &&
-      !this.isUserBinding(expr.callee.name) &&
-      expr.callee.name in JSON_CODECS
-    ) {
-      this.effectImports.add("Schema");
-      const schema =
-        expr.args.length > 0
-          ? this.emitExpression(expr.args[0])
-          : "Schema.Unknown";
-      const codec = `${JSON_CODECS[expr.callee.name]}(Schema.fromJsonString(${schema}))`;
-      if (expr.args.length >= 2) {
-        const target = this.emitExpression(expr.args[1]);
-        return `${codec}(${target})`;
-      }
-      return codec;
-    }
-
-    if (
-      expr.callee.kind === "MemberExpression" &&
-      expr.callee.property.name in JSON_CODECS
-    ) {
-      this.effectImports.add("Schema");
-      const schema = this.emitExpression(expr.callee.object);
-      const codec = `${JSON_CODECS[expr.callee.property.name]}(Schema.fromJsonString(${schema}))`;
-      if (expr.args.length >= 1) {
-        const target = this.emitExpression(expr.args[0]);
-        return `${codec}(${target})`;
-      }
-      return codec;
     }
 
     if (
@@ -2019,7 +2000,7 @@ export class Emitter {
         !this.emitCtx.inTryContext
       ) {
         throw new FunkScriptError(
-          `'JSON.parse()' is unsafe because it throws on malformed input. Guard it with 'js JSON.parse(...)', 'Result.try(() => JSON.parse(...))', or use 'Schema.decodeUnknown'.`,
+          `'JSON.parse()' is unsafe because it throws on malformed input. Guard it with 'js JSON.parse(...)', 'Result.try(() => JSON.parse(...))', or use 'decodeJson(MySchema)'.`,
           expr.callee.property.span,
         );
       }
@@ -2368,6 +2349,11 @@ export class Emitter {
           const pattern = this.emitExpression(s.args[0]);
           preferredCompanion = "Boolean";
           return `((re: RegExp) => (text: string) => new globalThis.RegExp(re).test(text))(${pattern})`;
+        }
+
+        if (s.kind === "CallExpression" && !resolver.hasPlaceholder(s)) {
+          const codec = this.emitCodecCall(s, true);
+          if (codec !== undefined) return codec;
         }
 
         // Check if stage was resolved by type-directed resolution

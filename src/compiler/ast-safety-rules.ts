@@ -281,10 +281,10 @@ export function createAstSafetyRule(
           addAstDiag(
             node.span,
             "THROW",
-            "`JSON.parse` is an unmanaged API that throws SyntaxError on invalid input. In FunkScript, decode JSON safely using Effect's 'Schema.parseJson' or 'Schema.decodeUnknown'.",
+            "`JSON.parse` is an unmanaged API that throws SyntaxError on invalid input. Use decodeJson to parse and validate JSON in an Effect.",
             "error",
             "JSON.parse throws raw exceptions on malformed input.",
-            "Use `Schema.parseJson(MySchema)` or `Schema.decodeUnknown(MySchema)`.",
+            "Use `text |> decodeJson(MySchema)`.",
           );
         } else if (
           (o === "Option" || o === "Either") &&

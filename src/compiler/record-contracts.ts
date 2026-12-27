@@ -29,7 +29,8 @@ export function isEffectSchemaValue(type: TypeNode): boolean {
 /** Records and tagged unions with static payloads cannot validate those fields at runtime. */
 export function isRecordContract(
   schema: RecordSchema | TaggedUnionSchema,
-  staticTypeNames?: Set<string>,
+  staticTypeNames?: ReadonlySet<string>,
+  unverifiedTypeImports?: ReadonlySet<string>,
 ): boolean {
   const isStatic = (type: TypeNode): boolean => {
     if (
@@ -48,7 +49,13 @@ export function isRecordContract(
     if (type.kind === "UnionTypeNode" || type.kind === "IntersectionTypeNode")
       return type.types.some(isStatic);
     if (type.kind === "TypeReferenceNode") {
-      if (staticTypeNames?.has(type.name.name)) return true;
+      // A type-only import alone does not establish a generic contract.
+      // Let runtime schema derivation diagnose unsupported instantiations.
+      if (
+        staticTypeNames?.has(type.name.name) &&
+        !(type.typeArgs?.length && unverifiedTypeImports?.has(type.name.name))
+      )
+        return true;
       return type.typeArgs?.some(isStatic) ?? false;
     }
     return false;

@@ -116,7 +116,7 @@ generated output, but not in idiomatic FunkScript:
 - **Null, undefined, and unsafe types:** `null`, `undefined` (in expressions), `any`,
   and `as` in all forms (`as const`, `x as T`, `as unknown as T`, `as any`). Narrowing
   and validated values use schema constructors (`Pair([1, "ok"])`, `UUID("1")`) or
-  `Schema.decodeUnknown`.
+  `Schema.decodeUnknownEffect`.
 - **Hidden inputs:** `Date.now`, `Date()`, `Math.random`, `performance.now`,
   `crypto.randomUUID` / `crypto.getRandomValues` (use `Clock`, `DateTime`, `Random`).
 - **Environment globals:** `process.env`, `import.meta.env`, `Deno.env`, `Bun.env` (use
@@ -168,8 +168,8 @@ remain explicit escape hatches. The rejected/replacement table is in
 | `setTimeout`                            | `Effect.sleep` / `Schedule`                                                  |
 | `Math.random` / `crypto.randomUUID`     | `Random`                                                                     |
 | `Date` / `Date.now` / `performance.now` | `Clock` / `DateTime`                                                         |
-| `JSON.parse`                            | `Schema.decodeUnknown(MySchema)`                                             |
-| `x as T` / `"1" as UUID` / `as const`   | schema constructor `T(x)` / `UUID("1")`, or `Schema.decodeUnknown(T)`        |
+| `JSON.parse`                            | `decodeJson(MySchema)`                                             |
+| `x as T` / `"1" as UUID` / `as const`   | schema constructor `T(x)` / `UUID("1")`, or `Schema.decodeUnknownEffect(T)`        |
 | `Effect.runPromise` in a helper         | return the `Effect`; `export main` in the entry module                       |
 | `Promise` / `async`                     | `Effect`                                                                     |
 | `try` / `catch` / `throw`               | `Effect.try`, `Effect.catch*`, `error`                                       |
@@ -178,7 +178,7 @@ remain explicit escape hatches. The rejected/replacement table is in
 | `for` / `while`                         | `Array`/`Record`/`Chunk` pipelines or `Effect.forEach`                       |
 | `class` / `new` / `type` / `interface`  | records, `schema` (Schema structs & tagged unions), `service`                |
 | `null` / `undefined`                    | `Option` (`Some` / `None`) or `Effect.void`                                  |
-| `any`                                   | `Unknown` + `Schema.decodeUnknown(MySchema)`                                 |
+| `any`                                   | `Unknown` + `Schema.decodeUnknownEffect(MySchema)`                                 |
 
 These are not style suggestions. They are the supported programming model. The old
 feature is either rejected by the parser or deliberately confined to raw TypeScript.
@@ -2181,7 +2181,7 @@ Rules:
 
 - `Name(value)` lowers to `Name.make(value)`, which validates refinements and applies
   brands at runtime (throwing a defect if validation fails).
-- For untrusted input (`Unknown`, request bodies, files), use `Schema.decodeUnknown(Name)`,
+- For untrusted input (`Unknown`, request bodies, files), use `Schema.decodeUnknownEffect(Name)`,
   which keeps validation failure as a typed `ParseError` in the Effect error channel.
 - Compile-time-only `schema` aliases and contracts have no constructor. Generic data
   declarations produce schema factories rather than constructors for raw values.
@@ -2345,7 +2345,7 @@ export type Lookup = (id: string) => Effect.Effect<User, NotFound>;
 ```
 
 Using a compile-time-only `schema` in value position (for example passing `Lookup` to
-`Schema.decodeUnknown`) is reported as a clear compiler error. Generic callback-bearing
+`Schema.decodeUnknownEffect`) is reported as a clear compiler error. Generic callback-bearing
 records are contracts too: their type parameters do not turn callbacks into validated data.
 
 ### Generic data schemas
@@ -3650,15 +3650,13 @@ loadGreeting = (raw: Unknown) =>
 ```
 
 The pipeline stage `payload |> decode(TargetSchema)` auto-resolves against
-`Schema.decodeUnknown(TargetSchema)` to parse and decode untrusted dictionaries
+`Schema.decodeUnknownEffect(TargetSchema)` to parse and decode untrusted dictionaries
 (e.g., webhook metadata, query params, JSON payloads) into typed FunkScript schemas.
-It returns an Effect whose error channel contains `ParseError`.
-`Schema.decodeUnknown(User)` also remains callable explicitly. `Schema.decodeUnknownResult(User)` returns a `Result` for explicit
+It returns an Effect whose error channel contains `SchemaError`.
+`Schema.decodeUnknownEffect(User)` also remains callable explicitly. `Schema.decodeUnknownResult(User)` returns a `Result` for explicit
 success/failure handling. `Schema.decodeUnknownSync(User)` validates synchronously
 and throws on invalid input; use it at synchronous boundaries, or catch that
-exception with `Effect.try` when entering an Effect program. JSON text must first
-be parsed, for example with `Schema.parseJson(User)`; decoding a record schema
-directly from a JSON string does not parse it.
+exception with `Effect.try` when entering an Effect program. For JSON text, use `decodeJson(User)` to parse and validate in one step.
 
 `export js` exposes a function to JavaScript and is a runtime validation boundary:
 its generated wrapper validates annotated parameters before running the body.
@@ -3700,7 +3698,7 @@ value and rejects if argument validation or the Effect fails. An `Option` succes
 | `FS_ENV_GLOBAL`            | Error    | Ambient environment variables (`process.env`, `Deno.env`, `Bun.env`) are forbidden outside entry modules.                                                         | Declare configuration using Effect's `Config` service (e.g. `Config.string("PORT")`) or pass configuration as explicit parameters.                                                                    |
 | `FS_DETACHED_FIBER`        | Error    | `Effect.forkDetach` is forbidden outside entry modules because detached fibers outlive their caller with no owner.                                                | Use `Effect.forkScoped` (tied to an enclosing `Scope`) or `Effect.forkChild` (tied to parent fiber). Long-lived background tasks belong in a `Layer` (`Layer.effectDiscard(Effect.forkScoped(...))`). |
 | `FS_UNBOUNDED_CONCURRENCY` | Warning  | `{ concurrency: "unbounded" }` is flagged to prevent resource exhaustion (socket, descriptor, or memory starvation under burst load).                             | Specify an explicit concurrency limit (e.g. `{ concurrency: 10 }`).                                                                                                                                   |
-| `FS_THROW`                 | Error    | Raw `throw` statements and throwing methods (`Option.getOrThrow`, `Result.getOrThrow`, `JSON.parse`, `Error(...)`) are forbidden.                                 | Model failures with Effect typed errors (`Effect.fail`, `error Name = { ... }`), handle absence with `Option.getOrElse`/`match`, or decode JSON with `Schema.parseJson`.                                |
+| `FS_THROW`                 | Error    | Raw `throw` statements and throwing methods (`Option.getOrThrow`, `Result.getOrThrow`, `JSON.parse`, `Error(...)`) are forbidden.                                 | Model failures with Effect typed errors (`Effect.fail`, `error Name = { ... }`), handle absence with `Option.getOrElse`/`match`, or decode JSON with `decodeJson`.                                |
 | `FS_NATIVE_API`            | Error    | Unmanaged native JS/Node APIs (`fetch`, `setTimeout`, `setInterval`, `console.log` in library code, `Promise.resolve`, etc.) are forbidden.                       | Use Effect ecosystem equivalents (`@effect/platform` `HttpClient`, `Effect.sleep`, `Schedule.spaced`, `Console.log`, `Effect.promise`) or isolate foreign calls with `js ...`.                        |
 | `FS_INPLACE_MUTATION`      | Error    | In-place mutating array methods (`.push()`, `.pop()`, `.shift()`, `.unshift()`, `.splice()`, `.sort()`, `.reverse()`) are quarantined outside draft proxy blocks. | Use immutable functional alternatives (`Array.append`, `Array.remove`, `Array.modify`) or isolate mutable recipes inside `mut (draft) => { ... }`.                                                    |
 | `FS_NON_EXHAUSTIVE_MATCH`  | Error    | Pattern match on schemas, variants, or tagged unions fails to handle all cases without a wildcard fallback.                                                       | Add an explicit pattern arm for the missing variant (e.g. `\| Overnight => ...`) or add a wildcard fallback `\| _ => ...`.                                                                            |
@@ -3942,7 +3940,7 @@ export label = (role: Role) =>
 
 export main =
   effect {
-    rawUser <- Schema.decodeUnknown(User)({
+    rawUser <- Schema.decodeUnknownEffect(User)({
       id: "1"
       name: "Ada"
       active: false
@@ -4100,7 +4098,7 @@ block          = INDENT { statement } DEDENT ;
    rejected.
 6. **No TypeScript `as` casting (Option C).** TypeScript `as const`, `as Type`, and `as any`
    casts are not supported. Literal narrowing, fixed tuples, and branded types use schema
-   constructors (`Pair([1, "ok"])`, `UUID("1")`) or `Schema.decodeUnknown`. (`as` is only
+   constructors (`Pair([1, "ok"])`, `UUID("1")`) or `Schema.decodeUnknownEffect`. (`as` is only
    used for AssemblyScript `as { ... }` kernel blocks and `import { a as b }` aliases.)
 7. **Raw TS/JS fences.** `ts { ... }`, `js { ... }`, and `as { ... }` blocks are scanned as
    brace-balanced raw source fences.

@@ -44,6 +44,21 @@ export Person = fromTs(Remote)`;
     expect(probe).not.toContain("Schema.Unknown");
   });
 
+  it("distinguishes unresolved generic decoders from static contract fields", async () => {
+    const header = 'import type { ExternalBox as Box } from "./types.js"\n';
+    await expectCompileError(
+      header + "export schema Bad = { items: Array<Box<Number>> }",
+      /Cannot derive a runtime schema for generic 'Box'/,
+    );
+    const { typescript } = await compile(
+      header +
+        "export schema Props = { item: Box<Number>, onClick: () => Void }",
+    );
+    expect(typescript).toContain("Box<number>");
+    expect(typescript).not.toContain("PropsFromUnknown");
+    expect(typescript).not.toContain("Schema.Unknown");
+  });
+
   it("continues to accept intentionally unknown values", async () => {
     const { BoxFromUnknown } = await execute(
       "export schema Box = { payload: Unknown }",

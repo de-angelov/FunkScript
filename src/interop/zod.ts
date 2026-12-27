@@ -9,10 +9,10 @@ import { wrapCallableEffectSchema } from "./callable-schema.js";
 
 /**
  * Callable Effect schema wrapping a Zod validator.
- * Can be decoded with Schema.decodeUnknown, Schema.decodeUnknownSync, etc.,
+ * Can be decoded with Schema.decodeUnknownEffect, Schema.decodeUnknownSync, etc.,
  * or called directly as a constructor `schema(input)`. Direct `schema(input)` calls
- * run synchronously and require synchronous Zod schemas; use `Schema.decodeUnknown`
- * (or `Schema.decodeUnknownEffect` / `Schema.decodeUnknownPromise`) for async Zod schemas.
+ * run synchronously and require synchronous Zod schemas; use
+ * `Schema.decodeUnknownEffect` or `Schema.decodeUnknownPromise` for async Zod schemas.
  */
 export interface ZodEffectSchema<Output, Input = unknown> extends Schema.Codec<
   Output,
@@ -92,7 +92,7 @@ function isEffectAsyncDecodeError(err: unknown): boolean {
  * FunkScript pipelines, schema decoding, and pattern matching.
  *
  * Calling the returned `schema(input)` constructor directly requires a synchronous Zod
- * schema; use `Schema.decodeUnknown` for asynchronous Zod schemas.
+ * schema; use `Schema.decodeUnknownEffect` for asynchronous Zod schemas.
  *
  * @param zodSchema Any Zod schema (z.ZodTypeAny)
  * @returns An Effect Schema with type inference, callable constructor, and error preservation
@@ -237,31 +237,3 @@ export function toZod<A, I = unknown>(
     }
   }) as unknown as z.ZodType<A, I>;
 }
-
-/**
- * Schema decoder helper delegating to Effect Schema.decodeUnknownEffect.
- */
-export const decodeUnknown: typeof Schema.decodeUnknownEffect =
-  Schema.decodeUnknownEffect;
-export const decodeUnknownSync = Schema.decodeUnknownSync;
-export const decodeUnknownPromise = Schema.decodeUnknownPromise;
-export const decodeUnknownResult = Schema.decodeUnknownResult;
-
-/**
- * Schema proxy ensuring `Schema.decodeUnknown` and pipeline `Schema.decode`
- * are available across all runtimes and FunkScript pipelines.
- */
-export const InteropSchema: typeof Schema & {
-  decodeUnknown: typeof Schema.decodeUnknownEffect;
-  decode: typeof Schema.decodeUnknownEffect;
-} = new Proxy(Schema, {
-  get(target, prop, receiver) {
-    if (prop === "decodeUnknown" || prop === "decode") {
-      return target.decodeUnknownEffect;
-    }
-    return Reflect.get(target, prop, receiver) as unknown;
-  },
-}) as typeof Schema & {
-  decodeUnknown: typeof Schema.decodeUnknownEffect;
-  decode: typeof Schema.decodeUnknownEffect;
-};

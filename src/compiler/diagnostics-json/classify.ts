@@ -265,7 +265,7 @@ export function classifyDiagnostic(
     repairHints.push({
       kind: "unwrap-option",
       description:
-        "Untrusted 'js' calls return Option<unknown>; validate or match with Option.match / Schema.decodeUnknown before accessing properties.",
+        "Untrusted 'js' calls return Option<unknown>; validate or match with Option.match / Schema.decodeUnknownEffect before accessing properties.",
       edits: [],
     });
   }

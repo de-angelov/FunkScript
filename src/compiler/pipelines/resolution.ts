@@ -1,3 +1,4 @@
+import { codecMethods } from "./codecs.js";
 import type {
   BindingDeclaration,
   Expression,
@@ -568,13 +569,7 @@ export class PipelineResolver {
     // 1. Bare CallExpression: reduce(acc, f), map(f), lessThanOrEqualTo(0), orDie()
     if (stage.kind === "CallExpression" && stage.callee.kind === "Identifier") {
       const name = stage.callee.name;
-      if (
-        name === "decodeSync" ||
-        name === "decodeJson" ||
-        name === "decodeJsonSync" ||
-        name === "encodeJson" ||
-        name === "encodeJsonSync"
-      ) {
+      if (codecMethods.has(name)) {
         return stage;
       }
       if (!this.context.isUserBinding(name)) {
@@ -816,11 +811,7 @@ export class PipelineResolver {
       name === "js" ||
       name === "runPromise" ||
       name === "runSync" ||
-      name === "decodeSync" ||
-      name === "decodeJson" ||
-      name === "decodeJsonSync" ||
-      name === "encodeJson" ||
-      name === "encodeJsonSync" ||
+      codecMethods.has(name) ||
       (name === "retry" &&
         stage.kind === "CallExpression" &&
         stage.args.length === 1 &&

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Breaking change** — Removed `InteropSchema` and the four `decodeUnknown*`
+  aliases from `funkscript/zod`. Import `Schema` from `effect` and use
+  `Schema.decodeUnknownEffect`, `Schema.decodeUnknownSync`,
+  `Schema.decodeUnknownPromise` or `Schema.decodeUnknownResult` on the
+  schema returned by `fromZod`.
+- Use `raw |> decodeSync(User)` for synchronous validation. The compiler
+  rejects direct repeated decoding of typed JS parameters and invalid codec
+  argument counts. Private `NameFromUnknown` helpers are emitted on demand.
+  Set `compiler.exportFromUnknown` to `false` to do the same for exports.
+
 - Share a record schema between tagged errors with `error ValidationError = FieldIssue`.
   Each error retains its own tag and reuses the record's field validators.
 

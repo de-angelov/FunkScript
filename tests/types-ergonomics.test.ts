@@ -682,7 +682,7 @@ export parseTotal = (s: String): Number =>
 export parsePayload = (raw: String) => JSON.parse(raw)
 `;
     expect(() => Effect.runSync(compileString(directJson))).toThrow(
-      "'JSON.parse()' is unsafe because it throws on malformed input. Guard it with 'js JSON.parse(...)', 'Result.try(() => JSON.parse(...))', or use 'Schema.decodeUnknown'.",
+      "'JSON.parse()' is unsafe because it throws on malformed input. Guard it with 'js JSON.parse(...)', 'Result.try(() => JSON.parse(...))', or use 'decodeJson(MySchema)'.",
     );
 
     const directUrl = `

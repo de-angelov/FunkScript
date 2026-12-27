@@ -1,3 +1,4 @@
+import { codecMethods } from "./codecs.js";
 import * as ts from "typescript71/ast";
 import {
   SymbolFlags,
@@ -1034,11 +1035,7 @@ ${checkerMarked}`;
               fnName === "js" ||
               fnName === "runPromise" ||
               fnName === "runSync" ||
-              fnName === "decodeSync" ||
-              fnName === "decodeJson" ||
-              fnName === "decodeJsonSync" ||
-              fnName === "encodeJson" ||
-              fnName === "encodeJsonSync"
+              codecMethods.has(fnName)
             )
               continue;
 

@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { Effect, Schema as EffectSchema, Option, Exit, Result } from "effect";
-import {
-  fromZod,
-  toZod,
-  decodeUnknown,
-  decodeUnknownSync,
-  decodeUnknownPromise,
-  InteropSchema as Schema,
-} from "../src/interop/zod.js";
+import { Effect, Schema, Exit } from "effect";
+import { fromZod, toZod } from "../src/interop/zod.js";
 import { compileString } from "../src/compiler.js";
 import ts from "typescript";
 
@@ -28,7 +21,7 @@ describe("Zod and @effect/schema bidirectional interop", () => {
       expect(decoded).toEqual({ id: "u-1", name: "Alice", age: 30 });
     });
 
-    it("allows validating inputs against a Zod schema via Schema.decodeUnknown inside Effect", async () => {
+    it("allows validating inputs against a Zod schema via Schema.decodeUnknownEffect inside Effect", async () => {
       const OrderZod = z.object({
         orderId: z.string().uuid(),
         amount: z.number().positive(),
@@ -41,12 +34,12 @@ describe("Zod and @effect/schema bidirectional interop", () => {
         amount: 99.99,
       };
 
-      const effect = Schema.decodeUnknown(OrderSchema)(raw);
+      const effect = Schema.decodeUnknownEffect(OrderSchema)(raw);
       const result = await Effect.runPromise(effect);
       expect(result).toEqual(raw);
     });
 
-    it("supports decodeUnknownPromise and decodeUnknown helper", async () => {
+    it("supports Effect promise and result decoders", async () => {
       const ItemZod = z.object({
         sku: z.string(),
         quantity: z.number().int().positive(),
@@ -55,13 +48,12 @@ describe("Zod and @effect/schema bidirectional interop", () => {
       const ItemSchema = fromZod(ItemZod);
 
       const valid = { sku: "ABC-123", quantity: 5 };
-      const fromPromise = await decodeUnknownPromise(ItemSchema)(valid);
+      const fromPromise = await Schema.decodeUnknownPromise(ItemSchema)(valid);
       expect(fromPromise).toEqual(valid);
 
-      const fromHelper = await Effect.runPromise(
-        decodeUnknown(ItemSchema)(valid),
-      );
-      expect(fromHelper).toEqual(valid);
+      const decode = Schema.decodeUnknownResult(ItemSchema);
+      expect(decode(valid)).toMatchObject({ _tag: "Success", success: valid });
+      expect(decode({ ...valid, quantity: -1 })._tag).toBe("Failure");
     });
 
     it("preserves exact validation error messages and nested paths", () => {
@@ -110,7 +102,7 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     it("works with Schema.is type guards", () => {
       const PositiveNumber = fromZod(z.number().positive());
 
-      const isPositive = EffectSchema.is(PositiveNumber);
+      const isPositive = Schema.is(PositiveNumber);
       expect(isPositive(10)).toBe(true);
       expect(isPositive(-5)).toBe(false);
       expect(isPositive("10")).toBe(false);
@@ -126,11 +118,11 @@ describe("Zod and @effect/schema bidirectional interop", () => {
       const AsyncSlugSchema = fromZod(AsyncSlugZod);
 
       const valid =
-        await decodeUnknownPromise(AsyncSlugSchema)("post-hello-world");
+        await Schema.decodeUnknownPromise(AsyncSlugSchema)("post-hello-world");
       expect(valid).toBe("post-hello-world");
 
       await expect(
-        decodeUnknownPromise(AsyncSlugSchema)("invalid-slug"),
+        Schema.decodeUnknownPromise(AsyncSlugSchema)("invalid-slug"),
       ).rejects.toThrow("Slug must start with post-");
     });
 
@@ -150,7 +142,7 @@ describe("Zod and @effect/schema bidirectional interop", () => {
       const BrokenSchema = fromZod(BrokenZod);
 
       const exit = await Effect.runPromiseExit(
-        decodeUnknown(BrokenSchema)("ok"),
+        Schema.decodeUnknownEffect(BrokenSchema)("ok"),
       );
       expect(Exit.isFailure(exit)).toBe(true);
       if (Exit.isFailure(exit)) {
@@ -161,9 +153,9 @@ describe("Zod and @effect/schema bidirectional interop", () => {
 
   describe("toZod", () => {
     it("produces a valid Zod schema that passes standard Zod .safeParse checks", () => {
-      const EffectPerson = EffectSchema.Struct({
-        name: EffectSchema.String,
-        age: EffectSchema.Number,
+      const EffectPerson = Schema.Struct({
+        name: Schema.String,
+        age: Schema.Number,
       });
 
       const ZodPerson = toZod(EffectPerson);
@@ -183,9 +175,9 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("passes standard Zod .parse checks and throws ZodError on failure", () => {
-      const EffectConfig = EffectSchema.Struct({
-        port: EffectSchema.Number,
-        host: EffectSchema.String,
+      const EffectConfig = Schema.Struct({
+        port: Schema.Number,
+        host: Schema.String,
       });
 
       const ZodConfig = toZod(EffectConfig);
@@ -197,11 +189,11 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("preserves field error paths and messages in Zod issues", () => {
-      const EffectAccount = EffectSchema.Struct({
-        user: EffectSchema.Struct({
-          email: EffectSchema.String,
+      const EffectAccount = Schema.Struct({
+        user: Schema.Struct({
+          email: Schema.String,
         }),
-        balance: EffectSchema.Number,
+        balance: Schema.Number,
       });
 
       const ZodAccount = toZod(EffectAccount);
@@ -227,8 +219,8 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("supports composing toZod inside standard Zod schemas", () => {
-      const EffectMeta = EffectSchema.Struct({
-        version: EffectSchema.Number,
+      const EffectMeta = Schema.Struct({
+        version: Schema.Number,
       });
 
       const OuterZod = z.object({
@@ -261,8 +253,8 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("supports chaining standard Zod modifiers (.optional, .nullable, .array)", () => {
-      const TagSchema = EffectSchema.Struct({
-        name: EffectSchema.String,
+      const TagSchema = Schema.Struct({
+        name: Schema.String,
       });
 
       const OptionalTag = toZod(TagSchema).optional();
@@ -281,8 +273,8 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("supports asynchronous parsing via .safeParseAsync and .parseAsync", async () => {
-      const EffectData = EffectSchema.Struct({
-        token: EffectSchema.String,
+      const EffectData = Schema.Struct({
+        token: Schema.String,
       });
 
       const ZodData = toZod(EffectData);
@@ -299,8 +291,8 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("supports StandardSchema (~standard) validation", async () => {
-      const EffectItem = EffectSchema.Struct({
-        id: EffectSchema.Number,
+      const EffectItem = Schema.Struct({
+        id: Schema.Number,
       });
 
       const ZodItem = toZod(EffectItem);
@@ -318,9 +310,9 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("rethrows unexpected non-async errors in toZod", () => {
-      const BrokenEffect = EffectSchema.String.pipe(
-        EffectSchema.check(
-          EffectSchema.makeFilter(() => {
+      const BrokenEffect = Schema.String.pipe(
+        Schema.check(
+          Schema.makeFilter(() => {
             throw new TypeError("unexpected schema defect");
           }),
         ),
@@ -354,9 +346,9 @@ describe("Zod and @effect/schema bidirectional interop", () => {
     });
 
     it("roundtrips from Effect -> Zod -> Effect seamlessly", () => {
-      const OriginalEffect = EffectSchema.Struct({
-        active: EffectSchema.Boolean,
-        score: EffectSchema.Number,
+      const OriginalEffect = Schema.Struct({
+        active: Schema.Boolean,
+        score: Schema.Number,
       });
 
       const AsZod = toZod(OriginalEffect);
