@@ -281,6 +281,7 @@ export class Emitter {
   private needsFromNullishOr = false;
   private needsOptionTry = false;
   private needsWithDefault = false;
+  private needsOptionalProperty = false;
   public primitiveIdentifiers = new Set<string>();
   private placeholderCounter = 0;
   public bindings = new Map<string, BindingDeclaration>();
@@ -414,6 +415,10 @@ export class Emitter {
 
   public requireWithDefault(): void {
     this.needsWithDefault = true;
+  }
+
+  public requireOptionalProperty(): void {
+    this.needsOptionalProperty = true;
   }
 
   /** Use `Layer` unless a user binding or import already owns that name. */
@@ -1019,6 +1024,9 @@ export class Emitter {
       runtimeHelpers.push("callableSchema as $funkscriptCallableSchema");
     if (runtimeHelpers.length > 0) {
       header += `import { ${runtimeHelpers.join(", ")} } from "funkscript/runtime";\n`;
+    }
+    if (this.needsOptionalProperty) {
+      header += `import { optionalProperty as $funkscriptOptionalProperty } from "funkscript/record";\n`;
     }
     header += emitRuntimeHelpers({
       referenceEquality: this.needsReferenceEquality,
@@ -2745,8 +2753,8 @@ export class Emitter {
               valueExpr.span.start.offset,
             )
           ) {
-            this.effectImports.add("Option");
-            return `...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(keyName)}]: __value.value } : {})(${val})`;
+            this.needsOptionalProperty = true;
+            return `...$funkscriptOptionalProperty(${JSON.stringify(keyName)}, ${val})`;
           }
           if (this.options.markCallArguments)
             val = `__funkscriptCallArgument(${valueExpr.span.start.offset}, ${val})`;

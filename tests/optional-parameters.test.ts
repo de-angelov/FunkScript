@@ -515,9 +515,8 @@ ts {
 export callObj = (opt: Option<String>) => fromNullishOr(takeObj({ "foo-bar": opt }))
 `.trim();
     const compiled = await compile(source);
-    expect(compiled.typescript).toContain('"foo-bar"');
     expect(compiled.typescript).toContain(
-      'Option.isSome(__value) ? { ["foo-bar"]: __value.value } : {}',
+      '$funkscriptOptionalProperty("foo-bar", opt)',
     );
   });
 

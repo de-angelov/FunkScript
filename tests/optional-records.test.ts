@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Option } from "effect";
+import { optionalProperty } from "../src/interop/record.js";
 import {
   compile,
   execute,
@@ -28,7 +29,10 @@ describe("Option and defaulted fields in records (JS/TS optional interop)", () =
     expect(checked.success, checked.formattedOutput).toBe(true);
     const generated = (await compile(source, "optional-jsx-forward.funx"))
       .typescript;
-    expect(generated).toContain("Option.isSome(__value)");
+    expect(generated).toContain('$funkscriptOptionalProperty("label", name)');
+    expect(generated).toContain(
+      "optionalProperty as $funkscriptOptionalProperty",
+    );
     const js = ts
       .transpileModule(generated, {
         fileName: "component.tsx",
@@ -41,11 +45,13 @@ describe("Option and defaulted fields in records (JS/TS optional interop)", () =
       .replace(/\bexport\s+/g, "");
     const wrapper = new Function(
       "Option",
+      "$funkscriptOptionalProperty",
       "_jsx",
       "View",
       `${js}\nreturn Wrapper;`,
     )(
       Option,
+      optionalProperty,
       (_type: unknown, props: unknown) => props,
       () => null,
     );

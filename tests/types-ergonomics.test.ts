@@ -995,7 +995,7 @@ export callInterop = (optStr: Option<String>) => effect {
     );
     expect(res.typescript).toContain('["deletedAt"]: Option.getOrNull(optStr)');
     expect(res.typescript).toContain(
-      'Option.isSome(__value) ? { ["comment"]: __value.value } : {}',
+      '$funkscriptOptionalProperty("comment", optStr)',
     );
   });
 

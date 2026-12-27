@@ -17,6 +17,7 @@ import {
 import { match, P } from "ts-pattern";
 import { create as mutativeCreate } from "mutative";
 import { jsInterop } from "../../src/interop/js.js";
+import { optionalProperty } from "../../src/interop/record.js";
 import {
   callableSchema,
   fromNullishOr,
@@ -212,6 +213,7 @@ export function getDefaultRuntimeScope(): Record<string, any> {
     optionTry,
     withDefault,
     $funkscriptCallableSchema: callableSchema,
+    $funkscriptOptionalProperty: optionalProperty,
   };
 }
 

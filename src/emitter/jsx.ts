@@ -19,6 +19,7 @@ export interface JsxEmitterContext {
     markCallArguments?: boolean;
   };
   addEffectImport(name: string): void;
+  requireOptionalProperty(): void;
 }
 
 export function emitJsxTagName(name: JSXTagName): string {
@@ -63,8 +64,8 @@ export function emitJsxAttribute(
     if (
       ctx.options.forwardOptionalProperties?.has(expression.span.start.offset)
     ) {
-      ctx.addEffectImport("Option");
-      return `{...((__value: import("effect").Option.Option<any>) => Option.isSome(__value) ? { [${JSON.stringify(name)}]: __value.value } : {})(${value})}`;
+      ctx.requireOptionalProperty();
+      return `{...$funkscriptOptionalProperty(${JSON.stringify(name)}, ${value})}`;
     }
     return `${name}={${ctx.options.markCallArguments ? `__funkscriptCallArgument(${expression.span.start.offset}, ${value})` : value}}`;
   }
