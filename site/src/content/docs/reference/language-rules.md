@@ -3765,6 +3765,11 @@ export userJson = user |> encodeJson(User)
 export syncJson = user |> encodeJsonSync(User)
 ```
 
+Member syntax such as `User.decodeJson` applies when the compiler recognizes
+`User` as a schema. Ordinary objects can define their own `decodeJson`,
+`encodeJson`, `decodeJsonSync` and `encodeJsonSync` methods. If a schema's type
+is unknown at the call site, use the explicit helper form `decodeJson(User)`.
+
 In `effect { ... }` blocks:
 
 ```funkscript
