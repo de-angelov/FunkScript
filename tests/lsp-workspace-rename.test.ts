@@ -350,7 +350,7 @@ describe("workspace rename", () => {
   it("refuses schema renames when generated companion names are in use", () => {
     const { server, uri, write } = project();
     write("lib.fun", "export schema Country = { name: String }\n");
-    write("app.ts", 'import { CountryFromUnknown } from "./lib.fun";\n');
+    write("app.ts", 'import { CountryDecodeChecked } from "./lib.fun";\n');
     server.onDidOpenHandler({
       textDocument: {
         uri: uri("lib.fun"),

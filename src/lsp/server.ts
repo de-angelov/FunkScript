@@ -1135,7 +1135,7 @@ export class FunkScriptLspServer extends EventEmitter {
           )
             continue;
           const companion = new RegExp(
-            `\\b${id.name}(?:FromUnknown|DecodeChecked|Checked)\\b`,
+            `\\b${id.name}(?:DecodeChecked|Checked)\\b`,
           );
           if (
             [...docs, ...(snapshot?.interop ?? [])].some((candidate) =>

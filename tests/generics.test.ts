@@ -199,11 +199,13 @@ export read = (box: Box<Number>): Number => box.value
     expect(Schema.encodeSync(mod.numberBox)({ value: 42 })).toEqual({
       value: "42",
     });
-    expect(mod.EnvelopeFromUnknown({ payload: { value: 5 } })).toEqual({
+    expect(
+      Schema.decodeUnknownSync(mod.Envelope)({ payload: { value: 5 } }),
+    ).toEqual({
       payload: { value: 5 },
     });
     expect(() =>
-      mod.EnvelopeFromUnknown({ payload: { value: "bad" } }),
+      Schema.decodeUnknownSync(mod.Envelope)({ payload: { value: "bad" } }),
     ).toThrow();
     expect(() => mod.Box(Schema.optional(Schema.String))).toThrow(
       /without optional-key or mutable-key modifiers/,
@@ -366,10 +368,14 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
       scope: { Page: pageModule.Page },
     });
     expect(
-      result.ResponseFromUnknown({ page: { items: [{ name: "Bulgaria" }] } }),
+      Schema.decodeUnknownSync(result.Response)({
+        page: { items: [{ name: "Bulgaria" }] },
+      }),
     ).toEqual({ page: { items: [{ name: "Bulgaria" }], next: Option.none() } });
     expect(() =>
-      result.ResponseFromUnknown({ page: { items: [{ name: 42 }] } }),
+      Schema.decodeUnknownSync(result.Response)({
+        page: { items: [{ name: 42 }] },
+      }),
     ).toThrow();
   }, 60000);
 
@@ -408,7 +414,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
       scope: { Result: result.Result },
     });
     expect(
-      app.CountryResultFromUnknown({
+      Schema.decodeUnknownSync(app.CountryResult)({
         result: { data: { items: [{ name: "Bulgaria" }] }, requestId: "1" },
       }),
     ).toEqual({
@@ -418,7 +424,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
       },
     });
     expect(() =>
-      app.CountryResultFromUnknown({
+      Schema.decodeUnknownSync(app.CountryResult)({
         result: { data: { items: [{ name: 4 }] }, requestId: "1" },
       }),
     ).toThrow();
@@ -477,7 +483,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
       compileOptions: { virtualSources },
       scope: { Page: page.Page, Metadata: metadata.Metadata },
     });
-    const decoded = app.ResponseFromUnknown({
+    const decoded = Schema.decodeUnknownSync(app.Response)({
       page: {
         items: [{ requestId: "a" }],
         trace: { info: { requestId: "b" } },
@@ -490,7 +496,7 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
       },
     });
     expect(() =>
-      app.ResponseFromUnknown({
+      Schema.decodeUnknownSync(app.Response)({
         page: {
           items: [{ requestId: 1 }],
           trace: { info: { requestId: "b" } },

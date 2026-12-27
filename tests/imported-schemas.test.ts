@@ -116,17 +116,15 @@ export User = fromTs(UserType)
       expect(result.typescript).toContain(
         "export type User = typeof User.Type;",
       );
-      expect(result.typescript).toContain(
-        "export const UserFromUnknown = (input: unknown): User => User(input);",
-      );
+      expect(result.typescript).not.toContain("UserFromUnknown");
 
       // Verify runtime decoding
       const mod = evaluateSchemaModule(result.typescript);
       expect(mod.User).toBeDefined();
-      expect(typeof mod.UserFromUnknown).toBe("function");
+      expect(typeof mod.User).toBe("function");
 
       // Valid decode with all required fields and null bio
-      const valid1 = mod.UserFromUnknown({
+      const valid1 = mod.User({
         id: "usr_1",
         name: "Alice",
         bio: null,
@@ -142,14 +140,14 @@ export User = fromTs(UserType)
       expect(valid1.bio).toBeNull();
       expect(valid1.age).toBeUndefined();
       expect(Object.hasOwn(valid1, "age")).toBe(false);
-      const withUndefined = mod.UserFromUnknown({ ...valid1, age: undefined });
+      const withUndefined = mod.User({ ...valid1, age: undefined });
       expect(Object.hasOwn(withUndefined, "age")).toBe(true);
       expect(
         Object.hasOwn(Schema.encodeSync(mod.User)(withUndefined), "age"),
       ).toBe(true);
 
       // Valid decode with optional age, nickname, and numeric status
-      const valid2 = mod.UserFromUnknown({
+      const valid2 = mod.User({
         id: "usr_2",
         name: "Bob",
         age: 30,
@@ -166,7 +164,7 @@ export User = fromTs(UserType)
 
       // Rejects invalid role
       expect(() =>
-        mod.UserFromUnknown({
+        mod.User({
           id: "usr_3",
           name: "Charlie",
           bio: null,
@@ -179,7 +177,7 @@ export User = fromTs(UserType)
 
       // Rejects missing required field name
       expect(() =>
-        mod.UserFromUnknown({
+        mod.User({
           id: "usr_4",
           bio: null,
           tags: [],
@@ -191,7 +189,7 @@ export User = fromTs(UserType)
 
       // Rejects wrong type for age (string instead of number)
       expect(() =>
-        mod.UserFromUnknown({
+        mod.User({
           id: "usr_5",
           name: "Dan",
           age: "thirty",
@@ -224,14 +222,14 @@ export GenericValue = fromTs(InstantiatedValue)
         "Optional = $funkscriptCallableSchema(Schema.Tuple([Schema.String, Schema.optional(Schema.Number)]))",
       );
       const mod = evaluateSchemaModule(result.typescript);
-      expect(mod.FixedFromUnknown(["x", 2])).toEqual(["x", 2]);
-      expect(() => mod.FixedFromUnknown([2, "x"])).toThrow();
-      expect(mod.OptionalFromUnknown(["x"])).toEqual(["x"]);
-      expect(() => mod.OptionalFromUnknown(["x", "bad"])).toThrow();
-      expect(mod.PairValueFromUnknown(["x", 2])).toEqual(["x", 2]);
-      expect(() => mod.PairValueFromUnknown([2, "x"])).toThrow();
-      expect(mod.GenericValueFromUnknown({ value: 2 })).toEqual({ value: 2 });
-      expect(() => mod.GenericValueFromUnknown({ value: "bad" })).toThrow();
+      expect(mod.Fixed(["x", 2])).toEqual(["x", 2]);
+      expect(() => mod.Fixed([2, "x"])).toThrow();
+      expect(mod.Optional(["x"])).toEqual(["x"]);
+      expect(() => mod.Optional(["x", "bad"])).toThrow();
+      expect(mod.PairValue(["x", 2])).toEqual(["x", 2]);
+      expect(() => mod.PairValue([2, "x"])).toThrow();
+      expect(mod.GenericValue({ value: 2 })).toEqual({ value: 2 });
+      expect(() => mod.GenericValue({ value: "bad" })).toThrow();
     });
 
     it("preserves string, boolean, and numeric discriminated union variants", async () => {
@@ -252,46 +250,44 @@ export NumericChoice = fromTs(NumericTagged)
       expect(result.typescript).toContain("code: Schema.Literal(2)");
 
       const mod = evaluateSchemaModule(result.typescript);
-      expect(
-        mod.StringChoiceFromUnknown({ kind: "text", value: "hello" }),
-      ).toEqual({ kind: "text", value: "hello" });
-      expect(mod.StringChoiceFromUnknown({ kind: "count", value: 4 })).toEqual({
+      expect(mod.StringChoice({ kind: "text", value: "hello" })).toEqual({
+        kind: "text",
+        value: "hello",
+      });
+      expect(mod.StringChoice({ kind: "count", value: 4 })).toEqual({
         kind: "count",
         value: 4,
       });
+      expect(() => mod.StringChoice({ kind: "text", value: 4 })).toThrow();
       expect(() =>
-        mod.StringChoiceFromUnknown({ kind: "text", value: 4 }),
-      ).toThrow();
-      expect(() =>
-        mod.StringChoiceFromUnknown({ kind: "other", value: "hello" }),
+        mod.StringChoice({ kind: "other", value: "hello" }),
       ).toThrow();
 
-      expect(
-        mod.BooleanChoiceFromUnknown({ enabled: true, label: "ready" }),
-      ).toEqual({ enabled: true, label: "ready" });
-      expect(
-        mod.BooleanChoiceFromUnknown({ enabled: false, reason: "disabled" }),
-      ).toEqual({ enabled: false, reason: "disabled" });
+      expect(mod.BooleanChoice({ enabled: true, label: "ready" })).toEqual({
+        enabled: true,
+        label: "ready",
+      });
+      expect(mod.BooleanChoice({ enabled: false, reason: "disabled" })).toEqual(
+        { enabled: false, reason: "disabled" },
+      );
       expect(() =>
-        mod.BooleanChoiceFromUnknown({ enabled: true, reason: "disabled" }),
+        mod.BooleanChoice({ enabled: true, reason: "disabled" }),
       ).toThrow();
       expect(() =>
-        mod.BooleanChoiceFromUnknown({ enabled: "true", label: "ready" }),
+        mod.BooleanChoice({ enabled: "true", label: "ready" }),
       ).toThrow();
 
-      expect(mod.NumericChoiceFromUnknown({ code: 1, message: "ok" })).toEqual({
+      expect(mod.NumericChoice({ code: 1, message: "ok" })).toEqual({
         code: 1,
         message: "ok",
       });
-      expect(mod.NumericChoiceFromUnknown({ code: 2, retryAfter: 3 })).toEqual({
+      expect(mod.NumericChoice({ code: 2, retryAfter: 3 })).toEqual({
         code: 2,
         retryAfter: 3,
       });
+      expect(() => mod.NumericChoice({ code: 3, message: "ok" })).toThrow();
       expect(() =>
-        mod.NumericChoiceFromUnknown({ code: 3, message: "ok" }),
-      ).toThrow();
-      expect(() =>
-        mod.NumericChoiceFromUnknown({ code: 1, retryAfter: "soon" }),
+        mod.NumericChoice({ code: 1, retryAfter: "soon" }),
       ).toThrow();
     });
 
@@ -335,9 +331,9 @@ export handle = (event: Event) =>
         type: "payment_intent.payment_failed",
         data: { object: { id: "pi_456", last_payment_error: "card_declined" } },
       };
-      expect(mod.EventFromUnknown(checkoutEv)).toEqual(checkoutEv);
-      expect(mod.EventFromUnknown(failedEv)).toEqual(failedEv);
-      expect(() => mod.EventFromUnknown({ type: "unknown.event" })).toThrow();
+      expect(mod.Event(checkoutEv)).toEqual(checkoutEv);
+      expect(mod.Event(failedEv)).toEqual(failedEv);
+      expect(() => mod.Event({ type: "unknown.event" })).toThrow();
 
       expect(mod.handle(checkoutEv)).toBe(5000);
       expect(mod.handle(failedEv)).toBe("card_declined");
@@ -452,12 +448,12 @@ export Bool = fromTs(BooleanAlias)
       );
 
       const mod = evaluateSchemaModule(result.typescript);
-      expect(mod.StrFromUnknown("hello")).toBe("hello");
-      expect(() => mod.StrFromUnknown(123)).toThrow();
-      expect(mod.NumFromUnknown(42)).toBe(42);
-      expect(() => mod.NumFromUnknown("42")).toThrow();
-      expect(mod.BoolFromUnknown(true)).toBe(true);
-      expect(() => mod.BoolFromUnknown("true")).toThrow();
+      expect(mod.Str("hello")).toBe("hello");
+      expect(() => mod.Str(123)).toThrow();
+      expect(mod.Num(42)).toBe(42);
+      expect(() => mod.Num("42")).toThrow();
+      expect(mod.Bool(true)).toBe(true);
+      expect(() => mod.Bool("true")).toThrow();
     });
 
     it("keeps boolean literal schemas exact", async () => {
@@ -476,10 +472,10 @@ export AlwaysFalse = fromTs(FalseLiteral)
         "AlwaysFalse = $funkscriptCallableSchema(Schema.Literal(false))",
       );
       const mod = evaluateSchemaModule(result.typescript);
-      expect(mod.AlwaysTrueFromUnknown(true)).toBe(true);
-      expect(() => mod.AlwaysTrueFromUnknown(false)).toThrow();
-      expect(mod.AlwaysFalseFromUnknown(false)).toBe(false);
-      expect(() => mod.AlwaysFalseFromUnknown(true)).toThrow();
+      expect(mod.AlwaysTrue(true)).toBe(true);
+      expect(() => mod.AlwaysTrue(false)).toThrow();
+      expect(mod.AlwaysFalse(false)).toBe(false);
+      expect(() => mod.AlwaysFalse(true)).toThrow();
     });
 
     it("documents optional undefined and extra-key decode behavior", async () => {
@@ -491,14 +487,14 @@ export OptionalValue = fromTs(OptionalUndefined)
 `.trim();
       const result = await Effect.runPromise(compileString(source, dummyFile));
       const mod = evaluateSchemaModule(result.typescript);
-      expect(mod.OptionalValueFromUnknown({})).toEqual({});
-      expect(mod.OptionalValueFromUnknown({ value: undefined })).toEqual({
+      expect(mod.OptionalValue({})).toEqual({});
+      expect(mod.OptionalValue({ value: undefined })).toEqual({
         value: undefined,
       });
-      expect(mod.OptionalValueFromUnknown({ value: "ok", extra: 1 })).toEqual({
+      expect(mod.OptionalValue({ value: "ok", extra: 1 })).toEqual({
         value: "ok",
       });
-      expect(() => mod.OptionalValueFromUnknown({ value: 1 })).toThrow();
+      expect(() => mod.OptionalValue({ value: 1 })).toThrow();
     });
 
     it("generates and decodes array schemas", async () => {
@@ -519,10 +515,10 @@ export Numbers = fromTs(ReadonlyNumberArray)
       );
 
       const mod = evaluateSchemaModule(result.typescript);
-      expect(mod.StringsFromUnknown(["a", "b"])).toEqual(["a", "b"]);
-      expect(() => mod.StringsFromUnknown([1, 2])).toThrow();
-      expect(mod.NumbersFromUnknown([10, 20])).toEqual([10, 20]);
-      expect(() => mod.NumbersFromUnknown("not-array")).toThrow();
+      expect(mod.Strings(["a", "b"])).toEqual(["a", "b"]);
+      expect(() => mod.Strings([1, 2])).toThrow();
+      expect(mod.Numbers([10, 20])).toEqual([10, 20]);
+      expect(() => mod.Numbers("not-array")).toThrow();
     });
 
     it("generates and decodes record / index-signature schemas", async () => {
@@ -539,8 +535,8 @@ export Dict = fromTs(StringNumberRecord)
       );
 
       const mod = evaluateSchemaModule(result.typescript);
-      expect(mod.DictFromUnknown({ x: 1, y: 2 })).toEqual({ x: 1, y: 2 });
-      expect(() => mod.DictFromUnknown({ x: "invalid" })).toThrow();
+      expect(mod.Dict({ x: 1, y: 2 })).toEqual({ x: 1, y: 2 });
+      expect(() => mod.Dict({ x: "invalid" })).toThrow();
     });
 
     it("generates and decodes union schemas", async () => {
@@ -561,14 +557,14 @@ export Mixed = fromTs(MixedUnion)
       );
 
       const mod = evaluateSchemaModule(result.typescript);
-      expect(mod.StatusFromUnknown("active")).toBe("active");
-      expect(mod.StatusFromUnknown("inactive")).toBe("inactive");
-      expect(() => mod.StatusFromUnknown("pending")).toThrow();
+      expect(mod.Status("active")).toBe("active");
+      expect(mod.Status("inactive")).toBe("inactive");
+      expect(() => mod.Status("pending")).toThrow();
 
-      expect(mod.MixedFromUnknown("test")).toBe("test");
-      expect(mod.MixedFromUnknown(99)).toBe(99);
-      expect(mod.MixedFromUnknown(null)).toBeNull();
-      expect(() => mod.MixedFromUnknown(false)).toThrow();
+      expect(mod.Mixed("test")).toBe("test");
+      expect(mod.Mixed(99)).toBe(99);
+      expect(mod.Mixed(null)).toBeNull();
+      expect(() => mod.Mixed(false)).toThrow();
     });
 
     it("generates and decodes nested struct schemas", async () => {
@@ -589,12 +585,12 @@ export Nested = fromTs(NestedUser)
       );
 
       const mod = evaluateSchemaModule(result.typescript);
-      const valid = mod.NestedFromUnknown({
+      const valid = mod.Nested({
         id: "1",
         profile: { avatar: "pic.png" },
       });
       expect(valid.profile.avatar).toBe("pic.png");
-      expect(() => mod.NestedFromUnknown({ id: "1", profile: {} })).toThrow();
+      expect(() => mod.Nested({ id: "1", profile: {} })).toThrow();
     });
   });
 
@@ -751,9 +747,9 @@ export Tree = fromTs(TreeType)
       ).toMatch(/not assignable/);
       const mod = evaluateSchemaModule(result.typescript);
       const value = { id: "root", children: [{ id: "child", children: [] }] };
-      expect(mod.TreeFromUnknown(value)).toEqual(value);
+      expect(mod.Tree(value)).toEqual(value);
       expect(() =>
-        mod.TreeFromUnknown({
+        mod.Tree({
           id: "root",
           children: [{ id: 5, children: [] }],
         }),
@@ -777,16 +773,15 @@ export Tree = fromTs(TreeType)
       );
       expect(checked.diagnostics).toEqual([]);
       const mod = evaluateSchemaModule(result.typescript);
-      expect(
-        mod.NodeFromUnknown({ id: "first", next: { id: "second" } }),
-      ).toEqual({ id: "first", next: { id: "second" } });
-      expect(mod.NodeFromUnknown({ id: "first", next: undefined })).toEqual({
+      expect(mod.Node({ id: "first", next: { id: "second" } })).toEqual({
+        id: "first",
+        next: { id: "second" },
+      });
+      expect(mod.Node({ id: "first", next: undefined })).toEqual({
         id: "first",
         next: undefined,
       });
-      expect(() =>
-        mod.NodeFromUnknown({ id: "first", next: { id: 12 } }),
-      ).toThrow();
+      expect(() => mod.Node({ id: "first", next: { id: 12 } })).toThrow();
     });
 
     it("continues rejecting functions and non-root recursive cycles", async () => {

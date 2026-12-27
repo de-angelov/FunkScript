@@ -40,12 +40,12 @@ describe("unions of declared errors", () => {
       })
       .outputText.replace(/^import .*;$/gm, "")
       .replace(/\bexport /g, "");
-    const { AppErrorFromUnknown, InvalidInputClass, message } = new Function(
+    const { AppError, InvalidInputClass, message } = new Function(
       "Schema",
       "match",
-      `${js}\nreturn { AppErrorFromUnknown, InvalidInputClass: InvalidInput$Class, message };`,
+      `${js}\nreturn { AppError, InvalidInputClass: InvalidInput$Class, message };`,
     )(Schema, match);
-    const decoded = AppErrorFromUnknown({
+    const decoded = Schema.decodeUnknownSync(AppError)({
       _tag: "InvalidInput",
       reason: "required",
       field: "title",
@@ -54,10 +54,13 @@ describe("unions of declared errors", () => {
     expect(decoded._tag).toBe("InvalidInput");
     expect(message(decoded)).toBe("title: required");
     expect(() =>
-      AppErrorFromUnknown({ _tag: "InvalidInput", field: "title" }),
+      Schema.decodeUnknownSync(AppError)({
+        _tag: "InvalidInput",
+        field: "title",
+      }),
     ).toThrow();
     expect(() =>
-      AppErrorFromUnknown({ _tag: "Other", key: "title" }),
+      Schema.decodeUnknownSync(AppError)({ _tag: "Other", key: "title" }),
     ).toThrow();
   });
 

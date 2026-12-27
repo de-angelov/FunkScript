@@ -15,7 +15,9 @@ import type {
   TextEdit,
   WorkspaceEdit,
 } from "vscode-languageserver/node";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
+import { moduleDocumentCandidates } from "./module-document.js";
 import { type ParsedDocumentCache } from "./parsed-documents.js";
 import { validateInteropRename } from "./interop-preflight.js";
 
@@ -139,6 +141,7 @@ export function renameInterop(
       if (!isExpectedUriError(error)) throw error;
       continue;
     }
+    if (!isFunSourceFile(file)) continue;
     const exported = exportsOf(doc, cache);
     if (!exported) {
       if (doc.text.includes(oldName)) return null;
@@ -234,13 +237,7 @@ export function renameInterop(
           if (!name.startsWith(".")) return undefined;
           const base = resolve(directory, name);
           const stem = base.replace(/\.(?:js|jsx)$/, "");
-          const candidates = [
-            base,
-            ...[".fun", ".funx", ".funs"].map((ext) => stem + ext),
-            ...["index.fun", "index.funx", "index.funs"].map((file) =>
-              resolve(base, file),
-            ),
-          ];
+          const candidates = moduleDocumentCandidates(base, stem);
           const matches = [...new Set(candidates)].filter((file) =>
             stubs.has(file),
           );

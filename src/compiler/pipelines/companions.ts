@@ -206,6 +206,8 @@ export function inferPipelineCompanions(
     ) {
       addBindingNames(decl.declaration.id, localBindings);
     } else if (decl.kind === "ImportDeclaration") {
+      if (decl.defaultBinding) localBindings.add(decl.defaultBinding.name);
+      if (decl.namespaceBinding) localBindings.add(decl.namespaceBinding.name);
       for (const spec of decl.specifiers) {
         localBindings.add(spec.local.name);
       }
@@ -1070,8 +1072,8 @@ ${checkerMarked}`;
               continue;
             }
 
-            // 1. Comparison operations (lessThan, greaterThan, between, etc.)
-            if (fnName in COMPARISON_METHOD_MAP) {
+            // 1. Comparison operations (isLessThan, isGreaterThan, between, etc.)
+            if (Object.hasOwn(COMPARISON_METHOD_MAP, fnName)) {
               const method = COMPARISON_METHOD_MAP[fnName];
               if (
                 currentCompanion === "Number" ||
@@ -1534,7 +1536,7 @@ ${checkerMarked}`;
                 currentCompanion = "Effect";
                 continue;
               }
-              if (fnName in COMPARISON_METHOD_MAP) continue;
+              if (Object.hasOwn(COMPARISON_METHOD_MAP, fnName)) continue;
               const candidates = pipelineCompanionCandidates(fnName);
               if (candidates.length > 1) {
                 if (tolerateUnresolvedStages) continue;
@@ -1651,10 +1653,10 @@ ${checkerMarked}`;
       if (call.callee.kind !== "Identifier") continue;
       const name = call.callee.name;
       const directNode = directCallNodes.get(call.span.start.offset);
-      if (!directNode) continue;
+      if (!directNode || isShadowed(call.span.start.offset, name)) continue;
       const argType = checker.getTypeAtLocation(directNode.arguments[1]);
 
-      if (name in COMPARISON_METHOD_MAP) {
+      if (Object.hasOwn(COMPARISON_METHOD_MAP, name)) {
         const method = COMPARISON_METHOD_MAP[name];
         if (argType.flags & TypeFlags.NumberLike) {
           directCallResolutions.set(call.span.start.offset, {
@@ -1679,26 +1681,24 @@ ${checkerMarked}`;
         );
       }
 
-      if (!isShadowed(call.span.start.offset, name)) {
-        const comp = companionForType(argType);
-        if (comp) {
-          const sym = checker.resolveName(
-            comp,
-            SymbolFlags.Value | SymbolFlags.Namespace,
-            sourceFile,
-            false,
-          );
-          if (sym) {
-            const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
-            const prop =
-              checker.getPropertyOfType(symType, name) ??
-              sym.getExports().get(ts.escapeLeadingUnderscores(name));
-            if (prop) {
-              directCallResolutions.set(call.span.start.offset, {
-                module: comp,
-                method: name,
-              });
-            }
+      const comp = companionForType(argType);
+      if (comp) {
+        const sym = checker.resolveName(
+          comp,
+          SymbolFlags.Value | SymbolFlags.Namespace,
+          sourceFile,
+          false,
+        );
+        if (sym) {
+          const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
+          const prop =
+            checker.getPropertyOfType(symType, name) ??
+            sym.getExports().get(ts.escapeLeadingUnderscores(name));
+          if (prop) {
+            directCallResolutions.set(call.span.start.offset, {
+              module: comp,
+              method: name,
+            });
           }
         }
       }

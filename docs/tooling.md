@@ -410,13 +410,14 @@ export config = {
     noGlobalThis: true
     effectOnly: ["app/domain"]
   }
-  compiler: { modularEffectImports: false, exportFromUnknown: true }
+  compiler: { modularEffectImports: false }
 }
 ```
 
-Set `compiler.exportFromUnknown` to `false` to omit unused compatibility
-decoders on exported schemas. Only references in the declaring module count.
-Keep the default for libraries with callers that import `NameFromUnknown`.
+Remove `compiler.exportFromUnknown` from older configurations. The compiler
+no longer generates `UserFromUnknown`. Import `User` and call
+`decodeSync(User, input)` in FunkScript or `Schema.decodeUnknownSync(User)(input)`
+in TypeScript with `Schema` from `effect`. Both throw on invalid input.
 
 Run these commands from the project root. `show` includes defaults and
 directory lists. Add `--file` to resolve those lists for a specific file,

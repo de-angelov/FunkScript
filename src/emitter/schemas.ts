@@ -40,23 +40,13 @@ export function emitSchemaDeclaration(
   const name = decl.id.name;
   const exp = isExport ? "export " : "";
 
-  const decoder = () => {
-    if (!ctx.shouldEmitFromUnknown(name, isExport)) return "";
-    // Keep decoding lazy for suspended schemas and forward references.
-    const fn =
-      decl.body.kind === "ImportedTsSchema"
-        ? name
-        : `Schema.decodeUnknownSync(${name})`;
-    return `\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => ${fn}(input);`;
-  };
-
   const errors = ctx.declaredErrorUnions.get(name);
   if (errors) {
     ctx.addEffectImport("Schema");
     const codecs = errors.map(
       (error) => `Schema.suspend(() => ${error.id.name}$Class)`,
     );
-    return `${exp}const ${name} = Schema.Union([${codecs.join(", ")}]);\n${exp}type ${name} = typeof ${name}.Type;${decoder()}`;
+    return `${exp}const ${name} = Schema.Union([${codecs.join(", ")}]);\n${exp}type ${name} = typeof ${name}.Type;`;
   }
 
   if (
@@ -102,7 +92,7 @@ export function emitSchemaDeclaration(
           return `  ${fieldKey}: ${schema}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(f.defaultValue)})))`;
         })
         .join(",\n");
-      return `${exp}const ${ctx.emitBindingTarget(decl.id)} = Schema.Struct({\n${schemaFields}\n});\n${exp}type ${name} = typeof ${name}.Type;${decoder()}`;
+      return `${exp}const ${ctx.emitBindingTarget(decl.id)} = Schema.Struct({\n${schemaFields}\n});\n${exp}type ${name} = typeof ${name}.Type;`;
     }
     case "TaggedUnionSchema": {
       ctx.addEffectImport("Data");
@@ -212,7 +202,7 @@ export function emitSchemaDeclaration(
           decl.body.variants,
           "  ",
         );
-        runtimeSchema = `\n${exp}const ${name} = Schema.TaggedUnion({\n${schemaVariants}\n});${decoder()}`;
+        runtimeSchema = `\n${exp}const ${name} = Schema.TaggedUnion({\n${schemaVariants}\n});`;
       } else if (hasTypeParams && ctx.genericDataSchemas.has(name)) {
         ctx.addEffectImport("Schema");
         ctx.addEffectImport("SchemaAST as $funkscriptSchemaAST");
@@ -238,7 +228,7 @@ export function emitSchemaDeclaration(
       const members = decl.body.members
         .map((member) => emitSchemaTypeField(ctx, member))
         .join(", ");
-      return `${exp}const ${name} = Schema.Union([${members}]);\n${exp}type ${name} = typeof ${name}.Type;${decoder()}`;
+      return `${exp}const ${name} = Schema.Union([${members}]);\n${exp}type ${name} = typeof ${name}.Type;`;
     }
     case "RefinementSchema": {
       const stages = flattenPipelineStages(decl.body.refinement);
@@ -272,7 +262,7 @@ export function emitSchemaDeclaration(
           .join(" & ");
         typeDef = `${baseTypeName} & ${brandTypeStr}`;
       }
-      return `${exp}const ${name} = ${refined};\n${exp}type ${name} = ${typeDef};${decoder()}`;
+      return `${exp}const ${name} = ${refined};\n${exp}type ${name} = ${typeDef};`;
     }
     case "TypeSignatureSchema": {
       return `${exp}type ${name}${ctx.emitTypeParameters(decl.typeParams)} = ${ctx.emitTypeNode(decl.body.signature)};`;
@@ -294,7 +284,7 @@ export function emitSchemaDeclaration(
         resolved ??
         `(Schema.Never as unknown as Schema.Codec<${ctx.emitTypeNode(decl.body.typeNode)}>)`;
       ctx.needsCallableSchema = true;
-      return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;${decoder()}`;
+      return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;`;
     }
   }
 }

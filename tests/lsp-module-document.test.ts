@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
+import { resolveModuleDoc } from "../src/lsp/module-document.js";
+import { workspaceSnapshot } from "../src/lsp/workspace.js";
 import { collectImportedSymbols } from "../src/lsp/completion-text.js";
 import {
   findImportedDeclaration,
@@ -29,6 +31,41 @@ it("resolves directory imports for hover and completion, preferring unsaved text
         expected,
       );
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("indexes .fun and .funx without resolving retired .funs files", () => {
+  const root = mkdtempSync(join(tmpdir(), "funkscript-extensions-"));
+  try {
+    mkdirSync(join(root, "pkg"));
+    const uri = (name: string) => pathToFileURL(join(root, name)).href;
+    for (const file of [
+      "main.fun",
+      "view.funx",
+      "legacy.funs",
+      "pkg/index.funs",
+      "js.ts",
+    ])
+      writeFileSync(join(root, file), "export x = 1");
+    const open = {
+      uri: uri("legacy.funs"),
+      text: "export x = 2",
+      languageId: "funkscript",
+      version: 1,
+    };
+    const snapshot = workspaceSnapshot([root], [open], []);
+    expect(snapshot?.fun.map((doc) => doc.uri).sort()).toEqual([
+      uri("main.fun"),
+      uri("view.funx"),
+    ]);
+    expect(snapshot?.interop.map((doc) => doc.uri)).toEqual([uri("js.ts")]);
+    for (const name of ["./legacy", "./legacy.funs", "./pkg"])
+      expect(resolveModuleDoc(uri("main.fun"), name, [open])).toBeNull();
+    expect(resolveModuleDoc(uri("main.fun"), "./view")?.uri).toBe(
+      uri("view.funx"),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

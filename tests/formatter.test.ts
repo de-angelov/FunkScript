@@ -926,7 +926,7 @@ export schema Config = {
 
     it("formats abstract function pipelines and comparison shorthand consistently", () => {
       const source =
-        "export isSmall = (score: Number, deadline: Number) => score |> lessThan(deadline)\n";
+        "export isSmall = (score: Number, deadline: Number) => score |> isLessThan(deadline)\n";
       const formatted = format(source);
       expect(formatted).toBe(source);
     });

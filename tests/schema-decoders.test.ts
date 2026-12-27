@@ -10,26 +10,18 @@ import {
 const person = "schema Person = { name: String }\n";
 
 describe("schema decoders", () => {
-  it("omits unused private helpers while retaining public compatibility", async () => {
+  it("emits no implicit decoders for private or exported schemas", async () => {
     const source = person + "export schema Group = { member: Person }";
     const { typescript } = await compile(source);
-    expect(typescript).not.toContain("PersonFromUnknown");
-    expect(typescript).toContain("export const GroupFromUnknown");
-    const compact = await compile(source, "group.fun", {
-      exportFromUnknown: false,
-      sourcemap: true,
-    });
-    expect(compact.typescript).not.toContain("FromUnknown");
+    expect(typescript).not.toContain("FromUnknown");
+    expect(typescript).not.toContain("decodeUnknownSync");
   });
 
-  it("keeps local references including first-class decoders", async () => {
-    const source = person + "export read = PersonFromUnknown";
-    const { read } = await execute(source);
-    expect(read({ name: "Ada" })).toEqual({ name: "Ada" });
-    const compact = await compile("export " + source, "test.fun", {
-      exportFromUnknown: false,
-    });
-    expect(compact.typescript).toContain("const PersonFromUnknown");
+  it("leaves explicit decoder names available to user code", async () => {
+    const api = await execute(
+      "export " + person + "export PersonFromUnknown = (s: String) => s",
+    );
+    expect(api.PersonFromUnknown("hi")).toBe("hi");
   });
 
   it("decodes synchronously in pipelines, direct and curried calls", async () => {
@@ -54,7 +46,6 @@ export transformed = (raw: Unknown) => raw |> decodeSync(Schema.NumberFromString
     "p |> decode(Person)",
     "p |> decodeSync(Person)",
     "decodeSync(Person, p)",
-    "PersonFromUnknown(p)",
     "p |> Schema.decodeUnknownEffect(Person)",
     "Schema.decodeUnknownSync(Person)(p)",
   ])("detects repeated decoding in %s", async (body) => {

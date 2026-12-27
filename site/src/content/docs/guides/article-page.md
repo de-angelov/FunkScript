@@ -108,7 +108,7 @@ possible failures so the handler can decide which ones become `LoadFailed`.
 
 ```funkscript
 sample = Articles {
-  get: (id) => Effect.sync(() => ArticleFromUnknown({
+  get: (id) => Effect.sync(() => decodeSync(Article, {
     id
     author: 2
     title: "First post"
@@ -129,12 +129,12 @@ Run `npx --no-install funkscript run article-page.fun`. Expect one line
 containing `First post`. Try these changes one at a time and restore the
 original after each check.
 
-| Change                                                  | Expected result                                                                 |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Call `loadPage(0)`                                      | Decoding fails before the service runs.                                         |
-| Call `Articles.get(UserIdFromUnknown(1))` in the loader | The type checker rejects the user ID.                                           |
-| Remove the `LoadFailed` arm                             | The compiler reports an incomplete match.                                       |
-| Set `description: ""` in the sample article             | The decoded field contains an empty string wrapped in `Some` instead of `None`. |
+| Change                                                   | Expected result                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Call `loadPage(0)`                                       | Decoding fails before the service runs.                                         |
+| Call `Articles.get(decodeSync(UserId, 1))` in the loader | The type checker rejects the user ID.                                           |
+| Remove the `LoadFailed` arm                              | The compiler reports an incomplete match.                                       |
+| Set `description: ""` in the sample article              | The decoded field contains an empty string wrapped in `Some` instead of `None`. |
 
 ## Further reading
 

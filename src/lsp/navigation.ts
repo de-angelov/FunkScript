@@ -14,6 +14,8 @@ import {
 } from "vscode-languageserver/node";
 import { isExpectedUriError } from "../errors.js";
 import { resolveFunModule } from "../compiler/modules/resolution.js";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
+import { moduleDocumentCandidates } from "./module-document.js";
 import { DefinitionFinder, findDefinition, spanToRange } from "./definition.js";
 import {
   getParsedDocument,
@@ -142,15 +144,9 @@ class NavigationAnalysis {
         this.availableByPath.get(funTarget) ??
         this.availableByPath.get(documentKey(pathToFileURL(funTarget).href))
       );
-    if (/\.funx?$/.test(modulePath)) return undefined;
+    if (isFunSourceFile(modulePath)) return undefined;
     const stem = base.endsWith(".js") ? base.slice(0, -3) : base;
-    const candidates = new Set([
-      base,
-      ...[".fun", ".funs", ".funx", ".ts", ".tsx"].map((ext) => stem + ext),
-      ...["index.fun", "index.funs", "index.funx"].map((file) =>
-        resolve(base, file),
-      ),
-    ]);
+    const candidates = new Set(moduleDocumentCandidates(base, stem));
     const matches = [...candidates].flatMap(
       (candidate) => this.documentsByPath.get(candidate) ?? [],
     );

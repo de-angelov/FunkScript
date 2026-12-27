@@ -2,7 +2,16 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { TextDocumentItem } from "vscode-languageserver/node";
+import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { isFileNotFoundError } from "../errors.js";
+
+function isInteropSourceFile(path: string): boolean {
+  return /\.[cm]?[jt]sx?$/.test(path);
+}
+
+function isWorkspaceSourceFile(path: string): boolean {
+  return isFunSourceFile(path) || isInteropSourceFile(path);
+}
 
 export function isExpectedFsAccessError(error: unknown): boolean {
   if (isFileNotFoundError(error)) return true;
@@ -67,8 +76,7 @@ export function workspaceSnapshot(
           const target = realpathSync(path);
           if (
             !indexedTarget(target) ||
-            (!statSync(target).isDirectory() &&
-              !/\.(?:fun|funs|funx|[cm]?[jt]sx?)$/.test(target))
+            (!statSync(target).isDirectory() && !isWorkspaceSourceFile(target))
           )
             incomplete = true;
         } catch (error) {
@@ -81,11 +89,7 @@ export function workspaceSnapshot(
         walk(path);
         continue;
       }
-      if (
-        !entry.isFile() ||
-        !/\.(?:fun|funs|funx|[cm]?[jt]sx?)$/.test(entry.name)
-      )
-        continue;
+      if (!entry.isFile() || !isWorkspaceSourceFile(entry.name)) continue;
       const uri = pathToFileURL(path).href;
       files.set(uri, {
         uri,
@@ -122,7 +126,7 @@ export function workspaceSnapshot(
   for (const [uri, doc] of openFiles) files.set(uri, doc);
   const all = [...files.values()];
   return {
-    fun: all.filter((doc) => /\.(?:fun|funs|funx)$/.test(doc.uri)),
-    interop: all.filter((doc) => /\.[cm]?[jt]sx?$/.test(doc.uri)),
+    fun: all.filter((doc) => isFunSourceFile(doc.uri)),
+    interop: all.filter((doc) => isInteropSourceFile(doc.uri)),
   };
 }

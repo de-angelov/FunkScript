@@ -819,8 +819,8 @@ export readStreet = (user: User) => user.address.street
     const compiled = await compile(source, "contract-in-schema.fun");
     expect(compiled.typescript).toContain("address: Address");
     expect(compiled.typescript).toContain("const Address = Schema.Struct({");
-    const { UserFromUnknown, readStreet } = await execute(source);
-    const user = UserFromUnknown({
+    const { User, readStreet } = await execute(source);
+    const user = Schema.decodeUnknownSync(User)({
       name: "Alice",
       address: { street: "123 Main St", suite: "Apt 4" },
     });
@@ -839,17 +839,13 @@ export readPointX = (env: PointEnvelope) => env.box.value.x
 `;
     const checked = await typeCheck(source, "contract-generic-schema.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const {
-      AddressEnvelopeFromUnknown,
-      readAddressStreet,
-      PointEnvelopeFromUnknown,
-      readPointX,
-    } = await execute(source);
-    const addrEnv = AddressEnvelopeFromUnknown({
+    const { AddressEnvelope, readAddressStreet, PointEnvelope, readPointX } =
+      await execute(source);
+    const addrEnv = Schema.decodeUnknownSync(AddressEnvelope)({
       box: { value: { street: "456 Elm St" } },
     });
     expect(readAddressStreet(addrEnv)).toBe("456 Elm St");
-    const ptEnv = PointEnvelopeFromUnknown({
+    const ptEnv = Schema.decodeUnknownSync(PointEnvelope)({
       box: { value: { x: 42, y: 100 } },
     });
     expect(readPointX(ptEnv)).toBe(42);

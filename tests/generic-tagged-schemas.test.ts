@@ -65,12 +65,14 @@ export schema Envelope = { result: Result<Number, String> }
       scope: { $funkscriptSchemaAST: SchemaAST },
     });
     expect(
-      mod.EnvelopeFromUnknown({
+      Schema.decodeUnknownSync(mod.Envelope)({
         result: { _tag: "Ok", value: 3 },
       }),
     ).toEqual({ result: { _tag: "Ok", value: 3 } });
     expect(() =>
-      mod.EnvelopeFromUnknown({ result: { _tag: "Ok", value: "3" } }),
+      Schema.decodeUnknownSync(mod.Envelope)({
+        result: { _tag: "Ok", value: "3" },
+      }),
     ).toThrow();
   });
 
@@ -150,7 +152,7 @@ export schema Tree<A> =
       "app.fun": `import { Result } from "./result.js"
 export numberResult = Result(Schema.Number, Schema.String)
 export schema Envelope = { result: Result<Number, String> }
-export numberEnvelope = EnvelopeFromUnknown({ result: { _tag: "Ok", value: 1 } })`,
+export numberEnvelope = decodeSync(Envelope, { result: { _tag: "Ok", value: 1 } })`,
     };
 
     const checked = await Effect.runPromise(

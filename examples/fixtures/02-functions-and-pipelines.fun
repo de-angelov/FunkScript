@@ -7,8 +7,8 @@ export multiplyBy = (factor: Number) =>
 
 export clamp = (min: Number, max: Number, value: Number) =>
   match
-    | value |> lessThan(min) => min
-    | value |> greaterThan(max) => max
+    | value |> isLessThan(min) => min
+    | value |> isGreaterThan(max) => max
     | _ => value
 
 export processed =

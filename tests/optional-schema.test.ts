@@ -14,12 +14,13 @@ describe("named schemas with Option fields", () => {
     "export schema Props = { label: Option<String>, nested: Option<{ enabled: Option<Boolean> }> }";
 
   it("decodes and encodes ordinary JavaScript optional properties explicitly", async () => {
-    const { Props, PropsFromUnknown } = await execute(source);
-    expect(PropsFromUnknown({})).toEqual({
+    const { Props } = await execute(source);
+    const decodeProps = Schema.decodeUnknownSync(Props);
+    expect(decodeProps({})).toEqual({
       label: Option.none(),
       nested: Option.none(),
     });
-    const presentUndefined = PropsFromUnknown({
+    const presentUndefined = decodeProps({
       label: undefined,
       nested: { enabled: false },
     });
@@ -27,7 +28,7 @@ describe("named schemas with Option fields", () => {
       label: Option.none(),
       nested: Option.some({ enabled: Option.some(false) }),
     });
-    const presentNull = PropsFromUnknown({
+    const presentNull = decodeProps({
       label: null,
       nested: { enabled: false },
     });
@@ -35,7 +36,7 @@ describe("named schemas with Option fields", () => {
       label: Option.none(),
       nested: Option.some({ enabled: Option.some(false) }),
     });
-    const value = PropsFromUnknown({ label: "Ada", nested: {} });
+    const value = decodeProps({ label: "Ada", nested: {} });
     expect(value).toEqual({
       label: Option.some("Ada"),
       nested: Option.some({ enabled: Option.none() }),
@@ -75,21 +76,21 @@ describe("named schemas with Option fields", () => {
       'import { Option } from "effect"\nexport schema Props = { label: Option<String> }\nexport normalize = (props: Props) => Option.flatMap(props.label, Option.fromUndefinedOr)';
     const checked = await typeCheck(code, "normalize-optional.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const { PropsFromUnknown, normalize } = await execute(code);
-    expect(normalize(PropsFromUnknown({}))).toEqual(Option.none());
-    expect(normalize(PropsFromUnknown({ label: undefined }))).toEqual(
-      Option.none(),
-    );
-    expect(normalize(PropsFromUnknown({ label: "Ada" }))).toEqual(
+    const { Props, normalize } = await execute(code);
+    const decodeProps = Schema.decodeUnknownSync(Props);
+    expect(normalize(decodeProps({}))).toEqual(Option.none());
+    expect(normalize(decodeProps({ label: undefined }))).toEqual(Option.none());
+    expect(normalize(decodeProps({ label: "Ada" }))).toEqual(
       Option.some("Ada"),
     );
   });
 
   it("decodes optional fields within arrays of records", async () => {
-    const { HistoryFromUnknown } = await execute(
+    const { History } = await execute(
       "export schema History = { entries: Array<{ note: Option<String> }> }",
     );
-    expect(HistoryFromUnknown({ entries: [{}, { note: "hello" }] })).toEqual({
+    const decodeHistory = Schema.decodeUnknownSync(History);
+    expect(decodeHistory({ entries: [{}, { note: "hello" }] })).toEqual({
       entries: [{ note: Option.none() }, { note: Option.some("hello") }],
     });
   });
@@ -102,7 +103,7 @@ describe("named schemas with Option fields", () => {
           "reader.fun":
             'import { Props } from "./model.js"\nexport read = (props: Props) => props.label',
           "consumer.fun":
-            'import { Props, PropsFromUnknown } from "./model.js"\nimport { read } from "./reader.js"\nexport forward = (props: Props) => read(props)\nexport value = forward(PropsFromUnknown({}))',
+            'import { Props } from "./model.js"\nimport { read } from "./reader.js"\nexport forward = (props: Props) => read(props)\nexport value = forward(decodeSync(Props, {}))',
         },
         { compilerOptions: { rootDir: process.cwd() } },
       ),
@@ -131,18 +132,19 @@ export empty: Wire = {}
 export encoded: SchemaInput<Wire> = { bio: "Ada" }`;
     const checked = await typeCheck(code, "wire.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const { Wire, WireFromUnknown, Generic } = await execute(code);
+    const { Wire, Generic } = await execute(code);
+    const decodeWire = Schema.decodeUnknownSync(Wire);
     for (const input of [
       {},
       { bio: null },
       { bio: undefined },
       { bio: "Ada" },
     ]) {
-      expect(WireFromUnknown(input)).toStrictEqual(input);
+      expect(decodeWire(input)).toStrictEqual(input);
       expect(Schema.encodeSync(Wire)(input)).toStrictEqual(input);
     }
-    expect(() => WireFromUnknown({ name: undefined })).toThrow();
-    expect(() => WireFromUnknown({ bio: 123 })).toThrow();
+    expect(() => decodeWire({ name: undefined })).toThrow();
+    expect(() => decodeWire({ bio: 123 })).toThrow();
     expect(Schema.decodeUnknownSync(Generic(Schema.String))({})).toStrictEqual(
       {},
     );
@@ -227,11 +229,12 @@ export schema Config = {
   }
 }
 `;
-    const { ConfigFromUnknown } = await execute(code);
-    expect(ConfigFromUnknown({ database: {} })).toEqual({
+    const { Config } = await execute(code);
+    const decodeConfig = Schema.decodeUnknownSync(Config);
+    expect(decodeConfig({ database: {} })).toEqual({
       database: { host: "localhost", port: 5432 },
     });
-    expect(ConfigFromUnknown({ database: { port: 3306 } })).toEqual({
+    expect(decodeConfig({ database: { port: 3306 } })).toEqual({
       database: { host: "localhost", port: 3306 },
     });
   });
@@ -243,24 +246,25 @@ export schema Country = {
   rank: Option<Number>
 }
 `;
-    const { Country, CountryFromUnknown } = await execute(code);
+    const { Country } = await execute(code);
+    const decodeCountry = Schema.decodeUnknownSync(Country);
     // 1. With rank
-    expect(CountryFromUnknown({ name: "Bulgaria", rank: 1 })).toEqual({
+    expect(decodeCountry({ name: "Bulgaria", rank: 1 })).toEqual({
       name: "Bulgaria",
       rank: Option.some(1),
     });
     // 2. With null (real JSON API / SQL nullable response)
-    expect(CountryFromUnknown({ name: "Bulgaria", rank: null })).toEqual({
+    expect(decodeCountry({ name: "Bulgaria", rank: null })).toEqual({
       name: "Bulgaria",
       rank: Option.none(),
     });
     // 3. With undefined
-    expect(CountryFromUnknown({ name: "Bulgaria", rank: undefined })).toEqual({
+    expect(decodeCountry({ name: "Bulgaria", rank: undefined })).toEqual({
       name: "Bulgaria",
       rank: Option.none(),
     });
     // 4. Missing key
-    expect(CountryFromUnknown({ name: "Bulgaria" })).toEqual({
+    expect(decodeCountry({ name: "Bulgaria" })).toEqual({
       name: "Bulgaria",
       rank: Option.none(),
     });

@@ -380,7 +380,7 @@ export stepNum = (n: Number) =>
         expect(checked.success, checked.formattedOutput).toBe(true);
       });
 
-      it("rejects between, lessThan, increment, and decrement on unproven or ambiguous receivers", async () => {
+      it("rejects between, isLessThan, increment, and decrement on unproven or ambiguous receivers", async () => {
         await expect(
           compileOnly(`export f = (x) => x |> between(1, 10)`),
         ).rejects.toThrow(
@@ -402,9 +402,9 @@ export stepNum = (n: Number) =>
         );
 
         await expect(
-          compileOnly(`export f = (x) => x |> lessThan(5)`),
+          compileOnly(`export f = (x) => x |> isLessThan(5)`),
         ).rejects.toThrow(
-          "lessThan is ambiguous for this pipeline; write Number.isLessThan(...) or DateTime.isLessThan(...)",
+          "isLessThan is ambiguous for this pipeline; write Number.isLessThan(...) or DateTime.isLessThan(...)",
         );
 
         await expect(

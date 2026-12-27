@@ -313,8 +313,7 @@ export schema Shape =
   | Rect(width: Number, height: Number)
 ```
 
-Monomorphic tagged unions also emit a `Schema.TaggedUnion` companion and a
-`ShapeFromUnknown` decoder. Non-recursive, unconstrained generic unions emit a schema factory
+Monomorphic tagged unions also emit a `Schema.TaggedUnion` companion. Non-recursive, unconstrained generic unions emit a schema factory
 that takes one schema per type parameter; recursive and constrained unions are type-only at
 runtime.
 

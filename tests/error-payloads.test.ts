@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { findDefinition } from "../src/lsp/definition.js";
@@ -41,7 +41,7 @@ describe("named error payloads", () => {
     expect(format(formatted)).toBe(formatted);
     const result = await typeCheck(formatted, "named-error.fun");
     expect(result.success, result.formattedOutput).toBe(true);
-    const { ValidationError, RegistrationError, AppErrorFromUnknown, read } =
+    const { ValidationError, RegistrationError, AppError, read } =
       await execute(formatted);
     const input = { field: "email", message: "invalid" };
     const first = ValidationError(input);
@@ -52,13 +52,24 @@ describe("named error payloads", () => {
     expect(read(first)).toBe("email: invalid");
     expect(read(second)).toBe("invalid: email");
     expect(
-      read(AppErrorFromUnknown({ ...input, _tag: "ValidationError" })),
+      read(
+        Schema.decodeUnknownSync(AppError)({
+          ...input,
+          _tag: "ValidationError",
+        }),
+      ),
     ).toBe("email: invalid");
     expect(() => ValidationError({ ...input, field: "x" })).toThrow();
     expect(() =>
-      AppErrorFromUnknown({ ...input, field: "x", _tag: "RegistrationError" }),
+      Schema.decodeUnknownSync(AppError)({
+        ...input,
+        field: "x",
+        _tag: "RegistrationError",
+      }),
     ).toThrow();
-    expect(() => AppErrorFromUnknown({ ...input, _tag: "Other" })).toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(AppError)({ ...input, _tag: "Other" }),
+    ).toThrow();
   });
   it("checks imports, renamed payloads and union matching through a barrel", async () => {
     const files = {
@@ -122,9 +133,9 @@ error Second = Issue
 export schema Problem = | First | Second`;
     const { typescript } = await compile(code);
     expect(typescript).toContain('("First", Issue)');
-    const { ProblemFromUnknown } = await execute(code);
+    const { Problem } = await execute(code);
     expect(
-      ProblemFromUnknown({ _tag: "First", label: " name " }),
+      Schema.decodeUnknownSync(Problem)({ _tag: "First", label: " name " }),
     ).toMatchObject({ label: "name", count: 1 });
   });
 });

@@ -79,7 +79,7 @@ export error Conflict = {
 export schema AppError = NotFound | Conflict
 ```
 
-For runtime decoding, declare a schema with one leading-pipe variant per local non-generic error. With the errors above, `schema AppError = | NotFound | Conflict` provides `AppErrorFromUnknown`.
+For runtime decoding, declare a schema with one leading-pipe variant per local non-generic error. With the errors above, `schema AppError = | NotFound | Conflict` supports `decodeSync(AppError, input)`.
 
 ### Review application code before adding boilerplate
 

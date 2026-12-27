@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Breaking change** — Removed the built-in comparison names `lessThan`,
+  `lessThanOrEqualTo`, `greaterThan` and `greaterThanOrEqualTo`. Use
+  `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThan` and
+  `isGreaterThanOrEqualTo` with the same argument order.
+- **Breaking change** — Removed generated `NameFromUnknown` helpers and
+  `compiler.exportFromUnknown`. Import the schema and use `decodeSync(Name, input)`
+  in FunkScript or `Schema.decodeUnknownSync(Name)(input)` in TypeScript.
+- Respect user-defined functions and imports that share names with
+  comparisons, codec helpers, `Brand` or built-in constructors.
+- Editor indexing and navigation now recognize `.fun` and `.funx` as
+  FunkScript sources. Rename legacy `.funs` files to `.fun`.
+
 ## 0.4.0
 
 - **Breaking change** — Removed `InteropSchema` and the four `decodeUnknown*`

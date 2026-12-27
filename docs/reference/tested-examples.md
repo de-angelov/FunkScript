@@ -163,7 +163,7 @@ schema Settings = {
   retries: Number = 3
 }
 
-export readSettings = (raw: Unknown) => SettingsFromUnknown(raw)
+export readSettings = (raw: Unknown) => decodeSync(Settings, raw)
 ```
 
 - `readSettings({})` returns `{"retries":3}`.

@@ -38,7 +38,7 @@ PasswordHasherLive =
             salt <- random.randomBytes(16)
             secret = encodeUtf8(password)
             derived <- kdf.derive(pbkdf2, secret, { salt, length: 32 })
-            => HashedPasswordFromUnknown("{Hex.encode(salt)}:{Hex.encode(derived)}")
+            => decodeSync(HashedPassword, "{Hex.encode(salt)}:{Hex.encode(derived)}")
           }
           |> mapError(() => CryptoFailure({ message: "Could not hash the password." }))
         verify: (password: String, stored: HashedPassword) =>

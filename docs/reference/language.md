@@ -405,7 +405,7 @@ inRange = (score: Number) => score |> between(1, 100)
 
 
 
-See also: `lessThan`, `greaterThan`.
+See also: `isLessThan`, `isGreaterThan`.
 
 ## `Boolean`
 
@@ -1229,50 +1229,6 @@ import { Effect } from "effect"
 
 See also: `import`, `export`.
 
-## `greaterThan`
-
-Typed greater-than comparison resolved from static operand type.
-
-```funkscript
-value |> greaterThan(target)
-# or direct call:
-greaterThan(value, target)
-```
-
-Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isGreaterThan` or `DateTime.isGreaterThan`.
-
-### Syntax-checked example
-
-```funkscript
-isAbove = (score: Number, minScore: Number) => score |> greaterThan(minScore)
-```
-
-
-
-See also: `lessThan`, `lessThanOrEqualTo`, `greaterThanOrEqualTo`, `between`.
-
-## `greaterThanOrEqualTo`
-
-Typed greater-than-or-equal comparison resolved from static operand type.
-
-```funkscript
-value |> greaterThanOrEqualTo(target)
-# or direct call:
-greaterThanOrEqualTo(value, target)
-```
-
-Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isGreaterThanOrEqualTo` or `DateTime.isGreaterThanOrEqualTo`.
-
-### Syntax-checked example
-
-```funkscript
-isPassed = (score: Number, passingScore: Number) => score |> greaterThanOrEqualTo(passingScore)
-```
-
-
-
-See also: `lessThan`, `lessThanOrEqualTo`, `greaterThan`, `between`.
-
 ## `HashMap`
 
 Persistent immutable hash map data structure from Effect.
@@ -1352,6 +1308,91 @@ schema Age = Int |> Schema.between(0, 120)
 
 
 See also: `Number`, `schema`.
+
+## `isGreaterThan`
+
+Typed greater-than comparison resolved from static operand type.
+
+```funkscript
+value |> isGreaterThan(target)
+isGreaterThan(value, target)
+```
+
+Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isGreaterThan` or `DateTime.isGreaterThan`.
+
+### Syntax-checked example
+
+```funkscript
+isAbove = (score: Number, minScore: Number) => score |> isGreaterThan(minScore)
+```
+
+
+
+See also: `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThanOrEqualTo`, `between`.
+
+## `isGreaterThanOrEqualTo`
+
+Typed greater-than-or-equal comparison resolved from static operand type.
+
+```funkscript
+value |> isGreaterThanOrEqualTo(target)
+isGreaterThanOrEqualTo(value, target)
+```
+
+Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isGreaterThanOrEqualTo` or `DateTime.isGreaterThanOrEqualTo`.
+
+### Syntax-checked example
+
+```funkscript
+isPassed = (score: Number, passingScore: Number) => score |> isGreaterThanOrEqualTo(passingScore)
+```
+
+
+
+See also: `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThan`, `between`.
+
+## `isLessThan`
+
+Typed less-than comparison resolved from static operand type.
+
+```funkscript
+value |> isLessThan(target)
+isLessThan(value, target)
+```
+
+Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isLessThan` or `DateTime.isLessThan`.
+
+### Syntax-checked example
+
+```funkscript
+isPast = (score: Number, deadline: Number) => score |> isLessThan(deadline)
+isDirect = (score: Number, deadline: Number) => isLessThan(score, deadline)
+```
+
+
+
+See also: `isLessThanOrEqualTo`, `isGreaterThan`, `isGreaterThanOrEqualTo`, `between`.
+
+## `isLessThanOrEqualTo`
+
+Typed less-than-or-equal comparison resolved from static operand type.
+
+```funkscript
+value |> isLessThanOrEqualTo(target)
+isLessThanOrEqualTo(value, target)
+```
+
+Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isLessThanOrEqualTo` or `DateTime.isLessThanOrEqualTo`.
+
+### Syntax-checked example
+
+```funkscript
+isOk = (score: Number, maxScore: Number) => score |> isLessThanOrEqualTo(maxScore)
+```
+
+
+
+See also: `isLessThan`, `isGreaterThan`, `isGreaterThanOrEqualTo`, `between`.
 
 ## `js`
 
@@ -1492,51 +1533,6 @@ export GreeterLive =
 
 
 See also: `Layer`, `Layer.effect`, `service`.
-
-## `lessThan`
-
-Typed less-than comparison resolved from static operand type.
-
-```funkscript
-value |> lessThan(target)
-# or direct call:
-lessThan(value, target)
-```
-
-Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isLessThan` or `DateTime.isLessThan`.
-
-### Syntax-checked example
-
-```funkscript
-isPast = (score: Number, deadline: Number) => score |> lessThan(deadline)
-isDirect = (score: Number, deadline: Number) => lessThan(score, deadline)
-```
-
-
-
-See also: `lessThanOrEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `between`.
-
-## `lessThanOrEqualTo`
-
-Typed less-than-or-equal comparison resolved from static operand type.
-
-```funkscript
-value |> lessThanOrEqualTo(target)
-# or direct call:
-lessThanOrEqualTo(value, target)
-```
-
-Resolves unqualified comparison against the static type of the operand, lowering to matching Effect APIs such as `Number.isLessThanOrEqualTo` or `DateTime.isLessThanOrEqualTo`.
-
-### Syntax-checked example
-
-```funkscript
-isOk = (score: Number, maxScore: Number) => score |> lessThanOrEqualTo(maxScore)
-```
-
-
-
-See also: `lessThan`, `greaterThan`, `greaterThanOrEqualTo`, `between`.
 
 ## `match`
 
@@ -2018,7 +2014,7 @@ schema Name = | CaseA | CaseB(v: Type)
 
 Declares data models backed by Effect Schema and `Data.TaggedEnum`.
 
-Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter; field defaults are applied during decoding. A monomorphic tagged union produces a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; a non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter. Recursive and constrained tagged unions are type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
+Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter; field defaults are applied during decoding. A monomorphic tagged union produces a `Schema.TaggedUnion` companion. Use `decodeSync(Name, input)` for synchronous decoding. A non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter. Recursive and constrained tagged unions are type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
 
 ### Syntax-checked example
 
@@ -2327,7 +2323,7 @@ schema TypeName =
 
 Declares a variant case of a discriminated union algebraic data type.
 
-Under the hood, variants compile to Effect `Data.TaggedEnum`. Monomorphic unions also emit a `Schema.TaggedUnion` companion and a `NameFromUnknown` decoder; non-recursive, unconstrained generic unions emit a schema factory that accepts one schema per type parameter. Recursive and constrained unions remain type-only at runtime. Each variant can be instantiated directly as a constructor function (e.g. `Circle(10)`) or constant (`None`) and pattern-matched exhaustively with `match`.
+Under the hood, variants compile to Effect `Data.TaggedEnum`. Monomorphic unions also emit a `Schema.TaggedUnion` companion. Use `decodeSync(Name, input)` for synchronous decoding. Non-recursive, unconstrained generic unions emit a schema factory that accepts one schema per type parameter. Recursive and constrained unions remain type-only at runtime. Each variant can be instantiated directly as a constructor function (e.g. `Circle(10)`) or constant (`None`) and pattern-matched exhaustively with `match`.
 
 ### Syntax-checked example
 

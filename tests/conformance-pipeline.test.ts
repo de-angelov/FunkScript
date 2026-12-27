@@ -47,7 +47,7 @@ describe("type-directed pipeline resolution conformance", () => {
 import { Option } from "effect"
 
 export f = (nums: Array<Number>) =>
-  nums |> head |> getOrElse(() => 10) |> lessThan(5)
+  nums |> head |> getOrElse(() => 10) |> isLessThan(5)
 
 export g = (nums: Array<Number>) =>
   nums |> head |> Option.isSome

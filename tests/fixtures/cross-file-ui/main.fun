@@ -1,5 +1,5 @@
 import { Console, Effect, Option } from "effect"
-import { ProfilePatchFromUnknown } from "./domain.fun"
+import { ProfilePatch } from "./domain.fun"
 import { ArticleLoaded } from "./messages.fun"
 import { renderDocument, renderDocumentSync } from "./page.funx"
 
@@ -21,7 +21,7 @@ export main =
     deferred <- renderDocument(message, true)
     _ <- Console.log(immediate)
     _ <- Console.log(deferred)
-    _ <- Console.log(JSON.stringify(ProfilePatchFromUnknown({})))
-    _ <- Console.log(JSON.stringify(ProfilePatchFromUnknown(profileResponse(""))))
+    _ <- Console.log(JSON.stringify(decodeSync(ProfilePatch, {})))
+    _ <- Console.log(JSON.stringify(decodeSync(ProfilePatch, profileResponse(""))))
     => Void
   }

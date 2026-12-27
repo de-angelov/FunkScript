@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { execute, expectCompileError, typeCheck } from "./helpers/index.js";
 
@@ -74,15 +74,16 @@ export bio = (props: Props) =>
     | None => "none"`;
     const checked = await typeCheck(code, "required-nullish.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const { PropsFromUnknown, read, nickname, bio } = await execute(code);
+    const { Props, read, nickname, bio } = await execute(code);
+    const decodeProps = Schema.decodeUnknownSync(Props);
     const data = { nickname: null, bio: undefined };
-    expect(() => PropsFromUnknown(data)).toThrow();
+    expect(() => decodeProps(data)).toThrow();
     for (const [name, expected] of [
       ["", ""],
       [null, "clear"],
       [undefined, "keep"],
     ]) {
-      const props = PropsFromUnknown({ ...data, name });
+      const props = decodeProps({ ...data, name });
       expect(read(props)).toBe(expected);
       expect(nickname(props)).toBe("none");
       expect(bio(props)).toBe("none");

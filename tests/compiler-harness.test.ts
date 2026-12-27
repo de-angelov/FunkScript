@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { describe, it, expect } from "vitest";
 import {
   compile,
@@ -57,7 +58,9 @@ export schema User = {
 `;
       const exports = await execute(code);
       expect(exports.User).toBeDefined();
-      expect(exports.UserFromUnknown({ id: "u-123", name: "Alice" })).toEqual({
+      expect(
+        Schema.decodeUnknownSync(exports.User)({ id: "u-123", name: "Alice" }),
+      ).toEqual({
         id: "u-123",
         name: "Alice",
       });

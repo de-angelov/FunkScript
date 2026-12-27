@@ -264,6 +264,23 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
       expect(getHoverDocumentation("MUT")).toBe(getHoverDocumentation("mut"));
     });
 
+    it.each([
+      ["lessThan", "isLessThan"],
+      ["lessThanOrEqualTo", "isLessThanOrEqualTo"],
+      ["greaterThan", "isGreaterThan"],
+      ["greaterThanOrEqualTo", "isGreaterThanOrEqualTo"],
+    ])("omits the removed %s alias and documents %s", (alias, canonical) => {
+      const current = getDocItem(canonical)!;
+      expect(current.name).toBe(canonical);
+      expect(current.aliases ?? []).not.toContain(alias);
+      expect(current.signature).toContain(`|> ${canonical}(`);
+      expect(current.snippet).toContain(`${canonical}(`);
+      expect(getAllDocKeywords()).not.toContain(alias);
+      expect(getDocItem(alias)).toBeNull();
+      expect(getHoverDocumentation(alias)).toBeNull();
+      expect(getHoverDocumentation(canonical)).not.toContain("Deprecated");
+    });
+
     it("resolves Effect function aliases without 'Effect.' prefix", () => {
       expect(getHoverDocumentation("succeed")).toBe(
         getHoverDocumentation("Effect.succeed"),
@@ -341,8 +358,8 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
         }
       }
 
-      expect(DOC_CATALOG.greaterThan.summary).toContain("greater-than ");
-      expect(DOC_CATALOG.greaterThan.summary).not.toContain(
+      expect(DOC_CATALOG.isGreaterThan.summary).toContain("greater-than ");
+      expect(DOC_CATALOG.isGreaterThan.summary).not.toContain(
         "greater-than-or-equal",
       );
     });

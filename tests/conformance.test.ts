@@ -240,29 +240,34 @@ describe("language conformance fixture suite", () => {
 
     it("verifies record schema compiles, matches expected TypeScript, and decodes successfully", async () => {
       await verifyPositiveFixture(dir, "record-schema", {
-        evalExports: ["UserFromUnknown"],
-        verifyEval: ({ UserFromUnknown }) => {
-          const decoded = UserFromUnknown({ id: "user-1", name: "Alice" });
+        evalExports: ["User"],
+        verifyEval: ({ User }) => {
+          const decoded = Schema.decodeUnknownSync(User)({
+            id: "user-1",
+            name: "Alice",
+          });
           expect(decoded).toEqual({ id: "user-1", name: "Alice" });
-          expect(() => UserFromUnknown({ id: 123 })).toThrow();
+          expect(() => Schema.decodeUnknownSync(User)({ id: 123 })).toThrow();
         },
       });
     });
 
     it("verifies tagged union schema compiles, matches expected TypeScript, and constructs variants", async () => {
       await verifyPositiveFixture(dir, "tagged-union-schema", {
-        evalExports: ["Circle", "Rect", "Shape", "ShapeFromUnknown"],
-        verifyEval: ({ Circle, Rect, Shape, ShapeFromUnknown }) => {
+        evalExports: ["Circle", "Rect", "Shape"],
+        verifyEval: ({ Circle, Rect, Shape }) => {
           const c = Circle(5);
           expect(c).toEqual({ _tag: "Circle", radius: 5 });
           const r = Rect(10, 20);
           expect(r).toEqual({ _tag: "Rect", width: 10, height: 20 });
-          expect(ShapeFromUnknown({ _tag: "Circle", radius: 5 })).toEqual({
+          expect(
+            Schema.decodeUnknownSync(Shape)({ _tag: "Circle", radius: 5 }),
+          ).toEqual({
             _tag: "Circle",
             radius: 5,
           });
           expect(() =>
-            ShapeFromUnknown({ _tag: "Circle", radius: "5" }),
+            Schema.decodeUnknownSync(Shape)({ _tag: "Circle", radius: "5" }),
           ).toThrow();
           expect(
             Schema.decodeUnknownSync(Shape)({
@@ -281,12 +286,12 @@ describe("language conformance fixture suite", () => {
 
     it("verifies branded schema compiles, matches expected TypeScript, and decodes successfully", async () => {
       await verifyPositiveFixture(dir, "branded-schema", {
-        evalExports: ["UserIdFromUnknown", "UserId"],
-        verifyEval: ({ UserIdFromUnknown, UserId }) => {
-          const u = UserIdFromUnknown("user-1");
+        evalExports: ["UserId"],
+        verifyEval: ({ UserId }) => {
+          const u = Schema.decodeUnknownSync(UserId)("user-1");
           expect(u).toBe("user-1");
           expect(UserId.make("user-2")).toBe("user-2");
-          expect(() => UserIdFromUnknown(123)).toThrow();
+          expect(() => Schema.decodeUnknownSync(UserId)(123)).toThrow();
         },
       });
     });

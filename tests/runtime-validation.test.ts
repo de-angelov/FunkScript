@@ -49,18 +49,19 @@ export js greet = (name: String) =>
     await expect(greet(42)).rejects.toThrow(/Expected string/);
   });
 
-  it("provides runtime-validating constructors for record schemas", async () => {
-    const { UserFromUnknown } = await evaluate(
+  it("validates record schemas with an explicit synchronous decoder", async () => {
+    const { decodeUser } = await evaluate(
       `
 export schema User = {
   name: String
 }
+export decodeUser = decodeSync(User)
 `,
-      ["UserFromUnknown"],
+      ["decodeUser"],
     );
 
-    expect(UserFromUnknown({ name: "Ada" })).toEqual({ name: "Ada" });
-    expect(() => UserFromUnknown({ name: 42 })).toThrow(/Expected string/);
+    expect(decodeUser({ name: "Ada" })).toEqual({ name: "Ada" });
+    expect(() => decodeUser({ name: 42 })).toThrow(/Expected string/);
   });
 
   it("compiles dict |> decode(TargetSchema) to Schema.decodeUnknownEffect and safely decodes payloads", async () => {

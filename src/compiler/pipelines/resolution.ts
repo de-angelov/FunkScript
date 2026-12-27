@@ -27,15 +27,11 @@ export type CompanionModule =
   | "Function";
 
 export const COMPARISON_METHOD_MAP: Readonly<Record<string, string>> = {
-  lessThan: "isLessThan",
-  lessThanOrEqualTo: "isLessThanOrEqualTo",
-  greaterThan: "isGreaterThan",
-  greaterThanOrEqualTo: "isGreaterThanOrEqualTo",
-  between: "between",
   isLessThan: "isLessThan",
   isLessThanOrEqualTo: "isLessThanOrEqualTo",
   isGreaterThan: "isGreaterThan",
   isGreaterThanOrEqualTo: "isGreaterThanOrEqualTo",
+  between: "between",
 };
 
 export const NUMBER_COMPANION_METHODS = new Set([
@@ -87,17 +83,9 @@ export const ES_TOOLKIT_METHODS = new Set([
 ]);
 
 /** Translate FunkScript stage names to their Effect companion operations. */
-function companionOperationName(
-  name: string,
-  companion: CompanionModule,
-): string {
+function companionOperationName(name: string): string {
   if (name === "lines") return "linesIterator";
   if (name === "decode") return "decodeUnknownEffect";
-  if (
-    (companion === "Number" || companion === "DateTime") &&
-    name in COMPARISON_METHOD_MAP
-  )
-    return COMPARISON_METHOD_MAP[name];
   return name;
 }
 
@@ -558,7 +546,7 @@ export class PipelineResolver {
 
     const stageCompanion = this.getStageCompanion(stage, preferredCompanion);
 
-    // 1. Bare CallExpression: reduce(acc, f), map(f), lessThanOrEqualTo(0), orDie()
+    // 1. Bare CallExpression: reduce(acc, f), map(f), isLessThanOrEqualTo(0), orDie()
     if (stage.kind === "CallExpression" && stage.callee.kind === "Identifier") {
       const name = stage.callee.name;
       if (codecMethods.has(name)) {
@@ -592,7 +580,7 @@ export class PipelineResolver {
               },
               property: {
                 ...stage.callee,
-                name: companionOperationName(name, companion),
+                name: companionOperationName(name),
               },
               span: stage.callee.span,
             },
@@ -753,7 +741,7 @@ export class PipelineResolver {
     ) {
       return preferredCompanion;
     }
-    if (NUMBER_COMPANION_METHODS.has(name) || name in COMPARISON_METHOD_MAP) {
+    if (NUMBER_COMPANION_METHODS.has(name)) {
       return undefined;
     }
     if (ES_TOOLKIT_METHODS.has(name)) {
@@ -786,7 +774,10 @@ export class PipelineResolver {
     if (module === "Duration") return DURATION_COMPANION_METHODS.has(operation);
     if (module === "Struct") return STRUCT_COMPANION_METHODS.has(operation);
     if (module === "Boolean" || module === "Function") return false;
-    if (module === "DateTime" && operation in COMPARISON_METHOD_MAP) {
+    if (
+      module === "DateTime" &&
+      Object.hasOwn(COMPARISON_METHOD_MAP, operation)
+    ) {
       return true;
     }
     return PIPELINE_COMPANION_CATALOG[module]?.includes(operation) ?? false;
@@ -834,18 +825,17 @@ export class PipelineResolver {
       return;
     }
 
-    if (NUMBER_COMPANION_METHODS.has(name) || name in COMPARISON_METHOD_MAP) {
+    if (NUMBER_COMPANION_METHODS.has(name)) {
       if (
         stageCompanion === "Number" ||
-        (stageCompanion === "DateTime" && name in COMPARISON_METHOD_MAP)
+        (stageCompanion === "DateTime" &&
+          Object.hasOwn(COMPARISON_METHOD_MAP, name))
       ) {
         return;
       }
-      if (name in COMPARISON_METHOD_MAP) {
-        const numMethod = companionOperationName(name, "Number");
-        const dtMethod = companionOperationName(name, "DateTime");
+      if (Object.hasOwn(COMPARISON_METHOD_MAP, name)) {
         throw new PipelineResolutionError(
-          `${name} is ambiguous for this pipeline; write Number.${numMethod}(...) or DateTime.${dtMethod}(...)`,
+          `${name} is ambiguous for this pipeline; write Number.${name}(...) or DateTime.${name}(...)`,
           stage.span,
         );
       }

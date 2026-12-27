@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { compile, execute, typeCheck } from "./helpers/index.js";
 import { format } from "../src/formatter/index.js";
@@ -5,7 +6,7 @@ import { format } from "../src/formatter/index.js";
 describe("Effect Brand schemas (TASK-079)", () => {
   it("compiles string branded schema and emits Schema.brand and Brand.Brand declarations", async () => {
     const source =
-      'export schema UserId = String |> Brand("UserId")\nexport read = (id: UserId) => id\nexport test = read(UserIdFromUnknown("usr_123"))';
+      'export schema UserId = String |> Brand("UserId")\nexport read = (id: UserId) => id\nexport test = read(decodeSync(UserId, "usr_123"))';
     const compiled = await compile(source);
 
     expect(compiled.typescript).toContain(
@@ -17,25 +18,24 @@ describe("Effect Brand schemas (TASK-079)", () => {
     expect(compiled.typescript).toContain(
       'export type UserId = string & Brand.Brand<"UserId">;',
     );
-    expect(compiled.typescript).toContain(
-      "export const UserIdFromUnknown = (input: unknown): UserId => Schema.decodeUnknownSync(UserId)(input);",
-    );
+    expect(compiled.typescript).toContain("Schema.decodeUnknownSync(UserId)(");
 
     const checked = await typeCheck(source, "brand-string.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
 
-    const { UserId, UserIdFromUnknown, read } = await execute(source);
-    expect(UserIdFromUnknown("usr_123")).toBe("usr_123");
+    const { UserId, read } = await execute(source);
+    const decodeUserId = Schema.decodeUnknownSync(UserId);
+    expect(decodeUserId("usr_123")).toBe("usr_123");
     expect(UserId.make("usr_456")).toBe("usr_456");
     expect(read(UserId.make("usr_789"))).toBe("usr_789");
-    expect(() => UserIdFromUnknown(12345)).toThrow();
+    expect(() => decodeUserId(12345)).toThrow();
 
     expect(format(format(source))).toBe(format(source));
   });
 
   it("compiles integer branded schema and emits Schema.brand and Brand.Brand declarations", async () => {
     const source =
-      'export schema PositiveInt = Int |> Brand("Positive")\nexport read = (n: PositiveInt) => n\nexport test = read(PositiveIntFromUnknown(42))';
+      'export schema PositiveInt = Int |> Brand("Positive")\nexport read = (n: PositiveInt) => n\nexport test = read(decodeSync(PositiveInt, 42))';
     const compiled = await compile(source);
 
     expect(compiled.typescript).toContain(
@@ -48,21 +48,22 @@ describe("Effect Brand schemas (TASK-079)", () => {
       'export type PositiveInt = number & Brand.Brand<"Positive">;',
     );
     expect(compiled.typescript).toContain(
-      "export const PositiveIntFromUnknown = (input: unknown): PositiveInt => Schema.decodeUnknownSync(PositiveInt)(input);",
+      "Schema.decodeUnknownSync(PositiveInt)(",
     );
 
     const checked = await typeCheck(source, "brand-int.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
 
-    const { PositiveInt, PositiveIntFromUnknown, read } = await execute(source);
-    expect(PositiveIntFromUnknown(42)).toBe(42);
+    const { PositiveInt, read } = await execute(source);
+    const decodePositiveInt = Schema.decodeUnknownSync(PositiveInt);
+    expect(decodePositiveInt(42)).toBe(42);
     expect(PositiveInt.make(100)).toBe(100);
     expect(read(PositiveInt.make(7))).toBe(7);
 
     // Rejects floating point values
-    expect(() => PositiveIntFromUnknown(3.14)).toThrow();
+    expect(() => decodePositiveInt(3.14)).toThrow();
     // Rejects non-numeric values
-    expect(() => PositiveIntFromUnknown("not-a-number")).toThrow();
+    expect(() => decodePositiveInt("not-a-number")).toThrow();
 
     expect(format(format(source))).toBe(format(source));
   });
@@ -83,7 +84,7 @@ export wrong = read("raw_string")
 export schema UserId = String |> Brand("UserId")
 export schema AccountId = String |> Brand("AccountId")
 export readUser = (id: UserId) => id
-export wrong = readUser(AccountIdFromUnknown("acc_123"))
+export wrong = readUser(decodeSync(AccountId, "acc_123"))
 `;
     const checked = await typeCheck(source, "mismatched-brand.fun");
     expect(checked.success).toBe(false);
@@ -94,7 +95,7 @@ export wrong = readUser(AccountIdFromUnknown("acc_123"))
     const source = `
 export schema UserId = String |> Brand("UserId")
 export readUser = (id: UserId) => id
-export fromUnknownVal = readUser(UserIdFromUnknown("usr_1"))
+export decodedVal = readUser(decodeSync(UserId, "usr_1"))
 export fromMakeVal = readUser(UserId.make("usr_2"))
 `;
     const checked = await typeCheck(source, "valid-constructed.fun");
@@ -111,19 +112,17 @@ export schema Profile = {
 }
 export getUserId = (p: Profile) => p.id
 export getAccountId = (p: Profile) => p.accountId
-export test = getUserId(ProfileFromUnknown({ id: "u_1", accountId: "a_1" }))
+export test = getUserId(decodeSync(Profile, { id: "u_1", accountId: "a_1" }))
 `;
     const checked = await typeCheck(source, "record-brands.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
 
-    const { ProfileFromUnknown, getUserId, getAccountId } =
-      await execute(source);
-    const profile = ProfileFromUnknown({ id: "usr_99", accountId: "acc_99" });
+    const { Profile, getUserId, getAccountId } = await execute(source);
+    const decodeProfile = Schema.decodeUnknownSync(Profile);
+    const profile = decodeProfile({ id: "usr_99", accountId: "acc_99" });
     expect(getUserId(profile)).toBe("usr_99");
     expect(getAccountId(profile)).toBe("acc_99");
-    expect(() =>
-      ProfileFromUnknown({ id: 123, accountId: "acc_99" }),
-    ).toThrow();
+    expect(() => decodeProfile({ id: 123, accountId: "acc_99" })).toThrow();
 
     // Mismatched record field type checking
     const badSource =
@@ -155,12 +154,12 @@ export decode = (input: Unknown) => Schema.decodeUnknownSync(Credentials)(input)
     const checked = await typeCheck(source, "record-field-refinement.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
 
-    const { CredentialsFromUnknown } = await execute(source);
-    expect(CredentialsFromUnknown({ username: "Ada", age: 36 })).toEqual({
+    const { decode } = await execute(source);
+    expect(decode({ username: "Ada", age: 36 })).toEqual({
       username: "Ada",
       age: 36,
     });
-    expect(() => CredentialsFromUnknown({ username: "x", age: -1 })).toThrow();
+    expect(() => decode({ username: "x", age: -1 })).toThrow();
 
     expect(format(format(source))).toBe(format(source));
   });
@@ -178,13 +177,14 @@ export decode = (input: Unknown) => Schema.decodeUnknownSync(Credentials)(input)
     );
 
     const checked = await typeCheck(
-      source + '\nexport test = read(TaggedEntityFromUnknown("item_1"))',
+      source + '\nexport test = read(decodeSync(TaggedEntity, "item_1"))',
       "chained-brands.fun",
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
 
-    const { TaggedEntityFromUnknown } = await execute(source);
-    expect(TaggedEntityFromUnknown("item_1")).toBe("item_1");
+    const { TaggedEntity } = await execute(source);
+    const decodeTaggedEntity = Schema.decodeUnknownSync(TaggedEntity);
+    expect(decodeTaggedEntity("item_1")).toBe("item_1");
   });
 
   it("supports alternative Schema.brand qualification syntax", async () => {
@@ -200,7 +200,7 @@ export decode = (input: Unknown) => Schema.decodeUnknownSync(Credentials)(input)
     );
 
     const checked = await typeCheck(
-      source + '\nexport test = read(OrderIdFromUnknown("ord_1"))',
+      source + '\nexport test = read(decodeSync(OrderId, "ord_1"))',
       "schema-brand-qualified.fun",
     );
     expect(checked.success, checked.formattedOutput).toBe(true);

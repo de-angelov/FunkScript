@@ -98,11 +98,11 @@ needs updating will point at the missing case.
 ### Test and inspect
 
 Replace `tests/main.test.fun` with these tests. They cover the new group branch
-and the `Name` refinement at its generated boundary decoder:
+and the `Name` refinement during decoding:
 
 ```funkscript
 import { describe, it, expect } from "funkscript/test"
-import { greet, greetRecipient, Group, NameFromUnknown } from "../src/main.fun"
+import { greet, greetRecipient, Group, Name } from "../src/main.fun"
 
 suite = describe("main module", () =>
   it("formats a single greeting", () =>
@@ -114,7 +114,7 @@ suite = describe("main module", () =>
   )
 
   => it("rejects an empty name", () =>
-    expect(() => NameFromUnknown("")).toThrow()
+    expect(() => decodeSync(Name, "")).toThrow()
   )
 )
 ```
@@ -413,7 +413,7 @@ Choose the version that makes the policy easiest to review.
 ## Schemas and validation
 
 One `schema` declaration gives you a runtime Effect `Schema`, a static TypeScript
-type, a validating `.make` constructor and a generated `NameFromUnknown` helper.
+type and a validating `.make` constructor. Use `decodeSync(Name, input)` to decode unknown values.
 A FunkScript schema is the single source of truth for the shape and its domain
 rules.
 
@@ -706,7 +706,7 @@ export loadPage = (rawId: Unknown) =>
   }
 
 sample = Articles {
-  get: (id) => Effect.sync(() => ArticleFromUnknown({
+  get: (id) => Effect.sync(() => decodeSync(Article, {
     id
     author: 2
     title: "First post"

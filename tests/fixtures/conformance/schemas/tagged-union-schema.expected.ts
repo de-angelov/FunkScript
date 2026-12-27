@@ -11,4 +11,3 @@ export const Shape = Schema.TaggedUnion({
   Circle: { radius: Schema.Number },
   Rect: { width: Schema.Number, height: Schema.Number }
 });
-export const ShapeFromUnknown = (input: unknown): Shape => Schema.decodeUnknownSync(Shape)(input);

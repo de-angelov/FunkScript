@@ -425,7 +425,7 @@ import { Clock, DateTime, Effect, Random } from "effect"
 export isExpired = (token: Token) =>
   effect {
     now <- DateTime.now
-    => DateTime.greaterThan(now, token.expiresAt)
+    => DateTime.isGreaterThan(now, token.expiresAt)
   }
 
 export rollDice =

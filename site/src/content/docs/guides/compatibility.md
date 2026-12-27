@@ -69,7 +69,7 @@ isEarlier = (a: String, b: String) => a < b
 
 # Canonical
 import { Order, String } from "effect"
-isEarlier = (a: String, b: String) => Order.lessThan(String.Order)(a, b)
+isEarlier = (a: String, b: String) => Order.isLessThan(String.Order)(a, b)
 ```
 
 ### Value equality vs. reference identity

@@ -5,7 +5,7 @@ import { format } from "../src/formatter/index.js";
 describe("JavaScript-shaped schema unions", () => {
   it("validates literal unions without adding tags", async () => {
     const source =
-      'export schema Vote =\n  | "like"\n  | "dislike"\nexport read = (input: Unknown) => VoteFromUnknown(input)';
+      'export schema Vote =\n  | "like"\n  | "dislike"\nexport read = decodeSync(Vote)';
     const checked = await typeCheck(source, "literal-union.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { read } = await execute(source);
@@ -22,7 +22,7 @@ describe("JavaScript-shaped schema unions", () => {
 
   it("validates discriminated object unions and narrows their types", async () => {
     const source =
-      "export schema Result =\n  | { ok: true, data: String }\n  | { ok: false, error: String }\nexport read = (input: Unknown) => ResultFromUnknown(input)";
+      "export schema Result =\n  | { ok: true, data: String }\n  | { ok: false, error: String }\nexport read = decodeSync(Result)";
     const checked = await typeCheck(source, "structural-union.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { read } = await execute(source);
@@ -43,7 +43,7 @@ describe("JavaScript-shaped schema unions", () => {
 
   it("decodes optional fields in union members to Options", async () => {
     const source =
-      "export schema Reply =\n  | { ok: true, note: Option<String> }\n  | { ok: false, error: String }\nexport read = (input: Unknown) => ReplyFromUnknown(input)";
+      "export schema Reply =\n  | { ok: true, note: Option<String> }\n  | { ok: false, error: String }\nexport read = decodeSync(Reply)";
     const { read } = await execute(source);
     expect(read({ ok: true }).note._tag).toBe("None");
     expect(read({ ok: true, note: "yes" }).note.value).toBe("yes");

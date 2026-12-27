@@ -265,7 +265,6 @@ export function compileFunkScript(source, options = {}) {
     phase = "emit";
     const emitterOptions = {
       modularEffectImports: options.modularEffectImports ?? false,
-      exportFromUnknown: options.exportFromUnknown ?? true,
       guardAddition: options.guardAddition ?? false,
     };
     const typescript = new Emitter(ast, undefined, emitterOptions).emit();
@@ -348,7 +347,6 @@ export declare function compileFunkScript(
     filename?: string;
     jsx?: boolean;
     modularEffectImports?: boolean;
-    exportFromUnknown?: boolean;
     guardAddition?: boolean;
     includeIdentifierOffsets?: boolean;
   },

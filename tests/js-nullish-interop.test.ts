@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { compile, execute, typeCheck } from "./helpers/index.js";
 
@@ -9,17 +10,17 @@ export pass = (value: JSNullish<String>): JSNullish<String> => value`;
     expect(compiled.typescript).toContain("string | null | undefined");
     const checked = await typeCheck(source, "js-nullish.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const { pass, PropsFromUnknown } = await execute(source);
+    const { pass, Props } = await execute(source);
+    const decodeProps = Schema.decodeUnknownSync(Props);
     expect(pass("hello")).toBe("hello");
     expect(pass(null)).toBeNull();
     expect(pass(undefined)).toBeUndefined();
-    expect(PropsFromUnknown({})).toStrictEqual({});
-    expect(PropsFromUnknown({ text: undefined })).toStrictEqual({
+    expect(decodeProps({})).toStrictEqual({});
+    expect(decodeProps({ text: undefined })).toStrictEqual({
       text: undefined,
     });
-    expect(PropsFromUnknown({ text: null }).text).toBeNull();
-    expect(PropsFromUnknown({ text: undefined }).text).toBeUndefined();
-    expect(PropsFromUnknown({ text: "hello" }).text).toBe("hello");
+    expect(decodeProps({ text: null })).toStrictEqual({ text: null });
+    expect(decodeProps({ text: "hello" })).toStrictEqual({ text: "hello" });
   });
 
   it("allows omitted fields in nested and generic records while keeping required keys strict", async () => {
@@ -29,11 +30,12 @@ export empty: Box<String> = {}
 export input: SchemaInput<Patch> = { profile: {}, tags: [], required: "x" }`;
     const checked = await typeCheck(source, "nullish-keys.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const { PatchFromUnknown } = await execute(source);
+    const { Patch } = await execute(source);
+    const decodePatch = Schema.decodeUnknownSync(Patch);
     const valid = { profile: {}, tags: [null, "ok"], required: null };
-    expect(PatchFromUnknown(valid)).toStrictEqual(valid);
-    expect(() => PatchFromUnknown({ profile: {}, tags: [] })).toThrow();
-    expect(() => PatchFromUnknown({ profile: {}, required: null })).toThrow();
+    expect(decodePatch(valid)).toStrictEqual(valid);
+    expect(() => decodePatch({ profile: {}, tags: [] })).toThrow();
+    expect(() => decodePatch({ profile: {}, required: null })).toThrow();
   });
 
   it("keeps raw values when reading React props with a callback", async () => {

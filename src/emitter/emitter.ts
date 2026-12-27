@@ -97,7 +97,6 @@ import {
   type PipelineCompanionModule,
 } from "../compiler/pipelines/catalog.js";
 import {
-  COMPARISON_METHOD_MAP,
   ES_TOOLKIT_METHODS,
   PipelineResolver,
 } from "../compiler/pipelines/resolution.js";
@@ -202,8 +201,6 @@ export interface EmitterOptions {
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>;
   context?: import("../compiler/typescript-context.js").TypeScriptCompilationContext;
   modularEffectImports?: boolean;
-  /** Export compatibility decoders even without local references (default true). */
-  exportFromUnknown?: boolean;
   preserveFunImports?: boolean;
 }
 
@@ -353,15 +350,7 @@ export class Emitter {
   private taggedUnionParameters = new Map<string, TypeParameter[]>();
   private importedTaggedUnionNames = new Set<string>();
   private importedTaggedFactories = new Map<string, string>();
-  private readonly decoderReferences = new Set<string>();
   private readonly decodedJsParameters = new WeakSet<TypeNode>();
-
-  public shouldEmitFromUnknown(name: string, exported: boolean): boolean {
-    return (
-      (exported && this.options.exportFromUnknown !== false) ||
-      this.decoderReferences.has(name + "FromUnknown")
-    );
-  }
 
   public modularEffectImports: boolean;
   public preserveFunImports: boolean;
@@ -482,20 +471,6 @@ export class Emitter {
     const allItems = (contextProgram ?? program)?.body ?? [];
     walkAst(allItems, (node) => {
       if (
-        (node.kind === "UpperIdentifier" || node.kind === "Identifier") &&
-        node.name.endsWith("FromUnknown")
-      ) {
-        this.decoderReferences.add(node.name);
-      } else if (
-        node.kind === "TsEscapeExpression" ||
-        node.kind === "TsEscapeDeclaration" ||
-        node.kind === "TsEscapeTypeNode"
-      ) {
-        for (const name of node.code.match(
-          /[\p{ID_Continue}$]+FromUnknown/gu,
-        ) ?? [])
-          this.decoderReferences.add(name);
-      } else if (
         node.kind === "BindingDeclaration" &&
         node.isJs &&
         node.init.kind === "FunctionExpression"
@@ -547,6 +522,8 @@ export class Emitter {
         )
           unsafeSchemaBinding = true;
         if (!item.isTypeOnly) {
+          if (item.defaultBinding)
+            this.userImportBindings.add(item.defaultBinding.name);
           for (const spec of item.specifiers) {
             if (spec.isTypeOnly) continue;
             this.userImportBindings.add(spec.local.name);
@@ -2118,8 +2095,7 @@ export class Emitter {
         expr.callee.kind === "Identifier") &&
       (expr.callee.name === "Map" || expr.callee.name === "WeakMap") &&
       expr.args.length === 1 &&
-      !this.bindings.has(expr.callee.name) &&
-      !this.declaredTypeNames.has(expr.callee.name)
+      !this.isUserBinding(expr.callee.name)
     ) {
       return `new ${expr.callee.name}(${this.emitExpression(expr.args[0])} as any)`;
     }
@@ -2132,8 +2108,7 @@ export class Emitter {
       (expr.callee.kind === "UpperIdentifier" ||
         expr.callee.kind === "Identifier") &&
       AUTO_NEW_CONSTRUCTORS.has(expr.callee.name) &&
-      !this.bindings.has(expr.callee.name) &&
-      !this.declaredTypeNames.has(expr.callee.name)
+      !this.isUserBinding(expr.callee.name)
     ) {
       return `new ${expr.callee.name}(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
     }
@@ -2151,7 +2126,8 @@ export class Emitter {
     if (
       (expr.callee.kind === "UpperIdentifier" ||
         expr.callee.kind === "Identifier") &&
-      expr.callee.name === "Brand"
+      expr.callee.name === "Brand" &&
+      !this.isUserBinding(expr.callee.name)
     ) {
       this.effectImports.add("Schema");
       return `Schema.brand(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
@@ -2166,10 +2142,7 @@ export class Emitter {
         expr.args.length >= 1
       ) {
         const fnName = expr.callee.name;
-        if (
-          fnName in COMPARISON_METHOD_MAP ||
-          (!this.bindings.has(fnName) && !this.userEffectBindings.has(fnName))
-        ) {
+        if (!this.isUserBinding(fnName)) {
           const firstArg = this.emitExpression(expr.args[0]);
           const restArgs = expr.args
             .slice(1)
@@ -2192,7 +2165,7 @@ export class Emitter {
 
       if (
         expr.callee.kind === "Identifier" &&
-        !this.bindings.has(expr.callee.name) &&
+        !this.isUserBinding(expr.callee.name) &&
         ES_TOOLKIT_METHODS.has(expr.callee.name)
       ) {
         this.esToolkitImports.add(expr.callee.name);
@@ -2234,33 +2207,27 @@ export class Emitter {
       return;
     const name = type.name.name;
     if (
-      stage.kind === "CallExpression" &&
-      stage.args.length === 1 &&
-      stage.args[0].kind === "UpperIdentifier" &&
-      stage.args[0].name === name
-    ) {
-      const callee = stage.callee;
-      if (callee.kind === "Identifier") {
-        if (
-          !["decode", "decodeSync"].includes(callee.name) ||
-          this.isUserBinding(callee.name)
-        )
-          return;
-      } else if (
-        callee.kind !== "MemberExpression" ||
-        callee.object.kind !== "UpperIdentifier" ||
-        callee.object.name !== "Schema" ||
-        this.unsafeSchemaBinding ||
-        !["decodeUnknownEffect", "decodeUnknownSync"].includes(
-          callee.property.name,
-        )
+      stage.kind !== "CallExpression" ||
+      stage.args.length !== 1 ||
+      stage.args[0].kind !== "UpperIdentifier" ||
+      stage.args[0].name !== name
+    )
+      return;
+    const callee = stage.callee;
+    if (callee.kind === "Identifier") {
+      if (
+        !["decode", "decodeSync"].includes(callee.name) ||
+        this.isUserBinding(callee.name)
       )
         return;
     } else if (
-      stage.kind !== "UpperIdentifier" ||
-      stage.name !== name + "FromUnknown" ||
-      !this.runtimeSchemaNames.has(name) ||
-      this.isUserBinding(stage.name)
+      callee.kind !== "MemberExpression" ||
+      callee.object.kind !== "UpperIdentifier" ||
+      callee.object.name !== "Schema" ||
+      this.unsafeSchemaBinding ||
+      !["decodeUnknownEffect", "decodeUnknownSync"].includes(
+        callee.property.name,
+      )
     )
       return;
     throw new FunkScriptError(

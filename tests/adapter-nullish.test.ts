@@ -1,4 +1,4 @@
-import { Effect, String as EffectString, Struct } from "effect";
+import { Effect, Schema, String as EffectString, Struct } from "effect";
 import { z } from "zod";
 import * as v from "valibot";
 import { fromZod, fromValibot } from "funkscript/schema";
@@ -44,7 +44,7 @@ describe("nullish matching on external schema projections", () => {
     });
     for (const name of schemas) {
       const read = mod["read" + name];
-      const decode = mod[name + "PatchFromUnknown"];
+      const decode = Schema.decodeUnknownSync(mod[name + "Patch"]);
       expect(read(decode({}), "old")).toBe("old");
       expect(read(decode({ name: undefined }), "old")).toBe("old");
       expect(read(decode({ name: null }), "old")).toBe("");

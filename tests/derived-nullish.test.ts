@@ -1,4 +1,4 @@
-import { Effect, String as EffectString, Struct } from "effect";
+import { Effect, Schema, String as EffectString, Struct } from "effect";
 import { describe, expect, it } from "vitest";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { execute, expectCompileError, typeCheck } from "./helpers/index.js";
@@ -30,25 +30,23 @@ export required = (input: Required) =>
     | None(Undefined) => "keep"`;
     const checked = await typeCheck(source, "derived.fun");
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const {
-      PatchFromUnknown,
-      RequiredFromUnknown,
-      updateBio,
-      nested,
-      required,
-    } = await execute(source, { scope: { Struct, String: EffectString } });
-    expect(() => RequiredFromUnknown({})).toThrow();
-    expect(() => PatchFromUnknown({ bio: 123 })).toThrow();
+    const { Patch, Required, updateBio, nested, required } = await execute(
+      source,
+      { scope: { Struct, String: EffectString } },
+    );
+    const decodePatch = Schema.decodeUnknownSync(Patch);
+    const decodeRequired = Schema.decodeUnknownSync(Required);
+    expect(() => decodeRequired({})).toThrow();
+    expect(() => decodePatch({ bio: 123 })).toThrow();
     for (const [input, result, raw] of [
       [{}, "old", "keep"],
       [{ bio: undefined }, "old", "keep"],
       [{ bio: null }, "", "clear"],
       [{ bio: " Ada " }, "Ada", " Ada "],
     ] as const) {
-      expect(updateBio(PatchFromUnknown(input), "old")).toBe(result);
+      expect(updateBio(decodePatch(input), "old")).toBe(result);
       expect(nested({ fields: input })).toBe(raw);
-      if ("bio" in input)
-        expect(required(RequiredFromUnknown(input))).toBe(raw);
+      if ("bio" in input) expect(required(decodeRequired(input))).toBe(raw);
     }
   });
 

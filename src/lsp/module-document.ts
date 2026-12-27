@@ -5,6 +5,18 @@ import { isExpectedUriError, isFileNotFoundError } from "../errors.js";
 import { sourceFileExists } from "../compiler/modules/resolution.js";
 import type { IndexedDocument } from "./completion-types.js";
 
+export function moduleDocumentCandidates(base: string, stem = base): string[] {
+  return [
+    ...(base.endsWith(".funs") ? [] : [base]),
+    `${stem}.fun`,
+    `${stem}.funx`,
+    `${stem}.ts`,
+    `${stem}.tsx`,
+    resolve(base, "index.fun"),
+    resolve(base, "index.funx"),
+  ];
+}
+
 export function resolveModuleDoc(
   fromUri: string,
   modulePath: string,
@@ -20,17 +32,7 @@ export function resolveModuleDoc(
     return null;
   }
 
-  const candidates = [
-    base,
-    `${base}.fun`,
-    `${base}.funs`,
-    `${base}.funx`,
-    `${base}.ts`,
-    `${base}.tsx`,
-    resolve(base, "index.fun"),
-    resolve(base, "index.funs"),
-    resolve(base, "index.funx"),
-  ];
+  const candidates = moduleDocumentCandidates(base);
 
   for (const doc of documents) {
     try {

@@ -439,9 +439,7 @@ export schema Shape =
     );
     expect(res.typescript).toContain(`Circle: { radius: Schema.Number }`);
     expect(res.typescript).toContain(`Point: {}`);
-    expect(res.typescript).toContain(
-      `export const ShapeFromUnknown = (input: unknown): Shape => Schema.decodeUnknownSync(Shape)(input);`,
-    );
+    expect(res.typescript).not.toContain("ShapeFromUnknown");
   });
 
   it("decodes tagged unions through their emitted Schema companion", async () => {
@@ -459,23 +457,29 @@ export schema Drawing = { shape: Shape }
     expect(Schema.decodeUnknownSync(mod.Shape)({ _tag: "Point" })).toEqual({
       _tag: "Point",
     });
-    expect(mod.ShapeFromUnknown({ _tag: "Circle", radius: 2 })).toEqual({
+    expect(
+      Schema.decodeUnknownSync(mod.Shape)({ _tag: "Circle", radius: 2 }),
+    ).toEqual({
       _tag: "Circle",
       radius: 2,
     });
     expect(() =>
-      mod.ShapeFromUnknown({ _tag: "Circle", radius: "2" }),
+      Schema.decodeUnknownSync(mod.Shape)({ _tag: "Circle", radius: "2" }),
     ).toThrow();
-    expect(() => mod.ShapeFromUnknown({ _tag: "Unknown" })).toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(mod.Shape)({ _tag: "Unknown" }),
+    ).toThrow();
     expect(
-      mod.DrawingFromUnknown({
+      Schema.decodeUnknownSync(mod.Drawing)({
         shape: { _tag: "Rect", width: 3, height: 4 },
       }),
     ).toEqual({
       shape: { _tag: "Rect", width: 3, height: 4 },
     });
     expect(() =>
-      mod.DrawingFromUnknown({ shape: { _tag: "Rect", width: 3 } }),
+      Schema.decodeUnknownSync(mod.Drawing)({
+        shape: { _tag: "Rect", width: 3 },
+      }),
     ).toThrow();
   });
 
@@ -517,7 +521,7 @@ export schema Country = { code: String, likes: Number }
 
     const mod = await execute(source);
     expect(
-      mod.VoteEventFromUnknown({
+      Schema.decodeUnknownSync(mod.VoteEvent)({
         _tag: "Selected",
         country: { code: "BG", likes: 1 },
       }),
@@ -801,17 +805,15 @@ export schema Config = { timeout: Number }
       `export const User = $funkscriptCallableSchema(Schema.Struct({`,
     );
     expect(res.typescript).toContain(`export type User = typeof User.Type;`);
-    expect(res.typescript).toContain(
-      `export const UserFromUnknown = (input: unknown): User => User(input);`,
-    );
+    expect(res.typescript).not.toContain("UserFromUnknown");
     expect(res.typescript).toContain(`export const Config = Schema.Struct({`);
     expect(res.typescript).toContain(`timeout: Schema.Number`);
 
-    const { ConfigFromUnknown, UserFromUnknown } = evalTypescript(
-      res.typescript,
-    ).exports;
-    expect(ConfigFromUnknown({ timeout: 5000 })).toEqual({ timeout: 5000 });
-    expect(UserFromUnknown({ id: "u1" })).toEqual({ id: "u1" });
+    const { Config, User } = evalTypescript(res.typescript).exports;
+    expect(Schema.decodeUnknownSync(Config)({ timeout: 5000 })).toEqual({
+      timeout: 5000,
+    });
+    expect(User({ id: "u1" })).toEqual({ id: "u1" });
   });
 
   it("compiles 'js' keyword for interop (export js and effect ingress)", async () => {

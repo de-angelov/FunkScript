@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Effect, Struct } from "effect";
+import { Effect, Schema, Struct } from "effect";
 import { compileString } from "../src/compiler.js";
 import { evalTypescript } from "./helpers/index.js";
 
@@ -17,19 +17,22 @@ describe("schema mapFields", () => {
     expect(typescript).toContain(
       "EditableProfile.mapFields(Struct.map(Schema.optionalKey))",
     );
-    const { PublicProfileFromUnknown, ProfilePatchFromUnknown } =
-      evalTypescript(typescript, { scope: { Struct } }).exports;
+    const { PublicProfile, ProfilePatch } = evalTypescript(typescript, {
+      scope: { Struct },
+    }).exports;
+    const decodePublicProfile = Schema.decodeUnknownSync(PublicProfile);
+    const decodeProfilePatch = Schema.decodeUnknownSync(ProfilePatch);
     const profile = { id: "1", name: "Ada", bio: "Writer" };
     expect(
-      PublicProfileFromUnknown({ ...profile, internalNote: "private" }),
+      decodePublicProfile({ ...profile, internalNote: "private" }),
     ).toEqual(profile);
-    expect(ProfilePatchFromUnknown(profile)).toEqual({
+    expect(decodeProfilePatch(profile)).toEqual({
       name: "Ada",
       bio: "Writer",
     });
-    expect(ProfilePatchFromUnknown({})).toEqual({});
+    expect(decodeProfilePatch({})).toEqual({});
     for (const name of ["", null, undefined]) {
-      expect(() => ProfilePatchFromUnknown({ name })).toThrow();
+      expect(() => decodeProfilePatch({ name })).toThrow();
     }
   });
 
@@ -108,12 +111,13 @@ export schema Profile = { name: Schema.Trim |> check(isMinLength(2)) }
     );
     expect(typescript).not.toContain("Schema.Unknown");
     expect(typescript).toContain("type Name = typeof Name.Type");
-    const { NameFromUnknown, ProfileFromUnknown } =
-      evalTypescript(typescript).exports;
-    expect(NameFromUnknown("  Ada  ")).toBe("Ada");
-    expect(ProfileFromUnknown({ name: " Ada " })).toEqual({ name: "Ada" });
-    expect(() => NameFromUnknown(" a ")).toThrow();
-    expect(() => ProfileFromUnknown({ name: "  " })).toThrow();
+    const { Name, Profile } = evalTypescript(typescript).exports;
+    const decodeName = Schema.decodeUnknownSync(Name);
+    const decodeProfile = Schema.decodeUnknownSync(Profile);
+    expect(decodeName("  Ada  ")).toBe("Ada");
+    expect(decodeProfile({ name: " Ada " })).toEqual({ name: "Ada" });
+    expect(() => decodeName(" a ")).toThrow();
+    expect(() => decodeProfile({ name: "  " })).toThrow();
   });
 
   it("keeps required nullable keys distinct from optional JSNullish keys", async () => {
@@ -127,28 +131,29 @@ export schema Missing = Base |> map(Schema.UndefinedOr)
 export schema Form = Base |> map(JSNullish)
 `),
     );
-    const {
-      NullableFromUnknown,
-      NullishFromUnknown,
-      MissingFromUnknown,
-      FormFromUnknown,
-    } = evalTypescript(typescript, { scope: { Struct } }).exports;
-    expect(() => NullableFromUnknown({})).toThrow();
-    expect(() => NullableFromUnknown({ name: undefined })).toThrow();
-    expect(NullableFromUnknown({ name: null })).toEqual({ name: null });
-    expect(() => NullishFromUnknown({})).toThrow();
-    expect(NullishFromUnknown({ name: undefined })).toStrictEqual({
+    const { Nullable, Nullish, Missing, Form } = evalTypescript(typescript, {
+      scope: { Struct },
+    }).exports;
+    const decodeNullable = Schema.decodeUnknownSync(Nullable);
+    const decodeNullish = Schema.decodeUnknownSync(Nullish);
+    const decodeMissing = Schema.decodeUnknownSync(Missing);
+    const decodeForm = Schema.decodeUnknownSync(Form);
+    expect(() => decodeNullable({})).toThrow();
+    expect(() => decodeNullable({ name: undefined })).toThrow();
+    expect(decodeNullable({ name: null })).toEqual({ name: null });
+    expect(() => decodeNullish({})).toThrow();
+    expect(decodeNullish({ name: undefined })).toStrictEqual({
       name: undefined,
     });
-    expect(() => MissingFromUnknown({ name: null })).toThrow();
+    expect(() => decodeMissing({ name: null })).toThrow();
     for (const input of [
       {},
       { name: undefined },
       { name: null },
       { name: "Ada" },
     ]) {
-      expect(FormFromUnknown(input)).toStrictEqual(input);
+      expect(decodeForm(input)).toStrictEqual(input);
     }
-    expect(() => FormFromUnknown({ name: "x" })).toThrow();
+    expect(() => decodeForm({ name: "x" })).toThrow();
   });
 });

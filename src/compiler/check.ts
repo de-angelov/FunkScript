@@ -105,8 +105,6 @@ export interface CheckOptions {
   maxMatchDepth?: number;
   effectOnly?: string[];
   modularEffectImports?: boolean;
-  /** Export compatibility decoders even without local references (default true). */
-  exportFromUnknown?: boolean;
   noTsPaths?: string[];
   noGlobalThisPaths?: string[];
   barePipelinesPaths?: string[];

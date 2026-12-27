@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
-import { Option } from "effect";
+import { Option, Schema } from "effect";
 import {
   compile,
   execute,
@@ -460,13 +460,14 @@ describe("schema input types", () => {
       "schema-input.fun",
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const { get, PropsFromUnknown } = await execute(source);
+    const { get, Props } = await execute(source);
+    const decodeProps = Schema.decodeUnknownSync(Props);
     expect(Option.isNone(get({}))).toBe(true);
     expect(get({ name: "Ada" })).toEqual(Option.some("Ada"));
-    expect(PropsFromUnknown({})).toEqual({ name: "default" });
-    expect(PropsFromUnknown({ name: undefined })).toEqual({ name: "default" });
-    expect(PropsFromUnknown({ name: "" })).toEqual({ name: "" });
-    expect(() => PropsFromUnknown({ name: null })).toThrow();
+    expect(decodeProps({})).toEqual({ name: "default" });
+    expect(decodeProps({ name: undefined })).toEqual({ name: "default" });
+    expect(decodeProps({ name: "" })).toEqual({ name: "" });
+    expect(() => decodeProps({ name: null })).toThrow();
   });
 
   it("rejects defaults that do not match the decoded field type", async () => {
@@ -481,14 +482,15 @@ describe("schema input types", () => {
     let calls = 0;
     const source =
       "ts { declare function next(): number }\nexport schema Props = { count: Number = next() }";
-    const { PropsFromUnknown } = await execute(source, {
+    const { Props } = await execute(source, {
       scope: { next: () => ++calls },
     });
+    const decodeProps = Schema.decodeUnknownSync(Props);
     expect(calls).toBe(0);
-    expect(PropsFromUnknown({ count: 0 })).toEqual({ count: 0 });
+    expect(decodeProps({ count: 0 })).toEqual({ count: 0 });
     expect(calls).toBe(0);
-    expect(PropsFromUnknown({})).toEqual({ count: 1 });
-    expect(PropsFromUnknown({})).toEqual({ count: 2 });
+    expect(decodeProps({})).toEqual({ count: 1 });
+    expect(decodeProps({})).toEqual({ count: 2 });
   });
 
   it("rejects invalid schema input type arguments", async () => {

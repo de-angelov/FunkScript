@@ -49,7 +49,7 @@ The design rule is simple:
 | Tagged union schema          | `schema Shape =` newline `\| Circle(radius: Number)`                                             |
 | Record schema                | `schema User = { id: UUID, name: NonEmptyString, role: String = "member", bio: Option<String> }` |
 | Imported TS schema           | `User = fromTs(UserProfile)` (derives Effect Schema from TypeScript type)                        |
-| Refined schema               | `schema Age = Int \|> Schema.between(0, 150)`                                                    |
+| Refined schema               | `schema Age = Int \|> Schema.check(Schema.isBetween({ minimum: 0, maximum: 150 }))`              |
 | Schema constructor           | `UUID("1")`, `Age(36)`, `User({ id, name })` (`Name.make` runtime validation + branding)         |
 | Compile-time type alias      | `schema Lookup = (id: String) => Effect<User, NotFound>`                                         |
 | Error                        | `error NotFound = { id: String }`                                                                |
@@ -62,7 +62,7 @@ The design rule is simple:
 | Import                       | `import { Effect } from "effect"`                                                                |
 | Export                       | `export area = (shape: Shape) => ...`                                                            |
 | Barrel re-export             | `export { Circle, Shape } from "./shapes.fun"`                                                   |
-| Raw TS                       | `` `const x = process.env.X` ``                                                                  |
+| Raw TS                       | `ts { const x = process.env.X }`                                                                 |
 | WebAssembly kernel (Wasm)    | `as { export function square(x: f64): f64 { ... } }`                                             |
 | Comment                      | `// line comment`                                                                                |
 
@@ -78,30 +78,30 @@ The language is deliberately smaller than TypeScript. If a JavaScript or TypeScr
 feature has a safer, Effect-native equivalent, the FunkScript surface uses the Effect-native
 form and rejects the other one.
 
-| Job                            | The only FunkScript way                                                 | Lowers to / uses                                                                                 | Not in the surface                                   |
-| ------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Sequence effects               | `effect` block + `<-`                                                   | `Effect.gen` + `yield*`                                                                          | `async`/`await`, `Promise` chains                    |
-| Recoverable error              | `error` + pipeline `catch` or `Effect.catch*`                           | `Schema.TaggedError` + combinators                                                               | `throw`, `try`/`catch`, `finally`                    |
-| Dependency                     | `service` + `Layer` (`Layer.succeed` / `Layer.effect` / `Layer.scoped`) | `Context.Tag` + `Layer`                                                                          | globals, singletons, `process.env`                   |
-| Default data & bindings        | immutable `=` and deeply `readonly` values                              | `const` + `readonly`                                                                             | `let`, `var`, reassigning immutable bindings         |
-| Shallow & deep record update   | `{ ...value, a: 1, b.c: 2 }`                                            | `{ ... }` (shallow) / Mutative `create` (deep)                                                   | deeply nested manual object spreads                  |
-| Imperative data transform      | `mut d = value` + `d.x = 1` (or `\|> mut (d) => ...`)                   | Mutative `create(value, (d) => ...)`                                                             | in-place object/array mutation                       |
-| Local mutable variable         | `mut x = 0` + `x = x + 1`                                               | `let` (+ `create` on path updates)                                                               | `++`, `--`, top-level `mut`                          |
-| Shared/concurrent state        | `Effect.Ref` / `SynchronizedRef` / `Queue`                              | Effect                                                                                           | closure-captured `mut`, module globals               |
-| Concurrency                    | Effect fibers                                                           | Effect                                                                                           | `Promise`, `async`, `await`, `setTimeout`            |
-| Pure collection transform      | Effect `Array`/`Record`/`HashMap`/`Chunk` pipelines                     | Effect modules                                                                                   | `for`, `while`, `forEach` loops, comprehensions      |
-| Effectful iteration            | `Effect.forEach`                                                        | Effect                                                                                           | `for await`, `Promise.all`                           |
-| Validated data & tagged unions | `schema` (records, `?`, `= default`, `\|> Schema.*`, `\| Variant(...)`) | `Schema` + `Data.TaggedEnum` + `typeof Name.Type`                                                | duplicate TS `type` + validator, `enum`, `interface` |
-| Absent / optional value        | `Option` (`Some` / `None`)                                              | `Option`                                                                                         | `null`, `undefined` literals                         |
-| Boundary decoding              | `Unknown` + `raw \|> decode(MyType)`                                    | `Unknown`, `Schema`                                                                              | `any`, `as any`                                      |
-| Value / identity equality      | `#=` / `#!`; `@=` / `@!`                                                | `Equal.equals` for structured values; strict JS equality for primitives; identity for references | coercing equality                                    |
-| Boolean                        | `and` / `or` / `not`                                                    | `&&` / `\|\|` / `!`                                                                              | `&&`, `\|\|`, `!`                                    |
-| Conditional & pattern match    | `match` (value, boolean, `\|> match`, `\| A \| B =>`)                   | ts-pattern (value) / conditional & `if` (boolean)                                                | `if`, `else`, `switch`, ternary `? :`, `return`      |
-| Type-driven placeholder        | `???`                                                                   | `Never` throw + `checker.getContextualType`                                                      | `TODO as any`                                        |
-| Function                       | `=>` lambda; block bodies end in `=> value`                             | arrow function                                                                                   | `function`, method shorthand, classes, `return`      |
-| Module                         | ESM named exports, `export` prefix, `export { ... } from`               | ESM                                                                                              | CommonJS, default exports, local `export { ... }`    |
-| Package                        | npm/pnpm/Bun (or `funkscript add` when planned)                         | npm                                                                                              | a FunkScript registry                                |
-| Build/test                     | Vite / Bun / esbuild & `funkscript test`                                | Vite/Vitest                                                                                      | a second bundler/test runner by default              |
+| Job                            | The only FunkScript way                                                           | Lowers to / uses                                                                                 | Not in the surface                                   |
+| ------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Sequence effects               | `effect` block + `<-`                                                             | `Effect.gen` + `yield*`                                                                          | `async`/`await`, `Promise` chains                    |
+| Recoverable error              | `error` + pipeline `catch` or `Effect.catch*`                                     | `Schema.TaggedError` + combinators                                                               | `throw`, `try`/`catch`, `finally`                    |
+| Dependency                     | `service` + `Layer` (`Layer.succeed` / `Layer.effect`)                            | `Context.Service` + `Layer`                                                                      | globals, singletons, `process.env`                   |
+| Default data & bindings        | immutable `=` and deeply `readonly` values                                        | `const` + `readonly`                                                                             | `let`, `var`, reassigning immutable bindings         |
+| Shallow & deep record update   | `{ ...value, a: 1, b.c: 2 }`                                                      | `{ ... }` (shallow) / Mutative `create` (deep)                                                   | deeply nested manual object spreads                  |
+| Imperative data transform      | `mut d = value` + `d.x = 1` (or `\|> mut (d) => ...`)                             | Mutative `create(value, (d) => ...)`                                                             | in-place object/array mutation                       |
+| Local mutable variable         | `mut x = 0` + `x = x + 1`                                                         | `let` (+ `create` on path updates)                                                               | `++`, `--`, top-level `mut`                          |
+| Shared/concurrent state        | `Effect.Ref` / `SynchronizedRef` / `Queue`                                        | Effect                                                                                           | closure-captured `mut`, module globals               |
+| Concurrency                    | Effect fibers                                                                     | Effect                                                                                           | `Promise`, `async`, `await`, `setTimeout`            |
+| Pure collection transform      | Effect `Array`/`Record`/`HashMap`/`Chunk` pipelines                               | Effect modules                                                                                   | `for`, `while`, `forEach` loops, comprehensions      |
+| Effectful iteration            | `Effect.forEach`                                                                  | Effect                                                                                           | `for await`, `Promise.all`                           |
+| Validated data & tagged unions | `schema` (records, `optionalKey`, `= default`, `\|> Schema.*`, `\| Variant(...)`) | `Schema` + `Data.TaggedEnum` + `typeof Name.Type`                                                | duplicate TS `type` + validator, `enum`, `interface` |
+| Absent / optional value        | `Option` (`Some` / `None`)                                                        | `Option`                                                                                         | `null`, `undefined` literals                         |
+| Boundary decoding              | `Unknown` + `raw \|> decode(MyType)`                                              | `Unknown`, `Schema`                                                                              | `any`, `as any`                                      |
+| Value / identity equality      | `#=` / `#!`; `@=` / `@!`                                                          | `Equal.equals` for structured values; strict JS equality for primitives; identity for references | coercing equality                                    |
+| Boolean                        | `and` / `or` / `not`                                                              | `&&` / `\|\|` / `!`                                                                              | `&&`, `\|\|`, `!`                                    |
+| Conditional & pattern match    | `match` (value, boolean, `\|> match`, `\| A \| B =>`)                             | ts-pattern (value) / conditional & `if` (boolean)                                                | `if`, `else`, `switch`, ternary `? :`, `return`      |
+| Type-driven placeholder        | `???`                                                                             | `Never` throw + `checker.getContextualType`                                                      | `TODO as any`                                        |
+| Function                       | `=>` lambda with a final `=> value` in multi-statement bodies                     | arrow function                                                                                   | `function`, method shorthand, classes, `return`      |
+| Module                         | `export` declarations, `export default`, `export { ... } from`                    | ESM                                                                                              | CommonJS, local `export { ... }`                     |
+| Package                        | npm/pnpm/Bun (or `funkscript add` when planned)                                   | npm                                                                                              | a FunkScript registry                                |
+| Build/test                     | Vite / Bun / esbuild & `funkscript test`                                          | Vite/Vitest                                                                                      | a second bundler/test runner by default              |
 
 ### 0.1 Banned surface
 
@@ -137,7 +137,7 @@ generated output, but not in idiomatic FunkScript:
 - **Symbol booleans:** `&&`, `||`, `!` (use `and`, `or`, `not`).
 - **Competing control flow:** `if`, `else`, `then`, `switch`, ternary `? :`, `return`
   (use `match` or `when`; expression-bodied functions return their expression,
-  while function and effect blocks require an explicit `=> value` return).
+  while multi-statement functions and effect blocks require an explicit return arrow).
 - **Runtime reflection and mutation:** `typeof`, `instanceof`, `in`, `delete`, `eval`,
   `arguments`, `debugger`, `with`, `Object.assign`, and `Object.defineProperty`. Use
   `Schema.is(MySchema)`, `match`, and `{ ...x, a.b: 1 }` / `mut` instead. Type-level `typeof`
@@ -344,7 +344,7 @@ false
 
 - Decimal, hex, binary, octal, float, exponent, and BigInt literals are supported.
 - Neither `null` nor `undefined` is a FunkScript expression literal. Use `Option` (`Some` /
-  `None`) for absence and `Effect.void` for unit effects; use `Option.fromNullable` and
+  `None`) for absence and `Effect.void` for unit effects; use `Option.fromNullishOr` and
   `Option.getOrUndefined` (or raw TypeScript) at a legacy interop boundary.
 
 #### String interpolation and escapes
@@ -662,9 +662,10 @@ const answer = () => 42;
 - Function parameters are always immutable (`readonly`); they cannot be marked `mut` or
   reassigned.
 - A function body is either an inline expression or an indented block.
-- An inline expression is the concise return form. Every function block must end in
-  `=> expr`; the final bare expression is never returned implicitly.
-  Use `when` for early returns, `match` for branching, and `<- Effect.fail(...)` for typed Effect failure.
+- A single expression returns its value whether it follows the arrow on the
+  same line or is indented on the next line. Multi-statement functions must
+  end in `=> expr`. Use `match` for branching and `<- Effect.fail(...)` for typed
+  failure in an effect block.
 - A trailing binding or `mut` assignment does not return a value; use `=> expr`
   to return explicitly.
 - Functions use `name = (params) => ...`. Neither `fn` nor `function` is supported; there is no second function keyword, no method
@@ -702,10 +703,10 @@ export schema Profile = {
 // Decode at a boundary. The named Profile type contains real Options and can
 // be passed between functions and modules without special forwarding rules.
 export readNickname = (profile: Profile) => profile.nickname
-export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnknown(input))
+export fromInput = (input: SchemaInput<Profile>) => readNickname(decodeSync(Profile, input))
 ```
 
-`ProfileFromUnknown` validates and decodes its input; `SchemaInput<Profile>` alone
+`decodeSync(Profile, input)` validates and decodes its input; `SchemaInput<Profile>` alone
 does not. Encoding the decoded value with Effect Schema produces ordinary optional
 JavaScript properties again.
 
@@ -791,7 +792,7 @@ export schema VoteResult =
   | { ok: true, "data": String }
   | { ok: false, "error": String }
 
-export parseVote = (input: Unknown) => StorageVoteFromUnknown(input)
+export parseVote = (input: Unknown) => decodeSync(StorageVote, input)
 ```
 
 These declarations emit Effect schemas and derive their static types. Decoding is
@@ -817,7 +818,7 @@ export describeArticleError = (failure: ArticleError) =>
     | InvalidTitle(title) => "Invalid title: {title}"
 ```
 
-`ArticleErrorFromUnknown` decodes an input via the member schemas. Use
+`decodeSync(ArticleError, input)` decodes an input via the member schemas. Use
 `schema ArticleError = MissingArticle | InvalidTitle` for a type-only alias.
 
 #### Boundary decoding recipe (untrusted input)
@@ -877,10 +878,10 @@ and the decoded domain value carries real `String`/`Option<String>` fields.
 
 Record schemas containing a function or Effect type instead declare a **compile-time
 record contract**. They describe ordinary JavaScript objects and do not provide a
-runtime schema, `FromUnknown` decoder, or `SchemaInput` type. Some contracts also
+runtime schema or `SchemaInput` type. Some contracts also
 provide an explicit checked decoder as described below. This distinction applies to the whole
 record: adding a function or Effect field to a data schema changes it into a contract.
-A contract has no `FromUnknown` decoder or `SchemaInput` type. For the supported case of
+For the supported case of
 non-generic records with synchronous, Void, Promise, or Effect callback fields, the
 compiler generates `NameDecodeChecked(input)` for supported primitives, literals and
 unions, `Array`/`ReadonlyArray` and `Record` containers, defaulted fields, optional
@@ -930,9 +931,9 @@ recovering package contracts.
 
 ### 3.1.1 Explicit returns and conditional execution
 
-An inline expression returns from a lambda. In an indented function block,
-`=> expression` is required for the final return and can also be used for an early
-return (braced function bodies are not supported). A return type precedes `=>`:
+A function can return a single expression, including a multiline `match`.
+For a multi-statement body, indent the statements and end with `=> expression`.
+Braced function bodies are unsupported. A return type precedes the function arrow.
 
 ```funkscript
 absolute = (value: Number): Number =>
@@ -948,12 +949,20 @@ shorthand fields, each of which takes its value from the matching parameter.
 createUser = (name: String, email: String) => { name, email }
 ```
 
-`when` has three forms: `when (condition) => value` returns early from a function (requires `allowEarlyReturns: true`; `match` is the default idiomatic form);
-`when (condition) { ... }` (or an indented body) conditionally executes statements
-and then continues; `| Pattern when condition => value` guards a match arm.
-Early returns require an enclosing function.
+The three forms of `when` have different control flow.
 
-In both `.fun` and `.funx` source files, a function block whose sole body expression is a single expression may return that expression implicitly without a leading `=>`. In `.funx` files, this also applies to a bare JSX element, self-closing element, or fragment:
+- `when (condition) { ... }` executes statements conditionally and then continues.
+  The parser also accepts an indented body and allows the condition without
+  parentheses. The formatter uses parentheses and braces.
+- `when (condition) => value` returns early from the enclosing function.
+  This requires `rules.allowEarlyReturns` to be enabled for the file.
+  Early returns are forbidden inside `par` blocks.
+- `| Pattern when condition => value` guards a `match` arm. A false guard
+  continues to the next arm.
+
+In `.funx`, a single JSX element or fragment can be the returned expression.
+The same single-expression rule applies to ordinary expressions in both
+`.fun` and `.funx` files.
 
 ```funkscript
 export Message = () =>
@@ -964,8 +973,6 @@ export Message = () =>
 export cn = (...inputs: ts { Parameters<typeof cx> }): String =>
   twMerge(cx(...inputs))
 ```
-
-Multi-statement function bodies continue to require an explicit `=> expression` return to distinguish returned values from side effects.
 
 JSX attributes support spreads such as `<Button {...props} disabled={true} />`.
 They retain JavaScript's source-order override behavior. A record parameter with
@@ -1140,9 +1147,8 @@ tier =
 
 ##### Typed comparison shorthand
 
-For readable pipeline and direct comparison expressions, FunkScript supports unqualified
-comparison functions: `lessThan`, `lessThanOrEqualTo`, `greaterThan`, `greaterThanOrEqualTo`,
-and `between` (along with their `is*` aliases like `isLessThan`).
+Use `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThan`,
+`isGreaterThanOrEqualTo` and `between` in pipelines or direct calls.
 
 These resolve against the static type of the operand and lower directly to matching Effect 4
 APIs (such as `Number.isLessThan` or `DateTime.isLessThan`), preserving argument order and
@@ -1150,19 +1156,19 @@ inferred output types:
 
 ```funkscript
 // Pipeline comparison (resolves against static type of score or timestamp)
-isBeforeDeadline = score |> lessThan(deadline)
-isRecent = timestamp |> greaterThanOrEqualTo(cutoff)
+isBeforeDeadline = score |> isLessThan(deadline)
+isRecent = timestamp |> isGreaterThanOrEqualTo(cutoff)
 inRange = score |> between(0, 100)
 
 // Direct-call comparison (preserves argument order: left compared to right)
-isPast = lessThan(currentTimestamp, expiresAt)
+isPast = isLessThan(currentTimestamp, expiresAt)
 ```
 
 Direct calls and pipeline stages lower to the matching Effect companion method:
 
-- `score |> lessThan(target)` -> `Number.isLessThan(score, target)`
-- `lessThan(score, target)` -> `Number.isLessThan(score, target)`
-- `ts |> lessThan(deadline)` -> `DateTime.isLessThan(ts, deadline)`
+- `score |> isLessThan(target)` -> `Number.isLessThan(score, target)`
+- `isLessThan(score, target)` -> `Number.isLessThan(score, target)`
+- `ts |> isLessThan(deadline)` -> `DateTime.isLessThan(ts, deadline)`
 
 When an operand type is not an ordered companion or if resolution is ambiguous, the compiler
 issues a source-mapped `PipelineResolutionError`. Explicit `Module.function` calls (e.g.
@@ -1171,8 +1177,6 @@ issues a source-mapped `PipelineResolutionError`. Explicit `Module.function` cal
 String ordering is deliberately not implicit: choose `String.Order` for stable
 technical values, or construct an explicit locale-aware `Order<String>` with
 `Order.make` and `String.localeCompare` for user-facing text.
-
-Effect companion names follow the installed Effect API; obsolete aliases are rejected.
 
 ### 4.3 Boolean operators
 
@@ -1650,7 +1654,7 @@ keep the bindings from the iteration in which they were created.
 
 A self-call must be the entire returned expression, including in an arm of
 a nested or guarded `match`, after local bindings, or in an early return
-when `allowEarlyReturns` is enabled. The same `rules.maxMatchDepth` applies
+when `rules.allowEarlyReturns` is enabled. The same `rules.maxMatchDepth` applies
 to ordinary and `tailrec` functions. The default allows two levels. Set `1` for
 one level or `0` to remove the limit. Deeper matches report `FS_NESTED_MATCH`.
 See [project policies](https://github.com/de-angelov/FunkScript/blob/main/docs/tooling.md#project-and-folder-policies).
@@ -2048,12 +2052,11 @@ declarations:
 3. **Compile-time `schema` aliases and contracts** (functions `=>`, `Effect<...>`, and callback-bearing records) → pure
    TypeScript `type`.
 4. **Imported TypeScript schemas** (`Name = fromTs(Type)`) → compile-time derived
-   Effect `Schema` + static TypeScript `type` + `NameFromUnknown` decoder.
+   Effect `Schema` and static TypeScript `type`.
 
-The compiler emits a private `NameFromUnknown` helper only when the module
-references it. Exported schemas keep their compatibility helpers by default.
-Applications can set `compiler.exportFromUnknown` to `false` to apply the
-same local-use rule to exported schemas. Migrate external imports first.
+Use `decodeSync(User, raw)` for synchronous validation or `raw |> decode(User)`
+for recoverable failures in an Effect. To pass a decoder as a function,
+use `decodeSync(User)`.
 
 All three named declarations — `schema`, `service`, and `error` — share one header
 shape: `keyword Name [<typeParams>] [tag] = body`. The body is braced when it is a
@@ -2106,14 +2109,14 @@ sync.
 ```funkscript
 export schema Username =
   String
-  |> Schema.trimmed
-  |> Schema.minLength(3)
+  |> Schema.check(Schema.isTrimmed())
+  |> Schema.check(Schema.isMinLength(3))
   |> Schema.brand("Username")
 
 export schema User = {
   id: UUID
   name: Username
-  age: Int |> Schema.between(0, 150)
+  age: Int |> Schema.check(Schema.isBetween({ minimum: 0, maximum: 150 }))
   role: "admin" | "member" = "member"
   bio: Option<NonEmptyString>
   visits: NonNegativeInt = 0
@@ -2127,8 +2130,8 @@ import { Effect, Schema, pipe } from "effect";
 
 export const Username = pipe(
   Schema.String,
-  Schema.trimmed(),
-  Schema.minLength(3),
+  Schema.check(Schema.isTrimmed()),
+  Schema.check(Schema.isMinLength(3)),
   Schema.brand("Username"),
 );
 export type Username = typeof Username.Type;
@@ -2136,8 +2139,11 @@ export type Username = typeof Username.Type;
 export const User = Schema.Struct({
   id: Schema.UUID,
   name: Username,
-  age: pipe(Schema.Int, Schema.between(0, 150)),
-  role: Schema.Literal("admin", "member").pipe(
+  age: pipe(
+    Schema.Int,
+    Schema.check(Schema.isBetween({ minimum: 0, maximum: 150 })),
+  ),
+  role: Schema.Union([Schema.Literal("admin"), Schema.Literal("member")]).pipe(
     Schema.withDecodingDefaultType(Effect.sync(() => "member")),
   ),
   bio: Schema.OptionFromOptionalNullOr(Schema.NonEmptyString, {
@@ -2330,13 +2336,10 @@ non-deterministic or reuse state. Defaults do not emit constructor defaults, so
 `Schema.make` and in-memory construction still require the field. 3. **Deeply `readonly` at rest:** All fields in a `schema` are `readonly` in the static type
 inferred by `Schema.Struct`. Updating a value produces a new immutable value via
 `{ ...user, a.b: 1 }` or a `mut` copy-on-write draft (backed by Mutative's `create`, see
-§6.2). 4. **Refinement pipelines in schemas:** Any data type or record field type can pipe into
-`Schema` combinators using `|>` (`Int |> Schema.between(0, 150)`,
-`string |> Schema.pattern(/^[a-z]+$/)`). Schema combinators may also be written as
-unqualified calls in these pipelines (`Int |> between(0, 150)`, `String |> trimmed`);
-they resolve to `Schema` like other native data-type companions. Zero-argument Schema
-combinators in a schema pipeline (`Schema.trimmed`, `Schema.nonEmptyString`) may be
-written with or without `()`. 5. **Compile-time-only `schema` declarations:** When a `schema` contains non-serializable
+§6.2). 4. **Refinement pipelines in schemas:** Use `Schema.check` with a filter on a
+schema or a record field. For example, `Int |> Schema.check(Schema.isGreaterThanOrEqualTo(0))`
+requires a nonnegative integer. Use `String |> Schema.check(Schema.isPattern(/^[a-z]+$/))`
+to accept only lowercase ASCII letters. 5. **Compile-time-only `schema` declarations:** When a `schema` contains non-serializable
 constructs — function arrows `=>`,
 `Effect<...>`, `Layer<...>`, `Stream<...>`, services, or `unknown` — the compiler emits
 a pure TypeScript `type` alias only:
@@ -2422,8 +2425,8 @@ export schema Color =
 ```
 
 Compiles to `Data.TaggedEnum`, positional constructor functions, and — for monomorphic
-unions — a runtime `Schema.TaggedUnion` companion with a `NameFromUnknown` decoder. Generic
-tagged unions are compile-time only at runtime for now.
+unions — a runtime `Schema.TaggedUnion` companion. Non-recursive, unconstrained generic
+unions emit a schema factory.
 
 ```ts
 export type Shape = Data.TaggedEnum<{
@@ -2443,8 +2446,6 @@ export const Shape = Schema.TaggedUnion({
   Circle: { radius: Schema.Number },
   Rect: { width: Schema.Number, height: Schema.Number },
 });
-export const ShapeFromUnknown = (input: unknown): Shape =>
-  Schema.decodeUnknownSync(Shape)(input);
 
 export type Color = Data.TaggedEnum<{
   Red: {};
@@ -2462,8 +2463,6 @@ export const Color = Schema.TaggedUnion({
   Green: {},
   Blue: {},
 });
-export const ColorFromUnknown = (input: unknown): Color =>
-  Schema.decodeUnknownSync(Color)(input);
 ```
 
 Tagged unions may declare type parameters:
@@ -2502,7 +2501,7 @@ Rules:
   unconstrained runtime schema factories are supported. Recursive and constrained unions
   remain type-only at runtime.
 - A monomorphic exported tagged-union `schema` exports the static type, its variant
-  constructors, a `Schema.TaggedUnion` companion, and a `NameFromUnknown` decoder. The
+  constructors and a `Schema.TaggedUnion` companion. The
   internal `$Shape` helper is private to the module. Generic exported unions export the
   type and constructors only. Construct variants with `Circle(...)`/`Red`, and use `Shape`
   as the type.
@@ -2590,7 +2589,6 @@ For `export User = fromTs(UserProfile)`, the compiler emits:
 
 1. **A callable Effect schema** that decodes synchronously with `User(input)`.
 2. **A static TypeScript type alias:** `export type User = typeof User.Type;`
-3. **A compatibility helper** named `UserFromUnknown` that calls `User(input)`.
 
 The exported type is available to other tooling. With a generated type view
 (`funkscript typegen` or the Vite `types` option) or the TypeScript 7 content
@@ -3216,7 +3214,7 @@ export fetchLimited = par (2) {
 }
 ```
 
-> **Safety invariant**: Early returns (`when (...) =>`, when enabled via `allowEarlyReturns: true`) are statically rejected inside `par` blocks to prevent leaving sibling fibers in an ambiguous or orphaned state.
+> **Safety invariant**: Early returns (`when (...) =>`, when enabled via `rules.allowEarlyReturns`) are statically rejected inside `par` blocks to prevent leaving sibling fibers in an ambiguous or orphaned state.
 
 Destructured effect results are unpacked before the implicit record is returned:
 
@@ -3550,10 +3548,13 @@ clean way to separate transport shapes from domain logic.
 Rules:
 
 - ES module syntax only. No `require`, `module.exports`, or dynamic `import()`.
-- Module specifiers are preserved in emitted TypeScript. Choose specifiers supported by
-  the target runtime or bundler; project checking also discovers local FunkScript imports.
+- By default, the compiler rewrites relative `.fun`, `.funx`, `.ts` and `.tsx`
+  imports and re-exports to `.js`. Bundler plugins preserve source paths
+  so the bundler can resolve them.
 - Top-level declarations are private unless prefixed with `export`.
-- Export declarations and default exports (`export default expression`) are supported.
+  Each module may also have one `export default expression`.
+- Use `export { Name } from "./other.fun"` to re-export a name. To export a
+  local declaration, put `export` on the declaration itself.
 - Static imports support side-effect-only, default, namespace, named, and combined default
   plus named or namespace forms. Named specifiers may use `default as name` and `type`.
   Type-only imports can use a default, namespace, or named clause; a type-only default
@@ -3571,6 +3572,7 @@ export schema Shape = | Circle(radius: Number) | Rect(width: Number, height: Num
 export error NotFound = { id: String }
 export service Greeter = { greet: (name: String) => Effect<String> }
 export { Name } from "./other.fun"
+export default name
 ```
 
 ---
@@ -3624,7 +3626,7 @@ with typed Effect primitives by default:
 | `HashMap<K, V>`, `HashSet<T>` | `effect/HashMap`, `effect/HashSet`        | Structural equality; replaces mutable `Map`/`Set`          |
 
 `Number` is supported; use `Int`, `Float`, or `Decimal` when stronger domain constraints are required.
-Any numeric or date type can be refined with `|> Schema.*` (`Int |> Schema.between(1, 100)`).
+Any numeric or date type can be refined with `|> Schema.*` (`Int |> Schema.check(Schema.isBetween({ minimum: 1, maximum: 100 }))`).
 
 ### 12.3 Static guarantees and runtime boundaries
 
@@ -3790,27 +3792,14 @@ export checkout = (user: User, cart: Cart) =>
   }
 ```
 
-How `???` works:
+Run `funkscript query src/checkout.fun` to locate holes and inspect each
+label and expected type when TypeScript can infer it.
 
-1. **Lowering (`never`):** The compiler lowers `???` to
-   `(() => { throw new Error("not implemented: charge payment provider"); })()`, which
-   TypeScript infers as type `never` (the bottom type, assignable to any expected type
-   without poisoning surrounding inference like `any` would).
-2. **Contextual type and scope inspection:** During the post-typecheck pass, the compiler
-   queries TypeScript's `checker.getContextualType(node)` and `checker.getSymbolsInScope(node)`
-   at the hole's AST node and reports the expected type alongside relevant local bindings:
-   ```text
-   warning[funkscript/typed-hole]: Unfinished hole `???` ("charge payment provider")
-     at src/checkout.fun:5:5
-     | Expected type: Effect<Receipt, PaymentError, never>
-     | In scope:
-     |   user  : User
-     |   cart  : Cart
-     |   total : number
-   ```
-3. **Diagnostics:** `???` is a compile **error** in `funkscript check` and `funkscript build`, so an
-   unfinished hole does not ship. Set `allowHoles` in `funkscript.config.fun` (a boolean, or a list of
-   project paths) to suppress that error while sketching. A hole that is reached at runtime still throws.
+By default, `funkscript check` and `funkscript build` reject unfinished holes.
+While sketching, set `rules.allowHoles` in `funkscript.config.fun` to `true`
+or a list of project paths. If execution reaches a hole, the generated
+expression throws an error such as `Typed hole reached: charge payment provider`.
+Its inferred type is `never`.
 
 ---
 
@@ -3920,7 +3909,7 @@ import { Array, Console, Effect, Schema } from "effect"
 
 export schema User = {
   id: NonEmptyString
-  name: NonEmptyString |> Schema.trimmed
+  name: String |> Schema.check(Schema.isTrimmed()) |> Schema.check(Schema.isMinLength(1))
   active: Boolean
   logins: NonNegativeInt
 }
@@ -3984,7 +3973,7 @@ statement      = importDecl
                | mutBinding
                | assignStmt
                | "=>" expression
-               | "when" "(" expression ")" ( "=>" expression | block | bracedBlock )
+               | "when" expression ( "=>" expression | block | bracedBlock )
                | expression ;
 
 exportDecl     = "export" ( "default" expression | schemaDecl | errorDecl | serviceDecl | binding | reExport ) ;
@@ -4146,8 +4135,8 @@ These are the choices that came out of checking the surface for ambiguity:
 | No dedicated `layer` keyword                                                  | `Svc { ... }` and `Svc { effect { ... } }` use ordinary Effect layers for service construction.                                                                                                                                                                     |
 | No `>>` point-free composition operator                                       | Point-free `flow(f, g)` degrades TypeScript generic type inference; `(x) => x \|> f \|> g` is explicit and preserves contextual inference.                                                                                                                          |
 | No `return` keyword                                                           | Function and effect blocks return with `=> value`; expression-bodied functions and match arms produce their expression.                                                                                                                                             |
-| No `undefined` expression literal                                             | Alongside `null`, `undefined` is banned in expressions; use `Option` (`Option.none()`, `Option.fromNullable`, `Option.getOrUndefined`) or `Effect.void`.                                                                                                            |
-| Typed holes (`???`)                                                           | Lowers to `never`-typed throw and inspects `checker.getContextualType` + scope symbols; warns in `dev`/`check`, fails in `build`.                                                                                                                                   |
+| No `undefined` expression literal                                             | Alongside `null`, `undefined` is banned in expressions; use `Option` (`Option.none()`, `Option.fromNullishOr`, `Option.getOrUndefined`) or `Effect.void`.                                                                                                           |
+| Typed holes (`???`)                                                           | `query` reports the expected type when available. `check` and `build` reject unfinished holes by default.                                                                                                                                                           |
 | Constructor-header cache for `match`                                          | Resolves tagged-union `schema` and `error` positional field names across `.fun` files so generated TypeScript keeps readable named destructuring without `_0`, `_1` tuple pollution.                                                                                |
 | `=>` in both terms and types                                                  | One arrow in the entire language (`(a: A) => B` for both lambdas and function types, compiling to `=>` in TypeScript); the same arrow is used throughout.                                                                                                           |
 | No TypeScript `as` casts (Option C)                                           | TypeScript `as T` / `as any` / `as const` assertions are not supported (`as` is only for `as { ... }` AssemblyScript kernels and import aliases); `UUID("1")` / `Pair([1, "ok"])` use schema constructors, so brands cannot be forged and narrowing is non-magical. |
@@ -4156,7 +4145,7 @@ These are the choices that came out of checking the surface for ambiguity:
 | `run*` only in `entry` modules                                                | Library code describes effects; `export main` is run once with `runMain`, and every Promise boundary is listed in `funkscript.config.fun`.                                                                                                                          |
 | No `go` / `chan` / `select` syntax                                            | Effect fibers, `Queue`, and `Effect.race` already are goroutines, channels, and select — structured, interruptible, and typed. `forkScoped` is the default fork; `forkDetach` and unbounded concurrency are flagged.                                                |
 | `and`/`or`/`not` only                                                         | One boolean spelling; symbols are rejected, not normalized.                                                                                                                                                                                                         |
-| Only `match` (no `if`, `then`, `else`, `switch`, or `? :`)                    | One branching construct for both structural patterns (`match x`) and boolean conditions (`match` without a scrutinee), keeping the active keyword set to 20.                                                                                                        |
+| `match` for branching and `when` for conditional execution                    | `match x` checks structural patterns. Subjectless `match` checks boolean conditions. `when` guards an arm, a block of statements or an enabled early return.                                                                                                        |
 | No bitwise operators                                                          | `\|` already has a language meaning; bitwise is rare and explicit via raw TS.                                                                                                                                                                                       |
 | Capitalization is semantic                                                    | Pattern bindings vs. constructors need no guessing.                                                                                                                                                                                                                 |
 | `_tag` reserved                                                               | The Effect/ts-pattern discriminant cannot be accidentally shadowed.                                                                                                                                                                                                 |

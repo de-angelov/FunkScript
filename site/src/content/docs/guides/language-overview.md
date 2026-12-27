@@ -514,9 +514,9 @@ typed comparison shorthand instead.
 isValid = score >= 0 and score <= 100
 
 // Typed comparison shorthand, resolved from the operand's static type
-isBeforeDeadline = score |> lessThan(deadline)
+isBeforeDeadline = score |> isLessThan(deadline)
 inRange = score |> between(0, 100)
-isExpired = now |> greaterThan(token.expiresAt)
+isExpired = now |> isGreaterThan(token.expiresAt)
 
 // Explicit ordering
 isBefore = name |> Order.isLessThan(String.Order)("m")
@@ -891,8 +891,7 @@ export schema Color =
 ```
 
 Tagged unions lower to `Data.TaggedEnum`, positional constructor functions, and runtime
-schema companions. Monomorphic unions emit a `Schema.TaggedUnion` with a `NameFromUnknown`
-decoder; non-recursive, unconstrained generic unions emit a schema factory that takes one
+schema companions. Monomorphic unions emit a `Schema.TaggedUnion` companion. Non-recursive, unconstrained generic unions emit a schema factory that takes one
 schema per type parameter. Recursive and constrained unions remain type-only. Variant names are
 UpperCamel and unique within the module. A nullary variant is a value: `Red`, not `Red()`.
 
@@ -928,12 +927,11 @@ export schema Lookup = (id: String) => Effect<User, NotFound>
 
 Using a compile-time-only schema in value position, such as passing it to `Schema.decodeUnknown`,
 is a compiler error. A record containing a function or Effect field is likewise a contract; it
-has no `FromUnknown` decoder or `SchemaInput` type.
+has no runtime decoder or `SchemaInput` type.
 
 ### Imported TypeScript schemas
 
-`Name = fromTs(Type)` derives an Effect `Schema`, a static type, and a `NameFromUnknown`
-decoder from an imported TypeScript type:
+`Name = fromTs(Type)` derives an Effect `Schema` and a static type from an imported TypeScript type:
 
 ```funkscript
 import { fromTs } from "funkscript/schema"
@@ -954,7 +952,7 @@ it does not decode, validate, or apply defaults.
 
 ```funkscript
 export readNickname = (profile: Profile) => profile.nickname
-export fromInput = (input: SchemaInput<Profile>) => readNickname(ProfileFromUnknown(input))
+export fromInput = (input: SchemaInput<Profile>) => readNickname(decodeSync(Profile, input))
 ```
 
 ## Errors and failure
@@ -1354,7 +1352,7 @@ Use `funkscript escape-audit` to find explicit escapes in a project.
 
 ### Imported TypeScript types as schemas
 
-`Name = fromTs(Type)` derives a runtime Effect `Schema` and a `NameFromUnknown` decoder
+`Name = fromTs(Type)` derives a runtime Effect `Schema`
 from an imported TypeScript type:
 
 ```funkscript
@@ -1363,7 +1361,7 @@ import type { UserProfile } from "./schema-types.js"
 
 export User = fromTs(UserProfile)
 
-export decodeUser = (raw: Unknown) => UserFromUnknown(raw)
+export decodeUser = (raw: Unknown) => decodeSync(User, raw)
 ```
 
 The referenced type must be imported or declared locally in a `ts { ... }` block. Derivation is

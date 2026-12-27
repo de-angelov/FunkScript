@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { Emitter } from "../src/emitter/emitter.js";
 import { Lexer } from "../src/lexer/lexer.js";
@@ -21,8 +22,8 @@ export schema Msg = | Run(callback: Callback) | Stop
 export schema Container = { msg: Msg }`;
     const { typescript } = await compile(source);
     expect(typescript).not.toContain("Schema.Unknown");
-    expect(typescript).not.toContain("MsgFromUnknown");
-    expect(typescript).not.toContain("ContainerFromUnknown");
+    expect(typescript).not.toContain("export const Msg =");
+    expect(typescript).not.toContain("export const Container =");
     const { Run } = await execute(source);
     expect(Run((s: string) => s.trim()).callback(" x ")).toBe("x");
   });
@@ -55,14 +56,13 @@ export Person = fromTs(Remote)`;
         "export schema Props = { item: Box<Number>, onClick: () => Void }",
     );
     expect(typescript).toContain("Box<number>");
-    expect(typescript).not.toContain("PropsFromUnknown");
+    expect(typescript).not.toContain("export const Props =");
     expect(typescript).not.toContain("Schema.Unknown");
   });
 
   it("continues to accept intentionally unknown values", async () => {
-    const { BoxFromUnknown } = await execute(
-      "export schema Box = { payload: Unknown }",
-    );
-    expect(BoxFromUnknown({ payload: [1] })).toEqual({ payload: [1] });
+    const { Box } = await execute("export schema Box = { payload: Unknown }");
+    const decodeBox = Schema.decodeUnknownSync(Box);
+    expect(decodeBox({ payload: [1] })).toEqual({ payload: [1] });
   });
 });

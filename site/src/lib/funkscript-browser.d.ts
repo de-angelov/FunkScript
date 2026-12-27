@@ -28,7 +28,6 @@ export declare function compileFunkScript(
     filename?: string;
     jsx?: boolean;
     modularEffectImports?: boolean;
-    exportFromUnknown?: boolean;
     guardAddition?: boolean;
     includeIdentifierOffsets?: boolean;
   },

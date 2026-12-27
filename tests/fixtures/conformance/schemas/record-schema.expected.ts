@@ -5,4 +5,3 @@ export const User = Schema.Struct({
   name: Schema.String
 });
 export type User = typeof User.Type;
-export const UserFromUnknown = (input: unknown): User => Schema.decodeUnknownSync(User)(input);
