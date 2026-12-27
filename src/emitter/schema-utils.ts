@@ -233,15 +233,6 @@ function emitRefinementStage(
   return emitRefinementExpression(ctx, stage);
 }
 
-/** Emits an opaque Schema.Codec cast for unresolved external TypeScript types. */
-export function emitUnknownSchemaCast(
-  ctx: SchemaEmitterContext,
-  typeNode: TypeNode,
-): string {
-  ctx.addEffectImport("Schema");
-  return `(Schema.Unknown as unknown as Schema.Codec<${ctx.emitTypeNode(typeNode)}>)`;
-}
-
 export function extractOptionInnerType(
   typeNode: TypeNode,
 ): TypeNode | undefined {

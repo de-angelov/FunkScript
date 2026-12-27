@@ -168,6 +168,7 @@ export function validateNumericComparisons(
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
   pipelineFacts?: Pick<
     EmitterOptions,
+    | "importedSchemaFields"
     | "pipelineCompanions"
     | "pipelineStageInputCompanions"
     | "stageResolutions"

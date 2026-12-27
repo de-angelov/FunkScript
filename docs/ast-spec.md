@@ -135,6 +135,7 @@ export interface TypeSignatureSchema extends NodeBase {
 export interface ErrorDeclaration extends NodeBase {
   kind: "ErrorDeclaration";
   id: UpperIdentifier;
+  payload?: TypeReferenceNode; // Named record schema, with an empty fields array.
   fields: ErrorField[];
 }
 

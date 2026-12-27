@@ -464,6 +464,8 @@ export class Formatter {
   }
 
   private formatErrorDeclaration(decl: ErrorDeclaration): string {
+    if (decl.payload)
+      return `error ${decl.id.name} = ${decl.payload.name.name}`;
     const typeParams = this.formatTypeParameters(decl.typeParams);
     if (decl.fields.length === 0) {
       return `error ${decl.id.name}${typeParams} = {}`;

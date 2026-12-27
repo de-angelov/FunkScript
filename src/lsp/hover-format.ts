@@ -470,6 +470,8 @@ function formatErrorSignature(
   isExported: boolean,
 ): string {
   const prefix = isExported ? "export " : "";
+  if (decl.payload)
+    return `${prefix}error ${decl.id.name} = ${decl.payload.name.name}`;
   const typeParams = formatDeclarationTypeParams(decl.typeParams);
   if (decl.fields.length === 0) {
     return `${prefix}error ${decl.id.name}${typeParams} = {}`;

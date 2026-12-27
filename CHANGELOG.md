@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Share a record schema between tagged errors with `error ValidationError = FieldIssue`.
+  Each error retains its own tag and reuses the record's field validators.
+
+- **Breaking change** — Reject missing runtime field decoders instead of
+  accepting unchecked inputs. Tagged unions containing static contracts
+  retain their constructors and types without an unsafe decoder.
+- Match fields derived with `map(JSNullish)` or `map(NullishOr)` directly,
+  including through literal `pick` and `omit` projections and re-exports.
+  This also works for records from `fromTs`, `fromZod` and `fromValibot`.
+
 - Preserve qualified Effect decoders such as `Schema.Trim` in schema
   pipelines and record fields so checks run on the decoded value.
 - Derive fields with `map(NullOr)`, `map(UndefinedOr)`, `map(NullishOr)`

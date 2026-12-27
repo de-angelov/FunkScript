@@ -352,6 +352,8 @@ export class DefinitionFinder {
           };
           return;
         }
+        if (decl.kind === "ErrorDeclaration" && decl.payload)
+          this.visitTypeNode(decl.payload, scope);
         for (const field of declarationFields(decl) ?? []) {
           if (this.isCursorIn(field.name)) {
             this.found = {

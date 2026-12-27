@@ -1035,7 +1035,7 @@ Declares a typed error schema backed by Schema.TaggedError.
 error ErrorName = { field: Type, ... }
 ```
 
-Defines a domain error with a discriminator `_tag` matching the error name. Generic errors (`error Box<T extends String> = { ... }`) emit a typed `Box<T>` error and constructor. Every type parameter must be constrained to a runtime schema-backed type; unconstrained parameters are rejected so fields never silently validate with `Schema.Unknown`.
+Defines a domain error with a discriminator `_tag` matching the error name. Reuse an existing record schema with `error ValidationError = FieldIssue`. Generic errors (`error Box<T extends String> = { ... }`) emit a typed `Box<T>` error and constructor. Every type parameter must be constrained to a runtime schema-backed type; unconstrained parameters are rejected so fields never silently validate with `Schema.Unknown`.
 
 Because errors are typed values rather than unchecked runtime exceptions, they appear explicitly in the `E` channel of `Effect<A, E, R>` and can be matched by tag.
 

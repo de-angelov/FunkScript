@@ -169,6 +169,8 @@ export interface ErrorDeclaration extends NodeBase {
   kind: "ErrorDeclaration";
   id: UpperIdentifier;
   typeParams?: TypeParameter[];
+  /** Named runtime record schema, mutually exclusive with inline fields. */
+  payload?: TypeReferenceNode;
   fields: ErrorField[];
 }
 

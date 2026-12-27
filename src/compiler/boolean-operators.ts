@@ -41,6 +41,7 @@ export function validateBooleanOperators(
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
   pipelineFacts?: Pick<
     EmitterOptions,
+    | "importedSchemaFields"
     | "pipelineCompanions"
     | "pipelineStageInputCompanions"
     | "stageResolutions"

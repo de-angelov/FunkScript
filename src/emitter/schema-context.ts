@@ -35,6 +35,7 @@ export interface SchemaEmitterContext {
   checkedCallbackKinds: Set<string>;
   checkedDecoderSkips?: Map<string, CheckedDecoderSkip>;
   options: {
+    allowAmbiguousPipeline?: boolean;
     importedSchemas?: ReadonlyMap<string, string>;
     importedIdentitySchemas?: ReadonlySet<string>;
     importedDataSchemas?: ReadonlySet<string>;

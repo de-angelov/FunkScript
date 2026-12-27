@@ -335,7 +335,11 @@ export function emitErrorDeclaration(
 
   const className = `${name}$Class`;
   const argsType = `${name}$Args`;
-  const classBody = fields ? `{\n${fields}\n}` : "{}";
+  const classBody = decl.payload
+    ? ctx.emitExpression(decl.payload.name)
+    : fields
+      ? `{\n${fields}\n}`
+      : "{}";
   return `${exp}class ${className} extends Schema.TaggedError<${className}>()("${name}", ${classBody}) {}\n${exp}type ${name} = InstanceType<typeof ${className}>;\ntype ${argsType} = ConstructorParameters<typeof ${className}>[0];\n${exp}const ${name} = function (args: ${argsType}): ${name} {\n  return new ${className}(args);\n} as {\n  (args: ${argsType}): ${name};\n  new (args: ${argsType}): ${name};\n};`;
 }
 

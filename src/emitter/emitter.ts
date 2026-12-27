@@ -1,3 +1,4 @@
+import { collectNullishSchemas } from "../compiler/schemas/nullish-projection.js";
 import { nullishRefinementType } from "../ast/fields.js";
 import { isSchemaAdapter } from "./imports.js";
 import { emitTailLoop, tailArguments } from "./tailrec.js";
@@ -466,6 +467,8 @@ export class Emitter {
     // still needs the bindings from the complete source program.
     let unsafeSchemaBinding = false;
     const allItems = (contextProgram ?? program)?.body ?? [];
+    if (!options.importedNullishSchemas)
+      collectNullishSchemas(allItems, this.nullishSchemaFields);
     const schemaAdapters = new Set<string>();
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
@@ -579,6 +582,14 @@ export class Emitter {
     const staticTypeNames = new Set<string>();
     for (const [name] of this.recordContracts) staticTypeNames.add(name);
     for (const item of allItems) {
+      if (item.kind === "ImportDeclaration") {
+        for (const spec of item.specifiers)
+          if (item.isTypeOnly || spec.isTypeOnly)
+            staticTypeNames.add(spec.local.name);
+        if (item.isTypeOnly && item.defaultBinding)
+          staticTypeNames.add(item.defaultBinding.name);
+        continue;
+      }
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
         decl.kind === "SchemaDeclaration" &&
@@ -665,7 +676,9 @@ export class Emitter {
         }
       }
     }
-    const localErrors = localErrorDeclarations(allItems);
+    const localErrors = localErrorDeclarations(allItems, (name) =>
+      options.importedSchemaFields?.get(name),
+    );
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
@@ -733,7 +746,8 @@ export class Emitter {
           item.kind === "ExportDeclaration" ? item.declaration : item;
         if (
           decl.kind === "SchemaDeclaration" &&
-          decl.body.kind === "RecordSchema" &&
+          (decl.body.kind === "RecordSchema" ||
+            decl.body.kind === "TaggedUnionSchema") &&
           !staticTypeNames.has(decl.id.name)
         ) {
           const visibleStatics = new Set(staticTypeNames);
@@ -766,6 +780,7 @@ export class Emitter {
             !staticTypeNames.has(decl.id.name)) ||
           decl.body.kind === "StructuralUnionSchema" ||
           (decl.body.kind === "TaggedUnionSchema" &&
+            !staticTypeNames.has(decl.id.name) &&
             !decl.typeParams?.length &&
             !this.recursiveTaggedUnions.has(decl.id.name)) ||
           decl.body.kind === "RefinementSchema" ||
@@ -791,11 +806,51 @@ export class Emitter {
         this.genericSchemaDeclarations.set(decl.id.name, decl);
       } else if (
         decl.body.kind === "TaggedUnionSchema" &&
+        !staticTypeNames.has(decl.id.name) &&
         this.canEmitGenericTaggedUnion(decl)
       ) {
         this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);
         this.genericSchemaDeclarations.set(decl.id.name, decl);
       }
+    }
+    for (const error of localErrors.values()) {
+      if (!error.payload) continue;
+      const payload = error.payload.name.name;
+      const imported = this.userImportBindings.has(payload);
+      const fields = this.schemaRecordFields.get(payload);
+      // Early TypeScript probes do not carry the imported field table.
+      if (imported && !fields && options.allowAmbiguousPipeline) continue;
+      if (
+        !fields ||
+        staticTypeNames.has(payload) ||
+        this.genericDataSchemas.has(payload) ||
+        (!imported && !this.runtimeSchemaNames.has(payload))
+      )
+        throw new FunkScriptError(
+          `Error '${error.id.name}' requires a named runtime record schema. '${payload}' is not a concrete record schema.`,
+          error.payload.span,
+        );
+      if (
+        !imported &&
+        allItems.some((item) => {
+          const decl =
+            item.kind === "ExportDeclaration" ? item.declaration : item;
+          return (
+            decl.kind === "SchemaDeclaration" &&
+            decl.id.name === payload &&
+            decl.span.start.offset > error.span.start.offset
+          );
+        })
+      )
+        throw new FunkScriptError(
+          `Declare schema '${payload}' before error '${error.id.name}'.`,
+          error.payload.span,
+        );
+      if (fields.some((field) => field.name.name === "_tag"))
+        throw new FunkScriptError(
+          "Error payloads cannot declare '_tag'. The error name supplies the tag.",
+          error.payload.span,
+        );
     }
   }
 

@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import { isJSNullishType } from "../ast/fields.js";
 import type {
   RecordSchema,
+  TaggedUnionSchema,
   RecordTypeNode,
   Span,
   TypeNode,
@@ -25,9 +26,9 @@ export function isEffectSchemaValue(type: TypeNode): boolean {
   );
 }
 
-/** A record containing callable or Effect types is a static contract, not a codec. */
+/** Records and tagged unions with static payloads cannot validate those fields at runtime. */
 export function isRecordContract(
-  schema: RecordSchema,
+  schema: RecordSchema | TaggedUnionSchema,
   staticTypeNames?: Set<string>,
 ): boolean {
   const isStatic = (type: TypeNode): boolean => {
@@ -52,6 +53,10 @@ export function isRecordContract(
     }
     return false;
   };
+  if (schema.kind === "TaggedUnionSchema")
+    return schema.variants.some((variant) =>
+      variant.fields.some((field) => isStatic(field.typeAnnotation)),
+    );
   return schema.fields.some((field) => isStatic(field.typeAnnotation));
 }
 

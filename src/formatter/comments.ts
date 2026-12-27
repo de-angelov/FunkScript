@@ -289,7 +289,7 @@ export class CommentAttachments {
       case "ServiceDeclaration":
         return node.members;
       case "ErrorDeclaration":
-        return node.fields;
+        return node.payload ? [node.payload] : node.fields;
       case "BlockStatement":
         return [
           ...node.statements,

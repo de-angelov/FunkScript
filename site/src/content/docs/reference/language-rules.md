@@ -2260,11 +2260,30 @@ schema FormInput = EditableProfile |> map(JSNullish)
 schema Name = Schema.Trim |> check(isMinLength(2))
 ```
 
+For a known record, the compiler follows nullish fields through literal
+`pick` and `omit` lists and named imports or re-exports. You can match a
+derived field directly. For example, an omitted bio keeps the existing
+value, a null clears it, and supplied text replaces it.
+
+```funkscript
+updateBio = (patch: FormInput, current: String) =>
+  match patch.bio
+    | None(Undefined) => current
+    | None(Null) => ""
+    | Some(value) => value |> trim
+```
+
+A custom field transformation or a dynamic key list can obscure the
+resulting shape. Use an explicit `JSNullish<T>` annotation in those cases.
+
 The `Name` decoder trims the input before checking its length. Qualified
 Effect schema values such as `Schema.Trim` also work in record fields.
 
 Plain `fromZod(z.object(...))` and `fromValibot(v.object(...))` bindings
-support the same projections. The derived Effect struct uses each retained
+support the same projections. For these objects and records derived with
+`fromTs`, you can match fields after `map(JSNullish)` or `map(NullishOr)`
+directly, just like `patch.bio` above. The checker verifies each property
+against the projected type. The derived Effect struct uses each retained
 field's external decoder, including field checks and transformations.
 Use an asynchronous decoder for asynchronous validators. The original
 binding still runs the complete external validator.
@@ -2497,6 +2516,31 @@ The constructor takes a record of field values.
 Effect.fail(NotFound({ id }))
 Effect.fail(Boom({}))
 ```
+
+To share a payload between errors, declare a record schema once and use
+its name after `=`. Each error retains its own tag and constructor.
+
+```funkscript
+schema FieldIssue = {
+  field: String |> check(isMinLength(1))
+  message: String
+}
+
+export error ValidationError = FieldIssue
+export error RegistrationError = FieldIssue
+export schema AppError = | ValidationError | RegistrationError
+
+export describeIssue = (issue: AppError) =>
+  match issue
+    | ValidationError(field, message) => "{field} failed validation. {message}"
+    | RegistrationError(field, message) => "{field} blocked registration. {message}"
+```
+
+Construct an instance with `ValidationError({ field: "email", message: "Required" })`.
+The original record supplies the validators and field order for positional
+patterns. Declare the record before the error or import it by name from a
+FunkScript module. Use a concrete record declaration with a runtime decoder.
+Generic errors still require inline fields.
 
 Fields are readonly, and `_tag` is reserved for the error name. FunkScript emits a
 `Schema.TaggedError` class and a constructor that creates an instance of it. Use the

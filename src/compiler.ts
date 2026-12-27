@@ -745,6 +745,7 @@ export const compileString = (
             options?.pipelineAnalysisOnly,
             importedNullishSchemas,
             importedTaggedUnionVariants,
+            importedSchemaFields,
           );
           if (passTiming)
             passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
@@ -760,6 +761,7 @@ export const compileString = (
             };
           }
           const pipelineFacts = {
+            importedSchemaFields,
             pipelineCompanions,
             pipelineStageInputCompanions: stageInputCompanions,
             stageResolutions,

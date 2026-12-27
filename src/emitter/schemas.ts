@@ -18,7 +18,6 @@ import {
 import {
   emitSchemaPipeline,
   isMapFieldsStage,
-  emitUnknownSchemaCast,
   extractBrandNames,
   extractOptionInnerType,
   flattenPipelineStages,
@@ -196,7 +195,7 @@ export function emitSchemaDeclaration(
         .join("\n");
 
       let runtimeSchema = "";
-      if (!hasTypeParams && !ctx.recursiveTaggedUnions.has(name)) {
+      if (!hasTypeParams && ctx.runtimeSchemaNames.has(name)) {
         ctx.addEffectImport("Schema");
         const schemaVariants = emitTaggedUnionSchemaVariants(
           ctx,
@@ -270,9 +269,20 @@ export function emitSchemaDeclaration(
     }
     case "ImportedTsSchema": {
       ctx.addEffectImport("Schema");
+      const resolved = ctx.options.importedSchemas?.get(decl.id.name);
+      // Type inference probes run before TypeScript schema derivation.
+      if (
+        !resolved &&
+        (ctx.options.importedSchemas || !ctx.options.allowAmbiguousPipeline)
+      )
+        throw new FunkScriptError(
+          `Cannot resolve fromTs schema '${name}' to a runtime decoder.`,
+          decl.span,
+        );
+      // Even if a probe is evaluated accidentally it cannot accept arbitrary input.
       const schemaExpr =
-        ctx.options.importedSchemas?.get(decl.id.name) ??
-        emitUnknownSchemaCast(ctx, decl.body.typeNode);
+        resolved ??
+        `(Schema.Never as unknown as Schema.Codec<${ctx.emitTypeNode(decl.body.typeNode)}>)`;
       ctx.needsCallableSchema = true;
       return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;\n${exp}const ${name}FromUnknown = (input: unknown): ${name} => ${name}(input);`;
     }

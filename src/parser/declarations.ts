@@ -823,9 +823,28 @@ export function parseErrorDeclaration(
   }
 
   ctx.skipNewlines();
+  if (ctx.check(TokenType.UPPER_IDENTIFIER)) {
+    const name = ctx.parseUpperIdentifier();
+    if (
+      header.typeParams?.length ||
+      ctx.check(TokenType.LT) ||
+      ctx.check(TokenType.PIPE)
+    )
+      throw new ParseError(
+        "An error payload must name a concrete record schema. Use inline fields for generic errors.",
+        name.span,
+      );
+    return {
+      kind: "ErrorDeclaration",
+      id: header.id,
+      payload: { kind: "TypeReferenceNode", name, span: name.span },
+      fields: [],
+      span: { start: header.start, end: name.span.end },
+    };
+  }
   if (!ctx.check(TokenType.LBRACE)) {
     throw new ParseError(
-      "Expected '{' after '=' in error declaration",
+      "Expected '{' or a record schema name after '=' in error declaration",
       ctx.peek().span,
     );
   }

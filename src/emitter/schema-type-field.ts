@@ -4,13 +4,9 @@ import type { TypeNode } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
 import { PRIMITIVE_TYPES, emitPropertyKey } from "./types.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
-import {
-  emitUnknownSchemaCast,
-  extractOptionInnerType,
-} from "./schema-utils.js";
+import { extractOptionInnerType } from "./schema-utils.js";
 
 export interface SchemaTypeFieldOptions {
-  opaqueUnsupported?: boolean;
   deferRuntimeReferences?: boolean;
   onUnsupported?: (type: TypeNode) => never;
 }
@@ -20,8 +16,13 @@ export function emitSchemaTypeField(
   typeNode: TypeNode,
   options: SchemaTypeFieldOptions = {},
 ): string {
-  const opaque = () =>
-    options.onUnsupported?.(typeNode) ?? emitUnknownSchemaCast(ctx, typeNode);
+  const unsupported = (): never => {
+    if (options.onUnsupported) return options.onUnsupported(typeNode);
+    throw new FunkScriptError(
+      `Cannot validate '${ctx.emitTypeNode(typeNode)}' without a runtime schema. Provide a decoder or explicitly use Unknown.`,
+      typeNode.span,
+    );
+  };
   const runtimeReference = (expression: string): string =>
     options.deferRuntimeReferences
       ? `Schema.suspend(() => ${expression})`
@@ -39,7 +40,7 @@ export function emitSchemaTypeField(
     typeNode.kind === "TypeQueryNode" ||
     typeNode.kind === "IndexedAccessTypeNode"
   ) {
-    return opaque();
+    return unsupported();
   }
   if (typeNode.kind === "ParenthesizedTypeNode") {
     return emitSchemaTypeField(ctx, typeNode.typeNode, options);
@@ -51,7 +52,7 @@ export function emitSchemaTypeField(
     typeNode.kind === "FunctionTypeNode" ||
     typeNode.kind === "EffectTypeNode"
   ) {
-    if (options.opaqueUnsupported || options.onUnsupported) return opaque();
+    if (options.onUnsupported) return unsupported();
     throw new FunkScriptError(
       "Runtime schema fields cannot validate function or Effect types; use a separate type or an explicit schema",
       typeNode.span,
@@ -89,10 +90,10 @@ export function emitSchemaTypeField(
   if (typeNode.kind === "TypeReferenceNode") {
     const tName = typeNode.name.name;
     if (options.onUnsupported && ctx.recursiveTaggedUnions.has(tName))
-      return opaque();
+      return unsupported();
     if (ctx.activeSchemaParameters?.has(tName)) return tName;
     if (tName === "SchemaInput" && !ctx.declaredTypeNames.has(tName)) {
-      if (options.opaqueUnsupported || options.onUnsupported) return opaque();
+      if (options.onUnsupported) return unsupported();
       throw new Error(
         "SchemaInput is a static input type, not a runtime schema; use the schema itself for validation",
       );
@@ -153,7 +154,7 @@ export function emitSchemaTypeField(
         `Cannot derive a runtime schema for generic '${tName}' here. Provide a concrete runtime schema explicitly.`,
         typeNode.span,
       );
-    return opaque();
+    return unsupported();
   }
   if (options.onUnsupported) return options.onUnsupported(typeNode);
   return ctx.emitTypeNode(typeNode);

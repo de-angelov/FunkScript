@@ -18,6 +18,7 @@ import {
   type Program,
 } from "../../ast/types.js";
 import {
+  type EmitterOptions,
   type StageResolution,
   COMPARISON_METHOD_MAP,
   ES_TOOLKIT_MATH_COLLECTION,
@@ -182,6 +183,7 @@ export function inferPipelineCompanions(
     ReadonlyMap<string, import("../../ast/types.js").TypeNode>
   >,
   importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
+  importedSchemaFields?: EmitterOptions["importedSchemaFields"],
 ): PipelineCompanionMap {
   const schemaNames = new Set<string>();
   const localBindings = new Set<string>();
@@ -225,6 +227,7 @@ export function inferPipelineCompanions(
       importedDataSchemas,
       importedNullishSchemas,
       importedTaggedUnionVariants,
+      importedSchemaFields,
     }).emit();
 
   const initialMarked = buildMarkedSource();

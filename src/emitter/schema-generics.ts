@@ -45,7 +45,7 @@ export function emitTaggedUnionSchemaVariants(
       const fields = variant.fields
         .map(
           (field) =>
-            `${emitPropertyKey(field.name.name)}: ${emitSchemaTypeField(ctx, field.typeAnnotation, { opaqueUnsupported: true, deferRuntimeReferences: true })}`,
+            `${emitPropertyKey(field.name.name)}: ${emitSchemaTypeField(ctx, field.typeAnnotation, { deferRuntimeReferences: true })}`,
         )
         .join(", ");
       return `${indent}${emitPropertyKey(variant.name.name)}: ${fields ? `{ ${fields} }` : "{}"}`;
