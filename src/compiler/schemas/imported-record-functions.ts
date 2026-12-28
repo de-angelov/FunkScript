@@ -30,6 +30,7 @@ import {
   collectProgramShadowedSchemaNames,
   isEffectCompanionImport,
   isGenericSchemaPrimitive,
+  schemaNameShadowing,
 } from "./schema-type-names.js";
 
 /** Resolve only unambiguous FunkScript functions; unknown targets remain restricted. */
@@ -175,6 +176,7 @@ export function resolveImportedRecordFunctions(
     )
       return false;
     const shadowed = collectProgramShadowedSchemaNames(program.body);
+    const isShadowed = schemaNameShadowing(shadowed);
     const identity = (type: TypeNode): boolean => {
       if (type.kind === "LiteralTypeNode") return true;
       if (type.kind === "UnionTypeNode") return type.types.every(identity);
@@ -182,7 +184,7 @@ export function resolveImportedRecordFunctions(
       return (
         type.kind === "TypeReferenceNode" &&
         !type.typeArgs?.length &&
-        isGenericSchemaPrimitive(type.name.name, (name) => shadowed.has(name))
+        isGenericSchemaPrimitive(type.name.name, isShadowed)
       );
     };
     return declaration.body.fields.every(
@@ -429,6 +431,7 @@ export function resolveImportedRecordFunctions(
       item.kind === "ExportDeclaration" ? item.declaration : item,
     );
     const shadowed = collectProgramShadowedSchemaNames(program.body);
+    const isShadowed = schemaNameShadowing(shadowed);
     if (
       shadowed.has("Schema") ||
       declarations.some(
@@ -453,11 +456,9 @@ export function resolveImportedRecordFunctions(
         );
       if (type.kind !== "TypeReferenceNode") return false;
       const name = type.name.name;
-      if (isGenericSchemaPrimitive(name, (n) => shadowed.has(n)))
+      if (isGenericSchemaPrimitive(name, isShadowed))
         return !type.typeArgs?.length;
-      const containerArity = builtinContainerArity(name, (n) =>
-        shadowed.has(n),
-      );
+      const containerArity = builtinContainerArity(name, isShadowed);
       if (
         (name === "Array" || name === "Option") &&
         containerArity === 1 &&
@@ -622,6 +623,7 @@ export function resolveImportedRecordFunctions(
     )
       return undefined;
     const shadowed = collectProgramShadowedSchemaNames(program.body);
+    const isShadowed = schemaNameShadowing(shadowed);
     const factoryArity = (name: string): number | undefined => {
       const locals = declarations.filter(
         (item) => item.kind === "SchemaDeclaration" && item.id.name === name,
@@ -652,11 +654,9 @@ export function resolveImportedRecordFunctions(
     ): boolean => {
       const name = type.name.name;
       if (names.has(name)) return !type.typeArgs?.length;
-      if (isGenericSchemaPrimitive(name, (n) => shadowed.has(n)))
+      if (isGenericSchemaPrimitive(name, isShadowed))
         return !type.typeArgs?.length;
-      const containerArity = builtinContainerArity(name, (n) =>
-        shadowed.has(n),
-      );
+      const containerArity = builtinContainerArity(name, isShadowed);
       if (
         (name === "Array" || name === "Option") &&
         containerArity === 1 &&

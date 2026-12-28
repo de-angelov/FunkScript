@@ -33,6 +33,12 @@ const SCHEMA_CONTAINER_ARITY: ReadonlyMap<string, number> = new Map([
 
 export type SchemaNameShadowing = (name: string) => boolean;
 
+export function schemaNameShadowing(
+  names: ReadonlySet<string>,
+): SchemaNameShadowing {
+  return (name) => names.has(name);
+}
+
 /** A same-name named import from `effect` keeps the built-in schema in scope. */
 export function isEffectCompanionImport(
   item: Pick<ImportDeclaration, "isTypeOnly" | "source">,
@@ -102,5 +108,20 @@ export function isEmitterSchemaNameShadowed(
     ctx.declaredTypeNames.has(name) ||
     (ctx.userImportBindings?.has(name) === true &&
       ctx.userEffectBindings?.has(name) !== true)
+  );
+}
+
+export interface SchemaBindingScope {
+  declaredTypeNames: ReadonlySet<string>;
+  bindings: { has(name: string): boolean };
+  unsafeSchemaBinding?: boolean;
+}
+
+/** The `Schema` namespace must refer to Effect Schema for generated codecs. */
+export function isSchemaBindingShadowed(ctx: SchemaBindingScope): boolean {
+  return (
+    ctx.unsafeSchemaBinding === true ||
+    ctx.bindings.has("Schema") ||
+    ctx.declaredTypeNames.has("Schema")
   );
 }

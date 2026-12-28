@@ -15,6 +15,7 @@ import {
   builtinContainerArity,
   isEmitterSchemaNameShadowed,
   isGenericSchemaPrimitive,
+  isSchemaBindingShadowed,
 } from "../compiler/schemas/schema-type-names.js";
 
 export function emitGenericSchemaRuntimeParameters(
@@ -73,11 +74,7 @@ export function emitGenericDataSchema(
     throw new Error("Expected a generic data schema");
   const parameters = decl.typeParams.map((param) => param.name.name);
   const names = new Set(parameters);
-  if (
-    ctx.unsafeSchemaBinding ||
-    ctx.declaredTypeNames.has("Schema") ||
-    ctx.bindings.has("Schema")
-  ) {
+  if (isSchemaBindingShadowed(ctx)) {
     throw new FunkScriptError(
       "Generic data schemas require 'Schema' to refer to Effect Schema; rename the conflicting declaration or import.",
       decl.span,

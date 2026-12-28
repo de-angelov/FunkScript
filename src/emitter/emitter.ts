@@ -4,6 +4,11 @@ import {
 } from "../compiler/schemas/runtime-unions.js";
 import { codecMethods } from "../compiler/pipelines/codecs.js";
 import { collectNullishSchemas } from "../compiler/schemas/nullish-projection.js";
+import {
+  isEmitterSchemaNameShadowed,
+  isGenericSchemaPrimitive,
+  isSchemaBindingShadowed,
+} from "../compiler/schemas/schema-type-names.js";
 import { nullishRefinementType } from "../ast/fields.js";
 import { isSchemaAdapter } from "./imports.js";
 import { emitTailLoop, tailArguments } from "./tailrec.js";
@@ -423,10 +428,7 @@ export class Emitter {
   private serviceLayerName(): string {
     if (this.serviceLayerNameCache) return this.serviceLayerNameCache;
     const conflicted =
-      this.declaredTypeNames.has("Layer") ||
-      this.bindings.has("Layer") ||
-      (this.userImportBindings.has("Layer") &&
-        !this.userEffectBindings.has("Layer"));
+      this.bindings.has("Layer") || isEmitterSchemaNameShadowed(this, "Layer");
     const name = conflicted ? "$funkscriptServiceLayer" : "Layer";
     this.serviceLayerNameCache = name;
     this.addEffectImport(
@@ -679,6 +681,8 @@ export class Emitter {
     // Conservative whitelist: only local, non-transforming record codecs are used
     // for generated Effect callback adapters. Optional/defaulted fields can change
     // their encoded representation and are deliberately excluded.
+    const schemaNameShadowed = (name: string): boolean =>
+      isEmitterSchemaNameShadowed(this, name);
     const identityType = (type: TypeNode): boolean => {
       if (type.kind === "LiteralTypeNode") return true;
       if (type.kind === "UnionTypeNode") return type.types.every(identityType);
@@ -687,8 +691,7 @@ export class Emitter {
       return (
         type.kind === "TypeReferenceNode" &&
         !type.typeArgs?.length &&
-        ((["String", "Number", "Boolean"].includes(type.name.name) &&
-          !this.declaredTypeNames.has(type.name.name)) ||
+        (isGenericSchemaPrimitive(type.name.name, schemaNameShadowed) ||
           this.identityRecordSchemas.has(type.name.name))
       );
     };
@@ -764,10 +767,10 @@ export class Emitter {
               field.name.name !== "_tag" &&
               field.typeAnnotation.kind === "TypeReferenceNode" &&
               !field.typeAnnotation.typeArgs?.length &&
-              ((["String", "Number", "Boolean"].includes(
+              (isGenericSchemaPrimitive(
                 field.typeAnnotation.name.name,
-              ) &&
-                !this.declaredTypeNames.has(field.typeAnnotation.name.name)) ||
+                schemaNameShadowed,
+              ) ||
                 this.identityRecordSchemas.has(
                   field.typeAnnotation.name.name,
                 ) ||
@@ -2512,12 +2515,7 @@ export class Emitter {
     if (decl.body.kind !== "TaggedUnionSchema" || !decl.typeParams?.length)
       return false;
     if (this.recursiveTaggedUnions.has(decl.id.name)) return false;
-    if (
-      this.unsafeSchemaBinding ||
-      this.declaredTypeNames.has("Schema") ||
-      this.bindings.has("Schema")
-    )
-      return false;
+    if (isSchemaBindingShadowed(this)) return false;
     return genericSchemaParametersAreSupported(decl);
   }
 
