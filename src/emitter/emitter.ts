@@ -443,6 +443,7 @@ export class Emitter {
     if (program && !contextProgram && !options.importedSchemaKinds)
       this.program = program = resolveSchemaUnions(program).program;
     for (const [name, kind] of options.importedSchemaKinds ?? []) {
+      this.declaredTypeNames.add(name);
       if (kind === "static") this.staticSchemas.add(name);
       if (kind === "error") this.errorCodecs.set(name, name + ".$schema");
       if (kind === "runtime") this.runtimeSchemaNames.add(name);
@@ -609,13 +610,16 @@ export class Emitter {
     }
     this.unsafeSchemaBinding = unsafeSchemaBinding;
 
-    const staticTypeNames = new Set(this.staticSchemas);
+    const staticTypeNames = new Set<string>();
     const unverifiedTypeImports = new Set<string>();
     const addTypeImport = (name: string) => {
       staticTypeNames.add(name);
       if (!options.importedGenericContracts?.has(name))
         unverifiedTypeImports.add(name);
     };
+    // A static import can also be a failed factory lookup. Only verified
+    // generic contracts should turn the enclosing record into a contract.
+    for (const name of this.staticSchemas) addTypeImport(name);
     for (const [name] of this.recordContracts) staticTypeNames.add(name);
     for (const item of allItems) {
       if (item.kind === "ImportDeclaration") {

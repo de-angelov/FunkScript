@@ -248,3 +248,56 @@ schema Unresolved = Missing`;
     );
   });
 });
+
+describe("consistent decoder resolution", () => {
+  it("uses a local primitive name in aliases, records, annotations and unions", async () => {
+    const source = `schema String = Number
+export schema Id = String
+export schema Field = { value: String }
+export schema Choice = String | Boolean
+export read = (input: Unknown): String => decodeSync(Id, input)`;
+    const mod = await execute(source);
+    expect(mod.read(3)).toBe(3);
+    expect(() => mod.read("3")).toThrow();
+    expect(Schema.decodeUnknownSync(mod.Field)({ value: 3 })).toEqual({
+      value: 3,
+    });
+    expect(() => Schema.decodeUnknownSync(mod.Choice)("3")).toThrow();
+    const result = await typeCheck(source);
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
+  it("uses the same generic arguments in aliases and union members", async () => {
+    const source = `export schema Box<A> = { value: A }
+export schema IntegerBox = Box<Int>
+export schema Choice = Box<Int> | String
+export schema Prefixed = | "none" | Box<Int>`;
+    const mod = await execute(source);
+    for (const codec of [mod.IntegerBox, mod.Choice, mod.Prefixed]) {
+      const decode = Schema.decodeUnknownSync(codec);
+      expect(decode({ value: 2 })).toEqual({ value: 2 });
+      expect(() => decode({ value: 2.5 })).toThrow();
+    }
+    const result = await typeCheck(source);
+    expect(result.success, result.formattedOutput).toBe(true);
+  });
+
+  it("keeps callback unions static with or without a leading pipe", async () => {
+    const source = `schema Callback = (value: String) => String
+export schema Plain = "none" | Callback
+export schema Prefixed = | "none" | Callback
+export schema Nested = | { name: String } | { cb: Callback }
+export schema Generic<A> = | { value: A } | { cb: Callback }
+export schema ViaAlias = Prefixed`;
+    const result = await compile(source);
+    for (const name of ["Plain", "Prefixed", "Nested", "Generic", "ViaAlias"]) {
+      expect(result.typescript).toContain("type " + name);
+      expect(result.typescript).not.toContain("const " + name);
+    }
+    const invalid = await typeCheck(
+      source +
+        "\nexport read = (input: Unknown) => decodeSync(Prefixed, input)",
+    );
+    expect(invalid.diagnostics[0]?.diagnosticCode).toBe("FS_TYPE_ONLY_SCHEMA");
+  });
+});

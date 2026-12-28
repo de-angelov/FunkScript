@@ -8,8 +8,8 @@ import { extractOptionInnerType } from "./schema-utils.js";
 
 export interface SchemaTypeFieldOptions {
   deferRuntimeReferences?: boolean;
-  /** Alias resolution has already checked every nested schema argument. */
-  resolvedAlias?: boolean;
+  /** The compiler verified every nested argument while resolving an alias or union. */
+  resolvedArguments?: boolean;
   onUnsupported?: (type: TypeNode) => never;
 }
 
@@ -100,6 +100,36 @@ export function emitSchemaTypeField(
         "SchemaInput is a static input type, not a runtime schema; use the schema itself for validation",
       );
     }
+    const genericArity =
+      ctx.genericDataSchemas.get(tName) ??
+      ctx.options.importedGenericDataSchemas?.get(tName);
+    if (genericArity !== undefined) {
+      if (typeNode.typeArgs?.length !== genericArity)
+        throw new FunkScriptError(
+          `Generic data schema '${tName}' requires ${genericArity} schema argument(s).`,
+          typeNode.span,
+        );
+      const imported =
+        ctx.options.importedGenericDataSchemas?.has(tName) === true;
+      const args = typeNode.typeArgs.map((arg) =>
+        options.resolvedArguments
+          ? emitSchemaTypeField(ctx, arg, { resolvedArguments: true })
+          : emitGenericSchemaArgument(
+              ctx,
+              arg,
+              imported,
+              options.onUnsupported,
+            ),
+      );
+      const schemaExpression = `${tName}(${args.join(", ")})`;
+      return runtimeReference(schemaExpression);
+    }
+    const errorCodec = ctx.errorCodecs.get(tName);
+    if (errorCodec && !typeNode.typeArgs?.length)
+      return runtimeReference(errorCodec);
+    if (ctx.runtimeSchemaNames.has(tName)) return runtimeReference(tName);
+    if (ctx.options.importedSchemas?.has(tName))
+      return ctx.options.importedSchemas.get(tName)!;
     if (PRIMITIVE_TYPES[tName] || tName === "Duration")
       return `Schema.${tName}`;
     if (
@@ -132,36 +162,6 @@ export function emitSchemaTypeField(
     if (tName === "Record" && typeNode.typeArgs?.length === 2) {
       return `Schema.Record(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)}, ${emitSchemaTypeField(ctx, typeNode.typeArgs[1], options)})`;
     }
-    const genericArity =
-      ctx.genericDataSchemas.get(tName) ??
-      ctx.options.importedGenericDataSchemas?.get(tName);
-    if (genericArity !== undefined) {
-      if (typeNode.typeArgs?.length !== genericArity)
-        throw new FunkScriptError(
-          `Generic data schema '${tName}' requires ${genericArity} schema argument(s).`,
-          typeNode.span,
-        );
-      const imported =
-        ctx.options.importedGenericDataSchemas?.has(tName) === true;
-      const args = typeNode.typeArgs.map((arg) =>
-        options.resolvedAlias
-          ? emitSchemaTypeField(ctx, arg, { resolvedAlias: true })
-          : emitGenericSchemaArgument(
-              ctx,
-              arg,
-              imported,
-              options.onUnsupported,
-            ),
-      );
-      const schemaExpression = `${tName}(${args.join(", ")})`;
-      return runtimeReference(schemaExpression);
-    }
-    const errorCodec = ctx.errorCodecs.get(tName);
-    if (errorCodec && !typeNode.typeArgs?.length)
-      return runtimeReference(errorCodec);
-    if (ctx.runtimeSchemaNames.has(tName)) return runtimeReference(tName);
-    if (ctx.options.importedSchemas?.has(tName))
-      return ctx.options.importedSchemas.get(tName)!;
     if (ctx.userImportBindings.has(tName)) {
       if (typeNode.typeArgs?.length)
         throw new FunkScriptError(

@@ -208,7 +208,7 @@ export function emitGenericDataSchema(
 
     if (body.kind === "TypeSignatureSchema") {
       const codec = emitSchemaTypeField(ctx, body.signature, {
-        resolvedAlias: true,
+        resolvedArguments: true,
       });
       return `${exp}const ${decl.id.name} = ${typeParams}(${values}) => {\n${checks}\n  return ${codec};\n};\n${exp}type ${decl.id.name}<${parameters.join(", ")}> = ${ctx.emitTypeNode(body.signature)};`;
     }

@@ -227,7 +227,10 @@ export function emitSchemaDeclaration(
       ctx.addEffectImport("Schema");
       const members = decl.body.members
         .map((member) =>
-          emitSchemaTypeField(ctx, member, { deferRuntimeReferences: true }),
+          emitSchemaTypeField(ctx, member, {
+            deferRuntimeReferences: true,
+            resolvedArguments: true,
+          }),
         )
         .join(", ");
       return `${exp}const ${name} = Schema.Union([${members}]);\n${exp}type ${name} = typeof ${name}.Type;`;
@@ -272,7 +275,7 @@ export function emitSchemaDeclaration(
           return emitGenericDataSchema(ctx, decl, exp);
         const codec = emitSchemaTypeField(ctx, decl.body.signature, {
           deferRuntimeReferences: true,
-          resolvedAlias: true,
+          resolvedArguments: true,
         });
         return `${exp}const ${name} = ${codec};\n${exp}type ${name} = typeof ${name}.Type;`;
       }

@@ -63,12 +63,20 @@ export function resolveSchemaUnions(
   const recursive = findRecursiveTaggedUnions(program.body);
   const resolved = new Map<string, SchemaDeclaration>();
   const visiting = new Set<string>();
+  // Retain the emitter's diagnostics for unresolved fields and recursive factories.
+  const invalidStructural = new Set<string>();
   const resolve = (name: string): SchemaKind | undefined => {
     if (kinds.has(name)) return kinds.get(name);
     const decl = declarations.get(name);
     if (!decl)
       return primitives.has(name) && !known.has(name) ? "runtime" : undefined;
-    if (visiting.has(name)) return "static";
+    if (visiting.has(name)) {
+      const path = [...visiting];
+      for (const member of path.slice(path.indexOf(name)))
+        if (declarations.get(member)?.typeParams?.length)
+          invalidStructural.add(member);
+      return "static";
+    }
     visiting.add(name);
     const params = new Set(decl.typeParams?.map((p) => p.name.name));
     const supported = (type: TypeNode): boolean => {
@@ -107,6 +115,7 @@ export function resolveSchemaUnions(
               args.every(supported)
             );
           const kind = resolve(key);
+          if (kind === undefined) invalidStructural.add(name);
           if (typeof kind === "number")
             return args.length === kind && args.every(supported);
           return (
@@ -126,6 +135,8 @@ export function resolveSchemaUnions(
     )
       kind = "static";
     let members: TypeNode[] | undefined;
+    if (body.kind === "StructuralUnionSchema")
+      members = body.members.map(ungroup);
     if (body.kind === "TypeSignatureSchema") {
       const signature = ungroup(body.signature);
       if (signature.kind === "UnionTypeNode")
@@ -158,18 +169,22 @@ export function resolveSchemaUnions(
           : [],
       );
       if (kind === "static") {
-        resolved.set(name, {
-          ...decl,
-          body: {
-            kind: "TypeSignatureSchema",
-            signature: {
-              kind: "UnionTypeNode",
-              types: members,
+        if (
+          body.kind !== "StructuralUnionSchema" ||
+          !invalidStructural.has(name)
+        )
+          resolved.set(name, {
+            ...decl,
+            body: {
+              kind: "TypeSignatureSchema",
+              signature: {
+                kind: "UnionTypeNode",
+                types: members,
+                span: body.span,
+              },
               span: body.span,
             },
-            span: body.span,
-          },
-        });
+          });
       } else if (
         !params.size &&
         names.length === members.length &&
@@ -189,7 +204,7 @@ export function resolveSchemaUnions(
             span: body.span,
           },
         });
-      } else {
+      } else if (body.kind !== "StructuralUnionSchema") {
         resolved.set(name, {
           ...decl,
           body: { kind: "StructuralUnionSchema", members, span: body.span },

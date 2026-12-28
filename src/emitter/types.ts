@@ -210,7 +210,8 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
         const inner = ctx.emitTypeNode(node.typeArgs[0]);
         return `(${node.typeArgs[0].kind === "FunctionTypeNode" ? `(${inner})` : inner} | null | undefined)`;
       }
-      if (PRIMITIVE_TYPES[name]) return PRIMITIVE_TYPES[name];
+      if (PRIMITIVE_TYPES[name] && !ctx.declaredTypeNames.has(name))
+        return PRIMITIVE_TYPES[name];
       if (name === "Array" && !ctx.declaredTypeNames.has(name))
         name = "ReadonlyArray";
       else if (name === "Map" && !ctx.declaredTypeNames.has(name))
