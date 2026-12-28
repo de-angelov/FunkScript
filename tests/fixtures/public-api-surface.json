@@ -157,6 +157,7 @@
     "SpreadEntry",
     "StageResolution",
     "Statement",
+    "StaticSchemaError",
     "StringInterpolationPart",
     "StringLiteral",
     "StringPart",
