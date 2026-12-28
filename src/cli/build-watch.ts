@@ -1,3 +1,4 @@
+import type { CliPolicyFlags } from "./policy.js";
 import * as Effect from "effect/Effect";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
@@ -23,12 +24,7 @@ export interface WatchBuildOptions {
   cwd?: string;
   outDir?: string;
   out?: string;
-  flags: {
-    noTs: boolean;
-    noGlobalThis: boolean;
-    barePipelines: boolean;
-    noDeepDestructure?: boolean;
-  };
+  flags: Partial<CliPolicyFlags>;
   audit?: (
     targets: string[],
     policy: FunkScriptProjectConfig,

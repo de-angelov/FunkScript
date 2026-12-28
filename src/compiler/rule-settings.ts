@@ -52,9 +52,7 @@ type ResolvedRuleSettings = Record<SimpleRuleName, { severity: RuleSeverity }> &
 
 export const RULE_NAMES: readonly RuleName[] = [
   ...SIMPLE_RULE_NAMES,
-  "maxFunctionLength",
-  "maxParameters",
-  "maxPipelineLength",
+  ...(Object.keys(DEFAULT_RULE_LIMITS) as NumericRuleName[]),
 ];
 
 export function isRuleName(name: string): name is RuleName {
@@ -80,41 +78,17 @@ export function resolveRuleSettings(
       severity: setting ?? defaultSeverity,
     };
   }
-  return {
-    noOrDie: { severity: settings?.noOrDie ?? defaultSeverity },
-    noSwallowedErrors: {
-      severity: settings?.noSwallowedErrors ?? defaultSeverity,
-    },
-    preservePublicApi: { severity: settings?.preservePublicApi ?? "warning" },
-    preserveErrorChannels: {
-      severity: settings?.preserveErrorChannels ?? "warning",
-    },
-    noNewEscapes: { severity: settings?.noNewEscapes ?? "warning" },
-    noUnusedBindings: {
-      severity: settings?.noUnusedBindings ?? defaultSeverity,
-    },
-    requireExplicitExports: {
-      severity: settings?.requireExplicitExports ?? defaultSeverity,
-    },
-    noWildcardMatch: { severity: settings?.noWildcardMatch ?? defaultSeverity },
-    requireTailrec: { severity: settings?.requireTailrec ?? defaultSeverity },
-    noConsole: { severity: settings?.noConsole ?? defaultSeverity },
-    preferOption: { severity: settings?.preferOption ?? defaultSeverity },
-    requireTypedErrors: {
-      severity: settings?.requireTypedErrors ?? defaultSeverity,
-    },
-    noBrandWidening: { severity: settings?.noBrandWidening ?? defaultSeverity },
-    noSentinelValue: { severity: settings?.noSentinelValue ?? defaultSeverity },
-    noDuplicateSchema: {
-      severity: settings?.noDuplicateSchema ?? defaultSeverity,
-    },
-    noInvalidState: { severity: settings?.noInvalidState ?? defaultSeverity },
-    noLossyFallback: { severity: settings?.noLossyFallback ?? defaultSeverity },
-    requireCheckedCallbacks: {
-      severity: settings?.requireCheckedCallbacks ?? "warning",
-    },
-    maxFunctionLength: resolveNumericRule("maxFunctionLength"),
-    maxParameters: resolveNumericRule("maxParameters"),
-    maxPipelineLength: resolveNumericRule("maxPipelineLength"),
-  };
+  const rules = {} as ResolvedRuleSettings;
+  for (const name of RULE_NAMES) {
+    if (isNumericRule(name)) rules[name] = resolveNumericRule(name);
+    else {
+      const alwaysWarn =
+        isComparisonRule(name) || name === "requireCheckedCallbacks";
+      rules[name] = {
+        severity:
+          settings?.[name] ?? (alwaysWarn ? "warning" : defaultSeverity),
+      };
+    }
+  }
+  return rules;
 }

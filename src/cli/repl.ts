@@ -242,7 +242,6 @@ export async function compileReplCode(
       {
         noGlobalThis: policyOptions.noGlobalThis,
         barePipelines: policyOptions.barePipelines,
-        noDeepDestructure: policyOptions.noDeepDestructure,
         maxDestructureDepth: policyOptions.maxDestructureDepth,
         maxMatchDepth: policyOptions.maxMatchDepth,
         allowHoles: policyOptions.allowHoles,

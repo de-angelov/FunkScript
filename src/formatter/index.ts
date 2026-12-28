@@ -1,3 +1,4 @@
+import { FORMAT_DEFAULTS, type FormatSettings } from "../formatter/settings.js";
 import { isJSNullishType } from "../ast/fields.js";
 import {
   type ASTNode,
@@ -62,10 +63,7 @@ const RESERVED_IDENTIFIERS = new Set<string>([
   ...Object.keys(BANNED_KEYWORDS),
 ]);
 
-export interface FormatOptions {
-  indentSize?: number;
-  lineWidth?: number;
-  pipelineStyle?: "bare" | "qualified";
+export interface FormatOptions extends FormatSettings {
   onPipelineSkip?: (stage: SkippedPipelineStage) => void;
   filename?: string;
 }
@@ -95,8 +93,8 @@ export class Formatter {
     private ast: Program,
     options?: FormatOptions,
   ) {
-    this.indentSize = options?.indentSize ?? 2;
-    this.lineWidth = options?.lineWidth ?? 100;
+    this.indentSize = options?.indentSize ?? FORMAT_DEFAULTS.indentSize;
+    this.lineWidth = options?.lineWidth ?? FORMAT_DEFAULTS.lineWidth;
     this.filename = options?.filename;
     const comments = new CommentAttachments(ast, source);
     this.leadingComments = comments.leadingComments;
@@ -1549,7 +1547,7 @@ export function formatWithDetails(
     const conversion = convertPipelineStyle(
       source,
       filename,
-      options?.pipelineStyle ?? "bare",
+      options?.pipelineStyle ?? FORMAT_DEFAULTS.pipelineStyle,
       { ast, compile },
     );
     input = conversion.text;

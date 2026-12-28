@@ -1,3 +1,4 @@
+import type { PluginCompilePolicyInput } from "../plugins/shared.js";
 import * as Effect from "effect/Effect";
 import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
@@ -8,16 +9,8 @@ import { isFileNotFoundError } from "../errors.js";
 import { funkscriptEsbuildPlugin } from "../plugins/esbuild.js";
 import { collectCliFiles } from "./typecheck.js";
 
-export interface BunExecutableOptions {
+export interface BunExecutableOptions extends PluginCompilePolicyInput {
   cwd?: string;
-  sourcemap?: boolean;
-  noTs?: boolean;
-  noGlobalThis?: boolean;
-  barePipelines?: boolean;
-  noDeepDestructure?: boolean;
-  maxDestructureDepth?: number;
-  maxMatchDepth?: number;
-  allowEarlyReturns?: boolean;
   /**
    * Bundler engine to use:
    * - "auto": Use native Bun.build if Bun is available, otherwise fall back to esbuild.
@@ -65,15 +58,8 @@ async function buildWithNativeBun(
       sourcemap: options.sourcemap ? "external" : "none",
       plugins: [
         funkscriptBunPlugin({
-          noTs: options.noTs,
-          noGlobalThis: options.noGlobalThis,
-          barePipelines: options.barePipelines,
-          noDeepDestructure: options.noDeepDestructure,
-          maxDestructureDepth: options.maxDestructureDepth,
-          maxMatchDepth: options.maxMatchDepth,
-          allowEarlyReturns: options.allowEarlyReturns,
-          runMain: options.runMain,
-          executable: options.executable,
+          ...options,
+          cwd,
           entryFile: entry,
         }) as unknown as NonNullable<
           Parameters<typeof Bun.build>[0]["plugins"]
@@ -110,15 +96,7 @@ const result = await Bun.build({
   sourcemap: ${options.sourcemap ? '"external"' : '"none"'},
   plugins: [
     funkscriptBunPlugin({
-      noTs: ${Boolean(options.noTs)},
-      noGlobalThis: ${Boolean(options.noGlobalThis)},
-      barePipelines: ${Boolean(options.barePipelines)},
-      noDeepDestructure: ${Boolean(options.noDeepDestructure)},
-      maxMatchDepth: ${JSON.stringify(options.maxMatchDepth)},
-      maxDestructureDepth: ${typeof options.maxDestructureDepth === "number" ? options.maxDestructureDepth : "undefined"},
-      allowEarlyReturns: ${Boolean(options.allowEarlyReturns)},
-      runMain: ${Boolean(options.runMain)},
-      executable: ${Boolean(options.executable)},
+      ...${JSON.stringify({ ...options, cwd })},
       entryFile: ${JSON.stringify(entry)},
     })
   ]
@@ -181,17 +159,8 @@ async function buildWithEsbuild(
     banner: options.executable ? { js: "#!/usr/bin/env bun" } : undefined,
     plugins: [
       funkscriptEsbuildPlugin({
+        ...options,
         cwd,
-        sourcemap: options.sourcemap,
-        noTs: options.noTs,
-        noGlobalThis: options.noGlobalThis,
-        barePipelines: options.barePipelines,
-        noDeepDestructure: options.noDeepDestructure,
-        maxDestructureDepth: options.maxDestructureDepth,
-        maxMatchDepth: options.maxMatchDepth,
-        allowEarlyReturns: options.allowEarlyReturns,
-        runMain: options.runMain,
-        executable: options.executable,
         entryFile: entry,
         virtualSources,
       }),

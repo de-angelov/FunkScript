@@ -13,7 +13,7 @@ export config = {
   rules: {
     maxMatchDepth: 2
     barePipelines: ["app/domain"]
-    noDeepDestructure: ["app/domain"]
+    maxDestructureDepth: { limit: 2, paths: ["app/domain"] }
     allowEarlyReturns: false
     allowHoles: ["drafts"]
   }
@@ -44,6 +44,13 @@ Set `1` for the previous strict limit or `0` for unlimited depth.
 A `catch` arm adds a level, but the `catch` itself is exempt.
 The same limits apply to `tailrec` functions.
 
+Set `rules.maxDestructureDepth` to an integer from 1 to 10 for a project-wide limit.
+Use `{ limit: 2, paths: ["app/domain"] }` to restrict only the listed directories.
+Omit the setting for unlimited depth. The older `noDeepDestructure: true` means
+a limit of 2. Older path lists and numeric limits are combined automatically.
+Use the scoped record on its own. The JSON report shows the number or scoped
+record under `maxDestructureDepth` and omits `noDeepDestructure`.
+
 Older flat keys remain valid. Declare each setting once. For example, using
 both `maxMatchDepth` and `rules.maxMatchDepth` is an error. Keep `entry` at
 the top level. In the report, `entry: null` indicates automatic entry detection
@@ -51,7 +58,7 @@ and `maxDestructureDepth: null` indicates no configured depth limit.
 
 Use `funkscript check app/ --no-ts` in CI to reject TypeScript and AssemblyScript escapes
 inside audited directories. Project-wide rules such as `noTs`, `noGlobalThis`,
-`barePipelines`, `noDeepDestructure`, and `effectOnly` are configured in
+`barePipelines`, `maxDestructureDepth`, and `effectOnly` are configured in
 `funkscript.config.fun` and applied by `check`, `build`, `run`, the LSP, and the plugins.
 
 ### Formatting

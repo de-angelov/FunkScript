@@ -21,11 +21,10 @@ describe("CLI checker policy", () => {
       noTs: false,
       noGlobalThis: true,
       barePipelines: false,
-      noDeepDestructure: false,
       noTsPaths: ["src/strict"],
       noGlobalThisPaths: ["src/server"],
       barePipelinesPaths: ["src/functional"],
-      noDeepDestructurePaths: ["src/domain"],
+      maxDestructureDepthPaths: ["src/domain"],
       allowHoles: false,
       allowHolesPaths: ["src/drafts"],
       allowEarlyReturns: false,
@@ -40,13 +39,13 @@ describe("CLI checker policy", () => {
     const command = commandCheckOptions(policy, []);
     expect(command).toMatchObject({
       noTs: true,
-      noDeepDestructure: true,
+      maxDestructureDepth: 2,
       allowHoles: true,
     });
     const watch = checkOptionsFromPolicy(policy, { noTs: true });
     expect(watch).toMatchObject({
       noTs: true,
-      noDeepDestructure: true,
+      maxDestructureDepth: 2,
       allowHoles: true,
     });
   });

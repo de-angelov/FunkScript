@@ -8,6 +8,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  SCOPED_POLICIES,
   loadProjectConfig,
   type FunkScriptProjectConfig,
 } from "../compiler/project-config.js";
@@ -149,17 +150,10 @@ const program = Effect.gen(function* () {
       return yield* checkCommand(commandArgs, projectPolicy);
     case "tsc": {
       const hasSourcePolicy =
-        projectPolicy.noTs === true ||
-        (Array.isArray(projectPolicy.noTs) && projectPolicy.noTs.length > 0) ||
-        projectPolicy.noGlobalThis === true ||
-        (Array.isArray(projectPolicy.noGlobalThis) &&
-          projectPolicy.noGlobalThis.length > 0) ||
-        projectPolicy.barePipelines === true ||
-        (Array.isArray(projectPolicy.barePipelines) &&
-          projectPolicy.barePipelines.length > 0) ||
-        projectPolicy.noDeepDestructure === true ||
-        (Array.isArray(projectPolicy.noDeepDestructure) &&
-          projectPolicy.noDeepDestructure.length > 0) ||
+        SCOPED_POLICIES.some((key) => {
+          const value = projectPolicy[key];
+          return value === true || (Array.isArray(value) && value.length > 0);
+        }) ||
         projectPolicy.maxMatchDepth !== undefined ||
         projectPolicy.maxDestructureDepth !== undefined ||
         projectPolicy.allowEffectReturnBind === false ||

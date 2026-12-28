@@ -1,50 +1,49 @@
 import type { CheckOptions } from "./check.js";
 import {
+  type CompilePolicy,
   type FunkScriptProjectConfig,
+  type ScopedPolicy,
+  SCOPED_POLICIES,
   DEFAULT_MAX_MATCH_DEPTH,
+  DEFAULT_MAX_DESTRUCTURE_DEPTH,
+  configuredDepth,
+  fileDestructureDepth,
   isPathPolicyEnabled,
 } from "./project-config.js";
 
-type PolicyOverrides = Pick<
-  CheckOptions,
-  | "noTs"
-  | "noGlobalThis"
-  | "barePipelines"
-  | "noDeepDestructure"
-  | "allowHoles"
-  | "allowEarlyReturns"
-  | "maxMatchDepth"
-  | "maxDestructureDepth"
-  | "modularEffectImports"
->;
+type PolicyPaths = Partial<Record<`${ScopedPolicy}Paths`, string[]>>;
 
 /** Merge global overrides while retaining directory scopes for multi-file checks. */
 export function projectCheckOptions(
   policy: FunkScriptProjectConfig,
-  overrides: PolicyOverrides = {},
+  overrides: CompilePolicy = {},
 ) {
-  const paths = (value: boolean | string[] | undefined) =>
-    Array.isArray(value) ? value : undefined;
+  const flags = {} as Record<ScopedPolicy, boolean>;
+  const paths: PolicyPaths = {};
+  for (const key of SCOPED_POLICIES) {
+    const value = policy[key];
+    flags[key] = !!overrides[key] || value === true;
+    if (Array.isArray(value)) paths[`${key}Paths`] = value;
+  }
+  const depth = configuredDepth(policy);
+  const scoped = typeof depth === "object";
   return {
-    noTs: !!overrides.noTs || policy.noTs === true,
-    noGlobalThis: !!overrides.noGlobalThis || policy.noGlobalThis === true,
-    barePipelines: !!overrides.barePipelines || policy.barePipelines === true,
-    noDeepDestructure:
-      !!overrides.noDeepDestructure || policy.noDeepDestructure === true,
-    allowHoles: !!overrides.allowHoles || policy.allowHoles === true,
-    allowEarlyReturns:
-      !!overrides.allowEarlyReturns || policy.allowEarlyReturns === true,
-    allowEffectReturnBind: policy.allowEffectReturnBind ?? true,
-    noTsPaths: paths(policy.noTs),
-    noGlobalThisPaths: paths(policy.noGlobalThis),
-    barePipelinesPaths: paths(policy.barePipelines),
-    noDeepDestructurePaths: paths(policy.noDeepDestructure),
-    allowHolesPaths: paths(policy.allowHoles),
-    allowEarlyReturnsPaths: paths(policy.allowEarlyReturns),
+    ...flags,
+    ...paths,
+    allowEffectReturnBind:
+      overrides.allowEffectReturnBind ?? policy.allowEffectReturnBind ?? true,
     effectOnly: policy.effectOnly,
     ruleSettings: policy.ruleSettings,
     maxDestructureDepth:
-      overrides.maxDestructureDepth ?? policy.maxDestructureDepth,
+      overrides.maxDestructureDepth ??
+      (scoped ? depth.limit : depth) ??
+      (overrides.noDeepDestructure ? DEFAULT_MAX_DESTRUCTURE_DEPTH : undefined),
+    maxDestructureDepthPaths:
+      scoped &&
+      !overrides.noDeepDestructure &&
+      overrides.maxDestructureDepth === undefined
+        ? depth.paths
+        : undefined,
     maxMatchDepth:
       overrides.maxMatchDepth ??
       policy.maxMatchDepth ??
@@ -60,27 +59,15 @@ export function fileCompileOptions(
   root: string,
   file: string,
 ) {
-  const applies = (flag: boolean | undefined, paths?: string[]) =>
-    !!flag || isPathPolicyEnabled(paths, root, file);
-  const noDeepDestructure = applies(
-    options.noDeepDestructure,
-    options.noDeepDestructurePaths,
-  );
+  const flags = {} as Record<ScopedPolicy, boolean>;
+  for (const key of SCOPED_POLICIES) {
+    flags[key] =
+      !!options[key] || isPathPolicyEnabled(options[`${key}Paths`], root, file);
+  }
   return {
-    noTs: applies(options.noTs, options.noTsPaths),
-    noGlobalThis: applies(options.noGlobalThis, options.noGlobalThisPaths),
-    barePipelines: applies(options.barePipelines, options.barePipelinesPaths),
-    noDeepDestructure,
-    allowHoles: applies(options.allowHoles, options.allowHolesPaths),
-    allowEarlyReturns: applies(
-      options.allowEarlyReturns,
-      options.allowEarlyReturnsPaths,
-    ),
+    ...flags,
     allowEffectReturnBind: options.allowEffectReturnBind ?? true,
-    maxDestructureDepth:
-      options.noDeepDestructurePaths && !noDeepDestructure
-        ? undefined
-        : options.maxDestructureDepth,
+    maxDestructureDepth: fileDestructureDepth(options, root, file),
     maxMatchDepth: options.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,
     modularEffectImports: options.modularEffectImports,
     effectOnly: isPathPolicyEnabled(options.effectOnly, root, file),

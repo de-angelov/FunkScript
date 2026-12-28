@@ -1,3 +1,4 @@
+import { FORMAT_DEFAULTS, type FormatSettings } from "../formatter/settings.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Expression, FieldEntry, RecordExpression } from "../ast/types.js";
@@ -14,24 +15,64 @@ import {
   type RuleSeverity,
 } from "./rule-settings.js";
 
-export interface FunkScriptProjectConfig {
-  format?: {
-    indentSize?: number;
-    lineWidth?: number;
-    pipelineStyle?: "bare" | "qualified";
-  };
-  entry?: string[];
-  noTs?: boolean | string[];
-  noGlobalThis?: boolean | string[];
-  barePipelines?: boolean | string[];
-  noDeepDestructure?: boolean | string[];
+const SCOPED_RULES = [
+  "barePipelines",
+  "allowHoles",
+  "allowEarlyReturns",
+] as const;
+const SCOPED_BOUNDARIES = ["noTs", "noGlobalThis"] as const;
+export const SCOPED_POLICIES = [...SCOPED_RULES, ...SCOPED_BOUNDARIES] as const;
+export type ScopedPolicy = (typeof SCOPED_POLICIES)[number];
+type ScopedDepth = { limit: number; paths: string[] };
+
+export interface CompilePolicy extends Partial<Record<ScopedPolicy, boolean>> {
+  /** Legacy shorthand for a limit of two. */
+  noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
+  /** Zero disables the match depth limit. */
   maxMatchDepth?: number;
-  effectOnly?: string[];
-  modularEffectImports?: boolean;
-  allowHoles?: boolean | string[];
-  allowEarlyReturns?: boolean | string[];
   allowEffectReturnBind?: boolean;
+  modularEffectImports?: boolean;
+}
+
+export interface DepthPaths {
+  maxDestructureDepthPaths?: string[];
+  noDeepDestructurePaths?: string[];
+}
+
+export function fileDestructureDepth(
+  options: CompilePolicy & DepthPaths,
+  root: string,
+  file: string,
+) {
+  const paths =
+    options.maxDestructureDepthPaths ?? options.noDeepDestructurePaths;
+  if (
+    paths &&
+    !options.noDeepDestructure &&
+    !isPathPolicyEnabled(paths, root, file)
+  )
+    return undefined;
+  return (
+    options.maxDestructureDepth ??
+    (paths || options.noDeepDestructure
+      ? DEFAULT_MAX_DESTRUCTURE_DEPTH
+      : undefined)
+  );
+}
+
+export interface FunkScriptProjectConfig
+  extends
+    Omit<
+      CompilePolicy,
+      ScopedPolicy | "noDeepDestructure" | "maxDestructureDepth"
+    >,
+    Partial<Record<ScopedPolicy, boolean | string[]>> {
+  format?: FormatSettings;
+  entry?: string[];
+  noDeepDestructure?: boolean | string[];
+  maxDestructureDepth?: number | ScopedDepth;
+  effectOnly?: string[];
   ruleSettings?: RuleSettings;
 }
 
@@ -40,12 +81,10 @@ const CONFIG_GROUPS = {
     "maxMatchDepth",
     "maxDestructureDepth",
     "noDeepDestructure",
-    "allowEarlyReturns",
     "allowEffectReturnBind",
-    "allowHoles",
-    "barePipelines",
+    ...SCOPED_RULES,
   ],
-  boundaries: ["noTs", "noGlobalThis", "effectOnly"],
+  boundaries: [...SCOPED_BOUNDARIES, "effectOnly"],
   compiler: ["modularEffectImports"],
 } as const satisfies Record<string, readonly (keyof FunkScriptProjectConfig)[]>;
 const RULE_FIELDS = [...CONFIG_GROUPS.rules, "strict", ...RULE_NAMES];
@@ -159,6 +198,92 @@ function readRuleSetting(
   settings[name] = { limit, severity };
 }
 
+function isScopedPolicy(name: string): name is ScopedPolicy {
+  return SCOPED_POLICIES.some((key) => key === name);
+}
+
+function readPaths(name: string, value: Expression): string[] {
+  if (value.kind !== "ArrayExpression")
+    throw new Error(name + " must be an array of paths");
+  const directories: string[] = [];
+  for (const item of value.elements) {
+    if (
+      !item ||
+      item.kind !== "StringLiteral" ||
+      item.parts.some((part) => part.kind !== "StringRawPart")
+    )
+      throw new Error(`${name} must contain literal directory paths`);
+    const directory = item.parts
+      .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
+      .join("");
+    if (
+      !directory ||
+      path.isAbsolute(directory) ||
+      directory.split(/[\\/]/).includes("..")
+    )
+      throw new Error(`${name} paths must be within the project root`);
+    directories.push(directory);
+  }
+
+  return directories;
+}
+
+function readDepthLimit(value: Expression): number {
+  if (
+    value.kind !== "NumberLiteral" ||
+    !Number.isInteger(value.value) ||
+    value.value < MIN_DESTRUCTURE_DEPTH ||
+    value.value > MAX_DESTRUCTURE_DEPTH
+  )
+    throw new Error(
+      `maxDestructureDepth must be an integer between ${MIN_DESTRUCTURE_DEPTH} and ${MAX_DESTRUCTURE_DEPTH}`,
+    );
+  return value.value;
+}
+
+function readDepth(value: Expression): number | ScopedDepth {
+  if (value.kind !== "RecordExpression") return readDepthLimit(value);
+  let limit: number | undefined;
+  let paths: string[] | undefined;
+  for (const field of value.entries) {
+    if (
+      field.kind !== "FieldEntry" ||
+      !["limit", "paths"].includes(field.key.name)
+    )
+      throw new Error("maxDestructureDepth accepts only 'limit' and 'paths'");
+    if (field.key.name === "limit") {
+      if (limit !== undefined)
+        throw new Error("duplicate config field 'maxDestructureDepth.limit'");
+      limit = readDepthLimit(field.value);
+    } else {
+      if (paths !== undefined)
+        throw new Error("duplicate config field 'maxDestructureDepth.paths'");
+      paths = readPaths("maxDestructureDepth.paths", field.value);
+    }
+  }
+  if (limit === undefined || !paths)
+    throw new Error(
+      "maxDestructureDepth must contain both 'limit' and 'paths'",
+    );
+  return { limit, paths };
+}
+
+/** Normalize legacy boolean and directory settings at the input boundary. */
+export function configuredDepth(config: FunkScriptProjectConfig) {
+  const depth = config.maxDestructureDepth;
+  const legacy = config.noDeepDestructure;
+  if (typeof depth === "object") {
+    if (legacy !== undefined)
+      throw new Error(
+        "scoped maxDestructureDepth conflicts with noDeepDestructure",
+      );
+    return depth;
+  }
+  if (Array.isArray(legacy))
+    return { limit: depth ?? DEFAULT_MAX_DESTRUCTURE_DEPTH, paths: legacy };
+  return depth ?? (legacy ? DEFAULT_MAX_DESTRUCTURE_DEPTH : undefined);
+}
+
 /** Read a literal FunkScript record without compiling or executing project code. */
 export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
   const file = path.resolve(cwd, "funkscript.config.fun");
@@ -209,17 +334,7 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         }
         config.maxMatchDepth = entry.value.value;
       } else if (name === "maxDestructureDepth") {
-        if (
-          entry.value.kind !== "NumberLiteral" ||
-          !Number.isInteger(entry.value.value) ||
-          entry.value.value < MIN_DESTRUCTURE_DEPTH ||
-          entry.value.value > MAX_DESTRUCTURE_DEPTH
-        ) {
-          throw new Error(
-            `maxDestructureDepth must be an integer between ${MIN_DESTRUCTURE_DEPTH} and ${MAX_DESTRUCTURE_DEPTH}`,
-          );
-        }
-        config.maxDestructureDepth = entry.value.value;
+        config.maxDestructureDepth = readDepth(entry.value);
       } else if (name === "format") {
         if (entry.value.kind !== "RecordExpression")
           throw new Error("format must be a literal record");
@@ -227,9 +342,7 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         for (const field of entry.value.entries) {
           if (
             field.kind !== "FieldEntry" ||
-            !["indentSize", "lineWidth", "pipelineStyle"].includes(
-              field.key.name,
-            )
+            !Object.hasOwn(FORMAT_DEFAULTS, field.key.name)
           )
             throw new Error(
               "format accepts only indentSize, lineWidth, and pipelineStyle",
@@ -270,61 +383,23 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
           format[key] = field.value.value;
         }
         config.format = format;
-      } else if (entry.value.kind === "ArrayExpression") {
-        if (name === "modularEffectImports")
-          throw new Error(`${name} must be a boolean`);
-        const directories: string[] = [];
-        for (const item of entry.value.elements) {
-          if (
-            !item ||
-            item.kind !== "StringLiteral" ||
-            item.parts.some((part) => part.kind !== "StringRawPart")
-          )
-            throw new Error(`${name} must contain literal directory paths`);
-          const value = item.parts
-            .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
-            .join("");
-          if (
-            !value ||
-            path.isAbsolute(value) ||
-            value.split(/[\\/]/).includes("..")
-          )
-            throw new Error(`${name} paths must be within the project root`);
-          directories.push(value);
-        }
-        if (name === "entry") config.entry = directories;
-        else if (name === "effectOnly") config.effectOnly = directories;
-        else
-          config[
-            name as
-              | "noTs"
-              | "noGlobalThis"
-              | "barePipelines"
-              | "noDeepDestructure"
-              | "allowHoles"
-              | "allowEarlyReturns"
-          ] = directories;
-      } else {
-        if (
-          name === "entry" ||
-          name === "effectOnly" ||
-          entry.value.kind !== "BooleanLiteral"
-        )
-          throw new Error(
-            `${name} must be ${name === "entry" || name === "effectOnly" ? "an array of paths" : name === "modularEffectImports" ? "a boolean" : "a boolean or an array of paths"}`,
-          );
-        config[
-          name as
-            | "noTs"
-            | "noGlobalThis"
-            | "barePipelines"
-            | "modularEffectImports"
-            | "noDeepDestructure"
-            | "allowHoles"
-            | "allowEarlyReturns"
-        ] = entry.value.value;
-      }
+      } else if (name === "entry" || name === "effectOnly") {
+        config[name] = readPaths(name, entry.value);
+      } else if (name === "modularEffectImports") {
+        if (entry.value.kind !== "BooleanLiteral")
+          throw new Error(name + " must be a boolean");
+        config[name] = entry.value.value;
+      } else if (isScopedPolicy(name) || name === "noDeepDestructure") {
+        if (entry.value.kind === "BooleanLiteral")
+          config[name] = entry.value.value;
+        else if (entry.value.kind === "ArrayExpression")
+          config[name] = readPaths(name, entry.value);
+        else throw new Error(name + " must be a boolean or an array of paths");
+      } else throw new Error("unknown config field " + name);
     }
+    const depth = configuredDepth(config);
+    delete config.noDeepDestructure;
+    if (depth !== undefined) config.maxDestructureDepth = depth;
     return config;
   } catch (error: unknown) {
     throw new Error(
@@ -335,45 +410,27 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
 
 /** Represent the effective settings in the grouped project config layout. */
 export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
-  const noDeepDestructure = config.noDeepDestructure ?? false;
-  const restrictsDestructuring =
-    noDeepDestructure === true ||
-    (Array.isArray(noDeepDestructure) && noDeepDestructure.length > 0);
   const rules = resolveRuleSettings(config.ruleSettings);
   return {
     entry: config.entry ?? null,
     rules: {
       maxMatchDepth: config.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,
-      maxDestructureDepth:
-        config.maxDestructureDepth ??
-        (restrictsDestructuring ? DEFAULT_MAX_DESTRUCTURE_DEPTH : null),
-      noDeepDestructure,
+      maxDestructureDepth: configuredDepth(config) ?? null,
       allowEarlyReturns: config.allowEarlyReturns ?? false,
       allowEffectReturnBind: config.allowEffectReturnBind ?? true,
       allowHoles: config.allowHoles ?? false,
       barePipelines: config.barePipelines ?? false,
       strict: config.ruleSettings?.strict ?? false,
-      noOrDie: rules.noOrDie.severity,
-      noSwallowedErrors: rules.noSwallowedErrors.severity,
-      preservePublicApi: rules.preservePublicApi.severity,
-      preserveErrorChannels: rules.preserveErrorChannels.severity,
-      noNewEscapes: rules.noNewEscapes.severity,
-      noUnusedBindings: rules.noUnusedBindings.severity,
-      requireExplicitExports: rules.requireExplicitExports.severity,
-      noWildcardMatch: rules.noWildcardMatch.severity,
-      requireTailrec: rules.requireTailrec.severity,
-      noConsole: rules.noConsole.severity,
-      preferOption: rules.preferOption.severity,
-      requireTypedErrors: rules.requireTypedErrors.severity,
-      noBrandWidening: rules.noBrandWidening.severity,
-      noSentinelValue: rules.noSentinelValue.severity,
-      noDuplicateSchema: rules.noDuplicateSchema.severity,
-      noInvalidState: rules.noInvalidState.severity,
-      noLossyFallback: rules.noLossyFallback.severity,
-      requireCheckedCallbacks: rules.requireCheckedCallbacks.severity,
-      maxFunctionLength: rules.maxFunctionLength,
-      maxParameters: rules.maxParameters,
-      maxPipelineLength: rules.maxPipelineLength,
+      ...(Object.fromEntries(
+        RULE_NAMES.map((name) => [
+          name,
+          isNumericRule(name) ? rules[name] : rules[name].severity,
+        ]),
+      ) as {
+        [K in RuleName]: (typeof rules)[K] extends { limit: number }
+          ? (typeof rules)[K]
+          : RuleSeverity;
+      }),
     },
     boundaries: {
       noTs: config.noTs ?? false,
@@ -384,12 +441,12 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
       modularEffectImports: config.modularEffectImports ?? false,
     },
     format: {
-      indentSize: config.format?.indentSize ?? 2,
-      lineWidth: config.format?.lineWidth ?? 100,
+      indentSize: config.format?.indentSize ?? FORMAT_DEFAULTS.indentSize,
+      lineWidth: config.format?.lineWidth ?? FORMAT_DEFAULTS.lineWidth,
       pipelineStyle:
         config.barePipelines === true
           ? "bare"
-          : (config.format?.pipelineStyle ?? "bare"),
+          : (config.format?.pipelineStyle ?? FORMAT_DEFAULTS.pipelineStyle),
     },
   };
 }

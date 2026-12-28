@@ -1,3 +1,8 @@
+import type {
+  CompilePolicy,
+  ScopedPolicy,
+  DepthPaths,
+} from "./project-config.js";
 import type { RuleSettings } from "./rule-settings.js";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -93,30 +98,13 @@ export interface TypeScriptCheckTiming extends CheckSourceTiming {
   native: TimingInfo;
 }
 
-export interface CheckOptions {
+export interface CheckOptions
+  extends
+    CompilePolicy,
+    DepthPaths,
+    Partial<Record<`${ScopedPolicy}Paths`, string[]>> {
   ruleSettings?: RuleSettings;
-  /** Reject raw TypeScript escapes in all checked FunkScript files. */
-  noTs?: boolean;
-  noGlobalThis?: boolean;
-  barePipelines?: boolean;
-  noDeepDestructure?: boolean;
-  maxDestructureDepth?: number;
-  /** Maximum match depth within a function. Defaults to 2. Use 0 for unlimited depth. */
-  maxMatchDepth?: number;
   effectOnly?: string[];
-  modularEffectImports?: boolean;
-  noTsPaths?: string[];
-  noGlobalThisPaths?: string[];
-  barePipelinesPaths?: string[];
-  noDeepDestructurePaths?: string[];
-  /** Allow unfinished typed holes ('???') during type-checking (defaults to false; holes fail check by default). */
-  allowHoles?: boolean;
-  allowHolesPaths?: string[];
-  /** Allow early returns ('when (...) =>') during type-checking (defaults to false). */
-  allowEarlyReturns?: boolean;
-  allowEarlyReturnsPaths?: string[];
-  /** Allow the final-effect shorthand `=> name <- operation()` (defaults to true). */
-  allowEffectReturnBind?: boolean;
   compilerOptions?: RawCompilerOptions;
   cwd?: string;
   highlightCode?: boolean;

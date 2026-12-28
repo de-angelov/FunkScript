@@ -40,9 +40,17 @@ function fileConfig(
     root,
     file,
   );
-  const config = effectiveProjectConfig({ ...project, ...resolved });
+  const config = effectiveProjectConfig({
+    ...project,
+    noDeepDestructure: undefined,
+    ...resolved,
+  });
   return {
     ...config,
+    rules: {
+      ...config.rules,
+      maxDestructureDepth: resolved.maxDestructureDepth ?? null,
+    },
     boundaries: { ...config.boundaries, effectOnly },
     effectOnlyDirectories: project.effectOnly ?? [],
   };

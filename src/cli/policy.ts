@@ -1,25 +1,28 @@
 import { parseArgs } from "node:util";
-import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
+import type {
+  CompilePolicy,
+  FunkScriptProjectConfig,
+} from "../compiler/project-config.js";
 import {
   projectCheckOptions,
   fileCompileOptions,
 } from "../compiler/project-policy.js";
 
-export interface CliPolicyFlags {
-  noTs: boolean;
-  noGlobalThis: boolean;
-  barePipelines: boolean;
-  noDeepDestructure: boolean;
-}
+const POLICY_FLAGS = {
+  "no-ts": "noTs",
+  "no-global-this": "noGlobalThis",
+  "bare-pipelines": "barePipelines",
+  "no-deep-destructure": "noDeepDestructure",
+} as const satisfies Record<string, keyof CompilePolicy>;
+type Flag = keyof typeof POLICY_FLAGS;
+const flagNames = Object.keys(POLICY_FLAGS) as Flag[];
+export type CliPolicyFlags = Record<(typeof POLICY_FLAGS)[Flag], boolean>;
 
 export type CliFilePolicyOptions = ReturnType<typeof fileCompileOptions>;
 
-export const CLI_POLICY_OPTIONS = {
-  "no-ts": { type: "boolean" },
-  "no-global-this": { type: "boolean" },
-  "bare-pipelines": { type: "boolean" },
-  "no-deep-destructure": { type: "boolean" },
-} as const;
+export const CLI_POLICY_OPTIONS = Object.fromEntries(
+  flagNames.map((name) => [name, { type: "boolean" }]),
+) as Record<Flag, { type: "boolean" }>;
 
 export type CliPolicyOptionValues = Partial<
   Record<keyof typeof CLI_POLICY_OPTIONS, boolean>
@@ -29,12 +32,10 @@ export type CliPolicyOptionValues = Partial<
 export function policyFlagsFromValues(
   values: CliPolicyOptionValues,
 ): CliPolicyFlags {
-  return {
-    noTs: Boolean(values["no-ts"]),
-    noGlobalThis: Boolean(values["no-global-this"]),
-    barePipelines: Boolean(values["bare-pipelines"]),
-    noDeepDestructure: Boolean(values["no-deep-destructure"]),
-  };
+  const flags = {} as CliPolicyFlags;
+  for (const name of flagNames)
+    flags[POLICY_FLAGS[name]] = Boolean(values[name]);
+  return flags;
 }
 
 /** Extract CLI boolean policy flags from an argument array or pre-parsed flags. */
@@ -62,13 +63,10 @@ export function applyProjectPolicyFlags(
   const head = separator < 0 ? [...args] : args.slice(0, separator);
   const tail = separator < 0 ? [] : args.slice(separator);
   const flags = cliPolicyFlags(head);
-  if (policy.noTs === true && !flags.noTs) head.push("--no-ts");
-  if (policy.noGlobalThis === true && !flags.noGlobalThis)
-    head.push("--no-global-this");
-  if (policy.barePipelines === true && !flags.barePipelines)
-    head.push("--bare-pipelines");
-  if (policy.noDeepDestructure === true && !flags.noDeepDestructure)
-    head.push("--no-deep-destructure");
+  for (const name of flagNames) {
+    const key = POLICY_FLAGS[name];
+    if (policy[key] === true && !flags[key]) head.push("--" + name);
+  }
   return [...head, ...tail];
 }
 

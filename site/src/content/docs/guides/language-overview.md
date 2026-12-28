@@ -1464,12 +1464,15 @@ Set `indentSize`, `lineWidth`, and `pipelineStyle` under `format` in
 
 ```funkscript
 export config = {
-  noTs: ["app/domain", "app/services"]
-  noGlobalThis: ["app/domain", "app/services"]
-  barePipelines: ["app/domain", "app/services"]
-  noDeepDestructure: ["app/domain", "app/services"]
-  maxDestructureDepth: 2
-  effectOnly: ["app/domain"]
+  boundaries: {
+    noTs: ["app/domain", "app/services"]
+    noGlobalThis: ["app/domain", "app/services"]
+    effectOnly: ["app/domain"]
+  }
+  rules: {
+    barePipelines: ["app/domain", "app/services"]
+    maxDestructureDepth: { limit: 2, paths: ["app/domain", "app/services"] }
+  }
   format: {
     indentSize: 4
     lineWidth: 80

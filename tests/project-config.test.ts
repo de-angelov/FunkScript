@@ -27,7 +27,6 @@ describe("FunkScript project policy", () => {
       noTs: true,
       noGlobalThis: true,
       barePipelines: true,
-      noDeepDestructure: true,
       maxDestructureDepth: 2,
       effectOnly: ["src/domain"],
       allowHoles: true,

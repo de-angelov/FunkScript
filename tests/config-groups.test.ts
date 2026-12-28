@@ -53,8 +53,7 @@ describe("grouped project configuration", () => {
       entry: ["app/main.fun"],
       rules: {
         maxMatchDepth: 0,
-        maxDestructureDepth: 4,
-        noDeepDestructure: ["app"],
+        maxDestructureDepth: { limit: 4, paths: ["app"] },
         allowEarlyReturns: false,
         allowEffectReturnBind: false,
         allowHoles: ["app/drafts"],
@@ -67,8 +66,7 @@ describe("grouped project configuration", () => {
     expect(config).toEqual({
       entry: ["app/main.fun"],
       maxMatchDepth: 0,
-      maxDestructureDepth: 4,
-      noDeepDestructure: ["app"],
+      maxDestructureDepth: { limit: 4, paths: ["app"] },
       allowEarlyReturns: false,
       allowEffectReturnBind: false,
       allowHoles: ["app/drafts"],
@@ -84,8 +82,7 @@ describe("grouped project configuration", () => {
       rules: {
         ...defaultRules,
         maxMatchDepth: 0,
-        maxDestructureDepth: 4,
-        noDeepDestructure: ["app"],
+        maxDestructureDepth: { limit: 4, paths: ["app"] },
         allowEarlyReturns: false,
         allowEffectReturnBind: false,
         allowHoles: ["app/drafts"],
@@ -110,7 +107,6 @@ describe("grouped project configuration", () => {
         ...defaultRules,
         maxMatchDepth: 2,
         maxDestructureDepth: null,
-        noDeepDestructure: false,
         allowEarlyReturns: false,
         allowHoles: false,
         barePipelines: false,
@@ -188,7 +184,34 @@ describe("grouped project configuration", () => {
     });
   });
 
+  it("normalizes legacy depth policies to a single setting", () => {
+    expect(
+      readConfig('{ noDeepDestructure: ["src"], maxDestructureDepth: 3 }'),
+    ).toEqual({
+      maxDestructureDepth: { limit: 3, paths: ["src"] },
+    });
+    expect(readConfig("{ noDeepDestructure: true }")).toEqual({
+      maxDestructureDepth: 2,
+    });
+    expect(readConfig("{ noDeepDestructure: false }")).toEqual({});
+  });
+
   it.each([
+    ["{ maxDestructureDepth: {limit: 11, paths: []} }", "integer between"],
+    [
+      '{ maxDestructureDepth: {limit: 2, paths: ["../src"]} }',
+      "within the project root",
+    ],
+    ["{ maxDestructureDepth: {limit: 2} }", "must contain both"],
+    [
+      "{ maxDestructureDepth: {limit: 2, paths: [], paths: []} }",
+      "duplicate config field",
+    ],
+    [
+      "{ maxDestructureDepth: {limit: 2, paths: []}, noDeepDestructure: true }",
+      "conflicts",
+    ],
+
     ["{ compiler: { exportFromUnknown: true } }", "compiler accepts only"],
     ["{ rules: options }", "rules must be a literal record"],
     ["{ rules: { ...options } }", "rules accepts only"],

@@ -13,8 +13,7 @@ const project = {
   maxMatchDepth: 1,
   noTs: ["app"],
   allowEarlyReturns: ["legacy"],
-  noDeepDestructure: ["app"],
-  maxDestructureDepth: 3,
+  maxDestructureDepth: { limit: 3, paths: ["app"] },
   modularEffectImports: true,
 };
 const root = process.cwd();
@@ -50,4 +49,30 @@ it("checks depth on direct compilation and accepts the unlimited override", asyn
     Effect.runSync(checkString(source, "app/f.fun", { maxMatchDepth: 0 })).body,
   ).toHaveLength(1);
   expect(Effect.runSync(checkString(source)).body).toHaveLength(1);
+});
+
+it("enforces scoped limits only on matching files and supports global overrides", () => {
+  const source = "export f = ({ user: { profile: { name } } }) => name";
+  const config = { maxDestructureDepth: { limit: 2, paths: ["app"] } };
+  const check = (file: string, args: string[] = []) =>
+    Effect.runSync(
+      checkString(
+        source,
+        file,
+        resolveCliPolicyOptions(config, args, root, file),
+      ),
+    );
+  expect(() => check("app/a.fun")).toThrow("maximum allowed depth of 2");
+  expect(() => check("app2/a.fun")).not.toThrow();
+  expect(() => check("app2/a.fun", ["--no-deep-destructure"])).toThrow(
+    "maximum allowed depth of 2",
+  );
+  expect(
+    resolvePluginCompileOptions(
+      { maxDestructureDepth: 1 },
+      config,
+      root,
+      "app2/a.fun",
+    ).maxDestructureDepth,
+  ).toBe(1);
 });

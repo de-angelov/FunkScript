@@ -1,6 +1,9 @@
 import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
-import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
+import type {
+  CompilePolicy,
+  FunkScriptProjectConfig,
+} from "../compiler/project-config.js";
 import {
   projectCheckOptions,
   fileCompileOptions,
@@ -9,15 +12,7 @@ import { isFileNotFoundError } from "../errors.js";
 import { matchesAnyPattern } from "./server-boundary.js";
 import { TypeView, type TypeViewOptions } from "./type-view.js";
 
-export interface PluginCompilePolicyInput {
-  /** Reject raw TypeScript escapes in compiled FunkScript modules. */
-  noTs?: boolean;
-  noGlobalThis?: boolean;
-  barePipelines?: boolean;
-  noDeepDestructure?: boolean;
-  maxDestructureDepth?: number;
-  maxMatchDepth?: number;
-  allowEarlyReturns?: boolean;
+export interface PluginCompilePolicyInput extends CompilePolicy {
   /** Generate source maps by default. */
   sourcemap?: boolean;
 }

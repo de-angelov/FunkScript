@@ -21,8 +21,10 @@ import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
 import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
 import { collectProbeImportSources } from "./compiler/modules/probe-sources.js";
 import {
+  type CompilePolicy,
   DEFAULT_MAX_MATCH_DEPTH,
-  DEFAULT_MAX_DESTRUCTURE_DEPTH,
+  type DepthPaths,
+  fileDestructureDepth,
   isPathPolicyEnabled,
 } from "./compiler/project-config.js";
 import {
@@ -49,33 +51,13 @@ export interface CompilerPassTiming {
   optionalArgumentsMs: number;
 }
 
-export interface CompileOptions {
+export interface CompileOptions extends CompilePolicy, DepthPaths {
   sourcemap?: boolean;
-  /** Reject raw TypeScript escapes in FunkScript source. */
-  noTs?: boolean;
-  /** Reject authored references to globalThis. */
-  noGlobalThis?: boolean;
-  /** Enforce bare pipeline stages for known companions instead of redundant Module.method prefixes. */
-  barePipelines?: boolean;
-  /** Reject deeply nested destructuring patterns exceeding maxDestructureDepth (defaults to 2). */
-  noDeepDestructure?: boolean;
-  /** Directories governed by the noDeepDestructure policy, relative to policyRoot. */
-  noDeepDestructurePaths?: string[];
-  /** Maximum destructuring depth allowed (defaults to 2 when noDeepDestructure is active). */
-  maxDestructureDepth?: number;
-  /** Maximum match nesting in arm bodies. Zero disables the depth limit. */
-  maxMatchDepth?: number;
   /** Restrict authored source to Effect ecosystem imports and explicit Effect APIs. */
   effectOnly?: boolean;
   /** Directories governed by the Effect-only policy, relative to policyRoot. */
   effectOnlyDirectories?: string[];
-  /** Allow unfinished typed holes ('???') during compilation (defaults to false; holes fail build by default). */
-  allowHoles?: boolean;
-  /** Allow early returns ('when (...) =>') during compilation (defaults to false). */
-  allowEarlyReturns?: boolean;
   allowEarlyReturnsPaths?: string[];
-  /** Allow the final-effect shorthand `=> name <- operation()` (defaults to true). */
-  allowEffectReturnBind?: boolean;
   policyRoot?: string;
   outputFile?: string;
   context?: TypeScriptCompilationContext;
@@ -85,8 +67,6 @@ export interface CompileOptions {
   pipelineAnalysisOnly?: boolean;
   /** Absolute source path when the displayed filename is project-relative. */
   sourcePath?: string;
-  /** Emit modular subpath imports (e.g. 'effect/Effect', 'effect/Option') instead of barrel imports from 'effect'. */
-  modularEffectImports?: boolean;
   /** Preserve direct FunkScript specifiers for runtime loaders. @internal */
   preserveFunImports?: boolean;
   /** Accumulate compiler pass timings for diagnostic benchmarks. @internal */
@@ -243,16 +223,13 @@ function validateSourcePolicies(
   else if (options?.noTs) validateNoTs(ast);
   if (options?.noGlobalThis) validateNoGlobalThis(ast);
   if (options?.barePipelines) validateBarePipelines(ast);
-  const isDeepDestructureRestricted =
-    options?.noDeepDestructure ||
-    isPathPolicyEnabled(
-      options?.noDeepDestructurePaths,
-      options?.policyRoot ?? process.cwd(),
+  const effectiveMaxDepth =
+    options &&
+    fileDestructureDepth(
+      options,
+      options.policyRoot ?? process.cwd(),
       filename,
     );
-  const effectiveMaxDepth =
-    options?.maxDestructureDepth ??
-    (isDeepDestructureRestricted ? DEFAULT_MAX_DESTRUCTURE_DEPTH : undefined);
   if (effectiveMaxDepth !== undefined) {
     validateMaxDestructureDepth(ast, effectiveMaxDepth);
   }
@@ -407,7 +384,7 @@ function validateMaxDestructureDepth(ast: Program, maxDepth: number): void {
     const depth = getPatternDepth(pattern);
     if (depth > maxDepth) {
       throw new FunkScriptError(
-        `Destructuring depth of ${depth} exceeds the maximum allowed depth of ${maxDepth} (configured via 'maxDestructureDepth' / 'noDeepDestructure')`,
+        `Destructuring depth of ${depth} exceeds the maximum allowed depth of ${maxDepth} (configured via 'maxDestructureDepth')`,
         span ?? pattern.span,
       );
     }
@@ -864,22 +841,11 @@ export const compileString = (
 export const checkString = (
   source: string,
   filename: string = "<anonymous>",
-  options?: Pick<
-    CompileOptions,
-    | "noTs"
-    | "noGlobalThis"
-    | "barePipelines"
-    | "noDeepDestructure"
-    | "noDeepDestructurePaths"
-    | "maxDestructureDepth"
-    | "maxMatchDepth"
-    | "policyRoot"
-    | "effectOnly"
-    | "allowHoles"
-    | "allowEarlyReturns"
-    | "allowEarlyReturnsPaths"
-    | "allowEffectReturnBind"
-  >,
+  options?: CompilePolicy &
+    Pick<
+      CompileOptions,
+      keyof DepthPaths | "policyRoot" | "effectOnly" | "allowEarlyReturnsPaths"
+    >,
 ): Effect.Effect<Program, CompilerError> =>
   Effect.try({
     try: () => {
