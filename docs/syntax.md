@@ -816,6 +816,18 @@ The equivalent shorthand is `schema ArticleError = MissingArticle | InvalidTitle
 Both forms support `decodeSync(ArticleError, input)`. Named value imports
 and re-exports from FunkScript modules can supply union members.
 
+Parentheses preserve the decoder, so `schema Key = (String | Number)` accepts
+the same input as `schema Key = String | Number`. Aliases also carry their
+decoder through chains and named value imports.
+
+```funkscript
+export schema UserId = String
+export schema OwnerId = UserId
+export schema Identifier = OwnerId | Number
+export readIdentifier = (input: Unknown) => decodeSync(Identifier, input)
+```
+
+An alias of a callback, an Effect type or a type-only import stays static.
 A callback, a type-only import or another member without a known decoder
 makes the union a static type. Using it as a decoder produces
 `FS_TYPE_ONLY_SCHEMA`. Separate the data schema from functions and validate
@@ -2485,7 +2497,8 @@ numberBox = Box(Schema.Number)
 ```
 
 Match arms and imports preserve the instantiated payload type, and
-`schema NumberBox = Box<Number>` declares a type alias without emitting a runtime value.
+`schema NumberBox = Box<Number>` provides both a type and a runtime decoder.
+A generic alias such as `schema Wrapped<A> = Box<A>` provides a schema factory.
 Recursive tagged unions, including mutually recursive ones, stay type-only so their schema
 factories do not self-reference. Constrained generic unions also stay type-only at runtime;
 their constructor type-parameter constraints are preserved.

@@ -347,6 +347,10 @@ function schemaHoverSummary(
     case "RefinementSchema":
       return `**Refined schema** \`${decl.id.name}\`\n\nThis declaration applies a runtime refinement to a base type.`;
     case "TypeSignatureSchema":
+      if (decl.body.runtimeAlias)
+        return typeof kind === "number"
+          ? `**Generic schema alias** \`${schemaName}\`\n\nCall this schema factory with ${kind} runtime schema argument(s) to create a decoder.`
+          : `**Schema alias** \`${schemaName}\`\n\nThis alias provides a runtime decoder for the underlying type.`;
       return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
     case "ImportedTsSchema":
       return `**TypeScript-derived schema** \`${decl.id.name}\`\n\nThis declaration derives its runtime schema from TypeScript type information.`;

@@ -395,6 +395,8 @@ export function resolveImportedRecordFunctions(
     decl: import("../../ast/types.js").SchemaDeclaration,
     seen: Set<string>,
   ): boolean => {
+    if (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias)
+      return !decl.typeParams?.length;
     if (
       (decl.body.kind !== "RecordSchema" &&
         decl.body.kind !== "StructuralUnionSchema" &&
@@ -575,6 +577,8 @@ export function resolveImportedRecordFunctions(
     decl: import("../../ast/types.js").SchemaDeclaration,
     seen: Set<string>,
   ): number | undefined => {
+    if (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias)
+      return decl.typeParams?.length;
     if (
       (decl.body.kind !== "RecordSchema" &&
         decl.body.kind !== "StructuralUnionSchema" &&

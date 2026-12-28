@@ -39,6 +39,15 @@ export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | 
     expect(hoverName("schema UserId = String", "UserId")).toContain(
       "schema UserId = String",
     );
+    expect(hoverName("schema UserId = String", "UserId")).toContain(
+      "runtime decoder",
+    );
+    expect(hoverName("schema Items<A> = Array<A>", "Items")).toContain(
+      "schema factory",
+    );
+    expect(hoverName("schema Key = (String | Number)", "Key")).toContain(
+      "runtime decoder",
+    );
     const source =
       "schema Animal =\n  | Cat(name: String)\n  | Dog(name: String)";
     expect(hoverName(source, "Animal")).toContain(source);

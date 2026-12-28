@@ -162,3 +162,89 @@ export schema Item = Label | Count`);
   expect(decode({ label: "label" })).toEqual({ label: "label" });
   expect(() => decode({ count: "bad" })).toThrow();
 });
+
+describe("runtime aliases", () => {
+  it("decodes grouped unions and forward chains in records and pipelines", async () => {
+    const source = `export schema Key = ((String | Number))
+export schema Identifier = (OwnerId | Number)
+export schema OwnerId = (UserId)
+export schema UserId = String
+export schema Account = { id: OwnerId }
+export read = (input: Unknown) => input |> decodeSync(Identifier)`;
+    const result = await typeCheck(source);
+    expect(result.success, result.formattedOutput).toBe(true);
+    const mod = await execute(source);
+    for (const decode of [Schema.decodeUnknownSync(mod.Key), mod.read]) {
+      expect(decode("abc")).toBe("abc");
+      expect(decode(42)).toBe(42);
+      expect(() => decode(false)).toThrow();
+    }
+    expect(() => Schema.decodeUnknownSync(mod.OwnerId)(42)).toThrow();
+    expect(() => Schema.decodeUnknownSync(mod.Account)({ id: 42 })).toThrow();
+  });
+
+  it("validates UUID aliases and respects a local UUID definition", async () => {
+    const builtin = await execute("export schema Id = UUID");
+    const decode = Schema.decodeUnknownSync(builtin.Id);
+    const id = "550e8400-e29b-41d4-a716-446655440000";
+    expect(decode(id)).toBe(id);
+    expect(() => decode("invalid")).toThrow();
+    const local = await execute(
+      "schema UUID = Number\nexport schema Id = UUID",
+    );
+    expect(Schema.decodeUnknownSync(local.Id)(42)).toBe(42);
+  });
+
+  it("derives concrete and generic aliases of factories", async () => {
+    const source = `export schema Box<A> = { value: A }
+export schema Wrapped<A> = Box<A>
+export schema NumberBox = Wrapped<Number>
+export schema IntegerBox = Wrapped<Int>
+export schema Items<A> = Array<A>`;
+    const result = await typeCheck(source);
+    expect(result.success, result.formattedOutput).toBe(true);
+    const mod = await execute(source);
+    expect(() =>
+      Schema.decodeUnknownSync(mod.IntegerBox)({ value: 1.5 }),
+    ).toThrow();
+    const decode = Schema.decodeUnknownSync(mod.NumberBox);
+    expect(decode({ value: 1 })).toEqual({ value: 1 });
+    expect(() => decode({ value: "1" })).toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(mod.Items(Schema.Number))(["1"]),
+    ).toThrow();
+  });
+
+  it("follows renamed aliases and factories through reexports", async () => {
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles({
+        "src/union-fixture/base.fun":
+          "export schema UserId = String\nexport schema Items<A> = Array<A>",
+        "src/union-fixture/barrel.fun":
+          'export { UserId, Items } from "./base.fun"',
+        "src/union-fixture/app.fun": `import { UserId as Id, Items } from "./barrel.fun"
+export schema OwnerId = Id
+export schema Owners = Items<OwnerId>
+export schema ResultValue = Owners | Number
+export read = (input: Unknown) => decodeSync(ResultValue, input)`,
+      }),
+    );
+    expect(result.diagnostics, result.formattedOutput).toEqual([]);
+  });
+
+  it("keeps unsupported and cyclic chains static", async () => {
+    const source = `schema Callback = (s: String) => String
+schema Task = Effect<Void, Error>
+schema Handler = (Callback)
+schema Mixed = (Handler | Number)
+schema First = Second
+schema Second = First
+schema Recursive<A> = Array<Recursive<A>>
+schema Limited<A extends String> = Array<A>
+schema Unresolved = Missing`;
+    const result = await compile(source);
+    expect(result.typescript).not.toMatch(
+      /const (Callback|Task|Handler|Mixed|First|Second|Recursive|Limited|Unresolved)\b|Schema\.Unknown/,
+    );
+  });
+});

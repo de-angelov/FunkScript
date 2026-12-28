@@ -631,7 +631,7 @@ export class Emitter {
         decl.kind === "SchemaDeclaration" &&
         decl.body.kind === "TypeSignatureSchema"
       ) {
-        staticTypeNames.add(decl.id.name);
+        if (!decl.body.runtimeAlias) staticTypeNames.add(decl.id.name);
         if (!decl.typeParams?.length) {
           this.typeSignatureSchemas.set(decl.id.name, decl.body.signature);
         }
@@ -818,6 +818,8 @@ export class Emitter {
         } else if (
           (decl.body.kind === "RecordSchema" &&
             !staticTypeNames.has(decl.id.name)) ||
+          (decl.body.kind === "TypeSignatureSchema" &&
+            decl.body.runtimeAlias) ||
           decl.body.kind === "StructuralUnionSchema" ||
           (decl.body.kind === "TaggedUnionSchema" &&
             !staticTypeNames.has(decl.id.name) &&
@@ -840,6 +842,7 @@ export class Emitter {
         continue;
       if (
         decl.body.kind === "RecordSchema" ||
+        (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias) ||
         decl.body.kind === "StructuralUnionSchema"
       ) {
         this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);

@@ -60,10 +60,11 @@ export function emitGenericDataSchema(
 ): string {
   if (
     (decl.body.kind !== "RecordSchema" &&
-      decl.body.kind !== "StructuralUnionSchema") ||
+      decl.body.kind !== "StructuralUnionSchema" &&
+      !(decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias)) ||
     !decl.typeParams?.length
   )
-    throw new Error("Expected a generic record or union schema");
+    throw new Error("Expected a generic data schema");
   const parameters = decl.typeParams.map((param) => param.name.name);
   const names = new Set(parameters);
   if (
@@ -186,7 +187,7 @@ export function emitGenericDataSchema(
         );
       }
     }
-  } else {
+  } else if (decl.body.kind === "StructuralUnionSchema") {
     for (const member of decl.body.members) {
       if (!supports(member)) {
         throw new FunkScriptError(
@@ -205,6 +206,12 @@ export function emitGenericDataSchema(
       parameters,
     );
 
+    if (body.kind === "TypeSignatureSchema") {
+      const codec = emitSchemaTypeField(ctx, body.signature, {
+        resolvedAlias: true,
+      });
+      return `${exp}const ${decl.id.name} = ${typeParams}(${values}) => {\n${checks}\n  return ${codec};\n};\n${exp}type ${decl.id.name}<${parameters.join(", ")}> = ${ctx.emitTypeNode(body.signature)};`;
+    }
     if (body.kind === "RecordSchema") {
       const fields = body.fields
         .map((field) => {

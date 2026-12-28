@@ -17,6 +17,11 @@ const primitives = new Set([
   "Void",
 ]);
 
+function ungroup(type: TypeNode): TypeNode {
+  while (type.kind === "ParenthesizedTypeNode") type = type.typeNode;
+  return type;
+}
+
 /** Resolve references after collecting declarations, without changing the parser's source tree. */
 export function resolveSchemaUnions(
   program: Program,
@@ -121,11 +126,11 @@ export function resolveSchemaUnions(
     )
       kind = "static";
     let members: TypeNode[] | undefined;
-    if (
-      body.kind === "TypeSignatureSchema" &&
-      body.signature.kind === "UnionTypeNode"
-    )
-      members = body.signature.types;
+    if (body.kind === "TypeSignatureSchema") {
+      const signature = ungroup(body.signature);
+      if (signature.kind === "UnionTypeNode")
+        members = signature.types.map(ungroup);
+    }
     if (
       body.kind === "TaggedUnionSchema" &&
       body.variants.length > 1 &&
@@ -190,8 +195,11 @@ export function resolveSchemaUnions(
           body: { kind: "StructuralUnionSchema", members, span: body.span },
         });
       }
-    } else if (body.kind === "TypeSignatureSchema") kind = "static";
-    else if (
+    } else if (body.kind === "TypeSignatureSchema") {
+      if (!body.runtimeAlias && !supported(body.signature)) kind = "static";
+      if (kind !== "static" && !body.runtimeAlias)
+        resolved.set(name, { ...decl, body: { ...body, runtimeAlias: true } });
+    } else if (
       body.kind === "RecordSchema" ||
       body.kind === "TaggedUnionSchema"
     ) {

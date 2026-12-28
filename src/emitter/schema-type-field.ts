@@ -8,6 +8,8 @@ import { extractOptionInnerType } from "./schema-utils.js";
 
 export interface SchemaTypeFieldOptions {
   deferRuntimeReferences?: boolean;
+  /** Alias resolution has already checked every nested schema argument. */
+  resolvedAlias?: boolean;
   onUnsupported?: (type: TypeNode) => never;
 }
 
@@ -100,8 +102,18 @@ export function emitSchemaTypeField(
     }
     if (PRIMITIVE_TYPES[tName] || tName === "Duration")
       return `Schema.${tName}`;
-    if (tName === "UUID") return "Schema.UUID";
-    if (tName === "Int") return "Schema.Int";
+    if (
+      tName === "UUID" &&
+      !ctx.declaredTypeNames.has(tName) &&
+      !ctx.userImportBindings.has(tName)
+    )
+      return "Schema.String.check(Schema.isUUID())";
+    if (
+      tName === "Int" &&
+      !ctx.declaredTypeNames.has(tName) &&
+      !ctx.userImportBindings.has(tName)
+    )
+      return "Schema.Int";
     if (tName === "Option" && typeNode.typeArgs) {
       return `Schema.Option(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
@@ -129,10 +141,20 @@ export function emitSchemaTypeField(
           `Generic data schema '${tName}' requires ${genericArity} schema argument(s).`,
           typeNode.span,
         );
-      const schemaExpression = `${tName}(${typeNode.typeArgs.map((arg) => emitGenericSchemaArgument(ctx, arg, ctx.options.importedGenericDataSchemas?.has(tName) === true, options.onUnsupported)).join(", ")})`;
-      return ctx.genericDataSchemas.has(tName)
-        ? runtimeReference(schemaExpression)
-        : schemaExpression;
+      const imported =
+        ctx.options.importedGenericDataSchemas?.has(tName) === true;
+      const args = typeNode.typeArgs.map((arg) =>
+        options.resolvedAlias
+          ? emitSchemaTypeField(ctx, arg, { resolvedAlias: true })
+          : emitGenericSchemaArgument(
+              ctx,
+              arg,
+              imported,
+              options.onUnsupported,
+            ),
+      );
+      const schemaExpression = `${tName}(${args.join(", ")})`;
+      return runtimeReference(schemaExpression);
     }
     const errorCodec = ctx.errorCodecs.get(tName);
     if (errorCodec && !typeNode.typeArgs?.length)

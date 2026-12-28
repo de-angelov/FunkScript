@@ -28,7 +28,10 @@ export function resolveSchemaSymbol(
 ): QueriedSymbol {
   const name = entry.decl.id.name;
   const kind: QueriedSymbolKind =
-    entry.decl.body.kind === "TypeSignatureSchema" ? "type" : "schema";
+    entry.decl.body.kind === "TypeSignatureSchema" &&
+    !entry.decl.body.runtimeAlias
+      ? "type"
+      : "schema";
 
   const typeAlias = tsDecls.typeAliases.get(name);
   const binding = tsDecls.variables.get(name);

@@ -267,6 +267,15 @@ export function emitSchemaDeclaration(
       return `${exp}const ${name} = ${refined};\n${exp}type ${name} = ${typeDef};`;
     }
     case "TypeSignatureSchema": {
+      if (decl.body.runtimeAlias) {
+        if (decl.typeParams?.length)
+          return emitGenericDataSchema(ctx, decl, exp);
+        const codec = emitSchemaTypeField(ctx, decl.body.signature, {
+          deferRuntimeReferences: true,
+          resolvedAlias: true,
+        });
+        return `${exp}const ${name} = ${codec};\n${exp}type ${name} = typeof ${name}.Type;`;
+      }
       return `${exp}type ${name}${ctx.emitTypeParameters(decl.typeParams)} = ${ctx.emitTypeNode(decl.body.signature)};`;
     }
     case "ImportedTsSchema": {

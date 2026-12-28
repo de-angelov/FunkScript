@@ -155,6 +155,8 @@ export interface RefinementSchema extends NodeBase {
 
 export interface TypeSignatureSchema extends NodeBase {
   kind: "TypeSignatureSchema";
+  /** Set after resolving the decoder for an alias. */
+  runtimeAlias?: boolean;
   signature: TypeNode;
 }
 
