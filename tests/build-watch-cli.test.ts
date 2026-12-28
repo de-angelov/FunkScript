@@ -17,7 +17,7 @@ describe("CLI watch builds", () => {
     mkdirSync(path.join(cwd, "src"));
     writeFileSync(
       path.join(cwd, "funkscript.config.fun"),
-      "export config = { noTs: true }\n",
+      "export config = { boundaries: { noTs: true } }\n",
     );
     const input = path.join(cwd, "src", "a.fun");
     const output = path.join(cwd, "dist", "a.ts");

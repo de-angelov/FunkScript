@@ -64,7 +64,7 @@ it("enforces scoped limits only on matching files and supports global overrides"
     );
   expect(() => check("app/a.fun")).toThrow("maximum allowed depth of 2");
   expect(() => check("app2/a.fun")).not.toThrow();
-  expect(() => check("app2/a.fun", ["--no-deep-destructure"])).toThrow(
+  expect(() => check("app2/a.fun", ["--max-destructure-depth", "2"])).toThrow(
     "maximum allowed depth of 2",
   );
   expect(

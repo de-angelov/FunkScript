@@ -42,7 +42,6 @@ function fileConfig(
   );
   const config = effectiveProjectConfig({
     ...project,
-    noDeepDestructure: undefined,
     ...resolved,
   });
   return {

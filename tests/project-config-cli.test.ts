@@ -9,13 +9,13 @@ const run = (cwd: string, args: string[]) =>
   spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" });
 
 describe("project configuration CLI", () => {
-  it("builds with noDeepDestructure configured and enforces the policy", () => {
+  it("builds with maxDestructureDepth configured and enforces the policy", () => {
     const dir = mkdtempSync(
       path.join(tmpdir(), "funkscript-destructure-policy-"),
     );
     writeFileSync(
       path.join(dir, "funkscript.config.fun"),
-      "export config = { noDeepDestructure: true }",
+      "export config = { rules: { maxDestructureDepth: 2 } }",
     );
     mkdirSync(path.join(dir, "src"));
     const file = path.join(dir, "src/main.fun");
@@ -41,7 +41,7 @@ describe("project configuration CLI", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "funkscript-policy-"));
     writeFileSync(
       path.join(dir, "funkscript.config.fun"),
-      "export config = { noTs: true, noGlobalThis: true }",
+      "export config = { boundaries: { noTs: true, noGlobalThis: true } }",
     );
     const file = path.join(dir, "main.fun");
     writeFileSync(file, "export value = globalThis");
@@ -66,7 +66,7 @@ describe("project configuration CLI", () => {
 
     writeFileSync(
       path.join(dir, "funkscript.config.fun"),
-      "export config = { barePipelines: true }",
+      "export config = { rules: { barePipelines: true } }",
     );
     writeFileSync(
       file,
@@ -83,7 +83,7 @@ describe("project configuration CLI", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "funkscript-effect-policy-"));
     writeFileSync(
       path.join(dir, "funkscript.config.fun"),
-      'export config = { effectOnly: ["src/domain"] }',
+      'export config = { boundaries: { effectOnly: ["src/domain"] } }',
     );
     mkdirSync(path.join(dir, "src/domain"), { recursive: true });
     const domain = path.join(dir, "src/domain/model.fun");
@@ -142,7 +142,7 @@ describe("project configuration CLI", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "funkscript-folder-policy-"));
     writeFileSync(
       path.join(dir, "funkscript.config.fun"),
-      'export config = { noTs: ["src/domain"], noGlobalThis: ["src/domain"] }',
+      'export config = { boundaries: { noTs: ["src/domain"], noGlobalThis: ["src/domain"] } }',
     );
     mkdirSync(path.join(dir, "src/domain"), { recursive: true });
     const domain = path.join(dir, "src/domain/model.fun");

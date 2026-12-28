@@ -1,3 +1,4 @@
+import { validateDepthLimit } from "../compiler/project-config.js";
 import { parseArgs } from "node:util";
 import type {
   CompilePolicy,
@@ -8,37 +9,50 @@ import {
   fileCompileOptions,
 } from "../compiler/project-policy.js";
 
+export function parseDepthFlag(value: string) {
+  return validateDepthLimit(
+    /^\d+$/.test(value) ? Number(value) : NaN,
+    "--max-destructure-depth",
+  );
+}
+
 const POLICY_FLAGS = {
   "no-ts": "noTs",
   "no-global-this": "noGlobalThis",
   "bare-pipelines": "barePipelines",
-  "no-deep-destructure": "noDeepDestructure",
 } as const satisfies Record<string, keyof CompilePolicy>;
 type Flag = keyof typeof POLICY_FLAGS;
 const flagNames = Object.keys(POLICY_FLAGS) as Flag[];
-export type CliPolicyFlags = Record<(typeof POLICY_FLAGS)[Flag], boolean>;
+export type CliPolicyFlags = Record<(typeof POLICY_FLAGS)[Flag], boolean> & {
+  maxDestructureDepth?: number;
+};
 
 export type CliFilePolicyOptions = ReturnType<typeof fileCompileOptions>;
 
-export const CLI_POLICY_OPTIONS = Object.fromEntries(
-  flagNames.map((name) => [name, { type: "boolean" }]),
-) as Record<Flag, { type: "boolean" }>;
+export const CLI_POLICY_OPTIONS = {
+  ...(Object.fromEntries(
+    flagNames.map((name) => [name, { type: "boolean" }]),
+  ) as Record<Flag, { type: "boolean" }>),
+  "max-destructure-depth": { type: "string" },
+} as const;
 
-export type CliPolicyOptionValues = Partial<
-  Record<keyof typeof CLI_POLICY_OPTIONS, boolean>
->;
+export type CliPolicyOptionValues = Partial<Record<Flag, boolean>> & {
+  "max-destructure-depth"?: string;
+};
 
-/** Convert parsed policy option values into normalized boolean flags. */
+/** Convert parsed policy option values into normalized policy flags. */
 export function policyFlagsFromValues(
   values: CliPolicyOptionValues,
 ): CliPolicyFlags {
   const flags = {} as CliPolicyFlags;
   for (const name of flagNames)
     flags[POLICY_FLAGS[name]] = Boolean(values[name]);
+  const depth = values["max-destructure-depth"];
+  if (depth !== undefined) flags.maxDestructureDepth = parseDepthFlag(depth);
   return flags;
 }
 
-/** Extract CLI boolean policy flags from an argument array or pre-parsed flags. */
+/** Extract CLI policy flags from an argument array or pre-parsed flags. */
 export function cliPolicyFlags(
   input: readonly string[] | CliPolicyFlags,
 ): CliPolicyFlags {

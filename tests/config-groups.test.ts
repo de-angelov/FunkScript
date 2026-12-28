@@ -48,7 +48,7 @@ const defaultRules = {
 };
 
 describe("grouped project configuration", () => {
-  it("normalizes each group and accepts flat fields alongside groups", () => {
+  it("normalizes each project configuration group", () => {
     const config = readConfig(`{
       entry: ["app/main.fun"],
       rules: {
@@ -57,8 +57,8 @@ describe("grouped project configuration", () => {
         allowEarlyReturns: false,
         allowEffectReturnBind: false,
         allowHoles: ["app/drafts"],
+        barePipelines: true,
       },
-      barePipelines: true,
       boundaries: { noTs: ["app/domain"], noGlobalThis: true, effectOnly: ["app/domain"] },
       compiler: { modularEffectImports: true },
       format: { indentSize: 4, pipelineStyle: "qualified" },
@@ -116,12 +116,8 @@ describe("grouped project configuration", () => {
       format: { indentSize: 2, lineWidth: 100, pipelineStyle: "bare" },
     });
     expect(
-      effectiveProjectConfig({ entry: [], noDeepDestructure: true }),
+      effectiveProjectConfig({ entry: [], maxDestructureDepth: 2 }),
     ).toMatchObject({ entry: [], rules: { maxDestructureDepth: 2 } });
-  });
-
-  it("accepts a legacy flat match depth", () => {
-    expect(readConfig("{ maxMatchDepth: 5 }")).toEqual({ maxMatchDepth: 5 });
   });
 
   it("resolves the strict preset with explicit severity and limit overrides", () => {
@@ -184,34 +180,32 @@ describe("grouped project configuration", () => {
     });
   });
 
-  it("normalizes legacy depth policies to a single setting", () => {
-    expect(
-      readConfig('{ noDeepDestructure: ["src"], maxDestructureDepth: 3 }'),
-    ).toEqual({
-      maxDestructureDepth: { limit: 3, paths: ["src"] },
-    });
-    expect(readConfig("{ noDeepDestructure: true }")).toEqual({
-      maxDestructureDepth: 2,
-    });
-    expect(readConfig("{ noDeepDestructure: false }")).toEqual({});
-  });
-
   it.each([
-    ["{ maxDestructureDepth: {limit: 11, paths: []} }", "integer between"],
+    ["{ maxMatchDepth: 5 }", "rules.maxMatchDepth"],
+    ["{ maxDestructureDepth: 2 }", "rules.maxDestructureDepth"],
+    ["{ barePipelines: true }", "rules.barePipelines"],
+    ["{ allowHoles: true }", "rules.allowHoles"],
+    ["{ allowEarlyReturns: false }", "rules.allowEarlyReturns"],
+    ["{ allowEffectReturnBind: false }", "rules.allowEffectReturnBind"],
+    ["{ noTs: true }", "boundaries.noTs"],
+    ["{ noGlobalThis: true }", "boundaries.noGlobalThis"],
+    ["{ effectOnly: [] }", "boundaries.effectOnly"],
+    ["{ modularEffectImports: true }", "compiler.modularEffectImports"],
+    ["{ noDeepDestructure: true }", "rules.maxDestructureDepth"],
+    ["{ rules: { noDeepDestructure: [] } }", "rules.maxDestructureDepth"],
     [
-      '{ maxDestructureDepth: {limit: 2, paths: ["../src"]} }',
+      "{ rules: { maxDestructureDepth: {limit: 11, paths: []} } }",
+      "integer between",
+    ],
+    [
+      '{ rules: { maxDestructureDepth: {limit: 2, paths: ["../src"]} } }',
       "within the project root",
     ],
-    ["{ maxDestructureDepth: {limit: 2} }", "must contain both"],
+    ["{ rules: { maxDestructureDepth: {limit: 2} } }", "must contain both"],
     [
-      "{ maxDestructureDepth: {limit: 2, paths: [], paths: []} }",
+      "{ rules: { maxDestructureDepth: {limit: 2, paths: [], paths: []} } }",
       "duplicate config field",
     ],
-    [
-      "{ maxDestructureDepth: {limit: 2, paths: []}, noDeepDestructure: true }",
-      "conflicts",
-    ],
-
     ["{ compiler: { exportFromUnknown: true } }", "compiler accepts only"],
     ["{ rules: options }", "rules must be a literal record"],
     ["{ rules: { ...options } }", "rules accepts only"],
@@ -232,14 +226,11 @@ describe("grouped project configuration", () => {
     ],
     [
       "{ maxMatchDepth: 1, rules: { maxMatchDepth: 2 } }",
-      "duplicate config field 'maxMatchDepth'",
+      "rules.maxMatchDepth",
     ],
-    [
-      "{ boundaries: { noTs: true }, noTs: true }",
-      "duplicate config field 'noTs'",
-    ],
+    ["{ boundaries: { noTs: true }, noTs: true }", "boundaries.noTs"],
     ["{ rules: { maxMatchDepth: -1 } }", "maxMatchDepth"],
-    ["{ maxMatchDepth: 1.5 }", "maxMatchDepth"],
+    ["{ rules: { maxMatchDepth: 1.5 } }", "maxMatchDepth"],
     ['{ rules: { maxMatchDepth: "3" } }', "maxMatchDepth"],
     [
       '{ rules: { allowEffectReturnBind: ["app"] } }',

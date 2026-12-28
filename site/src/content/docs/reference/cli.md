@@ -35,26 +35,26 @@ For a failing check, [work through a diagnostic](../diagnostics/#fix-a-missing-m
 ### `funkscript build`
 
 ```text
-funkscript build <file.fun|file.funx...> [--target bun] [--out <file>] [--outDir <dir>] [--sourcemap] [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin] [--watch] [--engine <auto|bun|esbuild>] [--fast]
+funkscript build <file.fun|file.funx...> [--target bun] [--out <file>] [--outDir <dir>] [--sourcemap] [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>] [--bin] [--watch] [--engine <auto|bun|esbuild>] [--fast]
 ```
 
 Build FunkScript files to TypeScript or TSX in dist/ by default, or bundle one entry and its local modules as a Bun executable.
 
-| Flag                    | Purpose                                                   |
-| ----------------------- | --------------------------------------------------------- |
-| `--no-ts`               | Reject TypeScript and AssemblyScript escapes.             |
-| `--no-global-this`      | Reject `globalThis` access.                               |
-| `--bare-pipelines`      | Require bare pipeline stages where companions are proven. |
-| `--no-deep-destructure` | Reject deep destructuring.                                |
-| `--target <value>`      | Choose the build target (for example `bun`).              |
-| `--out <value>`         | Write generated output to a file.                         |
-| `--outDir <value>`      | Write output to a directory.                              |
-| `--engine <value>`      | Select the runner or bundler engine.                      |
-| `--sourcemap`           | Emit source maps for generated files.                     |
-| `--no-check`            | Skip static checking before running or building.          |
-| `--bin`                 | Emit an executable entry with a shebang.                  |
-| `--watch`               | Keep running and react to file changes.                   |
-| `--fast`                | Use the fast compilation path.                            |
+| Flag                              | Purpose                                                   |
+| --------------------------------- | --------------------------------------------------------- |
+| `--no-ts`                         | Reject TypeScript and AssemblyScript escapes.             |
+| `--no-global-this`                | Reject `globalThis` access.                               |
+| `--bare-pipelines`                | Require bare pipeline stages where companions are proven. |
+| `--max-destructure-depth <value>` | Limit destructuring depth to 1 through 10 levels.         |
+| `--target <value>`                | Choose the build target (for example `bun`).              |
+| `--out <value>`                   | Write generated output to a file.                         |
+| `--outDir <value>`                | Write output to a directory.                              |
+| `--engine <value>`                | Select the runner or bundler engine.                      |
+| `--sourcemap`                     | Emit source maps for generated files.                     |
+| `--no-check`                      | Skip static checking before running or building.          |
+| `--bin`                           | Emit an executable entry with a shebang.                  |
+| `--watch`                         | Keep running and react to file changes.                   |
+| `--fast`                          | Use the fast compilation path.                            |
 
 ```sh
 funkscript build src/Button.funx --sourcemap
@@ -67,20 +67,20 @@ funkscript build src/cli/bin.fun --target bun --out dist/cli/bin.js
 ### `funkscript emit`
 
 ```text
-funkscript emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin]
+funkscript emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>] [--bin]
 ```
 
 Compile one FunkScript file to TypeScript or TSX.
 
-| Flag                    | Purpose                                                   |
-| ----------------------- | --------------------------------------------------------- |
-| `--no-ts`               | Reject TypeScript and AssemblyScript escapes.             |
-| `--no-global-this`      | Reject `globalThis` access.                               |
-| `--bare-pipelines`      | Require bare pipeline stages where companions are proven. |
-| `--no-deep-destructure` | Reject deep destructuring.                                |
-| `--out <value>`         | Write generated output to a file.                         |
-| `--sourcemap`           | Emit source maps for generated files.                     |
-| `--bin`                 | Emit an executable entry with a shebang.                  |
+| Flag                              | Purpose                                                   |
+| --------------------------------- | --------------------------------------------------------- |
+| `--no-ts`                         | Reject TypeScript and AssemblyScript escapes.             |
+| `--no-global-this`                | Reject `globalThis` access.                               |
+| `--bare-pipelines`                | Require bare pipeline stages where companions are proven. |
+| `--max-destructure-depth <value>` | Limit destructuring depth to 1 through 10 levels.         |
+| `--out <value>`                   | Write generated output to a file.                         |
+| `--sourcemap`                     | Emit source maps for generated files.                     |
+| `--bin`                           | Emit an executable entry with a shebang.                  |
 
 ```sh
 funkscript emit src/main.fun --out src/main.ts --sourcemap
@@ -89,24 +89,24 @@ funkscript emit src/main.fun --out src/main.ts --sourcemap
 ### `funkscript check`
 
 ```text
-funkscript check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]
+funkscript check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>]
 ```
 
 Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.
 
-| Flag                      | Purpose                                                            |
-| ------------------------- | ------------------------------------------------------------------ |
-| `--against <value>`       | Compare exported types, error channels and escapes with a Git ref. |
-| `--accept-change <value>` | Acknowledge a `--against` change ID.                               |
-| `--no-ts`                 | Reject TypeScript and AssemblyScript escapes.                      |
-| `--no-global-this`        | Reject `globalThis` access.                                        |
-| `--bare-pipelines`        | Require bare pipeline stages where companions are proven.          |
-| `--no-deep-destructure`   | Reject deep destructuring.                                         |
-| `--idiomatic`             | Run idiomatic FunkScript checks.                                   |
-| `--json`                  | Emit machine-readable JSON output.                                 |
-| `--sarif`                 | Emit SARIF diagnostics.                                            |
-| `--warnings-as-errors`    | Treat warnings as errors.                                          |
-| `--fix`                   | Apply formatting and safe pipeline fixes.                          |
+| Flag                              | Purpose                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `--against <value>`               | Compare exported types, error channels and escapes with a Git ref. |
+| `--accept-change <value>`         | Acknowledge a `--against` change ID.                               |
+| `--no-ts`                         | Reject TypeScript and AssemblyScript escapes.                      |
+| `--no-global-this`                | Reject `globalThis` access.                                        |
+| `--bare-pipelines`                | Require bare pipeline stages where companions are proven.          |
+| `--max-destructure-depth <value>` | Limit destructuring depth to 1 through 10 levels.                  |
+| `--idiomatic`                     | Run idiomatic FunkScript checks.                                   |
+| `--json`                          | Emit machine-readable JSON output.                                 |
+| `--sarif`                         | Emit SARIF diagnostics.                                            |
+| `--warnings-as-errors`            | Treat warnings as errors.                                          |
+| `--fix`                           | Apply formatting and safe pipeline fixes.                          |
 
 ```sh
 funkscript check examples/shapes.fun
@@ -163,20 +163,20 @@ funkscript typegen app tests --outDir .cache/fun-types
 ### `funkscript run`
 
 ```text
-funkscript run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]
+funkscript run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]
 ```
 
 Bundle and run a FunkScript program and its local imports with Node.js.
 
-| Flag                    | Purpose                                                   |
-| ----------------------- | --------------------------------------------------------- |
-| `--no-ts`               | Reject TypeScript and AssemblyScript escapes.             |
-| `--no-global-this`      | Reject `globalThis` access.                               |
-| `--bare-pipelines`      | Require bare pipeline stages where companions are proven. |
-| `--no-deep-destructure` | Reject deep destructuring.                                |
-| `--no-check`            | Skip static checking before running or building.          |
-| `--engine <value>`      | Select the runner or bundler engine.                      |
-| `--fast`                | Use the fast compilation path.                            |
+| Flag                              | Purpose                                                   |
+| --------------------------------- | --------------------------------------------------------- |
+| `--no-ts`                         | Reject TypeScript and AssemblyScript escapes.             |
+| `--no-global-this`                | Reject `globalThis` access.                               |
+| `--bare-pipelines`                | Require bare pipeline stages where companions are proven. |
+| `--max-destructure-depth <value>` | Limit destructuring depth to 1 through 10 levels.         |
+| `--no-check`                      | Skip static checking before running or building.          |
+| `--engine <value>`                | Select the runner or bundler engine.                      |
+| `--fast`                          | Use the fast compilation path.                            |
 
 ```sh
 funkscript run examples/hello.fun

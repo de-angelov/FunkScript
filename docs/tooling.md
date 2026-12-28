@@ -441,19 +441,21 @@ The same limits apply to `tailrec` functions.
 `name <- operation()` followed by `=> name` instead of the combined
 `=> name <- operation()` shorthand.
 
-Older flat keys remain valid. Declare each setting once. For example, using
-both `maxMatchDepth` and `rules.maxMatchDepth` is an error. Keep `entry` at
-the top level. In the report, `entry: null` indicates automatic entry detection
+Use only `entry`, `format`, `rules`, `boundaries` and `compiler` at the top level.
+Move flat settings into their groups. For example, put `noTs` under `boundaries`,
+`maxMatchDepth` under `rules`, and `modularEffectImports` under `compiler`.
+In the report, `entry: null` indicates automatic entry detection
 and `maxDestructureDepth: null` indicates no configured depth limit.
 
 Set `rules.maxDestructureDepth` to an integer from 1 to 10 for a project-wide limit.
 Use `{ limit: 2, paths: ["app/domain"] }` to restrict only the listed directories.
-Omit the setting for unlimited depth. The older `noDeepDestructure: true` means
-a limit of 2. Older path lists and numeric limits are combined automatically.
-Use the scoped record on its own. The JSON report shows the number or scoped
-record under `maxDestructureDepth` and omits `noDeepDestructure`.
+Omit the setting for unlimited depth. Replace `noDeepDestructure: true` with
+`rules: { maxDestructureDepth: 2 }`. For an old directory list, use the scoped
+record above and retain any custom limit. Replace `--no-deep-destructure` with
+`--max-destructure-depth 2`. The numeric flag overrides the project limit for all files
+in that invocation.
 
-`noTs`, `noGlobalThis`, `barePipelines`, `allowEarlyReturns` and `allowHoles` accept `true` to apply everywhere, `false` to disable the rule, or arrays of project-relative directories. `effectOnly` accepts an array of project-relative directories. Paths must not escape the project root. Policies apply to descendants of those directories; multiple restrictions combine. CLI flags can enable a project-wide restriction but cannot disable a configured policy. The config is parsed as a single literal exported record; it is never executed. Unknown options, nonliteral values and invalid paths are errors.
+`noTs`, `noGlobalThis`, `barePipelines`, `allowEarlyReturns` and `allowHoles` accept `true` to apply everywhere, `false` to disable the rule, or arrays of project-relative directories. `effectOnly` accepts an array of project-relative directories. Paths must not escape the project root. Policies apply to descendants of those directories; multiple restrictions combine. Boolean CLI flags can enable a project-wide restriction but cannot disable a configured policy. The config is parsed as a single literal exported record; it is never executed. Unknown options, nonliteral values and invalid paths are errors.
 
 `barePipelines` enforces shorter, cleaner pipeline expressions by rejecting redundant companion module prefixes (e.g. `|> String.replace(...)`, `|> String.trim`, `|> String.toLowerCase`, `|> Array.map(...)`). Because FunkScript infers the piped companion type automatically, prefixing the module name adds noise; `barePipelines` forces concise bare forms like `|> replace(...) |> trim |> toLowerCase`. Non-pipeline direct calls (`String.trim(s)`) remain allowed. `noGlobalThis` rejects references to `globalThis`, including indexed access and aliases. Property names and string values with the same spelling are allowed. Raw TS or AssemblyScript blocks are not inspected by this rule; combine it with `noTs` when needed. `maxDestructureDepth` limits nesting in parameters, `let` bindings, match patterns, and effect binds. `noTs` applies the escape restrictions and standalone-source audit described above to matching paths. `effectOnly` prohibits raw TS/AssemblyScript escapes, JS interop expressions, common ambient side-effect APIs (including `globalThis`, `fetch`, `process`, `console`, and timers), and non-Effect package imports. Imports from `effect`, `effect/*`, and `@effect/*` are permitted. Relative imports must resolve to FunkScript within a configured Effect-only directory; list shared directories too if they need to be used. Pure ordinary functions remain allowed.
 

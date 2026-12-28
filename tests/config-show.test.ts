@@ -30,7 +30,7 @@ describe("config show CLI", () => {
     const dir = project();
     writeFileSync(
       path.join(dir, "funkscript.config.fun"),
-      "export config = { maxMatchDepth: 0 }",
+      "export config = { rules: { maxMatchDepth: 0 } }",
     );
     const result = run(dir, ["config", "show", "--json"]);
     expect(result.status, result.stderr).toBe(0);

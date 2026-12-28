@@ -1,5 +1,5 @@
 import { parseArgs, type ParseArgsConfig } from "node:util";
-import { CLI_POLICY_OPTIONS } from "./policy.js";
+import { CLI_POLICY_OPTIONS, parseDepthFlag } from "./policy.js";
 
 export type CliParseOptions = NonNullable<ParseArgsConfig["options"]>;
 
@@ -188,6 +188,8 @@ function formatParseArgsError(
     const message = String((error as { message: unknown }).message);
     if (code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
       const option = /^Unknown option '([^']+)'/.exec(message)?.[1] ?? message;
+      if (option === "--no-deep-destructure")
+        return "Use --max-destructure-depth 2 instead of --no-deep-destructure.";
       return `Unknown option '${option}' for '${command}'. ${usageSuffix}`;
     }
     if (code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
@@ -218,6 +220,8 @@ export function tryParseCommandArgs<const T extends CliParseOptions>(
   | { ok: false; error: string } {
   try {
     const parsed = parseCommandArgs(args, options);
+    const depth = parsed.values["max-destructure-depth"];
+    if (typeof depth === "string") parseDepthFlag(depth);
     const emptyOption = findEmptyStringOption(options, parsed.values);
     if (emptyOption) {
       return {

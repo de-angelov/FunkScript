@@ -26,8 +26,6 @@ export type ScopedPolicy = (typeof SCOPED_POLICIES)[number];
 type ScopedDepth = { limit: number; paths: string[] };
 
 export interface CompilePolicy extends Partial<Record<ScopedPolicy, boolean>> {
-  /** Legacy shorthand for a limit of two. */
-  noDeepDestructure?: boolean;
   maxDestructureDepth?: number;
   /** Zero disables the match depth limit. */
   maxMatchDepth?: number;
@@ -37,7 +35,6 @@ export interface CompilePolicy extends Partial<Record<ScopedPolicy, boolean>> {
 
 export interface DepthPaths {
   maxDestructureDepthPaths?: string[];
-  noDeepDestructurePaths?: string[];
 }
 
 export function fileDestructureDepth(
@@ -45,32 +42,18 @@ export function fileDestructureDepth(
   root: string,
   file: string,
 ) {
-  const paths =
-    options.maxDestructureDepthPaths ?? options.noDeepDestructurePaths;
-  if (
-    paths &&
-    !options.noDeepDestructure &&
-    !isPathPolicyEnabled(paths, root, file)
-  )
-    return undefined;
-  return (
-    options.maxDestructureDepth ??
-    (paths || options.noDeepDestructure
-      ? DEFAULT_MAX_DESTRUCTURE_DEPTH
-      : undefined)
-  );
+  const paths = options.maxDestructureDepthPaths;
+  return paths && !isPathPolicyEnabled(paths, root, file)
+    ? undefined
+    : options.maxDestructureDepth;
 }
 
 export interface FunkScriptProjectConfig
   extends
-    Omit<
-      CompilePolicy,
-      ScopedPolicy | "noDeepDestructure" | "maxDestructureDepth"
-    >,
+    Omit<CompilePolicy, ScopedPolicy | "maxDestructureDepth">,
     Partial<Record<ScopedPolicy, boolean | string[]>> {
   format?: FormatSettings;
   entry?: string[];
-  noDeepDestructure?: boolean | string[];
   maxDestructureDepth?: number | ScopedDepth;
   effectOnly?: string[];
   ruleSettings?: RuleSettings;
@@ -80,7 +63,6 @@ const CONFIG_GROUPS = {
   rules: [
     "maxMatchDepth",
     "maxDestructureDepth",
-    "noDeepDestructure",
     "allowEffectReturnBind",
     ...SCOPED_RULES,
   ],
@@ -88,14 +70,8 @@ const CONFIG_GROUPS = {
   compiler: ["modularEffectImports"],
 } as const satisfies Record<string, readonly (keyof FunkScriptProjectConfig)[]>;
 const RULE_FIELDS = [...CONFIG_GROUPS.rules, "strict", ...RULE_NAMES];
-const CONFIG_FIELDS = [
-  "entry",
-  "format",
-  ...Object.keys(CONFIG_GROUPS),
-  ...Object.values(CONFIG_GROUPS).flat(),
-];
+const CONFIG_FIELDS = ["entry", "format", ...Object.keys(CONFIG_GROUPS)];
 export const DEFAULT_MAX_MATCH_DEPTH = 2;
-export const DEFAULT_MAX_DESTRUCTURE_DEPTH = 2;
 const MIN_DESTRUCTURE_DEPTH = 1;
 const MAX_DESTRUCTURE_DEPTH = 10;
 const FORMAT_BOUNDS = {
@@ -110,6 +86,20 @@ function* configFields(record: RecordExpression): Iterable<FieldEntry> {
     seen.add(name);
   };
   for (const entry of record.entries) {
+    if (
+      entry.kind === "FieldEntry" &&
+      !CONFIG_FIELDS.includes(entry.key.name)
+    ) {
+      const key = entry.key.name;
+      if (key === "noDeepDestructure")
+        throw new Error(
+          "noDeepDestructure was removed. Use rules.maxDestructureDepth instead",
+        );
+      for (const [group, fields] of Object.entries(CONFIG_GROUPS)) {
+        if (fields.some((field) => field === key))
+          throw new Error(`Move '${key}' to '${group}.${key}'`);
+      }
+    }
     if (entry.kind !== "FieldEntry" || !CONFIG_FIELDS.includes(entry.key.name))
       throw new Error(
         `config accepts only ${CONFIG_FIELDS.map((field) => `'${field}'`).join(", ")}`,
@@ -127,6 +117,14 @@ function* configFields(record: RecordExpression): Iterable<FieldEntry> {
         ? RULE_FIELDS
         : CONFIG_GROUPS[name as keyof typeof CONFIG_GROUPS];
     for (const field of entry.value.entries) {
+      if (
+        name === "rules" &&
+        field.kind === "FieldEntry" &&
+        field.key.name === "noDeepDestructure"
+      )
+        throw new Error(
+          "noDeepDestructure was removed. Use rules.maxDestructureDepth instead",
+        );
       if (field.kind !== "FieldEntry" || !allowed.includes(field.key.name))
         throw new Error(
           `${name} accepts only ${allowed.map((key) => `'${key}'`).join(", ")}`,
@@ -228,17 +226,23 @@ function readPaths(name: string, value: Expression): string[] {
   return directories;
 }
 
-function readDepthLimit(value: Expression): number {
+export function validateDepthLimit(limit: number, name: string): number {
   if (
-    value.kind !== "NumberLiteral" ||
-    !Number.isInteger(value.value) ||
-    value.value < MIN_DESTRUCTURE_DEPTH ||
-    value.value > MAX_DESTRUCTURE_DEPTH
+    !Number.isInteger(limit) ||
+    limit < MIN_DESTRUCTURE_DEPTH ||
+    limit > MAX_DESTRUCTURE_DEPTH
   )
     throw new Error(
-      `maxDestructureDepth must be an integer between ${MIN_DESTRUCTURE_DEPTH} and ${MAX_DESTRUCTURE_DEPTH}`,
+      `${name} must be an integer between ${MIN_DESTRUCTURE_DEPTH} and ${MAX_DESTRUCTURE_DEPTH}`,
     );
-  return value.value;
+  return limit;
+}
+
+function readDepthLimit(value: Expression): number {
+  return validateDepthLimit(
+    value.kind === "NumberLiteral" ? value.value : NaN,
+    "maxDestructureDepth",
+  );
 }
 
 function readDepth(value: Expression): number | ScopedDepth {
@@ -266,22 +270,6 @@ function readDepth(value: Expression): number | ScopedDepth {
       "maxDestructureDepth must contain both 'limit' and 'paths'",
     );
   return { limit, paths };
-}
-
-/** Normalize legacy boolean and directory settings at the input boundary. */
-export function configuredDepth(config: FunkScriptProjectConfig) {
-  const depth = config.maxDestructureDepth;
-  const legacy = config.noDeepDestructure;
-  if (typeof depth === "object") {
-    if (legacy !== undefined)
-      throw new Error(
-        "scoped maxDestructureDepth conflicts with noDeepDestructure",
-      );
-    return depth;
-  }
-  if (Array.isArray(legacy))
-    return { limit: depth ?? DEFAULT_MAX_DESTRUCTURE_DEPTH, paths: legacy };
-  return depth ?? (legacy ? DEFAULT_MAX_DESTRUCTURE_DEPTH : undefined);
 }
 
 /** Read a literal FunkScript record without compiling or executing project code. */
@@ -389,7 +377,7 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         if (entry.value.kind !== "BooleanLiteral")
           throw new Error(name + " must be a boolean");
         config[name] = entry.value.value;
-      } else if (isScopedPolicy(name) || name === "noDeepDestructure") {
+      } else if (isScopedPolicy(name)) {
         if (entry.value.kind === "BooleanLiteral")
           config[name] = entry.value.value;
         else if (entry.value.kind === "ArrayExpression")
@@ -397,9 +385,6 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         else throw new Error(name + " must be a boolean or an array of paths");
       } else throw new Error("unknown config field " + name);
     }
-    const depth = configuredDepth(config);
-    delete config.noDeepDestructure;
-    if (depth !== undefined) config.maxDestructureDepth = depth;
     return config;
   } catch (error: unknown) {
     throw new Error(
@@ -415,7 +400,7 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
     entry: config.entry ?? null,
     rules: {
       maxMatchDepth: config.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,
-      maxDestructureDepth: configuredDepth(config) ?? null,
+      maxDestructureDepth: config.maxDestructureDepth ?? null,
       allowEarlyReturns: config.allowEarlyReturns ?? false,
       allowEffectReturnBind: config.allowEffectReturnBind ?? true,
       allowHoles: config.allowHoles ?? false,

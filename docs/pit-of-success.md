@@ -501,7 +501,7 @@ modules listed in `"entry"` in `funkscript.config.fun`. Framework adapters
 that genuinely need to cross into Promise-land (an HTTP framework handler, a CLI library
 callback) are added to `entry` explicitly, so every runtime boundary is listed in one place
 (setting an explicit `entry` list disables implicit root `main.fun` / `export main` exemptions).
-Other project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`,
+Other project policies (`noTs`, `noGlobalThis`, `barePipelines`,
 `maxDestructureDepth`, `effectOnly`) are also configured in `funkscript.config.fun`.
 Tests use `it.effect` or `funkscript test` and never call `run*`.
 

@@ -21,7 +21,7 @@ describe("FunkScript project policy", () => {
     const file = path.join(dir, "funkscript.config.fun");
     writeFileSync(
       file,
-      'export config = { noTs: true, noGlobalThis: true, barePipelines: true, noDeepDestructure: true, maxDestructureDepth: 2, effectOnly: ["src/domain"], allowHoles: true }',
+      'export config = { boundaries: { noTs: true, noGlobalThis: true, effectOnly: ["src/domain"] }, rules: { barePipelines: true, maxDestructureDepth: 2, allowHoles: true } }',
     );
     expect(loadProjectConfig(dir)).toEqual({
       noTs: true,
@@ -38,15 +38,15 @@ describe("FunkScript project policy", () => {
       isEffectOnlyFile(loadProjectConfig(dir), dir, "src/domain2/model.fun"),
     ).toBe(false);
     for (const input of [
-      "export config = { noTs: unknown }",
+      "export config = { boundaries: { noTs: unknown } }",
       "export config = { typo: true }",
-      'export config = { effectOnly: ["../outside"] }',
-      'export config = { modularEffectImports: ["src"] }',
-      "export config = { noTs: true, noTs: false }",
-      "export config = { maxDestructureDepth: 0 }",
-      "export config = { maxDestructureDepth: 11 }",
-      "export config = { maxDestructureDepth: 2.5 }",
-      'export config = { maxDestructureDepth: "two" }',
+      'export config = { boundaries: { effectOnly: ["../outside"] } }',
+      'export config = { compiler: { modularEffectImports: ["src"] } }',
+      "export config = { boundaries: { noTs: true, noTs: false } }",
+      "export config = { rules: { maxDestructureDepth: 0 } }",
+      "export config = { rules: { maxDestructureDepth: 11 } }",
+      "export config = { rules: { maxDestructureDepth: 2.5 } }",
+      'export config = { rules: { maxDestructureDepth: "two" } }',
       'ts { console.log("bad") }',
     ]) {
       writeFileSync(file, input);
@@ -125,7 +125,7 @@ describe("FunkScript project policy", () => {
     const root = mkdtempSync(path.join(tmpdir(), "funkscript-vite-policy-"));
     writeFileSync(
       path.join(root, "funkscript.config.fun"),
-      'export config = { noGlobalThis: ["app/domain"] }',
+      'export config = { boundaries: { noGlobalThis: ["app/domain"] } }',
     );
     const plugin = funkscriptPlugin();
     await (plugin.config as Function).call({}, { root, resolve: {} }, {});
@@ -228,8 +228,8 @@ describe("FunkScript project policy", () => {
     ).rejects.toThrow("resolves to a JavaScript or TypeScript file");
   });
 
-  describe("noDeepDestructure and maxDestructureDepth policy", () => {
-    it("allows flat and 2-level destructuring under default 2-level limit", async () => {
+  describe("maxDestructureDepth policy", () => {
+    it("allows flat and 2-level destructuring under configured 2-level limit", async () => {
       const sources = [
         "export f = ({ a, b }) => a + b",
         "export f = ({ user: { name } }) => name",
@@ -243,13 +243,13 @@ describe("FunkScript project policy", () => {
       for (const source of sources) {
         await expect(
           Effect.runPromise(
-            compileString(source, "test.fun", { noDeepDestructure: true }),
+            compileString(source, "test.fun", { maxDestructureDepth: 2 }),
           ),
         ).resolves.toBeDefined();
       }
     });
 
-    it("rejects 3-level destructuring under default 2-level limit", async () => {
+    it("rejects 3-level destructuring under configured 2-level limit", async () => {
       const violations = [
         ["parameter", "export f = ({ user: { profile: { name } } }) => name"],
         [
@@ -273,7 +273,7 @@ describe("FunkScript project policy", () => {
       for (const [kind, source] of violations) {
         await expect(
           Effect.runPromise(
-            compileString(source, "test.fun", { noDeepDestructure: true }),
+            compileString(source, "test.fun", { maxDestructureDepth: 2 }),
           ),
           `expected ${kind} to exceed max destructure depth`,
         ).rejects.toThrow(
@@ -315,10 +315,11 @@ describe("FunkScript project policy", () => {
       );
     });
 
-    it("applies noDeepDestructure to matching directory paths", async () => {
+    it("applies maxDestructureDepth to matching directory paths", async () => {
       const source = "export f = ({ user: { profile: { name } } }) => name";
       const options = {
-        noDeepDestructurePaths: ["src/clean"],
+        maxDestructureDepth: 2,
+        maxDestructureDepthPaths: ["src/clean"],
         policyRoot: "/workspace",
       };
 

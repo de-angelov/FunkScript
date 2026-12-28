@@ -374,7 +374,7 @@ export function getPatternDepth(
   }
 }
 
-/** Block deeply nested destructuring patterns when noDeepDestructure or maxDestructureDepth is active. */
+/** Block deeply nested destructuring patterns when maxDestructureDepth is active. */
 function validateMaxDestructureDepth(ast: Program, maxDepth: number): void {
   const checkDepth = (
     pattern: Pattern | BindingTarget | undefined | null,

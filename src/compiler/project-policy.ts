@@ -5,8 +5,6 @@ import {
   type ScopedPolicy,
   SCOPED_POLICIES,
   DEFAULT_MAX_MATCH_DEPTH,
-  DEFAULT_MAX_DESTRUCTURE_DEPTH,
-  configuredDepth,
   fileDestructureDepth,
   isPathPolicyEnabled,
 } from "./project-config.js";
@@ -25,7 +23,7 @@ export function projectCheckOptions(
     flags[key] = !!overrides[key] || value === true;
     if (Array.isArray(value)) paths[`${key}Paths`] = value;
   }
-  const depth = configuredDepth(policy);
+  const depth = policy.maxDestructureDepth;
   const scoped = typeof depth === "object";
   return {
     ...flags,
@@ -35,13 +33,9 @@ export function projectCheckOptions(
     effectOnly: policy.effectOnly,
     ruleSettings: policy.ruleSettings,
     maxDestructureDepth:
-      overrides.maxDestructureDepth ??
-      (scoped ? depth.limit : depth) ??
-      (overrides.noDeepDestructure ? DEFAULT_MAX_DESTRUCTURE_DEPTH : undefined),
+      overrides.maxDestructureDepth ?? (scoped ? depth.limit : depth),
     maxDestructureDepthPaths:
-      scoped &&
-      !overrides.noDeepDestructure &&
-      overrides.maxDestructureDepth === undefined
+      scoped && overrides.maxDestructureDepth === undefined
         ? depth.paths
         : undefined,
     maxMatchDepth:

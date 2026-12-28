@@ -102,7 +102,7 @@ an implementation audit to catch undocumented limits and compatibility gaps.
   is the authoritative list of flags and arguments.
 - **Project configuration:** `src/compiler/project-config.ts` and the tooling guide define
   `entry`, `noTs`, `noGlobalThis`, `barePipelines`,
-  `noDeepDestructure`, `maxDestructureDepth`, `effectOnly`, `allowEarlyReturns`,
+  `maxDestructureDepth`, `effectOnly`, `allowEarlyReturns`,
   `allowHoles`, `modularEffectImports`, and `format` (`indentSize`, `lineWidth`,
   `pipelineStyle`). Compiler/plugin options such as `include`, `exclude`, and
   `sourcemap` are separate from the project config format.

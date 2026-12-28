@@ -22,7 +22,7 @@ or building stale code.
 FunkScript's **language tooling is already strong**. The compiler has spans, source maps, stable
 diagnostic codes, explanations, and suggested fixes. The LSP covers diagnostics, hover,
 completion, definition, references, rename, and formatting. The formatter has a Prettier plugin.
-Project policies (`noTs`, `noGlobalThis`, `barePipelines`, `noDeepDestructure`, `effectOnly`) are ahead
+Project policies (`noTs`, `noGlobalThis`, `barePipelines`, `maxDestructureDepth`, `effectOnly`) are ahead
 of most young languages. Incremental watch builds, benchmarks, conformance tests, and a package
 smoke test are in place.
 
@@ -51,7 +51,7 @@ The most urgent fixes are not new language features. They are:
 - **Formatter:** canonical printer plus a Prettier plugin; format-on-save defaults in the VS Code
   extension.
 - **Project policies:** `funkscript.config.fun` supports `noTs`, `noGlobalThis`,
-  `barePipelines`, `noDeepDestructure`, `effectOnly`, and formatter width/indent settings.
+  `barePipelines`, `maxDestructureDepth`, `effectOnly`, and formatter width/indent settings.
 - **Incremental builds:** `funkscript build --watch` uses an `IncrementalBuildSession`, package
   fingerprints, and dependency keys.
 - **Verification:** conformance/golden fixtures, example-app builds, language-contract tests,

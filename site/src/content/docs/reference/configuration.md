@@ -46,14 +46,16 @@ The same limits apply to `tailrec` functions.
 
 Set `rules.maxDestructureDepth` to an integer from 1 to 10 for a project-wide limit.
 Use `{ limit: 2, paths: ["app/domain"] }` to restrict only the listed directories.
-Omit the setting for unlimited depth. The older `noDeepDestructure: true` means
-a limit of 2. Older path lists and numeric limits are combined automatically.
-Use the scoped record on its own. The JSON report shows the number or scoped
-record under `maxDestructureDepth` and omits `noDeepDestructure`.
+Omit the setting for unlimited depth. Replace `noDeepDestructure: true` with
+`rules: { maxDestructureDepth: 2 }`. For an old directory list, use the scoped
+record above and retain any custom limit. Replace `--no-deep-destructure` with
+`--max-destructure-depth 2`. The numeric flag overrides the project limit for all files
+in that invocation.
 
-Older flat keys remain valid. Declare each setting once. For example, using
-both `maxMatchDepth` and `rules.maxMatchDepth` is an error. Keep `entry` at
-the top level. In the report, `entry: null` indicates automatic entry detection
+Use only `entry`, `format`, `rules`, `boundaries` and `compiler` at the top level.
+Move flat settings into their groups. For example, put `noTs` under `boundaries`,
+`maxMatchDepth` under `rules`, and `modularEffectImports` under `compiler`.
+In the report, `entry: null` indicates automatic entry detection
 and `maxDestructureDepth: null` indicates no configured depth limit.
 
 Use `funkscript check app/ --no-ts` in CI to reject TypeScript and AssemblyScript escapes

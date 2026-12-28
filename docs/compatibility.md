@@ -18,7 +18,7 @@ FunkScript is currently pre-1.0 (the package version is maintained in `package.j
 
 - The language syntax, typechecker, compiler, and standard library bindings evolve rapidly.
 - Breaking changes may be introduced in any pre-1.0 release to correct design defects, improve type safety, and establish the 1.0 contract. Release notes should identify user-visible changes.
-- No historical shims, legacy-syntax edition flags, or multi-release transitional wrappers are maintained for obsolete constructs. Active CLI and `funkscript.config.fun` flags (`--no-ts`, `--no-global-this`, `--bare-pipelines`, `--no-deep-destructure`, and `effectOnly`) enforce stricter project dialect restrictions rather than backwards-compatibility modes.
+- No historical shims, legacy-syntax edition flags, or multi-release transitional wrappers are maintained for obsolete constructs. Active CLI and `funkscript.config.fun` flags (`--no-ts`, `--no-global-this`, `--bare-pipelines`, `--max-destructure-depth 2`, and `effectOnly`) enforce stricter project dialect restrictions rather than backwards-compatibility modes.
 
 Starting with 1.0:
 

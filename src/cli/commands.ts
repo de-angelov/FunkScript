@@ -42,7 +42,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   {
     name: "build",
     usage:
-      "build <file.fun|file.funx...> [--target bun] [--out <file>] [--outDir <dir>] [--sourcemap] [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin] [--watch] [--engine <auto|bun|esbuild>] [--fast]",
+      "build <file.fun|file.funx...> [--target bun] [--out <file>] [--outDir <dir>] [--sourcemap] [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>] [--bin] [--watch] [--engine <auto|bun|esbuild>] [--fast]",
     description:
       "Build FunkScript files to TypeScript or TSX in dist/ by default, or bundle one entry and its local modules as a Bun executable.",
     examples: [
@@ -53,14 +53,14 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   {
     name: "emit",
     usage:
-      "emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--bin]",
+      "emit <file.fun|file.funx> [--out <file.ts|file.tsx>] [--sourcemap] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>] [--bin]",
     description: "Compile one FunkScript file to TypeScript or TSX.",
     examples: ["funkscript emit src/main.fun --out src/main.ts --sourcemap"],
   },
   {
     name: "check",
     usage:
-      "check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure]",
+      "check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>]",
     description:
       "Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.",
     examples: [
@@ -91,7 +91,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   {
     name: "run",
     usage:
-      "run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--no-deep-destructure] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]",
+      "run <file.fun|file.funx> [--no-check] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>] [--engine <auto|bun|esbuild>] [--fast] [-- arg... ]",
     description:
       "Bundle and run a FunkScript program and its local imports with Node.js.",
     examples: [
@@ -309,7 +309,7 @@ const FLAG_DESCRIPTIONS: Record<string, string> = {
   "no-ts": "Reject TypeScript and AssemblyScript escapes.",
   "no-global-this": "Reject `globalThis` access.",
   "bare-pipelines": "Require bare pipeline stages where companions are proven.",
-  "no-deep-destructure": "Reject deep destructuring.",
+  "max-destructure-depth": "Limit destructuring depth to 1 through 10 levels.",
 };
 
 const renderFlagTable = (commandName: string): string => {
