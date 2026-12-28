@@ -1,3 +1,4 @@
+import type { SchemaKind } from "./runtime-unions.js";
 import type {
   Program,
   RecordFieldSchema,
@@ -18,6 +19,7 @@ export function collectImportedSchemaFacts(
   const importedRecordContracts = new Map<string, RecordTypeNode>();
   const importedIdentitySchemas = new Set<string>();
   const importedGenericDataSchemas = new Map<string, number>();
+  const importedSchemaKinds = new Map<string, SchemaKind>();
   const importedDataSchemas = new Set<string>();
   const importedNullishSchemas = new Map<string, Map<string, TypeNode>>();
   const importedGenericContracts = new Set<string>();
@@ -35,6 +37,7 @@ export function collectImportedSchemaFacts(
     importedTaggedUnionVariants,
     importedSchemaFields,
     importedGenericContracts,
+    importedSchemaKinds,
   );
   for (const [name, contract] of resolvePackageRecordContracts(
     ast,
@@ -51,6 +54,7 @@ export function collectImportedSchemaFacts(
     importedTaggedUnionVariants,
     importedSchemaFields,
     importedGenericContracts,
+    importedSchemaKinds,
     importedRecordFunctions,
   };
 }

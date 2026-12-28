@@ -226,7 +226,9 @@ export function emitSchemaDeclaration(
       if (decl.typeParams?.length) return emitGenericDataSchema(ctx, decl, exp);
       ctx.addEffectImport("Schema");
       const members = decl.body.members
-        .map((member) => emitSchemaTypeField(ctx, member))
+        .map((member) =>
+          emitSchemaTypeField(ctx, member, { deferRuntimeReferences: true }),
+        )
         .join(", ");
       return `${exp}const ${name} = Schema.Union([${members}]);\n${exp}type ${name} = typeof ${name}.Type;`;
     }

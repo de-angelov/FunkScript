@@ -390,6 +390,15 @@ export const DIAGNOSTIC_CATALOG = [
       "Implement the expression before building or type-checking.",
   },
   {
+    code: "FS_TYPE_ONLY_SCHEMA",
+    funCode: "FUN_TYPE_ERROR",
+    summary: "A type-only declaration was used as a runtime schema.",
+    explanation:
+      "A type-only declaration has no runtime value to decode input.",
+    suggestedAction:
+      "Use a runtime schema for the data and keep callbacks or other static fields separate.",
+  },
+  {
     code: "FS_UNBOUNDED_CONCURRENCY",
     funCode: "FUN_WARNING",
     summary: "Unbounded concurrency is configured.",

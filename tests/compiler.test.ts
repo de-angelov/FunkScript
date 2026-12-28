@@ -1610,7 +1610,7 @@ export error UserNotFound = { id: String, code: Number }
         "type UserNotFound$Args = ConstructorParameters<typeof UserNotFound$Class>[0];",
       );
       expect(res.typescript).toContain(
-        "export const UserNotFound = function (args: UserNotFound$Args): UserNotFound {",
+        "export const UserNotFound = globalThis.Object.assign(function (args: UserNotFound$Args): UserNotFound {",
       );
 
       const { UserNotFound } = evalTypescript(res.typescript).exports;

@@ -122,6 +122,7 @@ path. Compare the active rules before changing project settings. Run
 | `FS_THROW` | `FUN_BANNED_SYNTAX` | A throwing operation is used. |
 | `FS_TOP_LEVEL_REF` | `FUN_TYPE_ERROR` | A mutable Ref is allocated at module scope. |
 | `FS_TYPED_HOLE` | `FUN_TYPE_ERROR` | An unfinished typed hole remains in the source. |
+| `FS_TYPE_ONLY_SCHEMA` | `FUN_TYPE_ERROR` | A type-only declaration was used as a runtime schema. |
 | `FS_UNBOUNDED_CONCURRENCY` | `FUN_WARNING` | Unbounded concurrency is configured. |
 | `FS_UNBOUNDED_QUEUE` | `FUN_WARNING` | An unbounded queue is created. |
 | `FS_UNCONSTRAINED_GENERIC_ERROR` | `FUN_TYPE_ERROR` | A generic error type parameter has no schema-backed constraint. |

@@ -20,6 +20,7 @@ export interface SchemaEmitterContext {
   bindings: { has(name: string): boolean };
   userImportBindings: Set<string>;
   runtimeSchemaNames: Set<string>;
+  errorCodecs: ReadonlyMap<string, string>;
   declaredErrorUnions: ReadonlyMap<string, readonly ErrorDeclaration[]>;
   identityRecordSchemas: Set<string>;
   checkedTaggedSchemas: Map<string, TaggedUnionSchema>;

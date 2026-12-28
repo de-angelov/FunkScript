@@ -133,6 +133,7 @@ it("keeps every emitted compiler rule code in the stable registry", async () => 
     "FS_PROMISE_BIND",
     "FS_STRING_CONVERSION",
     "FS_SYNTAX",
+    "FS_TYPE_ONLY_SCHEMA",
     "FS_UNHANDLED_ERROR",
   ];
   expect([...DIAGNOSTIC_CATALOG.map((entry) => entry.code)].sort()).toEqual(

@@ -44,6 +44,10 @@ export class FunkScriptError extends Error {
   }
 }
 
+export class StaticSchemaError extends FunkScriptError {
+  readonly code = "FS_TYPE_ONLY_SCHEMA";
+}
+
 export class GenericErrorSchemaError extends FunkScriptError {}
 
 /**

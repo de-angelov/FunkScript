@@ -1,3 +1,5 @@
+import { collectImportedSchemaFacts } from "../compiler/schemas/analysis.js";
+import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Program } from "../ast/types.js";
@@ -24,7 +26,15 @@ export function inferLspPipelineFacts(
   const infer = () => {
     const active = context ?? new TypeScriptCompilationContext(filename);
     if (!context && imports) active.setAuxiliarySources(imports.auxiliary);
-    return inferPipelineCompanions(ast, active);
+    if (!imports) return inferPipelineCompanions(ast, active);
+    const facts = collectImportedSchemaFacts(
+      ast,
+      filename,
+      active,
+      virtualSources,
+    );
+    const resolved = resolveSchemaUnions(ast, facts.importedSchemaKinds);
+    return inferPipelineCompanions(resolved.program, active, facts);
   };
   return cache && canCache
     ? cache.pipelineFacts(uri, virtualSources, infer)

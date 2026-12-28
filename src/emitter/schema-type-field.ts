@@ -134,6 +134,9 @@ export function emitSchemaTypeField(
         ? runtimeReference(schemaExpression)
         : schemaExpression;
     }
+    const errorCodec = ctx.errorCodecs.get(tName);
+    if (errorCodec && !typeNode.typeArgs?.length)
+      return runtimeReference(errorCodec);
     if (ctx.runtimeSchemaNames.has(tName)) return runtimeReference(tName);
     if (ctx.options.importedSchemas?.has(tName))
       return ctx.options.importedSchemas.get(tName)!;

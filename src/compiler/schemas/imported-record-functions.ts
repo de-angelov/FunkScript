@@ -1,3 +1,4 @@
+import { resolveSchemaUnions, type SchemaKind } from "./runtime-unions.js";
 import { collectNullishSchemas } from "./nullish-projection.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -38,6 +39,7 @@ export function resolveImportedRecordFunctions(
   importedTaggedUnionVariants?: Map<string, Set<string>>,
   importedSchemaFields?: Map<string, RecordFieldSchema[]>,
   importedGenericContracts?: Set<string>,
+  importedSchemaKinds?: Map<string, SchemaKind>,
 ): Map<string, ReadonlySet<number>> {
   const result = new Map<string, ReadonlySet<number>>();
   const programs = new Map<string, Program | undefined>();
@@ -67,6 +69,33 @@ export function resolveImportedRecordFunctions(
     const source = item.source.parts[0].value;
     return resolveFunModule(from, source, exists, { directories: true });
   };
+  const schemaKinds = new Map<string, ReadonlyMap<string, SchemaKind>>();
+  const exportedKind = (
+    file: string,
+    name: string,
+    seen = new Set<string>(),
+  ): SchemaKind | undefined => {
+    const key = file + "\0" + name;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const program = programAt(file);
+    if (!program) return;
+    for (const entry of program.body) {
+      if (
+        entry.kind === "ExportDeclaration" &&
+        (entry.declaration.kind === "SchemaDeclaration" ||
+          entry.declaration.kind === "ErrorDeclaration") &&
+        entry.declaration.id.name === name
+      )
+        return schemaKinds.get(file)?.get(name);
+      if (entry.kind !== "ExportFromDeclaration") continue;
+      const spec = entry.specifiers.find((spec) => spec.local.name === name);
+      if (!spec) continue;
+      if (entry.isTypeOnly || spec.isTypeOnly) return "static";
+      const target = targetOf(entry, file);
+      if (target) return exportedKind(target, spec.imported.name, seen);
+    }
+  };
   const programAt = (file: string): Program | undefined => {
     if (programs.has(file)) return programs.get(file);
     const source = read(file);
@@ -82,6 +111,24 @@ export function resolveImportedRecordFunctions(
         /* Reject invalid dependencies. */
         if (!(error instanceof FunkScriptError)) throw error;
       }
+    }
+    if (program) {
+      // Break cyclic module traversals before resolving imported members.
+      programs.set(file, undefined);
+      const imports = new Map<string, SchemaKind>();
+      for (const entry of program.body) {
+        if (entry.kind !== "ImportDeclaration" || entry.isTypeOnly) continue;
+        const target = targetOf(entry, file);
+        if (!target) continue;
+        for (const spec of entry.specifiers) {
+          if (spec.isTypeOnly || !/^[A-Z]/.test(spec.local.name)) continue;
+          const kind = exportedKind(target, spec.imported.name);
+          if (kind !== undefined) imports.set(spec.local.name, kind);
+        }
+      }
+      const result = resolveSchemaUnions(program, imports);
+      program = result.program;
+      schemaKinds.set(file, result.kinds);
     }
     programs.set(file, program);
     return program;
@@ -911,6 +958,12 @@ export function resolveImportedRecordFunctions(
     if (!target) continue;
     for (const spec of item.specifiers) {
       const imported = programAt(target);
+      const kind = exportedKind(target, spec.imported.name);
+      if (kind !== undefined)
+        importedSchemaKinds?.set(
+          spec.local.name,
+          item.isTypeOnly || spec.isTypeOnly ? "static" : kind,
+        );
       const entry = imported?.body.find(
         (part) =>
           part.kind === "ExportDeclaration" &&

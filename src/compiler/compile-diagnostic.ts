@@ -1,5 +1,7 @@
+import { getDiagnosticCatalogEntry } from "./diagnostic-catalog.js";
 import { CompilerError } from "../compiler.js";
 import {
+  StaticSchemaError,
   GenericErrorSchemaError,
   safeCodeFrame,
   toErrorMessage,
@@ -56,7 +58,13 @@ export function compileFailureDiagnostic(
     guidance?.suggestedAction ??
     "Fix the syntax at the highlighted location and run `funkscript check` again.";
 
-  if (guidance?.code) {
+  if (compErr.error instanceof StaticSchemaError) {
+    code = "TYPE_ONLY_SCHEMA";
+    diagnosticCode = compErr.error.code;
+    const entry = getDiagnosticCatalogEntry(diagnosticCode)!;
+    explanation = entry.explanation;
+    suggestedAction = entry.suggestedAction;
+  } else if (guidance?.code) {
     code = guidance.code.slice(3);
     diagnosticCode = guidance.code;
   } else if (compErr.error instanceof GenericErrorSchemaError) {

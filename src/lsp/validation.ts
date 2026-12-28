@@ -1,3 +1,5 @@
+import { getDiagnosticCatalogEntry } from "../compiler/diagnostic-catalog.js";
+import { StaticSchemaError } from "../errors.js";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   DiagnosticSeverity,
@@ -59,7 +61,10 @@ export function toDiagnostic(
   let rawMessage =
     typeof err.message === "string" ? err.message : String(error);
   rawMessage = rawMessage.replace(/\s+at line \d+, col \d+$/, "");
-  const guidance = syntaxGuidance(rawMessage);
+  const guidance =
+    error instanceof StaticSchemaError
+      ? getDiagnosticCatalogEntry(error.code)
+      : syntaxGuidance(rawMessage);
 
   const errorCode =
     typeof error === "object" && error !== null && "code" in error

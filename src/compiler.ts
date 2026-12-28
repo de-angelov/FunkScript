@@ -1,3 +1,4 @@
+import { resolveSchemaUnions } from "./compiler/schemas/runtime-unions.js";
 import * as Effect from "effect/Effect";
 import type { SourceMap } from "magic-string";
 export type { SourceMap };
@@ -653,7 +654,7 @@ export const compileString = (
       Effect.try({
         try: () => {
           // Reuse the AST already parsed while preparing AssemblyScript blocks.
-          const ast =
+          let ast =
             preparedAst ??
             new Parser(
               new Lexer(source, filename).tokenize(),
@@ -684,22 +685,16 @@ export const compileString = (
           const virtualSources = probeSources.virtualSources;
           const passTiming = options?.passTiming;
           const schemaFactsStart = passTiming ? performance.now() : 0;
-          const {
-            importedRecordContracts,
-            importedIdentitySchemas,
-            importedGenericDataSchemas,
-            importedDataSchemas,
-            importedNullishSchemas,
-            importedTaggedUnionVariants,
-            importedSchemaFields,
-            importedGenericContracts,
-            importedRecordFunctions,
-          } = collectImportedSchemaFacts(
+          const schemaFacts = collectImportedSchemaFacts(
             ast,
             options?.sourcePath ?? filename,
             context,
             virtualSources,
           );
+          ast = resolveSchemaUnions(
+            ast,
+            schemaFacts.importedSchemaKinds,
+          ).program;
           if (passTiming)
             passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
           const pipelineStart = passTiming ? performance.now() : 0;
@@ -714,15 +709,8 @@ export const compileString = (
           } = inferPipelineCompanions(
             ast,
             context,
-            importedRecordFunctions,
-            importedRecordContracts,
-            importedGenericDataSchemas,
-            importedIdentitySchemas,
-            importedDataSchemas,
+            schemaFacts,
             options?.pipelineAnalysisOnly,
-            importedNullishSchemas,
-            importedTaggedUnionVariants,
-            importedSchemaFields,
           );
           if (passTiming)
             passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
@@ -744,21 +732,13 @@ export const compileString = (
             directCallResolutions,
             constructorCalls,
             schemaCodecMembers,
-            importedRecordFunctions,
-            importedRecordContracts,
-            importedIdentitySchemas,
-            importedGenericDataSchemas,
-            importedDataSchemas,
-            importedNullishSchemas,
-            importedTaggedUnionVariants,
-            importedSchemaFields,
+            ...schemaFacts,
           };
           validateOperators({ ast, source, context, facts });
           const importedSchemas = resolveImportedSchemas(ast, context);
           const emitterOptions: EmitterOptions = {
             ...facts,
             importedSchemas,
-            importedGenericContracts,
             validateImportedGenericSchemas: true,
             modularEffectImports: options?.modularEffectImports,
             preserveFunImports: options?.preserveFunImports,

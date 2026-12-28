@@ -792,9 +792,11 @@ explicit and checks the input; the resulting values retain their JavaScript shap
 Fields typed as `Option<T>` in structural members decode as they do in named record schemas.
 Literal and structural members cannot be mixed with tagged constructors in one union.
 
-Use a leading pipe for each member to combine two or more non-generic errors
-declared in the same module into a runtime schema. The schema reuses the
-original error classes, tags and payload fields.
+A union of existing schemas has a runtime decoder when every member has a
+known decoder. Both `schema Item = Book | Film` and `schema Item = | Book | Film`
+reuse those schemas. A leading pipe still declares constructors for fresh
+variants such as `schema Color = | Red | Blue`. Non-generic errors retain
+their original classes, tags and payload validation.
 
 ```funkscript
 export error MissingArticle = { slug: String }
@@ -810,8 +812,17 @@ export describeArticleError = (failure: ArticleError) =>
     | InvalidTitle(title) => "Invalid title: {title}"
 ```
 
-`decodeSync(ArticleError, input)` decodes an input via the member schemas. Use
-`schema ArticleError = MissingArticle | InvalidTitle` for a type-only alias.
+The equivalent shorthand is `schema ArticleError = MissingArticle | InvalidTitle`.
+Both forms support `decodeSync(ArticleError, input)`. Named value imports
+and re-exports from FunkScript modules can supply union members.
+
+A callback, a type-only import or another member without a known decoder
+makes the union a static type. Using it as a decoder produces
+`FS_TYPE_ONLY_SCHEMA`. Separate the data schema from functions and validate
+the data before attaching behavior. An unconstrained generic union such as
+`schema Choice<A> = A | String` provides a schema factory. Call
+`Choice(Schema.Number)` to get its decoder. Recursive or constrained generic
+unions remain static.
 
 #### Boundary decoding recipe (untrusted input)
 
@@ -2495,8 +2506,7 @@ Rules:
   remain type-only at runtime.
 - A monomorphic exported tagged-union `schema` exports the static type, its variant
   constructors and a `Schema.TaggedUnion` companion. The
-  internal `$Shape` helper is private to the module. Generic exported unions export the
-  type and constructors only. Construct variants with `Circle(...)`/`Red`, and use `Shape`
+  internal `$Shape` helper is private to the module. Supported generic unions also export a schema factory. Construct variants with `Circle(...)`/`Red`, and use `Shape`
   as the type.
 
 ### 8.3 `error`

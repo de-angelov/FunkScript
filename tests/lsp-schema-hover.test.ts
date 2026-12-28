@@ -161,3 +161,33 @@ export schema Handler = | Run(callback: Callback) | Idle`;
     expect(JSON.stringify(hover)).not.toContain("Generic data schema");
   });
 });
+
+it("distinguishes decodable shorthand unions, factories, and static unions", () => {
+  expect(
+    hoverName(
+      "schema A = { x: String }\nschema B = { y: Number }\nschema Either = A | B",
+      "Either",
+    ),
+  ).toContain("runtime decoder");
+  expect(
+    hoverName(
+      "error Bad = {}\nerror Worse = {}\nschema Failure = Bad | Worse",
+      "Failure",
+    ),
+  ).toContain("original error classes");
+  expect(hoverName("schema Choice<A> = A | String", "Choice")).toContain(
+    "schema factory",
+  );
+  expect(
+    hoverName(
+      "schema Callback = (s: String) => String\nschema Mixed = String | Callback",
+      "Mixed",
+    ),
+  ).toContain("Compile-time contract");
+  expect(
+    hoverName(
+      "schema Tree<A> = | Leaf(value: A) | Branch(child: Tree<A>)",
+      "Tree",
+    ),
+  ).toContain("Compile-time contract");
+});

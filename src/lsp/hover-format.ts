@@ -1,3 +1,4 @@
+import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
 import type {
   BindingDeclaration,
   ErrorDeclaration,
@@ -246,81 +247,6 @@ export function formatMarkdownHover(
   return parts.join("\n\n");
 }
 
-function collectSchemaDeclarations(
-  program: Program,
-): Map<string, SchemaDeclaration> {
-  const schemas = new Map<string, SchemaDeclaration>();
-  for (const top of program.body) {
-    const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
-    if (decl.kind === "SchemaDeclaration") schemas.set(decl.id.name, decl);
-  }
-  return schemas;
-}
-
-function isContractType(
-  typeNode: TypeNode,
-  schemas: ReadonlyMap<string, SchemaDeclaration>,
-  seen: ReadonlySet<string> = new Set(),
-): boolean {
-  switch (typeNode.kind) {
-    case "FunctionTypeNode":
-    case "EffectTypeNode":
-      return true;
-    case "TypeReferenceNode": {
-      const name = typeNode.name.name;
-      const target = schemas.get(name);
-      if (target) {
-        if (seen.has(name)) return false;
-        const next = new Set(seen).add(name);
-        switch (target.body.kind) {
-          case "TypeSignatureSchema":
-            return isContractType(target.body.signature, schemas, next);
-          case "RecordSchema":
-            return target.body.fields.some((field) =>
-              isContractType(field.typeAnnotation, schemas, next),
-            );
-          case "TaggedUnionSchema":
-            return target.body.variants.some((variant) =>
-              variant.fields.some((field) =>
-                isContractType(field.typeAnnotation, schemas, next),
-              ),
-            );
-          case "StructuralUnionSchema":
-            return target.body.members.some((member) =>
-              isContractType(member, schemas, next),
-            );
-          case "RefinementSchema":
-            return isContractType(target.body.baseType, schemas, next);
-          case "ImportedTsSchema":
-            return false;
-        }
-      }
-      return (typeNode.typeArgs ?? []).some((arg) =>
-        isContractType(arg, schemas, seen),
-      );
-    }
-    case "QualifiedTypeReferenceNode":
-      return (typeNode.typeArgs ?? []).some((arg) =>
-        isContractType(arg, schemas, seen),
-      );
-    case "RecordTypeNode":
-      return typeNode.fields.some((field) =>
-        isContractType(field.typeAnnotation, schemas, seen),
-      );
-    case "ArrayTypeNode":
-      return isContractType(typeNode.elementType, schemas, seen);
-    case "UnionTypeNode":
-    case "IntersectionTypeNode":
-      return typeNode.types.some((type) => isContractType(type, schemas, seen));
-    case "ParenthesizedTypeNode":
-      return isContractType(typeNode.typeNode, schemas, seen);
-    case "IndexedAccessTypeNode":
-      return isContractType(typeNode.objectType, schemas, seen);
-    default:
-      return false;
-  }
-}
-
 function usesTypeParameter(
   typeNode: TypeNode,
   typeParams: ReadonlySet<string>,
@@ -379,15 +305,30 @@ function schemaHoverSummary(
   program?: Program,
 ): string | null {
   if (!program) return null;
+  const { program: resolved, kinds } = resolveSchemaUnions(program);
+  const schemaName = decl.id.name;
+  const kind = kinds.get(schemaName);
+  if (kind === "static") {
+    return `**Compile-time contract** \`${schemaName}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
+  }
+  for (const entry of resolved.body) {
+    const target =
+      entry.kind === "ExportDeclaration" ? entry.declaration : entry;
+    if (target.kind === "SchemaDeclaration" && target.id.name === schemaName) {
+      decl = target;
+      break;
+    }
+  }
+  if (
+    decl.body.kind === "TaggedUnionSchema" &&
+    decl.body.variants.every((v) => kinds.get(v.name.name) === "error")
+  )
+    return `**Union schema** \`${schemaName}\`\n\nThe runtime decoder reuses the original error classes and payloads.`;
+  if (typeof kind === "number" && decl.body.kind === "StructuralUnionSchema")
+    return `**Generic union schema** \`${schemaName}\`\n\nCall this schema factory with ${kind} runtime schema argument(s) to create a decoder.`;
   switch (decl.body.kind) {
     case "TaggedUnionSchema": {
-      const schemas = collectSchemaDeclarations(program);
       const fields = decl.body.variants.flatMap((variant) => variant.fields);
-      if (
-        fields.some((field) => isContractType(field.typeAnnotation, schemas))
-      ) {
-        return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
-      }
       const typeParams = decl.typeParams?.map((param) => param.name.name) ?? [];
       const paramSet = new Set(typeParams);
       if (
@@ -397,7 +338,7 @@ function schemaHoverSummary(
         )
       ) {
         const name = `${decl.id.name}<${typeParams.join(", ")}>`;
-        return `**Generic tagged union schema** \`${name}\`\n\nCall \`${decl.id.name}(${typeParams.map((param) => `schemaFor${param}`).join(", ")})\` with runtime schemas to create a decoder. The type describes decoded data.`;
+        return `**Generic tagged union schema** \`${name}\`\n\nCall the schema factory \`${decl.id.name}(${typeParams.map((param) => `schemaFor${param}`).join(", ")})\` with runtime schemas to create a decoder. The type describes decoded data.`;
       }
       return `**Tagged union schema** \`${decl.id.name}\`\n\nThis declaration provides a runtime decoder over tagged variants.`;
     }
@@ -414,14 +355,6 @@ function schemaHoverSummary(
     default:
       return null;
   }
-  const schemas = collectSchemaDeclarations(program);
-  if (
-    decl.body.fields.some((field) =>
-      isContractType(field.typeAnnotation, schemas),
-    )
-  ) {
-    return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
-  }
   const typeParams = decl.typeParams?.map((param) => param.name.name) ?? [];
   const paramSet = new Set(typeParams);
   if (
@@ -431,7 +364,7 @@ function schemaHoverSummary(
     )
   ) {
     const name = `${decl.id.name}<${typeParams.join(", ")}>`;
-    return `**Generic data schema** \`${name}\`\n\nCall \`${decl.id.name}(${typeParams.map((param) => `schemaFor${param}`).join(", ")})\` with runtime schemas to create a decoder. The type describes decoded data.`;
+    return `**Generic data schema** \`${name}\`\n\nCall the schema factory \`${decl.id.name}(${typeParams.map((param) => `schemaFor${param}`).join(", ")})\` with runtime schemas to create a decoder. The type describes decoded data.`;
   }
   return `**Data schema** \`${decl.id.name}\`\n\nThis declaration provides a runtime schema and a decoded data type.`;
 }

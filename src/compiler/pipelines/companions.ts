@@ -1,3 +1,4 @@
+import type { collectImportedSchemaFacts } from "../schemas/analysis.js";
 import { codecMethods } from "./codecs.js";
 import * as ts from "typescript71/ast";
 import {
@@ -19,7 +20,6 @@ import {
   type Program,
 } from "../../ast/types.js";
 import {
-  type EmitterOptions,
   type StageResolution,
   COMPARISON_METHOD_MAP,
   ES_TOOLKIT_MATH_COLLECTION,
@@ -171,21 +171,8 @@ function collectDirectCalls(
 export function inferPipelineCompanions(
   ast: Program,
   context: TypeScriptCompilationContext,
-  importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>,
-  importedRecordContracts?: ReadonlyMap<
-    string,
-    import("../../ast/types.js").RecordTypeNode
-  >,
-  importedGenericDataSchemas?: ReadonlyMap<string, number>,
-  importedIdentitySchemas?: ReadonlySet<string>,
-  importedDataSchemas?: ReadonlySet<string>,
+  schemaFacts?: ReturnType<typeof collectImportedSchemaFacts>,
   tolerateUnresolvedStages = false,
-  importedNullishSchemas?: ReadonlyMap<
-    string,
-    ReadonlyMap<string, import("../../ast/types.js").TypeNode>
-  >,
-  importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>,
-  importedSchemaFields?: EmitterOptions["importedSchemaFields"],
 ): PipelineCompanionMap {
   const schemaNames = new Set<string>();
   const localBindings = new Set<string>();
@@ -226,14 +213,7 @@ export function inferPipelineCompanions(
       schemaCodecMembers,
       pipelineCompanions: prevCompanions,
       stageResolutions: prevStageResolutions,
-      importedRecordFunctions,
-      importedRecordContracts,
-      importedGenericDataSchemas,
-      importedIdentitySchemas,
-      importedDataSchemas,
-      importedNullishSchemas,
-      importedTaggedUnionVariants,
-      importedSchemaFields,
+      ...schemaFacts,
     }).emit();
 
   const initialMarked = buildMarkedSource();

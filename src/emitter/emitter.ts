@@ -1,3 +1,7 @@
+import {
+  resolveSchemaUnions,
+  type SchemaKind,
+} from "../compiler/schemas/runtime-unions.js";
 import { codecMethods } from "../compiler/pipelines/codecs.js";
 import { collectNullishSchemas } from "../compiler/schemas/nullish-projection.js";
 import { nullishRefinementType } from "../ast/fields.js";
@@ -61,7 +65,7 @@ import {
   isRecordContract,
   recordContractType,
 } from "../compiler/record-contracts.js";
-import { FunkScriptError } from "../errors.js";
+import { FunkScriptError, StaticSchemaError } from "../errors.js";
 import {
   collectBindingNames,
   emitBindingDeclaration,
@@ -195,6 +199,7 @@ export interface EmitterOptions {
   importedGenericContracts?: ReadonlySet<string>;
   /** Run imported generic schema validation in the final emitter pass. */
   validateImportedGenericSchemas?: boolean;
+  importedSchemaKinds?: ReadonlyMap<string, SchemaKind>;
   importedDataSchemas?: ReadonlySet<string>;
   importedSchemaFields?: ReadonlyMap<string, ReadonlyArray<RecordFieldSchema>>;
   importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>;
@@ -304,6 +309,8 @@ export class Emitter {
   public activeDraftParams = new Set<string>();
 
   public declaredTypeNames = new Set<string>();
+  private staticSchemas = new Set<string>();
+  public errorCodecs = new Map<string, string>();
   public runtimeSchemaNames = new Set<string>();
   public declaredErrorUnions = new Map<string, readonly ErrorDeclaration[]>();
   public genericDataSchemas = new Map<string, number>();
@@ -433,6 +440,13 @@ export class Emitter {
     contextProgram?: Program,
     public options: EmitterOptions = {},
   ) {
+    if (program && !contextProgram && !options.importedSchemaKinds)
+      this.program = program = resolveSchemaUnions(program).program;
+    for (const [name, kind] of options.importedSchemaKinds ?? []) {
+      if (kind === "static") this.staticSchemas.add(name);
+      if (kind === "error") this.errorCodecs.set(name, name + ".$schema");
+      if (kind === "runtime") this.runtimeSchemaNames.add(name);
+    }
     this.modularEffectImports = options.modularEffectImports ?? false;
     this.preserveFunImports = options.preserveFunImports ?? false;
     for (const [name, contract] of options.importedRecordContracts ?? [])
@@ -595,7 +609,7 @@ export class Emitter {
     }
     this.unsafeSchemaBinding = unsafeSchemaBinding;
 
-    const staticTypeNames = new Set<string>();
+    const staticTypeNames = new Set(this.staticSchemas);
     const unverifiedTypeImports = new Set<string>();
     const addTypeImport = (name: string) => {
       staticTypeNames.add(name);
@@ -701,6 +715,8 @@ export class Emitter {
     const localErrors = localErrorDeclarations(allItems, (name) =>
       options.importedSchemaFields?.get(name),
     );
+    for (const [name, decl] of localErrors)
+      if (!decl.typeParams?.length) this.errorCodecs.set(name, name + "$Class");
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
@@ -836,6 +852,15 @@ export class Emitter {
         this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);
         this.genericSchemaDeclarations.set(decl.id.name, decl);
       }
+    }
+    for (const item of allItems) {
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+      if (
+        decl.kind === "SchemaDeclaration" &&
+        !this.runtimeSchemaNames.has(decl.id.name) &&
+        !this.genericDataSchemas.has(decl.id.name)
+      )
+        this.staticSchemas.add(decl.id.name);
     }
     for (const error of localErrors.values()) {
       if (!error.payload) continue;
@@ -1573,8 +1598,19 @@ export class Emitter {
         return expr.value ? "true" : "false";
       case "Identifier":
       case "UpperIdentifier":
+        if (
+          this.staticSchemas.has(expr.name) &&
+          !this.recordContracts.has(expr.name) &&
+          !this.bindings.has(expr.name) &&
+          !this.parameterScopes.some((scope) => scope.has(expr.name)) &&
+          !this.localBindingScopes.some((scope) => scope.has(expr.name))
+        )
+          throw new StaticSchemaError(
+            `'${expr.name}' is a type-only declaration with no runtime schema. Use a schema with a decoder to validate data.`,
+            expr.span,
+          );
         if (this.recordContracts.has(expr.name))
-          throw new FunkScriptError(
+          throw new StaticSchemaError(
             `${expr.name} is a compile-time record contract, not a runtime schema. Validate data separately and use an explicit checked callback boundary for foreign functions.`,
             expr.span,
           );
