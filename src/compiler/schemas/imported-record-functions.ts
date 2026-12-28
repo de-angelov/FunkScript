@@ -4,12 +4,15 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type {
   BindingDeclaration,
+  ErrorDeclaration,
   ExportFromDeclaration,
   FunctionExpression,
   ImportDeclaration,
+  ImportSpecifier,
   Program,
   RecordFieldSchema,
   RecordTypeNode,
+  SchemaDeclaration,
   TypeNode,
   TypeParameter,
   TypeReferenceNode,
@@ -76,6 +79,47 @@ export function resolveImportedRecordFunctions(
     const source = item.source.parts[0].value;
     return resolveFunModule(from, source, exists, { directories: true });
   };
+  type ExportCandidate =
+    | { kind: "schema"; declaration: SchemaDeclaration }
+    | { kind: "error"; declaration: ErrorDeclaration }
+    | {
+        kind: "reexport";
+        declaration: ExportFromDeclaration;
+        spec: ImportSpecifier;
+      }
+    | { kind: "other" };
+  const exportCandidates = (
+    program: Program,
+    name: string,
+  ): ExportCandidate[] => {
+    const candidates: ExportCandidate[] = [];
+    for (const item of program.body) {
+      if (item.kind === "ExportDeclaration") {
+        const declaration = item.declaration;
+        if (
+          declaration.kind === "SchemaDeclaration" &&
+          declaration.id.name === name
+        )
+          candidates.push({ kind: "schema", declaration });
+        else if (
+          declaration.kind === "ErrorDeclaration" &&
+          declaration.id.name === name
+        )
+          candidates.push({ kind: "error", declaration });
+        else if (
+          declaration.kind === "BindingDeclaration" &&
+          "name" in declaration.id &&
+          declaration.id.name === name
+        )
+          candidates.push({ kind: "other" });
+      } else if (item.kind === "ExportFromDeclaration") {
+        for (const spec of item.specifiers)
+          if (spec.local.name === name)
+            candidates.push({ kind: "reexport", declaration: item, spec });
+      }
+    }
+    return candidates;
+  };
   const schemaKinds = new Map<string, ReadonlyMap<string, SchemaKind>>();
   const exportedKind = (
     file: string,
@@ -87,43 +131,15 @@ export function resolveImportedRecordFunctions(
     seen.add(key);
     const program = programAt(file);
     if (!program) return;
-    const candidates: Array<
-      | { kind: "schema" }
-      | {
-          kind: "reexport";
-          entry: ExportFromDeclaration;
-          spec: import("../../ast/types.js").ImportSpecifier;
-        }
-      | { kind: "other" }
-    > = [];
-    for (const entry of program.body) {
-      if (entry.kind === "ExportDeclaration") {
-        const declaration = entry.declaration;
-        if (
-          (declaration.kind === "SchemaDeclaration" ||
-            declaration.kind === "ErrorDeclaration") &&
-          declaration.id.name === name
-        )
-          candidates.push({ kind: "schema" });
-        else if (
-          declaration.kind === "BindingDeclaration" &&
-          "name" in declaration.id &&
-          declaration.id.name === name
-        )
-          candidates.push({ kind: "other" });
-      } else if (entry.kind === "ExportFromDeclaration") {
-        for (const spec of entry.specifiers)
-          if (spec.local.name === name)
-            candidates.push({ kind: "reexport", entry, spec });
-      }
-    }
+    const candidates = exportCandidates(program, name);
     if (candidates.length !== 1) return;
     const candidate = candidates[0];
-    if (candidate.kind === "schema") return schemaKinds.get(file)?.get(name);
+    if (candidate.kind === "schema" || candidate.kind === "error")
+      return schemaKinds.get(file)?.get(name);
     if (candidate.kind === "other") return;
-    if (candidate.entry.isTypeOnly || candidate.spec.isTypeOnly)
+    if (candidate.declaration.isTypeOnly || candidate.spec.isTypeOnly)
       return "static";
-    const target = targetOf(candidate.entry, file);
+    const target = targetOf(candidate.declaration, file);
     return target
       ? exportedKind(target, candidate.spec.imported.name, seen)
       : undefined;
@@ -364,44 +380,16 @@ export function resolveImportedRecordFunctions(
     const program = programAt(file);
     if (!program) return false;
     const next = new Set(seen).add(key);
-    const candidates: Array<
-      | {
-          kind: "schema";
-          declaration: import("../../ast/types.js").SchemaDeclaration;
-        }
-      | {
-          kind: "reexport";
-          declaration: ExportFromDeclaration;
-          spec: import("../../ast/types.js").ImportSpecifier;
-        }
-      | { kind: "other" }
-    > = [];
-    for (const item of program.body) {
-      if (
-        item.kind === "ExportDeclaration" &&
-        item.declaration.kind === "SchemaDeclaration" &&
-        item.declaration.id.name === name
-      ) {
-        candidates.push({ kind: "schema", declaration: item.declaration });
-      } else if (
-        item.kind === "ExportDeclaration" &&
-        item.declaration.kind === "BindingDeclaration" &&
-        "name" in item.declaration.id &&
-        item.declaration.id.name === name
-      ) {
-        candidates.push({ kind: "other" });
-      } else if (item.kind === "ExportFromDeclaration") {
-        for (const spec of item.specifiers)
-          if (spec.local.name === name)
-            candidates.push({ kind: "reexport", declaration: item, spec });
-      }
-    }
+    const candidates = exportCandidates(program, name);
     if (candidates.length !== 1) return false;
     const candidate = candidates[0];
     if (candidate.kind === "schema")
       return isIdentityRecord(program, candidate.declaration);
-    if (candidate.kind === "other") return false;
-    if (candidate.declaration.isTypeOnly || candidate.spec.isTypeOnly)
+    if (
+      candidate.kind !== "reexport" ||
+      candidate.declaration.isTypeOnly ||
+      candidate.spec.isTypeOnly
+    )
       return false;
     const target = targetOf(candidate.declaration, file);
     return (
@@ -415,7 +403,7 @@ export function resolveImportedRecordFunctions(
   const dataDeclaration = (
     program: Program,
     file: string,
-    decl: import("../../ast/types.js").SchemaDeclaration,
+    decl: SchemaDeclaration,
     seen: Set<string>,
   ): boolean => {
     if (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias)
@@ -493,7 +481,7 @@ export function resolveImportedRecordFunctions(
     file: string,
     name: string,
     seen: Set<string>,
-    eagerOwner?: import("../../ast/types.js").SchemaDeclaration,
+    eagerOwner?: SchemaDeclaration,
   ): boolean => {
     const declarations = program.body.map((item) =>
       item.kind === "ExportDeclaration" ? item.declaration : item,
@@ -538,44 +526,14 @@ export function resolveImportedRecordFunctions(
     if (seen.has(key)) return false;
     const program = programAt(file);
     if (!program) return false;
-    const candidates: Array<
-      | {
-          kind: "schema";
-          declaration: import("../../ast/types.js").SchemaDeclaration;
-        }
-      | {
-          kind: "reexport";
-          declaration: ExportFromDeclaration;
-          spec: import("../../ast/types.js").ImportSpecifier;
-        }
-      | { kind: "other" }
-    > = [];
-    for (const item of program.body) {
-      if (
-        item.kind === "ExportDeclaration" &&
-        item.declaration.kind === "SchemaDeclaration" &&
-        item.declaration.id.name === name
-      )
-        candidates.push({ kind: "schema", declaration: item.declaration });
-      else if (
-        item.kind === "ExportDeclaration" &&
-        item.declaration.kind === "BindingDeclaration" &&
-        "name" in item.declaration.id &&
-        item.declaration.id.name === name
-      )
-        candidates.push({ kind: "other" });
-      else if (item.kind === "ExportFromDeclaration")
-        for (const spec of item.specifiers)
-          if (spec.local.name === name)
-            candidates.push({ kind: "reexport", declaration: item, spec });
-    }
+    const candidates = exportCandidates(program, name);
     if (candidates.length !== 1) return false;
     const candidate = candidates[0];
     const next = new Set(seen).add(key);
     if (candidate.kind === "schema")
       return dataDeclaration(program, file, candidate.declaration, next);
     if (
-      candidate.kind === "other" ||
+      candidate.kind !== "reexport" ||
       candidate.declaration.isTypeOnly ||
       candidate.spec.isTypeOnly
     )
@@ -591,7 +549,7 @@ export function resolveImportedRecordFunctions(
   const genericArity = (
     program: Program,
     file: string,
-    decl: import("../../ast/types.js").SchemaDeclaration,
+    decl: SchemaDeclaration,
     seen: Set<string>,
   ): number | undefined => {
     if (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias)
@@ -727,37 +685,7 @@ export function resolveImportedRecordFunctions(
     if (seen.has(key)) return undefined;
     const program = programAt(file);
     if (!program) return undefined;
-    const candidates: Array<
-      | {
-          kind: "schema";
-          declaration: import("../../ast/types.js").SchemaDeclaration;
-        }
-      | {
-          kind: "reexport";
-          declaration: ExportFromDeclaration;
-          spec: import("../../ast/types.js").ImportSpecifier;
-        }
-      | { kind: "other" }
-    > = [];
-    for (const item of program.body) {
-      if (
-        item.kind === "ExportDeclaration" &&
-        item.declaration.kind === "SchemaDeclaration" &&
-        item.declaration.id.name === name
-      )
-        candidates.push({ kind: "schema", declaration: item.declaration });
-      else if (
-        item.kind === "ExportDeclaration" &&
-        item.declaration.kind === "BindingDeclaration" &&
-        "name" in item.declaration.id &&
-        item.declaration.id.name === name
-      )
-        candidates.push({ kind: "other" });
-      else if (item.kind === "ExportFromDeclaration")
-        for (const spec of item.specifiers)
-          if (spec.local.name === name)
-            candidates.push({ kind: "reexport", declaration: item, spec });
-    }
+    const candidates = exportCandidates(program, name);
     if (candidates.length !== 1) return undefined;
     const candidate = candidates[0];
     if (candidate.kind === "schema")
@@ -768,7 +696,7 @@ export function resolveImportedRecordFunctions(
         new Set(seen).add(key),
       );
     if (
-      candidate.kind === "other" ||
+      candidate.kind !== "reexport" ||
       candidate.declaration.isTypeOnly ||
       candidate.spec.isTypeOnly
     )
@@ -927,38 +855,17 @@ export function resolveImportedRecordFunctions(
     file: string,
     name: string,
     seen: Set<string>,
-  ): import("../../ast/types.js").SchemaDeclaration | undefined => {
+  ): SchemaDeclaration | undefined => {
     const key = `${file}\0record-schema\0${name}`;
     if (seen.has(key)) return undefined;
     const program = programAt(file);
     if (!program) return undefined;
     const next = new Set(seen).add(key);
-    const candidates: Array<
-      | {
-          kind: "schema";
-          declaration: import("../../ast/types.js").SchemaDeclaration;
-        }
-      | {
-          kind: "reexport";
-          declaration: ExportFromDeclaration;
-          spec: import("../../ast/types.js").ImportSpecifier;
-        }
-    > = [];
-    for (const item of program.body) {
-      if (
-        item.kind === "ExportDeclaration" &&
-        item.declaration.kind === "SchemaDeclaration" &&
-        item.declaration.id.name === name
-      )
-        candidates.push({ kind: "schema", declaration: item.declaration });
-      else if (item.kind === "ExportFromDeclaration")
-        for (const spec of item.specifiers)
-          if (spec.local.name === name)
-            candidates.push({ kind: "reexport", declaration: item, spec });
-    }
+    const candidates = exportCandidates(program, name);
     if (candidates.length !== 1) return undefined;
     const candidate = candidates[0];
     if (candidate.kind === "schema") return candidate.declaration;
+    if (candidate.kind !== "reexport") return undefined;
     if (candidate.declaration.isTypeOnly || candidate.spec.isTypeOnly)
       return resolveRecordSchemaExport(
         targetOf(candidate.declaration, file) ?? "",

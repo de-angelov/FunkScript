@@ -11,6 +11,37 @@ import {
   isGenericSchemaPrimitive,
 } from "../compiler/schemas/schema-type-names.js";
 
+interface GenericSchemaInfo {
+  arity: number;
+  imported: boolean;
+}
+
+function genericSchemaInfo(
+  ctx: SchemaEmitterContext,
+  name: string,
+): GenericSchemaInfo | undefined {
+  const local = ctx.genericDataSchemas.get(name);
+  if (local !== undefined) return { arity: local, imported: false };
+  const imported = ctx.options.importedGenericDataSchemas?.get(name);
+  return imported === undefined
+    ? undefined
+    : { arity: imported, imported: true };
+}
+
+function requireGenericSchemaArity(
+  name: string,
+  info: GenericSchemaInfo,
+  typeNode: { typeArgs?: TypeNode[]; span: TypeNode["span"] },
+): TypeNode[] {
+  const args = typeNode.typeArgs ?? [];
+  if (args.length !== info.arity)
+    throw new FunkScriptError(
+      `Generic data schema '${name}' requires ${info.arity} schema argument(s).`,
+      typeNode.span,
+    );
+  return args;
+}
+
 export interface SchemaTypeFieldOptions {
   deferRuntimeReferences?: boolean;
   /** The compiler verified every nested argument while resolving an alias or union. */
@@ -106,26 +137,18 @@ export function emitSchemaTypeField(
         "SchemaInput is a static input type, not a runtime schema; use the schema itself for validation",
       );
     }
-    const genericArity =
-      ctx.genericDataSchemas.get(tName) ??
-      ctx.options.importedGenericDataSchemas?.get(tName);
-    if (genericArity !== undefined) {
-      if (typeNode.typeArgs?.length !== genericArity)
-        throw new FunkScriptError(
-          `Generic data schema '${tName}' requires ${genericArity} schema argument(s).`,
-          typeNode.span,
-        );
-      const imported =
-        ctx.options.importedGenericDataSchemas?.has(tName) === true;
-      const args = typeNode.typeArgs.map((arg) =>
-        options.resolvedArguments
-          ? emitSchemaTypeField(ctx, arg, { resolvedArguments: true })
-          : emitGenericSchemaArgument(
-              ctx,
-              arg,
-              imported,
-              options.onUnsupported,
-            ),
+    const generic = genericSchemaInfo(ctx, tName);
+    if (generic) {
+      const args = requireGenericSchemaArity(tName, generic, typeNode).map(
+        (arg) =>
+          options.resolvedArguments
+            ? emitSchemaTypeField(ctx, arg, { resolvedArguments: true })
+            : emitGenericSchemaArgument(
+                ctx,
+                arg,
+                generic.imported,
+                options.onUnsupported,
+              ),
       );
       const schemaExpression = `${tName}(${args.join(", ")})`;
       return runtimeReference(schemaExpression);
@@ -215,19 +238,12 @@ function emitGenericSchemaArgument(
       return name;
     const shadowed = (candidate: string) =>
       isEmitterSchemaNameShadowed(ctx, candidate);
-    const arity =
-      ctx.genericDataSchemas.get(name) ??
-      ctx.options.importedGenericDataSchemas?.get(name);
-    if (arity !== undefined) {
-      if (type.typeArgs?.length !== arity)
-        throw new FunkScriptError(
-          `Generic data schema '${name}' requires ${arity} schema argument(s).`,
-          type.span,
-        );
-      const verify =
-        verifyImports ||
-        ctx.options.importedGenericDataSchemas?.has(name) === true;
-      return `${name}(${type.typeArgs.map((arg) => emitArgument(arg, verify)).join(", ")})`;
+    const generic = genericSchemaInfo(ctx, name);
+    if (generic) {
+      const verify = verifyImports || generic.imported;
+      return `${name}(${requireGenericSchemaArity(name, generic, type)
+        .map((arg) => emitArgument(arg, verify))
+        .join(", ")})`;
     }
     if (isGenericSchemaPrimitive(name, shadowed) && !type.typeArgs?.length)
       return emitSchemaTypeField(ctx, type);
