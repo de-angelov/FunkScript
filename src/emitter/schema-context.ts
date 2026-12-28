@@ -19,6 +19,7 @@ export interface SchemaEmitterContext {
   declaredTypeNames: Set<string>;
   bindings: { has(name: string): boolean };
   userImportBindings: Set<string>;
+  userEffectBindings: ReadonlySet<string>;
   runtimeSchemaNames: Set<string>;
   errorCodecs: ReadonlyMap<string, string>;
   declaredErrorUnions: ReadonlyMap<string, readonly ErrorDeclaration[]>;

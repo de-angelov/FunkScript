@@ -7,6 +7,7 @@ import type {
   TypeParameter,
 } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
+import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 
 export const PRIMITIVE_TYPES: Readonly<Record<string, string>> = {
   String: "string",
@@ -151,7 +152,9 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
     }
     case "TypeReferenceNode": {
       let name = node.name.name;
-      if (name === "SchemaInput" && !ctx.declaredTypeNames.has(name)) {
+      const shadowed = (candidate: string) =>
+        isEmitterSchemaNameShadowed(ctx, candidate);
+      if (name === "SchemaInput" && !shadowed(name)) {
         const arg = node.typeArgs?.[0];
         if (
           node.typeArgs?.length !== 1 ||
@@ -210,21 +213,15 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
         const inner = ctx.emitTypeNode(node.typeArgs[0]);
         return `(${node.typeArgs[0].kind === "FunctionTypeNode" ? `(${inner})` : inner} | null | undefined)`;
       }
-      if (PRIMITIVE_TYPES[name] && !ctx.declaredTypeNames.has(name))
+      if (PRIMITIVE_TYPES[name] && !shadowed(name))
         return PRIMITIVE_TYPES[name];
-      if (name === "Array" && !ctx.declaredTypeNames.has(name))
-        name = "ReadonlyArray";
-      else if (name === "Map" && !ctx.declaredTypeNames.has(name))
-        name = "ReadonlyMap";
-      else if (name === "Set" && !ctx.declaredTypeNames.has(name))
-        name = "ReadonlySet";
-      else if (name === "Record" && !ctx.declaredTypeNames.has(name)) {
+      if (name === "Array" && !shadowed(name)) name = "ReadonlyArray";
+      else if (name === "Map" && !shadowed(name)) name = "ReadonlyMap";
+      else if (name === "Set" && !shadowed(name)) name = "ReadonlySet";
+      else if (name === "Record" && !shadowed(name)) {
         if (!ctx.isUserBinding(name)) ctx.addEffectImport("Record");
         name = "Record.ReadonlyRecord";
-      } else if (
-        EFFECT_TYPE_MODULES.has(name) &&
-        !ctx.declaredTypeNames.has(name)
-      ) {
+      } else if (EFFECT_TYPE_MODULES.has(name) && !shadowed(name)) {
         if (!ctx.isUserBinding(name)) ctx.addEffectImport(name);
         name = `${name}.${name}`;
       }

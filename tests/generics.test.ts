@@ -450,6 +450,34 @@ export names = (page: Page<Country>) => page.items |> Array.map((country) => cou
     ).toEqual({ page: { value: 42 } });
   }, 60000);
 
+  it("uses shadowed generic factories in built-in container positions", async () => {
+    const source = `export schema Array<A> = { value: A }
+export schema Box<A> = { item: A }
+export schema Wrapper<A> = { nested: Box<Array<A>> }`;
+    const checked = await typeCheck(source);
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { typescript } = await compile(source);
+    expect(typescript).toContain("nested: Box(Array(A))");
+    expect(typescript).not.toContain("Schema.Array(A)");
+  });
+
+  it("rejects imported built-in shadows in generic schema factories", async () => {
+    const filename = path.resolve("app.fun");
+    const virtualSources = new Map<string, string>([
+      [path.resolve("array.fun"), "export schema Array = Number"],
+      [
+        path.resolve("page.fun"),
+        'import { Array } from "./array.js"\nexport schema Page<A> = { items: Array<A> }',
+      ],
+    ]);
+    await expectCompileError(
+      'import { Page } from "./page.js"\nexport schema Bad = { value: Page<String> }',
+      /Cannot derive a runtime schema/,
+      filename,
+      { virtualSources },
+    );
+  });
+
   it("verifies named data dependencies across generic factories and imports", async () => {
     const files = {
       "metadata.fun":

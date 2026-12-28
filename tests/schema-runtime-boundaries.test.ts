@@ -60,6 +60,14 @@ export Person = fromTs(Remote)`;
     expect(typescript).not.toContain("Schema.Unknown");
   });
 
+  it("rejects deriving a runtime schema from a shadowed static built-in name", async () => {
+    await expectCompileError(
+      `schema String = { cb: (x: String) => String }
+export schema Holder = String |> Schema.brand("Holder")`,
+      /Cannot resolve .* to a runtime schema/,
+    );
+  });
+
   it("continues to accept intentionally unknown values", async () => {
     const { Box } = await execute("export schema Box = { payload: Unknown }");
     const decodeBox = Schema.decodeUnknownSync(Box);

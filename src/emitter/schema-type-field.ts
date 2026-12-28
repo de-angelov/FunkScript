@@ -5,6 +5,11 @@ import { FunkScriptError } from "../errors.js";
 import { PRIMITIVE_TYPES, emitPropertyKey } from "./types.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import { extractOptionInnerType } from "./schema-utils.js";
+import {
+  builtinContainerArity,
+  isEmitterSchemaNameShadowed,
+  isGenericSchemaPrimitive,
+} from "../compiler/schemas/schema-type-names.js";
 
 export interface SchemaTypeFieldOptions {
   deferRuntimeReferences?: boolean;
@@ -94,7 +99,8 @@ export function emitSchemaTypeField(
     if (options.onUnsupported && ctx.recursiveTaggedUnions.has(tName))
       return unsupported();
     if (ctx.activeSchemaParameters?.has(tName)) return tName;
-    if (tName === "SchemaInput" && !ctx.declaredTypeNames.has(tName)) {
+    const shadowed = (name: string) => isEmitterSchemaNameShadowed(ctx, name);
+    if (tName === "SchemaInput" && !shadowed(tName)) {
       if (options.onUnsupported) return unsupported();
       throw new Error(
         "SchemaInput is a static input type, not a runtime schema; use the schema itself for validation",
@@ -130,36 +136,40 @@ export function emitSchemaTypeField(
     if (ctx.runtimeSchemaNames.has(tName)) return runtimeReference(tName);
     if (ctx.options.importedSchemas?.has(tName))
       return ctx.options.importedSchemas.get(tName)!;
-    if (PRIMITIVE_TYPES[tName] || tName === "Duration")
+    const builtinAvailable = !shadowed(tName);
+    if (builtinAvailable && (PRIMITIVE_TYPES[tName] || tName === "Duration"))
       return `Schema.${tName}`;
-    if (
-      tName === "UUID" &&
-      !ctx.declaredTypeNames.has(tName) &&
-      !ctx.userImportBindings.has(tName)
-    )
+    if (builtinAvailable && tName === "UUID")
       return "Schema.String.check(Schema.isUUID())";
-    if (
-      tName === "Int" &&
-      !ctx.declaredTypeNames.has(tName) &&
-      !ctx.userImportBindings.has(tName)
-    )
-      return "Schema.Int";
-    if (tName === "Option" && typeNode.typeArgs) {
+    if (builtinAvailable && tName === "Int") return "Schema.Int";
+    if (builtinAvailable && tName === "Option" && typeNode.typeArgs) {
       return `Schema.Option(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
-    if (tName === "JSNullish" && typeNode.typeArgs?.length === 1) {
+    if (
+      builtinAvailable &&
+      tName === "JSNullish" &&
+      typeNode.typeArgs?.length === 1
+    ) {
       return `Schema.NullishOr(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
-    if (tName === "JSNullish") {
+    if (tName === "JSNullish" && builtinAvailable) {
       throw new FunkScriptError(
         "JSNullish requires exactly one type argument",
         typeNode.span,
       );
     }
-    if (tName === "Array" && typeNode.typeArgs?.length === 1) {
+    if (
+      builtinAvailable &&
+      tName === "Array" &&
+      typeNode.typeArgs?.length === 1
+    ) {
       return `Schema.Array(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
-    if (tName === "Record" && typeNode.typeArgs?.length === 2) {
+    if (
+      builtinAvailable &&
+      tName === "Record" &&
+      typeNode.typeArgs?.length === 2
+    ) {
       return `Schema.Record(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)}, ${emitSchemaTypeField(ctx, typeNode.typeArgs[1], options)})`;
     }
     if (ctx.userImportBindings.has(tName)) {
@@ -203,23 +213,39 @@ function emitGenericSchemaArgument(
     const name = type.name.name;
     if (ctx.activeSchemaParameters?.has(name) && !type.typeArgs?.length)
       return name;
-    if (
-      ["String", "Number", "Boolean"].includes(name) &&
-      !type.typeArgs?.length &&
-      !ctx.declaredTypeNames.has(name)
-    )
-      return emitSchemaTypeField(ctx, type);
-    if (name === "Option" && type.typeArgs?.length === 1)
-      return `Schema.Option(${emitArgument(type.typeArgs[0])})`;
-    if (name === "Array" && type.typeArgs?.length === 1)
-      return `Schema.Array(${emitArgument(type.typeArgs[0])})`;
-    if (name === "Record" && type.typeArgs?.length === 2)
-      return `Schema.Record(${emitArgument(type.typeArgs[0])}, ${emitArgument(type.typeArgs[1])})`;
+    const shadowed = (candidate: string) =>
+      isEmitterSchemaNameShadowed(ctx, candidate);
     const arity =
       ctx.genericDataSchemas.get(name) ??
       ctx.options.importedGenericDataSchemas?.get(name);
-    if (arity !== undefined && type.typeArgs?.length === arity)
-      return `${name}(${type.typeArgs.map((arg) => emitArgument(arg, verifyImports || ctx.options.importedGenericDataSchemas?.has(name) === true)).join(", ")})`;
+    if (arity !== undefined) {
+      if (type.typeArgs?.length !== arity)
+        throw new FunkScriptError(
+          `Generic data schema '${name}' requires ${arity} schema argument(s).`,
+          type.span,
+        );
+      const verify =
+        verifyImports ||
+        ctx.options.importedGenericDataSchemas?.has(name) === true;
+      return `${name}(${type.typeArgs.map((arg) => emitArgument(arg, verify)).join(", ")})`;
+    }
+    if (isGenericSchemaPrimitive(name, shadowed) && !type.typeArgs?.length)
+      return emitSchemaTypeField(ctx, type);
+    const containerArity = builtinContainerArity(name, shadowed);
+    if (
+      (name === "Option" || name === "Array") &&
+      containerArity === 1 &&
+      type.typeArgs?.length === 1
+    ) {
+      return `Schema.${name}(${emitArgument(type.typeArgs[0])})`;
+    }
+    if (
+      name === "Record" &&
+      containerArity === 2 &&
+      type.typeArgs?.length === 2
+    ) {
+      return `Schema.Record(${emitArgument(type.typeArgs[0])}, ${emitArgument(type.typeArgs[1])})`;
+    }
     if (
       !type.typeArgs?.length &&
       (ctx.runtimeSchemaNames.has(name) ||

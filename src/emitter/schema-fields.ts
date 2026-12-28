@@ -15,6 +15,10 @@ import {
   flattenPipelineStages,
 } from "./schema-utils.js";
 import { emitSchemaTypeField } from "./schema-type-field.js";
+import {
+  isEmitterSchemaNameShadowed,
+  isGenericSchemaPrimitive,
+} from "../compiler/schemas/schema-type-names.js";
 
 /** Emits a record field schema, including an inline `|>` refinement when present. */
 export function emitRecordFieldSchema(
@@ -130,9 +134,10 @@ export function emitCheckedRecordDecoder(
   ) {
     return "";
   }
+  const shadowed = (name: string): boolean =>
+    isEmitterSchemaNameShadowed(ctx, name);
   const isPrimitiveName = (name: string): boolean =>
-    ["String", "Number", "Boolean"].includes(name) &&
-    !ctx.declaredTypeNames.has(name);
+    isGenericSchemaPrimitive(name, shadowed);
   const primitive = (type: TypeNode | undefined): boolean => {
     const resolved = type ? unwrapParenthesized(type) : undefined;
     return (
@@ -147,7 +152,7 @@ export function emitCheckedRecordDecoder(
       resolved.kind === "TypeReferenceNode" &&
       resolved.name.name === "Void" &&
       !resolved.typeArgs?.length &&
-      !ctx.declaredTypeNames.has("Void")
+      !shadowed("Void")
     );
   };
   const supportsValue = (
@@ -178,7 +183,7 @@ export function emitCheckedRecordDecoder(
         ctx.options.importedDataSchemas?.has(name) === true
       );
     }
-    if (ctx.declaredTypeNames.has(name)) return false;
+    if (shadowed(name)) return false;
     if (name === "Option" && resolved.typeArgs.length === 1)
       return supportsValue(resolved.typeArgs[0], seen);
     if (
@@ -225,7 +230,7 @@ export function emitCheckedRecordDecoder(
       resolved.kind === "TypeReferenceNode" &&
       resolved.name.name === "Option" &&
       resolved.typeArgs?.length === 1 &&
-      !ctx.declaredTypeNames.has("Option")
+      !shadowed("Option")
     ) {
       const inner = unwrapParenthesized(resolved.typeArgs[0]);
       if (inner.kind === "FunctionTypeNode") return { fn: inner, option: true };
@@ -240,7 +245,7 @@ export function emitCheckedRecordDecoder(
       (resolved.name.name === "Array" ||
         resolved.name.name === "ReadonlyArray") &&
       resolved.typeArgs?.length === 1 &&
-      !ctx.declaredTypeNames.has(resolved.name.name)
+      !shadowed(resolved.name.name)
     )
       return resolved.typeArgs[0];
     return undefined;
@@ -315,7 +320,7 @@ export function emitCheckedRecordDecoder(
     if (
       returnType.kind === "TypeReferenceNode" &&
       returnType.name.name === "Promise" &&
-      !ctx.declaredTypeNames.has("Promise") &&
+      !shadowed("Promise") &&
       returnType.typeArgs?.length === 1
     ) {
       const inner = returnType.typeArgs[0];
@@ -399,14 +404,14 @@ export function emitCheckedRecordDecoder(
         return resolved.name.name;
       }
       if (
-        !ctx.declaredTypeNames.has(resolved.name.name) &&
+        !shadowed(resolved.name.name) &&
         resolved.name.name === "Option" &&
         resolved.typeArgs?.length === 1
       ) {
         return `Schema.Option(${checkedCodec(resolved.typeArgs[0])})`;
       }
       if (
-        !ctx.declaredTypeNames.has(resolved.name.name) &&
+        !shadowed(resolved.name.name) &&
         (resolved.name.name === "Array" ||
           resolved.name.name === "ReadonlyArray") &&
         resolved.typeArgs?.length === 1
@@ -414,7 +419,7 @@ export function emitCheckedRecordDecoder(
         return `Schema.Array(${checkedCodec(resolved.typeArgs[0])})`;
       }
       if (
-        !ctx.declaredTypeNames.has(resolved.name.name) &&
+        !shadowed(resolved.name.name) &&
         resolved.name.name === "Record" &&
         resolved.typeArgs?.length === 2
       ) {

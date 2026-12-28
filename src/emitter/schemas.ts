@@ -10,6 +10,7 @@ import {
 } from "../compiler/record-contracts.js";
 import { FunkScriptError } from "../errors.js";
 import { emitPropertyKey } from "./types.js";
+import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import {
   emitCheckedRecordDecoder,
@@ -258,7 +259,8 @@ export function emitSchemaDeclaration(
         ctx.addEffectImport("Brand");
         const baseTypeName =
           decl.body.baseType.kind === "TypeReferenceNode" &&
-          decl.body.baseType.name.name === "Int"
+          decl.body.baseType.name.name === "Int" &&
+          !isEmitterSchemaNameShadowed(ctx, "Int")
             ? "number"
             : ctx.emitTypeNode(decl.body.baseType);
 

@@ -68,6 +68,24 @@ describe("Effect Brand schemas (TASK-079)", () => {
     expect(format(format(source))).toBe(format(source));
   });
 
+  it("uses a local shadowed Int definition as the branded base type", async () => {
+    const source = `schema Int = String
+export schema UserId = Int |> Schema.brand("UserId")`;
+    const compiled = await compile(source);
+    expect(compiled.typescript).toContain(
+      'export type UserId = Int & Brand.Brand<"UserId">;',
+    );
+    expect(compiled.typescript).not.toContain(
+      'export type UserId = number & Brand.Brand<"UserId">;',
+    );
+    const checked = await typeCheck(source, "brand-local-int.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { UserId } = await execute(source);
+    const decode = Schema.decodeUnknownSync(UserId);
+    expect(decode("abc")).toBe("abc");
+    expect(() => decode(42)).toThrow();
+  });
+
   it("enforces nominal type checking against raw unbranded values", async () => {
     const source = `
 export schema UserId = String |> Brand("UserId")

@@ -2,6 +2,7 @@ import type {
   SchemaDeclaration,
   TaggedUnionSchema,
   TypeNode,
+  TypeReferenceNode,
 } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
 import { emitPropertyKey } from "./types.js";
@@ -10,6 +11,11 @@ import type { SchemaEmitterContext } from "./schema-context.js";
 import { extractOptionInnerType } from "./schema-utils.js";
 import { emitSchemaTypeField } from "./schema-type-field.js";
 import { emitRecordFieldSchema } from "./schema-fields.js";
+import {
+  builtinContainerArity,
+  isEmitterSchemaNameShadowed,
+  isGenericSchemaPrimitive,
+} from "../compiler/schemas/schema-type-names.js";
 
 export function emitGenericSchemaRuntimeParameters(
   name: string,
@@ -123,16 +129,15 @@ export function emitGenericDataSchema(
       decl.span,
     );
   }
-  const supportsArgument = (type: TypeNode): boolean => {
-    if (type.kind === "ParenthesizedTypeNode")
-      return supportsArgument(type.typeNode);
-    if (type.kind !== "TypeReferenceNode") return false;
+  const shadowed = (name: string) => isEmitterSchemaNameShadowed(ctx, name);
+  const supportsReference = (
+    type: TypeReferenceNode,
+    supportsNested: (type: TypeNode) => boolean,
+    allowJSNullish: boolean,
+  ): boolean => {
     const name = type.name.name;
     if (names.has(name)) return !type.typeArgs?.length;
-    if (["String", "Number", "Boolean"].includes(name))
-      return !type.typeArgs?.length && !ctx.declaredTypeNames.has(name);
-    if (name === "Array" || name === "Option")
-      return type.typeArgs?.length === 1 && supportsArgument(type.typeArgs[0]);
+    if (isGenericSchemaPrimitive(name, shadowed)) return !type.typeArgs?.length;
     const arity =
       ctx.genericDataSchemas.get(name) ??
       ctx.options.importedGenericDataSchemas?.get(name);
@@ -140,11 +145,24 @@ export function emitGenericDataSchema(
       return (
         type.typeArgs?.length === arity && type.typeArgs.every(supportsArgument)
       );
+    const containerArity = builtinContainerArity(name, shadowed);
+    if (containerArity === 1) {
+      if (name === "JSNullish" && !allowJSNullish) return false;
+      return type.typeArgs?.length === 1 && supportsNested(type.typeArgs[0]);
+    }
     return (
       !type.typeArgs?.length &&
       ((ctx.runtimeSchemaNames.has(name) &&
         !ctx.genericDataSchemas.has(name)) ||
         ctx.options.importedDataSchemas?.has(name) === true)
+    );
+  };
+  const supportsArgument = (type: TypeNode): boolean => {
+    if (type.kind === "ParenthesizedTypeNode")
+      return supportsArgument(type.typeNode);
+    return (
+      type.kind === "TypeReferenceNode" &&
+      supportsReference(type, supportsArgument, false)
     );
   };
   const supports = (type: TypeNode): boolean => {
@@ -157,25 +175,9 @@ export function emitGenericDataSchema(
         (field) =>
           field.name.name !== "__proto__" && supports(field.typeAnnotation),
       );
-    if (type.kind !== "TypeReferenceNode") return false;
-    const name = type.name.name;
-    if (names.has(name)) return !type.typeArgs?.length;
-    if (["String", "Number", "Boolean"].includes(name))
-      return !type.typeArgs?.length && !ctx.declaredTypeNames.has(name);
-    if (name === "Array" || name === "Option" || name === "JSNullish")
-      return type.typeArgs?.length === 1 && supports(type.typeArgs[0]);
-    const arity =
-      ctx.genericDataSchemas.get(name) ??
-      ctx.options.importedGenericDataSchemas?.get(name);
-    if (arity !== undefined)
-      return (
-        type.typeArgs?.length === arity && type.typeArgs.every(supportsArgument)
-      );
     return (
-      !type.typeArgs?.length &&
-      ((ctx.runtimeSchemaNames.has(name) &&
-        !ctx.genericDataSchemas.has(name)) ||
-        ctx.options.importedDataSchemas?.has(name) === true)
+      type.kind === "TypeReferenceNode" &&
+      supportsReference(type, supports, true)
     );
   };
   if (decl.body.kind === "RecordSchema") {

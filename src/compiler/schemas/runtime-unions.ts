@@ -2,21 +2,15 @@ import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import { isEffectSchemaValue, isRecordContract } from "../record-contracts.js";
 import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
 import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
+import {
+  GENERIC_SCHEMA_PRIMITIVE_NAMES,
+  SCHEMA_PRIMITIVE_NAMES,
+  builtinContainerArity,
+  isEffectCompanionImport,
+} from "./schema-type-names.js";
 
 /** A number is the arity of a schema factory. */
 export type SchemaKind = "runtime" | "static" | "error" | number;
-const primitives = new Set([
-  "String",
-  "Number",
-  "Boolean",
-  "Int",
-  "UUID",
-  "Duration",
-  "Unknown",
-  "Never",
-  "Void",
-]);
-
 function ungroup(type: TypeNode): TypeNode {
   while (type.kind === "ParenthesizedTypeNode") type = type.typeNode;
   return type;
@@ -38,13 +32,7 @@ export function resolveSchemaUnions(
         // An Effect companion import leaves the built-in type decoder in scope.
         if (decl.isTypeOnly || spec.isTypeOnly)
           kinds.set(spec.local.name, "static");
-        else if (
-          spec.local.name === spec.imported.name &&
-          decl.source.parts.length === 1 &&
-          decl.source.parts[0].kind === "StringRawPart" &&
-          decl.source.parts[0].value === "effect"
-        )
-          continue;
+        else if (isEffectCompanionImport(decl, spec)) continue;
         known.add(spec.local.name);
       }
     }
@@ -69,7 +57,9 @@ export function resolveSchemaUnions(
     if (kinds.has(name)) return kinds.get(name);
     const decl = declarations.get(name);
     if (!decl)
-      return primitives.has(name) && !known.has(name) ? "runtime" : undefined;
+      return SCHEMA_PRIMITIVE_NAMES.has(name) && !known.has(name)
+        ? "runtime"
+        : undefined;
     if (visiting.has(name)) {
       const path = [...visiting];
       for (const member of path.slice(path.indexOf(name)))
@@ -102,18 +92,15 @@ export function resolveSchemaUnions(
             params.size &&
             !known.has(key) &&
             (key === "Record" ||
-              (primitives.has(key) &&
-                !["String", "Number", "Boolean"].includes(key)))
+              (SCHEMA_PRIMITIVE_NAMES.has(key) &&
+                !GENERIC_SCHEMA_PRIMITIVE_NAMES.has(key)))
           )
             return false;
-          if (
-            !known.has(key) &&
-            ["Array", "Option", "JSNullish", "Record"].includes(key)
-          )
-            return (
-              args.length === (key === "Record" ? 2 : 1) &&
-              args.every(supported)
-            );
+          const containerArity = builtinContainerArity(key, (n) =>
+            known.has(n),
+          );
+          if (containerArity !== undefined)
+            return args.length === containerArity && args.every(supported);
           const kind = resolve(key);
           if (kind === undefined) invalidStructural.add(name);
           if (typeof kind === "number")
@@ -149,7 +136,7 @@ export function resolveSchemaUnions(
         (v) =>
           !v.fields.length &&
           (known.has(v.name.name) ||
-            primitives.has(v.name.name) ||
+            SCHEMA_PRIMITIVE_NAMES.has(v.name.name) ||
             params.has(v.name.name)),
       )
     ) {

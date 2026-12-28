@@ -25,6 +25,12 @@ import {
   localErrorDeclarations,
 } from "./error-unions.js";
 import { resolveFunModule, sourceFileExists } from "../modules/resolution.js";
+import {
+  builtinContainerArity,
+  collectProgramShadowedSchemaNames,
+  isEffectCompanionImport,
+  isGenericSchemaPrimitive,
+} from "./schema-type-names.js";
 
 /** Resolve only unambiguous FunkScript functions; unknown targets remain restricted. */
 export function resolveImportedRecordFunctions(
@@ -80,21 +86,46 @@ export function resolveImportedRecordFunctions(
     seen.add(key);
     const program = programAt(file);
     if (!program) return;
+    const candidates: Array<
+      | { kind: "schema" }
+      | {
+          kind: "reexport";
+          entry: ExportFromDeclaration;
+          spec: import("../../ast/types.js").ImportSpecifier;
+        }
+      | { kind: "other" }
+    > = [];
     for (const entry of program.body) {
-      if (
-        entry.kind === "ExportDeclaration" &&
-        (entry.declaration.kind === "SchemaDeclaration" ||
-          entry.declaration.kind === "ErrorDeclaration") &&
-        entry.declaration.id.name === name
-      )
-        return schemaKinds.get(file)?.get(name);
-      if (entry.kind !== "ExportFromDeclaration") continue;
-      const spec = entry.specifiers.find((spec) => spec.local.name === name);
-      if (!spec) continue;
-      if (entry.isTypeOnly || spec.isTypeOnly) return "static";
-      const target = targetOf(entry, file);
-      if (target) return exportedKind(target, spec.imported.name, seen);
+      if (entry.kind === "ExportDeclaration") {
+        const declaration = entry.declaration;
+        if (
+          (declaration.kind === "SchemaDeclaration" ||
+            declaration.kind === "ErrorDeclaration") &&
+          declaration.id.name === name
+        )
+          candidates.push({ kind: "schema" });
+        else if (
+          declaration.kind === "BindingDeclaration" &&
+          "name" in declaration.id &&
+          declaration.id.name === name
+        )
+          candidates.push({ kind: "other" });
+      } else if (entry.kind === "ExportFromDeclaration") {
+        for (const spec of entry.specifiers)
+          if (spec.local.name === name)
+            candidates.push({ kind: "reexport", entry, spec });
+      }
     }
+    if (candidates.length !== 1) return;
+    const candidate = candidates[0];
+    if (candidate.kind === "schema") return schemaKinds.get(file)?.get(name);
+    if (candidate.kind === "other") return;
+    if (candidate.entry.isTypeOnly || candidate.spec.isTypeOnly)
+      return "static";
+    const target = targetOf(candidate.entry, file);
+    return target
+      ? exportedKind(target, candidate.spec.imported.name, seen)
+      : undefined;
   };
   const programAt = (file: string): Program | undefined => {
     if (programs.has(file)) return programs.get(file);
@@ -122,6 +153,7 @@ export function resolveImportedRecordFunctions(
         if (!target) continue;
         for (const spec of entry.specifiers) {
           if (spec.isTypeOnly || !/^[A-Z]/.test(spec.local.name)) continue;
+          if (isEffectCompanionImport(entry, spec)) continue;
           const kind = exportedKind(target, spec.imported.name);
           if (kind !== undefined) imports.set(spec.local.name, kind);
         }
@@ -142,17 +174,7 @@ export function resolveImportedRecordFunctions(
       declaration.typeParams?.length
     )
       return false;
-    const primitiveNames = new Set(["String", "Number", "Boolean"]);
-    const shadowed = new Set(
-      program.body.flatMap((part) => {
-        const item =
-          part.kind === "ExportDeclaration" ? part.declaration : part;
-        return item.kind === "SchemaDeclaration" &&
-          primitiveNames.has(item.id.name)
-          ? [item.id.name]
-          : [];
-      }),
-    );
+    const shadowed = collectProgramShadowedSchemaNames(program.body);
     const identity = (type: TypeNode): boolean => {
       if (type.kind === "LiteralTypeNode") return true;
       if (type.kind === "UnionTypeNode") return type.types.every(identity);
@@ -160,8 +182,7 @@ export function resolveImportedRecordFunctions(
       return (
         type.kind === "TypeReferenceNode" &&
         !type.typeArgs?.length &&
-        primitiveNames.has(type.name.name) &&
-        !shadowed.has(type.name.name)
+        isGenericSchemaPrimitive(type.name.name, (name) => shadowed.has(name))
       );
     };
     return declaration.body.fields.every(
@@ -407,26 +428,14 @@ export function resolveImportedRecordFunctions(
     const declarations = program.body.map((item) =>
       item.kind === "ExportDeclaration" ? item.declaration : item,
     );
-    const shadowed = new Set(
-      declarations.flatMap((item) =>
-        item.kind === "SchemaDeclaration" ||
-        item.kind === "ErrorDeclaration" ||
-        item.kind === "ServiceDeclaration"
-          ? [item.id.name]
-          : [],
-      ),
-    );
+    const shadowed = collectProgramShadowedSchemaNames(program.body);
     if (
       shadowed.has("Schema") ||
       declarations.some(
         (item) =>
-          (item.kind === "BindingDeclaration" &&
-            "name" in item.id &&
-            item.id.name === "Schema") ||
-          (item.kind === "ImportDeclaration" &&
-            (item.specifiers.some((spec) => spec.local.name === "Schema") ||
-              item.defaultBinding?.name === "Schema" ||
-              item.namespaceBinding?.name === "Schema")),
+          item.kind === "BindingDeclaration" &&
+          "name" in item.id &&
+          item.id.name === "Schema",
       )
     )
       return false;
@@ -444,16 +453,23 @@ export function resolveImportedRecordFunctions(
         );
       if (type.kind !== "TypeReferenceNode") return false;
       const name = type.name.name;
-      if (["String", "Number", "Boolean"].includes(name))
-        return !type.typeArgs?.length && !shadowed.has(name);
-      if (name === "Array" || name === "Option")
-        return type.typeArgs?.length === 1 && supports(type.typeArgs[0]);
-      if (name === "Record")
-        return (
-          type.typeArgs?.length === 2 &&
-          supports(type.typeArgs[0]) &&
-          supports(type.typeArgs[1])
-        );
+      if (isGenericSchemaPrimitive(name, (n) => shadowed.has(n)))
+        return !type.typeArgs?.length;
+      const containerArity = builtinContainerArity(name, (n) =>
+        shadowed.has(n),
+      );
+      if (
+        (name === "Array" || name === "Option") &&
+        containerArity === 1 &&
+        type.typeArgs?.length === 1
+      )
+        return supports(type.typeArgs[0]);
+      if (
+        name === "Record" &&
+        containerArity === 2 &&
+        type.typeArgs?.length === 2
+      )
+        return supports(type.typeArgs[0]) && supports(type.typeArgs[1]);
       return (
         !type.typeArgs?.length &&
         resolveDataLocal(program, file, name, seen, decl)
@@ -605,15 +621,7 @@ export function resolveImportedRecordFunctions(
       )
     )
       return undefined;
-    const shadowed = new Set(
-      declarations.flatMap((item) =>
-        item.kind === "SchemaDeclaration" ||
-        item.kind === "ErrorDeclaration" ||
-        item.kind === "ServiceDeclaration"
-          ? [item.id.name]
-          : [],
-      ),
-    );
+    const shadowed = collectProgramShadowedSchemaNames(program.body);
     const factoryArity = (name: string): number | undefined => {
       const locals = declarations.filter(
         (item) => item.kind === "SchemaDeclaration" && item.id.name === name,
@@ -644,10 +652,17 @@ export function resolveImportedRecordFunctions(
     ): boolean => {
       const name = type.name.name;
       if (names.has(name)) return !type.typeArgs?.length;
-      if (["String", "Number", "Boolean"].includes(name))
-        return !type.typeArgs?.length && !shadowed.has(name);
-      if (name === "Array" || name === "Option")
-        return type.typeArgs?.length === 1 && supportsNested(type.typeArgs[0]);
+      if (isGenericSchemaPrimitive(name, (n) => shadowed.has(n)))
+        return !type.typeArgs?.length;
+      const containerArity = builtinContainerArity(name, (n) =>
+        shadowed.has(n),
+      );
+      if (
+        (name === "Array" || name === "Option") &&
+        containerArity === 1 &&
+        type.typeArgs?.length === 1
+      )
+        return supportsNested(type.typeArgs[0]);
       if (!type.typeArgs?.length)
         return resolveDataLocal(program, file, name, seen);
       const arity = factoryArity(name);

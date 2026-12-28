@@ -269,7 +269,7 @@ export class Emitter {
   public recordScopes: Array<
     Map<string, Map<string, RecordFieldInfo> | undefined>
   > = [];
-  private userEffectBindings = new Set<string>();
+  public userEffectBindings = new Set<string>();
   public effectModuleBindings = new Set<string>();
   private moduleNamespaceBindings = new Set<string>();
   private userEsToolkitBindings = new Set<string>();
