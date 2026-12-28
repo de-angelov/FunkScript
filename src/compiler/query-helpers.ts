@@ -5,13 +5,7 @@ import {
   type Checker,
   type Type,
 } from "typescript71/sync";
-import type {
-  BindingTarget,
-  Pattern,
-  Program,
-  Span,
-  StringLiteral,
-} from "../ast/types.js";
+import type { Program, StringLiteral } from "../ast/types.js";
 import type { EffectChannelInfo, TopLevelDeclEntry } from "./query-types.js";
 
 export function toVirtualTsPath(fullFunPath: string): string {
@@ -72,38 +66,6 @@ export function collectTopLevelDeclarations(ast: Program): TopLevelDeclEntry[] {
     }
   }
   return entries;
-}
-
-export function collectBindingTargetLocations(
-  target: BindingTarget | Pattern,
-): Array<{ name: string; span: Span }> {
-  switch (target.kind) {
-    case "Identifier":
-    case "UpperIdentifier":
-      return [{ name: target.name, span: target.span }];
-    case "VariablePattern":
-      return [{ name: target.name.name, span: target.name.span }];
-    case "RestPattern":
-      return collectBindingTargetLocations(target.argument);
-    case "RecordPattern":
-      return target.fields.flatMap((field) =>
-        field.pattern
-          ? collectBindingTargetLocations(field.pattern)
-          : [{ name: field.key.name, span: field.key.span }],
-      );
-    case "ArrayPattern":
-      return target.elements.flatMap((elem) =>
-        collectBindingTargetLocations(elem),
-      );
-    case "OrPattern":
-      return target.patterns.flatMap((part) =>
-        collectBindingTargetLocations(part),
-      );
-    case "WildcardPattern":
-    case "LiteralPattern":
-    case "ConstructorPattern":
-      return [];
-  }
 }
 
 export function getEffectTypeArguments(

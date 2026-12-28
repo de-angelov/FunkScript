@@ -1,6 +1,6 @@
 import type { ASTNode, Program, Span } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
-import { bindingNames, type BindingName } from "./binding-names.js";
+import { bindingNames, type BindingName } from "../../ast/bindings.js";
 
 export interface ShadowingFinding {
   name: string;

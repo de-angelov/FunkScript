@@ -1,9 +1,10 @@
+import { collectBindingNames } from "../../ast/bindings.js";
 import * as fs from "node:fs";
 import type { BlockStatement, Expression, Program } from "../../ast/types.js";
 import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
-import { collectPatternVars, getMemberNames } from "../ast-inspection.js";
+import { getMemberNames } from "../ast-inspection.js";
 import { resolveFunModule } from "../modules/resolution.js";
 import { findResourceEscape } from "./resource-escape.js";
 
@@ -226,7 +227,8 @@ export function createResourceProviderResolver(options: {
     if (expr.kind === "FunctionExpression") {
       const nestedSeen = new Set(seen);
       for (const param of expr.params)
-        for (const name of collectPatternVars(param.name)) nestedSeen.add(name);
+        for (const name of collectBindingNames(param.name))
+          nestedSeen.add(name);
       return follows(expr.body, nestedSeen, context);
     }
     if (expr.kind === "BlockStatement")

@@ -460,7 +460,7 @@ export async function checkTypeScript7(
         checkAstSafety(node, parent, currentInMut);
         if (generatedFile)
           checkTypeScript7ResourceScope(
-            node,
+            node as unknown as ASTNode,
             source.ast,
             source.funPath,
             cwd,

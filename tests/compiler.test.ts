@@ -853,9 +853,7 @@ import { Effect } from "effect"
 
 export eff = Effect.succeed(42)
 export testPromiseBare = eff |> runPromise
-export testPromiseCall = eff |> runPromise()
 export testSyncBare = eff |> runSync
-export testSyncCall = eff |> runSync()
 `.trim();
 
     const res = await Effect.runPromise(compileString(code));
@@ -863,14 +861,72 @@ export testSyncCall = eff |> runSync()
       `export const testPromiseBare = pipe(\n  eff,\n  Effect.runPromise\n);`,
     );
     expect(res.typescript).toContain(
-      `export const testPromiseCall = pipe(\n  eff,\n  Effect.runPromise\n);`,
-    );
-    expect(res.typescript).toContain(
       `export const testSyncBare = pipe(\n  eff,\n  Effect.runSync\n);`,
     );
-    expect(res.typescript).toContain(
-      `export const testSyncCall = pipe(\n  eff,\n  Effect.runSync\n);`,
+  });
+
+  it.each(["runPromise", "runSync", "Effect.runPromise", "Effect.runSync"])(
+    "rejects the empty pipeline runner %s()",
+    async (runner) => {
+      await expect(
+        Effect.runPromise(
+          compileString(`export result = Effect.succeed(42) |> ${runner}()`),
+        ),
+      ).rejects.toThrow(`Use |> ${runner} instead`);
+    },
+  );
+
+  it.each(["retry", "Effect.retry"])("rejects max on %s", async (retry) => {
+    await expect(
+      Effect.runPromise(
+        compileString(
+          `export result = apiCall |> ${retry}({ backoff: "1 second", max: 1, times: 2 })`,
+        ),
+      ),
+    ).rejects.toThrow("Use 'times' instead");
+  });
+
+  it.each([
+    ['backoff: "1 second", jitter: flag', "literal true or false"],
+    ['backoff: "1 second", schedule: custom', "either 'backoff' or 'schedule'"],
+    ["jitter: false", "requires 'backoff'"],
+    ['backoff: "1 second", max: 3', "Use 'times' instead"],
+  ])("rejects invalid retry options %s", async (options, message) => {
+    await expect(
+      Effect.runPromise(
+        compileString(`export result = apiCall |> retry({ ${options} })`),
+      ),
+    ).rejects.toThrow(message);
+  });
+
+  it("respects destructured and local pipeline runner bindings", async () => {
+    const { typescript } = await Effect.runPromise(
+      compileString(
+        `
+{ runSync } = helpers
+export run = (input) =>
+  runPromise = (x) => x
+  => input |> runSync |> runPromise
+`.trim(),
+      ),
     );
+    expect(typescript).not.toContain("Effect.run");
+    expect(typescript).toContain("runSync,");
+  });
+
+  it("preserves user-defined runner and retry functions", async () => {
+    const { typescript } = await Effect.runPromise(
+      compileString(
+        `
+runSync = () => (x) => x
+retry = (opts) => (x) => x
+export result = 42 |> runSync() |> retry({ backoff: "1 second", max: 1 })
+`.trim(),
+      ),
+    );
+    expect(typescript).toContain("runSync()");
+    expect(typescript).toContain("max: 1");
+    expect(typescript).not.toContain("Effect.");
   });
 
   it("rejects the removed js pipeline alias with its replacement", async () => {
@@ -1411,7 +1467,7 @@ export bad = par {
 
   it("compiles retry pipeline stage with jittered exponential backoff default", async () => {
     const defaultJitterCode = `
-export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", max: 3 })
+export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", times: 3 })
 `.trim();
     const resDefault = await Effect.runPromise(
       compileString(defaultJitterCode),
@@ -1426,7 +1482,7 @@ export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", max: 3 })
     expect(resDefault.typescript).toContain(`times: 3`);
 
     const disabledJitterCode = `
-export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", max: 3, jitter: false })
+export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", times: 3, jitter: false })
 `.trim();
     const resDisabled = await Effect.runPromise(
       compileString(disabledJitterCode),

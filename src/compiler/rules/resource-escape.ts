@@ -1,3 +1,4 @@
+import { collectBindingNames } from "../../ast/bindings.js";
 import type {
   ASTNode,
   EffectBindStatement,
@@ -6,7 +7,6 @@ import type {
   MemberExpression,
 } from "../../ast/types.js";
 import { isAstNode } from "../../ast/walk.js";
-import { collectPatternVars } from "../ast-inspection.js";
 
 /** Find resources flowing into a block's result, including through aliases and closures. */
 export function findResourceEscape(
@@ -94,7 +94,7 @@ export function findResourceEscape(
       for (const arm of expr.arms) {
         const nestedHidden = new Set(hidden);
         const nestedMatched = new Map(matched);
-        for (const name of collectPatternVars(arm.pattern)) {
+        for (const name of collectBindingNames(arm.pattern)) {
           nestedHidden.add(name);
           if (subject) nestedMatched.set(name, subject);
           else nestedMatched.delete(name);
@@ -114,7 +114,7 @@ export function findResourceEscape(
       const nestedHidden = new Set(hidden);
       const nestedMatched = new Map(matched);
       for (const param of expr.params) {
-        for (const name of collectPatternVars(param.name)) {
+        for (const name of collectBindingNames(param.name)) {
           nestedHidden.add(name);
           nestedMatched.delete(name);
         }
@@ -123,7 +123,7 @@ export function findResourceEscape(
       if (body.kind === "BlockStatement") {
         for (const stmt of body.statements) {
           if (stmt.kind === "BindingDeclaration") {
-            for (const name of collectPatternVars(stmt.id)) {
+            for (const name of collectBindingNames(stmt.id)) {
               nestedHidden.add(name);
               nestedMatched.delete(name);
             }

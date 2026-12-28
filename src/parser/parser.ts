@@ -1,4 +1,4 @@
-import { hasModuleBinding } from "../ast/bindings.js";
+import { collectBindingNames, hasModuleBinding } from "../ast/bindings.js";
 import { OperatorParser } from "./operator-expressions.js";
 import { parsePipeline } from "./pipeline-expressions.js";
 import {
@@ -72,11 +72,9 @@ import {
   parseRecordLiteral,
 } from "./primary-expressions.js";
 import {
-  collectPatternVariables as collectPatternVariablesImpl,
-  isDestructuringBindingStart as isDestructuringBindingStartImpl,
-  isDestructuringEffectBindStart as isDestructuringEffectBindStartImpl,
   parseBindingPattern as parseBindingPatternImpl,
   parsePattern as parsePatternImpl,
+  tokenAfterDestructuring,
 } from "./patterns.js";
 import { ScopeStack } from "./scope.js";
 import {
@@ -820,15 +818,16 @@ export class Parser {
   }
 
   public collectPatternVariables(pat: Pattern | BindingTarget): string[] {
-    return collectPatternVariablesImpl(pat);
+    return collectBindingNames(pat);
   }
 
   public isDestructuringBindingStart(): boolean {
-    return isDestructuringBindingStartImpl(this);
+    const next = tokenAfterDestructuring(this);
+    return next === TokenType.EQ || next === TokenType.COLON;
   }
 
   public isDestructuringEffectBindStart(): boolean {
-    return isDestructuringEffectBindStartImpl(this);
+    return tokenAfterDestructuring(this) === TokenType.LARROW;
   }
 
   public parseFunctionBody(requireExplicitReturn = false): FunctionBody {

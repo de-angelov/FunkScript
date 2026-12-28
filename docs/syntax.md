@@ -3172,6 +3172,9 @@ Rules:
 - The entry module's `main` must have requirements `never`; a missing layer is a type
   error at `runMain`, not a runtime "service not found".
 
+In entry modules, write pipeline runners as bare stages, for example
+`program |> runPromise` or `program |> runSync`. Empty calls are rejected.
+
 ### 9.8 Concurrency: fibers, channels, and `select`
 
 FunkScript has no `go` keyword, no `chan`, and no `select` statement, because Effect already
@@ -3244,10 +3247,10 @@ result = par {
 
 #### Jittered exponential retries (`retry`)
 
-In production, naive exponential backoffs lead to thundering herd outages. FunkScript's `retry({ backoff, max })` automatically applies `Schedule.jittered` under the hood:
+In production, naive exponential backoffs lead to thundering herd outages. FunkScript's `retry({ backoff, times })` automatically applies `Schedule.jittered` under the hood:
 
 ```funkscript
-export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", max: 3 })
+export fetchWithRetry = apiCall |> retry({ backoff: "100 millis", times: 3 })
 ```
 
 ```ts
@@ -3261,6 +3264,10 @@ export const fetchWithRetry = pipe(
 ```
 
 To opt out of jitter (e.g., in deterministic unit tests), specify `jitter: false`.
+
+Use `times` to limit retries. The optional `jitter` setting accepts the literals
+`true` and `false` with `backoff`. For a custom policy, provide `schedule` instead
+of `backoff`.
 
 #### Structured parallelism with Effect combinators
 

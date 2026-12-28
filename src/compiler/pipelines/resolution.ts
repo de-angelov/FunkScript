@@ -2,7 +2,9 @@ import { codecMethods } from "./codecs.js";
 import type {
   BindingDeclaration,
   Expression,
-  Identifier,
+  CallExpression,
+  MemberExpression,
+  RecordExpression,
   RecordEntry,
   TypeNode,
 } from "../../ast/types.js";
@@ -16,6 +18,12 @@ export const STRING_COMPANION_METHODS = new Set([
   ...PIPELINE_COMPANION_CATALOG.String,
   "lines",
 ]);
+
+export interface StageResolution {
+  module: string;
+  method?: string;
+  isComparison?: boolean;
+}
 
 export type CompanionModule =
   | PipelineCompanionModule
@@ -87,6 +95,25 @@ function companionOperationName(name: string): string {
   if (name === "lines") return "linesIterator";
   if (name === "decode") return "decodeUnknownEffect";
   return name;
+}
+
+function moduleMember(
+  module: string,
+  method: string,
+  span: Expression["span"],
+): MemberExpression {
+  return {
+    kind: "MemberExpression",
+    object: { kind: "UpperIdentifier", name: module, span },
+    property: { kind: "Identifier", name: method, span },
+    span,
+  };
+}
+
+export function isPipelineRunner(
+  name: string | undefined,
+): name is "runPromise" | "runSync" {
+  return name === "runPromise" || name === "runSync";
 }
 
 function bareStageName(stage: Expression): string | undefined {
@@ -178,6 +205,7 @@ interface PipelineResolutionContext {
   allowAmbiguousPipeline?: boolean;
   sourceType(source: Expression): TypeNode | undefined;
   isLocalName(name: string): boolean;
+  isEffectModule(name: string): boolean;
   isUserBinding(name: string): boolean;
   effectImports: Set<string>;
   esToolkitImports: Set<string>;
@@ -373,231 +401,175 @@ export class PipelineResolver {
     }
   }
 
+  private lowerRetry(
+    stage: CallExpression,
+    record: RecordExpression,
+  ): CallExpression {
+    const entries: RecordEntry[] = [];
+    const options = new Map<string, Expression>();
+    for (const entry of record.entries) {
+      if (entry.kind !== "FieldEntry" && entry.kind !== "ShorthandEntry") {
+        entries.push(entry);
+        continue;
+      }
+      const key = entry.key.name;
+      if (key === "max") {
+        throw new PipelineResolutionError(
+          "The retry option 'max' was removed. Use 'times' instead.",
+          entry.span,
+        );
+      }
+      if (options.has(key)) {
+        throw new PipelineResolutionError(
+          `Duplicate retry option '${key}'.`,
+          entry.span,
+        );
+      }
+      options.set(key, entry.kind === "FieldEntry" ? entry.value : entry.key);
+      if (key !== "backoff" && key !== "jitter") entries.push(entry);
+    }
+    const backoff = options.get("backoff");
+    const jitter = options.get("jitter");
+    if (jitter && !backoff) {
+      throw new PipelineResolutionError(
+        "The retry option 'jitter' requires 'backoff'.",
+        jitter.span,
+      );
+    }
+    if (!backoff) return stage;
+    if (options.has("schedule")) {
+      throw new PipelineResolutionError(
+        "Use either 'backoff' or 'schedule' for retry.",
+        backoff.span,
+      );
+    }
+    if (jitter && jitter.kind !== "BooleanLiteral") {
+      throw new PipelineResolutionError(
+        "Retry jitter must be a literal true or false.",
+        jitter.span,
+      );
+    }
+    this.context.effectImports.add("Schedule");
+    const schedule = (method: string, arg: Expression): CallExpression => ({
+      kind: "CallExpression",
+      callee: moduleMember("Schedule", method, stage.span),
+      args: [arg],
+      span: stage.span,
+    });
+    const exponential = schedule("exponential", backoff);
+    const value =
+      jitter?.value === false ? exponential : schedule("jittered", exponential);
+    entries.unshift({
+      kind: "FieldEntry",
+      key: { kind: "Identifier", name: "schedule", span: stage.span },
+      value,
+      span: stage.span,
+    });
+    return { ...stage, args: [{ ...record, entries }] };
+  }
+
   public resolvePipelineStage(
     stage: Expression,
     preferredCompanion?: CompanionModule,
+    resolution?: StageResolution,
   ): Expression {
-    // 0. 'runPromise' / 'runSync' pipeline stage:
-    //    eff |> runPromise => pipe(eff, Effect.runPromise)
-    //    eff |> runSync => pipe(eff, Effect.runSync)
-    if (stage.kind === "Identifier" && stage.name === "js") {
+    const name = bareStageName(stage);
+    const userBinding = name !== undefined && this.context.isUserBinding(name);
+    if (!userBinding && stage.kind === "Identifier" && name === "js") {
       throw new PipelineResolutionError(
         "The |> js pipeline alias was removed; use |> runPromise instead.",
         stage.span,
       );
     }
-    const isRunnerIdentifier =
-      stage.kind === "Identifier" &&
-      (stage.name === "runPromise" || stage.name === "runSync");
-
-    const isRunnerCall =
-      stage.kind === "CallExpression" &&
-      stage.callee.kind === "Identifier" &&
-      (stage.callee.name === "runPromise" || stage.callee.name === "runSync") &&
-      stage.args.length === 0;
-
-    if (isRunnerIdentifier || isRunnerCall) {
-      const runnerName =
-        stage.kind === "Identifier"
-          ? stage.name
-          : (stage.callee as Identifier).name;
-      this.context.effectImports.add("Effect");
-      return {
-        kind: "MemberExpression",
-        object: { kind: "UpperIdentifier", name: "Effect", span: stage.span },
-        property: { kind: "Identifier", name: runnerName, span: stage.span },
-        span: stage.span,
-      };
+    const callee = stage.kind === "CallExpression" ? stage.callee : stage;
+    const explicitEffect =
+      callee.kind === "MemberExpression" &&
+      callee.object.kind === "UpperIdentifier" &&
+      callee.object.name === "Effect";
+    const operation = explicitEffect
+      ? callee.property.name
+      : userBinding
+        ? undefined
+        : name;
+    if (isPipelineRunner(operation)) {
+      if (stage.kind === "CallExpression" && stage.args.length === 0) {
+        throw new PipelineResolutionError(
+          `Empty runner calls were removed. Use |> ${explicitEffect ? "Effect." : ""}${operation} instead.`,
+          stage.span,
+        );
+      }
+      if (stage.kind === "Identifier")
+        resolution = { module: "Effect", method: operation };
     }
-
-    // 0b. 'retry({ backoff, max, jitter? })' with jittered exponential backoff default
-    const isRetryCall =
-      stage.kind === "CallExpression" &&
-      ((stage.callee.kind === "Identifier" && stage.callee.name === "retry") ||
-        (stage.callee.kind === "MemberExpression" &&
-          stage.callee.object.kind === "UpperIdentifier" &&
-          stage.callee.object.name === "Effect" &&
-          stage.callee.property.name === "retry"));
-
     if (
-      isRetryCall &&
+      operation === "retry" &&
       stage.kind === "CallExpression" &&
       stage.args.length === 1 &&
-      stage.args[0].kind === "RecordExpression"
+      stage.args[0].kind === "RecordExpression" &&
+      (explicitEffect || !resolution || resolution.module === "Effect")
     ) {
-      const record = stage.args[0];
-      let backoffExpr: Expression | undefined;
-      let maxExpr: Expression | undefined;
-      let jitterExpr: Expression | undefined;
-      const otherEntries: RecordEntry[] = [];
-
-      for (const entry of record.entries) {
-        if (entry.kind === "FieldEntry") {
-          if (entry.key.name === "backoff") {
-            backoffExpr = entry.value;
-          } else if (entry.key.name === "max" || entry.key.name === "times") {
-            maxExpr = entry.value;
-          } else if (entry.key.name === "jitter") {
-            jitterExpr = entry.value;
-          } else {
-            otherEntries.push(entry);
-          }
-        } else {
-          otherEntries.push(entry);
-        }
+      const lowered = this.lowerRetry(stage, stage.args[0]);
+      if (lowered !== stage) {
+        stage = lowered;
+        resolution = { module: "Effect", method: "retry" };
       }
-
-      if (backoffExpr) {
-        this.context.effectImports.add("Effect");
-        this.context.effectImports.add("Schedule");
-
-        const isJitterDisabled =
-          jitterExpr?.kind === "BooleanLiteral" && jitterExpr.value === false;
-
-        let scheduleExpr: Expression = {
-          kind: "CallExpression",
-          callee: {
-            kind: "MemberExpression",
-            object: {
-              kind: "UpperIdentifier",
-              name: "Schedule",
-              span: stage.span,
-            },
-            property: {
-              kind: "Identifier",
-              name: "exponential",
-              span: stage.span,
-            },
-            span: stage.span,
-          },
-          args: [backoffExpr],
-          span: stage.span,
-        };
-
-        if (!isJitterDisabled) {
-          scheduleExpr = {
-            kind: "CallExpression",
-            callee: {
-              kind: "MemberExpression",
-              object: {
-                kind: "UpperIdentifier",
-                name: "Schedule",
-                span: stage.span,
-              },
-              property: {
-                kind: "Identifier",
-                name: "jittered",
-                span: stage.span,
-              },
-              span: stage.span,
-            },
-            args: [scheduleExpr],
-            span: stage.span,
-          };
-        }
-
-        const retryEntries: RecordEntry[] = [
-          {
-            kind: "FieldEntry",
-            key: { kind: "Identifier", name: "schedule", span: stage.span },
-            value: scheduleExpr,
-            span: stage.span,
-          },
-          ...(maxExpr
-            ? [
+    }
+    // Use the same qualification and emission for inferred and catalog stages.
+    if (name && !resolution) {
+      if (stage.kind === "CallExpression" && codecMethods.has(name))
+        return stage;
+      if (userBinding) {
+        // Explicit es-toolkit imports still need data-last placeholder lowering.
+        return !this.context.bindings.has(name) && ES_TOOLKIT_METHODS.has(name)
+          ? this.applyEsToolkitStage(stage, name)
+          : stage;
+      }
+      const input = this.getStageCompanion(stage, preferredCompanion);
+      this.assertPipelineStageIsNotAmbiguous(stage, name, input);
+      if (isEsToolkitCompanionMatch(name, input))
+        return this.applyEsToolkitStage(stage, name);
+      const module = this.getCompanionModule(name, input);
+      if (module) resolution = { module, method: companionOperationName(name) };
+    }
+    if (resolution && !userBinding) {
+      const { module } = resolution;
+      const method = resolution.method ?? name;
+      if (method) {
+        if (module === "Struct" || this.context.isEffectModule(module))
+          this.context.effectImports.add(module);
+        const member = moduleMember(
+          module,
+          module === "Schema" && method === "decode"
+            ? "decodeUnknownEffect"
+            : method,
+          callee.span,
+        );
+        if (stage.kind === "CallExpression") {
+          if (
+            module === "Struct" &&
+            STRUCT_COMPANION_METHODS.has(method) &&
+            name
+          ) {
+            return {
+              ...stage,
+              callee: member,
+              args: [
                 {
-                  kind: "FieldEntry" as const,
-                  key: {
-                    kind: "Identifier" as const,
-                    name: "times",
-                    span: stage.span,
-                  },
-                  value: maxExpr,
+                  kind: "ArrayExpression",
+                  elements: stage.args,
                   span: stage.span,
                 },
-              ]
-            : []),
-          ...otherEntries,
-        ];
-
-        return {
-          kind: "CallExpression",
-          callee: {
-            kind: "MemberExpression",
-            object: {
-              kind: "UpperIdentifier",
-              name: "Effect",
-              span: stage.span,
-            },
-            property: { kind: "Identifier", name: "retry", span: stage.span },
-            span: stage.span,
-          },
-          args: [
-            {
-              kind: "RecordExpression",
-              entries: retryEntries,
-              span: stage.span,
-            },
-          ],
-          span: stage.span,
-        };
+              ],
+            };
+          }
+          return { ...stage, callee: member };
+        }
+        if (stage.kind === "Identifier" || stage.kind === "UpperIdentifier")
+          return member;
       }
     }
 
-    const stageCompanion = this.getStageCompanion(stage, preferredCompanion);
-
-    // 1. Bare CallExpression: reduce(acc, f), map(f), isLessThanOrEqualTo(0), orDie()
-    if (stage.kind === "CallExpression" && stage.callee.kind === "Identifier") {
-      const name = stage.callee.name;
-      if (codecMethods.has(name)) {
-        return stage;
-      }
-      if (!this.context.isUserBinding(name)) {
-        if (isEsToolkitCompanionMatch(name, stageCompanion)) {
-          return this.applyEsToolkitStage(stage, name);
-        }
-        const companion = this.getCompanionModule(name, stageCompanion);
-        if (companion) {
-          this.context.effectImports.add(companion);
-          return {
-            ...stage,
-            args:
-              companion === "Struct" && STRUCT_COMPANION_METHODS.has(name)
-                ? [
-                    {
-                      kind: "ArrayExpression",
-                      elements: stage.args,
-                      span: stage.span,
-                    },
-                  ]
-                : stage.args,
-            callee: {
-              kind: "MemberExpression",
-              object: {
-                kind: "UpperIdentifier",
-                name: companion,
-                span: stage.callee.span,
-              },
-              property: {
-                ...stage.callee,
-                name: companionOperationName(name),
-              },
-              span: stage.callee.span,
-            },
-          };
-        }
-      }
-      // Explicitly imported es-toolkit bindings still receive data-last placeholder lowering.
-      if (
-        this.context.isUserBinding(name) &&
-        !this.context.bindings.has(name) &&
-        ES_TOOLKIT_METHODS.has(name)
-      ) {
-        return this.applyEsToolkitStage(stage, name);
-      }
-    }
-
-    // 1b. CallExpression with MemberExpression companion call: Array.map(f), Option.getOrElse(f), etc.
+    // CallExpression with MemberExpression companion call: Array.map(f), Option.getOrElse(f), etc.
     if (
       stage.kind === "CallExpression" &&
       stage.callee.kind === "MemberExpression"
@@ -664,41 +636,7 @@ export class PipelineResolver {
       }
     }
 
-    // 2. Bare Identifier in pipeline: orDie, length, etc.
-    if (stage.kind === "Identifier") {
-      const name = stage.name;
-      if (!this.context.isUserBinding(name)) {
-        if (isEsToolkitCompanionMatch(name, stageCompanion)) {
-          return this.applyEsToolkitStage(stage, name);
-        }
-        const companion = this.getCompanionModule(name, stageCompanion);
-        if (companion) {
-          this.context.effectImports.add(companion);
-          return {
-            kind: "MemberExpression",
-            object: {
-              kind: "UpperIdentifier",
-              name: companion,
-              span: stage.span,
-            },
-            property: {
-              ...stage,
-              name: name === "lines" ? "linesIterator" : name,
-            },
-            span: stage.span,
-          };
-        }
-      }
-      if (
-        this.context.isUserBinding(name) &&
-        !this.context.bindings.has(name) &&
-        ES_TOOLKIT_METHODS.has(name)
-      ) {
-        return this.applyEsToolkitStage(stage, name);
-      }
-    }
-
-    // 2b. Bare MemberExpression in pipeline: String.camelCase, Math.round, etc.
+    // Bare MemberExpression in pipeline: String.camelCase, Math.round, etc.
     if (
       stage.kind === "MemberExpression" &&
       stage.object.kind === "UpperIdentifier"
@@ -783,17 +721,15 @@ export class PipelineResolver {
     return PIPELINE_COMPANION_CATALOG[module]?.includes(operation) ?? false;
   }
 
-  public assertPipelineStageIsNotAmbiguous(
+  private assertPipelineStageIsNotAmbiguous(
     stage: Expression,
-    preferredCompanion?: CompanionModule,
+    name: string,
+    stageCompanion?: CompanionModule,
   ): void {
     if (this.context.allowAmbiguousPipeline) return;
-    const name = bareStageName(stage);
-    if (!name) return;
     if (
       name === "js" ||
-      name === "runPromise" ||
-      name === "runSync" ||
+      isPipelineRunner(name) ||
       codecMethods.has(name) ||
       (name === "retry" &&
         stage.kind === "CallExpression" &&
@@ -801,9 +737,6 @@ export class PipelineResolver {
         stage.args[0].kind === "RecordExpression")
     )
       return;
-    if (this.context.isUserBinding(name)) return;
-
-    const stageCompanion = this.getStageCompanion(stage, preferredCompanion);
 
     if (STRUCT_COMPANION_METHODS.has(name)) {
       if (stageCompanion !== "Struct" && stageCompanion !== "Record") {

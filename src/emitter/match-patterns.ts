@@ -1,3 +1,4 @@
+import { collectBindingNames } from "../ast/bindings.js";
 import type {
   BindingTarget,
   Expression,
@@ -257,44 +258,6 @@ export function emitSomeRecordUnpack(
   return `const { value: { ${destructParts.join(", ")} } } = $matched${cast};`;
 }
 
-export function collectPatternVariables(pat: Pattern): string[] {
-  if (pat.kind === "VariablePattern") return [pat.name.name];
-  if (pat.kind === "ConstructorPattern") {
-    const vars: string[] = [];
-    for (const a of pat.args) {
-      vars.push(...collectPatternVariables(a));
-    }
-    return vars;
-  }
-  if (pat.kind === "OrPattern") {
-    return pat.patterns.length > 0
-      ? collectPatternVariables(pat.patterns[0])
-      : [];
-  }
-  if (pat.kind === "RecordPattern") {
-    const vars: string[] = [];
-    for (const f of pat.fields) {
-      if (!f.pattern) {
-        vars.push(f.key.name);
-      } else {
-        vars.push(...collectPatternVariables(f.pattern));
-      }
-    }
-    return vars;
-  }
-  if (pat.kind === "ArrayPattern") {
-    const vars: string[] = [];
-    for (const el of pat.elements) {
-      vars.push(...collectPatternVariables(el));
-    }
-    return vars;
-  }
-  if (pat.kind === "RestPattern") {
-    return collectPatternVariables(pat.argument);
-  }
-  return [];
-}
-
 /** Returns true when a pattern can be unpacked with plain JS destructuring. */
 
 export function isSimpleBindingPattern(pat: Pattern): boolean {
@@ -332,7 +295,7 @@ export function patternBindingSignature(pat: Pattern): string {
   if (pat.kind === "ArrayPattern") {
     return `[${pat.elements
       .map((el, i) =>
-        collectPatternVariables(el).length > 0
+        collectBindingNames(el).length > 0
           ? `${i}:${patternBindingSignature(el)}`
           : "_",
       )
@@ -342,9 +305,7 @@ export function patternBindingSignature(pat: Pattern): string {
     const entries = pat.fields
       .filter(
         (f) =>
-          f.isRest ||
-          !f.pattern ||
-          collectPatternVariables(f.pattern).length > 0,
+          f.isRest || !f.pattern || collectBindingNames(f.pattern).length > 0,
       )
       .map((f) =>
         f.isRest
@@ -410,7 +371,7 @@ export function emitRecordPatternUnpack(
       } else if (hasRest) {
         parts.push(`${f.key.name}: _${f.key.name}`);
       }
-    } else if (collectPatternVariables(f.pattern).length > 0) {
+    } else if (collectBindingNames(f.pattern).length > 0) {
       const tmp = nextTemp();
       parts.push(`${f.key.name}: ${tmp}`);
       nestedLines.push(
@@ -441,7 +402,7 @@ export function emitPatternUnpackLines(
 ): string[] {
   let tempCounter = 0;
   const nextTemp = options?.nextTemp ?? (() => `__match${tempCounter++}`);
-  const vars = collectPatternVariables(pat);
+  const vars = collectBindingNames(pat);
   if (vars.length === 0) {
     return [];
   }
@@ -470,14 +431,14 @@ export function emitPatternUnpackLines(
           lines.push(
             `const ${el.argument.name.name} = ${targetExpr}.slice(${i});`,
           );
-        } else if (collectPatternVariables(el.argument).length > 0) {
+        } else if (collectBindingNames(el.argument).length > 0) {
           const tmp = nextTemp();
           lines.push(`const ${tmp} = ${targetExpr}.slice(${i});`);
           lines.push(
             ...emitPatternUnpackLines(context, el.argument, tmp, { nextTemp }),
           );
         }
-      } else if (collectPatternVariables(el).length > 0) {
+      } else if (collectBindingNames(el).length > 0) {
         lines.push(
           ...emitPatternUnpackLines(context, el, elemExpr, { nextTemp }),
         );
@@ -569,7 +530,7 @@ export function emitPatternUnpackLines(
       const nestedLines: string[] = [];
       for (let i = 0; i < fieldNames.length; i++) {
         const arg = pat.args[i];
-        if (collectPatternVariables(arg).length === 0) continue;
+        if (collectBindingNames(arg).length === 0) continue;
         if (arg.kind === "VariablePattern") {
           parts.push(`${fieldNames[i]}: ${context.emitBindingTarget(arg)}`);
         } else if (
@@ -606,7 +567,7 @@ export function emitPatternUnpackLines(
     const argTargets: string[] = [];
     const nestedLines: string[] = [];
     for (const arg of pat.args) {
-      if (collectPatternVariables(arg).length === 0) {
+      if (collectBindingNames(arg).length === 0) {
         argTargets.push("");
       } else if (arg.kind === "VariablePattern") {
         argTargets.push(arg.name.name);

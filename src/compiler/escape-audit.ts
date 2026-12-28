@@ -1,3 +1,4 @@
+import { collectBindingNames } from "../ast/bindings.js";
 import * as Effect from "effect/Effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -141,39 +142,13 @@ function isWildcardArmPattern(pattern: Pattern): boolean {
   return false;
 }
 
-function collectBindingTargetNames(target: BindingTarget | Pattern): string[] {
-  switch (target.kind) {
-    case "Identifier":
-    case "UpperIdentifier":
-      return [target.name];
-    case "VariablePattern":
-      return [target.name.name];
-    case "RestPattern":
-      return collectBindingTargetNames(target.argument);
-    case "RecordPattern":
-      return target.fields.flatMap((field) =>
-        field.pattern
-          ? collectBindingTargetNames(field.pattern)
-          : [field.key.name],
-      );
-    case "ArrayPattern":
-      return target.elements.flatMap((elem) => collectBindingTargetNames(elem));
-    case "OrPattern":
-      return target.patterns.flatMap((part) => collectBindingTargetNames(part));
-    case "WildcardPattern":
-    case "LiteralPattern":
-    case "ConstructorPattern":
-      return [];
-  }
-}
-
 function formatBindingDeclarationName(
   target: BindingTarget,
 ): string | undefined {
   if (target.kind === "Identifier" || target.kind === "UpperIdentifier") {
     return target.name;
   }
-  const names = collectBindingTargetNames(target);
+  const names = collectBindingNames(target);
   return names.length > 0 ? names.join(", ") : undefined;
 }
 

@@ -1,3 +1,4 @@
+import { bindingNames } from "../ast/bindings.js";
 import type * as ts from "typescript71/ast";
 import { TypeFormatFlags, type Checker, type Type } from "typescript71/sync";
 import type {
@@ -11,7 +12,6 @@ import {
   decomposeEffectType,
   formatType,
   getEffectTypeArguments,
-  collectBindingTargetLocations,
 } from "./query-helpers.js";
 import type { findTopLevelDeclarationsInTs } from "./query-helpers.js";
 import type {
@@ -170,7 +170,7 @@ export function resolveBindingSymbols(
   checker: Checker,
   tsDecls: ReturnType<typeof findTopLevelDeclarationsInTs>,
 ): QueriedSymbol[] {
-  const targets = collectBindingTargetLocations(entry.decl.id);
+  const targets = bindingNames(entry.decl.id);
   const isSimpleTarget =
     entry.decl.id.kind === "Identifier" ||
     entry.decl.id.kind === "UpperIdentifier";

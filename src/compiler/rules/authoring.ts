@@ -13,7 +13,7 @@ import { walkAst } from "../../ast/walk.js";
 import type { CheckedDecoderSkip } from "../record-contracts.js";
 import type { resolveRuleSettings } from "../rule-settings.js";
 import type { AuthoringReport } from "./authoring-report.js";
-import { bindingNames, type BindingName as Name } from "./binding-names.js";
+import { bindingNames, type BindingName as Name } from "../../ast/bindings.js";
 
 interface Binding {
   effectImport?: string;

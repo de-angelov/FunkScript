@@ -1,18 +1,23 @@
+import { collectBindingNames } from "../ast/bindings.js";
+import { walkAst } from "../ast/walk.js";
 import * as path from "node:path";
 import * as ts7 from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
-import type { Expression, Program, Span } from "../ast/types.js";
+import type {
+  ASTNode,
+  EffectBlockExpression,
+  Expression,
+  Program,
+  Span,
+} from "../ast/types.js";
 import {
-  asRecord,
   astBool,
   astChild,
   astChildren,
   astName,
-  collectPatternVars,
-  isAstNode,
   type AstInspectNode,
 } from "./ast-inspection-dynamic.js";
-import { findResourceEscape } from "./rules/resource-escape-dynamic.js";
+import { findResourceEscape } from "./rules/resource-escape.js";
 import {
   createResourceProviderResolver,
   effectImportNames,
@@ -20,11 +25,11 @@ import {
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 
 function findScopedResourceEscape7(
-  effectBlock: AstInspectNode,
-  finalExpr: AstInspectNode,
+  effectBlock: EffectBlockExpression,
+  finalExpr: Expression,
   sourceFile: ts7.SourceFile,
   checker: Checker,
-  followsAcquire: (expr: AstInspectNode, seen: Set<string>) => boolean,
+  followsAcquire: (expr: Expression, seen: Set<string>) => boolean,
 ): AstInspectNode | undefined {
   const isIndependentProperty = (expr: AstInspectNode): boolean => {
     if (expr.kind !== "MemberExpression") return false;
@@ -74,7 +79,7 @@ function findScopedResourceEscape7(
 
 /** Apply scoped-resource escape analysis using the TypeScript 7 checker. */
 export function checkTypeScript7ResourceScope(
-  node: AstInspectNode,
+  node: ASTNode,
   ast: Program,
   file: string,
   cwd: string,
@@ -85,7 +90,7 @@ export function checkTypeScript7ResourceScope(
   addAstDiag: RuleDiagnostic,
 ): void {
   if (node.kind === "EffectBlockExpression" && !astBool(node, "unscoped")) {
-    const finalExpr = astChild(node, "finalExpression");
+    const finalExpr = node.finalExpression;
     const isUnit =
       (finalExpr?.kind === "Identifier" ||
         finalExpr?.kind === "UpperIdentifier") &&
@@ -117,35 +122,26 @@ export function checkTypeScript7ResourceScope(
       // Function parameters shadow module bindings, including
       // inside nested functions. Never follow a shadowed name.
       const shadowed = new Set<string>();
-      const collectEnclosingParams = (candidate: AstInspectNode): void => {
+      walkAst(ast, (candidate) => {
+        if (!("span" in candidate)) return;
         if (
-          !candidate.span ||
-          !node.span ||
           candidate.span.start.offset > node.span.start.offset ||
           candidate.span.end.offset < node.span.end.offset
         )
-          return;
+          return false;
         if (candidate.kind === "FunctionExpression") {
-          for (const param of astChildren(candidate, "params")) {
-            for (const name of collectPatternVars(astChild(param, "name")))
+          for (const param of candidate.params) {
+            for (const name of collectBindingNames(param.name))
               shadowed.add(name);
           }
         }
-        for (const [key, value] of Object.entries(asRecord(candidate))) {
-          if (key === "span") continue;
-          if (Array.isArray(value)) {
-            for (const item of value)
-              if (isAstNode(item)) collectEnclosingParams(item);
-          } else if (isAstNode(value)) collectEnclosingParams(value);
-        }
-      };
-      if (ast) collectEnclosingParams(ast);
-      for (const statement of astChildren(node, "body")) {
+      });
+      for (const statement of node.body) {
         if (
           statement.kind === "BindingDeclaration" ||
           statement.kind === "EffectBindStatement"
         ) {
-          for (const name of collectPatternVars(astChild(statement, "id")))
+          for (const name of collectBindingNames(statement.id))
             shadowed.add(name);
         }
       }
@@ -210,7 +206,7 @@ export function checkTypeScript7ResourceScope(
       };
 
       let detectedCall: { name: string; span: Span } | null = null;
-      for (const stmt of astChildren(node, "body")) {
+      for (const stmt of node.body) {
         const returnsBinding =
           finalExpr?.kind === "Identifier" &&
           stmt.kind === "EffectBindStatement" &&
@@ -242,7 +238,7 @@ export function checkTypeScript7ResourceScope(
           }
         }
         for (const name of shadowed) bindings.delete(name);
-        for (const stmt of astChildren(node, "body")) {
+        for (const stmt of node.body) {
           if (stmt.kind === "BindingDeclaration") {
             const name = astName(astChild(stmt, "id"));
             const init = astChild(stmt, "init");
@@ -267,15 +263,12 @@ export function checkTypeScript7ResourceScope(
           finalExpr,
           sourceFile,
           checker,
-          followsAcquire as unknown as (
-            expr: AstInspectNode,
-            seen: Set<string>,
-          ) => boolean,
+          followsAcquire,
         );
         if (source) {
           detectedCall = {
             name: "a scope-bound provider",
-            span: source.span ?? node.span!,
+            span: source.span ?? node.span,
           };
         }
       }

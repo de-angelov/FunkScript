@@ -1,3 +1,4 @@
+import { collectBindingNames } from "../../ast/bindings.js";
 import type { collectImportedSchemaFacts } from "../schemas/analysis.js";
 import { codecMethods } from "./codecs.js";
 import * as ts from "typescript71/ast";
@@ -20,7 +21,6 @@ import {
   type Program,
 } from "../../ast/types.js";
 import {
-  type StageResolution,
   COMPARISON_METHOD_MAP,
   ES_TOOLKIT_MATH_COLLECTION,
   ES_TOOLKIT_MATH_DATA_LAST,
@@ -32,6 +32,8 @@ import {
 } from "../../emitter/emitter.js";
 import {
   type CompanionModule,
+  type StageResolution,
+  isPipelineRunner,
   DURATION_COMPANION_METHODS,
   NUMBER_COMPANION_METHODS,
   STRING_COMPANION_METHODS,
@@ -49,31 +51,11 @@ import { isAstNode, walkAst } from "../../ast/walk.js";
 import type { TypeScriptCompilationContext } from "../typescript-context.js";
 import { createTypeScript7Probe } from "../typescript7-probe.js";
 
-function addPatternNames(pat: Pattern, names: Set<string>): void {
-  if (pat.kind === "VariablePattern") names.add(pat.name.name);
-  else if (pat.kind === "RecordPattern") {
-    for (const f of pat.fields) {
-      if (f.pattern) addPatternNames(f.pattern, names);
-      else names.add(f.key.name);
-    }
-  } else if (pat.kind === "ArrayPattern") {
-    for (const el of pat.elements) addPatternNames(el, names);
-  } else if (pat.kind === "RestPattern") {
-    addPatternNames(pat.argument, names);
-  }
-}
-
-function addBindingNames(target: BindingTarget, names: Set<string>): void {
-  if (target.kind === "Identifier" || target.kind === "UpperIdentifier") {
-    names.add(target.name);
-  } else if (target.kind === "RecordPattern") {
-    for (const f of target.fields) {
-      if (f.pattern) addPatternNames(f.pattern, names);
-      else names.add(f.key.name);
-    }
-  } else if (target.kind === "ArrayPattern") {
-    for (const el of target.elements) addPatternNames(el, names);
-  }
+function addBindingNames(
+  target: BindingTarget | Pattern,
+  names: Set<string>,
+): void {
+  for (const name of collectBindingNames(target)) names.add(name);
 }
 
 export interface PipelineCompanionMap extends ReadonlyMap<
@@ -360,7 +342,7 @@ ${checkerMarked}`;
       }
     };
     if (node.kind === "MatchArm" && node.pattern) {
-      addPatternNames(node.pattern, names);
+      addBindingNames(node.pattern, names);
     }
     visit(node);
     return names;
@@ -1029,13 +1011,12 @@ ${checkerMarked}`;
 
             if (!fnName) continue;
 
-            // `js`, `runPromise`, and `runSync` are language pipeline runners handled directly by the emitter;
+            // `js`, `runPromise`, and `runSync` are handled by the pipeline resolver;
             // their input is intentionally an Effect, not a companion operation.
             // Built-in codec helpers (decodeJson, encodeJson) are handled directly by emitter.
             if (
               fnName === "js" ||
-              fnName === "runPromise" ||
-              fnName === "runSync" ||
+              isPipelineRunner(fnName) ||
               codecMethods.has(fnName)
             )
               continue;

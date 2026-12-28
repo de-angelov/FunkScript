@@ -13,33 +13,3 @@ export function getMemberNames(
     property: node.property.name,
   };
 }
-
-export function collectPatternVars(
-  pattern: ASTNode | null | undefined,
-): string[] {
-  if (!pattern) return [];
-  if (pattern.kind === "Identifier" || pattern.kind === "UpperIdentifier") {
-    return [pattern.name];
-  }
-  if (pattern.kind === "VariablePattern") {
-    return [pattern.name.name];
-  }
-  if (pattern.kind === "RecordPattern") {
-    return pattern.fields.flatMap((field) =>
-      field.pattern ? collectPatternVars(field.pattern) : [field.key.name],
-    );
-  }
-  if (pattern.kind === "ArrayPattern") {
-    return pattern.elements.flatMap(collectPatternVars);
-  }
-  if (pattern.kind === "ConstructorPattern") {
-    return pattern.args.flatMap(collectPatternVars);
-  }
-  if (pattern.kind === "OrPattern") {
-    return pattern.patterns.flatMap(collectPatternVars);
-  }
-  if (pattern.kind === "RestPattern") {
-    return collectPatternVars(pattern.argument);
-  }
-  return [];
-}

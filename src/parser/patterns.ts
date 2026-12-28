@@ -1,6 +1,5 @@
 import type {
   ArrayPattern,
-  BindingTarget,
   Pattern,
   Position,
   RecordPattern,
@@ -241,48 +240,15 @@ export function parseBindingPattern(
   throw new ParseError("Expected object or array pattern", pat.span);
 }
 
-export function collectPatternVariables(
-  pat: Pattern | BindingTarget,
-): string[] {
-  if (pat.kind === "Identifier" || pat.kind === "UpperIdentifier") {
-    return [pat.name];
-  }
-  if (pat.kind === "VariablePattern") {
-    return [pat.name.name];
-  }
-  if (pat.kind === "RecordPattern") {
-    const vars: string[] = [];
-    for (const f of pat.fields) {
-      if (!f.pattern) {
-        vars.push(f.key.name);
-      } else {
-        vars.push(...collectPatternVariables(f.pattern));
-      }
-    }
-    return vars;
-  }
-  if (pat.kind === "ArrayPattern") {
-    const vars: string[] = [];
-    for (const el of pat.elements) {
-      vars.push(...collectPatternVariables(el));
-    }
-    return vars;
-  }
-  if (pat.kind === "RestPattern") {
-    return collectPatternVariables(pat.argument);
-  }
-  return [];
-}
-
-export function isDestructuringBindingStart(
+export function tokenAfterDestructuring(
   ctx: PatternParserContext,
-): boolean {
+): TokenType | undefined {
   if (!ctx.check(TokenType.LBRACE) && !ctx.check(TokenType.LBRACKET))
-    return false;
+    return undefined;
   const stack: TokenType[] = [];
   for (let i = 0; i < 512; i++) {
     const tok = ctx.peekAhead(i);
-    if (tok.type === TokenType.EOF) return false;
+    if (tok.type === TokenType.EOF) return undefined;
     if (tok.type === TokenType.LBRACE) {
       stack.push(TokenType.RBRACE);
     } else if (tok.type === TokenType.LBRACKET) {
@@ -292,7 +258,7 @@ export function isDestructuringBindingStart(
       tok.type === TokenType.RBRACKET
     ) {
       if (stack.length === 0 || stack[stack.length - 1] !== tok.type) {
-        return false;
+        return undefined;
       }
       stack.pop();
       if (stack.length === 0) {
@@ -300,43 +266,9 @@ export function isDestructuringBindingStart(
         while (ctx.peekAhead(nextIdx).type === TokenType.NEWLINE) {
           nextIdx++;
         }
-        const next = ctx.peekAhead(nextIdx).type;
-        return next === TokenType.EQ || next === TokenType.COLON;
+        return ctx.peekAhead(nextIdx).type;
       }
     }
   }
-  return false;
-}
-
-export function isDestructuringEffectBindStart(
-  ctx: PatternParserContext,
-): boolean {
-  if (!ctx.check(TokenType.LBRACE) && !ctx.check(TokenType.LBRACKET))
-    return false;
-  const stack: TokenType[] = [];
-  for (let i = 0; i < 512; i++) {
-    const tok = ctx.peekAhead(i);
-    if (tok.type === TokenType.EOF) return false;
-    if (tok.type === TokenType.LBRACE) {
-      stack.push(TokenType.RBRACE);
-    } else if (tok.type === TokenType.LBRACKET) {
-      stack.push(TokenType.RBRACKET);
-    } else if (
-      tok.type === TokenType.RBRACE ||
-      tok.type === TokenType.RBRACKET
-    ) {
-      if (stack.length === 0 || stack[stack.length - 1] !== tok.type) {
-        return false;
-      }
-      stack.pop();
-      if (stack.length === 0) {
-        let nextIdx = i + 1;
-        while (ctx.peekAhead(nextIdx).type === TokenType.NEWLINE) {
-          nextIdx++;
-        }
-        return ctx.peekAhead(nextIdx).type === TokenType.LARROW;
-      }
-    }
-  }
-  return false;
+  return undefined;
 }

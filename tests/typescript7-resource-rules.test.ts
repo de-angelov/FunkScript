@@ -10,6 +10,10 @@ it.each([
   ["=> resource.fd", false],
   ["=> { fd: resource.fd }", false],
   ["=> match resource | _ => 42", false],
+  [
+    "=> match resource | { fd: 1, connection } | { fd: _, connection } => connection",
+    true,
+  ],
 ])("checks scoped-resource escape for %s", async (body, escapes) => {
   const file = "src/__ts7_resource__/main.fun";
   const source = `import { Effect } from "effect"

@@ -1,3 +1,4 @@
+import { collectBindingNames } from "../ast/bindings.js";
 import type {
   BooleanLiteral,
   ConstructorPattern,
@@ -12,7 +13,6 @@ import type {
 } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
 import {
-  collectPatternVariables,
   collectRecordDestructuring,
   emitPatternAsCondition,
   emitPatternUnpackLines,
@@ -312,7 +312,7 @@ export class MatchEmitter {
                 guardFn = `($matched) => ${this.context.emitExpression(arm.guard)}`;
               }
             } else {
-              const vars = collectPatternVariables(arm.pattern);
+              const vars = collectBindingNames(arm.pattern);
               if (vars.length > 0) {
                 const some =
                   arm.pattern.kind === "ConstructorPattern" &&
@@ -521,7 +521,7 @@ ${handler("Success", "onSuccess")}
     if (pat?.kind === "ArrayPattern") {
       const scrutineeName =
         scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
-      const names = collectPatternVariables(pat);
+      const names = collectBindingNames(pat);
       if (
         names.length > 0 &&
         new Set(names).size === names.length &&
@@ -568,7 +568,7 @@ ${handler("Success", "onSuccess")}
       const first = pat.patterns[0];
       if (first?.kind === "RecordPattern") {
         const signature = patternBindingSignature(first);
-        const names = collectPatternVariables(first);
+        const names = collectBindingNames(first);
         const safe =
           names.length > 0 &&
           new Set(names).size === names.length &&
@@ -620,7 +620,7 @@ ${handler("Success", "onSuccess")}
       return `($matched) => ${this.context.emitArrowExpression(body)}`;
     }
 
-    const vars = pat ? collectPatternVariables(pat) : [];
+    const vars = pat ? collectBindingNames(pat) : [];
     const isOptional = scrutinee
       ? this.context.isOptionalValue(scrutinee)
       : false;

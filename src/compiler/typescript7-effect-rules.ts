@@ -1,9 +1,9 @@
+import { collectBindingNames } from "../ast/bindings.js";
 import * as ts7 from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
 import { AUTHORING_RULES } from "./rules/authoring-report.js";
 import type { RuleSeverity } from "./rule-settings.js";
 import { walkAst } from "../ast/walk.js";
-import { collectPatternVars } from "./ast-inspection-dynamic.js";
 
 /** Recognize type-aware rules in generated Effect blocks using the native checker. */
 export function checkTypeScript7EffectRules(
@@ -39,7 +39,7 @@ export function checkTypeScript7EffectRules(
       return false;
     }
     if (node.kind === "BindingDeclaration" && !node.typeAnnotation)
-      for (const name of collectPatternVars(node.id))
+      for (const name of collectBindingNames(node.id))
         unannotatedBindings.add(name);
     if (
       node.kind === "MemberExpression" &&

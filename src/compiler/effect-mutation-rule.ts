@@ -1,5 +1,5 @@
+import { collectBindingNames } from "../ast/bindings.js";
 import type { ASTNode, Program, Span } from "../ast/types.js";
-import { collectPatternVars } from "./ast-inspection.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 
 interface CheckScope {
@@ -26,7 +26,7 @@ export function checkCapturedMutInEffect(
       topDecl.kind === "ExportDeclaration" ? topDecl.declaration : topDecl;
     if (decl && decl.kind === "BindingDeclaration") {
       const isMut = Boolean(decl.isMut);
-      for (const name of collectPatternVars(decl.id)) {
+      for (const name of collectBindingNames(decl.id)) {
         rootScope.bindings.set(name, { isMut });
       }
     }
@@ -101,19 +101,19 @@ export function checkCapturedMutInEffect(
         if (node.init?.kind === "FunctionExpression") {
           // Allow recursive immutable functions
           if (!isMut) {
-            for (const name of collectPatternVars(node.id)) {
+            for (const name of collectBindingNames(node.id)) {
               scope.bindings.set(name, { isMut: false });
             }
           }
           visit(node.init, scope);
           if (isMut) {
-            for (const name of collectPatternVars(node.id)) {
+            for (const name of collectBindingNames(node.id)) {
               scope.bindings.set(name, { isMut: true });
             }
           }
         } else {
           visit(node.init, scope);
-          for (const name of collectPatternVars(node.id)) {
+          for (const name of collectBindingNames(node.id)) {
             scope.bindings.set(name, { isMut });
           }
         }
@@ -144,7 +144,7 @@ export function checkCapturedMutInEffect(
           bindings: new Map(),
         };
         for (const param of node.params || []) {
-          for (const name of collectPatternVars(param.name)) {
+          for (const name of collectBindingNames(param.name)) {
             fnScope.bindings.set(name, { isMut: false });
           }
           if (param.defaultValue) {
@@ -191,7 +191,7 @@ export function checkCapturedMutInEffect(
 
       case "EffectBindStatement": {
         visit(node.effect, scope);
-        for (const name of collectPatternVars(node.id)) {
+        for (const name of collectBindingNames(node.id)) {
           scope.bindings.set(name, { isMut: false });
         }
         break;
@@ -297,7 +297,7 @@ export function checkCapturedMutInEffect(
             isEffectBoundary: false,
             bindings: new Map(),
           };
-          for (const name of collectPatternVars(arm.pattern)) {
+          for (const name of collectBindingNames(arm.pattern)) {
             armScope.bindings.set(name, { isMut: false });
           }
           if (arm.guard) visit(arm.guard, armScope);

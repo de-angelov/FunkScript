@@ -108,6 +108,8 @@ import {
 import {
   ES_TOOLKIT_METHODS,
   PipelineResolver,
+  isPipelineRunner,
+  type StageResolution,
 } from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
 import {
@@ -148,11 +150,7 @@ export {
   PipelineResolutionError,
 } from "../compiler/pipelines/resolution.js";
 
-export interface StageResolution {
-  module: string;
-  method?: string;
-  isComparison?: boolean;
-}
+export type { StageResolution } from "../compiler/pipelines/resolution.js";
 
 export interface EmitterOptions {
   /** TypeScript-directed companion facts keyed by the pipeline source offset. */
@@ -294,6 +292,7 @@ export class Emitter {
   public primitiveIdentifiers = new Set<string>();
   private placeholderCounter = 0;
   public bindings = new Map<string, BindingDeclaration>();
+  private readonly destructuredBindings = new Set<string>();
   private emitCtx: EmitContext = {
     inPipelineStage: false,
     currentPlaceholderParam: null,
@@ -589,8 +588,12 @@ export class Emitter {
       }
       if (decl.kind === "ServiceDeclaration")
         this.services.set(decl.id.name, decl);
-      if (decl.kind === "BindingDeclaration" && "name" in decl.id)
-        this.bindings.set(decl.id.name, decl);
+      if (decl.kind === "BindingDeclaration") {
+        if ("name" in decl.id) this.bindings.set(decl.id.name, decl);
+        else
+          for (const name of collectBindingNames(decl.id))
+            this.destructuredBindings.add(name);
+      }
     }
     for (const [name, binding] of this.bindings) {
       if (
@@ -2286,6 +2289,7 @@ export class Emitter {
     this.effectImports.add("pipe");
 
     const resolver = new PipelineResolver({
+      isEffectModule,
       bindings: this.bindings,
       pipelineCompanions: this.options.pipelineCompanions,
       allowAmbiguousPipeline: this.options.allowAmbiguousPipeline,
@@ -2416,64 +2420,19 @@ export class Emitter {
           if (codec !== undefined) return codec;
         }
 
-        // Check if stage was resolved by type-directed resolution
-        if (this.options.stageResolutions?.has(s.span.start.offset)) {
-          const res = this.options.stageResolutions.get(s.span.start.offset)!;
-          if (isEffectModule(res.module)) {
-            this.effectImports.add(res.module);
-          }
-          if (
-            res.module === "Effect" &&
-            (res.method === "retry" ||
-              (s.kind === "CallExpression" &&
-                (s.callee as Identifier).name === "retry"))
-          ) {
-            const resolved = resolver.resolvePipelineStage(s, "Effect");
-            return this.emitExpression(resolved);
-          }
-          if (s.kind === "Identifier" || s.kind === "UpperIdentifier") {
-            return `${res.module}.${res.method ?? s.name}`;
-          }
-          if (s.kind === "CallExpression") {
-            const callee = s.callee as Identifier | UpperIdentifier;
-            const method =
-              res.module === "Schema" &&
-              (res.method === "decode" ||
-                (!res.method && callee.name === "decode"))
-                ? "decodeUnknownEffect"
-                : (res.method ?? callee.name);
-            const calleeName = `${res.module}.${method}`;
-            if (resolver.hasPlaceholder(s)) {
-              return this.withPlaceholderParam((placeholderParam) => {
-                const args = s.args
-                  .map((a) => this.emitExpression(a))
-                  .join(", ");
-                return `(${placeholderParam}) => ${calleeName}(${args})`;
-              });
-            }
-            const args = s.args.map((a) => this.emitExpression(a)).join(", ");
-            return `${calleeName}(${args})`;
-          }
-        }
-
-        // Auto-namespace resolution for pipeline stage callee
-        resolver.assertPipelineStageIsNotAmbiguous(s, preferredCompanion);
         const resolvedStage = resolver.resolvePipelineStage(
           s,
           preferredCompanion,
+          this.options.stageResolutions?.get(s.span.start.offset),
         );
-
-        // `js`, `runPromise`, and `runSync` run an Effect and leave the Effect pipeline domain.
-        const isEffectRunner =
-          (s.kind === "Identifier" &&
-            (s.name === "js" ||
-              s.name === "runPromise" ||
-              s.name === "runSync")) ||
-          (s.kind === "CallExpression" &&
-            s.callee.kind === "Identifier" &&
-            (s.callee.name === "runPromise" || s.callee.name === "runSync") &&
-            s.args.length === 0);
-        if (isEffectRunner) preferredCompanion = undefined;
+        if (
+          resolvedStage.kind === "MemberExpression" &&
+          resolvedStage.object.kind === "UpperIdentifier" &&
+          resolvedStage.object.name === "Effect" &&
+          isPipelineRunner(resolvedStage.property.name)
+        ) {
+          preferredCompanion = undefined;
+        }
 
         // Check if stage has placeholder '_'
         if (resolver.hasPlaceholder(resolvedStage)) {
@@ -2522,6 +2481,8 @@ export class Emitter {
   public isUserBinding(name: string): boolean {
     return (
       this.bindings.has(name) ||
+      this.destructuredBindings.has(name) ||
+      this.variableTypeScopes.some((scope) => scope.has(name)) ||
       this.userImportBindings.has(name) ||
       this.userEffectBindings.has(name) ||
       this.userEsToolkitBindings.has(name) ||
