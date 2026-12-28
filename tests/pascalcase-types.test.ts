@@ -57,7 +57,7 @@ describe("PascalCase types", () => {
     }
 
     const { typescript } = await compile(
-      `import { Component } from "effect/ui"\nschema Model = { x: Number }\nschema Msg = | A\nschema Props = { y: String }\nexport step = (step: Component.Update<Model, Msg, Never, Props>) => step`,
+      `import { Component } from "effect/ui"\nschema Model = { x: Number }\nschema Msg = | A\nschema Props = { y: String }\nexport step = (update: Component.Update<Model, Msg, Never, Props>) => update`,
     );
     expect(typescript).toContain("Component.Update<Model, Msg, never, Props>");
   });

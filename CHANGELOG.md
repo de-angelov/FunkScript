@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add `rules.banShadowing` to reject inner value bindings that reuse an outer
+  binding name. It is enabled by default; set `rules.banShadowing` to `false`
+  in `funkscript.config.fun` to allow shadowing.
+
 ## 0.5.0
 
 - **Breaking change** — Removed the built-in comparison names `lessThan`,

@@ -54,6 +54,7 @@ export captured = (n: Number): Number =>
   call = (): Number => captured(n)
   => call()`;
   const result = await typeCheck(source, "recursion.fun", {
+    banShadowing: false,
     ruleSettings: { requireTailrec: "warning" },
   });
   expect(
@@ -132,6 +133,7 @@ export result = (shadowed: Number) =>
   => { a, k: { member: 0 }.member }
 ts { const fromTs = raw; }`;
   const result = await typeCheck(source, "unused.fun", {
+    banShadowing: false,
     ruleSettings: { noUnusedBindings: "warning" },
   });
   const unused = result.diagnostics

@@ -38,7 +38,7 @@ notFound = HttpRouter.add("*", "/*", HttpServerResponse.json({
 
 export routes = Layer.mergeAll(getItems, postItems, notFound)
 
-export serverLayer = (port: Number) => HttpRouter.serve(routes).pipe(Layer.provide(NodeHttpServer.layer(createServer, { port })))
+export serverLayer = (portNumber: Number) => HttpRouter.serve(routes).pipe(Layer.provide(NodeHttpServer.layer(createServer, { port: portNumber })))
 
 port =
   Option.fromUndefinedOr(process.env.PORT)

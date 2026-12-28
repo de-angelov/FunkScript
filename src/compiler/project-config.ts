@@ -26,6 +26,8 @@ export type ScopedPolicy = (typeof SCOPED_POLICIES)[number];
 type ScopedDepth = { limit: number; paths: string[] };
 
 export interface CompilePolicy extends Partial<Record<ScopedPolicy, boolean>> {
+  /** Reject inner bindings that reuse an outer value name. Defaults to true. */
+  banShadowing?: boolean;
   maxDestructureDepth?: number;
   /** Zero disables the match depth limit. */
   maxMatchDepth?: number;
@@ -63,6 +65,7 @@ const CONFIG_GROUPS = {
   rules: [
     "maxMatchDepth",
     "maxDestructureDepth",
+    "banShadowing",
     "allowEffectReturnBind",
     ...SCOPED_RULES,
   ],
@@ -312,6 +315,10 @@ export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
         if (entry.value.kind !== "BooleanLiteral")
           throw new Error("allowEffectReturnBind must be a boolean");
         config.allowEffectReturnBind = entry.value.value;
+      } else if (name === "banShadowing") {
+        if (entry.value.kind !== "BooleanLiteral")
+          throw new Error("banShadowing must be a boolean");
+        config.banShadowing = entry.value.value;
       } else if (name === "maxMatchDepth") {
         if (
           entry.value.kind !== "NumberLiteral" ||
@@ -402,6 +409,7 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
       maxMatchDepth: config.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,
       maxDestructureDepth: config.maxDestructureDepth ?? null,
       allowEarlyReturns: config.allowEarlyReturns ?? false,
+      banShadowing: config.banShadowing ?? true,
       allowEffectReturnBind: config.allowEffectReturnBind ?? true,
       allowHoles: config.allowHoles ?? false,
       barePipelines: config.barePipelines ?? false,

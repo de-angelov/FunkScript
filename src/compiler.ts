@@ -34,6 +34,7 @@ import {
   EFFECT_RETURN_BIND_MESSAGE,
 } from "./compiler/rules/control-flow.js";
 import { generateSourceMap } from "./compiler/source-map.js";
+import { findShadowing, shadowingMessage } from "./compiler/rules/shadowing.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./emitter/assemblyscript.js";
@@ -224,6 +225,14 @@ function validateSourcePolicies(
   else if (options?.noTs) validateNoTs(ast);
   if (options?.noGlobalThis) validateNoGlobalThis(ast);
   if (options?.barePipelines) validateBarePipelines(ast);
+  if (options?.banShadowing !== false) {
+    const shadowing = findShadowing(ast)[0];
+    if (shadowing)
+      throw new FunkScriptError(
+        shadowingMessage(shadowing.name),
+        shadowing.span,
+      );
+  }
   const effectiveMaxDepth =
     options &&
     fileDestructureDepth(

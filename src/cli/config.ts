@@ -20,6 +20,7 @@ import {
   EFFECT_RETURN_BIND_ACTION,
   EFFECT_RETURN_BIND_MESSAGE,
 } from "../compiler/rules/control-flow.js";
+import { SHADOWING_ACTION } from "../compiler/rules/shadowing.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 
 function fileConfig(
@@ -104,6 +105,12 @@ export function authoringRules(
       "rules.allowEffectReturnBind",
       EFFECT_RETURN_BIND_MESSAGE,
       EFFECT_RETURN_BIND_ACTION,
+    );
+  if (rules.banShadowing)
+    add(
+      "rules.banShadowing",
+      "Inner bindings may not shadow an outer binding.",
+      SHADOWING_ACTION,
     );
   if (!rules.allowHoles)
     add(

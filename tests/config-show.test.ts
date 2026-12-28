@@ -125,6 +125,7 @@ export example = effect { => value <- Effect.succeed(42) }
     expect(report.config.rules.allowHoles).toBe(true);
     expect(report.active.map((r: { id: string }) => r.id)).toEqual([
       "rules.allowEarlyReturns",
+      "rules.banShadowing",
       "boundaries.noTs",
       "rules.requireCheckedCallbacks",
     ]);

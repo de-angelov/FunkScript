@@ -263,6 +263,7 @@ parsed, never executed. Unknown fields and nonliteral values are errors.
 | `rules.maxDestructureDepth`     | Shipped | Limit structural destructuring depth globally or by directory.                                                       | [tooling.md](tooling.md#project-and-folder-policies)                 |
 | `boundaries.effectOnly`         | Shipped | Directories where raw escapes, ambient side-effect APIs, and non-Effect imports are rejected.                        | [tooling.md](tooling.md#project-and-folder-policies)                 |
 | `rules.allowEarlyReturns`       | Shipped | Enables the early-return `when (...) =>` form.                                                                       | [syntax.md §3.1.1](syntax.md)                                        |
+| `rules.banShadowing`            | Shipped | Reject inner value bindings that reuse an outer name (enabled by default).                                           | [tooling.md](tooling.md#project-and-folder-policies)                 |
 | `rules.allowHoles`              | Shipped | Suppresses the typed-hole error in `check` and `build` (a boolean, or a list of paths); a reached hole still throws. | [syntax.md §12.4](syntax.md)                                         |
 | `compiler.modularEffectImports` | Shipped | Rewrites named `effect` imports to per-module subpath imports.                                                       | `src/emitter/imports.ts`                                             |
 

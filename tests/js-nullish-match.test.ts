@@ -78,9 +78,13 @@ export show = (value: JSNullish<String>): String =>
     | Some(text) when text #= "yes" => text
     | Some(text) => text + "!"
     | None => "none"`;
-    const checked = await typeCheck(code, "js-optional-shadowed-guard.fun");
+    const checked = await typeCheck(code, "js-optional-shadowed-guard.fun", {
+      banShadowing: false,
+    });
     expect(checked.success, checked.formattedOutput).toBe(true);
-    const { show } = await execute(code);
+    const { show } = await execute(code, {
+      compileOptions: { banShadowing: false },
+    });
     expect(show("yes")).toBe("yes");
     expect(show("no")).toBe("no!");
   });
@@ -94,7 +98,9 @@ export show = (value: JSNullish<String>): String =>
     | None => "none"`;
     // A nullable catch-all binding has separate checker restrictions; execute
     // the emitted code to verify the guard uses the arm binding.
-    const { show } = await execute(code);
+    const { show } = await execute(code, {
+      compileOptions: { banShadowing: false },
+    });
     expect(show("yes")).toBe("matched");
     expect(show("no")).toBe("no");
     expect(show(null)).toBe("none");
@@ -254,7 +260,9 @@ export show = (get: () => Unknown) =>
     | Some(text) => text
     | None(Null) => "null"
     | None(Undefined) => "undefined"`;
-    const checked = await typeCheck(code, "js-nullish-shadow.fun");
+    const checked = await typeCheck(code, "js-nullish-shadow.fun", {
+      banShadowing: false,
+    });
     expect(checked.success).toBe(false);
     expect(checked.formattedOutput).toContain("statically known JSNullish");
   });

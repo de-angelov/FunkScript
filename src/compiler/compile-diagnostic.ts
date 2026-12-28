@@ -11,6 +11,7 @@ import {
   EFFECT_RETURN_BIND_ACTION,
   EFFECT_RETURN_BIND_MESSAGE,
 } from "./rules/control-flow.js";
+import { SHADOWING_ACTION } from "./rules/shadowing.js";
 import { ImportedSchemaError } from "./schemas/imported-schemas.js";
 import { syntaxGuidance } from "./syntax-guidance.js";
 
@@ -107,6 +108,12 @@ export function compileFailureDiagnostic(
     diagnosticCode = "FS_POLICY";
     explanation = "The project has disabled the final effect bind shorthand.";
     suggestedAction = EFFECT_RETURN_BIND_ACTION;
+  } else if (compErr.message.includes("shadows an outer binding")) {
+    code = "POLICY";
+    diagnosticCode = "FS_POLICY";
+    explanation =
+      "Variable shadowing is disabled by project policy. Reusing an outer binding name in an inner scope can hide mistakes.";
+    suggestedAction = SHADOWING_ACTION;
   } else if (
     compErr.message.includes("TypeScript escapes are disabled by --no-ts") ||
     compErr.message.includes("AssemblyScript blocks are disabled by --no-ts") ||

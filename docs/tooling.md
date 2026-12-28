@@ -223,7 +223,7 @@ is not a declaration-only publishing build and does not replace `funkscript chec
 `funkscript/bun` exports `funkscriptBunPlugin` (also the default export), and `funkscript/bun/preload`
 is the Bun preload entry. `funkscript/esbuild` exports `funkscriptEsbuildPlugin`. Both accept the same
 policy options as the Vite plugin (`noTs`, `noGlobalThis`, `barePipelines`, `maxDestructureDepth`,
-`maxMatchDepth`, `allowEarlyReturns`, `allowEffectReturnBind`, `allowHoles`, `modularEffectImports`), plus `include`, `exclude`, `sourcemap`, `types`, and
+`maxMatchDepth`, `allowEarlyReturns`, `banShadowing`, `allowEffectReturnBind`, `allowHoles`, `modularEffectImports`), plus `include`, `exclude`, `sourcemap`, `types`, and
 `serverBoundary`. The esbuild plugin also resolves `.js` imports to companion `.fun`/`.funx` files
 (`resolveJsToFun`, default on) and accepts `virtualSources`.
 
@@ -403,6 +403,7 @@ export config = {
     barePipelines: ["app/domain"]
     maxDestructureDepth: { limit: 2, paths: ["app/domain"] }
     allowEarlyReturns: false
+    banShadowing: true
     allowHoles: ["drafts"]
   }
   boundaries: {
@@ -441,6 +442,14 @@ The same limits apply to `tailrec` functions.
 `name <- operation()` followed by `=> name` instead of the combined
 `=> name <- operation()` shorthand.
 
+`rules.banShadowing` defaults to `true`. It rejects an inner value binding that
+reuses a name from an enclosing scope with an `FS_POLICY` error. The policy
+covers function parameters, block, effect and `par` bindings, match-arm
+patterns, `mut` draft parameters, destructured bindings, and names from
+top-level bindings, imports, schemas, errors and services. Type parameters do
+not conflict with value bindings. Prefix intentionally unused names with `_` to
+opt them out, or set `rules.banShadowing` to `false` to allow shadowing again.
+
 Use only `entry`, `format`, `rules`, `boundaries` and `compiler` at the top level.
 Move flat settings into their groups. For example, put `noTs` under `boundaries`,
 `maxMatchDepth` under `rules`, and `modularEffectImports` under `compiler`.
@@ -455,7 +464,7 @@ record above and retain any custom limit. Replace `--no-deep-destructure` with
 `--max-destructure-depth 2`. The numeric flag overrides the project limit for all files
 in that invocation.
 
-`noTs`, `noGlobalThis`, `barePipelines`, `allowEarlyReturns` and `allowHoles` accept `true` to apply everywhere, `false` to disable the rule, or arrays of project-relative directories. `effectOnly` accepts an array of project-relative directories. Paths must not escape the project root. Policies apply to descendants of those directories; multiple restrictions combine. Boolean CLI flags can enable a project-wide restriction but cannot disable a configured policy. The config is parsed as a single literal exported record; it is never executed. Unknown options, nonliteral values and invalid paths are errors.
+`noTs`, `noGlobalThis`, `barePipelines`, `allowEarlyReturns` and `allowHoles` accept `true` to apply everywhere, `false` to disable the rule, or arrays of project-relative directories. `banShadowing`, `allowEffectReturnBind` and `maxMatchDepth` are project-wide boolean or numeric settings. `effectOnly` accepts an array of project-relative directories. Paths must not escape the project root. Policies apply to descendants of those directories; multiple restrictions combine. Boolean CLI flags can enable a project-wide restriction but cannot disable a configured policy. The config is parsed as a single literal exported record; it is never executed. Unknown options, nonliteral values and invalid paths are errors.
 
 `barePipelines` enforces shorter, cleaner pipeline expressions by rejecting redundant companion module prefixes (e.g. `|> String.replace(...)`, `|> String.trim`, `|> String.toLowerCase`, `|> Array.map(...)`). Because FunkScript infers the piped companion type automatically, prefixing the module name adds noise; `barePipelines` forces concise bare forms like `|> replace(...) |> trim |> toLowerCase`. Non-pipeline direct calls (`String.trim(s)`) remain allowed. `noGlobalThis` rejects references to `globalThis`, including indexed access and aliases. Property names and string values with the same spelling are allowed. Raw TS or AssemblyScript blocks are not inspected by this rule; combine it with `noTs` when needed. `maxDestructureDepth` limits nesting in parameters, `let` bindings, match patterns, and effect binds. `noTs` applies the escape restrictions and standalone-source audit described above to matching paths. `effectOnly` prohibits raw TS/AssemblyScript escapes, JS interop expressions, common ambient side-effect APIs (including `globalThis`, `fetch`, `process`, `console`, and timers), and non-Effect package imports. Imports from `effect`, `effect/*`, and `@effect/*` are permitted. Relative imports must resolve to FunkScript within a configured Effect-only directory; list shared directories too if they need to be used. Pure ordinary functions remain allowed.
 

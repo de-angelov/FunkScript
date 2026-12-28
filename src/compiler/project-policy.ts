@@ -28,6 +28,7 @@ export function projectCheckOptions(
   return {
     ...flags,
     ...paths,
+    banShadowing: overrides.banShadowing ?? policy.banShadowing ?? true,
     allowEffectReturnBind:
       overrides.allowEffectReturnBind ?? policy.allowEffectReturnBind ?? true,
     effectOnly: policy.effectOnly,
@@ -60,6 +61,7 @@ export function fileCompileOptions(
   }
   return {
     ...flags,
+    banShadowing: options.banShadowing ?? true,
     allowEffectReturnBind: options.allowEffectReturnBind ?? true,
     maxDestructureDepth: fileDestructureDepth(options, root, file),
     maxMatchDepth: options.maxMatchDepth ?? DEFAULT_MAX_MATCH_DEPTH,

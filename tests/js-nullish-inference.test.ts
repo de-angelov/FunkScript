@@ -158,6 +158,8 @@ export check = (title: JSNullish<String>, input: Unknown) =>
       | None(Undefined) => "keep"
   }`,
       /statically known JSNullish/,
+      "test.fun",
+      { banShadowing: false },
     );
   });
 });

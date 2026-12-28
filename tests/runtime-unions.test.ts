@@ -149,6 +149,7 @@ it("decodes imported errors with the original error class", async () => {
 it("respects parameters that shadow static declarations", async () => {
   const mod = await execute(
     "schema Callback = (s: String) => String\nexport read = (Callback: String) => Callback",
+    { compileOptions: { banShadowing: false } },
   );
   expect(mod.read("ok")).toBe("ok");
 });

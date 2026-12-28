@@ -190,7 +190,10 @@ export async function checkTypeScript7(
   const prepared = await prepareCheckSources(
     inputs,
     cwd,
-    options,
+    {
+      ...options,
+      banShadowing: options?.banShadowing ?? projectConfig.banShadowing ?? true,
+    },
     sourceTiming,
   );
   const virtualSources = prepared.virtualSources;

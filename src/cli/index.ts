@@ -157,6 +157,7 @@ const program = Effect.gen(function* () {
         projectPolicy.maxMatchDepth !== undefined ||
         projectPolicy.maxDestructureDepth !== undefined ||
         projectPolicy.allowEffectReturnBind === false ||
+        projectPolicy.banShadowing !== false ||
         projectPolicy.ruleSettings !== undefined ||
         !!projectPolicy.effectOnly?.length;
       if (hasSourcePolicy) {

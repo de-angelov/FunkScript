@@ -2,22 +2,18 @@ import { createDomainModelRule } from "./domain-model.js";
 import type {
   ASTNode,
   BindingDeclaration,
-  BindingTarget,
   Expression,
-  Identifier,
   IndexExpression,
   MemberExpression,
   Pattern,
   PipelineExpression,
   Program,
-  UpperIdentifier,
 } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
 import type { CheckedDecoderSkip } from "../record-contracts.js";
 import type { resolveRuleSettings } from "../rule-settings.js";
 import type { AuthoringReport } from "./authoring-report.js";
-
-type Name = Identifier | UpperIdentifier;
+import { bindingNames, type BindingName as Name } from "./binding-names.js";
 
 interface Binding {
   effectImport?: string;
@@ -40,30 +36,6 @@ interface Context {
   scope: Scope;
   functionBinding?: Binding;
   initializer?: Initializer;
-}
-
-function bindingNames(target: BindingTarget | Pattern): Name[] {
-  switch (target.kind) {
-    case "Identifier":
-    case "UpperIdentifier":
-      return [target];
-    case "VariablePattern":
-      return [target.name];
-    case "RecordPattern":
-      return target.fields.flatMap((field) =>
-        field.pattern ? bindingNames(field.pattern) : [field.key],
-      );
-    case "ArrayPattern":
-      return target.elements.flatMap(bindingNames);
-    case "ConstructorPattern":
-      return target.args.flatMap(bindingNames);
-    case "OrPattern":
-      return target.patterns.flatMap(bindingNames);
-    case "RestPattern":
-      return bindingNames(target.argument);
-    default:
-      return [];
-  }
 }
 
 function lookup(scope: Scope, name: string): Binding | undefined {

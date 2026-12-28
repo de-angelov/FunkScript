@@ -397,7 +397,7 @@ export repo = Repo.of({ find: () => Effect.succeed(1) })`,
         "src/barrel.fun": 'export { Repo as AliasedRepo } from "./repo.fun"',
         "src/main.fun": `import { AliasedRepo as ImportedRepo } from "./barrel.fun"
 export imported = ImportedRepo.of({ find: () => Effect.succeed(2) })
-export tag = ImportedRepo.pipe((tag) => tag)`,
+export tag = ImportedRepo.pipe((value) => value)`,
       }),
     );
     expect(result.success, result.formattedOutput).toBe(true);

@@ -1121,6 +1121,7 @@ export inc = () => effect {
 }
 `.trim(),
           "bad_effect.fun",
+          { banShadowing: false },
         ),
       );
 
@@ -1149,6 +1150,7 @@ export run = () =>
   }
 `.trim(),
           "bad_local.fun",
+          { banShadowing: false },
         ),
       );
 
@@ -1175,6 +1177,7 @@ export run = () => par {
 }
 `.trim(),
           "bad_par.fun",
+          { banShadowing: false },
         ),
       );
 
@@ -1197,6 +1200,7 @@ export run = () => effect {
 }
 `.trim(),
           "ok_local.fun",
+          { banShadowing: false },
         ),
       );
 
@@ -1218,6 +1222,7 @@ export scale = (n: Number) => effect {
 }
 `.trim(),
           "ok_immutable.fun",
+          { banShadowing: false },
         ),
       );
 
