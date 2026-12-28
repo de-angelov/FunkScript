@@ -198,8 +198,8 @@ export sortCountries = (order: Option<RankingOrder>) =>
 
 export customSorter: (order: Option<RankingOrder>) => String = sortCountries
 export config: { className: Option<String> } = { className: Option.some("custom") }
-export View = (config: Option<{ className: Option<String> }>) =>
-  match config
+export View = (configValue: Option<{ className: Option<String> }>) =>
+  match configValue
     | Some(c) => c.className
     | None => Option.some("default")
 

@@ -1143,7 +1143,9 @@ export { host, port } = cfg
 export js handleServer = ({ host, port }: ServerConfig) =>
   Effect.succeed(port)
 `;
-    const res = Effect.runSync(compileString(src));
+    const res = Effect.runSync(
+      compileString(src, "destructure-options.fun", { banShadowing: false }),
+    );
     expect(res.typescript).toContain("export const { host, port } = cfg;");
     expect(res.typescript).toContain(
       "export const handleServer = async ($funkscriptParam0: ServerConfig) =>",

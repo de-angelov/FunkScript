@@ -584,7 +584,7 @@ export localResult = () =>
 export effectResult = effect {
   value <- Effect.sync(() => Full(20))
   => match value
-    | Full(contents) => contents + 1
+    | Full(content) => content + 1
     | Empty => 0
 }
 produce = (n: Number) => Full(n)

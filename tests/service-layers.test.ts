@@ -79,6 +79,8 @@ live = Articles {
       await expectCompileError(
         source.replace("(fields)", params),
         /statically known JSNullish/,
+        "service-shadowing.fun",
+        { banShadowing: false },
       );
     }
   });
@@ -93,6 +95,7 @@ export live = greeting { greet: (name) => Effect.succeed(name) }`,
     const check = (sources: Record<string, string>) =>
       Effect.runPromise(
         typeCheckVirtualFiles(sources, {
+          banShadowing: false,
           compilerOptions: { rootDir: process.cwd() },
         }),
       );
