@@ -1,3 +1,5 @@
+import * as ts from "typescript71/ast";
+import { API } from "typescript71/sync";
 import { spanToRange } from "./definition.js";
 import { localBindings } from "../ast/local-bindings.js";
 import { walkAst } from "../ast/walk.js";
@@ -202,21 +204,39 @@ export function findRemoveUnusedImportsCodeActions(
     : [];
 }
 
-function importReferences(program: Program) {
+let embeddedParser: API | undefined;
+function collectEmbeddedNames(code: string, usages: Set<string>, jsx: boolean) {
+  embeddedParser ??= new API();
+  const retained = embeddedParser.createSourceFile(
+    jsx ? "embedded.tsx" : "embedded.ts",
+    code,
+  );
+  try {
+    const visit = (node: ts.Node): void => {
+      if (ts.isIdentifier(node)) usages.add(node.text);
+      else
+        for (const child of node.getChildren(retained.sourceFile)) visit(child);
+    };
+    visit(retained.sourceFile);
+  } finally {
+    retained.dispose();
+  }
+}
+
+function importReferences(program: Program, jsx: boolean) {
   const usages = new Set<string>();
   const local = localBindings(program);
   walkAst(program, (node, parent, key) => {
     if (node.kind === "ImportDeclaration") return false;
     if ("code" in node) {
-      // TypeScript escapes are opaque to the FunkScript AST. Keep potential
-      // references, including those in template substitutions and type syntax.
-      for (const match of node.code.matchAll(
-        /[$_\p{ID_Start}][$\p{ID_Continue}]*/gu,
-      ))
-        usages.add(match[0]);
+      collectEmbeddedNames(node.code, usages, jsx);
       return false;
     }
     if (node.kind !== "Identifier" && node.kind !== "UpperIdentifier") return;
+    if (parent?.kind === "QualifiedTypeReferenceNode") {
+      if (parent.parts[0] === node) usages.add(node.name);
+      return;
+    }
     if (
       parent &&
       ((parent.kind === "MemberExpression" && key === "property") ||
@@ -257,7 +277,7 @@ function removeUnusedImportActions(
 
   if (importDecls.length === 0) return [];
 
-  const usages = importReferences(program);
+  const usages = importReferences(program, uri.endsWith(".funx"));
 
   const doc = createTextDocument(source, uri);
   const actions: CodeAction[] = [];

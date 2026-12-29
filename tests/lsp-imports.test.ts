@@ -402,3 +402,28 @@ it.each([
     'import { foo } from "lib"',
   );
 });
+
+it("counts only the root of a qualified type as an imported name", () => {
+  const uri = "file:///types.fun";
+  const source =
+    'import type { Foo, Bar } from "lib"\nexport x = (n: Bar.Foo) => n';
+  const actions = findRemoveUnusedImportsCodeActions(source, uri, {
+    start: { line: 0, character: 0 },
+    end: { line: 0, character: 1 },
+  });
+  expect(actions[0]?.edit?.changes?.[uri][0].newText).toBe(
+    'import type { Bar } from "lib"',
+  );
+});
+it("ignores comments and literal text in TypeScript while retaining template expressions", () => {
+  const uri = "file:///embedded.fun";
+  const source =
+    'import { foo, bar, unused } from "lib"\nts { export const result = `unused ${foo()} ${bar()}`; // unused\n }';
+  const actions = findRemoveUnusedImportsCodeActions(source, uri, {
+    start: { line: 0, character: 0 },
+    end: { line: 0, character: 1 },
+  });
+  expect(actions[0]?.edit?.changes?.[uri][0].newText).toBe(
+    'import { foo, bar } from "lib"',
+  );
+});
