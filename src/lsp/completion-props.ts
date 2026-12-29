@@ -67,37 +67,24 @@ function resolvePropsFromTypeNode(
 }
 
 function resolveFunctionComponentProps(
-  binding: BindingDeclaration,
+  binding: Pick<BindingDeclaration, "init" | "typeAnnotation">,
   ownerText: string,
   ownerUri: string,
   documents: IndexedDocument[],
   cache?: ParsedDocumentCache,
 ): Array<{ name: string; type: string }> {
-  if (binding.init.kind === "FunctionExpression") {
-    const firstParam = binding.init.params[0];
-    if (firstParam?.typeAnnotation) {
-      return resolvePropsFromTypeNode(
-        firstParam.typeAnnotation,
-        ownerText,
-        ownerUri,
-        documents,
-        cache,
-      );
-    }
-  }
-  if (binding.typeAnnotation?.kind === "FunctionTypeNode") {
-    const firstParam = binding.typeAnnotation.params[0];
-    if (firstParam?.typeAnnotation) {
-      return resolvePropsFromTypeNode(
-        firstParam.typeAnnotation,
-        ownerText,
-        ownerUri,
-        documents,
-        cache,
-      );
-    }
-  }
-  return [];
+  const direct =
+    binding.init.kind === "FunctionExpression"
+      ? binding.init.params[0]?.typeAnnotation
+      : undefined;
+  const type =
+    direct ??
+    (binding.typeAnnotation?.kind === "FunctionTypeNode"
+      ? binding.typeAnnotation.params[0]?.typeAnnotation
+      : undefined);
+  return type
+    ? resolvePropsFromTypeNode(type, ownerText, ownerUri, documents, cache)
+    : [];
 }
 
 function parseCleanPrefixAst(
@@ -169,22 +156,14 @@ export function collectComponentProps(
       const field = binding.init.entries.find(
         (e) => e.kind === "FieldEntry" && e.key.name === propName,
       );
-      if (
-        field &&
-        field.kind === "FieldEntry" &&
-        field.value.kind === "FunctionExpression"
-      ) {
-        const firstParam = field.value.params[0];
-        if (firstParam?.typeAnnotation) {
-          return resolvePropsFromTypeNode(
-            firstParam.typeAnnotation,
-            ownerText,
-            ownerUri,
-            documents,
-            cache,
-          );
-        }
-      }
+      if (field?.kind === "FieldEntry")
+        return resolveFunctionComponentProps(
+          { init: field.value },
+          ownerText,
+          ownerUri,
+          documents,
+          cache,
+        );
     }
     return [];
   }

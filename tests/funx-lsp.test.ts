@@ -203,6 +203,16 @@ describe(".funx LSP Completion, Definition, and Hover", () => {
   });
 
   describe("Member-tag completion", () => {
+    it("suggests props on a component stored in a record", () => {
+      const uri = "file:///project/icon.funx";
+      const line = "view = () => <Icons.Check ";
+      const text =
+        "Icons = { Check: (props: { size: Number }) => <svg /> }\n" + line;
+      const items = complete(text, uri, { line: 1, character: line.length }, [
+        { uri, text },
+      ]);
+      expect(items.map((item) => item.label)).toContain("size");
+    });
     it("suggests properties/exports of namespace in <Icons.|", () => {
       const iconsUri = "file:///project/icons.funx";
       const iconsText = [
