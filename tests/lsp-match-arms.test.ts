@@ -168,3 +168,15 @@ it("resolves match types in their own lexical scope", () => {
     ),
   ).toBeUndefined();
 });
+
+it.each(["Some(n) when n > 3", "Some(3)", "Some(Some(n))"])(
+  "keeps a fallback for partial %s",
+  (pattern) => {
+    expect(
+      suggestedArms(`export show = (value: Unknown) =>
+  match value
+    | ${pattern} => 1
+    | None => 0`),
+    ).toBe("| Some(value) => ???");
+  },
+);

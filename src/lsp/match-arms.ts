@@ -1,3 +1,4 @@
+import { flattenPattern, isCatchAllBranch } from "../ast/patterns.js";
 import { collectBindingNames } from "../ast/bindings.js";
 import { nullishRefinementType } from "../ast/fields.js";
 import {
@@ -66,19 +67,6 @@ function getTypeName(typeNode: TypeNode | undefined): string | undefined {
     return nameNode.name;
   }
   return undefined;
-}
-
-function extractPatternNames(pattern: Pattern): string[] {
-  if (pattern.kind === "ConstructorPattern") {
-    return [pattern.constructorName.name];
-  }
-  if (pattern.kind === "VariablePattern") {
-    return [pattern.name.name];
-  }
-  if (pattern.kind === "OrPattern") {
-    return pattern.patterns.flatMap(extractPatternNames);
-  }
-  return [];
 }
 
 export function findFillMatchArmsCodeActions(
@@ -263,29 +251,29 @@ export function findFillMatchArmsCodeActions(
       continue;
     }
 
-    // Check if wildcard arm is already present
-    const hasWildcard = matchExpr.arms.some(
-      (arm) =>
-        !arm.guard &&
-        (arm.pattern.kind === "WildcardPattern" ||
-          (nullishMatches.has(matchExpr) &&
-            arm.pattern.kind === "VariablePattern")),
+    const patterns = matchExpr.arms.flatMap((arm) =>
+      flattenPattern(arm.pattern),
     );
-    if (hasWildcard) continue;
-
-    // Collect variants already handled
+    const unguarded = matchExpr.arms.flatMap((arm) =>
+      arm.guard ? [] : flattenPattern(arm.pattern),
+    );
+    if (unguarded.some(isCatchAllBranch)) continue;
     const handledVariants = new Set<string>();
-    for (const arm of matchExpr.arms) {
-      for (const name of extractPatternNames(arm.pattern)) {
-        handledVariants.add(name);
-      }
+    for (const pattern of unguarded) {
+      if (
+        pattern.kind === "ConstructorPattern" &&
+        pattern.args.every(isCatchAllBranch)
+      )
+        handledVariants.add(pattern.constructorName.name);
     }
 
     const annotated = matchTypes.get(matchExpr);
     let targetSchema =
       annotated && schemas.has(annotated) ? annotated : undefined;
     if (!targetSchema) {
-      for (const variant of handledVariants) {
+      for (const pattern of patterns) {
+        if (pattern.kind !== "ConstructorPattern") continue;
+        const variant = pattern.constructorName.name;
         targetSchema = variantToSchema.get(variant);
         if (targetSchema) break;
       }
@@ -297,10 +285,6 @@ export function findFillMatchArmsCodeActions(
       let nullValue = false;
       let undefinedValue = false;
       const markNullishPattern = (pattern: Pattern): void => {
-        if (pattern.kind === "OrPattern") {
-          for (const sub of pattern.patterns) markNullishPattern(sub);
-          return;
-        }
         if (pattern.kind !== "ConstructorPattern") return;
         if (
           pattern.constructorName.name === "Some" &&
@@ -337,10 +321,7 @@ export function findFillMatchArmsCodeActions(
             undefinedValue = true;
         }
       };
-      for (const arm of matchExpr.arms) {
-        if (!arm.guard) markNullishPattern(arm.pattern);
-      }
-
+      unguarded.forEach(markNullishPattern);
       missing = [
         ...(!success ? [{ name: "Some", fields: ["value"] }] : []),
         ...(!nullValue ? [{ name: "None(Null)", fields: [] }] : []),

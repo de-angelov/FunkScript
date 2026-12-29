@@ -1,19 +1,7 @@
 import type { ASTNode, Pattern } from "../../ast/types.js";
 import type { RuleDiagnostic } from "./diagnostic.js";
 
-function flattenPattern(pattern: Pattern): Pattern[] {
-  if (pattern.kind === "OrPattern") {
-    return pattern.patterns.flatMap(flattenPattern);
-  }
-  return [pattern];
-}
-
-function isCatchAllBranch(pattern: Pattern): boolean {
-  return (
-    pattern.kind === "WildcardPattern" || pattern.kind === "VariablePattern"
-  );
-}
-
+import { flattenPattern, isCatchAllBranch } from "../../ast/patterns.js";
 function serializeAstWithoutSpans(node: unknown): string {
   if (node === null || node === undefined) return String(node);
   if (typeof node !== "object") return JSON.stringify(node);
