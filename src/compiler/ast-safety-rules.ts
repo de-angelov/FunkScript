@@ -13,16 +13,7 @@ import { getEffectRunnerName } from "./entry-rules.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 import { INPLACE_MUTATING_METHODS } from "./typescript7-mutation-receivers.js";
 
-function isThrowingAccessor(
-  owner: string | undefined,
-  property: string | undefined,
-) {
-  return (
-    (owner === "Option" || owner === "Result" || owner === "Either") &&
-    (property === "getOrThrow" || property === "getOrThrowWith")
-  );
-}
-
+import { throwingAccessorResolver } from "./throwing-accessors.js";
 /** Source-level checks with optional type information for mutation receivers. */
 export function createAstSafetyRule(
   ast: Program,
@@ -37,6 +28,24 @@ export function createAstSafetyRule(
   parent: AstInspectNode | null | undefined,
   currentInMut: boolean,
 ) => void {
+  const resolveAccessor = throwingAccessorResolver(ast);
+  function checkThrowingAccessor(
+    target: AstInspectNode | null,
+    span: Span | undefined,
+  ) {
+    const match = resolveAccessor(target);
+    if (!match) return false;
+    const { owner, label } = match;
+    addAstDiag(
+      span,
+      "THROW",
+      `\`${label}\` throws an unhandled exception at runtime. Handle absence or failure with pattern matching or lift to Effect.`,
+      "error",
+      "FunkScript disallows runtime throwing methods.",
+      `Use \`${owner}.getOrElse\`, \`${owner}.match\`, or \`Effect.from${owner}\`.`,
+    );
+    return true;
+  }
   const ERROR_CONSTRUCTORS = new Set([
     "Error",
     "TypeError",
@@ -188,18 +197,8 @@ export function createAstSafetyRule(
           "Native timers run outside Effect's fiber scheduler, leak when tasks are cancelled, and cannot be controlled with TestClock.",
           "Replace with `Effect.sleep(...)` or `Schedule.spaced(...)`.",
         );
-      } else if (
-        callee?.kind === "Identifier" &&
-        (calleeName === "getOrThrow" || calleeName === "getOrThrowWith")
-      ) {
-        addAstDiag(
-          node.span,
-          "THROW",
-          `\`${calleeName}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift with 'Effect.fromOption'.`,
-          "error",
-          "FunkScript disallows runtime throwing methods.",
-          "Use `Option.getOrElse`, `Option.match`, or `Effect.fromOption`.",
-        );
+      } else if (checkThrowingAccessor(callee, node.span)) {
+        return;
       } else if (callee?.kind === "UpperIdentifier" && calleeName === "Date") {
         addAstDiag(
           node.span,
@@ -295,15 +294,6 @@ export function createAstSafetyRule(
             "error",
             "JSON.parse throws raw exceptions on malformed input.",
             "Use `text |> decodeJson(MySchema)`.",
-          );
-        } else if (isThrowingAccessor(o, p)) {
-          addAstDiag(
-            node.span,
-            "THROW",
-            `\`${o}.${p}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using '${o}.getOrElse', pattern matching ('match'), or lift with 'Effect.from${o}'.`,
-            "error",
-            "FunkScript disallows runtime throwing methods.",
-            `Use \`${o}.getOrElse\`, \`${o}.match\`, or \`Effect.from${o}\`.`,
           );
         } else if (
           (o === "globalThis" || o === "window") &&
@@ -411,48 +401,9 @@ export function createAstSafetyRule(
       }
     } else if (node.kind === "PipelineExpression") {
       const r = astChild(node, "right");
-      const rMember = getMemberNames(r);
-      const rName = astName(r);
-      if (
-        (rMember && isThrowingAccessor(rMember.object, rMember.property)) ||
-        (r?.kind === "Identifier" &&
-          (rName === "getOrThrow" || rName === "getOrThrowWith"))
-      ) {
-        const targetName = rMember
-          ? `${rMember.object}.${rMember.property}`
-          : rName;
-        const o = rMember?.object ?? "Option";
-        addAstDiag(
-          r?.span || node.span,
-          "THROW",
-          `\`${targetName}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift to Effect.`,
-          "error",
-          "FunkScript disallows runtime throwing methods.",
-          `Use \`${o}.getOrElse\`, \`${o}.match\`, or \`Effect.from${o}\`.`,
-        );
-      } else if (r?.kind === "CallExpression") {
-        const c = astChild(r, "callee");
-        const cMember = getMemberNames(c);
-        const cName = astName(c);
-        if (
-          (cMember && isThrowingAccessor(cMember.object, cMember.property)) ||
-          (c?.kind === "Identifier" &&
-            (cName === "getOrThrow" || cName === "getOrThrowWith"))
-        ) {
-          const targetName = cMember
-            ? `${cMember.object}.${cMember.property}`
-            : cName;
-          const o = cMember?.object ?? "Option";
-          addAstDiag(
-            c?.span || r.span,
-            "THROW",
-            `\`${targetName}\` throws an unhandled exception at runtime. In FunkScript, handle absence or failure safely using 'getOrElse', pattern matching ('match'), or lift to Effect.`,
-            "error",
-            "FunkScript disallows runtime throwing methods.",
-            `Use \`${o}.getOrElse\`, \`${o}.match\`, or \`Effect.from${o}\`.`,
-          );
-        }
-      }
+      // Calls are checked when the visitor reaches the call expression.
+      if (r?.kind !== "CallExpression")
+        checkThrowingAccessor(r, r?.span ?? node.span);
     } else if (node.kind === "MemberExpression") {
       const nodeObj = astChild(node, "object");
       const nodeProp = astChild(node, "property");

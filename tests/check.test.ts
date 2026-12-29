@@ -2640,3 +2640,22 @@ export badNullable = (x: Option<String>) => Option.fromNullable(x)
     });
   });
 });
+
+it("tracks throwing accessors through Effect module and function aliases", async () => {
+  const result = await Effect.runPromise(
+    typeCheckSource(
+      `import { Result as R } from "effect"
+import { getOrThrow as unsafe } from "effect/Result"
+import * as O from "effect/Option"
+export direct = (r: R.Result<Number, String>) => R.getOrThrow(r)
+export piped = (r: R.Result<Number, String>) => r |> unsafe
+export ns = (o: O.Option<Number>) => O.getOrThrow(o)`,
+      "src/alias.fun",
+    ),
+  );
+  const errors = result.diagnostics.filter((d) => d.code === "THROW");
+  expect(
+    errors.map((d) => d.message.split(" ")[0]),
+    result.formattedOutput,
+  ).toEqual(["`R.getOrThrow`", "`unsafe`", "`O.getOrThrow`"]);
+});
