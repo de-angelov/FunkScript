@@ -19,7 +19,7 @@ import { TypeScriptCompilationContext } from "../compiler/typescript-context.js"
 import { Emitter } from "../emitter/emitter.js";
 import { renderImport } from "../emitter/imports.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
-import { DefinitionFinder, findDefinition, spanToRange } from "./definition.js";
+import { DefinitionFinder, spanToRange } from "./definition.js";
 import {
   extractLeadingDocComment,
   formatFunctionSignature,
@@ -72,10 +72,7 @@ export function findMemberHover(
   const memberToken = tokens[matchedIndex];
   const program = tryParseProgram(source, uri, cache);
   if (!program) return null;
-  const definition = new DefinitionFinder(
-    objectToken.span.start.line,
-    objectToken.span.start.column,
-  ).find(program);
+  const definition = definitionAtToken(program, objectToken);
   const declNode = definition?.declarationNode as AstDeclNode | undefined;
   if (!declNode) return null;
   const raw =
@@ -217,8 +214,12 @@ export function symbolHover(
   }
 }
 
+function definitionAtToken(program: Program, token: Token) {
+  const { line, column } = token.span.start;
+  return new DefinitionFinder(line, column).find(program);
+}
+
 function findTopLevelBindingAtToken(
-  source: string,
   result: CompileResult,
   token: Token,
 ): { decl: BindingDeclaration; outer: TopLevelDeclaration } | null {
@@ -231,24 +232,14 @@ function findTopLevelBindingAtToken(
   });
   if (direct.length === 1) return direct[0];
 
-  const location = findDefinition(
-    source,
-    "file:///hover.fun",
-    {
-      line: token.span.start.line - 1,
-      character: token.span.start.column - 1,
-    },
-    true,
-  );
-  const target = Array.isArray(location)
-    ? location[0]?.targetSelectionRange.start
-    : undefined;
+  const target = definitionAtToken(result.ast, token)?.targetIdentifierNode.span
+    .start;
   if (!target) return null;
   const resolved = result.ast.body.flatMap((entry) => {
     const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
     return decl.kind === "BindingDeclaration" &&
-      decl.id.span.start.line - 1 === target.line &&
-      decl.id.span.start.column - 1 === target.character
+      decl.id.span.start.line === target.line &&
+      decl.id.span.start.column === target.column
       ? [{ decl, outer: entry }]
       : [];
   });
@@ -379,25 +370,15 @@ export function symbolHoverFromResult(
     );
     if (!native) return null;
     if (native.needsSchemaFallback) {
-      const location = findDefinition(
-        source,
-        "file:///hover.fun",
-        {
-          line: token.span.start.line - 1,
-          character: token.span.start.column - 1,
-        },
-        true,
-      );
-      const target = Array.isArray(location)
-        ? location[0]?.targetSelectionRange.start
-        : undefined;
+      const target = definitionAtToken(result.ast, token)?.targetIdentifierNode
+        .span.start;
       const declaration = result.ast.body.flatMap((entry) => {
         const decl =
           entry.kind === "ExportDeclaration" ? entry.declaration : entry;
         return decl.kind === "SchemaDeclaration" &&
           target &&
-          decl.id.span.start.line - 1 === target.line &&
-          decl.id.span.start.column - 1 === target.character
+          decl.id.span.start.line === target.line &&
+          decl.id.span.start.column === target.column
           ? [decl]
           : [];
       });
@@ -461,7 +442,7 @@ export function symbolHoverFromResult(
     if (owner && isLocalValueName(result.ast, owner)) {
       return nativePropertyHover(`${owner}.${token.value}`, native.type, token);
     }
-    const binding = findTopLevelBindingAtToken(source, result, token);
+    const binding = findTopLevelBindingAtToken(result, token);
     if (binding) {
       const prefix = `${
         binding.outer.kind === "ExportDeclaration" ? "export " : ""
