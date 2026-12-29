@@ -66,41 +66,26 @@ export interface BunPluginOptions extends PluginCompilePolicyInput {
   entryFile?: string;
 }
 
+type BunLoadResult = {
+  contents?: string;
+  loader?:
+    "js" | "jsx" | "ts" | "tsx" | "json" | "toml" | "text" | "wasm" | "napi";
+  exports?: Record<string, unknown>;
+};
+type BunResolveResult = {
+  path?: string;
+  namespace?: string;
+  external?: boolean;
+};
+
 export interface BunPluginBuilder {
   onLoad(
     args: { filter: RegExp; namespace?: string },
-    callback: (args: { path: string; namespace: string; loader: string }) =>
-      | {
-          contents?: string;
-          loader?:
-            | "js"
-            | "jsx"
-            | "ts"
-            | "tsx"
-            | "json"
-            | "toml"
-            | "text"
-            | "wasm"
-            | "napi";
-          exports?: Record<string, unknown>;
-        }
-      | Promise<
-          | {
-              contents?: string;
-              loader?:
-                | "js"
-                | "jsx"
-                | "ts"
-                | "tsx"
-                | "json"
-                | "toml"
-                | "text"
-                | "wasm"
-                | "napi";
-              exports?: Record<string, unknown>;
-            }
-          | undefined
-        >,
+    callback: (args: {
+      path: string;
+      namespace: string;
+      loader: string;
+    }) => BunLoadResult | Promise<BunLoadResult | undefined>,
   ): void;
   onResolve(
     args: { filter: RegExp; namespace?: string },
@@ -109,12 +94,7 @@ export interface BunPluginBuilder {
       importer: string;
       namespace: string;
       resolveDir: string;
-    }) =>
-      | { path?: string; namespace?: string; external?: boolean }
-      | undefined
-      | Promise<
-          { path?: string; namespace?: string; external?: boolean } | undefined
-        >,
+    }) => BunResolveResult | undefined | Promise<BunResolveResult | undefined>,
   ): void;
   config?: unknown;
 }
