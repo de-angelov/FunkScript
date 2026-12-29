@@ -1,5 +1,5 @@
 import { walkAst } from "../../ast/walk.js";
-import { isSchemaAdapter } from "../../emitter/imports.js";
+import { isSchemaAdapter } from "./adapter.js";
 import { isRecordContract } from "../record-contracts.js";
 import { hasModuleBinding } from "../../ast/bindings.js";
 import { isJSNullishType, nullishRefinementType } from "../../ast/fields.js";

@@ -1,16 +1,10 @@
 import {
-  resolveSchemaUnions,
-  type SchemaKind,
-} from "../compiler/schemas/runtime-unions.js";
+  ProgramFacts,
+  type AnalysisOptions,
+} from "../compiler/analysis/program-facts.js";
+import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
 import { codecMethods } from "../compiler/pipelines/codecs.js";
-import { collectNullishSchemas } from "../compiler/schemas/nullish-projection.js";
-import {
-  isEmitterSchemaNameShadowed,
-  isGenericSchemaPrimitive,
-  isSchemaBindingShadowed,
-} from "../compiler/schemas/schema-type-names.js";
-import { nullishRefinementType } from "../ast/fields.js";
-import { isSchemaAdapter } from "./imports.js";
+import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 import { emitTailLoop, tailArguments } from "./tailrec.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import { collectLocalBindings } from "./local-bindings.js";
@@ -48,7 +42,6 @@ import {
   type PipelineExpression,
   type Program,
   type RecordExpression,
-  type RecordFieldSchema,
   type RecordPattern,
   type RecordTypeField,
   type SchemaDeclaration,
@@ -56,7 +49,6 @@ import {
   type Statement,
   type StringLiteral,
   type TaggedTemplateExpression,
-  type TaggedUnionSchema,
   type TemplateLiteral,
   type TopLevelDeclaration,
   type TypeNode,
@@ -66,10 +58,6 @@ import {
   type WhenStatement,
   type Span,
 } from "../ast/types.js";
-import {
-  isRecordContract,
-  recordContractType,
-} from "../compiler/record-contracts.js";
 import { FunkScriptError, StaticSchemaError } from "../errors.js";
 import {
   collectBindingNames,
@@ -112,16 +100,7 @@ import {
   type StageResolution,
 } from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
-import {
-  declaredErrorUnionMembers,
-  localErrorDeclarations,
-} from "../compiler/schemas/error-unions.js";
-import {
-  findRecursiveTaggedUnions,
-  emitSchemaDeclaration,
-  emitSchemaTypeField,
-} from "./schemas.js";
-import { genericSchemaParametersAreSupported } from "../compiler/schemas/generic-parameters.js";
+import { emitSchemaDeclaration, emitSchemaTypeField } from "./schemas.js";
 import type { SchemaTypeFieldOptions } from "./schema-type-field.js";
 import {
   emitArrowExpression,
@@ -152,7 +131,7 @@ export {
 
 export type { StageResolution } from "../compiler/pipelines/resolution.js";
 
-export interface EmitterOptions {
+export interface EmitterOptions extends AnalysisOptions {
   /** TypeScript-directed companion facts keyed by the pipeline source offset. */
   pipelineCompanions?: ReadonlyMap<number, PipelineCompanionModule>;
   /** Inferred input companion for each pipeline stage offset. */
@@ -161,8 +140,6 @@ export interface EmitterOptions {
   stageResolutions?: ReadonlyMap<number, StageResolution>;
   /** Direct call resolutions keyed by call expression offset. */
   directCallResolutions?: ReadonlyMap<number, StageResolution>;
-  /** Used only for the checker pre-pass, whose unresolved stage names are intentional. */
-  allowAmbiguousPipeline?: boolean;
   /** Wrap pipeline sources so the checker can locate their exact inferred type. */
   markPipelineSources?: boolean;
   /** Guard addition when executing in the browser without the project type checker. */
@@ -191,22 +168,7 @@ export interface EmitterOptions {
   importedSchemas?: ReadonlyMap<string, string>;
   /** Direct imported FunkScript functions with verified optional-record parameters. */
   importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>;
-  importedRecordContracts?: ReadonlyMap<
-    string,
-    import("../ast/types.js").RecordTypeNode
-  >;
-  /** Direct imported data schemas verified to have an identity encoding. */
-  importedIdentitySchemas?: ReadonlySet<string>;
-  importedGenericDataSchemas?: ReadonlyMap<string, number>;
-  /** Imported generic record contracts are valid type-only schemas. */
-  importedGenericContracts?: ReadonlySet<string>;
-  /** Run imported generic schema validation in the final emitter pass. */
-  validateImportedGenericSchemas?: boolean;
-  importedSchemaKinds?: ReadonlyMap<string, SchemaKind>;
   importedDataSchemas?: ReadonlySet<string>;
-  importedSchemaFields?: ReadonlyMap<string, ReadonlyArray<RecordFieldSchema>>;
-  importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>;
-  importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>;
   context?: import("../compiler/typescript-context.js").TypeScriptCompilationContext;
   modularEffectImports?: boolean;
   preserveFunImports?: boolean;
@@ -259,6 +221,7 @@ function programContainsJsx(program: Program): boolean {
 }
 
 export class Emitter {
+  private readonly facts: ProgramFacts;
   private readonly nativeCategories = new Map<
     string,
     ReadonlySet<string> | undefined
@@ -272,13 +235,12 @@ export class Emitter {
   public recordScopes: Array<
     Map<string, Map<string, RecordFieldInfo> | undefined>
   > = [];
-  public userEffectBindings = new Set<string>();
-  public effectModuleBindings = new Set<string>();
-  private moduleNamespaceBindings = new Set<string>();
-  private userEsToolkitBindings = new Set<string>();
-  public readonly adapterSchemaNames = new Set<string>();
+  public userEffectBindings: ProgramFacts["userEffectBindings"];
+  public effectModuleBindings: ProgramFacts["effectModuleBindings"];
+
+  public readonly adapterSchemaNames: ProgramFacts["adapterSchemaNames"];
   public needsCallableSchema = false;
-  public userImportBindings = new Set<string>();
+  public userImportBindings: ProgramFacts["userImportBindings"];
   private esToolkitImports = new Set<string>();
   private needsTsPattern = false;
   private needsMutative = false;
@@ -291,8 +253,8 @@ export class Emitter {
   private needsOptionalProperty = false;
   public primitiveIdentifiers = new Set<string>();
   private placeholderCounter = 0;
-  public bindings = new Map<string, BindingDeclaration>();
-  private readonly destructuredBindings = new Set<string>();
+  public bindings: ProgramFacts["bindings"];
+
   private emitCtx: EmitContext = {
     inPipelineStage: false,
     currentPlaceholderParam: null,
@@ -312,13 +274,13 @@ export class Emitter {
   }
   public activeDraftParams = new Set<string>();
 
-  public declaredTypeNames = new Set<string>();
-  private staticSchemas = new Set<string>();
-  public errorCodecs = new Map<string, string>();
-  public runtimeSchemaNames = new Set<string>();
-  public declaredErrorUnions = new Map<string, readonly ErrorDeclaration[]>();
-  public genericDataSchemas = new Map<string, number>();
-  public genericSchemaDeclarations = new Map<string, SchemaDeclaration>();
+  public declaredTypeNames: ProgramFacts["declaredTypeNames"];
+
+  public errorCodecs: ProgramFacts["errorCodecs"];
+  public runtimeSchemaNames: ProgramFacts["runtimeSchemaNames"];
+  public declaredErrorUnions: ProgramFacts["declaredErrorUnions"];
+  public genericDataSchemas: ProgramFacts["genericDataSchemas"];
+  public genericSchemaDeclarations: ProgramFacts["genericSchemaDeclarations"];
   public get activeSchemaParameters(): ReadonlySet<string> | undefined {
     return this.emitCtx.activeSchemaParameters;
   }
@@ -327,16 +289,9 @@ export class Emitter {
     return this.withEmitContext({ activeSchemaParameters: names }, fn);
   }
 
-  public readonly unsafeSchemaBinding: boolean;
-  public recordContracts = new Map<
-    string,
-    import("../ast/types.js").RecordTypeNode
-  >();
-  private readonly nullishSchemaFields = new Map<
-    string,
-    Map<string, TypeNode>
-  >();
-  private readonly typeSignatureSchemas = new Map<string, TypeNode>();
+  public readonly unsafeSchemaBinding: ProgramFacts["unsafeSchemaBinding"];
+  public recordContracts: ProgramFacts["recordContracts"];
+
   public needsCheckedRecordDecoder = false;
   public checkedCallbackKinds = new Set<
     "sync" | "void" | "promise" | "effect"
@@ -345,23 +300,18 @@ export class Emitter {
     string,
     import("../compiler/record-contracts.js").CheckedDecoderSkip
   >();
-  public identityRecordSchemas = new Set<string>();
+  public identityRecordSchemas: ProgramFacts["identityRecordSchemas"];
   /** Local record-schema fields, used to lower defaulted component props. */
-  private readonly schemaRecordFields = new Map<string, RecordFieldSchema[]>();
+
   private jsxSyntaxCache: boolean | undefined;
-  private readonly services = new Map<string, ServiceDeclaration>();
+
   private readonly serviceParameterTypes = new WeakMap<Parameter, TypeNode>();
   private serviceLayerNameCache: string | undefined;
-  public checkedTaggedSchemas = new Map<string, TaggedUnionSchema>();
-  public taggedUnionNames = new Set<string>();
-  public taggedUnionSchemas = new Map<string, TaggedUnionSchema>();
-  public recursiveTaggedUnions = new Set<string>();
-  public variantFields = new Map<string, string[]>();
-  private taggedUnionVariants = new Map<string, Set<string>>();
-  private taggedUnionParameters = new Map<string, TypeParameter[]>();
-  private importedTaggedUnionNames = new Set<string>();
-  private importedTaggedFactories = new Map<string, string>();
-  private readonly decodedJsParameters = new WeakSet<TypeNode>();
+  public checkedTaggedSchemas: ProgramFacts["checkedTaggedSchemas"];
+  public taggedUnionNames: ProgramFacts["taggedUnionNames"];
+  public taggedUnionSchemas: ProgramFacts["taggedUnionSchemas"];
+  public recursiveTaggedUnions: ProgramFacts["recursiveTaggedUnions"];
+  public variantFields: ProgramFacts["variantFields"];
 
   public modularEffectImports: boolean;
   public preserveFunImports: boolean;
@@ -396,7 +346,7 @@ export class Emitter {
       inner = inner.typeArgs[0];
     }
     if (inner?.kind !== "TypeReferenceNode") return undefined;
-    const fields = this.schemaRecordFields.get(inner.name.name);
+    const fields = this.facts.schemaRecordFields.get(inner.name.name);
     if (!fields?.some((field) => field.defaultValue)) return undefined;
     return {
       kind: "RecordTypeNode",
@@ -443,477 +393,31 @@ export class Emitter {
   ) {
     if (program && !contextProgram && !options.importedSchemaKinds)
       this.program = program = resolveSchemaUnions(program).program;
-    for (const [name, kind] of options.importedSchemaKinds ?? []) {
-      this.declaredTypeNames.add(name);
-      if (kind === "static") this.staticSchemas.add(name);
-      if (kind === "error") this.errorCodecs.set(name, name + ".$schema");
-      if (kind === "runtime") this.runtimeSchemaNames.add(name);
-    }
     this.modularEffectImports = options.modularEffectImports ?? false;
     this.preserveFunImports = options.preserveFunImports ?? false;
-    for (const [name, contract] of options.importedRecordContracts ?? [])
-      this.recordContracts.set(name, contract);
-    for (const [name, fields] of options.importedNullishSchemas ?? [])
-      this.nullishSchemaFields.set(name, new Map(fields));
-    for (const [name, fields] of options.importedSchemaFields ?? [])
-      this.schemaRecordFields.set(name, [...fields]);
-    for (const [name, variants] of options.importedTaggedUnionVariants ?? []) {
-      if ("recursiveSchema" in variants && variants.recursiveSchema)
-        this.recursiveTaggedUnions.add(name);
-      const metadata = variants as ReadonlySet<string> & {
-        returnedVariant?: string;
-        variantFields?: ReadonlyMap<string, readonly string[]>;
-        typeParameters?: TypeParameter[];
-      };
-      if (metadata.variantFields) {
-        for (const [variantName, fields] of metadata.variantFields) {
-          if (!this.variantFields.has(variantName))
-            this.variantFields.set(variantName, [...fields]);
-        }
-      }
-      const returnedVariant = metadata.returnedVariant;
-      if (returnedVariant) {
-        this.importedTaggedFactories.set(name, returnedVariant);
-        continue;
-      }
-      this.taggedUnionVariants.set(name, new Set(variants));
-      this.importedTaggedUnionNames.add(name);
-      if (metadata.typeParameters)
-        this.taggedUnionParameters.set(name, metadata.typeParameters);
-    }
-    // Source-map emission renders declarations individually, but resolution
-    // still needs the bindings from the complete source program.
-    let unsafeSchemaBinding = false;
-    const allItems = (contextProgram ?? program)?.body ?? [];
-    walkAst(allItems, (node) => {
-      if (
-        node.kind === "BindingDeclaration" &&
-        node.isJs &&
-        node.init.kind === "FunctionExpression"
-      ) {
-        for (const p of node.init.params)
-          if (p.name.kind === "Identifier" && p.typeAnnotation)
-            this.decodedJsParameters.add(p.typeAnnotation);
-      }
-    });
-    if (!options.importedNullishSchemas)
-      collectNullishSchemas(allItems, this.nullishSchemaFields);
-    const schemaAdapters = new Set<string>();
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (decl.kind !== "SchemaDeclaration") continue;
-      walkAst(decl, (node) => {
-        if (
-          options.validateImportedGenericSchemas &&
-          node.kind === "TypeReferenceNode" &&
-          node.typeArgs?.length &&
-          options.importedRecordContracts?.has(node.name.name) &&
-          !options.importedGenericDataSchemas?.has(node.name.name) &&
-          !options.importedGenericContracts?.has(node.name.name)
-        ) {
-          throw new FunkScriptError(
-            `Cannot derive a runtime schema for imported generic '${node.name.name}' here. Instantiate its schema factory explicitly.`,
-            node.span,
-          );
-        }
-      });
-    }
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (item.kind === "ImportDeclaration") {
-        if (item.defaultBinding?.name === "Schema") unsafeSchemaBinding = true;
-        for (const spec of item.specifiers) {
-          if (
-            spec.local.name === "Schema" &&
-            (item.isTypeOnly ||
-              spec.isTypeOnly ||
-              item.source.raw !== '"effect"' ||
-              spec.imported.name !== "Schema")
-          )
-            unsafeSchemaBinding = true;
-        }
-        if (
-          item.namespaceBinding?.name === "Schema" &&
-          (item.isTypeOnly || item.source.raw !== '"effect/Schema"')
-        )
-          unsafeSchemaBinding = true;
-        if (!item.isTypeOnly) {
-          if (item.defaultBinding)
-            this.userImportBindings.add(item.defaultBinding.name);
-          for (const spec of item.specifiers) {
-            if (spec.isTypeOnly) continue;
-            this.userImportBindings.add(spec.local.name);
-            if (
-              isSchemaAdapter(item.source.raw.slice(1, -1), spec.imported.name)
-            ) {
-              schemaAdapters.add(spec.local.name);
-            }
-          }
-          if (item.namespaceBinding) {
-            this.userImportBindings.add(item.namespaceBinding.name);
-            this.moduleNamespaceBindings.add(item.namespaceBinding.name);
-          }
-        }
-      }
-      if (item.kind === "ImportDeclaration" && item.source.raw === '"effect"') {
-        for (const spec of item.specifiers)
-          this.userEffectBindings.add(spec.local.name);
-      }
-      if (
-        item.kind === "ImportDeclaration" &&
-        item.source.raw === '"es-toolkit"'
-      ) {
-        for (const spec of item.specifiers)
-          this.userEsToolkitBindings.add(spec.local.name);
-      }
-      if (
-        item.kind === "ImportDeclaration" &&
-        /^"effect(?:\/|")/.test(item.source.raw)
-      ) {
-        for (const spec of item.specifiers)
-          this.effectModuleBindings.add(spec.local.name);
-        if (item.namespaceBinding) {
-          this.effectModuleBindings.add(item.namespaceBinding.name);
-          if (item.source.raw === `"effect/${item.namespaceBinding.name}"`) {
-            this.userEffectBindings.add(item.namespaceBinding.name);
-          }
-        }
-      }
-      if (
-        decl.kind === "SchemaDeclaration" ||
-        decl.kind === "ErrorDeclaration" ||
-        decl.kind === "ServiceDeclaration"
-      ) {
-        this.declaredTypeNames.add(decl.id.name);
-      }
-      if (decl.kind === "ServiceDeclaration")
-        this.services.set(decl.id.name, decl);
-      if (decl.kind === "BindingDeclaration") {
-        if ("name" in decl.id) this.bindings.set(decl.id.name, decl);
-        else
-          for (const name of collectBindingNames(decl.id))
-            this.destructuredBindings.add(name);
-      }
-    }
-    for (const [name, binding] of this.bindings) {
-      if (
-        binding.id.kind !== "UpperIdentifier" ||
-        binding.isMut ||
-        binding.isJs ||
-        binding.init.kind !== "CallExpression"
-      )
-        continue;
-      const callee = binding.init.callee;
-      if (
-        (callee.kind === "Identifier" || callee.kind === "UpperIdentifier") &&
-        schemaAdapters.has(callee.name)
-      ) {
-        this.adapterSchemaNames.add(name);
-        this.declaredTypeNames.add(name);
-        this.runtimeSchemaNames.add(name);
-      }
-    }
-    this.unsafeSchemaBinding = unsafeSchemaBinding;
-
-    const staticTypeNames = new Set<string>();
-    const unverifiedTypeImports = new Set<string>();
-    const addTypeImport = (name: string) => {
-      staticTypeNames.add(name);
-      if (!options.importedGenericContracts?.has(name))
-        unverifiedTypeImports.add(name);
-    };
-    // A static import can also be a failed factory lookup. Only verified
-    // generic contracts should turn the enclosing record into a contract.
-    for (const name of this.staticSchemas) addTypeImport(name);
-    for (const [name] of this.recordContracts) staticTypeNames.add(name);
-    for (const item of allItems) {
-      if (item.kind === "ImportDeclaration") {
-        for (const spec of item.specifiers)
-          if (item.isTypeOnly || spec.isTypeOnly)
-            addTypeImport(spec.local.name);
-        if (item.isTypeOnly && item.defaultBinding)
-          addTypeImport(item.defaultBinding.name);
-        continue;
-      }
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl.kind === "SchemaDeclaration" &&
-        decl.body.kind === "TypeSignatureSchema"
-      ) {
-        if (!decl.body.runtimeAlias) staticTypeNames.add(decl.id.name);
-        if (!decl.typeParams?.length) {
-          this.typeSignatureSchemas.set(decl.id.name, decl.body.signature);
-        }
-      } else if (
-        decl.kind === "SchemaDeclaration" &&
-        decl.body.kind === "RefinementSchema" &&
-        !decl.typeParams?.length
-      ) {
-        const inferred = nullishRefinementType(
-          decl.body.baseType,
-          decl.body.refinement,
-          allItems,
-        );
-        if (inferred) this.typeSignatureSchemas.set(decl.id.name, inferred);
-      }
-    }
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl.kind === "SchemaDeclaration" &&
-        decl.body.kind === "RecordSchema"
-      ) {
-        const fields = new Map<string, TypeNode>();
-        for (const field of decl.body.fields) {
-          const resolvedFieldType =
-            nullishRefinementType(
-              field.typeAnnotation,
-              field.refinement,
-              allItems,
-            ) ?? this.unwrapTypeAlias(field.typeAnnotation);
-          if (
-            resolvedFieldType?.kind === "TypeReferenceNode" &&
-            resolvedFieldType.name.name === "JSNullish"
-          ) {
-            fields.set(field.name.name, resolvedFieldType);
-          }
-        }
-        if (fields.size) this.nullishSchemaFields.set(decl.id.name, fields);
-      }
-    }
-    // Conservative whitelist: only local, non-transforming record codecs are used
-    // for generated Effect callback adapters. Optional/defaulted fields can change
-    // their encoded representation and are deliberately excluded.
-    const schemaNameShadowed = (name: string): boolean =>
-      isEmitterSchemaNameShadowed(this, name);
-    const identityType = (type: TypeNode): boolean => {
-      if (type.kind === "LiteralTypeNode") return true;
-      if (type.kind === "UnionTypeNode") return type.types.every(identityType);
-      if (type.kind === "ParenthesizedTypeNode")
-        return identityType(type.typeNode);
-      return (
-        type.kind === "TypeReferenceNode" &&
-        !type.typeArgs?.length &&
-        (isGenericSchemaPrimitive(type.name.name, schemaNameShadowed) ||
-          this.identityRecordSchemas.has(type.name.name))
-      );
-    };
-    let addedIdentity = true;
-    while (addedIdentity) {
-      addedIdentity = false;
-      for (const item of allItems) {
-        const decl =
-          item.kind === "ExportDeclaration" ? item.declaration : item;
-        if (
-          decl.kind !== "SchemaDeclaration" ||
-          decl.body.kind !== "RecordSchema" ||
-          decl.typeParams?.length ||
-          this.identityRecordSchemas.has(decl.id.name)
-        )
-          continue;
-        if (
-          decl.body.fields.every(
-            (field) =>
-              !field.defaultValue && identityType(field.typeAnnotation),
-          )
-        ) {
-          this.identityRecordSchemas.add(decl.id.name);
-          addedIdentity = true;
-        }
-      }
-    }
-    const localErrors = localErrorDeclarations(allItems, (name) =>
-      options.importedSchemaFields?.get(name),
+    this.facts = new ProgramFacts(
+      (contextProgram ?? program)?.body ?? [],
+      options,
     );
-    for (const [name, decl] of localErrors)
-      if (!decl.typeParams?.length) this.errorCodecs.set(name, name + "$Class");
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl.kind === "SchemaDeclaration" &&
-        decl.body.kind === "TaggedUnionSchema"
-      ) {
-        const errors = declaredErrorUnionMembers(decl, localErrors);
-        if (errors) {
-          this.declaredErrorUnions.set(decl.id.name, errors);
-        } else {
-          this.taggedUnionNames.add(decl.id.name);
-          this.taggedUnionSchemas.set(decl.id.name, decl.body);
-        }
-        this.taggedUnionParameters.set(decl.id.name, decl.typeParams ?? []);
-        this.importedTaggedUnionNames.delete(decl.id.name);
-        this.taggedUnionVariants.set(
-          decl.id.name,
-          new Set(decl.body.variants.map((variant) => variant.name.name)),
-        );
-        for (const variant of errors ?? decl.body.variants) {
-          this.variantFields.set(
-            ("id" in variant ? variant.id : variant.name).name,
-            variant.fields.map((f) => f.name.name),
-          );
-        }
-      }
-    }
-    // These codecs can be checked in place without transforming tagged payloads.
-    // Optional/defaulted, recursive, generic, and unverified imports stay excluded.
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl.kind === "SchemaDeclaration" &&
-        decl.body.kind === "TaggedUnionSchema" &&
-        !this.declaredErrorUnions.has(decl.id.name) &&
-        !decl.typeParams?.length &&
-        decl.body.variants.length > 0 &&
-        decl.body.variants.every((variant) =>
-          variant.fields.every(
-            (field) =>
-              field.name.name !== "_tag" &&
-              field.typeAnnotation.kind === "TypeReferenceNode" &&
-              !field.typeAnnotation.typeArgs?.length &&
-              (isGenericSchemaPrimitive(
-                field.typeAnnotation.name.name,
-                schemaNameShadowed,
-              ) ||
-                this.identityRecordSchemas.has(
-                  field.typeAnnotation.name.name,
-                ) ||
-                this.options.importedIdentitySchemas?.has(
-                  field.typeAnnotation.name.name,
-                ) === true),
-          ),
-        )
-      ) {
-        this.checkedTaggedSchemas.set(decl.id.name, decl.body);
-      }
-    }
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const item of allItems) {
-        const decl =
-          item.kind === "ExportDeclaration" ? item.declaration : item;
-        if (
-          decl.kind === "SchemaDeclaration" &&
-          (decl.body.kind === "RecordSchema" ||
-            decl.body.kind === "TaggedUnionSchema") &&
-          !staticTypeNames.has(decl.id.name)
-        ) {
-          const visibleStatics = new Set(staticTypeNames);
-          for (const param of decl.typeParams ?? [])
-            visibleStatics.delete(param.name.name);
-          if (
-            isRecordContract(decl.body, visibleStatics, unverifiedTypeImports)
-          ) {
-            staticTypeNames.add(decl.id.name);
-            changed = true;
-          }
-        }
-      }
-    }
-
-    for (const name of findRecursiveTaggedUnions(allItems))
-      this.recursiveTaggedUnions.add(name);
-
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (decl.kind === "SchemaDeclaration") {
-        if (decl.body.kind === "RecordSchema") {
-          this.schemaRecordFields.set(decl.id.name, decl.body.fields);
-        }
-        if (
-          decl.body.kind === "RecordSchema" &&
-          staticTypeNames.has(decl.id.name)
-        ) {
-          this.recordContracts.set(decl.id.name, recordContractType(decl.body));
-        } else if (
-          (decl.body.kind === "RecordSchema" &&
-            !staticTypeNames.has(decl.id.name)) ||
-          (decl.body.kind === "TypeSignatureSchema" &&
-            decl.body.runtimeAlias) ||
-          decl.body.kind === "StructuralUnionSchema" ||
-          (decl.body.kind === "TaggedUnionSchema" &&
-            !staticTypeNames.has(decl.id.name) &&
-            !decl.typeParams?.length &&
-            !this.recursiveTaggedUnions.has(decl.id.name)) ||
-          decl.body.kind === "RefinementSchema" ||
-          decl.body.kind === "ImportedTsSchema"
-        ) {
-          this.runtimeSchemaNames.add(decl.id.name);
-        }
-      }
-    }
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl.kind !== "SchemaDeclaration" ||
-        !decl.typeParams?.length ||
-        this.recordContracts.has(decl.id.name)
-      )
-        continue;
-      if (
-        decl.body.kind === "RecordSchema" ||
-        (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias) ||
-        decl.body.kind === "StructuralUnionSchema"
-      ) {
-        this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);
-        this.genericSchemaDeclarations.set(decl.id.name, decl);
-      } else if (
-        decl.body.kind === "TaggedUnionSchema" &&
-        !staticTypeNames.has(decl.id.name) &&
-        this.canEmitGenericTaggedUnion(decl)
-      ) {
-        this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);
-        this.genericSchemaDeclarations.set(decl.id.name, decl);
-      }
-    }
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (
-        decl.kind === "SchemaDeclaration" &&
-        !this.runtimeSchemaNames.has(decl.id.name) &&
-        !this.genericDataSchemas.has(decl.id.name)
-      )
-        this.staticSchemas.add(decl.id.name);
-    }
-    for (const error of localErrors.values()) {
-      if (!error.payload) continue;
-      const payload = error.payload.name.name;
-      const imported = this.userImportBindings.has(payload);
-      const fields = this.schemaRecordFields.get(payload);
-      // Early TypeScript probes do not carry the imported field table.
-      if (imported && !fields && options.allowAmbiguousPipeline) continue;
-      if (
-        !fields ||
-        staticTypeNames.has(payload) ||
-        this.genericDataSchemas.has(payload) ||
-        (!imported && !this.runtimeSchemaNames.has(payload))
-      )
-        throw new FunkScriptError(
-          `Error '${error.id.name}' requires a named runtime record schema. '${payload}' is not a concrete record schema.`,
-          error.payload.span,
-        );
-      if (
-        !imported &&
-        allItems.some((item) => {
-          const decl =
-            item.kind === "ExportDeclaration" ? item.declaration : item;
-          return (
-            decl.kind === "SchemaDeclaration" &&
-            decl.id.name === payload &&
-            decl.span.start.offset > error.span.start.offset
-          );
-        })
-      )
-        throw new FunkScriptError(
-          `Declare schema '${payload}' before error '${error.id.name}'.`,
-          error.payload.span,
-        );
-      if (fields.some((field) => field.name.name === "_tag"))
-        throw new FunkScriptError(
-          "Error payloads cannot declare '_tag'. The error name supplies the tag.",
-          error.payload.span,
-        );
-    }
+    this.adapterSchemaNames = this.facts.adapterSchemaNames;
+    this.bindings = this.facts.bindings;
+    this.checkedTaggedSchemas = this.facts.checkedTaggedSchemas;
+    this.declaredErrorUnions = this.facts.declaredErrorUnions;
+    this.declaredTypeNames = this.facts.declaredTypeNames;
+    this.effectModuleBindings = this.facts.effectModuleBindings;
+    this.errorCodecs = this.facts.errorCodecs;
+    this.genericDataSchemas = this.facts.genericDataSchemas;
+    this.genericSchemaDeclarations = this.facts.genericSchemaDeclarations;
+    this.identityRecordSchemas = this.facts.identityRecordSchemas;
+    this.recordContracts = this.facts.recordContracts;
+    this.recursiveTaggedUnions = this.facts.recursiveTaggedUnions;
+    this.runtimeSchemaNames = this.facts.runtimeSchemaNames;
+    this.taggedUnionNames = this.facts.taggedUnionNames;
+    this.taggedUnionSchemas = this.facts.taggedUnionSchemas;
+    this.unsafeSchemaBinding = this.facts.unsafeSchemaBinding;
+    this.userEffectBindings = this.facts.userEffectBindings;
+    this.userImportBindings = this.facts.userImportBindings;
+    this.variantFields = this.facts.variantFields;
   }
 
   public emit(): string {
@@ -998,7 +502,7 @@ export class Emitter {
       }
     }
     const generatedEsToolkitImports = Array.from(this.esToolkitImports)
-      .filter((name) => !this.userEsToolkitBindings.has(name))
+      .filter((name) => !this.facts.userEsToolkitBindings.has(name))
       .map((name) => (name === "slug" ? "kebabCase as slug" : name))
       .sort((a, b) => a.localeCompare(b));
     if (generatedEsToolkitImports.length > 0) {
@@ -1166,25 +670,8 @@ export class Emitter {
     return this.bindings.get(name)?.typeAnnotation;
   }
 
-  private unwrapTypeAlias(
-    type: TypeNode | undefined,
-    visited: Set<string> = new Set(),
-  ): TypeNode | undefined {
-    let curr = type;
-    while (
-      curr?.kind === "TypeReferenceNode" &&
-      !curr.typeArgs?.length &&
-      this.typeSignatureSchemas.has(curr.name.name) &&
-      !visited.has(curr.name.name)
-    ) {
-      visited.add(curr.name.name);
-      curr = this.typeSignatureSchemas.get(curr.name.name);
-    }
-    return curr;
-  }
-
   public getTypeNodeForExpression(expr: Expression): TypeNode | undefined {
-    return this.unwrapTypeAlias(
+    return this.facts.unwrapTypeAlias(
       this.resolveExpressionTypeNode(expr, new Set()),
     );
   }
@@ -1231,18 +718,18 @@ export class Emitter {
     object: TypeNode | undefined,
     key: string,
   ): TypeNode | undefined {
-    let record = this.unwrapTypeAlias(object);
+    let record = this.facts.unwrapTypeAlias(object);
     if (record?.kind === "TypeReferenceNode") {
       const name = record.name.name;
-      const known = this.nullishSchemaFields.get(name)?.get(key);
+      const known = this.facts.nullishSchemaFields.get(name)?.get(key);
       if (known) return known;
       // Only resolve local names in this module. Imported field paths are
       // resolved in the module that owns the schema.
       if (this.declaredTypeNames.has(name)) {
-        const field = this.schemaRecordFields
+        const field = this.facts.schemaRecordFields
           .get(name)
           ?.find((f) => f.name.name === key);
-        const child = this.unwrapTypeAlias(field?.typeAnnotation);
+        const child = this.facts.unwrapTypeAlias(field?.typeAnnotation);
         if (this.isRecordType(child)) return child;
       }
       record =
@@ -1259,8 +746,8 @@ export class Emitter {
     return (
       type?.kind === "RecordTypeNode" ||
       (type?.kind === "TypeReferenceNode" &&
-        (this.nullishSchemaFields.has(type.name.name) ||
-          this.schemaRecordFields.has(type.name.name) ||
+        (this.facts.nullishSchemaFields.has(type.name.name) ||
+          this.facts.schemaRecordFields.has(type.name.name) ||
           this.recordContracts.has(type.name.name)))
     );
   }
@@ -1283,7 +770,7 @@ export class Emitter {
       }
       return;
     }
-    const resolved = this.unwrapTypeAlias(type);
+    const resolved = this.facts.unwrapTypeAlias(type);
     const result =
       resolved?.kind === "FunctionTypeNode" ? resolved.returnType : resolved;
     const retain =
@@ -1612,7 +1099,7 @@ export class Emitter {
       case "Identifier":
       case "UpperIdentifier":
         if (
-          this.staticSchemas.has(expr.name) &&
+          this.facts.staticSchemas.has(expr.name) &&
           !this.recordContracts.has(expr.name) &&
           !this.bindings.has(expr.name) &&
           !this.parameterScopes.some((scope) => scope.has(expr.name)) &&
@@ -1664,7 +1151,7 @@ export class Emitter {
         return this.emitCallExpression(expr);
       case "ServiceLayerExpression": {
         if (expr.service.kind === "UpperIdentifier") {
-          const service = this.services.get(expr.service.name);
+          const service = this.facts.services.get(expr.service.name);
           const record =
             expr.implementation.kind === "EffectBlockExpression"
               ? expr.implementation.finalExpression
@@ -2250,7 +1737,7 @@ export class Emitter {
     if (
       type?.kind !== "TypeReferenceNode" ||
       type.typeArgs?.length ||
-      !this.decodedJsParameters.has(type) ||
+      !this.facts.decodedJsParameters.has(type) ||
       this.recordContracts.has(type.name.name)
     )
       return;
@@ -2470,22 +1957,14 @@ export class Emitter {
     return `pipe(\n  ${formattedStages.join(",\n  ")}\n)`;
   }
 
-  private canEmitGenericTaggedUnion(decl: SchemaDeclaration): boolean {
-    if (decl.body.kind !== "TaggedUnionSchema" || !decl.typeParams?.length)
-      return false;
-    if (this.recursiveTaggedUnions.has(decl.id.name)) return false;
-    if (isSchemaBindingShadowed(this)) return false;
-    return genericSchemaParametersAreSupported(decl);
-  }
-
   public isUserBinding(name: string): boolean {
     return (
       this.bindings.has(name) ||
-      this.destructuredBindings.has(name) ||
+      this.facts.destructuredBindings.has(name) ||
       this.variableTypeScopes.some((scope) => scope.has(name)) ||
       this.userImportBindings.has(name) ||
       this.userEffectBindings.has(name) ||
-      this.userEsToolkitBindings.has(name) ||
+      this.facts.userEsToolkitBindings.has(name) ||
       this.declaredTypeNames.has(name) ||
       this.parameterScopes.some((scope) => scope.has(name))
     );
@@ -2493,7 +1972,7 @@ export class Emitter {
 
   public isImportedNamespace(name: string): boolean {
     return (
-      this.moduleNamespaceBindings.has(name) &&
+      this.facts.moduleNamespaceBindings.has(name) &&
       !this.bindings.has(name) &&
       !this.parameterScopes.some((scope) => scope.has(name)) &&
       !this.localBindingScopes.some((scope) => scope.has(name))
@@ -3219,7 +2698,7 @@ export class Emitter {
       getRecordTypeNode: (name) => this.getRecordTypeNode(name),
       getVariantFields: (name) => this.variantFields.get(name),
       isTaggedUnionVariant: (type, variant) =>
-        this.taggedUnionVariants.get(type)?.has(variant) ?? false,
+        this.facts.taggedUnionVariants.get(type)?.has(variant) ?? false,
       recordContracts: this.recordContracts,
       isOptionalParameter: (name) => this.isOptionalParameter(name),
       isOptionalValue: (expression) => this.isOptionalValue(expression),
@@ -3229,15 +2708,15 @@ export class Emitter {
       emitTaggedMatch: (expression, arms, inputType, source) =>
         emitTaggedMatch(
           {
-            taggedUnionVariants: this.taggedUnionVariants,
-            taggedUnionParameters: this.taggedUnionParameters,
+            taggedUnionVariants: this.facts.taggedUnionVariants,
+            taggedUnionParameters: this.facts.taggedUnionParameters,
             localBindingScopes: this.localBindingScopes,
-            importedTaggedUnionNames: this.importedTaggedUnionNames,
+            importedTaggedUnionNames: this.facts.importedTaggedUnionNames,
             getTypeNodeForExpression: (value) =>
               this.getTypeNodeForExpression(value),
             parameterScopes: this.parameterScopes,
             bindings: this.bindings,
-            importedTaggedFactories: this.importedTaggedFactories,
+            importedTaggedFactories: this.facts.importedTaggedFactories,
             collectBindingNames: (target) => this.collectBindingNames(target),
             emitExpression: (value) => this.emitExpression(value),
             emitTypeParameters: (params, arrow) =>

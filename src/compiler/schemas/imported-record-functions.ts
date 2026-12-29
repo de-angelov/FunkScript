@@ -20,7 +20,7 @@ import type {
 import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
-import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
+import { findRecursiveTaggedUnions } from "../schemas/recursive-unions.js";
 import { isRecordContract, recordContractType } from "../record-contracts.js";
 import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
 import {

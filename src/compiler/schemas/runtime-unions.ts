@@ -1,7 +1,7 @@
 import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import { isEffectSchemaValue, isRecordContract } from "../record-contracts.js";
 import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
-import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
+import { findRecursiveTaggedUnions } from "../schemas/recursive-unions.js";
 import {
   GENERIC_SCHEMA_PRIMITIVE_NAMES,
   SCHEMA_PRIMITIVE_NAMES,

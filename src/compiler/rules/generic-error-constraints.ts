@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
-import { findRecursiveTaggedUnions } from "../../emitter/schemas.js";
+import { findRecursiveTaggedUnions } from "../schemas/recursive-unions.js";
 import { isRecordContract } from "../record-contracts.js";
 import { genericSchemaParametersAreSupported } from "../schemas/generic-parameters.js";
 import {
