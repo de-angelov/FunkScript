@@ -1985,3 +1985,9 @@ export { server: { host: boundHost }, tags: [head], ignored: _ }: Config = rawCo
     });
   });
 });
+
+it("executes Effect Result helpers in the default test runtime", async () => {
+  const { run } = await execute(`import { Result } from "effect"
+export run = Result.succeed(42)`);
+  expect(run).toMatchObject({ _tag: "Success", success: 42 });
+});
