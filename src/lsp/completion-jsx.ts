@@ -63,9 +63,8 @@ type ScanFrame =
       braceDepth: number;
       lastSig: string;
       prevLastSig: string;
-      returnTo?: "string" | "jsx-tag" | "jsx-children";
     }
-  | { kind: "string"; returnTo: "code" | "jsx-tag" }
+  | { kind: "string" }
   | { kind: "jsx-children"; tagName: string }
   | {
       kind: "jsx-tag";
@@ -75,6 +74,21 @@ type ScanFrame =
       usedAttrs: Set<string>;
       currentAttr: string;
     };
+
+function codeFrame(lastSig: string): ScanFrame {
+  return { kind: "code", braceDepth: 0, lastSig, prevLastSig: "" };
+}
+
+function tagFrame(isClosing: boolean): ScanFrame {
+  return {
+    kind: "jsx-tag",
+    isClosing,
+    tagName: "",
+    phase: "name",
+    usedAttrs: new Set(),
+    currentAttr: "",
+  };
+}
 
 function isJsxOpenStart(
   lastSig: string,
@@ -92,9 +106,7 @@ function isJsxOpenStart(
 
 /** Scans `.funx` source up to cursor to determine the active JSX syntactic context. */
 export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
-  const stack: ScanFrame[] = [
-    { kind: "code", braceDepth: 0, lastSig: "", prevLastSig: "" },
-  ];
+  const stack: ScanFrame[] = [codeFrame("")];
   let i = 0;
   const len = sourceUpToCursor.length;
 
@@ -113,13 +125,7 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
         continue;
       }
       if (ch === "{") {
-        stack.push({
-          kind: "code",
-          braceDepth: 0,
-          lastSig: "{",
-          prevLastSig: "",
-          returnTo: "string",
-        });
+        stack.push(codeFrame("{"));
         i++;
         continue;
       }
@@ -130,36 +136,16 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
     if (top.kind === "jsx-children") {
       if (ch === "<") {
         if (sourceUpToCursor[i + 1] === "/") {
-          stack.push({
-            kind: "jsx-tag",
-            isClosing: true,
-            tagName: "",
-            phase: "name",
-            usedAttrs: new Set(),
-            currentAttr: "",
-          });
+          stack.push(tagFrame(true));
           i += 2;
           continue;
         }
-        stack.push({
-          kind: "jsx-tag",
-          isClosing: false,
-          tagName: "",
-          phase: "name",
-          usedAttrs: new Set(),
-          currentAttr: "",
-        });
+        stack.push(tagFrame(false));
         i++;
         continue;
       }
       if (ch === "{") {
-        stack.push({
-          kind: "code",
-          braceDepth: 0,
-          lastSig: "{",
-          prevLastSig: "",
-          returnTo: "jsx-children",
-        });
+        stack.push(codeFrame("{"));
         i++;
         continue;
       }
@@ -233,19 +219,13 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
         }
         if (ch === '"') {
           top.phase = "attrs";
-          stack.push({ kind: "string", returnTo: "jsx-tag" });
+          stack.push({ kind: "string" });
           i++;
           continue;
         }
         if (ch === "{") {
           top.phase = "attrs";
-          stack.push({
-            kind: "code",
-            braceDepth: 0,
-            lastSig: "{",
-            prevLastSig: "",
-            returnTo: "jsx-tag",
-          });
+          stack.push(codeFrame("{"));
           i++;
           continue;
         }
@@ -279,18 +259,12 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
         continue;
       }
       if (ch === '"') {
-        stack.push({ kind: "string", returnTo: "jsx-tag" });
+        stack.push({ kind: "string" });
         i++;
         continue;
       }
       if (ch === "{") {
-        stack.push({
-          kind: "code",
-          braceDepth: 0,
-          lastSig: "{",
-          prevLastSig: "",
-          returnTo: "jsx-tag",
-        });
+        stack.push(codeFrame("{"));
         i++;
         continue;
       }
@@ -321,7 +295,7 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
     if (ch === '"') {
       top.prevLastSig = top.lastSig;
       top.lastSig = '"';
-      stack.push({ kind: "string", returnTo: "code" });
+      stack.push({ kind: "string" });
       i++;
       continue;
     }
@@ -337,7 +311,7 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
         top.braceDepth--;
         top.prevLastSig = top.lastSig;
         top.lastSig = "}";
-      } else if (top.returnTo) {
+      } else if (stack.length > 1) {
         stack.pop();
       }
       i++;
@@ -346,26 +320,12 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
     if (ch === "<") {
       const next = sourceUpToCursor[i + 1];
       if (next === "/") {
-        stack.push({
-          kind: "jsx-tag",
-          isClosing: true,
-          tagName: "",
-          phase: "name",
-          usedAttrs: new Set(),
-          currentAttr: "",
-        });
+        stack.push(tagFrame(true));
         i += 2;
         continue;
       }
       if (isJsxOpenStart(top.lastSig, top.prevLastSig, next)) {
-        stack.push({
-          kind: "jsx-tag",
-          isClosing: false,
-          tagName: "",
-          phase: "name",
-          usedAttrs: new Set(),
-          currentAttr: "",
-        });
+        stack.push(tagFrame(false));
         i++;
         continue;
       }
