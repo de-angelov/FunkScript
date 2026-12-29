@@ -1991,3 +1991,18 @@ it("executes Effect Result helpers in the default test runtime", async () => {
 export run = Result.succeed(42)`);
   expect(run).toMatchObject({ _tag: "Success", success: 42 });
 });
+
+it("preserves exponentiation precedence and parenthesizes unary left operands", async () => {
+  const exports = await execute(`
+export addPow = (1 + 2) ** 3
+export mulPow = (2 * 3) ** 2
+export leftAssocPow = (2 ** 3) ** 2
+export rightAssocPow = 2 ** 3 ** 2
+export negPow = (-3) ** 2
+`);
+  expect(exports.addPow).toBe(27);
+  expect(exports.mulPow).toBe(36);
+  expect(exports.leftAssocPow).toBe(64);
+  expect(exports.rightAssocPow).toBe(512);
+  expect(exports.negPow).toBe(9);
+});

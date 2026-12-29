@@ -39,6 +39,8 @@ export function emitBinaryExpression(
       case "/":
       case "%":
         return 7;
+      case "**":
+        return 8;
       default:
         return 6;
     }
@@ -51,12 +53,20 @@ export function emitBinaryExpression(
   ): string => {
     let emitted = ctx.emitExpression(operand);
     if (operand.kind === "FunctionExpression") emitted = `(${emitted})`;
+    if (
+      parenthesize &&
+      expr.operator === "**" &&
+      side === "left" &&
+      operand.kind === "UnaryExpression"
+    ) {
+      emitted = `(${emitted})`;
+    }
     if (parenthesize && operand.kind === "BinaryExpression") {
       const childPrecedence = precedence(operand.operator);
-      if (
-        childPrecedence < parentPrecedence ||
-        (childPrecedence === parentPrecedence && side === "right")
-      ) {
+      const samePrecedenceNeedsParens =
+        childPrecedence === parentPrecedence &&
+        (expr.operator === "**" ? side === "left" : side === "right");
+      if (childPrecedence < parentPrecedence || samePrecedenceNeedsParens) {
         emitted = `(${emitted})`;
       }
     }
