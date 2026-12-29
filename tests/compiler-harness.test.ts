@@ -7,6 +7,7 @@ import {
   compileAndRun,
   execute,
   evalExpression,
+  evalTypescript,
   typeCheck,
   expectNoDiagnostics,
   expectDiagnostic,
@@ -39,6 +40,45 @@ describe("Reusable Compiler Test Harness", () => {
   });
 
   describe("Execution and Compile-and-Run helpers", () => {
+    it("preserves module-like text and ignores declarations in comments", () => {
+      const text = 'import { Foo } from "lib"; export const ghost = 1;';
+      const result = evalTypescript(`// export const ignored = 1;
+import { Result } from "effect";
+export const note = '${text}';
+export const value = Result.succeed(42);`);
+      expect(result.exports).toEqual({
+        note: text,
+        value: expect.objectContaining({ success: 42 }),
+      });
+    });
+    it("resolves renamed exports while keeping injected names local to each evaluation", () => {
+      const code = "const Result = custom; export { Result as answer };";
+      for (const custom of [42, 7]) {
+        const evaluated = evalTypescript(code, {
+          scope: { custom },
+          expression: "Result",
+        });
+        expect(evaluated).toEqual({
+          exports: { answer: custom },
+          result: custom,
+        });
+      }
+    });
+
+    it("exposes destructured bindings and default values, excluding type-only exports", () => {
+      const code = `export type Label = string;
+export const { value: label, count } = {value:"items",count:2};
+const defaultExport = label;
+export default defaultExport;`;
+      expect(evalTypescript(code).exports).toEqual({
+        label: "items",
+        count: 2,
+        default: "items",
+      });
+      expect(evalTypescript(code, { exports: ["count"] }).exports).toEqual({
+        count: 2,
+      });
+    });
     it("compiles and executes arithmetic and lambdas", async () => {
       const code = `
 export add = (a: Number, b: Number) => a + b

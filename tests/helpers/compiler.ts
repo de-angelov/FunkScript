@@ -215,59 +215,102 @@ export function getDefaultRuntimeScope(): Record<string, any> {
 }
 
 /**
- * Extracts exported identifier names from TypeScript source code.
- */
-export function extractExportedNames(typescript: string): string[] {
-  const exportedNames: string[] = [];
-  const declRegex =
-    /\bexport\s+(?:const|let|var|function\*?|class)\s+([A-Za-z0-9_$]+)/g;
-  let matchDecl: RegExpExecArray | null;
-  while ((matchDecl = declRegex.exec(typescript)) !== null) {
-    if (matchDecl[1] && !exportedNames.includes(matchDecl[1])) {
-      exportedNames.push(matchDecl[1]);
-    }
-  }
-
-  const namedExportRegex = /\bexport\s*\{([^}]+)\}/g;
-  let matchNamed: RegExpExecArray | null;
-  while ((matchNamed = namedExportRegex.exec(typescript)) !== null) {
-    for (const part of matchNamed[1].split(",")) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      const asMatch = trimmed.match(/(?:^|\s+)as\s+([A-Za-z0-9_$]+)/);
-      const id = asMatch ? asMatch[1] : trimmed.split(/\s+/)[0];
-      if (id && !exportedNames.includes(id)) {
-        exportedNames.push(id);
-      }
-    }
-  }
-
-  return exportedNames;
-}
-
-/**
- * Evaluates emitted TypeScript in a sandboxed Function with Effect ecosystem globals and custom scope.
+ * Evaluate a module with the supplied imports. Work on the transpiler's JS
+ * statements so comments, string literals and type-only names stay out of the
+ * export list, without parsing the module a second time.
  */
 export function evalTypescript(
   typescript: string,
   options?: EvalOptions,
 ): EvalResult {
-  // Transpile TypeScript to modern JavaScript, removing types and interfaces cleanly
-  const jsTranspiled = ts.transpile(typescript, {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
+  const bindings = new Map<string, string>();
+  function collect(name: ts.BindingName): void {
+    if (ts.isIdentifier(name)) bindings.set(name.text, name.text);
+    else
+      for (const element of name.elements)
+        if (ts.isBindingElement(element)) collect(element.name);
+  }
+
+  const prepare: ts.TransformerFactory<ts.SourceFile> =
+    ({ factory }) =>
+    (file) => {
+      const statements: ts.Statement[] = [];
+      for (const node of file.statements) {
+        if (ts.isImportDeclaration(node)) continue;
+        if (ts.isExportDeclaration(node)) {
+          if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+            for (const item of node.exportClause.elements)
+              bindings.set(
+                item.name.text,
+                (item.propertyName ?? item.name).text,
+              );
+          }
+          continue;
+        }
+        if (ts.isExportAssignment(node)) {
+          let defaultName = "defaultExport";
+          while (typescript.includes(defaultName)) defaultName += "_";
+          statements.push(
+            factory.createVariableStatement(
+              undefined,
+              factory.createVariableDeclarationList(
+                [
+                  factory.createVariableDeclaration(
+                    defaultName,
+                    undefined,
+                    undefined,
+                    node.expression,
+                  ),
+                ],
+                ts.NodeFlags.Const,
+              ),
+            ),
+          );
+          bindings.set("default", defaultName);
+          continue;
+        }
+        if (
+          (ts.isVariableStatement(node) ||
+            ts.isFunctionDeclaration(node) ||
+            ts.isClassDeclaration(node)) &&
+          node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+        ) {
+          if (ts.isVariableStatement(node)) {
+            for (const decl of node.declarationList.declarations)
+              collect(decl.name);
+          } else if (node.name) {
+            bindings.set(
+              node.modifiers.some(
+                (m) => m.kind === ts.SyntaxKind.DefaultKeyword,
+              )
+                ? "default"
+                : node.name.text,
+              node.name.text,
+            );
+          }
+          statements.push(
+            factory.replaceModifiers(
+              node,
+              ts
+                .getModifiers(node)
+                ?.filter(
+                  (m) =>
+                    m.kind !== ts.SyntaxKind.ExportKeyword &&
+                    m.kind !== ts.SyntaxKind.DefaultKeyword,
+                ),
+            ),
+          );
+        } else statements.push(node);
+      }
+      return factory.updateSourceFile(file, statements);
+    };
+  const { outputText: jsCleaned } = ts.transpileModule(typescript, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    },
+    transformers: { after: [prepare] },
   });
-
-  // Strip imports (provided via runtime scope) and convert exports to local bindings
-  const jsCleaned = jsTranspiled
-    .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?/g, "")
-    .replace(/^\s*import\s+.*$/gm, "")
-    .replace(/\bexport\s+default\s+/g, "const defaultExport = ")
-    .replace(/\bexport\s+(const|let|var|function\*?|class)\b/g, "$1 ")
-    .replace(/\bexport\s*\{[^}]*\};?/g, "")
-    .replace(/\bexport\s+/g, "");
-
-  const exportNames = options?.exports ?? extractExportedNames(typescript);
 
   const scope = {
     ...getDefaultRuntimeScope(),
@@ -277,8 +320,10 @@ export function evalTypescript(
   const scopeKeys = Object.keys(scope);
   const scopeValues = Object.values(scope);
 
-  const returnExports =
-    exportNames.length > 0 ? `{ ${exportNames.join(", ")} }` : "{}";
+  const exportNames = options?.exports ?? [...bindings.keys()];
+  const returnExports = exportNames
+    .map((name) => `[${JSON.stringify(name)}]: ${bindings.get(name) ?? name}`)
+    .join(", ");
   const returnResult = options?.expression
     ? `(${options.expression})`
     : "undefined";
@@ -289,7 +334,7 @@ export function evalTypescript(
 ${jsCleaned}
 
 return {
-  exports: ${returnExports},
+  exports: { ${returnExports} },
   result: ${returnResult}
 };
 }
