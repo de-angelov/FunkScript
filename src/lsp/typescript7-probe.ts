@@ -1,5 +1,5 @@
 import { builtinModules } from "node:module";
-import { statSync } from "node:fs";
+import { diskInputStamp } from "../compiler/disk-input.js";
 import * as path from "node:path";
 import type { SourceFile } from "typescript71/ast";
 import { createFileSystemLayer } from "typescript71/fs";
@@ -52,22 +52,6 @@ function closeEditorNative(state: NonNullable<typeof editorNative>): void {
   for (const project of state.projects.values()) project.snapshot.dispose();
   state.projects.clear();
   state.api.close();
-}
-
-function diskInputStamp(file: string): string | undefined {
-  try {
-    const stat = statSync(file, { bigint: true });
-    return `${stat.dev}:${stat.ino}:${stat.mode}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
-  } catch (error) {
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      (error.code === "ENOENT" || error.code === "ENOTDIR")
-    )
-      return "missing";
-    return undefined;
-  }
 }
 
 function editorDiskInputs(

@@ -1,3 +1,4 @@
+import { statFingerprint } from "./disk-input.js";
 import { realpathSync, statSync } from "node:fs";
 import { serverFS, type FileSystemCallbacks } from "typescript71/fs";
 import { API, type RawCompilerOptions } from "typescript71/sync";
@@ -28,7 +29,7 @@ function readObservation(
         : stat.isFile()
           ? "file"
           : "other";
-    return `${stat.dev}:${stat.ino}:${stat.mode}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+    return statFingerprint(stat);
   } catch (error) {
     if (isFileNotFoundError(error)) return "missing";
     // Let the native host handle filesystem errors. An unreadable observation

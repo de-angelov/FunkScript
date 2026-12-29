@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import { statSync } from "node:fs";
+import { diskInputStamp } from "../compiler/disk-input.js";
 import { performance } from "node:perf_hooks";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,30 +33,14 @@ function importSourceDiskInputs(
   for (const sourcePath of paths) {
     const file = path.resolve(sourcePath);
     if (file !== path.resolve(filename) && !openSources.has(file)) {
-      const stamp = importSourceDiskStamp(file);
+      const stamp = diskInputStamp(file);
       if (stamp !== undefined) inputs.set(file, stamp);
     }
     const directory = path.dirname(file);
-    const directoryStamp = importSourceDiskStamp(directory);
+    const directoryStamp = diskInputStamp(directory);
     if (directoryStamp !== undefined) inputs.set(directory, directoryStamp);
   }
   return inputs;
-}
-
-function importSourceDiskStamp(file: string): string | undefined {
-  try {
-    const stat = statSync(file, { bigint: true });
-    return `${stat.dev}:${stat.ino}:${stat.mode}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
-  } catch (error) {
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      (error.code === "ENOENT" || error.code === "ENOTDIR")
-    )
-      return "missing";
-    return undefined;
-  }
 }
 
 export interface SignatureHelpTiming {
@@ -204,7 +188,7 @@ export function findSignatureHelp(
     let imports = cache?.getImportSources(
       uri,
       importsSignature,
-      importSourceDiskStamp,
+      diskInputStamp,
     );
     importCacheHit = imports !== undefined;
     if (imports) {
