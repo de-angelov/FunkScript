@@ -250,19 +250,20 @@ function emitParallelTasks(
     } while (usedNames.includes(key));
     return key;
   }
-  let hasDestructuring = false;
+  let needsUnpacking = false;
 
   for (const s of expr.body) {
     if (s.kind === "EffectBindStatement") {
-      const isIdentifier = s.id.kind === "Identifier";
-      hasDestructuring ||= !isIdentifier;
-      const key = isIdentifier ? (s.id as Identifier).name : syntheticKey();
+      // Keep __proto__ out of the task dictionary and restore the binding after Effect.all.
+      const directKey = s.id.kind === "Identifier" && s.id.name !== "__proto__";
+      needsUnpacking ||= !directKey;
+      const key = directKey ? (s.id as Identifier).name : syntheticKey();
       const effectVal = emitEffectCall(ctx, s.effect);
       entries.push(
-        `      ${isIdentifier ? key : JSON.stringify(key)}: ${effectVal}`,
+        `      ${directKey ? key : JSON.stringify(key)}: ${effectVal}`,
       );
       bindings.push({ resultKey: key, target: s.id });
-      if (isIdentifier) boundNames.push(key);
+      if (directKey) boundNames.push(key);
     } else if (s.kind === "EffectDiscardStatement") {
       const effectVal = emitEffectCall(ctx, s.effect);
       entries.push(`      ${JSON.stringify(syntheticKey())}: ${effectVal}`);
@@ -303,7 +304,7 @@ function emitParallelTasks(
     expr.finalExpression.kind === "RecordExpression"
       ? `(${emittedReturn})`
       : emittedReturn;
-  if (hasDestructuring) {
+  if (needsUnpacking) {
     let resultName = "__funkscriptParResult";
     // The callback must also leave captured names from locals and outer scopes visible.
     while (usedNames.includes(resultName) || retExpr.includes(resultName))

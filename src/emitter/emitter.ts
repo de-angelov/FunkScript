@@ -1586,6 +1586,8 @@ export class Emitter {
           if (e.kind === "ShorthandEntry" && !this.options.markCallArguments) {
             return this.emitIdentifier(e.key);
           }
+          // In object literals only a computed key creates an ordinary __proto__ field.
+          if (keyName === "__proto__") return `["__proto__"]: ${val}`;
           const key = emitPropertyKey(keyName);
           return `${key === keyName ? this.emitIdentifier(e.key) : key}: ${val}`;
         }

@@ -125,3 +125,15 @@ ${local}  { x } <- Effect.succeed({ x: 1 })
     expect(await Effect.runPromise(result.run)).toBe(99);
   },
 );
+
+it("preserves __proto__ as an own field on records and parallel results", async () => {
+  const { plain, run } = await execute(`export plain = { __proto__: 42 }
+export run = par {
+  __proto__ <- Effect.succeed(42)
+}`);
+  for (const value of [plain, await Effect.runPromise(run)]) {
+    expect(Object.keys(value)).toEqual(["__proto__"]);
+    expect(value["__proto__"]).toBe(42);
+    expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+  }
+});
