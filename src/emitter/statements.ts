@@ -229,18 +229,20 @@ export function emitParBlockExpression(
       : [],
   );
   let syntheticIndex = 0;
+  function syntheticKey(): string {
+    let key: string;
+    do {
+      key = `__funkscriptPar${syntheticIndex++}`;
+    } while (usedNames.includes(key));
+    return key;
+  }
   let hasDestructuring = false;
 
   for (const s of expr.body) {
     if (s.kind === "EffectBindStatement") {
       const isIdentifier = s.id.kind === "Identifier";
       hasDestructuring ||= !isIdentifier;
-      let key = isIdentifier
-        ? (s.id as Identifier).name
-        : `__funkscriptPar${syntheticIndex++}`;
-      while (!isIdentifier && usedNames.includes(key)) {
-        key = `__funkscriptPar${syntheticIndex++}`;
-      }
+      const key = isIdentifier ? (s.id as Identifier).name : syntheticKey();
       const effectVal = emitEffectCall(ctx, s.effect);
       entries.push(
         `      ${isIdentifier ? key : JSON.stringify(key)}: ${effectVal}`,
@@ -249,7 +251,7 @@ export function emitParBlockExpression(
       if (isIdentifier) boundNames.push(key);
     } else if (s.kind === "EffectDiscardStatement") {
       const effectVal = emitEffectCall(ctx, s.effect);
-      entries.push(`      _: ${effectVal}`);
+      entries.push(`      ${JSON.stringify(syntheticKey())}: ${effectVal}`);
     }
   }
 
@@ -260,7 +262,7 @@ export function emitParBlockExpression(
   const allCall = `Effect.all(${dict}, { concurrency: ${concurrencyArg} })`;
 
   const isExactShorthand =
-    !hasDestructuring &&
+    entries.length === boundNames.length &&
     (!expr.hasExplicitReturn ||
       (expr.finalExpression.kind === "RecordExpression" &&
         expr.finalExpression.entries.length === boundNames.length &&
