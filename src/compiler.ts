@@ -18,7 +18,7 @@ import type { CompilePolicy, DepthPaths } from "./compiler/project-config.js";
 import { generateSourceMap } from "./compiler/source-map.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
-import { prepareAssemblyScript } from "./emitter/assemblyscript.js";
+import { prepareAssemblyScript } from "./compiler/assemblyscript/compilation.js";
 import { Emitter, type EmitterOptions } from "./emitter/emitter.js";
 import { FunkScriptError, toErrorMessage } from "./errors.js";
 import { Lexer, type LexerError } from "./lexer/lexer.js";

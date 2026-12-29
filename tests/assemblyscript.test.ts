@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { Effect, Exit, Stream } from "effect";
 import { format } from "../src/formatter/index.js";
 import { FunkScriptError } from "../src/errors.js";
-import { loadAssemblyScriptCompiler } from "../src/emitter/assemblyscript.js";
+import { loadAssemblyScriptCompiler } from "../src/compiler/assemblyscript/loader.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { compileString } from "../src/compiler.js";
 import { findHoverAsync } from "../src/lsp/hover.js";
