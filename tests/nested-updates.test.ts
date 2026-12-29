@@ -30,3 +30,11 @@ export run = { ...base, ...extra(), user.name: change(), ...replace(), user.name
   expect(run).toEqual({ active: 1, user: { name: "Kim", id: 2 } });
   expect(base.user.name).toBe("Ann");
 });
+
+it("keeps user draft names visible inside nested updates", async () => {
+  const { run } = await execute(`base = { name: "Ann", user: { name: "Ann" } }
+draft = { name: "Sam" }
+draft_ = "!"
+export run = { ...base, user.name: draft.name + draft_ }`);
+  expect(run.user.name).toBe("Sam!");
+});

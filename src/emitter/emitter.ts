@@ -1521,13 +1521,17 @@ export class Emitter {
             const entry = expr.entries[i];
             if (entry.kind !== "DotPathEntry") break;
             const path = entry.path.map((p) => p.name).join(".");
-            mutations.push(
-              `  draft.${path} = ${this.emitExpression(entry.value)};`,
-            );
+            mutations.push(`.${path} = ${this.emitExpression(entry.value)};`);
             i++;
           }
-          if (mutations.length)
-            base = `create(${base ?? "{}"}, (draft) => {\n${mutations.join("\n")}\n})`;
+          if (mutations.length) {
+            let draft = "draft";
+            while (mutations.some((text) => text.includes(draft))) draft += "_";
+            const body = mutations
+              .map((text) => `  ${draft}${text}`)
+              .join("\n");
+            base = `create(${base ?? "{}"}, (${draft}) => {\n${body}\n})`;
+          }
         }
         return base ?? "{}";
       }
