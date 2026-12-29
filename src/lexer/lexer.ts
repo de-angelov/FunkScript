@@ -1472,25 +1472,25 @@ export class Lexer {
       return;
     }
 
+    // Named tags and fragments share the same transition on '>'.
+    if (char === ">") {
+      this.emitToken(TokenType.JSX_TAG_CLOSE, ">", 1);
+      if (top.kind === "tag") {
+        top.kind = "children";
+      } else {
+        this.jsxStack.pop();
+        if (
+          this.jsxStack.length > 0 &&
+          this.jsxStack[this.jsxStack.length - 1].kind === "children"
+        ) {
+          this.jsxStack.pop();
+        }
+      }
+      return;
+    }
+
     // Tag name
     if (!top.hasTagName) {
-      if (char === ">") {
-        // Empty fragment tag: <> or </>
-        this.emitToken(TokenType.JSX_TAG_CLOSE, ">", 1);
-        if (top.kind === "tag") {
-          top.kind = "children";
-        } else {
-          this.jsxStack.pop();
-          if (
-            this.jsxStack.length > 0 &&
-            this.jsxStack[this.jsxStack.length - 1].kind === "children"
-          ) {
-            this.jsxStack.pop();
-          }
-        }
-        return;
-      }
-
       const codePoint = this.peekCodePoint();
       if (this.isAlpha(codePoint) || codePoint === "_") {
         const startPos = this.currentPosition();
@@ -1530,23 +1530,6 @@ export class Lexer {
     if (this.matchAhead("/>")) {
       this.emitToken(TokenType.JSX_SLASH_CLOSE, "/>", 2);
       this.jsxStack.pop();
-      return;
-    }
-
-    // Tag close: '>'
-    if (char === ">") {
-      this.emitToken(TokenType.JSX_TAG_CLOSE, ">", 1);
-      if (top.kind === "tag") {
-        top.kind = "children";
-      } else {
-        this.jsxStack.pop();
-        if (
-          this.jsxStack.length > 0 &&
-          this.jsxStack[this.jsxStack.length - 1].kind === "children"
-        ) {
-          this.jsxStack.pop();
-        }
-      }
       return;
     }
 
