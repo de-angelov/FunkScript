@@ -1,6 +1,5 @@
 import type {
   ArrayExpression,
-  BindingTarget,
   Expression,
   Identifier,
   Parameter,
@@ -364,22 +363,13 @@ function parseParenthesizedExpression(ctx: Parser): Expression {
       while (ctx.matchContinuation(TokenType.COMMA)) {
         if (ctx.check(TokenType.RPAREN)) break;
         ctx.skipContinuationLayout();
-        let isRest = false;
-        let dotSpan: Span | undefined;
-        if (ctx.match(TokenType.DOTDOTDOT)) {
-          isRest = true;
-          dotSpan = ctx.previous().span;
-        }
-        let pTarget: BindingTarget;
-        if (ctx.check(TokenType.LBRACE) || ctx.check(TokenType.LBRACKET)) {
-          pTarget = ctx.parseBindingPattern();
-        } else {
-          pTarget = ctx.parseIdentifier();
-        }
-        const p = ctx.parseValueParameter(pTarget, true, isRest);
-        if (dotSpan) {
-          p.span = { start: dotSpan.start, end: p.span.end };
-        }
+        const {
+          name,
+          isRest,
+          start: parameterStart,
+        } = ctx.parseParameterTarget();
+        const p = ctx.parseValueParameter(name, true, isRest);
+        if (isRest) p.span = { start: parameterStart, end: p.span.end };
         params.push(p);
       }
 

@@ -1,12 +1,10 @@
 import type {
-  BindingTarget,
   EffectTypeNode,
   Expression,
   FunctionExpression,
   Identifier,
   Parameter,
   RecordTypeField,
-  Span,
   TypeNode,
   TypeParameter,
   UpperIdentifier,
@@ -94,18 +92,11 @@ export function parseFunctionTypeNode(ctx: TypesParserContext): TypeNode {
       const params: Parameter[] = [];
       if (!ctx.check(TokenType.RPAREN)) {
         do {
-          let isRest = false;
-          let dotSpan: Span | undefined;
-          if (ctx.match(TokenType.DOTDOTDOT)) {
-            isRest = true;
-            dotSpan = ctx.previous().span;
-          }
-          let pTarget: BindingTarget;
-          if (ctx.check(TokenType.LBRACE) || ctx.check(TokenType.LBRACKET)) {
-            pTarget = ctx.parseBindingPattern();
-          } else {
-            pTarget = ctx.parseIdentifier();
-          }
+          const {
+            name,
+            isRest,
+            start: parameterStart,
+          } = ctx.parseParameterTarget();
           if (ctx.match(TokenType.QUESTION)) {
             throw new ParseError(
               "Optional '?' parameter syntax is disabled in FunkScript; use 'Option<T>' instead",
@@ -116,11 +107,11 @@ export function parseFunctionTypeNode(ctx: TypesParserContext): TypeNode {
           const pType = parseTypeNode(ctx);
           params.push({
             kind: "Parameter",
-            name: pTarget,
+            name,
             typeAnnotation: pType,
             isRest: isRest ? true : undefined,
             span: {
-              start: dotSpan ? dotSpan.start : pTarget.span.start,
+              start: parameterStart,
               end: pType.span.end,
             },
           });

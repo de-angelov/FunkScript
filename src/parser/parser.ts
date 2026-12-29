@@ -409,6 +409,16 @@ export class Parser {
     return null;
   }
 
+  public parseParameterTarget() {
+    const start = this.peek().span.start;
+    const isRest = this.match(TokenType.DOTDOTDOT);
+    const name =
+      this.check(TokenType.LBRACE) || this.check(TokenType.LBRACKET)
+        ? this.parseBindingPattern()
+        : this.parseIdentifier();
+    return { start, isRest, name };
+  }
+
   public parseValueParameter(
     name: BindingTarget,
     nameOnlySpan = false,
