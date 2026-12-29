@@ -1,7 +1,5 @@
-import "../bun-compat.js";
+import "../bun-preload.js";
 import { getBunPluginRuntime } from "../bun-env.js";
-
-process.env.FUNKSCRIPT_BUN_PRELOADED = "1";
 
 // Import the FunkScript plugin dynamically: its static graph pulls in
 // TypeScript 7, and the compat loader registered by `bun-compat` must be in

@@ -9,6 +9,15 @@
  */
 export const EFFECT_PIPELINE_CATALOG_VERSION = "4.2.1";
 
+/** Built-in stages emitted directly, outside companion dispatch. */
+export const codecMethods: ReadonlyMap<string, string> = new Map([
+  ["decodeSync", "decodeUnknownSync"],
+  ["decodeJson", "decodeUnknownEffect"],
+  ["decodeJsonSync", "decodeUnknownSync"],
+  ["encodeJson", "encodeEffect"],
+  ["encodeJsonSync", "encodeSync"],
+]);
+
 export type PipelineCompanionModule =
   | "Array"
   | "Option"

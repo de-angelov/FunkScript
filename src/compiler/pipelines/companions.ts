@@ -1,4 +1,3 @@
-import { createResult } from "./result.js";
 import { inferStages } from "./stages.js";
 import { collectPipelines } from "./collection.js";
 import { analyzePipelineScopes } from "./scopes.js";
@@ -11,6 +10,19 @@ import { type StageResolution } from "./resolution.js";
 import { type PipelineCompanionModule } from "./catalog.js";
 import type { TypeScriptCompilationContext } from "../typescript-context.js";
 import { createTypeScript7Probe } from "../typescript7-probe.js";
+
+export function createResult(schemaCodecMembers: Set<number>) {
+  const pipelineCompanions = new Map<number, PipelineCompanionModule>();
+  return Object.assign(pipelineCompanions, {
+    pipelineCompanions,
+    stageResolutions: new Map<number, StageResolution>(),
+    stageInputCompanions: new Map<number, string>(),
+    bareStageResolutions: new Map<number, StageResolution>(),
+    directCallResolutions: new Map<number, StageResolution>(),
+    constructorCalls: new Set<number>(),
+    schemaCodecMembers,
+  });
+}
 
 export interface PipelineCompanionMap extends ReadonlyMap<
   number,

@@ -45,7 +45,7 @@ import {
   importedSchemaTypeTypeScript7,
   schemaDeclarationShapeTypeScript7,
 } from "./hover-ts7.js";
-import { isExpectedHoverError } from "./hover-utils.js";
+import { isExpectedHoverError } from "./hover-format.js";
 import {
   collectImportSources,
   sourcesFromDocuments,

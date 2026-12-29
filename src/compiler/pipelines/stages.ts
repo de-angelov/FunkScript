@@ -1,7 +1,6 @@
 import { unrollPipeline } from "./collection.js";
 import type { analyzePipelineScopes } from "./scopes.js";
 import { classifyTypes } from "./type-inference.js";
-import { codecMethods } from "./codecs.js";
 import * as ts from "typescript71/ast";
 import {
   SymbolFlags,
@@ -30,11 +29,12 @@ import {
 } from "./resolution.js";
 import {
   type PipelineCompanionModule,
+  codecMethods,
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
 } from "./catalog.js";
 import type { indexProbe } from "./probe-source.js";
-import type { createResult } from "./result.js";
+import type { createResult } from "./companions.js";
 export function inferStages(
   pipelines: readonly PipelineExpression[],
   scopes: ReturnType<typeof analyzePipelineScopes>,

@@ -1,4 +1,3 @@
-import { codecMethods } from "./codecs.js";
 import type {
   BindingDeclaration,
   Expression,
@@ -9,6 +8,7 @@ import type {
   TypeNode,
 } from "../../ast/types.js";
 import {
+  codecMethods,
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
   type PipelineCompanionModule,

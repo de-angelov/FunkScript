@@ -1,4 +1,5 @@
 import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
+import { FunkScriptError } from "../errors.js";
 import type {
   BindingDeclaration,
   ErrorDeclaration,
@@ -19,6 +20,10 @@ import type {
 } from "../ast/types.js";
 import { formatBindingTarget, formatTypeNode } from "./format-type.js";
 import { createTextDocument, lineTextAt } from "./text-document.js";
+
+export function isExpectedHoverError(error: unknown): boolean {
+  return error instanceof FunkScriptError || error instanceof URIError;
+}
 
 export function stripImportQualifiers(type: string): string {
   return type.replace(

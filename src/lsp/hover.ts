@@ -25,7 +25,7 @@ import {
   symbolHover,
   symbolHoverFromResult,
 } from "./hover-symbol.js";
-import { isExpectedHoverError } from "./hover-utils.js";
+import { isExpectedHoverError } from "./hover-format.js";
 import { findHoverInAst } from "./hover-ast.js";
 import {
   findJsxAttributeHover,

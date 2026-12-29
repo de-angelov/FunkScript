@@ -10,7 +10,7 @@ import {
   type AnalysisOptions,
 } from "../compiler/analysis/program-facts.js";
 import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
-import { codecMethods } from "../compiler/pipelines/codecs.js";
+import { codecMethods } from "../compiler/pipelines/catalog.js";
 import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import {
