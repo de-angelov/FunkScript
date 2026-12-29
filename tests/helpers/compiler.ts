@@ -276,7 +276,32 @@ export function evalTypescript(
           }
           continue;
         }
-        if (ts.isExportAssignment(node)) {
+        // A default declaration without a name cannot stand alone once
+        // the export modifier is removed. Bind it as a function/class expression.
+        let defaultValue: ts.Expression | undefined;
+        if (ts.isExportAssignment(node)) defaultValue = node.expression;
+        else if (ts.isFunctionDeclaration(node) && !node.name && node.body) {
+          defaultValue = factory.createFunctionExpression(
+            ts
+              .getModifiers(node)
+              ?.filter((m) => m.kind === ts.SyntaxKind.AsyncKeyword),
+            node.asteriskToken,
+            undefined,
+            node.typeParameters,
+            node.parameters,
+            node.type,
+            node.body,
+          );
+        } else if (ts.isClassDeclaration(node) && !node.name) {
+          defaultValue = factory.createClassExpression(
+            undefined,
+            undefined,
+            node.typeParameters,
+            node.heritageClauses,
+            node.members,
+          );
+        }
+        if (defaultValue) {
           let defaultName = "defaultExport";
           while (typescript.includes(defaultName)) defaultName += "_";
           statements.push(
@@ -288,7 +313,7 @@ export function evalTypescript(
                     defaultName,
                     undefined,
                     undefined,
-                    node.expression,
+                    defaultValue,
                   ),
                 ],
                 ts.NodeFlags.Const,

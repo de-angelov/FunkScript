@@ -204,3 +204,18 @@ it("resolves Effect aliases without overriding an explicit fixture or leaking im
     "undefined",
   );
 });
+
+it("evaluates anonymous default functions and classes alongside user bindings", async () => {
+  const fn = evalTypescript(
+    "export const defaultExport = 41; export default async function(){ return defaultExport + 1; }",
+  ).exports;
+  expect(fn.defaultExport).toBe(41);
+  expect(await fn.default()).toBe(42);
+  const klass = evalTypescript(
+    "export default class extends Array { first(){return this[0]} }",
+  ).exports.default;
+  expect(new klass(3, 5).first()).toBe(3);
+  const gen = evalTypescript("export default function*(){yield 42}").exports
+    .default;
+  expect([...gen()]).toEqual([42]);
+});
