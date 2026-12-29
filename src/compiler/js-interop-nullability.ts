@@ -39,7 +39,12 @@ export function applyJsInteropNullability(
           node.arguments.length === 2 &&
           ts.isArrowFunction(node.arguments[0])
         ) {
-          const returnType = checker.getTypeAtLocation(node.arguments[0].body);
+          const arrow = node.arguments[0];
+          const returnType =
+            checker
+              .getTypeAtLocation(arrow)
+              .getCallSignatures()[0]
+              ?.getReturnType() ?? checker.getTypeAtLocation(arrow.body);
           const awaited = checker.getAwaitedType(returnType);
           const targetType = awaited ?? returnType;
           const flag =

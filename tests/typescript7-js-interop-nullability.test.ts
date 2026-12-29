@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
+import { applyEffectFnFlattening } from "../src/compiler/effect-fn-flatten.js";
 import { applyJsInteropNullability } from "../src/compiler/js-interop-nullability.js";
 import { TypeScriptCompilationContext } from "../src/compiler/typescript-context.js";
 import { TypeScript7Context } from "../src/compiler/typescript7-context.js";
@@ -37,6 +38,14 @@ it("keeps nullable, PromiseLike and untrusted unsaved imports distinct", () => {
         resultType,
       ).toContain(`__funkscriptJs(() => value(), ${expected})`);
     }
+    const blockGenerated =
+      'import { value } from "./value.js"; declare function __funkscriptJs(f: () => unknown, flag: boolean | string): unknown; export const result = __funkscriptJs(() => { return value(); }, false);';
+    context.setAuxiliarySources(
+      new Map([[imported, "export declare function value(): string | null;"]]),
+    );
+    expect(applyJsInteropNullability(blockGenerated, context)).toContain(
+      "__funkscriptJs(() => { return value(); }, true)",
+    );
   } finally {
     process.chdir(previous);
     rmSync(root, { recursive: true, force: true });
@@ -54,4 +63,22 @@ it("does not start a TypeScript project when no interop call exists", () => {
   } finally {
     update.mockRestore();
   }
+});
+
+it("flattens nested Effect.fn calls and skips async arrows", () => {
+  const context = new TypeScriptCompilationContext("main.fun");
+  const source = [
+    'import * as Effect from "effect/Effect";',
+    'export const outer = Effect.fn("outer")((x: number) => {',
+    "  return Effect.gen(function* () {",
+    '    const inner = Effect.fn("inner")((y: number) => Effect.gen(function* () { return y + 1; }));',
+    "    return yield* inner(x);",
+    "  });",
+    "});",
+    'export const asyncFn = Effect.fn("asyncFn")(async () => Effect.gen(function* () { return 1; }));',
+  ].join("\n");
+  const flattened = applyEffectFnFlattening(source, context);
+  expect(flattened).toContain('Effect.fn("outer")(function* (x: number)');
+  expect(flattened).toContain('Effect.fn("inner")(function* (y: number)');
+  expect(flattened).toContain("async () => Effect.gen");
 });

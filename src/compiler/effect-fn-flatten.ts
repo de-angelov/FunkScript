@@ -15,7 +15,15 @@ export function applyEffectFnFlattening(
   if (!typescript.includes("Effect.fn(")) return typescript;
   return (
     withTypeScript7Probe(context, typescript, (sourceFile) => {
-      const edits: Array<{ start: number; end: number; text: string }> = [];
+      interface FlattenEdit {
+        start: number;
+        end: number;
+        nameArgument: string;
+        params: string;
+        bodyStart: number;
+        bodyEnd: number;
+      }
+      const edits: FlattenEdit[] = [];
       const isEffectMember = (
         node: ts.CallExpression,
         method: string,
@@ -35,7 +43,11 @@ export function applyEffectFnFlattening(
           ts.isArrowFunction(node.arguments[0])
         ) {
           const arrow = node.arguments[0];
-          if (arrow.type || arrow.typeParameters?.length) {
+          if (
+            arrow.type ||
+            arrow.typeParameters?.length ||
+            arrow.modifiers?.length
+          ) {
             node.forEachChild(visit);
             return;
           }
@@ -81,29 +93,38 @@ export function applyEffectFnFlattening(
           const params = arrow.parameters
             .map((parameter) => parameter.getText(sourceFile))
             .join(", ");
-          const body = dedentContinuation(
-            generator.body.getText(sourceFile),
-            2,
-          );
           edits.push({
             start: node.getStart(sourceFile),
             end: node.getEnd(),
-            text: `Effect.fn(${nameArgument})(function* (${params}) ${body})`,
+            nameArgument,
+            params,
+            bodyStart: generator.body.getStart(sourceFile),
+            bodyEnd: generator.body.getEnd(),
           });
+          generator.body.forEachChild(visit);
           return;
         }
         node.forEachChild(visit);
       };
       visit(sourceFile);
-      for (const edit of edits.sort(
-        (left, right) => right.start - left.start,
-      )) {
-        typescript =
-          typescript.slice(0, edit.start) +
-          edit.text +
-          typescript.slice(edit.end);
-      }
-      return typescript;
+      if (edits.length === 0) return typescript;
+      const sorted = [...edits].sort((left, right) => left.start - right.start);
+      const render = (start: number, end: number): string => {
+        let cursor = start;
+        let text = "";
+        for (const edit of sorted) {
+          if (edit.start < cursor || edit.end > end) continue;
+          text += typescript.slice(cursor, edit.start);
+          const body = dedentContinuation(
+            render(edit.bodyStart, edit.bodyEnd),
+            2,
+          );
+          text += `Effect.fn(${edit.nameArgument})(function* (${edit.params}) ${body})`;
+          cursor = edit.end;
+        }
+        return text + typescript.slice(cursor, end);
+      };
+      return render(0, typescript.length);
     }) ?? typescript
   );
 }
