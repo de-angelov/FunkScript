@@ -357,12 +357,16 @@ export async function compileAndRun(
   options?: CompileAndRunOptions,
 ): Promise<CompileAndRunResult> {
   const filename = options?.filename ?? "test.fun";
-  const compileRes = await compile(source, filename, options?.compileOptions);
+  // Runtime fixtures do not use source maps unless a test explicitly requests one.
+  const compileRes = await compile(source, filename, {
+    sourcemap: false,
+    ...options?.compileOptions,
+  });
   const evalRes = evalTypescript(compileRes.typescript, options);
 
   return {
     typescript: compileRes.typescript,
-    sourceMap: compileRes.sourceMap,
+    sourceMap: compileRes.map?.toString(),
     exports: evalRes.exports,
     result: evalRes.result,
   };

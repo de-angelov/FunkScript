@@ -126,10 +126,25 @@ export multiply = (x: Number, y: Number) => x * y
       expect(val).toBe(42);
     });
 
+    it("returns a source map when requested without changing runtime exports", async () => {
+      const source = "export value = 42";
+      const result = await compileAndRun(source, {
+        filename: "mapped.fun",
+        compileOptions: { sourcemap: true },
+      });
+      expect(result.exports.value).toBe(42);
+      expect(JSON.parse(result.sourceMap!)).toMatchObject({
+        version: 3,
+        sources: ["mapped.fun"],
+        sourcesContent: [source],
+      });
+    });
+
     it("returns compiled typescript alongside evaluation results in compileAndRun", async () => {
       const res = await compileAndRun(
         'export greet = (name: String) => "Hello, " + name',
       );
+      expect(res.sourceMap).toBeUndefined();
       expect(res.typescript).toContain("export const greet");
       expect(res.exports.greet("World")).toBe("Hello, World");
     });
