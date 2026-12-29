@@ -1,35 +1,56 @@
-import { typeCheckSource } from "../src/compiler/check.js";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { Effect } from "effect";
 import { expect, it } from "vitest";
-import { execute } from "./helpers/compiler.js";
+import { execute, expectNoDiagnostics } from "./helpers/compiler.js";
 
-it.each(["", "  => { x }\n"])(
-  "runs every discarded parallel task and hides its result with return %j",
-  async (tail) => {
-    const calls: string[] = [];
-    const task = (name: string) =>
-      Effect.sync(() => {
-        calls.push(name);
-        return name;
-      });
-    const result = await execute(
-      `export run = par {
-  _ <- task("first")
-  _ <- task("second")
+it("runs discarded tasks and hides their results for implicit, explicit and empty returns", async () => {
+  const calls: string[] = [];
+  const task = (name: string) =>
+    Effect.sync(() => {
+      calls.push(name);
+      return name;
+    });
+  const tasks = `  _ <- task("first")
+  _ <- task("second")`;
+  const runs = await execute(
+    `export implicit = par {
+${tasks}
   x <- task("value")
-${tail}}`,
-      { scope: { task } },
-    );
-    expect(await Effect.runPromise(result.run)).toEqual({ x: "value" });
-    expect(calls.sort()).toEqual(["first", "second", "value"]);
-  },
-);
-
-it("returns an empty record when all parallel effects are discarded", async () => {
-  const result = await execute(
-    "export run = par {\n  _ <- Effect.succeed(1)\n}",
+}
+export explicit = par {
+${tasks}
+  x <- task("value")
+  => { x }
+}
+export empty = par {
+${tasks}
+}`,
+    { scope: { task } },
   );
-  expect(await Effect.runPromise(result.run)).toEqual({});
+  for (const name of ["implicit", "explicit", "empty"]) {
+    calls.length = 0;
+    expect(await Effect.runPromise(runs[name]), name).toEqual(
+      name === "empty" ? {} : { x: "value" },
+    );
+    expect(calls.sort(), name).toEqual(
+      name === "empty" ? ["first", "second"] : ["first", "second", "value"],
+    );
+  }
+});
+
+it("propagates failures from discarded effects in both block kinds", async () => {
+  const runs = await execute(`export sequential = effect {
+  _ <- Effect.fail("discard failed")
+  => 42
+}
+export parallel = par {
+  _ <- Effect.fail("discard failed")
+  answer <- Effect.succeed(42)
+}`);
+  for (const name of ["sequential", "parallel"])
+    expect(await Effect.runPromise(Effect.flip(runs[name])), name).toBe(
+      "discard failed",
+    );
 });
 
 it("makes parallel locals available to tasks and the result once per run", async () => {
@@ -58,22 +79,21 @@ it("keeps local declarations out of implicit parallel results", async () => {
   expect(await Effect.runPromise(result.run)).toEqual({ y: 1 });
 });
 
-it.each(["effect", "par"])(
-  "handles discards and destructured binds in %s",
-  async (block) => {
-    const result = await execute(`export run = ${block} {
+it("handles discards and destructured binds in effect and par", async () => {
+  const body = `{
   _ <- Effect.succeed(0)
   { value } <- Effect.succeed({ value: 42 })
   => value
-}`);
-    expect(await Effect.runPromise(result.run)).toBe(42);
-  },
-);
+}`;
+  const runs = await execute(`export sequential = effect ${body}
+export parallel = par ${body}`);
+  for (const name of ["sequential", "parallel"])
+    expect(await Effect.runPromise(runs[name]), name).toBe(42);
+});
 
 it("type-checks default parallel execution with locals and discarded tasks", async () => {
-  const result = await Effect.runPromise(
-    typeCheckSource(
-      `import { Effect } from "effect"
+  await expectNoDiagnostics(
+    `import { Effect } from "effect"
 export run = par {
   x = 1
   _ <- Effect.succeed(2)
@@ -81,38 +101,47 @@ export run = par {
   y <- Effect.succeed(x)
   => { x, y }
 }`,
-      "parallel-scope.fun",
-    ),
+    "parallel-scope.fun",
   );
-  expect(result.diagnostics).toEqual([]);
 });
 
-it.each([
-  ["", 3],
-  [" (2)", 2],
-] as const)(
-  "limits parallel tasks according to par%s",
-  async (limit, expected) => {
-    let active = 0,
-      peak = 0;
-    const task = () =>
-      Effect.promise(async () => {
-        peak = Math.max(peak, ++active);
-        await new Promise((resolve) => setTimeout(resolve, 25));
-        active--;
-      });
-    const result = await execute(
-      `export run = par${limit} {
+it("honors serial, bounded, oversized and default parallel limits", async () => {
+  const cases = [
+    ["", 3],
+    [" (1)", 1],
+    [" (2)", 2],
+    [" (5)", 3],
+  ] as const;
+  let active = 0,
+    peak = 0,
+    completed = 0;
+  const task = () =>
+    Effect.promise(async () => {
+      peak = Math.max(peak, ++active);
+      await nextTurn();
+      active--;
+      completed++;
+    });
+  const source = cases
+    .map(
+      ([limit], i) => `export run${i} = par${limit} {
   _ <- task()
   _ <- task()
   _ <- task()
 }`,
-      { scope: { task } },
-    );
-    await Effect.runPromise(result.run);
-    expect(peak).toBe(expected);
-  },
-);
+    )
+    .join("\n");
+  const runs = await execute(source, { scope: { task } });
+  for (const [i, [limit, expected]] of cases.entries()) {
+    peak = completed = 0;
+    await Effect.runPromise(runs["run" + i]);
+    expect({ peak, active, completed }, "par" + limit).toEqual({
+      peak: expected,
+      active: 0,
+      completed: 3,
+    });
+  }
+});
 
 it.each(["", "  __funkscriptParResult = 99\n"])(
   "preserves captured names in destructured parallel results with local %j",
