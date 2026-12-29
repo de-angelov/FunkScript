@@ -11,3 +11,9 @@ export function funSourceToTypeScriptFile(
   if (filename.endsWith(".fun")) return `${filename.slice(0, -4)}.ts`;
   return undefined;
 }
+
+/** Keep the source extension so virtual modules remain distinct. */
+export function toVirtualTsPath(fullFunPath: string): string {
+  const ext = fullFunPath.endsWith(".funx") ? ".tsx" : ".ts";
+  return `${fullFunPath}${ext}`;
+}

@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import * as fs from "node:fs";
 import { isFileNotFoundError } from "../../errors.js";
-import { isFunSourceFile } from "./source-files.js";
+import { isFunSourceFile, toVirtualTsPath } from "./source-files.js";
 
 /** Source module specifiers become JavaScript paths in emitted TypeScript. */
 export function emittedModuleSource(source: string): string {
@@ -60,15 +60,12 @@ export function resolveVirtualFunModule(
   importer: string,
   specifier: string,
   hasVirtualFile: (filename: string) => boolean,
+  hasRegularFile?: (filename: string) => boolean,
 ): string | undefined {
-  const source = resolveFunModule(
-    importer,
-    specifier,
-    (file) =>
-      isFunSourceFile(file) &&
-      hasVirtualFile(file + (file.endsWith(".funx") ? ".tsx" : ".ts")),
+  const source = resolveFunModule(importer, specifier, (file) =>
+    isFunSourceFile(file)
+      ? hasVirtualFile(toVirtualTsPath(file))
+      : (hasRegularFile?.(file) ?? false),
   );
-  return source
-    ? source + (source.endsWith(".funx") ? ".tsx" : ".ts")
-    : undefined;
+  return source ? toVirtualTsPath(source) : undefined;
 }

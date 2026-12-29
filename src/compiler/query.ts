@@ -1,3 +1,4 @@
+import { toVirtualTsPath } from "./modules/source-files.js";
 import * as Effect from "effect/Effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -24,7 +25,6 @@ import {
   decomposeEffectType,
   collectTopLevelDeclarations,
   findTopLevelDeclarationsInTs,
-  toVirtualTsPath,
 } from "./query-helpers.js";
 import {
   resolveBindingSymbols,

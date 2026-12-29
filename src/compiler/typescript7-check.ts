@@ -58,7 +58,7 @@ import {
   enrichTypeScriptDiagnostic,
   recordContractDecoderDiagnostic,
 } from "./diagnostic-enrichment.js";
-import { resolveFunModule } from "./modules/resolution.js";
+import { resolveVirtualFunModule } from "./modules/resolution.js";
 import {
   setBaseProbeIntrinsics,
   syncJsxProbeIntrinsic,
@@ -580,17 +580,12 @@ export async function checkTypeScript7(
             const specifier = entry.source.parts
               .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
               .join("");
-            const imported = resolveFunModule(
+            const imported = resolveVirtualFunModule(
               path.resolve(cwd, source.funPath),
               specifier,
-              (file) =>
-                sources.has(file + (file.endsWith(".funx") ? ".tsx" : ".ts")),
+              (file) => sources.has(file),
             );
-            const target = imported
-              ? sources.get(
-                  imported + (imported.endsWith(".funx") ? ".tsx" : ".ts"),
-                )
-              : undefined;
+            const target = imported ? sources.get(imported) : undefined;
             for (const declaration of target?.ast.body ?? []) {
               if (
                 declaration.kind === "ExportDeclaration" &&

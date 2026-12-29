@@ -294,6 +294,16 @@ it("resolves distinct virtual source paths and rejects ambiguous modules", () =>
   expect(resolve("./value.js")).toBe(fun);
   expect(resolve("./nested")).toBe(directoryIndex);
   expect(resolve("effect")).toBeUndefined();
+  const realTypeScript = path.join(root, "value.ts");
+  const withCompanion = (specifier: string) =>
+    resolveVirtualFunModule(
+      importer,
+      specifier,
+      (file) => files.has(file),
+      (file) => file === realTypeScript,
+    );
+  expect(withCompanion("./value.js")).toBeUndefined();
+  expect(withCompanion("./value.fun")).toBe(fun);
   files.add(funx);
   expect(resolve("./value.js")).toBeUndefined();
   expect(resolve("./value.funx")).toBe(funx);

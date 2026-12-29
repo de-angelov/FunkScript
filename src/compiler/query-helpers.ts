@@ -8,11 +8,6 @@ import {
 import type { Program, StringLiteral } from "../ast/types.js";
 import type { EffectChannelInfo, TopLevelDeclEntry } from "./query-types.js";
 
-export function toVirtualTsPath(fullFunPath: string): string {
-  const ext = fullFunPath.endsWith(".funx") ? ".tsx" : ".ts";
-  return `${fullFunPath}${ext}`;
-}
-
 export function cleanTypeString(typeText: string): string {
   return typeText.replace(/\b([A-Z][A-Za-z0-9_]*)\$Class\b/g, "$1");
 }

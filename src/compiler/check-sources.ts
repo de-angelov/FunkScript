@@ -1,3 +1,4 @@
+import { toVirtualTsPath } from "./modules/source-files.js";
 import { TraceMap } from "@jridgewell/trace-mapping";
 import * as Effect from "effect/Effect";
 import * as path from "node:path";
@@ -117,7 +118,7 @@ export async function prepareCheckSources(
         throw new Error(`Missing compiler output for ${file}`);
       if (dependencyKey)
         next.set(sourcePath, hit ?? { source, dependencyKey, compiled });
-      sources.set(sourcePath + (file.endsWith(".funx") ? ".tsx" : ".ts"), {
+      sources.set(toVirtualTsPath(sourcePath), {
         funPath: file,
         funSource: source,
         tsCode: compiled.typescript,

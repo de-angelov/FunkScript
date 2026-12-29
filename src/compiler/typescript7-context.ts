@@ -15,8 +15,10 @@ import {
   type StaticModuleResolution,
   type SyntheticProjectId,
 } from "typescript71/sync";
-import { isFunSourceFile } from "./modules/source-files.js";
-import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
+import {
+  resolveVirtualFunModule,
+  sourceFileExists,
+} from "./modules/resolution.js";
 import { isBunRuntime } from "../bun-env.js";
 
 /** Experimental native TypeScript project. Files are generated in memory. */
@@ -179,21 +181,13 @@ export class TypeScript7Context {
             packageId: regular.packageId,
           };
         } else {
-          const source = resolveFunModule(
+          const resolvedFileName = resolveVirtualFunModule(
             path.join(directory, "__funkscript_importer__.ts"),
             name,
-            (file) =>
-              isFunSourceFile(file)
-                ? this.files.has(
-                    file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
-                  )
-                : this.fileExists(file),
+            (file) => this.files.has(file),
+            this.fileExists,
           );
-          if (source)
-            result = {
-              resolvedFileName:
-                source + (source.endsWith(".funx") ? ".tsx" : ".ts"),
-            };
+          if (resolvedFileName) result = { resolvedFileName };
         }
         cache?.set(key, result);
         return result;
