@@ -76,6 +76,13 @@ export const runCommand = (
     const useNativeBun =
       engine === "bun" || isFast || (engine !== "esbuild" && isUnderBun);
 
+    if (engine === "bun" && !isUnderBun && !isBunAvailable()) {
+      process.exitCode = 1;
+      return yield* Console.error(
+        "Bun runtime is not available on PATH; install Bun or use --engine esbuild.",
+      );
+    }
+
     // In-process native execution under Bun
     if (isUnderBun && useNativeBun) {
       yield* Effect.tryPromise({

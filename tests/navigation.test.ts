@@ -388,6 +388,23 @@ describe("schema field navigation", () => {
       findDefinition(schemas + "f = (u) => u.name", uri, position(2, 14)),
     ).toBeNull();
   });
+  it.each([
+    ["id = 1\nf = (obj) => obj.id", 1],
+    ["f = (obj, id) => obj.id", 0],
+  ] as const)(
+    "does not resolve member properties to lexical variables",
+    (source, line) => {
+      const text = source.split("\n")[line];
+      expect(
+        findDefinition(
+          source,
+          uri,
+          position(line, text.lastIndexOf("id")),
+          true,
+        ),
+      ).toBeNull();
+    },
+  );
 });
 
 describe("definition traversal", () => {

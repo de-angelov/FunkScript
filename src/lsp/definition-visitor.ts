@@ -328,15 +328,6 @@ export class DefinitionFinder {
             };
             return;
           }
-          const sym = scope.lookup(expr.property.name);
-          if (sym) {
-            this.found = {
-              originNode: expr.property,
-              declarationNode: sym.declarationNode,
-              targetIdentifierNode: sym.identifierNode,
-            };
-            return;
-          }
         }
         break;
       }
