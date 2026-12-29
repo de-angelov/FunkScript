@@ -286,13 +286,16 @@ export function evalTypescript(
     ? `(${options.expression})`
     : "undefined";
 
+  // Module declarations can shadow injected helpers such as Effect's Result.
   const functionBody = `
+{
 ${jsCleaned}
 
 return {
   exports: ${returnExports},
   result: ${returnResult}
 };
+}
 `;
 
   const fn = new Function(...scopeKeys, functionBody);
