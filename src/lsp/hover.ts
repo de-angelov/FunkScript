@@ -119,6 +119,15 @@ function findHoverInTokens(
     );
   }
 
+  // Prefix and identifier fallbacks can both request this lookup, including a miss.
+  let symbol: Hover | null | undefined;
+  function lookupSymbol() {
+    if (skipSymbol || posCol >= token.span.end.column) return null;
+    if (symbol === undefined)
+      symbol = symbolHover(source, uri, token, undefined, documents, cache);
+    return symbol;
+  }
+
   // Case A: token is a member after a dot (e.g. `succeed` in `Effect.succeed` or `scoped` in `Layer.scoped`)
   if (
     matchedIndex >= 2 &&
@@ -218,17 +227,8 @@ function findHoverInTokens(
       };
     }
 
-    if (!skipSymbol && posCol < token.span.end.column) {
-      const tsHover = symbolHover(
-        source,
-        uri,
-        token,
-        undefined,
-        documents,
-        cache,
-      );
-      if (tsHover) return tsHover;
-    }
+    const typed = lookupSymbol();
+    if (typed) return typed;
 
     if (ownDoc) {
       return {
@@ -295,61 +295,18 @@ function findHoverInTokens(
     }
   }
 
-  // Prefer the parsed declaration for local identifiers. This keeps hover
-  // available when unrelated code fails type-checking and gives declarations
-  // one consistent FunkScript signature instead of a raw TS type.
-  if (
+  const localIdentifier =
     isOnToken &&
     !isMemberAccess &&
     (token.type === TokenType.IDENTIFIER ||
-      token.type === TokenType.UPPER_IDENTIFIER)
-  ) {
-    const astHover = findHoverInAst(
-      source,
-      uri,
-      posLine,
-      posCol,
-      documents,
-      cache,
-    );
-    if (astHover) return astHover;
-  }
-
-  // Try TypeScript symbol hover before static DOC_CATALOG fallback so user
-  // identifiers/member accesses named `map`, `filter`, `fail`, `record`, `error`,
-  // etc. show their inferred TS type instead of static Effect docs.
-  if (!skipSymbol && posCol < token.span.end.column) {
-    const tsHover = symbolHover(
-      source,
-      uri,
-      token,
-      undefined,
-      documents,
-      cache,
-    );
-    if (tsHover) return tsHover;
-  }
-
-  // A known local declaration must not lose to the static docs catalog just
-  // because its type could not be inferred. Fall back to the AST formatter with
-  // an inferred signature (e.g. `result: Unknown`) before showing language docs.
-  if (
-    isOnToken &&
-    !isMemberAccess &&
-    (token.type === TokenType.IDENTIFIER ||
-      token.type === TokenType.UPPER_IDENTIFIER)
-  ) {
-    const inferredHover = findHoverInAst(
-      source,
-      uri,
-      posLine,
-      posCol,
-      documents,
-      cache,
-      true,
-    );
-    if (inferredHover) return inferredHover;
-  }
+      token.type === TokenType.UPPER_IDENTIFIER);
+  const declaration = (infer: boolean) =>
+    localIdentifier
+      ? findHoverInAst(source, uri, posLine, posCol, documents, cache, infer)
+      : null;
+  // Preserve explicit signatures first, then checked types, then inferred declarations.
+  const resolved = declaration(false) ?? lookupSymbol() ?? declaration(true);
+  if (resolved) return resolved;
 
   // Case D: Individual keyword, operator, primitive, or Effect function.
   // A member name without its prefix (e.g. `map` in `values.map`) must not
