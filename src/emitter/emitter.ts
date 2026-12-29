@@ -1801,22 +1801,31 @@ export class Emitter {
   }
 
   public emitEffectBlockExpression(expr: EffectBlockExpression): string {
+    return this.withEffectScope(expr, () =>
+      emitEffectBlockExpression(this, expr),
+    );
+  }
+
+  public emitParBlockExpression(expr: ParBlockExpression): string {
+    return this.withEffectScope(expr, () => emitParBlockExpression(this, expr));
+  }
+
+  private withEffectScope(
+    expr: EffectBlockExpression | ParBlockExpression,
+    emit: () => string,
+  ): string {
     this.localBindingScopes.push(collectLocalBindings(expr.body));
     this.variableTypeScopes.push(new Map());
     this.recordScopes.push(new Map());
     this.parameterScopes.push(new Map());
     try {
-      return emitEffectBlockExpression(this, expr);
+      return emit();
     } finally {
       this.parameterScopes.pop();
       this.recordScopes.pop();
       this.variableTypeScopes.pop();
       this.localBindingScopes.pop();
     }
-  }
-
-  public emitParBlockExpression(expr: ParBlockExpression): string {
-    return emitParBlockExpression(this, expr);
   }
 
   public emitEffectCall(effectExpr: Expression): string {

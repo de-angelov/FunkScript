@@ -30,3 +30,29 @@ it("returns an empty record when all parallel effects are discarded", async () =
   );
   expect(await Effect.runPromise(result.run)).toEqual({});
 });
+
+it("makes parallel locals available to tasks and the result once per run", async () => {
+  let runs = 0;
+  const result = await execute(
+    `export run = par {
+  x = next()
+  y <- Effect.succeed(x)
+  => { x, y }
+}`,
+    { scope: { next: () => ++runs } },
+  );
+  expect(runs).toBe(0);
+  expect(await Effect.runPromise(result.run)).toEqual({ x: 1, y: 1 });
+  expect(await Effect.runPromise(result.run)).toEqual({ x: 2, y: 2 });
+});
+
+it("keeps local declarations out of implicit parallel results", async () => {
+  const result = await execute(`export run = effect {
+  values <- par {
+    x = 1
+    y <- Effect.succeed(x)
+  }
+  => values
+}`);
+  expect(await Effect.runPromise(result.run)).toEqual({ y: 1 });
+});

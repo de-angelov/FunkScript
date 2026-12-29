@@ -21,6 +21,7 @@ import { indentContinuation } from "./indent.js";
 export interface StatementEmitterContext {
   emitExpression(expr: Expression): string;
   emitEffectBlockExpression(expr: EffectBlockExpression): string;
+  emitParBlockExpression(expr: ParBlockExpression): string;
   trackEffectBinding(target: BindingTarget, effect: Expression): void;
   emitFunctionBody(body: FunctionBody): string;
   emitBindingDeclaration(decl: BindingDeclaration): string;
@@ -131,7 +132,7 @@ export function emitEffectCall(
     return ctx.emitJsExpression(effectExpr);
   }
   if (effectExpr.kind === "ParBlockExpression") {
-    return emitParBlockExpression(ctx, effectExpr);
+    return ctx.emitParBlockExpression(effectExpr);
   }
   if (effectExpr.kind === "EffectBlockExpression") {
     return ctx.emitEffectBlockExpression(effectExpr);
@@ -217,6 +218,19 @@ export function emitParBlockExpression(
   expr: ParBlockExpression,
 ): string {
   ctx.addEffectImport("Effect");
+  const locals = expr.body.filter((s) => s.kind === "BindingDeclaration");
+  if (!locals.length) return emitParallelTasks(ctx, expr);
+  // Evaluate local values once per run, in a scope shared by tasks and the result.
+  const declarations = locals.map((s) => ctx.emitBindingDeclaration(s));
+  const result = emitParallelTasks(ctx, expr);
+  const body = [...declarations, `return ${result};`].join("\n");
+  return `Effect.suspend(() => {\n  ${indentContinuation(body, 2)}\n})`;
+}
+
+function emitParallelTasks(
+  ctx: StatementEmitterContext,
+  expr: ParBlockExpression,
+): string {
   const entries: string[] = [];
   const boundNames: string[] = [];
   const bindings: Array<{
