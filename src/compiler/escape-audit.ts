@@ -1,7 +1,6 @@
+import { readSourceFiles } from "./read-source-files.js";
 import { collectBindingNames } from "../ast/bindings.js";
 import * as Effect from "effect/Effect";
-import * as fs from "node:fs/promises";
-import * as path from "node:path";
 import type {
   BindingDeclaration,
   BindingTarget,
@@ -822,22 +821,7 @@ export function auditEscapeHatchesFiles(
   files: string[],
 ): Effect.Effect<EscapeAuditReport, Error> {
   return Effect.gen(function* () {
-    const virtualFiles: Record<string, string> = {};
-
-    for (const filePath of files) {
-      const fullPath = path.isAbsolute(filePath)
-        ? filePath
-        : path.resolve(process.cwd(), filePath);
-      const content = yield* Effect.tryPromise({
-        try: () => fs.readFile(fullPath, "utf-8"),
-        catch: (err: unknown) =>
-          new Error(
-            `Failed to read file '${filePath}': ${err instanceof Error ? err.message : String(err)}`,
-          ),
-      });
-      virtualFiles[filePath] = content;
-    }
-
+    const virtualFiles = yield* readSourceFiles(files, process.cwd());
     return yield* Effect.try({
       try: () => auditEscapeHatchesVirtualFiles(virtualFiles),
       catch: (err: unknown) =>

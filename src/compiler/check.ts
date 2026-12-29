@@ -1,16 +1,14 @@
+import { readSourceFiles } from "./read-source-files.js";
 import type {
   CompilePolicy,
   ScopedPolicy,
   DepthPaths,
 } from "./project-config.js";
 import type { RuleSettings } from "./rule-settings.js";
-import * as fs from "node:fs/promises";
-import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import type { RawCompilerOptions, TimingInfo } from "typescript71/sync";
 import type { CompilerPassTiming, SourceMap } from "../compiler.js";
 import type { Program } from "../ast/types.js";
-import { toErrorMessage } from "../errors.js";
 import { typeCheckVirtualFiles7 } from "./typescript7-result.js";
 import type { TypeScript7CheckSession } from "./typescript7-check-session.js";
 
@@ -130,23 +128,10 @@ export const typeCheckFiles = (
   options?: CheckOptions,
 ): Effect.Effect<TypeCheckResult, Error> =>
   Effect.gen(function* () {
-    const cwd = options?.cwd ? path.resolve(options.cwd) : process.cwd();
-    const virtualFiles: Record<string, string> = {};
-
-    for (const filePath of filePaths) {
-      const fullPath = path.isAbsolute(filePath)
-        ? filePath
-        : path.resolve(cwd, filePath);
-      const content = yield* Effect.tryPromise({
-        try: () => fs.readFile(fullPath, "utf-8"),
-        catch: (err: unknown) =>
-          new Error(
-            `Failed to read file '${filePath}': ${toErrorMessage(err)}`,
-          ),
-      });
-      virtualFiles[filePath] = content;
-    }
-
+    const virtualFiles = yield* readSourceFiles(
+      filePaths,
+      options?.cwd ?? process.cwd(),
+    );
     return yield* typeCheckVirtualFiles(virtualFiles, {
       ...options,
       strictImports: true,

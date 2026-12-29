@@ -11,12 +11,7 @@ import {
 } from "../compiler/project-config.js";
 import { toErrorMessage } from "../errors.js";
 
-export const readFile = (filePath: string) =>
-  Effect.tryPromise({
-    try: () => fs.readFile(filePath, "utf-8"),
-    catch: (error: unknown) =>
-      new Error(`Failed to read file '${filePath}': ${toErrorMessage(error)}`),
-  });
+export { readFile } from "../compiler/read-source-files.js";
 
 export const writeFile = (filePath: string, content: string) =>
   Effect.tryPromise({

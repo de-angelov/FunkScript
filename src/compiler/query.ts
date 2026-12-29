@@ -1,6 +1,6 @@
+import { readFile } from "./read-source-files.js";
 import { toVirtualTsPath } from "./modules/source-files.js";
 import * as Effect from "effect/Effect";
-import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import {
   SymbolFlags,
@@ -284,17 +284,7 @@ export const queryFiles = (
     const sources = new Map<string, string>();
 
     for (const filePath of files) {
-      const fullPath = path.isAbsolute(filePath)
-        ? filePath
-        : path.resolve(cwd, filePath);
-      const content = yield* Effect.tryPromise({
-        try: () => fs.readFile(fullPath, "utf-8"),
-        catch: (err: unknown) =>
-          new Error(
-            `Failed to read file '${filePath}': ${toErrorMessage(err)}`,
-          ),
-      });
-      sources.set(fullPath, content);
+      sources.set(path.resolve(cwd, filePath), yield* readFile(filePath, cwd));
     }
 
     const virtualFiles: Record<string, string> = {};
