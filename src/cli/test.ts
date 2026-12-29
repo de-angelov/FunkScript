@@ -1,3 +1,4 @@
+import { isBunRuntime } from "../bun-env.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { spawn } from "node:child_process";
@@ -5,8 +6,9 @@ import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { FunkScriptError, isFileNotFoundError } from "../errors.js";
 import { parseTestArgs } from "./args.js";
+import { isBunAvailable } from "./build-bun.js";
 import { runDoctests } from "./doctest.js";
-import { findFunFiles } from "./io.js";
+import { findFunFiles, FUNKSCRIPT_CACHE_DIR } from "./io.js";
 
 export const testCommand = (args: string[]) =>
   Effect.gen(function* () {
@@ -47,12 +49,14 @@ export const testCommand = (args: string[]) =>
       );
     }
 
-    const isBun =
-      engine === "bun" ||
-      isFast ||
-      (!engine &&
-        typeof process !== "undefined" &&
-        Boolean(process.versions?.bun));
+    const isBun = engine === "bun" || isFast || (!engine && isBunRuntime());
+
+    if (isBun && !isBunRuntime() && !isBunAvailable()) {
+      process.exitCode = 1;
+      return yield* Console.error(
+        "Bun runtime is not available on PATH; install Bun or use --engine vitest.",
+      );
+    }
 
     if (isBun) {
       const explicitFunFiles = forwardArgs.filter((arg) =>
@@ -62,7 +66,7 @@ export const testCommand = (args: string[]) =>
         (arg) => !/\.(fun|funx)$/.test(arg),
       );
 
-      const bridgeDir = path.resolve(".funkscript-cache/bun-tests");
+      const bridgeDir = path.resolve(FUNKSCRIPT_CACHE_DIR, "bun-tests");
       const bridges: string[] = [];
 
       try {

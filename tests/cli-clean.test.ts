@@ -97,6 +97,31 @@ describe("funkscript clean CLI command", () => {
     }
   });
 
+  it("removes generated run/test cache directories", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-clean-cache-"));
+    try {
+      mkdirSync(path.join(dir, ".funkscript-cache", "bun-tests"), {
+        recursive: true,
+      });
+      writeFileSync(
+        path.join(dir, ".funkscript-cache", "main.mjs"),
+        "export {};\n",
+      );
+
+      const res = await cleanProject({ cwd: dir });
+
+      expect(res).toEqual({
+        dryRun: false,
+        outDir: "dist",
+        targets: [".funkscript-cache"],
+        removed: [".funkscript-cache"],
+      });
+      expect(existsSync(path.join(dir, ".funkscript-cache"))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("handles missing directories cleanly and refuses unsafe outDir '.'", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "funkscript-clean-empty-"));
     try {

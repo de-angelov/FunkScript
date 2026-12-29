@@ -61,7 +61,7 @@ strings match, since their contents may differ. The VS Code status bar identifie
 - `funkscript lsp --stdio` starts the language server for editors; see the [feature map](feature-coverage.md#11-language-server-lsp) for its capabilities.
 - `funkscript explain [topic] [--list] [--json]` prints the offline reference, and `funkscript query` inspects resolved types, `Effect<A, E, R>` channels, typed holes, and escape hatches (`--symbol`, `--escapes`, `--json`).
 - `funkscript doc` generates HTML, Markdown, or JSON API documentation from source and `///` comments; the default output directory is `docs/api`.
-- `funkscript clean` removes `dist/` and `.funkscript/`; use `--dry-run` to preview.
+- `funkscript clean` removes `dist/`, `.funkscript/` and `.funkscript-cache/`; use `--dry-run` to preview.
 
 ### Bun executable builds
 

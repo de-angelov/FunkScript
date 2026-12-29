@@ -93,7 +93,7 @@ deterministic.
 - `funkscript repl` starts an interactive REPL that applies the project's policies.
 - `funkscript doctor [--json]` checks the Node version, module mode, config, and source files.
 - `funkscript tsc [options]` runs the project's TypeScript compiler and maps diagnostics to `.fun`.
-- `funkscript clean [--outDir <dir>] [--dry-run]` removes `dist/` and `.funkscript/`.
+- `funkscript clean [--outDir <dir>] [--dry-run]` removes `dist/`, `.funkscript/` and `.funkscript-cache/`.
 - `funkscript lsp --stdio` starts the language server for editors.
 
 Use `funkscript --help` or `funkscript <command> --help` for the exact flags.

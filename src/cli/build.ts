@@ -47,12 +47,13 @@ export const buildCommand = (
     const rawEngine = values.engine;
     if (
       rawEngine !== undefined &&
+      rawEngine !== "auto" &&
       rawEngine !== "esbuild" &&
       rawEngine !== "bun"
     ) {
       process.exitCode = 1;
       return yield* Console.error(
-        `Unsupported build engine '${rawEngine}'; supported engines: esbuild, bun.`,
+        `Unsupported build engine '${rawEngine}'; supported engines: auto, esbuild, bun.`,
       );
     }
     const engine = rawEngine;

@@ -113,6 +113,26 @@ describe("--no-ts CLI", () => {
     expect(result.status, result.stderr || result.error?.message).toBe(0);
   });
 
+  it("ignores generated cache directories during directory audits", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "funkscript-no-ts-cache-"));
+    writeFileSync(path.join(dir, "main.fun"), "export value = 1\n");
+    mkdirSync(path.join(dir, ".funkscript-cache", "bun-tests"), {
+      recursive: true,
+    });
+    writeFileSync(
+      path.join(dir, ".funkscript-cache", "main.mjs"),
+      "export {};\n",
+    );
+    writeFileSync(
+      path.join(dir, ".funkscript-cache", "bun-tests", "bridge.test.ts"),
+      "import '../main.fun';\n",
+    );
+    const result = spawnSync(process.execPath, [cli, "check", dir, "--no-ts"], {
+      encoding: "utf8",
+    });
+    expect(result.status, result.stderr || result.error?.message).toBe(0);
+  });
+
   it("rejects an explicitly targeted TypeScript file", () => {
     const dir = mkdtempSync(
       path.join(tmpdir(), "funkscript-no-ts-target-file-"),

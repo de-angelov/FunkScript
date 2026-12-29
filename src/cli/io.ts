@@ -33,14 +33,24 @@ export function scanFunFiles(dir: string) {
   });
 }
 
+export const FUNKSCRIPT_CACHE_DIR = ".funkscript-cache";
+
 const FORMATTER_IGNORES = [
   "**/node_modules/**",
   "**/.git/**",
   "**/.funkscript/**",
+  `**/${FUNKSCRIPT_CACHE_DIR}/**`,
   "**/dist/**",
   "**/build/**",
   "**/coverage/**",
 ];
+
+const SOURCE_AUDIT_IGNORED_DIRECTORIES = new Set([
+  "node_modules",
+  ".git",
+  ".funkscript",
+  FUNKSCRIPT_CACHE_DIR,
+]);
 
 export const findFormatFiles = async (
   target: string,
@@ -74,8 +84,7 @@ const findNonFunkScriptSources = async (
       visitedDirectories.add(real);
       const entries = await fs.readdir(target, { withFileTypes: true });
       for (const entry of entries) {
-        if (["node_modules", ".git", ".funkscript"].includes(entry.name))
-          continue;
+        if (SOURCE_AUDIT_IGNORED_DIRECTORIES.has(entry.name)) continue;
         await visit(path.join(target, entry.name));
       }
     } else if (stat.isFile()) {

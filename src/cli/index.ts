@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import "../bun-compat.js";
+import { isBunRuntime } from "../bun-env.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { spawnSync } from "node:child_process";
@@ -45,10 +46,7 @@ import { typegenCommand } from "./typegen.js";
 import { runTsc } from "./tsc.js";
 import { checkCliFiles } from "./typecheck.js";
 
-const bunRuntime =
-  typeof Bun !== "undefined" ||
-  Boolean((process.versions as { bun?: string }).bun);
-if (bunRuntime && !process.env.FUNKSCRIPT_BUN_PRELOADED) {
+if (isBunRuntime() && !process.env.FUNKSCRIPT_BUN_PRELOADED) {
   const script = fileURLToPath(import.meta.url);
   const preload = path.resolve(path.dirname(script), "../bun-preload.js");
   const result = spawnSync(

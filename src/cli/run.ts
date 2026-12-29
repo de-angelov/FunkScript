@@ -1,3 +1,4 @@
+import { isBunRuntime } from "../bun-env.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { fork, spawn } from "node:child_process";
@@ -10,7 +11,7 @@ import {
   splitPassthroughArgs,
 } from "./args.js";
 import { buildRunBundle, isBunAvailable } from "./build-bun.js";
-import { checkNoTsPaths } from "./io.js";
+import { checkNoTsPaths, FUNKSCRIPT_CACHE_DIR } from "./io.js";
 import { checkCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
@@ -38,10 +39,15 @@ export const runCommand = (
     const isFast = Boolean(values.fast);
     const noCheck = Boolean(values["no-check"]);
     const engine = values.engine;
-    if (engine !== undefined && engine !== "esbuild" && engine !== "bun") {
+    if (
+      engine !== undefined &&
+      engine !== "auto" &&
+      engine !== "esbuild" &&
+      engine !== "bun"
+    ) {
       process.exitCode = 1;
       return yield* Console.error(
-        `Unsupported run engine '${engine}'; supported engines: esbuild, bun.`,
+        `Unsupported run engine '${engine}'; supported engines: auto, esbuild, bun.`,
       );
     }
     const filePath = positionals[0];
@@ -70,9 +76,7 @@ export const runCommand = (
     )
       return;
 
-    const isUnderBun =
-      typeof Bun !== "undefined" ||
-      (typeof process !== "undefined" && Boolean(process.versions?.bun));
+    const isUnderBun = isBunRuntime();
     const useNativeBun =
       engine === "bun" || isFast || (engine !== "esbuild" && isUnderBun);
 
@@ -166,7 +170,7 @@ if (mod && mod.main) {
       return;
     }
 
-    const cacheDir = path.resolve(".funkscript-cache");
+    const cacheDir = path.resolve(FUNKSCRIPT_CACHE_DIR);
     const ext = path.extname(filePath);
     const targetFile = path.join(
       cacheDir,
@@ -176,7 +180,7 @@ if (mod && mod.main) {
       try: () =>
         buildRunBundle(filePath, targetFile, {
           ...policyFlags,
-          engine: isFast ? "bun" : undefined,
+          engine: isFast ? "bun" : engine,
         }),
       catch: (error) =>
         error instanceof Error ? error : new Error(String(error)),

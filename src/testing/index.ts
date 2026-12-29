@@ -1,6 +1,7 @@
 import "../bun-compat.js";
+import { isBunRuntime } from "../bun-env.js";
 let bunTest: Record<string, unknown> | undefined;
-if (typeof process !== "undefined" && Boolean(process.versions?.bun)) {
+if (isBunRuntime()) {
   try {
     bunTest = await import("bun:test");
   } catch {

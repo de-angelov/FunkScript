@@ -138,7 +138,7 @@ The repository version of this map, with source file links, is
 | `doc`                   | Shipped  | HTML, Markdown, or JSON API docs.                                                                                               |
 | `query`                 | Shipped  | Resolved types, `Effect<A, E, R>` channels, typed holes, and escapes.                                                           |
 | `pipeline-style`        | Shipped  | Converts pipeline stages to bare or qualified form.                                                                             |
-| `clean`                 | Shipped  | Removes `dist/` and `.funkscript/`.                                                                                             |
+| `clean`                 | Shipped  | Removes `dist/`, `.funkscript/` and `.funkscript-cache/`.                                                                       |
 | `version`               | Shipped  | Also `-v` and `--version`.                                                                                                      |
 | `dev`, `preview`, `add` | Non-goal | Use Vite, your framework, and your package manager.                                                                             |
 

@@ -5,6 +5,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { DEFAULT_TYPE_VIEW_DIR } from "../compiler/type-view-paths.js";
 import { COMMAND_PARSE_OPTIONS, tryParseCommandArgs } from "./args.js";
+import { FUNKSCRIPT_CACHE_DIR } from "./io.js";
 
 export interface CleanProjectOptions {
   cwd?: string;
@@ -45,7 +46,7 @@ export async function cleanProject(
   const outDir = options.outDir ?? "dist";
   const dryRun = Boolean(options.dryRun);
 
-  const candidates = [outDir, typeViewRootDir()];
+  const candidates = [outDir, typeViewRootDir(), FUNKSCRIPT_CACHE_DIR];
   const seenResolved = new Set<string>();
   const existingTargets: Array<{ label: string; resolved: string }> = [];
 
@@ -113,7 +114,7 @@ export const cleanCommand = (args: string[]) =>
       yield* Console.log(JSON.stringify(result));
     } else if (result.targets.length === 0) {
       yield* Console.log(
-        `Nothing to clean (checked ${outDir}, ${typeViewRootDir()}).`,
+        `Nothing to clean (checked ${outDir}, ${typeViewRootDir()}, ${FUNKSCRIPT_CACHE_DIR}).`,
       );
     } else if (dryRun) {
       yield* Console.log(`Dry run: would remove ${result.targets.join(", ")}`);

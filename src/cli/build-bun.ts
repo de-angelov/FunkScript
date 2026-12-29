@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isBunRuntime } from "../bun-env.js";
 import { isFileNotFoundError } from "../errors.js";
 import { funkscriptEsbuildPlugin } from "../plugins/esbuild.js";
 import { collectCliFiles } from "./typecheck.js";
@@ -27,7 +28,7 @@ interface BundleOptions extends BunExecutableOptions {
 
 /** Check if Bun runtime is available (either running under Bun or in PATH). */
 export function isBunAvailable(): boolean {
-  if (typeof Bun !== "undefined") return true;
+  if (isBunRuntime()) return true;
   try {
     const res = spawnSync("bun", ["--version"], { stdio: "ignore" });
     return res.status === 0;

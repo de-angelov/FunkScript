@@ -215,7 +215,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     name: "clean",
     usage: "clean [--outDir <dir>] [--dry-run] [--json]",
     description:
-      "Remove generated build output and type-view directories (dist/ and .funkscript/).",
+      "Remove generated build output, type-view and cache directories (dist/, .funkscript/ and .funkscript-cache/).",
     examples: [
       "funkscript clean",
       "funkscript clean --outDir build --dry-run",

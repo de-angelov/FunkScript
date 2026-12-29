@@ -24,7 +24,7 @@ FunkScript CLI. This page is generated from [the CLI command catalogue](https://
 - [`funkscript doc`](#funkscript-doc) — Generate documentation and interactive API reference from FunkScript source files and doc comments.
 - [`funkscript query`](#funkscript-query) — Inspect resolved types, Effect<A, E, R> channels, typed holes, or AST escape hatches.
 - [`funkscript pipeline-style`](#funkscript-pipeline-style) — Convert pipeline stages while preserving compiler output.
-- [`funkscript clean`](#funkscript-clean) — Remove generated build output and type-view directories (dist/ and .funkscript/).
+- [`funkscript clean`](#funkscript-clean) — Remove generated build output, type-view and cache directories (dist/, .funkscript/ and .funkscript-cache/).
 - [`funkscript help`](#funkscript-help) — Show the command overview or per-command usage and examples.
 - [`funkscript version`](#funkscript-version) — Display the FunkScript version.
 
@@ -458,7 +458,7 @@ funkscript pipeline-style bare src/
 funkscript clean [--outDir <dir>] [--dry-run] [--json]
 ```
 
-Remove generated build output and type-view directories (dist/ and .funkscript/).
+Remove generated build output, type-view and cache directories (dist/, .funkscript/ and .funkscript-cache/).
 
 | Flag               | Purpose                            |
 | ------------------ | ---------------------------------- |

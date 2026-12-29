@@ -10,7 +10,8 @@ export interface BunPluginRuntime {
 export function isBunRuntime(): boolean {
   return (
     typeof Bun !== "undefined" ||
-    Boolean((process.versions as { bun?: string }).bun)
+    (typeof process !== "undefined" &&
+      Boolean((process.versions as { bun?: string } | undefined)?.bun))
   );
 }
 
