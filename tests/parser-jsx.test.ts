@@ -1,8 +1,7 @@
+import { createParser, parse as parseSource } from "./helpers/parser.js";
 import { describe, it, expect } from "vitest";
-import { Lexer } from "../src/lexer/lexer.js";
-import { Parser, ParseError } from "../src/parser/parser.js";
-import {
-  Program,
+import { ParseError } from "../src/parser/parser.js";
+import type {
   BindingDeclaration,
   FunctionExpression,
   BlockStatement,
@@ -20,20 +19,10 @@ import {
   UpperIdentifier,
 } from "../src/index.js";
 
-function parse(source: string, filename = "test.funx"): Program {
-  const lexer = new Lexer(source, filename);
-  const parser = new Parser(lexer.tokenize(), filename);
-  return parser.parse();
-}
-
-function parseJsx(
-  source: string,
-  filename = "test.funx",
-): JSXElement | JSXSelfClosingElement {
-  const lexer = new Lexer(source, filename);
-  const parser = new Parser(lexer.tokenize(), filename);
-  return parser.parseJsxElement();
-}
+const parse = (source: string, filename = "test.funx") =>
+  parseSource(source, filename);
+const parseJsx = (source: string) =>
+  createParser(source, "test.funx").parseJsxElement();
 
 describe("JSX Parser (.funx mode)", () => {
   describe("Self-closing elements", () => {

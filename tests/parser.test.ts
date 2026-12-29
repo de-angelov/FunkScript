@@ -1,8 +1,8 @@
+import { parse } from "./helpers/parser.js";
 import { describe, it, expect } from "vitest";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser, ParseError } from "../src/parser/parser.js";
-import {
-  Program,
+import type {
   ImportDeclaration,
   ExportDeclaration,
   ExportDefaultDeclaration,
@@ -41,12 +41,6 @@ import {
   WildcardPattern,
   OrPattern,
 } from "../src/ast/types.js";
-
-function parse(source: string, filename = "test.fun"): Program {
-  const lexer = new Lexer(source, filename);
-  const parser = new Parser(lexer.tokenize(), filename);
-  return parser.parse();
-}
 
 describe("FunkScript Parser", () => {
   it("distinguishes nested generic callables and tagged templates from comparisons", () => {

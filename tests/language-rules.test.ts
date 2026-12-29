@@ -1,12 +1,11 @@
+import { parse as parseSource } from "./helpers/parser.js";
 import { describe, it, expect } from "vitest";
 import { Effect } from "effect";
-import { Lexer } from "../src/lexer/lexer.js";
-import { Parser, ParseError } from "../src/parser/parser.js";
+import { ParseError } from "../src/parser/parser.js";
 import { format } from "../src/formatter/index.js";
 import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { compileString, CompilerError } from "../src/compiler.js";
-import {
-  Program,
+import type {
   ExportDeclaration,
   BindingDeclaration,
   BinaryExpression,
@@ -16,11 +15,7 @@ import {
   Identifier,
 } from "../src/ast/types.js";
 
-function parse(source: string, filename = "rule-contract.fun"): Program {
-  const lexer = new Lexer(source, filename);
-  const parser = new Parser(lexer.tokenize(), filename, source);
-  return parser.parse();
-}
+const parse = (source: string) => parseSource(source, "rule-contract.fun");
 
 describe("Language Rule Contracts", () => {
   describe("Rule: Explicit Effect Returns", () => {
@@ -74,73 +69,36 @@ export program = effect {
         },
       );
 
-      it("rejects braced effect block missing explicit '=>' on the final return expression", () => {
-        const source = `
-export program = effect {
-  user <- fetchUser()
-  user
-}
-`.trim();
-
-        expect(() => parse(source)).toThrow(ParseError);
-        expect(() => parse(source)).toThrow(
-          "Effect block must end with an explicit '=> returnValue'",
-        );
-      });
-
-      it("rejects single-expression effect block missing explicit '=>'", () => {
-        const source = `
-export program = effect {
-  42
-}
-`.trim();
-
-        expect(() => parse(source)).toThrow(ParseError);
-        expect(() => parse(source)).toThrow(
-          "Effect block must end with an explicit '=> returnValue'",
-        );
-      });
-
-      it("rejects non-final bare expressions inside effect blocks", () => {
-        const source = `
-export program = effect {
-  user <- fetchUser()
-  Console.log("bare statement")
-  => user
-}
-`.trim();
-
-        expect(() => parse(source)).toThrow(ParseError);
-        expect(() => parse(source)).toThrow(
+      const missingReturn =
+        "Effect block must end with an explicit '=> returnValue'";
+      it.each([
+        [
+          "a final bare expression",
+          "  user <- fetchUser()\n  user",
+          missingReturn,
+        ],
+        ["a single expression", "  42", missingReturn],
+        ["an empty body", "", missingReturn],
+        [
+          "a non-final bare expression",
+          '  user <- fetchUser()\n  Console.log("bare statement")\n  => user',
           "Non-final bare expression in effect block is not executed. Use '<-' to run an effect or '_ <-' to discard its value.",
-        );
-      });
-
-      it("rejects statements following the explicit return arrow", () => {
-        const source = `
-export program = effect {
-  user <- fetchUser()
-  => user
-  extra <- fetchOther()
-}
-`.trim();
-
-        expect(() => parse(source)).toThrow(ParseError);
-        expect(() => parse(source)).toThrow(
+        ],
+        [
+          "a statement after return",
+          "  user <- fetchUser()\n  => user\n  extra <- fetchOther()",
           "Effect block return must be the final statement",
-        );
-      });
-
-      it("rejects empty effect block lacking an explicit return", () => {
-        const source = `
-export program = effect {
-}
-`.trim();
-
-        expect(() => parse(source)).toThrow(ParseError);
-        expect(() => parse(source)).toThrow(
-          "Effect block must end with an explicit '=> returnValue'",
-        );
+        ],
+      ])("rejects %s in an effect block", (_, body, message) => {
+        const source = `export program = effect {\n${body}\n}`;
+        try {
+          parse(source);
+        } catch (error) {
+          expect(error).toBeInstanceOf(ParseError);
+          expect((error as ParseError).message).toContain(message);
+          return;
+        }
+        throw new Error("Expected a parse error for " + source);
       });
     });
 
@@ -435,41 +393,23 @@ export program = effect {
         );
       });
 
-      it("rejects typed string operands with '<=' and suggests Order.isLessThanOrEqualTo(String.Order)", async () => {
-        const source = `
-ts { declare const str1: string; declare const str2: string }
-export invalid = str1 <= str2
-`.trim();
-        await expect(
-          Effect.runPromise(compileString(source, "invalid-lte-typed.fun")),
-        ).rejects.toThrow(
-          "<= is only available for numbers; this operand has type string. Use Order.isLessThanOrEqualTo(String.Order)(...) or an explicit domain Order.",
-        );
-      });
-
-      it("rejects typed string operands with '>' and suggests Order.isGreaterThan(String.Order)", async () => {
-        const source = `
-ts { declare const str1: string; declare const str2: string }
-export invalid = str1 > str2
-`.trim();
-        await expect(
-          Effect.runPromise(compileString(source, "invalid-gt-typed.fun")),
-        ).rejects.toThrow(
-          "> is only available for numbers; this operand has type string. Use Order.isGreaterThan(String.Order)(...) or an explicit domain Order.",
-        );
-      });
-
-      it("rejects typed string operands with '>=' and suggests Order.isGreaterThanOrEqualTo(String.Order)", async () => {
-        const source = `
-ts { declare const str1: string; declare const str2: string }
-export invalid = str1 >= str2
-`.trim();
-        await expect(
-          Effect.runPromise(compileString(source, "invalid-gte-typed.fun")),
-        ).rejects.toThrow(
-          ">= is only available for numbers; this operand has type string. Use Order.isGreaterThanOrEqualTo(String.Order)(...) or an explicit domain Order.",
-        );
-      });
+      it.each([
+        ["<", "isLessThan"],
+        ["<=", "isLessThanOrEqualTo"],
+        [">", "isGreaterThan"],
+        [">=", "isGreaterThanOrEqualTo"],
+      ])(
+        "rejects typed string %s and recommends Order.%s",
+        async (operator, predicate) => {
+          const source = `ts { declare const str1: string; declare const str2: string }
+export invalid = str1 ${operator} str2`;
+          await expect(
+            Effect.runPromise(compileString(source, "invalid-typed.fun")),
+          ).rejects.toThrow(
+            `${operator} is only available for numbers; this operand has type string. Use Order.${predicate}(String.Order)(...) or an explicit domain Order.`,
+          );
+        },
+      );
 
       it("rejects boolean operands and points out the non-number type", async () => {
         const source = `
