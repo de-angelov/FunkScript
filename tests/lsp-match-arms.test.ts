@@ -134,3 +134,22 @@ export sound = (a: Animal) =>
     expect(matchAction.title).toContain("Cat");
   });
 });
+
+function suggestedArms(source: string) {
+  const uri = "file:///match.fun";
+  return findFillMatchArmsCodeActions(source, uri, {
+    start: { line: 1, character: 0 },
+    end: { line: 2, character: 0 },
+  })[0]?.edit?.changes?.[uri][0].newText.trim();
+}
+
+it.each([
+  ["Success(x)", "Failure(failure)"],
+  ["Failure(e)", "Success(success)"],
+])("completes Effect Result after %s", (existing, missing) => {
+  expect(
+    suggestedArms(`export show = (value: Result<String, String>) =>
+  match value
+    | ${existing} => 1`),
+  ).toBe(`| ${missing} => ???`);
+});

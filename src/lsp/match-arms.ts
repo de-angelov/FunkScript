@@ -38,8 +38,8 @@ const BUILTIN_SCHEMAS = new Map<string, VariantInfo[]>([
   [
     "Result",
     [
-      { name: "Ok", fields: ["value"] },
-      { name: "Error", fields: ["error"] },
+      { name: "Success", fields: ["success"] },
+      { name: "Failure", fields: ["failure"] },
     ],
   ],
   [
