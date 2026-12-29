@@ -2659,3 +2659,20 @@ export ns = (o: O.Option<Number>) => O.getOrThrow(o)`,
     result.formattedOutput,
   ).toEqual(["`R.getOrThrow`", "`unsafe`", "`O.getOrThrow`"]);
 });
+
+it("respects locally defined throwing accessor names and shadowed aliases", async () => {
+  const result = await Effect.runPromise(
+    typeCheckSource(
+      `import { getOrThrow as unwrap } from "effect/Result"
+getOrThrow = (n: Number) => n + 1
+export direct = getOrThrow(1)
+export local = (unwrap: (n: Number) => Number) => unwrap(2)
+export actual = (r: Result<Number, String>) => unwrap(r)`,
+      "src/shadow-throw.fun",
+      { banShadowing: false },
+    ),
+  );
+  const errors = result.diagnostics.filter((d) => d.code === "THROW");
+  expect(errors, result.formattedOutput).toHaveLength(1);
+  expect(errors[0].message).toContain("unwrap");
+});

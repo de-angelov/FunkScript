@@ -12,8 +12,8 @@ import {
 import { getEffectRunnerName } from "./entry-rules.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 import { INPLACE_MUTATING_METHODS } from "./typescript7-mutation-receivers.js";
-
 import { throwingAccessorResolver } from "./throwing-accessors.js";
+
 /** Source-level checks with optional type information for mutation receivers. */
 export function createAstSafetyRule(
   ast: Program,
