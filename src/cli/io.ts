@@ -23,6 +23,56 @@ export const writeFile = (filePath: string, content: string) =>
       new Error(`Failed to write file '${filePath}': ${toErrorMessage(error)}`),
   });
 
+export interface CompiledOutputOptions {
+  outPath?: string;
+  source: string;
+  typescript: string;
+  map?: { toString(): string };
+  sourcemap: boolean;
+  bin: boolean;
+  verb: "Built" | "Emitted";
+}
+
+/** Write compiled TS/TSX output, source maps, executable headers and permissions. */
+export const writeCompiledOutput = ({
+  outPath,
+  source,
+  typescript,
+  map,
+  sourcemap,
+  bin,
+  verb,
+}: CompiledOutputOptions) =>
+  Effect.gen(function* () {
+    let tsCode = typescript;
+    const isExecutable = bin || source.startsWith("#!");
+    if (bin && !tsCode.startsWith("#!")) {
+      tsCode = `#!/usr/bin/env bun\n${tsCode}`;
+    }
+    if (!outPath) {
+      yield* Console.log(tsCode);
+      return;
+    }
+    if (sourcemap && map) {
+      const mapFileName = `${path.basename(outPath)}.map`;
+      const mapPath = `${outPath}.map`;
+      tsCode += `\n//# sourceMappingURL=${mapFileName}\n`;
+      yield* writeFile(mapPath, map.toString());
+      yield* Console.log(`✓ ${verb} ${mapPath}`);
+    }
+    yield* writeFile(outPath, tsCode);
+    if (isExecutable) {
+      yield* Effect.tryPromise({
+        try: () => fs.chmod(outPath, 0o755),
+        catch: (error: unknown) =>
+          new Error(
+            `Failed to set executable permissions on '${outPath}': ${toErrorMessage(error)}`,
+          ),
+      });
+    }
+    yield* Console.log(`✓ ${verb} ${outPath}`);
+  });
+
 export const findFunFiles = (dir: string) => findFormatFiles(dir, true);
 
 export function scanFunFiles(dir: string) {

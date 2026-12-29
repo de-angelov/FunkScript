@@ -1,12 +1,10 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { compileString } from "../compiler.js";
-import { toErrorMessage } from "../errors.js";
 import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
-import { checkNoTsPaths, readFile, writeFile } from "./io.js";
+import { checkNoTsPaths, readFile, writeCompiledOutput } from "./io.js";
 import {
   hasNoTsPolicy,
   policyFlagsFromValues,
@@ -64,31 +62,13 @@ export const emitCommand = (
       outputFile: outPath ? path.basename(outPath) : undefined,
     });
 
-    let tsCode = result.typescript;
-    const isExecutable = isBin || source.startsWith("#!");
-    if (isBin && !tsCode.startsWith("#!")) {
-      tsCode = `#!/usr/bin/env bun\n${tsCode}`;
-    }
-    if (outPath) {
-      if (isSourcemap && result.map) {
-        const mapFileName = `${path.basename(outPath)}.map`;
-        const mapPath = `${outPath}.map`;
-        tsCode += `\n//# sourceMappingURL=${mapFileName}\n`;
-        yield* writeFile(mapPath, result.map.toString());
-        yield* Console.log(`✓ Emitted ${mapPath}`);
-      }
-      yield* writeFile(outPath, tsCode);
-      if (isExecutable) {
-        yield* Effect.tryPromise({
-          try: () => fs.chmod(outPath, 0o755),
-          catch: (error: unknown) =>
-            new Error(
-              `Failed to set executable permissions on '${outPath}': ${toErrorMessage(error)}`,
-            ),
-        });
-      }
-      yield* Console.log(`✓ Emitted ${outPath}`);
-    } else {
-      yield* Console.log(tsCode);
-    }
+    yield* writeCompiledOutput({
+      outPath,
+      source,
+      typescript: result.typescript,
+      map: result.map,
+      sourcemap: isSourcemap,
+      bin: isBin,
+      verb: "Emitted",
+    });
   });

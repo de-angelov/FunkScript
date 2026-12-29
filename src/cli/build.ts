@@ -12,7 +12,12 @@ import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { buildBunExecutable } from "./build-bun.js";
 import { watchBuild } from "./build-watch.js";
-import { checkNoTsPaths, scanFunFiles, readFile, writeFile } from "./io.js";
+import {
+  checkNoTsPaths,
+  scanFunFiles,
+  readFile,
+  writeCompiledOutput,
+} from "./io.js";
 import { checkCliFiles, collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import {
@@ -288,29 +293,14 @@ export const buildCommand = (
         outputFile: path.basename(targetOut),
       });
 
-      let tsCode = result.typescript;
-      const isExecutable = isBin || source.startsWith("#!");
-      if (isBin && !tsCode.startsWith("#!")) {
-        tsCode = `#!/usr/bin/env bun\n${tsCode}`;
-      }
-      if (isSourcemap && result.map) {
-        const mapFileName = `${path.basename(targetOut)}.map`;
-        const mapPath = `${targetOut}.map`;
-        tsCode += `\n//# sourceMappingURL=${mapFileName}\n`;
-        yield* writeFile(mapPath, result.map.toString());
-        yield* Console.log(`✓ Built ${mapPath}`);
-      }
-
-      yield* writeFile(targetOut, tsCode);
-      if (isExecutable) {
-        yield* Effect.tryPromise({
-          try: () => fs.chmod(targetOut, 0o755),
-          catch: (error: unknown) =>
-            new Error(
-              `Failed to set executable permissions on '${targetOut}': ${toErrorMessage(error)}`,
-            ),
-        });
-      }
-      yield* Console.log(`✓ Built ${targetOut}`);
+      yield* writeCompiledOutput({
+        outPath: targetOut,
+        source,
+        typescript: result.typescript,
+        map: result.map,
+        sourcemap: isSourcemap,
+        bin: isBin,
+        verb: "Built",
+      });
     }
   });
