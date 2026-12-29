@@ -1490,29 +1490,46 @@ export class Emitter {
     return this.withEmitContext({ pendingTryRecord: false }, () => {
       const hasDotPaths = expr.entries.some((e) => e.kind === "DotPathEntry");
       if (hasDotPaths) {
-        // Lower to Mutative create
         this.needsMutative = true;
-        const baseSpread = expr.entries.find((e) => e.kind === "SpreadEntry");
-        const base =
-          baseSpread && "argument" in baseSpread
-            ? this.emitExpression(baseSpread.argument)
-            : "{}";
-        const mutations = expr.entries
-          .filter((e) => e.kind !== "SpreadEntry")
-          .map((e) => {
-            if (e.kind === "DotPathEntry") {
-              return `  draft.${e.path.map((p) => p.name).join(".")} = ${this.emitExpression(e.value)};`;
+        // Apply consecutive nested updates to the record built so far. A
+        // subsequent spread may replace any field, including an updated one.
+        let base: string | undefined;
+        let i = 0;
+        while (i < expr.entries.length) {
+          const start = i;
+          while (
+            i < expr.entries.length &&
+            expr.entries[i].kind !== "DotPathEntry"
+          )
+            i++;
+          if (i > start) {
+            const entries = expr.entries.slice(start, i);
+            const first = entries[0];
+            if (
+              base === undefined &&
+              entries.length === 1 &&
+              first.kind === "SpreadEntry"
+            )
+              base = this.emitExpression(first.argument);
+            else {
+              const plain = this.emitRecordExpression({ ...expr, entries });
+              base = base === undefined ? plain : `{ ...${base}, ...${plain} }`;
             }
-            if (e.kind === "FieldEntry") {
-              const keyAccess = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(e.key.name)
-                ? `.${e.key.name}`
-                : `[${JSON.stringify(e.key.name)}]`;
-              return `  draft${keyAccess} = ${this.emitExpression(e.value)};`;
-            }
-            return `  draft.${e.key.name} = ${e.key.name};`;
-          })
-          .join("\n");
-        return `create(${base}, (draft) => {\n${mutations}\n})`;
+          }
+          const mutations: string[] = [];
+          while (i < expr.entries.length) {
+            const entry = expr.entries[i];
+            if (entry.kind !== "DotPathEntry") break;
+            const path = entry.path.map((p) => p.name).join(".");
+            mutations.push(
+              `  draft.${path} = ${this.emitExpression(entry.value)};`,
+            );
+            i++;
+          }
+          if (mutations.length)
+            base = `create(${base ?? "{}"}, (draft) => {\n${mutations.join("\n")}\n})`;
+        }
+        return base ?? "{}";
       }
 
       const DISCRIMINANT_RECORD_KEYS = new Set([
