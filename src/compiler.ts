@@ -606,6 +606,41 @@ function validateEffectOnly(
   });
 }
 
+function compilerFailure(source: string, error: unknown): CompilerError {
+  return new CompilerError(
+    toErrorMessage(error),
+    error instanceof Error ? error : new Error(String(error)),
+    source,
+  );
+}
+
+function parseSource(
+  source: string,
+  filename: string,
+  options?: CompileOptions,
+) {
+  return Effect.try({
+    try: () => {
+      const tokens = new Lexer(source, filename).tokenize();
+      const ast = new Parser(tokens, filename, source).parse();
+      validateSourcePolicies(ast, filename, options);
+      return ast;
+    },
+    catch: (error) => compilerFailure(source, error),
+  });
+}
+
+function prepareKernels(ast: Program, filename: string, source: string) {
+  const blocks = ast.body.filter((decl) => decl.kind === "AsDeclaration");
+  if (!blocks.length) return Effect.void;
+  return Effect.tryPromise({
+    try: async () => {
+      for (const block of blocks) await prepareAssemblyScript(block, filename);
+    },
+    catch: (error) => compilerFailure(source, error),
+  });
+}
+
 /**
  * Compiles FunkScript source code directly to TypeScript code as an Effect.
  */
@@ -614,215 +649,151 @@ export const compileString = (
   filename: string = "<anonymous>",
   options?: CompileOptions,
 ): Effect.Effect<CompileResult, CompilerError> =>
-  Effect.flatMap(
-    /\bas[ \t]*\{/.test(source)
-      ? Effect.flatMap(
-          Effect.try({
-            try: () => {
-              const ast = new Parser(
-                new Lexer(source, filename).tokenize(),
-                filename,
-                source,
-              ).parse();
-              if (options?.effectOnly)
-                validateEffectOnly(ast, options, filename);
-              else if (options?.noTs) validateNoTs(ast);
-              return ast;
-            },
-            catch: (error: unknown) =>
-              new CompilerError(
-                toErrorMessage(error),
-                error instanceof Error ? error : new Error(String(error)),
-              ),
-          }),
-          (ast) => {
-            const blocks = ast.body.filter(
-              (decl) => decl.kind === "AsDeclaration",
-            );
-            return blocks.length === 0 || options?.noTs || options?.effectOnly
-              ? Effect.succeed(ast)
-              : Effect.tryPromise({
-                  try: async () => {
-                    for (const decl of blocks)
-                      await prepareAssemblyScript(
-                        decl,
-                        options?.sourcePath ?? filename,
-                      );
-                    return ast;
-                  },
-                  catch: (error: unknown) =>
-                    new CompilerError(
-                      toErrorMessage(error),
-                      error instanceof Error ? error : new Error(String(error)),
-                    ),
-                });
-          },
-        )
-      : Effect.succeed(undefined),
-    (preparedAst) =>
-      Effect.try({
-        try: () => {
-          // Reuse the AST already parsed while preparing AssemblyScript blocks.
-          let ast =
-            preparedAst ??
-            new Parser(
-              new Lexer(source, filename).tokenize(),
-              filename,
-              source,
-            ).parse();
-
-          validateSourcePolicies(ast, filename, options);
-
-          // 3. Emit TypeScript
-          const context =
-            options?.context ??
-            new TypeScriptCompilationContext(options?.sourcePath ?? filename);
-          context.setFilename(options?.sourcePath ?? filename);
-          const probeSources =
-            options?.probeSources ??
-            collectProbeImportSources(
-              options?.sourcePath ?? filename,
-              source,
-              options?.virtualSources,
-              ast,
-            );
-          const auxiliarySources = new Map([
-            ...probeSources.auxiliary,
-            ...context.getAuxiliarySources(),
-          ]);
-          context.setAuxiliarySources(auxiliarySources);
-          const virtualSources = probeSources.virtualSources;
-          const passTiming = options?.passTiming;
-          const schemaFactsStart = passTiming ? performance.now() : 0;
-          const schemaFacts = collectImportedSchemaFacts(
-            ast,
+  Effect.gen(function* () {
+    let ast = yield* parseSource(source, filename, options);
+    yield* prepareKernels(ast, options?.sourcePath ?? filename, source);
+    return yield* Effect.try({
+      try: () => {
+        // 3. Emit TypeScript
+        const context =
+          options?.context ??
+          new TypeScriptCompilationContext(options?.sourcePath ?? filename);
+        context.setFilename(options?.sourcePath ?? filename);
+        const probeSources =
+          options?.probeSources ??
+          collectProbeImportSources(
             options?.sourcePath ?? filename,
-            context,
-            virtualSources,
-          );
-          ast = resolveSchemaUnions(
+            source,
+            options?.virtualSources,
             ast,
-            schemaFacts.importedSchemaKinds,
-          ).program;
-          if (passTiming)
-            passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
-          const pipelineStart = passTiming ? performance.now() : 0;
-          const {
-            pipelineCompanions,
-            stageResolutions,
-            stageInputCompanions,
-            bareStageResolutions,
-            directCallResolutions,
-            constructorCalls,
-            schemaCodecMembers,
-          } = inferPipelineCompanions(
-            ast,
-            context,
-            schemaFacts,
-            options?.pipelineAnalysisOnly,
           );
-          if (passTiming)
-            passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
-          if (options?.pipelineAnalysisOnly) {
-            return {
-              source,
-              ast,
-              typescript: "",
-              targetExtension: filename.endsWith(".funx") ? ".tsx" : ".ts",
-              pipelineStageResolutions: stageResolutions,
-              pipelineStageInputCompanions: stageInputCompanions,
-              barePipelineStageResolutions: bareStageResolutions,
-            };
-          }
-          const facts = {
-            pipelineCompanions,
-            pipelineStageInputCompanions: stageInputCompanions,
-            stageResolutions,
-            directCallResolutions,
-            constructorCalls,
-            schemaCodecMembers,
-            ...schemaFacts,
-          };
-          validateOperators({ ast, source, context, facts });
-          const importedSchemas = resolveImportedSchemas(ast, context);
-          const emitterOptions: EmitterOptions = {
-            ...facts,
-            importedSchemas,
-            validateImportedGenericSchemas: true,
-            modularEffectImports: options?.modularEffectImports,
-            preserveFunImports: options?.preserveFunImports,
-            context,
-          };
-          const optionalArgumentsStart = passTiming ? performance.now() : 0;
-          const optionalResolutions = resolveOptionalArguments(
-            ast,
-            context,
-            emitterOptions,
-            options?.sourcePath ?? filename,
-            virtualSources,
-            options?.optionalArgumentContext,
-            auxiliarySources,
-          );
-          if (passTiming)
-            passTiming.optionalArgumentsMs +=
-              performance.now() - optionalArgumentsStart;
-          emitterOptions.forwardOptionalArguments =
-            optionalResolutions.arguments;
-          emitterOptions.forwardNullArguments =
-            optionalResolutions.nullArguments;
-          emitterOptions.forwardOptionalProperties =
-            optionalResolutions.properties;
-          emitterOptions.forwardNullProperties =
-            optionalResolutions.nullProperties;
-          const emitter = new Emitter(ast, undefined, emitterOptions);
-          const emitted = applyEffectFnFlattening(
-            applyEffectScopeElision(
-              applyJsInteropNullability(emitter.emit(), context),
-              context,
-            ),
-            context,
-          );
-          const shebang = source.startsWith("#!")
-            ? source.includes("\n")
-              ? source.slice(0, source.indexOf("\n") + 1)
-              : `${source}\n`
-            : "";
-          const typescript = shebang ? shebang + emitted : emitted;
-          const targetExtension = filename.endsWith(".funx") ? ".tsx" : ".ts";
-
-          const map =
-            (options?.sourcemap ?? true)
-              ? generateSourceMap(
-                  source,
-                  filename,
-                  typescript,
-                  ast,
-                  emitterOptions,
-                  options?.outputFile,
-                )
-              : undefined;
-
+        const auxiliarySources = new Map([
+          ...probeSources.auxiliary,
+          ...context.getAuxiliarySources(),
+        ]);
+        context.setAuxiliarySources(auxiliarySources);
+        const virtualSources = probeSources.virtualSources;
+        const passTiming = options?.passTiming;
+        const schemaFactsStart = passTiming ? performance.now() : 0;
+        const schemaFacts = collectImportedSchemaFacts(
+          ast,
+          options?.sourcePath ?? filename,
+          context,
+          virtualSources,
+        );
+        ast = resolveSchemaUnions(ast, schemaFacts.importedSchemaKinds).program;
+        if (passTiming)
+          passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
+        const pipelineStart = passTiming ? performance.now() : 0;
+        const {
+          pipelineCompanions,
+          stageResolutions,
+          stageInputCompanions,
+          bareStageResolutions,
+          directCallResolutions,
+          constructorCalls,
+          schemaCodecMembers,
+        } = inferPipelineCompanions(
+          ast,
+          context,
+          schemaFacts,
+          options?.pipelineAnalysisOnly,
+        );
+        if (passTiming)
+          passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
+        if (options?.pipelineAnalysisOnly) {
           return {
             source,
             ast,
-            typescript,
-            targetExtension,
+            typescript: "",
+            targetExtension: filename.endsWith(".funx") ? ".tsx" : ".ts",
             pipelineStageResolutions: stageResolutions,
             pipelineStageInputCompanions: stageInputCompanions,
             barePipelineStageResolutions: bareStageResolutions,
-            checkedDecoderSkips: emitter.checkedDecoderSkips,
-            map,
-            sourcemap: map,
           };
-        },
-        catch: (error: unknown) =>
-          new CompilerError(
-            toErrorMessage(error),
-            error instanceof Error ? error : new Error(String(error)),
-            source,
+        }
+        const facts = {
+          pipelineCompanions,
+          pipelineStageInputCompanions: stageInputCompanions,
+          stageResolutions,
+          directCallResolutions,
+          constructorCalls,
+          schemaCodecMembers,
+          ...schemaFacts,
+        };
+        validateOperators({ ast, source, context, facts });
+        const importedSchemas = resolveImportedSchemas(ast, context);
+        const emitterOptions: EmitterOptions = {
+          ...facts,
+          importedSchemas,
+          validateImportedGenericSchemas: true,
+          modularEffectImports: options?.modularEffectImports,
+          preserveFunImports: options?.preserveFunImports,
+          context,
+        };
+        const optionalArgumentsStart = passTiming ? performance.now() : 0;
+        const optionalResolutions = resolveOptionalArguments(
+          ast,
+          context,
+          emitterOptions,
+          options?.sourcePath ?? filename,
+          virtualSources,
+          options?.optionalArgumentContext,
+          auxiliarySources,
+        );
+        if (passTiming)
+          passTiming.optionalArgumentsMs +=
+            performance.now() - optionalArgumentsStart;
+        emitterOptions.forwardOptionalArguments = optionalResolutions.arguments;
+        emitterOptions.forwardNullArguments = optionalResolutions.nullArguments;
+        emitterOptions.forwardOptionalProperties =
+          optionalResolutions.properties;
+        emitterOptions.forwardNullProperties =
+          optionalResolutions.nullProperties;
+        const emitter = new Emitter(ast, undefined, emitterOptions);
+        const emitted = applyEffectFnFlattening(
+          applyEffectScopeElision(
+            applyJsInteropNullability(emitter.emit(), context),
+            context,
           ),
-      }),
-  );
+          context,
+        );
+        const shebang = source.startsWith("#!")
+          ? source.includes("\n")
+            ? source.slice(0, source.indexOf("\n") + 1)
+            : `${source}\n`
+          : "";
+        const typescript = shebang ? shebang + emitted : emitted;
+        const targetExtension = filename.endsWith(".funx") ? ".tsx" : ".ts";
+
+        const map =
+          (options?.sourcemap ?? true)
+            ? generateSourceMap(
+                source,
+                filename,
+                typescript,
+                ast,
+                emitterOptions,
+                options?.outputFile,
+              )
+            : undefined;
+
+        return {
+          source,
+          ast,
+          typescript,
+          targetExtension,
+          pipelineStageResolutions: stageResolutions,
+          pipelineStageInputCompanions: stageInputCompanions,
+          barePipelineStageResolutions: bareStageResolutions,
+          checkedDecoderSkips: emitter.checkedDecoderSkips,
+          map,
+          sourcemap: map,
+        };
+      },
+      catch: (error) => compilerFailure(source, error),
+    });
+  });
 
 /**
  * Parses and checks a FunkScript source string.
@@ -836,19 +807,4 @@ export const checkString = (
       keyof DepthPaths | "policyRoot" | "effectOnly" | "allowEarlyReturnsPaths"
     >,
 ): Effect.Effect<Program, CompilerError> =>
-  Effect.try({
-    try: () => {
-      const lexer = new Lexer(source, filename);
-      const tokens = lexer.tokenize();
-      const parser = new Parser(tokens, filename, source);
-      const ast = parser.parse();
-      validateSourcePolicies(ast, filename, options);
-      return ast;
-    },
-    catch: (error: unknown) =>
-      new CompilerError(
-        toErrorMessage(error),
-        error instanceof Error ? error : new Error(String(error)),
-        source,
-      ),
-  });
+  parseSource(source, filename, options);

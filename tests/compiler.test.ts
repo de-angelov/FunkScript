@@ -24,6 +24,15 @@ import {
 } from "./helpers/index.js";
 
 describe("FunkScript Compiler", () => {
+  it("preserves source diagnostics when comments resemble AssemblyScript blocks", () => {
+    const source = "// as {\nx = )";
+    const compiled = Effect.runSync(Effect.flip(compileString(source)));
+    const checked = Effect.runSync(Effect.flip(checkString(source)));
+    expect(compiled.source).toBe(source);
+    expect(compiled.format()).toEqual(checked.format());
+    expect(compiled.span?.start.line).toBe(2);
+  });
+
   it("returns shorthand records directly from inline arrows", async () => {
     const mod = await execute(`
 export createUser = (name: String, email: String) => { name, email }
