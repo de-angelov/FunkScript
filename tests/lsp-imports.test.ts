@@ -386,3 +386,19 @@ it.each([
     ),
   ).toEqual([]);
 });
+
+it.each([
+  "ts { export const result = foo() }",
+  "export result = ts { foo() }",
+  "as { const result = foo() }",
+])("keeps imports used by %s", (body) => {
+  const uri = "file:///embedded.fun";
+  const actions = findRemoveUnusedImportsCodeActions(
+    'import { foo, unused } from "lib"\n' + body,
+    uri,
+    { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+  );
+  expect(actions[0]?.edit?.changes?.[uri][0].newText).toBe(
+    'import { foo } from "lib"',
+  );
+});

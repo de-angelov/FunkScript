@@ -253,6 +253,15 @@ function importReferences(program: Program) {
   const local = localBindings(program);
   walkAst(program, (node, parent, key) => {
     if (node.kind === "ImportDeclaration") return false;
+    if ("code" in node) {
+      // TypeScript escapes are opaque to the FunkScript AST. Keep potential
+      // references, including those in template substitutions and type syntax.
+      for (const match of node.code.matchAll(
+        /[$_\p{ID_Start}][$\p{ID_Continue}]*/gu,
+      ))
+        usages.add(match[0]);
+      return false;
+    }
     if (node.kind !== "Identifier" && node.kind !== "UpperIdentifier") return;
     if (
       parent &&
