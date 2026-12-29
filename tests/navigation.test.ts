@@ -1,3 +1,4 @@
+import { findDefinition } from "../src/lsp/definition.js";
 import { describe, expect, it } from "vitest";
 import {
   findWorkspaceDefinition,
@@ -350,4 +351,15 @@ describe("workspace navigation", () => {
       references(changed, uri, position(0, 8), [{ uri, text: changed }], true),
     ).toHaveLength(3);
   });
+});
+
+it.each([
+  ["ordinary", "f = () =>\n  x = 1\n  => x", 2, 5],
+  ["effect", "f = () => effect {\n  x <- Effect.succeed(1)\n  => x\n}", 2, 5],
+])("resolves local bindings in %s blocks", (_kind, source, line, character) => {
+  expect(
+    findDefinition(source, uri, position(line, character), true),
+  ).toMatchObject([
+    { targetSelectionRange: { start: position(1, 2), end: position(1, 3) } },
+  ]);
 });
