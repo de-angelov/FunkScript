@@ -1,7 +1,7 @@
+import { match } from "ts-pattern";
+import { evalCommonJs } from "./helpers/commonjs.js";
 import { describe, it, expect } from "vitest";
 import { Effect, Equal, Data, pipe, Option } from "effect";
-import { match, P } from "ts-pattern";
-import ts from "typescript";
 import { compileString, CompilerError } from "../src/compiler.js";
 import { typeCheckSource } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
@@ -11,28 +11,10 @@ function evaluateTsFunction(tsCode: string, fnName: string) {
   return evaluateTsExports(tsCode)[fnName];
 }
 
-function evaluateTsExports(tsCode: string) {
-  const cjs = ts.transpileModule(tsCode, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
-  const module = { exports: {} as any };
-  const fn = new Function("exports", "require", "module", "match", "P", cjs);
-  fn(
-    module.exports,
-    (mod: string) => {
-      if (mod === "effect") return require("effect");
-      if (mod === "ts-pattern") return require("ts-pattern");
-      if (mod === "funkscript/runtime") return runtime;
-      return require(mod);
-    },
-    module,
-    match,
-    P,
+function evaluateTsExports(code: string) {
+  return evalCommonJs(code, (id) =>
+    id === "funkscript/runtime" ? runtime : require(id),
   );
-  return module.exports;
 }
 
 describe("Equality Type Constraints & Match Forms Test Suite Matrix (TASK-026)", () => {
@@ -328,16 +310,7 @@ export grade = (score: Number) =>
       expect(res.typescript).toContain("Number.isGreaterThan(70)");
       expect(res.typescript).toContain('? "C" : "F"');
 
-      // Test execution with Effect Number module
-      const { Number: EffectNumber } = await import("effect");
-      const cleanCode = res.typescript
-        .replace(/export /g, "")
-        .replace(/import .*;/g, "")
-        .replace(/\(score: number\)/g, "(score)");
-      const fn = new Function("pipe", "Number", `${cleanCode}; return grade;`)(
-        pipe,
-        EffectNumber,
-      );
+      const fn = evaluateTsFunction(res.typescript, "grade");
       expect(fn(95)).toBe("A");
       expect(fn(85)).toBe("B");
       expect(fn(75)).toBe("C");
@@ -358,10 +331,7 @@ export checkFlag = (flag) =>
       expect(res.typescript).toContain("(() => {");
       expect(res.typescript).toContain('const status = "active";');
 
-      const cleanCode = res.typescript
-        .replace(/export /g, "")
-        .replace(/import .*;/g, "");
-      const fn = new Function(`${cleanCode}; return checkFlag;`)();
+      const fn = evaluateTsFunction(res.typescript, "checkFlag");
       expect(fn(true)).toBe("active");
       expect(fn(false)).toBe("inactive");
     });
@@ -541,15 +511,7 @@ export httpStatusGroup = (code) =>
       expect(res.typescript).toContain("P.union(400, 401, 404)");
       expect(res.typescript).toContain('.otherwise(() => "unknown")');
 
-      // Verify execution using ts-pattern runtime
-      const cleanCode = res.typescript
-        .replace(/export /g, "")
-        .replace(/import .*;/g, "");
-      const fn = new Function(
-        "match",
-        "P",
-        `${cleanCode}; return httpStatusGroup;`,
-      )(match, P);
+      const fn = evaluateTsFunction(res.typescript, "httpStatusGroup");
       expect(fn(200)).toBe("success");
       expect(fn(201)).toBe("success");
       expect(fn(404)).toBe("client_error");

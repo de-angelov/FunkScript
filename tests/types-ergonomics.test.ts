@@ -1,31 +1,11 @@
+import { evalCommonJs } from "./helpers/commonjs.js";
 import { describe, it, expect } from "vitest";
 import { Effect, Option } from "effect";
-import { match, P } from "ts-pattern";
-import ts from "typescript";
 import { compileString } from "../src/compiler.js";
 import { format } from "../src/formatter/index.js";
 
-function evaluateTsFunction(tsCode: string, fnName: string) {
-  const cjs = ts.transpileModule(tsCode, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
-  const module = { exports: {} as any };
-  const fn = new Function("exports", "require", "module", "match", "P", cjs);
-  fn(
-    module.exports,
-    (mod: string) => {
-      if (mod === "effect") return require("effect");
-      if (mod === "ts-pattern") return require("ts-pattern");
-      return require(mod);
-    },
-    module,
-    match,
-    P,
-  );
-  return module.exports[fnName];
+function evaluateTsFunction(code: string, name: string) {
+  return evalCommonJs(code, require)[name];
 }
 
 describe("Type Ergonomics & Non-Escaping Types", () => {

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Option } from "effect";
-import { optionalProperty } from "../src/interop/record.js";
 import {
   compile,
   execute,
+  evalTypescript,
   expectCompileError,
   typeCheck,
 } from "./helpers/index.js";
-import ts from "typescript";
 
 describe("Option and defaulted fields in records (JS/TS optional interop)", () => {
   it("forwards Options into known optional record fields without creating absent properties", async () => {
@@ -33,28 +32,13 @@ describe("Option and defaulted fields in records (JS/TS optional interop)", () =
     expect(generated).toContain(
       "optionalProperty as $funkscriptOptionalProperty",
     );
-    const js = ts
-      .transpileModule(generated, {
-        fileName: "component.tsx",
-        compilerOptions: {
-          module: ts.ModuleKind.ESNext,
-          jsx: ts.JsxEmit.ReactJSX,
-        },
-      })
-      .outputText.replace(/import\s+[^;]+;\s*/g, "")
-      .replace(/\bexport\s+/g, "");
-    const wrapper = new Function(
-      "Option",
-      "$funkscriptOptionalProperty",
-      "_jsx",
-      "View",
-      `${js}\nreturn Wrapper;`,
-    )(
-      Option,
-      optionalProperty,
-      (_type: unknown, props: unknown) => props,
-      () => null,
-    );
+    const { Wrapper: wrapper } = evalTypescript(generated, {
+      jsx: true,
+      scope: {
+        _jsx: (_type: unknown, props: unknown) => props,
+        View: () => null,
+      },
+    }).exports;
     expect(Object.hasOwn(wrapper(Option.none()), "label")).toBe(false);
     expect(wrapper(Option.some("Ada"))).toEqual({ label: "Ada" });
   });

@@ -1,6 +1,6 @@
+import { evalTypescript } from "./helpers/compiler.js";
 import { describe, it, expect } from "vitest";
-import { Effect, Equal, Data, pipe } from "effect";
-import ts from "typescript";
+import { Effect, Equal, Data } from "effect";
 import { Lexer } from "../src/lexer/lexer.js";
 import { TokenType } from "../src/lexer/tokens.js";
 import { compileString, CompilerError } from "../src/compiler.js";
@@ -312,9 +312,7 @@ export safeDiv = (num, den) =>
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      const fn = new Function(
-        `${res.typescript.replace(/export /g, "")}; return safeDiv;`,
-      )();
+      const fn = evalTypescript(res.typescript).exports.safeDiv;
       expect(fn(10, 2)).toBe(5);
       expect(fn(10, 0)).toBe(-1);
     });
@@ -330,9 +328,7 @@ export threshold = (x) =>
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      const fn = new Function(
-        `${res.typescript.replace(/export /g, "")}; return threshold;`,
-      )();
+      const fn = evalTypescript(res.typescript).exports.threshold;
       expect(fn(50)).toBe(50);
       expect(fn(100)).toBe(150);
     });
@@ -352,10 +348,7 @@ export compute = (x) =>
         `pipe(\n    x,\n    (__p) => __p + 1\n  )`,
       );
 
-      const fn = new Function(
-        "pipe",
-        `${res.typescript.replace(/import .*\n/g, "").replace(/export /g, "")}; return compute;`,
-      )(pipe);
+      const fn = evalTypescript(res.typescript).exports.compute;
       expect(fn(5)).toBe(6);
       expect(fn(41)).toBe(42);
     });
@@ -372,10 +365,7 @@ export getName = (user) =>
         `pipe(\n    user,\n    (__p) => __p.profile.name\n  )`,
       );
 
-      const fn = new Function(
-        "pipe",
-        `${res.typescript.replace(/import .*\n/g, "").replace(/export /g, "")}; return getName;`,
-      )(pipe);
+      const fn = evalTypescript(res.typescript).exports.getName;
       expect(fn({ profile: { name: "Antigravity" } })).toBe("Antigravity");
     });
 
@@ -391,11 +381,9 @@ export checkInRange = (x) =>
       expect(res.typescript).toContain(`(__p) => !(__p === 0)`);
       expect(res.typescript).toContain(`(__p) => __p !== 0 && __p !== 100`);
 
-      const getFns = new Function(
-        "pipe",
-        `${res.typescript.replace(/import .*\n/g, "").replace(/export /g, "")}; return { isNotZero, checkInRange };`,
-      );
-      const { isNotZero, checkInRange } = getFns(pipe);
+      const { isNotZero, checkInRange } = evalTypescript(
+        res.typescript,
+      ).exports;
       expect(isNotZero(0)).toBe(false);
       expect(isNotZero(5)).toBe(true);
       expect(checkInRange(0)).toBe(false);

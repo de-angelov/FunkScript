@@ -1,30 +1,14 @@
+import { compile, evalTypescript } from "./helpers/compiler.js";
 import { describe, it, expect } from "vitest";
-import { Effect, Schema, String, Struct, Duration, Option, pipe } from "effect";
-import ts from "typescript";
-import { compileString } from "../src/compiler.js";
+import { Effect, Schema, String, Struct, Duration, Option } from "effect";
 import { typeCheckSource } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
 
-const compile = (source: string) => Effect.runPromise(compileString(source));
-
 function evaluate(typescript: string, expression: string) {
-  const javascript = ts
-    .transpileModule(typescript, {
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.ESNext,
-      },
-    })
-    .outputText.replace(/^import .*;\n/gm, "")
-    .replace(/\bexport /g, "");
-  return new Function(
-    "Schema",
-    "String",
-    "Struct",
-    "Duration",
-    "pipe",
-    `${javascript}\nreturn ${expression};`,
-  )(Schema, String, Struct, Duration, pipe);
+  return evalTypescript(typescript, {
+    expression,
+    scope: { String, Struct, Duration },
+  }).result;
 }
 
 describe("PascalCase types", () => {

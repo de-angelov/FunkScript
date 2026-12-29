@@ -1,16 +1,8 @@
+import { evalTypescript } from "./helpers/compiler.js";
 import { describe, expect, it } from "vitest";
-import {
-  Effect,
-  Schema,
-  Data,
-  pipe,
-  Array as EffectArray,
-  Context,
-  Layer,
-} from "effect";
+import { Effect, Schema } from "effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import ts from "typescript";
 import { compileString } from "../src/compiler.js";
 import { assertFormattingIdempotent } from "./helpers/conformance.js";
 
@@ -21,52 +13,6 @@ const RULE_DIRECTORIES = [
   "pipelines",
   "schemas",
 ] as const;
-
-const ContextCompat = new Proxy(Context, {
-  get(target, prop, receiver) {
-    if (prop === "GenericTag") {
-      return (key: string) => (Context as any).Service()(key);
-    }
-    return Reflect.get(target, prop, receiver);
-  },
-});
-
-const SchemaCompat = new Proxy(Schema, {
-  get(target, prop, receiver) {
-    if (prop === "decodeUnknown") {
-      return (target as any).decodeUnknownEffect;
-    }
-    return Reflect.get(target, prop, receiver);
-  },
-});
-
-function evalModule(
-  typescript: string,
-  exportsToReturn: string[],
-  scope?: Record<string, any>,
-) {
-  const js = ts
-    .transpile(typescript, { module: ts.ModuleKind.ESNext })
-    .replace(/^import\s+.*$/gm, "")
-    .replace(/\bexport\s+/g, "");
-  const baseScope: Record<string, any> = {
-    Effect,
-    Schema: SchemaCompat,
-    Data,
-    pipe,
-    Array: EffectArray,
-    Context: ContextCompat,
-    Layer,
-    ...(scope ?? {}),
-  };
-  const keys = Object.keys(baseScope);
-  const values = Object.values(baseScope);
-  const fn = new Function(
-    ...keys,
-    `${js}; return { ${exportsToReturn.join(", ")} };`,
-  );
-  return fn(...values);
-}
 
 async function verifyPositiveFixture(
   ruleDir: string,
@@ -92,11 +38,10 @@ async function verifyPositiveFixture(
   ).toBe(expected.trim());
 
   if (options?.evalExports && options.verifyEval) {
-    const exported = evalModule(
-      result.typescript,
-      options.evalExports,
-      options?.scope,
-    );
+    const { exports: exported } = evalTypescript(result.typescript, {
+      exports: options.evalExports,
+      scope: options.scope,
+    });
     await options.verifyEval(exported);
   }
 }

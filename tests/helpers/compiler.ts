@@ -131,6 +131,7 @@ export async function expectCompileError(
 // ============================================================================
 
 export interface EvalOptions {
+  jsx?: boolean;
   scope?: Record<string, any>;
   exports?: string[];
   expression?: string;
@@ -359,7 +360,9 @@ export function evalTypescript(
       return factory.updateSourceFile(file, statements);
     };
   const { outputText: jsCleaned } = ts.transpileModule(typescript, {
+    fileName: options?.jsx ? "fixture.tsx" : "fixture.ts",
     compilerOptions: {
+      jsx: options?.jsx ? ts.JsxEmit.ReactJSX : undefined,
       module: ts.ModuleKind.ESNext,
       target: ts.ScriptTarget.ES2022,
     },

@@ -1,9 +1,9 @@
+import { evalTypescript } from "./helpers/compiler.js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { Effect, Schema, Exit } from "effect";
 import { fromZod, toZod } from "../src/interop/zod.js";
 import { compileString } from "../src/compiler.js";
-import ts from "typescript";
 
 describe("Zod and @effect/schema bidirectional interop", () => {
   describe("fromZod", () => {
@@ -388,30 +388,9 @@ export parseCustomer = (dict: Unknown) =>
         /Schema\.decodeUnknownEffect\(CustomerSchema\)/,
       );
 
-      // Transpile and evaluate to verify runtime behavior
-      const transpiled = ts
-        .transpile(compiled.typescript, { module: ts.ModuleKind.ESNext })
-        .replace(/^import\s+[\s\S]*?from\s+["'].*?["'];?/gm, "")
-        .replace(/\bexport\s+(const|var|let)\s+/g, "const ")
-        .replace(/\bexport\s+/g, "");
-
-      const runFn = new Function(
-        "Effect",
-        "Schema",
-        "pipe",
-        "z",
-        "fromZod",
-        `${transpiled}; return { parseCustomer, CustomerZod, CustomerSchema };`,
-      );
-
-      const { parseCustomer } = runFn(
-        Effect,
-        Schema,
-        Effect.pipe ?? ((v: any, f: any) => f(v)),
-        z,
-        fromZod,
-      );
-
+      const { parseCustomer } = evalTypescript(compiled.typescript, {
+        scope: { z, fromZod },
+      }).exports;
       const validPayload = { name: "Dana", email: "dana@example.com" };
       const resultEffect = parseCustomer(validPayload);
       const output = await Effect.runPromise(resultEffect);

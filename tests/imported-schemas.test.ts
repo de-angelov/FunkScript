@@ -1,6 +1,6 @@
+import { evalCommonJs } from "./helpers/commonjs.js";
 import { describe, it, expect } from "vitest";
 import { Effect, Schema } from "effect";
-import ts from "typescript";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { compileString } from "../src/compiler.js";
@@ -9,26 +9,10 @@ import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { validateFunkScript } from "../src/lsp/server.js";
 import * as runtime from "../src/interop/runtime.js";
 
-function evaluateSchemaModule(tsCode: string): any {
-  const cjs = ts.transpileModule(tsCode, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
-  const module = { exports: {} as any };
-  const fn = new Function("exports", "require", "module", cjs);
-  fn(
-    module.exports,
-    (mod: string) => {
-      if (mod === "effect") return require("effect");
-      if (mod === "ts-pattern") return require("ts-pattern");
-      if (mod === "funkscript/runtime") return runtime;
-      return require(mod);
-    },
-    module,
+function evaluateSchemaModule(code: string) {
+  return evalCommonJs(code, (id) =>
+    id === "funkscript/runtime" ? runtime : require(id),
   );
-  return module.exports;
 }
 
 describe("Imported TypeScript Schemas (TASK-096)", () => {

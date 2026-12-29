@@ -1,37 +1,10 @@
+import { execute } from "./helpers/compiler.js";
 import { describe, expect, it } from "vitest";
-import { Effect, Schema, pipe } from "effect";
-import ts from "typescript";
+import { Effect } from "effect";
 import { compileString } from "../src/compiler.js";
 
-const evaluate = async (source: string, names: string[]) => {
-  const result = await Effect.runPromise(compileString(source));
-  const code = ts
-    .transpile(result.typescript, { module: ts.ModuleKind.ESNext })
-    .replace(/^export const /gm, "const ")
-    .replace(/^export \{.*\};?\n/gm, "")
-    .replace(/^export type .*;\n/gm, "")
-    .replace(/^import .* from "effect";\n/gm, "")
-    .replace(/^export const /gm, "const ")
-    .replace(/^export type .*;\n/gm, "");
-  const executable = code.replace(/\bexport\s+/g, "");
-  const schemaProxy = new Proxy(Schema, {
-    get(target, prop, receiver) {
-      if (prop === "decodeUnknown") {
-        return (target as any).decodeUnknownEffect;
-      }
-      return Reflect.get(target, prop, receiver);
-    },
-  });
-  return new Function(
-    "Effect",
-    "Schema",
-    "pipe",
-    `${executable}; return { ${names.join(", ")} };`,
-  )(Effect, schemaProxy, pipe) as Record<
-    string,
-    (...args: unknown[]) => unknown
-  >;
-};
+const evaluate = (source: string, names: string[]) =>
+  execute(source, { exports: names });
 
 describe("runtime boundary validation", () => {
   it("validates exported JavaScript function arguments before running the body", async () => {

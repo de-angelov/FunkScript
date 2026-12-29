@@ -1,8 +1,8 @@
+import { evalCommonJs } from "./helpers/commonjs.js";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { Effect } from "effect";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compileString } from "../src/compiler.js";
 import { typeCheckFiles } from "../src/compiler/check.js";
@@ -113,19 +113,9 @@ describe("documented language contracts", () => {
       const result = await Effect.runPromise(
         compileString(source, contract.file),
       );
-      const javascript = ts.transpileModule(result.typescript, {
-        compilerOptions: {
-          module: ts.ModuleKind.CommonJS,
-          target: ts.ScriptTarget.ES2022,
-        },
-      }).outputText;
-      const module = { exports: {} as Record<string, any> };
-      new Function("exports", "require", "module", javascript)(
-        module.exports,
-        require,
-        module,
-      );
-      const exported = module.exports[contract.behavior.export];
+      const exported = evalCommonJs(result.typescript, require)[
+        contract.behavior.export
+      ];
       if (contract.behavior.effect) {
         expect(Effect.runSync(exported)).toEqual(contract.behavior.expected);
       } else {

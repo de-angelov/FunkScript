@@ -1,7 +1,6 @@
+import { evalTypescript } from "./helpers/compiler.js";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { match } from "ts-pattern";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compileString } from "../src/compiler.js";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
@@ -31,20 +30,13 @@ export message = (failure: AppError) =>
 describe("unions of declared errors", () => {
   it("decodes member errors with their original tags, classes, and payloads", async () => {
     const compiled = await Effect.runPromise(compileString(errors + handle));
-    const js = ts
-      .transpileModule(compiled.typescript, {
-        compilerOptions: {
-          target: ts.ScriptTarget.ES2022,
-          module: ts.ModuleKind.ESNext,
-        },
-      })
-      .outputText.replace(/^import .*;$/gm, "")
-      .replace(/\bexport /g, "");
-    const { AppError, InvalidInputClass, message } = new Function(
-      "Schema",
-      "match",
-      `${js}\nreturn { AppError, InvalidInputClass: InvalidInput$Class, message };`,
-    )(Schema, match);
+    const {
+      AppError,
+      InvalidInput$Class: InvalidInputClass,
+      message,
+    } = evalTypescript(compiled.typescript, {
+      exports: ["AppError", "InvalidInput$Class", "message"],
+    }).exports;
     const decoded = Schema.decodeUnknownSync(AppError)({
       _tag: "InvalidInput",
       reason: "required",
