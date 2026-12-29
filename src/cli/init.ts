@@ -51,14 +51,61 @@ dist/
 .DS_Store
 `;
 
+  const packageInfo = { name: projectName, version: "0.1.0", type: "module" };
+  const dependencies = {
+    effect: "^4.2.1",
+    funkscript: `^${FUNKSCRIPT_VERSION}`,
+  };
+  const viteDevDependencies = { typescript: "^5.6.3", vite: "^5.4.11" };
+  const viteScripts = {
+    dev: "vite",
+    build: "vite build && tsc --noEmit",
+    test: "funkscript test",
+    fmt: "funkscript fmt src",
+  };
+  function viteFiles(framework: "react" | "solid") {
+    return {
+      "index.html": `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${projectName}</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+`,
+      "tsconfig.json": JSON.stringify(
+        {
+          compilerOptions: {
+            target: "ESNext",
+            module: "ESNext",
+            moduleResolution: "bundler",
+            ...(framework === "react"
+              ? { jsx: "react-jsx" }
+              : { jsx: "preserve", jsxImportSource: "solid-js" }),
+            allowArbitraryExtensions: true,
+            rootDirs: [".", "./.funkscript/types"],
+            strict: true,
+            skipLibCheck: true,
+          },
+          include: ["src", ".funkscript/types"],
+        },
+        null,
+        2,
+      ),
+    };
+  }
+
   switch (template) {
     case "bun-server":
       return {
         "package.json": JSON.stringify(
           {
-            name: projectName,
-            version: "0.1.0",
-            type: "module",
+            ...packageInfo,
             scripts: {
               dev: "bun --watch src/index.fun",
               start: "funkscript run --fast src/index.fun",
@@ -67,10 +114,7 @@ dist/
               fmt: "funkscript fmt src tests",
               check: "funkscript check",
             },
-            dependencies: {
-              effect: "^4.2.1",
-              funkscript: `^${FUNKSCRIPT_VERSION}`,
-            },
+            dependencies,
             devDependencies: {
               "@types/bun": "^1.4.4",
             },
@@ -130,18 +174,10 @@ bun run build    # bundle an executable for Bun
       return {
         "package.json": JSON.stringify(
           {
-            name: projectName,
-            version: "0.1.0",
-            type: "module",
-            scripts: {
-              dev: "vite",
-              build: "vite build && tsc --noEmit",
-              test: "funkscript test",
-              fmt: "funkscript fmt src",
-            },
+            ...packageInfo,
+            scripts: viteScripts,
             dependencies: {
-              effect: "^4.2.1",
-              funkscript: `^${FUNKSCRIPT_VERSION}`,
+              ...dependencies,
               react: "^19.0.0",
               "react-dom": "^19.0.0",
             },
@@ -149,8 +185,7 @@ bun run build    # bundle an executable for Bun
               "@types/react": "^19.0.0",
               "@types/react-dom": "^19.0.0",
               "@vitejs/plugin-react": "^4.3.4",
-              typescript: "^5.6.3",
-              vite: "^5.4.11",
+              ...viteDevDependencies,
               vitest: "^2.1.8",
             },
           },
@@ -165,36 +200,7 @@ export default defineConfig({
   plugins: [funkscriptPlugin({ types: { include: ["src"] } }), react()],
 });
 `,
-        "index.html": `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${projectName}</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
-`,
-        "tsconfig.json": JSON.stringify(
-          {
-            compilerOptions: {
-              target: "ESNext",
-              module: "ESNext",
-              moduleResolution: "bundler",
-              jsx: "react-jsx",
-              allowArbitraryExtensions: true,
-              rootDirs: [".", "./.funkscript/types"],
-              strict: true,
-              skipLibCheck: true,
-            },
-            include: ["src", ".funkscript/types"],
-          },
-          null,
-          2,
-        ),
+        ...viteFiles("react"),
         ".gitignore": gitignore,
         "src/App.funx": `import React, { useState } from "react"
 
@@ -249,23 +255,14 @@ npm run build   # build production bundle
       return {
         "package.json": JSON.stringify(
           {
-            name: projectName,
-            version: "0.1.0",
-            type: "module",
-            scripts: {
-              dev: "vite",
-              build: "vite build && tsc --noEmit",
-              test: "funkscript test",
-              fmt: "funkscript fmt src",
-            },
+            ...packageInfo,
+            scripts: viteScripts,
             dependencies: {
-              effect: "^4.2.1",
-              funkscript: `^${FUNKSCRIPT_VERSION}`,
+              ...dependencies,
               "solid-js": "^1.9.3",
             },
             devDependencies: {
-              typescript: "^5.6.3",
-              vite: "^5.4.11",
+              ...viteDevDependencies,
               "vite-plugin-solid": "^2.11.0",
               vitest: "^2.1.8",
             },
@@ -290,37 +287,7 @@ export default defineConfig({
   test: { environment: "node" },
 });
 `,
-        "index.html": `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${projectName}</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
-`,
-        "tsconfig.json": JSON.stringify(
-          {
-            compilerOptions: {
-              target: "ESNext",
-              module: "ESNext",
-              moduleResolution: "bundler",
-              jsx: "preserve",
-              jsxImportSource: "solid-js",
-              allowArbitraryExtensions: true,
-              rootDirs: [".", "./.funkscript/types"],
-              strict: true,
-              skipLibCheck: true,
-            },
-            include: ["src", ".funkscript/types"],
-          },
-          null,
-          2,
-        ),
+        ...viteFiles("solid"),
         ".gitignore": gitignore,
         "src/App.funx": `import { createSignal } from "solid-js"
 
@@ -370,9 +337,7 @@ npm run build   # build production bundle
       return {
         "package.json": JSON.stringify(
           {
-            name: projectName,
-            version: "0.1.0",
-            type: "module",
+            ...packageInfo,
             scripts: {
               start: "funkscript run src/main.fun",
               run: "funkscript run src/main.fun",
@@ -381,10 +346,7 @@ npm run build   # build production bundle
               fmt: "funkscript fmt src tests",
               check: "funkscript check",
             },
-            dependencies: {
-              effect: "^4.2.1",
-              funkscript: `^${FUNKSCRIPT_VERSION}`,
-            },
+            dependencies,
             devDependencies: {
               typescript: "^5.6.3",
               vitest: "^2.1.8",
