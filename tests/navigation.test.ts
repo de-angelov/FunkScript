@@ -389,3 +389,19 @@ describe("schema field navigation", () => {
     ).toBeNull();
   });
 });
+
+describe("definition traversal", () => {
+  it.each([
+    ["value = 1\nx = js value", "value", 0, 0],
+    ["value = 1\nx: typeof value = 2", "value", 0, 0],
+    ['schema User = { name: String }\nx: (User)["name"] = "hi"', "User", 0, 7],
+    ["limit = 2\nx = par (limit) {\n  a <- getA()\n  => a\n}", "limit", 0, 0],
+    ["x = par {\n  a <- getA()\n  => a\n}", "a", 1, 2],
+  ] as const)("resolves references in %s", (source, name, line, character) => {
+    const prefix = source.slice(0, source.lastIndexOf(name)).split("\n");
+    const cursor = position(prefix.length - 1, prefix.at(-1)!.length);
+    expect(findDefinition(source, uri, cursor, true)).toMatchObject([
+      { targetSelectionRange: { start: position(line, character) } },
+    ]);
+  });
+});

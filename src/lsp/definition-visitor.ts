@@ -487,7 +487,13 @@ export class DefinitionFinder {
         break;
       }
 
+      case "JsExpression":
+        this.visitExpression(expr.expression, scope);
+        break;
+      case "ParBlockExpression":
       case "EffectBlockExpression": {
+        if (expr.kind === "ParBlockExpression" && expr.concurrency)
+          this.visitExpression(expr.concurrency, scope);
         this.visitStatements(expr.body, expr.finalExpression, scope);
         break;
       }
@@ -757,6 +763,16 @@ export class DefinitionFinder {
     if (this.found) return;
 
     switch (typeNode.kind) {
+      case "TypeQueryNode":
+        this.visitExpression(typeNode.expr, scope);
+        break;
+      case "ParenthesizedTypeNode":
+        this.visitTypeNode(typeNode.typeNode, scope);
+        break;
+      case "IndexedAccessTypeNode":
+        this.visitTypeNode(typeNode.objectType, scope);
+        this.visitTypeNode(typeNode.indexType, scope);
+        break;
       case "QualifiedTypeReferenceNode": {
         const root = typeNode.parts[0];
         if (this.isCursorIn(root)) {
