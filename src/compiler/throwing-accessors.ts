@@ -2,6 +2,8 @@ import type { localBindings } from "../ast/local-bindings.js";
 import type { Program } from "../ast/types.js";
 import {
   astName,
+  astChildren,
+  astString,
   astChild,
   getMemberNames,
   type AstInspectNode,
@@ -9,6 +11,18 @@ import {
 
 const owners = new Set(["Option", "Result", "Either"]);
 const accessors = new Set(["getOrThrow", "getOrThrowWith"]);
+
+function staticMember(node: AstInspectNode | null) {
+  if (node?.kind !== "IndexExpression") return getMemberNames(node);
+  const index = astChild(node, "index");
+  if (index?.kind !== "StringLiteral") return null;
+  const parts = astChildren(index, "parts");
+  if (parts.length !== 1 || parts[0].kind !== "StringRawPart") return null;
+  return {
+    object: astName(astChild(node, "object")),
+    property: astString(parts[0], "value"),
+  };
+}
 
 export function throwingAccessorResolver(
   program: Program,
@@ -41,27 +55,37 @@ export function throwingAccessorResolver(
   }
   return (target: AstInspectNode | null) => {
     if (!target) return;
-    function shadowed(name: string) {
-      if (!target?.span) return false;
-      return local(name, target.span.start.offset);
+    const label = astName(target);
+    // Follow immutable aliases only. Cycles can occur in invalid source.
+    const seen = new Set<AstInspectNode>();
+    while (target.kind === "Identifier") {
+      const name = astName(target);
+      if (!name || !target.span || seen.has(target)) return;
+      seen.add(target);
+      const binding = local(name, target.span.start.offset);
+      if (!binding) {
+        const owner =
+          functions.get(name) ??
+          (!external.has(name) && accessors.has(name) ? "Option" : undefined);
+        if (owner) return { owner, label: label ?? name };
+        return;
+      }
+      if (!binding.initializer) return;
+      target = binding.initializer;
     }
-    const name = astName(target);
-    if (target.kind === "Identifier" && name) {
-      const owner =
-        functions.get(name) ??
-        (!external.has(name) && accessors.has(name) ? "Option" : undefined);
-      if (owner && !shadowed(name)) return { owner, label: name };
-    }
-    const member = getMemberNames(target);
+    const offset = target.span?.start.offset;
+    const shadowed = (name: string) =>
+      offset !== undefined && local(name, offset);
+    const member = staticMember(target);
     if (!member?.property || !accessors.has(member.property)) return;
     if (member.object) {
       const owner =
         modules.get(member.object) ??
         (external.has(member.object) ? undefined : member.object);
       if (owner && owners.has(owner) && !shadowed(member.object))
-        return { owner, label: member.object + "." + member.property };
+        return { owner, label: label ?? member.object + "." + member.property };
     }
-    const nested = getMemberNames(astChild(target, "object"));
+    const nested = staticMember(astChild(target, "object"));
     if (
       nested?.object &&
       roots.has(nested.object) &&
@@ -71,7 +95,8 @@ export function throwingAccessorResolver(
     )
       return {
         owner: nested.property,
-        label: [nested.object, nested.property, member.property].join("."),
+        label:
+          label ?? [nested.object, nested.property, member.property].join("."),
       };
   };
 }

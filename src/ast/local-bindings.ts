@@ -1,29 +1,48 @@
 import { bindingNames } from "./bindings.js";
-import type { Program, BindingTarget, Pattern } from "./types.js";
+import type { Program, BindingTarget, Pattern, Expression } from "./types.js";
 import { walkAst } from "./walk.js";
 
 /** Record lexical value bindings, excluding imports. A local initializer can
  * still reference an outer binding of the same name. */
 export function localBindings(program: Program) {
-  const ranges = new Map<string, Array<{ start: number; end: number }>>();
+  type Binding = { start: number; end: number; initializer?: Expression };
+  const ranges = new Map<string, Binding[]>();
   const declarations = new Set<number>();
-  function bind(target: BindingTarget | Pattern, start: number, end: number) {
+  function bind(
+    target: BindingTarget | Pattern,
+    start: number,
+    end: number,
+    initializer?: Expression,
+  ) {
     for (const id of bindingNames(target)) {
       declarations.add(id.span.start.offset);
       const entries = ranges.get(id.name) ?? [];
-      entries.push({ start, end });
+      entries.push({ start, end, initializer });
       ranges.set(id.name, entries);
     }
   }
   walkAst(program, (node, parent) => {
     switch (node.kind) {
       case "BindingDeclaration":
-      case "EffectBindStatement":
+      case "EffectBindStatement": {
         if (!parent || !("span" in parent)) break;
+        const initializer =
+          node.kind === "BindingDeclaration" &&
+          !node.isMut &&
+          node.id.kind === "Identifier"
+            ? node.init
+            : undefined;
         if (parent.kind === "Program" || parent.kind === "ExportDeclaration")
-          bind(node.id, 0, Infinity);
-        else bind(node.id, node.span.end.offset, parent.span.end.offset);
+          bind(node.id, 0, Infinity, initializer);
+        else
+          bind(
+            node.id,
+            node.span.end.offset,
+            parent.span.end.offset,
+            initializer,
+          );
         break;
+      }
       case "FunctionExpression":
         for (const param of node.params)
           bind(
@@ -37,11 +56,14 @@ export function localBindings(program: Program) {
         break;
     }
   });
-  return (name: string, offset: number) =>
-    declarations.has(offset) ||
-    Boolean(
-      ranges
-        .get(name)
-        ?.some(({ start, end }) => start <= offset && offset < end),
-    );
+  return (name: string, offset: number) => {
+    if (declarations.has(offset))
+      return { start: offset, end: offset, initializer: undefined };
+    const entries = ranges.get(name);
+    if (!entries) return;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const binding = entries[i];
+      if (binding.start <= offset && offset < binding.end) return binding;
+    }
+  };
 }

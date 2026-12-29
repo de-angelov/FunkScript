@@ -2697,3 +2697,27 @@ export stop = () => process.exit(1)`,
     ),
   ).toEqual([]);
 });
+
+it("tracks throwing accessors through immutable aliases and static index access", async () => {
+  const result = await Effect.runPromise(
+    typeCheckSource(
+      `import { Result } from "effect"
+unsafe = Result.getOrThrow
+again = unsafe
+export first = (r: Result<Number, String>) => again(r)
+export second = (r: Result<Number, String>) => Result["getOrThrow"](r)
+export third = (r: Result<Number, String>) =>
+  local = Result["getOrThrow"]
+  => r |> local
+export safe = (r: Result<Number, String>) => Result["isSuccess"](r)`,
+      "src/accessors.fun",
+    ),
+  );
+  const errors = result.diagnostics.filter((d) => d.code === "THROW");
+  expect(
+    errors.map((d) => d.line),
+    result.formattedOutput,
+  ).toEqual([4, 5, 8]);
+  for (const d of errors)
+    expect(d.suggestedAction).toContain("Effect.fromResult");
+});
