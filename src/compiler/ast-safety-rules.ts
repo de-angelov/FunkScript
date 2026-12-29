@@ -1,13 +1,12 @@
+import { localBindings } from "../ast/local-bindings.js";
 import { JS_ERROR_NAMES } from "../js-error-names.js";
 import type { ASTNode, Program, Span } from "../ast/types.js";
 import {
-  asRecord,
   astChild,
   astChildren,
   astName,
   astString,
   getMemberNames,
-  isAstNode,
   type AstInspectNode,
 } from "./ast-inspection-dynamic.js";
 import { getEffectRunnerName } from "./entry-rules.js";
@@ -29,7 +28,10 @@ export function createAstSafetyRule(
   parent: AstInspectNode | null | undefined,
   currentInMut: boolean,
 ) => void {
-  const resolveAccessor = throwingAccessorResolver(ast);
+  let bindings: ReturnType<typeof localBindings> | undefined;
+  const isLocal = (name: string, offset: number) =>
+    (bindings ??= localBindings(ast))(name, offset);
+  const resolveAccessor = throwingAccessorResolver(ast, isLocal);
   function checkThrowingAccessor(
     target: AstInspectNode | null,
     span: Span | undefined,
@@ -64,63 +66,20 @@ export function createAstSafetyRule(
         return "Use Effect services (`Config`, `Path`, `Terminal`, `Clock`) or isolate runtime-specific access inside an entry module or `ts { ... }` block.";
     }
   };
-  const hasUserProcessBinding = (() => {
-    let shadowed = false;
-    const scan = (n: AstInspectNode | null | undefined) => {
-      if (!n || typeof n !== "object" || shadowed) return;
-      const nId = astChild(n, "id");
-      if (
-        n.kind === "BindingDeclaration" &&
-        nId?.kind === "Identifier" &&
-        astName(nId) === "process"
-      ) {
-        shadowed = true;
-        return;
-      }
-      if (
-        (n.kind === "VariablePattern" || n.kind === "Parameter") &&
-        (astName(astChild(n, "name")) === "process" ||
-          astName(nId) === "process")
-      ) {
-        shadowed = true;
-        return;
-      }
-      if (
-        n.kind === "ImportDeclaration" &&
-        astString(astChild(n, "source"), "value") !== "node:process"
-      ) {
-        const specs = [
-          ...astChildren(n, "specifiers"),
-          astChild(n, "defaultImport"),
-          astChild(n, "namespaceImport"),
-        ].filter((s): s is AstInspectNode => s !== null);
-        if (
-          specs.some(
-            (s) =>
-              astName(astChild(s, "local")) === "process" ||
-              astName(s) === "process",
-          )
-        ) {
-          shadowed = true;
-          return;
-        }
-      }
-      const rec = asRecord(n);
-      for (const key of Object.keys(rec)) {
-        if (key === "span" || key === "kind") continue;
-        const val = rec[key];
-        if (Array.isArray(val)) {
-          for (const item of val) {
-            if (isAstNode(item)) scan(item);
-          }
-        } else if (isAstNode(val)) {
-          scan(val);
-        }
-      }
-    };
-    scan(ast);
-    return shadowed;
-  })();
+  const importedProcess = ast.body.some(
+    (decl) =>
+      decl.kind === "ImportDeclaration" &&
+      !decl.isTypeOnly &&
+      !["node:process", "process"].includes(decl.source.raw.slice(1, -1)) &&
+      (decl.defaultBinding?.name === "process" ||
+        decl.namespaceBinding?.name === "process" ||
+        decl.specifiers.some(
+          (spec) => !spec.isTypeOnly && spec.local.name === "process",
+        )),
+  );
+  const hasUserProcessBinding = (node: AstInspectNode) =>
+    importedProcess ||
+    (node.span && isLocal("process", node.span.start.offset));
   return (node, parent, currentInMut) => {
     if (node.kind === "CallExpression") {
       const callee = astChild(node, "callee");
@@ -442,7 +401,7 @@ export function createAstSafetyRule(
         nodeObj?.kind === "Identifier" &&
         (o === "process" || o === "Bun" || o === "Deno") &&
         p === "exit" &&
-        !(o === "process" && hasUserProcessBinding)
+        !(o === "process" && hasUserProcessBinding(node))
       ) {
         addAstDiag(
           node.span,
@@ -497,7 +456,7 @@ export function createAstSafetyRule(
           obj?.kind === "Identifier" &&
           (objName === "process" || objName === "Deno" || objName === "Bun") &&
           propName === "env" &&
-          !(objName === "process" && hasUserProcessBinding)
+          !(objName === "process" && hasUserProcessBinding(node))
         ) {
           const fullName = `${objName}.env`;
           addAstDiag(
@@ -511,7 +470,7 @@ export function createAstSafetyRule(
         } else if (
           obj?.kind === "Identifier" &&
           objName === "process" &&
-          !hasUserProcessBinding &&
+          !hasUserProcessBinding(node) &&
           propName &&
           propName !== "env" &&
           propName !== "exit"
@@ -528,7 +487,7 @@ export function createAstSafetyRule(
       } else if (
         node.kind === "Identifier" &&
         astName(node) === "process" &&
-        !hasUserProcessBinding &&
+        !hasUserProcessBinding(node) &&
         !(
           parent?.kind === "MemberExpression" &&
           (astChild(parent, "object") === node ||

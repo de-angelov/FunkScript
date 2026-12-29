@@ -2676,3 +2676,24 @@ export actual = (r: Result<Number, String>) => unwrap(r)`,
   expect(errors, result.formattedOutput).toHaveLength(1);
   expect(errors[0].message).toContain("unwrap");
 });
+
+it("keeps process checks active outside a parameter's scope", async () => {
+  const result = await Effect.runPromise(
+    typeCheckSource(
+      `export unrelated = (process: Number) => process
+export dir = process.cwd()
+export home = process.env.HOME
+export stop = () => process.exit(1)`,
+      "src/library.fun",
+    ),
+  );
+  const codes = result.diagnostics.map((d) => d.code);
+  expect(codes, result.formattedOutput).toEqual(
+    expect.arrayContaining(["PROCESS_GLOBAL", "ENV_GLOBAL", "PROCESS_EXIT"]),
+  );
+  expect(
+    result.diagnostics.filter(
+      (d) => d.code === "PROCESS_GLOBAL" && d.line === 1,
+    ),
+  ).toEqual([]);
+});

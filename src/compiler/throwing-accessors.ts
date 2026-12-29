@@ -1,4 +1,4 @@
-import { localBindings } from "../ast/local-bindings.js";
+import type { localBindings } from "../ast/local-bindings.js";
 import type { Program } from "../ast/types.js";
 import {
   astName,
@@ -10,8 +10,10 @@ import {
 const owners = new Set(["Option", "Result", "Either"]);
 const accessors = new Set(["getOrThrow", "getOrThrowWith"]);
 
-export function throwingAccessorResolver(program: Program) {
-  let local: ReturnType<typeof localBindings> | undefined;
+export function throwingAccessorResolver(
+  program: Program,
+  local: ReturnType<typeof localBindings>,
+) {
   const external = new Set<string>();
   const modules = new Map<string, string>();
   const functions = new Map<string, string>();
@@ -41,7 +43,6 @@ export function throwingAccessorResolver(program: Program) {
     if (!target) return;
     function shadowed(name: string) {
       if (!target?.span) return false;
-      local ??= localBindings(program);
       return local(name, target.span.start.offset);
     }
     const name = astName(target);
