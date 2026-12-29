@@ -10,7 +10,7 @@ describe("diagnostic worker", () => {
     const server = new FunkScriptLspServer();
     const uri = "untitled:diagnostic-scheduling.fun";
     const dispatch = vi
-      .spyOn(server as any, "dispatchDiagnostics")
+      .spyOn((server as any).scheduler, "dispatchDiagnostics")
       .mockImplementation(() => {});
     const edit = (version: number) => {
       server.onDidChangeHandler({
@@ -162,7 +162,7 @@ describe("diagnostic worker", () => {
         ],
       });
       await vi.waitFor(
-        () => expect((server as any).diagnosticBusy).toBe(true),
+        () => expect((server as any).scheduler.diagnosticBusy).toBe(true),
         { timeout: 5000 },
       );
       server.onDidCloseHandler({ textDocument: { uri } });

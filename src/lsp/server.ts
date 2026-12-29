@@ -1,22 +1,18 @@
-import { workspaceSnapshot, isExpectedFsAccessError } from "./workspace.js";
+import { DocumentStore } from "./documents.js";
+import { ConfigWatcher } from "./config-watcher.js";
+import { RequestWorkers } from "./worker-manager.js";
+import { DiagnosticScheduler } from "./diagnostic-scheduler.js";
+import { LspProtocol, NormalizingMessageReader } from "./protocol.js";
+import { workspaceSnapshot } from "./workspace.js";
 import { EventEmitter } from "node:events";
-import { existsSync, watch as watchDirectory, type FSWatcher } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import type { Readable, Writable } from "node:stream";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
-import {
-  isExpectedSyntaxError,
-  isExpectedUriError,
-  toErrorMessage,
-} from "../errors.js";
-import type { DiagnosticTiming } from "./diagnostics-worker.js";
+import { fileURLToPath } from "node:url";
+import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
 
 import {
   createConnection,
   CodeActionKind,
-  ErrorCodes,
-  StreamMessageReader,
   StreamMessageWriter,
   TextDocumentSyncKind,
   type CodeAction,
@@ -47,7 +43,6 @@ import {
   type Location,
   type LocationLink,
   type Message,
-  type NotificationMessage,
   type PrepareRenameParams,
   type PrepareRenameResult,
   type PublishDiagnosticsParams,
@@ -57,7 +52,6 @@ import {
   type SelectionRangeParams,
   type SignatureHelp,
   type SignatureHelpParams,
-  type RequestMessage,
   type ResponseMessage,
   type SymbolInformation,
   type TextDocumentItem,
@@ -65,10 +59,7 @@ import {
   type WorkspaceEdit,
   type WorkspaceSymbolParams,
 } from "vscode-languageserver/node";
-import {
-  loadFormatConfigForFile,
-  loadProjectConfigForFile,
-} from "../compiler/project-config.js";
+import { loadFormatConfigForFile } from "../compiler/project-config.js";
 import { format, formatWithDetails } from "../formatter/index.js";
 import {
   cachePipelineStyleCompilation,
@@ -101,7 +92,6 @@ import {
   rename,
   workspaceSymbols,
 } from "./navigation.js";
-import { ParsedDocumentCache } from "./parsed-documents.js";
 import { findSelectionRanges } from "./selection.js";
 import {
   fullDocumentRange,
@@ -111,91 +101,43 @@ import {
 import { validateFunkScript, validateSyntax } from "./validation.js";
 export { toDiagnostic, validateFunkScript } from "./validation.js";
 
-const DIAGNOSTIC_EDIT_DELAY_MS = 75;
-const DIAGNOSTIC_EDIT_BURST_WINDOW_MS = 200;
-const DIAGNOSTIC_SETTLE_DELAY_MS = 250;
-
-type InteropDocumentNotification =
-  | { kind: "upsert"; textDocument: TextDocumentItem }
-  | { kind: "close"; uri: string };
-
-class NormalizingMessageReader extends StreamMessageReader {
-  public override listen(
-    callback: Parameters<StreamMessageReader["listen"]>[0],
-  ) {
-    return super.listen((msg) => {
-      if ("method" in msg && msg.method === "initialize") {
-        const params =
-          "params" in msg &&
-          msg.params &&
-          typeof msg.params === "object" &&
-          !Array.isArray(msg.params)
-            ? (msg.params as { capabilities?: Record<string, unknown> })
-            : {};
-        if (!params.capabilities) params.capabilities = {};
-        if ("params" in msg) {
-          msg.params = params;
-        }
-      }
-      callback(msg);
-    });
-  }
-}
-
 export class FunkScriptLspServer extends EventEmitter {
-  private documents: Map<string, TextDocumentItem> = new Map();
-  private interopDocuments: Map<string, TextDocumentItem> = new Map();
+  private readonly store = new DocumentStore();
+  private readonly warn = (message: string) =>
+    this.connection?.console.warn(message);
+  private readonly workers = new RequestWorkers(
+    this.store,
+    () => this.workspaceRoots,
+    () =>
+      this.clientCapabilities?.workspace?.workspaceEdit?.documentChanges ===
+      true,
+    this.warn,
+  );
+  private readonly scheduler = new DiagnosticScheduler(
+    this.store,
+    () => this.options.profileDiagnostics === true,
+    (uri, version, diagnostics) =>
+      this.publishDiagnostics(uri, version, diagnostics),
+    (timing, diagnostics) => this.emit("diagnosticTiming", timing, diagnostics),
+  );
+  private readonly configWatcher = new ConfigWatcher(
+    () => this.scheduler.schedule("config"),
+    this.warn,
+  );
+  private readonly protocol = new LspProtocol(
+    this,
+    this.store,
+    this.workers,
+    () => this.isInitialized,
+    () => this.isShutdown,
+  );
   private isInitialized = false;
   private isShutdown = false;
   private clientCapabilities: InitializeParams["capabilities"] | undefined =
     undefined;
   private workspaceRoots: string[] = [];
-  private readonly projectConfigWatchers = new Map<string, FSWatcher>();
   private readonly interopRenameSession = new InteropRenameSession();
-  private readonly parsedDocuments = new ParsedDocumentCache();
-  private readonly pipelineCompletionInputs = new Map<
-    string,
-    { source: string; version: number; inputs: Array<[number, string]> }
-  >();
-  private codeActionWorker?: Worker;
-  private codeActionWorkerId = 0;
-  private readonly pendingCodeActions = new Map<
-    number,
-    {
-      version: number;
-      text: string;
-      uri: string;
-      resolve: (result: CodeAction[]) => void;
-    }
-  >();
-  private renameWorker?: Worker;
-  private renameWorkerId = 0;
-
-  private advanceDocumentRevision(): void {
-    this.documentRevision++;
-  }
-  private documentRevision = 0;
-  private readonly pendingRenames = new Map<
-    number,
-    {
-      revision: number;
-      resolve: (
-        result: ReturnType<typeof prepareRename> | ReturnType<typeof rename>,
-      ) => void;
-    }
-  >();
   private connection: Connection | null = null;
-  private diagnosticTimer?: ReturnType<typeof setTimeout>;
-  private lastDiagnosticEditAt = Number.NEGATIVE_INFINITY;
-  private diagnosticRevision = 0;
-  private diagnosticWorker?: Worker;
-  private diagnosticBusy = false;
-  private queuedDiagnostics?: {
-    revision: number;
-    documents: TextDocumentItem[];
-  };
-  private readonly syntaxErrors = new Set<string>();
-
   constructor(
     private readonly options: {
       profileDiagnostics?: boolean;
@@ -219,86 +161,18 @@ export class FunkScriptLspServer extends EventEmitter {
         : createConnection(process.stdin, process.stdout);
 
     this.connection = connection;
-    this.setupConnection(connection);
+    this.protocol.setupConnection(connection);
     connection.listen();
     return connection;
-  }
-
-  private setupConnection(connection: Connection): void {
-    connection.onInitialize((params) => this.onInitializeHandler(params));
-    connection.onInitialized(() => {
-      this.emit("initialized");
-    });
-    connection.onShutdown(() => {
-      this.onShutdownHandler();
-    });
-    connection.onExit(() => {
-      this.onExitHandler();
-    });
-
-    connection.onDidOpenTextDocument((params) => {
-      this.onDidOpenHandler(params);
-    });
-    connection.onDidChangeTextDocument((params) => {
-      this.onDidChangeHandler(params);
-    });
-    connection.onDidSaveTextDocument((params) => {
-      this.onDidSaveHandler(params);
-    });
-    connection.onDidCloseTextDocument((params) => {
-      this.onDidCloseHandler(params);
-    });
-    connection.onNotification("funkscript/interopDocument", (params) =>
-      this.onInteropDocument(params as InteropDocumentNotification),
-    );
-
-    connection.onCodeAction((params) => this.codeActionInWorker(params));
-    connection.onDocumentFormatting((params) =>
-      this.onFormattingHandler(params),
-    );
-    connection.onDocumentRangeFormatting((params) =>
-      this.onRangeFormattingHandler(params),
-    );
-    connection.onDefinition((params) => this.onDefinitionHandler(params));
-    connection.onHover((params) => this.onHoverHandler(params));
-    connection.onSignatureHelp((params) => this.onSignatureHelpHandler(params));
-    connection.onCompletion((params) => this.onCompletionHandler(params));
-    connection.onDocumentSymbol((params) =>
-      this.onDocumentSymbolHandler(params),
-    );
-    connection.onDocumentHighlight((params) =>
-      this.onDocumentHighlightHandler(params),
-    );
-    connection.onFoldingRanges((params) => this.onFoldingRangeHandler(params));
-    connection.onSelectionRanges((params) =>
-      this.onSelectionRangeHandler(params),
-    );
-    connection.onWorkspaceSymbol((params) =>
-      this.onWorkspaceSymbolHandler(params),
-    );
-    connection.onReferences((params) => this.onReferencesHandler(params));
-    connection.onPrepareRename((params) =>
-      this.renameInWorker("prepare", params),
-    );
-    connection.onRenameRequest((params) =>
-      this.renameInWorker("rename", params),
-    );
-    connection.onRequest("textDocument/inlayHint", (params) =>
-      this.onInlayHintHandler(params as InlayHintParams),
-    );
   }
 
   public onInitializeHandler(params: InitializeParams): InitializeResult {
     this.isInitialized = true;
     this.clientCapabilities = params?.capabilities;
-    this.stopRenameWorker();
-    this.stopCodeActionWorker();
-    this.stopDiagnosticWorker();
-    this.advanceDocumentRevision();
-    this.interopDocuments.clear();
+    this.workers.stop();
+    this.scheduler.stop();
+    this.store.reset();
     this.interopRenameSession.dispose();
-    this.parsedDocuments.clear();
-    this.pipelineCompletionInputs.clear();
     const roots =
       params?.workspaceFolders?.map((folder) => folder.uri) ??
       (params?.rootUri ? [params.rootUri] : []);
@@ -311,7 +185,7 @@ export class FunkScriptLspServer extends EventEmitter {
         return [];
       }
     });
-    this.syncProjectConfigWatchers();
+    this.configWatcher.sync(this.workspaceRoots, this.store.documents.values());
     return {
       capabilities: {
         textDocumentSync: {
@@ -350,10 +224,9 @@ export class FunkScriptLspServer extends EventEmitter {
 
   public onShutdownHandler(): null {
     this.isShutdown = true;
-    this.stopRenameWorker();
-    this.stopCodeActionWorker();
-    this.stopDiagnosticWorker();
-    this.stopProjectConfigWatchers();
+    this.workers.stop();
+    this.scheduler.stop();
+    this.configWatcher.stop();
     return null;
   }
 
@@ -364,73 +237,49 @@ export class FunkScriptLspServer extends EventEmitter {
 
   public onDidOpenHandler(params: DidOpenTextDocumentParams): void {
     if (params?.textDocument) {
-      this.advanceDocumentRevision();
-      this.cancelCodeActionsFor(params.textDocument.uri);
       this.updateDocument(params.textDocument, "immediate");
     }
   }
 
   public onDidChangeHandler(params: DidChangeTextDocumentParams): void {
     if (params?.textDocument && Array.isArray(params.contentChanges)) {
-      this.advanceDocumentRevision();
-      this.cancelCodeActionsFor(params.textDocument.uri);
-      const doc = this.documents.get(params.textDocument.uri);
-      const lastChange =
-        params.contentChanges[params.contentChanges.length - 1];
-      const newText = lastChange ? lastChange.text : (doc?.text ?? "");
-      const updatedVersion =
-        params.textDocument.version ?? (doc ? doc.version + 1 : 1);
-      const updatedDoc: TextDocumentItem = {
-        uri: params.textDocument.uri,
-        languageId: doc?.languageId ?? "funkscript",
-        version: updatedVersion,
-        text: newText,
-      };
-      this.updateDocument(updatedDoc, "edit");
+      this.updateDocument(this.store.changedDocument(params), "edit");
     }
   }
 
   public onDidSaveHandler(params: DidSaveTextDocumentParams): void {
-    if (this.resolveDocument(params)) this.scheduleTypeDiagnostics();
+    if (this.store.resolveDocument(params)) this.scheduler.schedule();
   }
 
   private updateDocument(
     document: TextDocumentItem,
     reason: "edit" | "immediate",
   ): void {
-    this.documents.set(document.uri, document);
-    this.syncProjectConfigWatchers();
+    this.store.update(document);
+    this.workers.cancelCodeActionsFor(document.uri);
+    this.configWatcher.sync(this.workspaceRoots, this.store.documents.values());
     const diagnostics = validateSyntax(
       document.text,
       document.uri,
       document.version,
     ).diagnostics;
-    if (diagnostics.length) this.syntaxErrors.add(document.uri);
-    else this.syntaxErrors.delete(document.uri);
+    if (diagnostics.length) this.store.syntaxErrors.add(document.uri);
+    else this.store.syntaxErrors.delete(document.uri);
     this.publishDiagnostics(document.uri, document.version, diagnostics);
-    this.scheduleTypeDiagnostics(reason);
+    this.scheduler.schedule(reason);
   }
 
   public onDidCloseHandler(params: DidCloseTextDocumentParams): void {
     if (params?.textDocument) {
-      this.advanceDocumentRevision();
-      this.cancelCodeActionsFor(params.textDocument.uri);
-      this.documents.delete(params.textDocument.uri);
-      this.parsedDocuments.delete(params.textDocument.uri);
-      this.pipelineCompletionInputs.delete(params.textDocument.uri);
-      this.syncProjectConfigWatchers();
-      this.syntaxErrors.delete(params.textDocument.uri);
-      this.scheduleTypeDiagnostics();
+      this.workers.cancelCodeActionsFor(params.textDocument.uri);
+      this.store.close(params.textDocument.uri);
+      this.configWatcher.sync(
+        this.workspaceRoots,
+        this.store.documents.values(),
+      );
+      this.scheduler.schedule();
       this.publishDiagnostics(params.textDocument.uri, undefined, []);
     }
-  }
-
-  private resolveDocument(
-    params: { textDocument?: { uri?: string } } | undefined,
-  ): { uri: string; doc: TextDocumentItem } | undefined {
-    const uri = params?.textDocument?.uri;
-    const doc = uri ? this.documents.get(uri) : undefined;
-    return uri && doc ? { uri, doc } : undefined;
   }
 
   private fullDocumentRange(text: string): {
@@ -452,7 +301,7 @@ export class FunkScriptLspServer extends EventEmitter {
   public onFormattingHandler(
     params: DocumentFormattingParams,
   ): TextEdit[] | null {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry) {
       return null;
     }
@@ -494,94 +343,8 @@ export class FunkScriptLspServer extends EventEmitter {
     }
   }
 
-  private codeActionInWorker(params: CodeActionParams): Promise<CodeAction[]> {
-    const doc = this.documents.get(params.textDocument.uri);
-    if (!doc) return Promise.resolve([]);
-    if (!this.codeActionWorker) {
-      try {
-        const worker = new Worker(
-          new URL("./code-action-worker.js", import.meta.url),
-          { execArgv: [] },
-        );
-        worker.unref();
-        this.codeActionWorker = worker;
-        worker.on(
-          "message",
-          (message: { id: number; result: CodeAction[] }) => {
-            const pending = this.pendingCodeActions.get(message.id);
-            if (!pending) return;
-            this.pendingCodeActions.delete(message.id);
-            const current = this.documents.get(pending.uri);
-            const supportsVersionedEdits =
-              this.clientCapabilities?.workspace?.workspaceEdit
-                ?.documentChanges === true;
-            pending.resolve(
-              current?.version === pending.version &&
-                current.text === pending.text
-                ? supportsVersionedEdits
-                  ? message.result
-                  : message.result.filter(
-                      (action) => !action.edit?.documentChanges,
-                    )
-                : [],
-            );
-          },
-        );
-        const failed = () => {
-          if (this.codeActionWorker !== worker) return;
-          this.codeActionWorker = undefined;
-          for (const pending of this.pendingCodeActions.values())
-            pending.resolve([]);
-          this.pendingCodeActions.clear();
-        };
-        worker.on("error", failed);
-        worker.on("exit", failed);
-      } catch (error) {
-        this.connection?.console.warn(
-          `Failed to start codeActionWorker: ${toErrorMessage(error)}`,
-        );
-        return Promise.resolve([]);
-      }
-    }
-    const id = ++this.codeActionWorkerId;
-    return new Promise((resolve) => {
-      this.pendingCodeActions.set(id, {
-        version: doc.version,
-        text: doc.text,
-        uri: doc.uri,
-        resolve,
-      });
-      try {
-        this.codeActionWorker!.postMessage({ id, doc, params });
-      } catch (error) {
-        this.connection?.console.warn(
-          `Failed to post to codeActionWorker: ${toErrorMessage(error)}`,
-        );
-        this.pendingCodeActions.delete(id);
-        resolve([]);
-      }
-    });
-  }
-
-  private cancelCodeActionsFor(uri: string): void {
-    for (const [id, pending] of this.pendingCodeActions.entries()) {
-      if (pending.uri === uri) {
-        this.pendingCodeActions.delete(id);
-        pending.resolve([]);
-      }
-    }
-  }
-
-  private stopCodeActionWorker(): void {
-    const worker = this.codeActionWorker;
-    this.codeActionWorker = undefined;
-    for (const pending of this.pendingCodeActions.values()) pending.resolve([]);
-    this.pendingCodeActions.clear();
-    if (worker) void worker.terminate();
-  }
-
   public onCodeActionHandler(params: CodeActionParams): CodeAction[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry || !entry.doc.text.trim()) return [];
     const { uri, doc } = entry;
     const actions: CodeAction[] = findDiagnosticRepairActions(
@@ -626,7 +389,7 @@ export class FunkScriptLspServer extends EventEmitter {
           doc.text,
           uri,
           params.range,
-          this.parsedDocuments,
+          this.store.parsedDocuments,
         ),
       ),
     );
@@ -637,7 +400,7 @@ export class FunkScriptLspServer extends EventEmitter {
           doc.text,
           uri,
           params.range,
-          this.parsedDocuments,
+          this.store.parsedDocuments,
         ),
       ),
     );
@@ -647,7 +410,7 @@ export class FunkScriptLspServer extends EventEmitter {
         doc.text,
         uri,
         params.range,
-        this.parsedDocuments,
+        this.store.parsedDocuments,
       ),
     );
 
@@ -736,7 +499,7 @@ export class FunkScriptLspServer extends EventEmitter {
   public onRangeFormattingHandler(
     params: DocumentRangeFormattingParams,
   ): TextEdit[] | null {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry) return null;
     const { uri, doc } = entry;
 
@@ -764,7 +527,7 @@ export class FunkScriptLspServer extends EventEmitter {
   public onDefinitionHandler(
     params: DefinitionParams,
   ): Location | Location[] | LocationLink[] | null {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry || !params?.position) {
       return null;
     }
@@ -780,12 +543,12 @@ export class FunkScriptLspServer extends EventEmitter {
       params.position,
       this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
       clientSupportsLink,
-      this.parsedDocuments,
+      this.store.parsedDocuments,
     );
   }
 
   public async onHoverHandler(params: HoverParams): Promise<Hover | null> {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry || !params?.position) {
       return null;
     }
@@ -800,14 +563,14 @@ export class FunkScriptLspServer extends EventEmitter {
     if (
       /^\p{Lu}/u.test(word) &&
       /\bimport\b/.test(doc.text) &&
-      hasRelativeImportedName(doc.text, uri, word, this.parsedDocuments)
+      hasRelativeImportedName(doc.text, uri, word, this.store.parsedDocuments)
     ) {
       let imported = await importedFunSchemaHover(
         doc.text,
         uri,
         params.position,
         this.getDocuments(),
-        this.parsedDocuments,
+        this.store.parsedDocuments,
       );
       if (!imported) {
         const snapshot = this.workspaceSnapshot(true);
@@ -817,7 +580,7 @@ export class FunkScriptLspServer extends EventEmitter {
             uri,
             params.position,
             snapshot.fun,
-            this.parsedDocuments,
+            this.store.parsedDocuments,
           );
       }
       if (imported) return imported;
@@ -826,19 +589,19 @@ export class FunkScriptLspServer extends EventEmitter {
       doc.text,
       uri,
       params.position,
-      this.parsedDocuments,
+      this.store.parsedDocuments,
       this.getDocuments(),
     );
   }
 
   public onInlayHintHandler(params: InlayHintParams): InlayHint[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry) return [];
     return findInlayHints(
       entry.doc.text,
       entry.uri,
       params?.range,
-      this.parsedDocuments,
+      this.store.parsedDocuments,
       this.getDocuments(),
     );
   }
@@ -846,14 +609,14 @@ export class FunkScriptLspServer extends EventEmitter {
   public onSignatureHelpHandler(
     params: SignatureHelpParams,
   ): SignatureHelp | null {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry || !params?.position) return null;
     return findSignatureHelp(
       entry.doc.text,
       entry.uri,
       params.position,
       this.getDocuments(),
-      this.parsedDocuments,
+      this.store.parsedDocuments,
       this.options.profileSignatureHelp
         ? (timing) => this.emit("signatureHelpTiming", timing)
         : undefined,
@@ -861,58 +624,58 @@ export class FunkScriptLspServer extends EventEmitter {
   }
 
   public onCompletionHandler(params: CompletionParams): CompletionItem[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry || !params?.position) return [];
     return complete(
       entry.doc.text,
       entry.uri,
       params.position,
       this.getDocuments(),
-      this.pipelineCompletionInputs.get(entry.uri),
-      this.parsedDocuments,
+      this.store.pipelineCompletionInputs.get(entry.uri),
+      this.store.parsedDocuments,
     );
   }
 
   public onDocumentSymbolHandler(
     params: DocumentSymbolParams,
   ): DocumentSymbol[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     return entry
-      ? documentSymbols(entry.doc.text, entry.uri, this.parsedDocuments)
+      ? documentSymbols(entry.doc.text, entry.uri, this.store.parsedDocuments)
       : [];
   }
 
   public onFoldingRangeHandler(params: FoldingRangeParams): FoldingRange[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     return entry
-      ? findFoldingRanges(entry.doc.text, entry.uri, this.parsedDocuments)
+      ? findFoldingRanges(entry.doc.text, entry.uri, this.store.parsedDocuments)
       : [];
   }
 
   public onSelectionRangeHandler(
     params: SelectionRangeParams,
   ): SelectionRange[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry || !params?.positions?.length) return [];
     return findSelectionRanges(
       entry.doc.text,
       entry.uri,
       params.positions,
-      this.parsedDocuments,
+      this.store.parsedDocuments,
     );
   }
 
   public onDocumentHighlightHandler(
     params: DocumentHighlightParams,
   ): DocumentHighlight[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry || !params?.position) return [];
     return findDocumentHighlights(
       entry.doc.text,
       entry.uri,
       params.position,
       this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
-      this.parsedDocuments,
+      this.store.parsedDocuments,
     );
   }
 
@@ -922,12 +685,12 @@ export class FunkScriptLspServer extends EventEmitter {
     return workspaceSymbols(
       this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
       params?.query ?? "",
-      this.parsedDocuments,
+      this.store.parsedDocuments,
     );
   }
 
   public onReferencesHandler(params: ReferenceParams): Location[] {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     return entry
       ? references(
           entry.doc.text,
@@ -935,7 +698,7 @@ export class FunkScriptLspServer extends EventEmitter {
           params.position,
           this.workspaceSnapshot(true)?.fun ?? this.getDocuments(),
           params.context.includeDeclaration,
-          this.parsedDocuments,
+          this.store.parsedDocuments,
         )
       : [];
   }
@@ -943,7 +706,7 @@ export class FunkScriptLspServer extends EventEmitter {
   public onPrepareRenameHandler(
     params: PrepareRenameParams,
   ): PrepareRenameResult | null {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     const snapshot = this.workspaceSnapshot();
     if (this.isInitialized && (!this.workspaceRoots.length || !snapshot))
       return null;
@@ -954,7 +717,7 @@ export class FunkScriptLspServer extends EventEmitter {
       uri,
       params.position,
       snapshot?.fun ?? this.getDocuments(),
-      this.parsedDocuments,
+      this.store.parsedDocuments,
     );
     if (!selected || !("placeholder" in selected)) return null;
     return this.onRenameHandler({
@@ -968,114 +731,11 @@ export class FunkScriptLspServer extends EventEmitter {
 
   /** Synchronize an immutable editor snapshot inside the dedicated rename worker. */
   public setRenameWorkerDocuments(docs: TextDocumentItem[]): void {
-    this.documents = new Map(docs.map((doc) => [doc.uri, doc]));
-  }
-
-  private onInteropDocument(params: InteropDocumentNotification): void {
-    if (
-      params?.kind === "upsert" &&
-      params.textDocument &&
-      /\.[cm]?[jt]sx?$/.test(params.textDocument.uri)
-    ) {
-      const current = this.interopDocuments.get(params.textDocument.uri);
-      if (
-        current &&
-        current.version === params.textDocument.version &&
-        current.text === params.textDocument.text &&
-        current.languageId === params.textDocument.languageId
-      )
-        return;
-      this.advanceDocumentRevision();
-      this.interopDocuments.set(params.textDocument.uri, params.textDocument);
-    } else if (
-      params?.kind === "close" &&
-      this.interopDocuments.delete(params.uri)
-    ) {
-      this.advanceDocumentRevision();
-    }
-  }
-
-  private renameInWorker(
-    method: "prepare",
-    params: PrepareRenameParams,
-  ): Promise<ReturnType<typeof prepareRename>>;
-  private renameInWorker(
-    method: "rename",
-    params: RenameParams,
-  ): Promise<ReturnType<typeof rename>>;
-  private renameInWorker(
-    method: "prepare" | "rename",
-    params: PrepareRenameParams | RenameParams,
-  ): Promise<ReturnType<typeof prepareRename> | ReturnType<typeof rename>> {
-    if (!this.renameWorker) {
-      try {
-        const worker = new Worker(
-          new URL("./rename-worker.js", import.meta.url),
-          { execArgv: [] },
-        );
-        worker.unref();
-        this.renameWorker = worker;
-        worker.on("message", (message: { id: number; result: unknown }) => {
-          const pending = this.pendingRenames.get(message.id);
-          if (!pending) return;
-          this.pendingRenames.delete(message.id);
-          pending.resolve(
-            pending.revision === this.documentRevision
-              ? (message.result as
-                  ReturnType<typeof prepareRename> | ReturnType<typeof rename>)
-              : null,
-          );
-        });
-        const failed = () => {
-          if (this.renameWorker !== worker) return;
-          this.renameWorker = undefined;
-          for (const pending of this.pendingRenames.values())
-            pending.resolve(null);
-          this.pendingRenames.clear();
-        };
-        worker.on("error", failed);
-        worker.on("exit", failed);
-      } catch (error) {
-        this.connection?.console.warn(
-          `Failed to start renameWorker: ${toErrorMessage(error)}`,
-        );
-        return Promise.resolve(null);
-      }
-    }
-    const id = ++this.renameWorkerId;
-    return new Promise((resolve) => {
-      this.pendingRenames.set(id, { revision: this.documentRevision, resolve });
-      try {
-        this.renameWorker!.postMessage({
-          id,
-          method,
-          params,
-          roots: this.workspaceRoots.map((root) => pathToFileURL(root).href),
-          documents: [
-            ...this.documents.values(),
-            ...this.interopDocuments.values(),
-          ],
-        });
-      } catch (error) {
-        this.connection?.console.warn(
-          `Failed to post to renameWorker: ${toErrorMessage(error)}`,
-        );
-        this.pendingRenames.delete(id);
-        resolve(null);
-      }
-    });
-  }
-
-  private stopRenameWorker(): void {
-    const worker = this.renameWorker;
-    this.renameWorker = undefined;
-    for (const pending of this.pendingRenames.values()) pending.resolve(null);
-    this.pendingRenames.clear();
-    if (worker) void worker.terminate();
+    this.store.replaceSnapshot(docs);
   }
 
   public onRenameHandler(params: RenameParams): WorkspaceEdit | null {
-    const entry = this.resolveDocument(params);
+    const entry = this.store.resolveDocument(params);
     if (!entry) return null;
     const { uri, doc } = entry;
     if (this.isInitialized && !this.inWorkspace(uri)) return null;
@@ -1083,13 +743,13 @@ export class FunkScriptLspServer extends EventEmitter {
     if (this.isInitialized && (!this.workspaceRoots.length || !snapshot))
       return null;
     const docs = snapshot?.fun ?? this.getDocuments();
-    this.parsedDocuments.retain(docs);
+    this.store.parsedDocuments.retain(docs);
     const selected = prepareRename(
       doc.text,
       uri,
       params.position,
       docs,
-      this.parsedDocuments,
+      this.store.parsedDocuments,
     );
     if (!selected || !("placeholder" in selected)) return null;
     const name = selected.placeholder;
@@ -1098,7 +758,7 @@ export class FunkScriptLspServer extends EventEmitter {
     );
     for (const file of docs) {
       if (!identifier.test(file.text)) continue;
-      if (!this.parsedDocuments.get(file).ast) return null;
+      if (!this.store.parsedDocuments.get(file).ast) return null;
     }
     let edit = rename(
       doc.text,
@@ -1106,7 +766,7 @@ export class FunkScriptLspServer extends EventEmitter {
       params.position,
       params.newName,
       docs,
-      this.parsedDocuments,
+      this.store.parsedDocuments,
     );
     if (
       this.isInitialized &&
@@ -1117,7 +777,7 @@ export class FunkScriptLspServer extends EventEmitter {
     if (edit?.changes)
       for (const file of docs) {
         if (!edit.changes[file.uri]) continue;
-        const ast = this.parsedDocuments.get(file).ast;
+        const ast = this.store.parsedDocuments.get(file).ast;
         if (!ast) return null;
         for (const item of ast.body) {
           if (
@@ -1155,7 +815,7 @@ export class FunkScriptLspServer extends EventEmitter {
           params.newName,
           this.workspaceRoots,
           this.interopRenameSession,
-          this.parsedDocuments,
+          this.store.parsedDocuments,
         );
       } catch (error) {
         if (!isExpectedSyntaxError(error)) throw error;
@@ -1193,229 +853,14 @@ export class FunkScriptLspServer extends EventEmitter {
   private workspaceSnapshot(allowIncomplete = false) {
     return workspaceSnapshot(
       this.workspaceRoots,
-      this.documents.values(),
-      this.interopDocuments.values(),
+      this.store.documents.values(),
+      this.store.interopDocuments.values(),
       { allowIncomplete },
     );
   }
 
-  public async handleMessage(msg: Message): Promise<ResponseMessage | void> {
-    if ("id" in msg && msg.id !== undefined && msg.id !== null) {
-      return this.handleRequest(msg as RequestMessage);
-    } else if ("method" in msg) {
-      this.handleNotification(msg as NotificationMessage);
-      return undefined;
-    }
-    return undefined;
-  }
-
-  private async handleRequest(req: RequestMessage): Promise<ResponseMessage> {
-    if (req.method === "initialize") {
-      const result = this.onInitializeHandler(req.params as InitializeParams);
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result,
-      };
-    }
-
-    if (!this.isInitialized) {
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        error: {
-          code: ErrorCodes.ServerNotInitialized,
-          message: "Server has not been initialized",
-        },
-      };
-    }
-
-    if (this.isShutdown) {
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        error: {
-          code: ErrorCodes.InvalidRequest,
-          message: "Server is shut down",
-        },
-      };
-    }
-
-    if (req.method === "shutdown") {
-      const result = this.onShutdownHandler();
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result,
-      };
-    }
-
-    if (req.method === "textDocument/formatting") {
-      const result = this.onFormattingHandler(
-        req.params as DocumentFormattingParams,
-      );
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result,
-      };
-    }
-
-    if (req.method === "textDocument/codeAction") {
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: await this.codeActionInWorker(req.params as CodeActionParams),
-      };
-    }
-
-    if (req.method === "textDocument/definition") {
-      const result = this.onDefinitionHandler(req.params as DefinitionParams);
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result,
-      };
-    }
-
-    if (req.method === "textDocument/hover") {
-      const result = await this.onHoverHandler(req.params as HoverParams);
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result,
-      };
-    }
-
-    if (req.method === "textDocument/signatureHelp") {
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onSignatureHelpHandler(req.params as SignatureHelpParams),
-      };
-    }
-
-    if (req.method === "textDocument/inlayHint") {
-      const result = this.onInlayHintHandler(req.params as InlayHintParams);
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result,
-      };
-    }
-
-    if (req.method === "textDocument/completion") {
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onCompletionHandler(req.params as CompletionParams),
-      };
-    }
-
-    if (req.method === "textDocument/documentSymbol")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onDocumentSymbolHandler(
-          req.params as DocumentSymbolParams,
-        ),
-      };
-    if (req.method === "textDocument/documentHighlight")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onDocumentHighlightHandler(
-          req.params as DocumentHighlightParams,
-        ),
-      };
-    if (req.method === "textDocument/foldingRange")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onFoldingRangeHandler(req.params as FoldingRangeParams),
-      };
-    if (req.method === "textDocument/selectionRange")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onSelectionRangeHandler(
-          req.params as SelectionRangeParams,
-        ),
-      };
-    if (req.method === "workspace/symbol")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onWorkspaceSymbolHandler(
-          req.params as WorkspaceSymbolParams,
-        ),
-      };
-    if (req.method === "textDocument/references")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: this.onReferencesHandler(req.params as ReferenceParams),
-      };
-    if (req.method === "textDocument/prepareRename")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: await this.renameInWorker(
-          "prepare",
-          req.params as PrepareRenameParams,
-        ),
-      };
-    if (req.method === "textDocument/rename")
-      return {
-        jsonrpc: "2.0",
-        id: req.id,
-        result: await this.renameInWorker("rename", req.params as RenameParams),
-      };
-
-    return {
-      jsonrpc: "2.0",
-      id: req.id,
-      error: {
-        code: ErrorCodes.MethodNotFound,
-        message: `Method not found: ${req.method}`,
-      },
-    };
-  }
-
-  private handleNotification(notif: NotificationMessage): void {
-    if (notif.method === "funkscript/interopDocument") {
-      this.onInteropDocument(notif.params as InteropDocumentNotification);
-      return;
-    }
-    if (notif.method === "initialized") {
-      this.emit("initialized");
-      return;
-    }
-
-    if (notif.method === "exit") {
-      this.onExitHandler();
-      return;
-    }
-
-    if (notif.method === "textDocument/didOpen") {
-      this.onDidOpenHandler(notif.params as DidOpenTextDocumentParams);
-      return;
-    }
-
-    if (notif.method === "textDocument/didChange") {
-      this.onDidChangeHandler(notif.params as DidChangeTextDocumentParams);
-      return;
-    }
-
-    if (notif.method === "textDocument/didSave") {
-      this.onDidSaveHandler(notif.params as DidSaveTextDocumentParams);
-      return;
-    }
-
-    if (notif.method === "textDocument/didClose") {
-      this.onDidCloseHandler(notif.params as DidCloseTextDocumentParams);
-      return;
-    }
+  public handleMessage(msg: Message): Promise<ResponseMessage | void> {
+    return this.protocol.handleMessage(msg);
   }
 
   public validateSource(source: string, uri: string): Diagnostic[] {
@@ -1423,224 +868,9 @@ export class FunkScriptLspServer extends EventEmitter {
       source,
       uri,
       undefined,
-      this.parsedDocuments,
-      sourcesFromDocuments([...this.documents.values()]),
+      this.store.parsedDocuments,
+      sourcesFromDocuments([...this.store.documents.values()]),
     );
-  }
-
-  private resolveWorkerUrl(filename: string): URL {
-    const localUrl = new URL(`./${filename}`, import.meta.url);
-    // Source-level tests and development load the compiled worker from dist.
-    return existsSync(fileURLToPath(localUrl))
-      ? localUrl
-      : new URL(`../../dist/lsp/${filename}`, import.meta.url);
-  }
-
-  private scheduleTypeDiagnostics(
-    reason: "edit" | "config" | "immediate" = "immediate",
-  ): void {
-    let delay = reason === "config" ? DIAGNOSTIC_SETTLE_DELAY_MS : 0;
-    if (reason === "edit") {
-      const now = performance.now();
-      const editInFlight =
-        this.diagnosticTimer !== undefined || this.diagnosticBusy;
-      const isBurst =
-        editInFlight &&
-        now - this.lastDiagnosticEditAt < DIAGNOSTIC_EDIT_BURST_WINDOW_MS;
-      delay = isBurst ? DIAGNOSTIC_SETTLE_DELAY_MS : DIAGNOSTIC_EDIT_DELAY_MS;
-      this.lastDiagnosticEditAt = now;
-    }
-
-    const revision = ++this.diagnosticRevision;
-    clearTimeout(this.diagnosticTimer);
-    this.queuedDiagnostics = undefined;
-    // Even immediate checks run on the next turn so documents opened together
-    // are sent to the worker in one request.
-    this.diagnosticTimer = setTimeout(() => {
-      this.diagnosticTimer = undefined;
-      const request = { revision, documents: this.getDocuments() };
-      if (!request.documents.length && !this.diagnosticWorker) return;
-      if (this.diagnosticBusy) this.queuedDiagnostics = request;
-      else this.dispatchDiagnostics(request);
-    }, delay);
-  }
-
-  private dispatchDiagnostics(request: {
-    revision: number;
-    documents: TextDocumentItem[];
-  }): void {
-    if (!this.diagnosticWorker) {
-      try {
-        const worker = new Worker(
-          this.resolveWorkerUrl("diagnostics-worker.js"),
-          {
-            execArgv: [],
-            workerData: this.options.profileDiagnostics === true,
-          },
-        );
-        worker.unref();
-        this.diagnosticWorker = worker;
-        worker.on(
-          "message",
-          (response: {
-            revision: number;
-            complete?: boolean;
-            diagnostics?: PublishDiagnosticsParams[];
-            timing?: DiagnosticTiming;
-            pipelineInputs?: Array<{
-              uri: string;
-              version: number;
-              source: string;
-              inputs: Array<[number, string]>;
-            }>;
-            error?: string;
-          }) => {
-            if (this.diagnosticWorker !== worker) return;
-            if (response.error)
-              console.error("FunkScript type checking failed:", response.error);
-            if (
-              !response.error &&
-              response.revision === this.diagnosticRevision
-            ) {
-              for (const result of response.diagnostics ?? [])
-                if (!this.syntaxErrors.has(result.uri))
-                  this.publishDiagnostics(
-                    result.uri,
-                    result.version,
-                    result.diagnostics,
-                  );
-              for (const result of response.pipelineInputs ?? [])
-                this.pipelineCompletionInputs.set(result.uri, {
-                  source: result.source,
-                  version: result.version,
-                  inputs: result.inputs,
-                });
-              if (response.timing)
-                this.emit(
-                  "diagnosticTiming",
-                  response.timing,
-                  response.diagnostics,
-                );
-            }
-            if (response.complete === false) return;
-            this.diagnosticBusy = false;
-            const queued = this.queuedDiagnostics;
-            this.queuedDiagnostics = undefined;
-            if (queued && queued.revision === this.diagnosticRevision)
-              this.dispatchDiagnostics(queued);
-          },
-        );
-        const failed = (error?: Error) => {
-          if (this.diagnosticWorker !== worker) return;
-          this.diagnosticWorker = undefined;
-          this.diagnosticBusy = false;
-          this.queuedDiagnostics = undefined;
-          if (error)
-            console.error(
-              "FunkScript diagnostic worker failed:",
-              error.message,
-            );
-        };
-        worker.on("error", failed);
-        worker.on("exit", () => failed());
-      } catch (error) {
-        console.error("FunkScript diagnostic worker failed:", error);
-        return;
-      }
-    }
-    this.diagnosticBusy = true;
-    try {
-      this.diagnosticWorker.postMessage(request);
-    } catch (error) {
-      this.diagnosticBusy = false;
-      console.error("FunkScript diagnostic worker failed:", error);
-    }
-  }
-
-  private stopDiagnosticWorker(): void {
-    clearTimeout(this.diagnosticTimer);
-    this.diagnosticTimer = undefined;
-    this.lastDiagnosticEditAt = Number.NEGATIVE_INFINITY;
-    this.diagnosticRevision++;
-    this.diagnosticBusy = false;
-    this.queuedDiagnostics = undefined;
-    const worker = this.diagnosticWorker;
-    this.diagnosticWorker = undefined;
-    if (worker) void worker.terminate();
-  }
-
-  private syncProjectConfigWatchers(): void {
-    const directories = new Set(this.workspaceRoots);
-    for (const document of this.documents.values()) {
-      try {
-        const filename = fileURLToPath(document.uri);
-        const workspaceRoot = this.workspaceRoots
-          .filter((root) => {
-            const rel = relative(root, filename);
-            return (
-              rel === "" ||
-              (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
-            );
-          })
-          .sort((a, b) => b.length - a.length)[0];
-        const cwd = resolve(process.cwd());
-        const cwdRelative = relative(cwd, filename);
-        const watchRoot =
-          workspaceRoot ??
-          (cwdRelative === "" ||
-          (cwdRelative !== ".." &&
-            !cwdRelative.startsWith(`..${sep}`) &&
-            !isAbsolute(cwdRelative))
-            ? cwd
-            : dirname(filename));
-        let directory = dirname(filename);
-        for (;;) {
-          directories.add(directory);
-          if (directory === watchRoot || dirname(directory) === directory)
-            break;
-          directory = dirname(directory);
-        }
-        const policyRoot = loadProjectConfigForFile(filename).root;
-        if (existsSync(join(policyRoot, "funkscript.config.fun")))
-          directories.add(policyRoot);
-      } catch (error) {
-        /* Non-file documents do not have project config files. */
-        if (!isExpectedUriError(error)) throw error;
-      }
-    }
-
-    for (const [directory, watcher] of this.projectConfigWatchers) {
-      if (directories.has(directory)) continue;
-      watcher.close();
-      this.projectConfigWatchers.delete(directory);
-    }
-    for (const directory of directories) {
-      if (this.projectConfigWatchers.has(directory) || !existsSync(directory))
-        continue;
-      try {
-        const watcher = watchDirectory(directory, (_event, filename) => {
-          if (filename?.toString() === "funkscript.config.fun")
-            this.scheduleTypeDiagnostics("config");
-        });
-        watcher.on("error", () => {
-          watcher.close();
-          this.projectConfigWatchers.delete(directory);
-        });
-        this.projectConfigWatchers.set(directory, watcher);
-      } catch (error) {
-        /* Some virtual or restricted workspaces cannot be watched. */
-        if (!isExpectedFsAccessError(error)) {
-          this.connection?.console.warn(
-            `Failed to watch ${directory}: ${toErrorMessage(error)}`,
-          );
-        }
-      }
-    }
-  }
-
-  private stopProjectConfigWatchers(): void {
-    for (const watcher of this.projectConfigWatchers.values()) watcher.close();
-    this.projectConfigWatchers.clear();
   }
 
   public publishDiagnostics(
@@ -1667,11 +897,11 @@ export class FunkScriptLspServer extends EventEmitter {
   }
 
   public getDocument(uri: string): TextDocumentItem | undefined {
-    return this.documents.get(uri);
+    return this.store.documents.get(uri);
   }
 
   public getDocuments(): TextDocumentItem[] {
-    return Array.from(this.documents.values());
+    return Array.from(this.store.documents.values());
   }
 
   public getConnection(): Connection | null {
@@ -1679,20 +909,15 @@ export class FunkScriptLspServer extends EventEmitter {
   }
 
   public dispose(): void {
-    this.stopDiagnosticWorker();
-    this.stopProjectConfigWatchers();
-    this.stopCodeActionWorker();
+    this.scheduler.stop();
+    this.configWatcher.stop();
+    this.workers.stop();
     this.interopRenameSession.dispose();
-    this.parsedDocuments.clear();
-    this.stopRenameWorker();
     if (this.connection) {
       this.connection.dispose();
       this.connection = null;
     }
-    this.documents.clear();
-    this.pipelineCompletionInputs.clear();
-    this.syntaxErrors.clear();
-    this.interopDocuments.clear();
+    this.store.dispose();
     this.removeAllListeners();
   }
 }
