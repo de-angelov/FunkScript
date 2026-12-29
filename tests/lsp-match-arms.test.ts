@@ -153,3 +153,18 @@ it.each([
     | ${existing} => 1`),
   ).toBe(`| ${missing} => ???`);
 });
+
+it("resolves match types in their own lexical scope", () => {
+  const source = `export show = (value: Option<Number>) =>
+  match value
+    | _ when true => 1`;
+  expect(
+    suggestedArms(source + "\nexport second = (value: String) => value"),
+  ).toContain("Some(value)");
+  expect(
+    suggestedArms(
+      source.replace("Option<Number>", "String") +
+        "\nexport second = (value: Option<Number>) => value",
+    ),
+  ).toBeUndefined();
+});

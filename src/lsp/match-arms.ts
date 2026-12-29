@@ -1,3 +1,4 @@
+import { collectBindingNames } from "../ast/bindings.js";
 import { nullishRefinementType } from "../ast/fields.js";
 import {
   type CodeAction,
@@ -6,6 +7,8 @@ import {
 } from "vscode-languageserver/node";
 import type {
   BindingDeclaration,
+  EffectBindStatement,
+  MatchArm,
   FunctionExpression,
   MatchExpression,
   Pattern,
@@ -139,41 +142,55 @@ export function findFillMatchArmsCodeActions(
   // 2. Find MatchExpressions in the AST
   const matchExprs: MatchExpression[] = [];
   const nullishMatches = new Set<MatchExpression>();
-  const functionParams = new Map<string, string>(); // paramName -> typeName
-  const bindingTypes = new Map<string, TypeNode>();
-
-  const visit = (node: unknown, scopes: FunctionExpression[] = []): void => {
+  const matchTypes = new Map<MatchExpression, string>();
+  type Scope = Map<string, TypeNode | undefined>;
+  const visit = (node: unknown, parent: Scope): void => {
     if (!node || typeof node !== "object") return;
     if (Array.isArray(node)) {
-      for (const item of node) visit(item, scopes);
+      for (const item of node) visit(item, parent);
       return;
     }
     const n = node as Record<string, unknown>;
-    const currentScopes =
-      n.kind === "FunctionExpression"
-        ? [...scopes, node as FunctionExpression]
-        : scopes;
-
-    if (n.kind === "FunctionExpression") {
-      const fn = node as FunctionExpression;
-      for (const p of fn.params) {
-        if (p.name.kind === "Identifier" && p.typeAnnotation) {
-          const pType = getTypeName(p.typeAnnotation);
-          if (pType) {
-            functionParams.set(p.name.name, pType);
-          }
+    let scope = parent;
+    switch (n.kind) {
+      case "FunctionExpression":
+        scope = new Map(parent);
+        for (const param of (node as FunctionExpression).params) {
+          for (const name of collectBindingNames(param.name))
+            scope.set(
+              name,
+              param.name.kind === "Identifier"
+                ? param.typeAnnotation
+                : undefined,
+            );
         }
-      }
-    }
-
-    if (n.kind === "BindingDeclaration") {
-      const b = node as BindingDeclaration;
-      if (b.id.kind === "Identifier" && b.typeAnnotation) {
-        bindingTypes.set(b.id.name, b.typeAnnotation);
-        const tName = getTypeName(b.typeAnnotation);
-        if (tName) {
-          functionParams.set(b.id.name, tName);
-        }
+        break;
+      case "MatchArm":
+        scope = new Map(parent);
+        for (const name of collectBindingNames((node as MatchArm).pattern))
+          scope.delete(name);
+        break;
+      case "BlockStatement":
+      case "EffectBlockExpression":
+      case "ParBlockExpression":
+        scope = new Map(parent);
+        break;
+      case "BindingDeclaration":
+      case "EffectBindStatement": {
+        const binding = node as BindingDeclaration | EffectBindStatement;
+        visit(
+          binding.kind === "BindingDeclaration" ? binding.init : binding.effect,
+          scope,
+        );
+        for (const name of collectBindingNames(binding.id))
+          scope.set(
+            name,
+            binding.kind === "BindingDeclaration" &&
+              binding.id.kind === "Identifier"
+              ? binding.typeAnnotation
+              : undefined,
+          );
+        return;
       }
     }
 
@@ -189,18 +206,7 @@ export function findFillMatchArmsCodeActions(
             ? scrutinee.object
             : undefined;
       if (receiver) {
-        let type: TypeNode | undefined;
-        for (let i = currentScopes.length - 1; i >= 0; i--) {
-          const param = currentScopes[i].params.find(
-            (p) =>
-              p.name.kind === "Identifier" && p.name.name === receiver.name,
-          );
-          if (param) {
-            type = param.typeAnnotation;
-            break;
-          }
-        }
-        if (!type) type = bindingTypes.get(receiver.name);
+        let type = scope.get(receiver.name);
         if (type) {
           if (
             scrutinee?.kind === "MemberExpression" &&
@@ -230,6 +236,7 @@ export function findFillMatchArmsCodeActions(
             type = undefined;
           }
           const name = getTypeName(type);
+          if (name) matchTypes.set(expr, name);
           if (name && (name === "JSNullish" || nullishAliases.has(name)))
             nullishMatches.add(expr);
         }
@@ -238,11 +245,11 @@ export function findFillMatchArmsCodeActions(
 
     for (const key of Object.keys(n)) {
       if (key === "span") continue;
-      visit(n[key], currentScopes);
+      visit(n[key], scope);
     }
   };
 
-  visit(program);
+  visit(program, new Map());
 
   const doc = createTextDocument(source, uri);
   const actions: CodeAction[] = [];
@@ -274,24 +281,13 @@ export function findFillMatchArmsCodeActions(
       }
     }
 
-    // Determine target schema
-    let targetSchema: string | undefined;
-
-    // A. Check from existing variant patterns
-    for (const vName of handledVariants) {
-      if (variantToSchema.has(vName)) {
-        targetSchema = variantToSchema.get(vName);
-        break;
-      }
-    }
-
-    // B. Check from scrutinee type
-    if (!targetSchema && matchExpr.scrutinee) {
-      if (matchExpr.scrutinee.kind === "Identifier") {
-        const varName = matchExpr.scrutinee.name;
-        if (functionParams.has(varName)) {
-          targetSchema = functionParams.get(varName);
-        }
+    const annotated = matchTypes.get(matchExpr);
+    let targetSchema =
+      annotated && schemas.has(annotated) ? annotated : undefined;
+    if (!targetSchema) {
+      for (const variant of handledVariants) {
+        targetSchema = variantToSchema.get(variant);
+        if (targetSchema) break;
       }
     }
 
