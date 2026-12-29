@@ -12,6 +12,7 @@ import {
 } from "./args.js";
 import { buildRunBundle, isBunAvailable } from "./build-bun.js";
 import { checkNoTsPaths, FUNKSCRIPT_CACHE_DIR } from "./io.js";
+import { runModuleMain } from "./run-main.js";
 import { checkCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
@@ -77,10 +78,10 @@ export const runCommand = (
       return;
 
     const isUnderBun = isBunRuntime();
-    const useNativeBun =
+    const useBunRuntime =
       engine === "bun" || isFast || (engine !== "esbuild" && isUnderBun);
 
-    if (engine === "bun" && !isUnderBun && !isBunAvailable()) {
+    if (useBunRuntime && !isUnderBun && !isBunAvailable()) {
       process.exitCode = 1;
       return yield* Console.error(
         "Bun runtime is not available on PATH; install Bun or use --engine esbuild.",
@@ -88,7 +89,7 @@ export const runCommand = (
     }
 
     // In-process native execution under Bun
-    if (isUnderBun && useNativeBun) {
+    if (isUnderBun && useBunRuntime) {
       yield* Effect.tryPromise({
         try: async () => {
           const { plugin } = await import("bun");
@@ -103,15 +104,7 @@ export const runCommand = (
           process.argv = [process.argv[0], fullPath, ...programArgs];
           try {
             const mod = (await import(fullPath)) as { main?: unknown };
-            if (mod && mod.main) {
-              if (Effect.isEffect(mod.main)) {
-                await Effect.runPromise(
-                  mod.main as Effect.Effect<unknown, unknown, never>,
-                );
-              } else if (typeof mod.main === "function") {
-                await (mod.main as () => unknown)();
-              }
-            }
+            await runModuleMain(mod);
           } finally {
             process.argv = originalArgv;
           }
@@ -123,7 +116,7 @@ export const runCommand = (
     }
 
     // Direct Bun runner when invoked from Node with --fast or --engine bun
-    if (useNativeBun && isBunAvailable()) {
+    if (useBunRuntime) {
       yield* Effect.callback<void, Error>((resume) => {
         const currentDir =
           typeof __dirname !== "undefined"
@@ -131,25 +124,19 @@ export const runCommand = (
             : path.dirname(fileURLToPath(import.meta.url));
         const bunPluginPath = path.resolve(currentDir, "../plugins/bun.js");
         const bunPreloadPath = path.resolve(currentDir, "../bun-preload.js");
+        const runMainPath = path.resolve(currentDir, "run-main.js");
         const fullPath = path.resolve(filePath);
         const runnerScript = `
 import { plugin } from "bun";
 import { funkscriptBunPlugin } from ${JSON.stringify(bunPluginPath)};
-import * as Effect from "effect/Effect";
+import { runModuleMain } from ${JSON.stringify(runMainPath)};
 
 plugin(funkscriptBunPlugin({
   ...${JSON.stringify(policyFlags)},
 }));
 
 process.argv = [process.argv[0], ${JSON.stringify(fullPath)}, ...${JSON.stringify(programArgs)}];
-const mod = await import(${JSON.stringify(fullPath)});
-if (mod && mod.main) {
-  if (Effect.isEffect(mod.main)) {
-    await Effect.runPromise(mod.main);
-  } else if (typeof mod.main === "function") {
-    await mod.main();
-  }
-}
+await runModuleMain(await import(${JSON.stringify(fullPath)}));
 `;
         const child = spawn(
           "bun",
