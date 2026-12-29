@@ -13,7 +13,7 @@ import { codecMethods } from "../compiler/pipelines/codecs.js";
 import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import {
-  callbackParameter,
+  generatedName,
   collectLocalBindings,
   sourceNames,
 } from "./local-bindings.js";
@@ -201,7 +201,8 @@ export class Emitter {
   public userImportBindings: ProgramFacts["userImportBindings"];
   private esToolkitImports = new Set<string>();
   private needsTsPattern = false;
-  private needsMutative = false;
+  private mutativeName?: string;
+  private pipeName?: string;
   private needsReferenceEquality = false;
   private needsJsInterop = false;
   private needsFromNullishOrElse = false;
@@ -323,6 +324,27 @@ export class Emitter {
     this.effectImports.add(name);
   }
 
+  public requirePipe(): string {
+    if (!this.pipeName) {
+      const name = generatedName(
+        "pipe",
+        [],
+        sourceNames(this.contextProgram ?? this.program),
+      );
+      this.addEffectImport(name === "pipe" ? "pipe" : "pipe as " + name);
+      this.pipeName = name;
+    }
+    return this.pipeName;
+  }
+
+  public requireMutative(): string {
+    return (this.mutativeName ??= generatedName(
+      "create",
+      [],
+      sourceNames(this.contextProgram ?? this.program),
+    ));
+  }
+
   public requireWithDefault(): void {
     this.needsWithDefault = true;
   }
@@ -352,9 +374,6 @@ export class Emitter {
     localBindingScopes: this.localBindingScopes,
     requireOptionTry: () => {
       this.needsOptionTry = true;
-    },
-    requireMutative: () => {
-      this.needsMutative = true;
     },
     requireReferenceEquality: () => {
       this.needsReferenceEquality = true;
@@ -517,8 +536,12 @@ export class Emitter {
     if (this.needsTsPattern) {
       header += `import { match, P } from "ts-pattern";\n`;
     }
-    if (this.needsMutative) {
-      header += `import { create } from "mutative";\n`;
+    if (this.mutativeName) {
+      const spec =
+        this.mutativeName === "create"
+          ? "create"
+          : "create as " + this.mutativeName;
+      header += `import { ${spec} } from "mutative";\n`;
     }
     if (this.needsJsInterop) {
       header += `import { jsInterop as __funkscriptJs } from "funkscript/js";\n`;
@@ -1106,8 +1129,7 @@ export class Emitter {
       case "FunctionExpression":
         return emitFunctionExpression(this, this.expressionTools, expr);
       case "MutBlockExpression":
-        this.needsMutative = true;
-        return `create(${this.emitMutativeRecipe(expr)})`;
+        return `${this.requireMutative()}(${this.emitMutativeRecipe(expr)})`;
       case "MatchExpression":
         return this.emitMatchExpression(expr);
       case "EffectBlockExpression":
@@ -1293,7 +1315,7 @@ export class Emitter {
 
   private withPlaceholderParam(fn: (param: string) => string): string {
     const names = sourceNames(this.contextProgram ?? this.program);
-    const placeholderParam = callbackParameter(
+    const placeholderParam = generatedName(
       "__p",
       [...this.activePlaceholders],
       names,
@@ -1502,7 +1524,7 @@ export class Emitter {
     return this.withEmitContext({ pendingTryRecord: false }, () => {
       const hasDotPaths = expr.entries.some((e) => e.kind === "DotPathEntry");
       if (hasDotPaths) {
-        this.needsMutative = true;
+        const create = this.requireMutative();
         // Apply consecutive nested updates to the record built so far. A
         // subsequent spread may replace any field, including an updated one.
         let base: string | undefined;
@@ -1537,11 +1559,11 @@ export class Emitter {
             i++;
           }
           if (mutations.length) {
-            const draft = callbackParameter("draft", mutations);
+            const draft = generatedName("draft", mutations);
             const body = mutations
               .map((text) => `  ${draft}${text}`)
               .join("\n");
-            base = `create(${base ?? "{}"}, (${draft}) => {\n${body}\n})`;
+            base = `${create}(${base ?? "{}"}, (${draft}) => {\n${body}\n})`;
           }
         }
         return base ?? "{}";

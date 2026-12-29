@@ -25,7 +25,6 @@ export interface ExpressionTools {
   serviceParameterTypes: WeakMap<Parameter, TypeNode>;
   localBindingScopes: Map<string, { init: Expression; isMut: boolean }>[];
   requireOptionTry(): void;
-  requireMutative(): void;
   requireReferenceEquality(): void;
   withEmitContext<T>(patch: Partial<EmitContext>, fn: () => T): T;
   emitCodecCall(expr: CallExpression, piped: boolean): string | undefined;

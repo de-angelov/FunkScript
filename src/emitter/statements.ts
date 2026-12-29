@@ -1,4 +1,4 @@
-import { callbackParameter } from "./local-bindings.js";
+import { generatedName } from "./local-bindings.js";
 import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type {
   BindingDeclaration,
@@ -307,7 +307,7 @@ function emitParallelTasks(
       ? `(${emittedReturn})`
       : emittedReturn;
   if (needsUnpacking) {
-    const resultName = callbackParameter(
+    const resultName = generatedName(
       "__funkscriptParResult",
       [retExpr],
       usedNames,

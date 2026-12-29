@@ -41,10 +41,10 @@ export function collectLocalBindings(
   return bindings;
 }
 
-/** Generated callback parameters must leave outer references and local declarations visible. */
-export function callbackParameter(
+/** Avoid capturing user bindings in generated imports and callback parameters. */
+export function generatedName(
   base: string,
-  body: readonly string[],
+  body: readonly string[] = [],
   bindings?: ReadonlySet<string>,
 ): string {
   let name = base;

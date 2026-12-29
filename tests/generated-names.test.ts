@@ -12,3 +12,22 @@ export chained = 5 |> (_ + __p) |> (_ * __p1)`;
   expect(result).toEqual({ sumValue: 15, bounded: 10, chained: 30 });
   await expectNoDiagnostics(source, "placeholder-names.fun");
 });
+
+it("avoids create and pipe bindings across module and parameter scopes", async () => {
+  const source = `create = (n: Number) => n + 1
+create1 = 2
+pipe1 = 3
+base = { user: { value: 0 } }
+export changed = { ...base, user.value: create(create1) }
+export apply = (pipe: Number) => 5 |> (_ + pipe + pipe1)`;
+  await expectNoDiagnostics(source, "helper-names.fun");
+});
+it("keeps a create parameter visible in nested updates and mut stages", async () => {
+  const source = `base = { user: { value: 0 } }
+export update = (create: Number) => { ...base, user.value: create }
+export append = (create: Number) =>
+  [1] |> mut (draft) =>
+    draft.push(create)
+    draft`;
+  await expectNoDiagnostics(source, "local-create.fun");
+});

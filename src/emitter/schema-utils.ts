@@ -212,9 +212,9 @@ function emitRefinementExpression(
     return ctx.emitExpression(expr);
   }
   if (expr.kind === "PipelineExpression") {
-    ctx.addEffectImport("pipe");
+    const pipe = ctx.requirePipe();
     const stages = flattenPipelineStages(expr);
-    return `pipe(${stages
+    return `${pipe}(${stages
       .map((stage) => emitRefinementStage(ctx, stage))
       .join(", ")})`;
   }

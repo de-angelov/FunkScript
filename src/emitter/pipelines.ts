@@ -1,4 +1,4 @@
-import { callbackParameter } from "./local-bindings.js";
+import { generatedName } from "./local-bindings.js";
 import { indentContinuation } from "./indent.js";
 import { type Expression, type PipelineExpression } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
@@ -11,6 +11,8 @@ import type { Emitter } from "./emitter.js";
 import type { ExpressionTools } from "./context.js";
 type Context = Pick<
   Emitter,
+  | "requirePipe"
+  | "requireMutative"
   | "bindings"
   | "emitExpression"
   | "emitMutativeRecipe"
@@ -28,7 +30,6 @@ type Tools = Pick<
   | "emitFromNullish"
   | "emitMatchExpression"
   | "esToolkitImports"
-  | "requireMutative"
   | "withEmitContext"
   | "withPlaceholderParam"
 >;
@@ -37,7 +38,7 @@ export function emitPipelineExpression(
   tools: Tools,
   expr: PipelineExpression,
 ): string {
-  tools.effectImports.add("pipe");
+  const pipe = ctx.requirePipe();
 
   const resolver = new PipelineResolver({
     isEffectModule,
@@ -115,10 +116,10 @@ export function emitPipelineExpression(
         return tools.emitMatchExpression(s);
       }
       if (s.kind === "MutBlockExpression") {
-        tools.requireMutative();
+        const create = ctx.requireMutative();
         const recipe = ctx.emitMutativeRecipe(s);
-        const input = callbackParameter("__mutInput", [recipe]);
-        return `(${input}) => create(${input}, ${recipe})`;
+        const input = generatedName("__mutInput", [recipe]);
+        return `(${input}) => ${create}(${input}, ${recipe})`;
       }
 
       if (!ctx.isUserBinding("fromNullishOr")) {
@@ -220,5 +221,5 @@ export function emitPipelineExpression(
   const formattedStages = checkedStages.map((stage) =>
     indentContinuation(stage, 2),
   );
-  return `pipe(\n  ${formattedStages.join(",\n  ")}\n)`;
+  return `${pipe}(\n  ${formattedStages.join(",\n  ")}\n)`;
 }
