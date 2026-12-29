@@ -298,7 +298,6 @@ export function symbolHoverFromResult(
       const decl =
         entry.kind === "ExportDeclaration" ? entry.declaration : entry;
       return decl.kind === "SchemaDeclaration" &&
-        decl.body.kind !== "RecordSchema" &&
         decl.body.kind !== "ImportedTsSchema" &&
         decl.id.span.start.offset === token.span.start.offset
         ? [decl]
@@ -306,39 +305,11 @@ export function symbolHoverFromResult(
     });
     if (schemaDeclaration.length === 1) {
       const decl = schemaDeclaration[0];
-      const signature = source.slice(
-        decl.id.span.start.offset,
-        decl.body.span.end.offset,
-      );
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: formatSchemaHover(
-            `schema ${signature}`,
-            decl,
-            result.ast,
-            null,
-          ),
-        },
-        range: spanToRange(token.span),
-      };
-    }
-    const schema = result.ast.body.flatMap((entry) => {
-      const decl =
-        entry.kind === "ExportDeclaration" ? entry.declaration : entry;
-      return decl.kind === "SchemaDeclaration" &&
-        decl.body.kind === "RecordSchema" &&
-        decl.id.span.start.offset === token.span.start.offset
-        ? [decl]
-        : [];
-    });
-    if (schema.length === 1) {
-      const decl = schema[0];
-      const { hasType } = schemaDeclarationShapeTypeScript7(
-        result.typescript,
-        decl.id.name,
-      );
-      if (hasType) {
+      if (
+        decl.body.kind !== "RecordSchema" ||
+        schemaDeclarationShapeTypeScript7(result.typescript, decl.id.name)
+          .hasType
+      ) {
         const signature = source.slice(
           decl.id.span.start.offset,
           decl.body.span.end.offset,

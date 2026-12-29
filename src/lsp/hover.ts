@@ -295,18 +295,6 @@ function findHoverInTokens(
     }
   }
 
-  if (isMemberAccess && isOnToken) {
-    const memberHover = findMemberHover(
-      source,
-      uri,
-      tokens,
-      matchedIndex,
-      documents,
-      cache,
-    );
-    if (memberHover) return memberHover;
-  }
-
   // Prefer the parsed declaration for local identifiers. This keeps hover
   // available when unrelated code fails type-checking and gives declarations
   // one consistent FunkScript signature instead of a raw TS type.
