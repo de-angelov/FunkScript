@@ -3,9 +3,8 @@ import { Effect } from "effect";
 import * as path from "node:path";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
-import { resolveImportedRecordFunctions } from "../src/compiler/schemas/imported-record-functions.js";
+import { resolveImportedFacts } from "../src/compiler/schemas/imported-facts.js";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
-import type { TypeNode } from "../src/ast/types.js";
 
 describe("imported JSNullish schema provenance", () => {
   const base = path.join(process.cwd(), "tests", "virtual-nullish");
@@ -32,18 +31,10 @@ export show = (props: LocalProps) =>
       [bridge, reexport],
       [main, input],
     ]);
-    const contracts = new Map();
-    const nullish = new Map<string, Map<string, TypeNode>>();
-    resolveImportedRecordFunctions(
-      ast,
-      main,
-      files,
-      contracts,
-      undefined,
-      undefined,
-      undefined,
-      nullish,
-    );
+    const {
+      importedRecordContracts: contracts,
+      importedNullishSchemas: nullish,
+    } = resolveImportedFacts(ast, main, files);
     expect(nullish.get("LocalProps")?.get("text")).toMatchObject({
       kind: "TypeReferenceNode",
       name: { name: "JSNullish" },
