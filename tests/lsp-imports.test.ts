@@ -332,3 +332,29 @@ it("never imports a member name", () => {
     }),
   ).toEqual([]);
 });
+
+it("routes HTTP companions to effect/http and reuses an existing import", async () => {
+  const { COMPANION_IMPORT_SOURCE } =
+    await import("../src/compiler/pipelines/catalog.js");
+  const http = await import("effect/http");
+  const uri = "file:///http.fun";
+  for (const [name, source] of Object.entries(COMPANION_IMPORT_SOURCE)) {
+    expect(name in http).toBe(true);
+    const action = findAutoImportCodeActions(
+      "export x = " + name + ".foo()",
+      uri,
+      { start: { line: 0, character: 12 }, end: { line: 0, character: 13 } },
+    )[0];
+    expect(action.edit?.changes?.[uri][0].newText).toBe(
+      `import { ${name} } from "${source}"\n`,
+    );
+  }
+  const action = findAutoImportCodeActions(
+    'import { Headers } from "effect/http"\nexport x = HttpClient.foo()',
+    uri,
+    { start: { line: 1, character: 12 }, end: { line: 1, character: 13 } },
+  )[0];
+  expect(action.edit?.changes?.[uri][0].newText).toBe(
+    'import { Headers, HttpClient } from "effect/http"',
+  );
+});

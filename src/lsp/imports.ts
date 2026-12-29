@@ -120,26 +120,30 @@ function autoImportActions(
   if (!targetToken) return [];
   const symbolName = targetToken.value;
 
-  // Check if it's a known Effect export
-  if (!EFFECT_MODULE_EXPORTS.has(symbolName)) return [];
+  const targetSource = Object.hasOwn(COMPANION_IMPORT_SOURCE, symbolName)
+    ? COMPANION_IMPORT_SOURCE[symbolName]
+    : EFFECT_MODULE_EXPORTS.has(symbolName)
+      ? "effect"
+      : undefined;
+  if (!targetSource) return [];
 
   if (
     tokens[tokens.indexOf(targetToken) - 1]?.type === TokenType.DOT ||
     hasModuleBinding(program.body, symbolName)
   )
     return [];
-  let existingEffectImport: ImportDeclaration | undefined;
+  let existingImport: ImportDeclaration | undefined;
   for (const entry of program.body) {
     const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
     if (decl.kind === "ImportDeclaration") {
       if (
-        getImportSource(decl) === "effect" &&
+        getImportSource(decl) === targetSource &&
         !decl.isTypeOnly &&
         !decl.isSideEffect &&
         !decl.defaultBinding &&
         !decl.namespaceBinding
       )
-        existingEffectImport = decl;
+        existingImport = decl;
     } else if (
       (decl.kind === "SchemaDeclaration" ||
         decl.kind === "ServiceDeclaration" ||
@@ -149,24 +153,20 @@ function autoImportActions(
       return [];
   }
 
-  const targetSource = COMPANION_IMPORT_SOURCE[symbolName] ?? "effect";
   const actions: CodeAction[] = [];
 
   if (
-    targetSource === "effect" &&
-    existingEffectImport &&
-    !hasImportComments(source, existingEffectImport) &&
-    existingEffectImport.specifiers.length > 0
+    existingImport &&
+    !hasImportComments(source, existingImport) &&
+    existingImport.specifiers.length > 0
   ) {
-    // Add to existing import { ... } from "effect"
-    const currentSpecs = existingEffectImport.specifiers.map(
-      formatImportSpecifier,
-    );
+    // Extend a compatible import from the same package entry point.
+    const currentSpecs = existingImport.specifiers.map(formatImportSpecifier);
     const updatedSpecs = [...new Set([...currentSpecs, symbolName])].sort();
-    const newText = `import { ${updatedSpecs.join(", ")} } from ${existingEffectImport.source.raw}`;
+    const newText = `import { ${updatedSpecs.join(", ")} } from ${existingImport.source.raw}`;
 
     actions.push({
-      title: `Add import { ${symbolName} } from "effect"`,
+      title: `Add import { ${symbolName} } from ${JSON.stringify(targetSource)}`,
       kind: CodeActionKind.QuickFix,
       isPreferred: true,
       edit: {
@@ -175,12 +175,12 @@ function autoImportActions(
             {
               range: {
                 start: {
-                  line: existingEffectImport.span.start.line - 1,
-                  character: existingEffectImport.span.start.column - 1,
+                  line: existingImport.span.start.line - 1,
+                  character: existingImport.span.start.column - 1,
                 },
                 end: {
-                  line: existingEffectImport.span.end.line - 1,
-                  character: existingEffectImport.span.end.column - 1,
+                  line: existingImport.span.end.line - 1,
+                  character: existingImport.span.end.column - 1,
                 },
               },
               newText,
