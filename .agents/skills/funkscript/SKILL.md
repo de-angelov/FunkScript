@@ -87,7 +87,7 @@ Trace one request from input to render. Use the [article page example](https://d
 
 - Decode untrusted input at the boundary with `Schema.decodeUnknownEffect`. Check positive IDs with `Int |> Schema.check(Schema.isGreaterThan(0))` and nonempty text with `String |> Schema.check(Schema.isMinLength(1))`. Give user, article and comment IDs separate brands, e.g. `schema ArticleId = PositiveId |> Schema.brand("ArticleId")` after defining the refined `PositiveId`.
 - Use `description: Option<String>` for absence. Preserve meaningful empty values and apply display defaults in the view. Use a boolean for an independent yes/no choice. Model mutually exclusive states as shown below.
-- In SSR handlers, call generated accessors such as `Articles.get(id)` directly. Provide the layer at the boundary. After validation and authorization, group independent reads in `par { ... }` (inherited concurrency) or `par (2) { ... }` (up to two). Keep dependent work and ordered writes sequential.
+- In SSR handlers, call generated accessors such as `Articles.get(id)` directly. Provide the layer at the boundary. After validation and authorization, group independent reads in `par { ... }` (unbounded concurrency) or `par (2) { ... }` (up to two). Keep dependent work and ordered writes sequential.
 
 ### Model session and request states
 

@@ -86,7 +86,7 @@ The loader expects a numeric value. Parse a string route parameter before
 calling it. A failed decode stops both reads. Once the ID is valid, the two
 reads can overlap because neither needs the other's result. `par (2)` allows
 two concurrent operations and returns `{ article, latest }`. Plain `par`
-inherits the concurrency setting. Keep dependent reads, authorization checks
+runs all tasks concurrently. Keep dependent reads, authorization checks
 that gate access, and ordered writes sequential.
 
 Call the generated accessors directly. Both calls still require `Articles`,

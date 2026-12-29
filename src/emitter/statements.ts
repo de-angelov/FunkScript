@@ -271,7 +271,7 @@ function emitParallelTasks(
 
   const concurrencyArg = expr.concurrency
     ? ctx.emitExpression(expr.concurrency)
-    : `"inherit"`;
+    : `"unbounded"`;
   const dict = `{\n${entries.join(",\n")}\n    }`;
   const allCall = `Effect.all(${dict}, { concurrency: ${concurrencyArg} })`;
 

@@ -1425,16 +1425,16 @@ export withResource = (id: String) =>
     expect(res.typescript).toContain("Effect.scoped(Effect.gen(function* () {");
   });
 
-  it("compiles structured concurrency par blocks with inherit and custom concurrency", async () => {
-    const parInheritCode = `
+  it("compiles structured concurrency par blocks with unbounded and custom concurrency", async () => {
+    const parDefaultCode = `
 export fetchBoth = par {
   users <- fetchUsers()
   posts <- fetchPosts()
 }
 `.trim();
-    const resInherit = await Effect.runPromise(compileString(parInheritCode));
-    expect(resInherit.typescript).toContain(
-      `Effect.all({\n      users: fetchUsers(),\n      posts: fetchPosts()\n    }, { concurrency: "inherit" })`,
+    const resDefault = await Effect.runPromise(compileString(parDefaultCode));
+    expect(resDefault.typescript).toContain(
+      `Effect.all({\n      users: fetchUsers(),\n      posts: fetchPosts()\n    }, { concurrency: "unbounded" })`,
     );
 
     const parCustomCode = `
@@ -1458,7 +1458,7 @@ export sum = par {
 `.trim();
     const resMapped = await Effect.runPromise(compileString(parMappedCode));
     expect(resMapped.typescript).toContain(
-      `Effect.map(Effect.all({\n      a: getA(),\n      b: getB()\n    }, { concurrency: "inherit" }), ({ a, b }) => a + b)`,
+      `Effect.map(Effect.all({\n      a: getA(),\n      b: getB()\n    }, { concurrency: "unbounded" }), ({ a, b }) => a + b)`,
     );
   });
 

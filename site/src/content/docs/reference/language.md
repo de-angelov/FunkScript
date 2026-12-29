@@ -1685,7 +1685,7 @@ par (concurrency?) {
 }
 ```
 
-Delimits a structured concurrency block that runs all bound tasks in parallel. Defaults to `concurrency: 'inherit'`, allowing it to automatically participate in outer concurrency pools. Compiles to `Effect.all(..., { concurrency })`.
+Delimits a structured concurrency block that runs all bound tasks in parallel. Plain `par` starts all tasks concurrently. Use `par (2)` to run at most two at a time. Compiles to `Effect.all(..., { concurrency })`.
 
 ### Syntax-checked example
 
@@ -1705,7 +1705,7 @@ export fetchBoth = (id: String) => par {
 const [user, orders] = await Promise.all([fetchUser(), fetchOrders()]);
 ```
 
-`Promise.all` starts Promise work together and waits for all results. FunkScript `par` uses Effect structured concurrency, inherits the surrounding concurrency limit by default, and returns a typed Effect.
+`Promise.all` starts Promise work together and waits for all results. FunkScript `par` uses Effect structured concurrency, supports an explicit concurrency limit, and returns a typed Effect.
 
 See also: `effect`, `Effect.all`.
 

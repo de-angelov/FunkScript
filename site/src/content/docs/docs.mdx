@@ -650,7 +650,7 @@ export loadPage = (id: ArticleId) =>
 ```
 
 `par (2)` allows two concurrent operations and returns `{ article, latest }`.
-Plain `par` inherits the concurrency setting. Early returns are rejected inside
+Plain `par` runs all tasks concurrently. Early returns are rejected inside
 `par`; preserve cancellation and scope resource cleanup.
 
 ## Worked example: load an article page

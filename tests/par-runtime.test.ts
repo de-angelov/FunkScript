@@ -1,3 +1,4 @@
+import { typeCheckSource } from "../src/compiler/check.js";
 import { Effect } from "effect";
 import { expect, it } from "vitest";
 import { execute } from "./helpers/compiler.js";
@@ -66,5 +67,49 @@ it.each(["effect", "par"])(
   => value
 }`);
     expect(await Effect.runPromise(result.run)).toBe(42);
+  },
+);
+
+it("type-checks default parallel execution with locals and discarded tasks", async () => {
+  const result = await Effect.runPromise(
+    typeCheckSource(
+      `import { Effect } from "effect"
+export run = par {
+  x = 1
+  _ <- Effect.succeed(2)
+  _ <- Effect.succeed(3)
+  y <- Effect.succeed(x)
+  => { x, y }
+}`,
+      "parallel-scope.fun",
+    ),
+  );
+  expect(result.diagnostics).toEqual([]);
+});
+
+it.each([
+  ["", 3],
+  [" (2)", 2],
+] as const)(
+  "limits parallel tasks according to par%s",
+  async (limit, expected) => {
+    let active = 0,
+      peak = 0;
+    const task = () =>
+      Effect.promise(async () => {
+        peak = Math.max(peak, ++active);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        active--;
+      });
+    const result = await execute(
+      `export run = par${limit} {
+  _ <- task()
+  _ <- task()
+  _ <- task()
+}`,
+      { scope: { task } },
+    );
+    await Effect.runPromise(result.run);
+    expect(peak).toBe(expected);
   },
 );

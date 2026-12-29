@@ -297,7 +297,7 @@ export const DOC_MAP: Record<string, DocDef> = {
     "keyword",
     "par (concurrency?) {\n  a <- taskA\n  b <- taskB\n  => { a, b }\n}",
     "Executes tasks in parallel using structured fork-join concurrency.",
-    "Delimits a structured concurrency block that runs all bound tasks in parallel. Defaults to `concurrency: 'inherit'`, allowing it to automatically participate in outer concurrency pools. Compiles to `Effect.all(..., { concurrency })`.",
+    "Delimits a structured concurrency block that runs all bound tasks in parallel. Plain `par` starts all tasks concurrently. Use `par (2)` to run at most two at a time. Compiles to `Effect.all(..., { concurrency })`.",
     "export fetchBoth = (id: String) => par {\n  user <- fetchUser(id)\n  orders <- fetchOrders(id)\n  => { user, orders }\n}",
     ["effect", "Effect.all"],
     undefined,
@@ -307,7 +307,7 @@ export const DOC_MAP: Record<string, DocDef> = {
         syntax:
           "const [user, orders] = await Promise.all([fetchUser(), fetchOrders()])",
         explanation:
-          "`Promise.all` starts Promise work together and waits for all results. FunkScript `par` uses Effect structured concurrency, inherits the surrounding concurrency limit by default, and returns a typed Effect.",
+          "`Promise.all` starts Promise work together and waits for all results. FunkScript `par` uses Effect structured concurrency, supports an explicit concurrency limit, and returns a typed Effect.",
         url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all",
       },
     ],

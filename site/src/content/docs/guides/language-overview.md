@@ -1166,7 +1166,7 @@ siblings.
 ### Structured parallelism with `par`
 
 `par` runs all bound tasks in parallel and returns a record of the bound names. It defaults to
-`concurrency: "inherit"`:
+`concurrency: "unbounded"`.
 
 ```funkscript
 export fetchDashboard = (userId: String) =>

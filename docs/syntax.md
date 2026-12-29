@@ -3200,7 +3200,7 @@ plumbing), and a failing worker cancels its siblings.
 
 #### Structured parallelism (`par`)
 
-FunkScript provides the `par` construct for fork-join structured concurrency. `par` runs all bound tasks in parallel and defaults to `concurrency: "inherit"`, allowing it to automatically participate in outer concurrency pools:
+FunkScript provides the `par` construct for fork-join structured concurrency. `par` runs all bound tasks in parallel and defaults to `concurrency: "unbounded"`. Use `par (2)` to limit the number of tasks running at once.
 
 ```funkscript
 export fetchDashboard = (userId: String) =>
@@ -3219,7 +3219,7 @@ export const fetchDashboard = (userId: string) =>
       user: fetchUser(userId),
       orders: fetchOrders(userId),
     },
-    { concurrency: "inherit" },
+    { concurrency: "unbounded" },
   );
 ```
 
