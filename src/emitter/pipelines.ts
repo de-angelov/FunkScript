@@ -38,7 +38,7 @@ export function emitPipelineExpression(
   tools: Tools,
   expr: PipelineExpression,
 ): string {
-  const pipe = ctx.requirePipe();
+  const pipe = ctx.requirePipe(expr);
 
   const resolver = new PipelineResolver({
     isEffectModule,

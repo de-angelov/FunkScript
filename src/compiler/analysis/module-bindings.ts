@@ -56,6 +56,11 @@ export function collectModuleBindings(
           if (spec.isTypeOnly) continue;
           facts.userImportBindings.add(spec.local.name);
           if (
+            spec.imported.name === "pipe" &&
+            ["effect", "effect/Function"].includes(item.source.raw.slice(1, -1))
+          )
+            facts.importedPipe ??= spec.local.name;
+          if (
             isSchemaAdapter(item.source.raw.slice(1, -1), spec.imported.name)
           ) {
             schemaAdapters.add(spec.local.name);

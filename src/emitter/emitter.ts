@@ -1,3 +1,4 @@
+import { localBindings } from "../ast/local-bindings.js";
 import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type { EmitContext, ExpressionTools } from "./context.js";
 import { emitFunctionExpression } from "./functions.js";
@@ -324,7 +325,13 @@ export class Emitter {
     this.effectImports.add(name);
   }
 
-  public requirePipe(): string {
+  private pipeLocals?: ReturnType<typeof localBindings>;
+  public requirePipe(expr: Expression): string {
+    const imported = this.facts.importedPipe;
+    if (imported && this.program) {
+      this.pipeLocals ??= localBindings(this.program);
+      if (!this.pipeLocals(imported, expr.span.start.offset)) return imported;
+    }
     if (!this.pipeName) {
       const name = generatedName(
         "pipe",

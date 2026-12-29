@@ -78,6 +78,7 @@ export class ProgramFacts {
   readonly taggedUnionVariants = new Map<string, Set<string>>();
   readonly typeSignatureSchemas = new Map<string, TypeNode>();
   unsafeSchemaBinding = false;
+  importedPipe?: string;
   readonly userEffectBindings = new Set<string>();
   readonly userEsToolkitBindings = new Set<string>();
   readonly userImportBindings = new Set<string>();

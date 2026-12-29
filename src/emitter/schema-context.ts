@@ -45,7 +45,7 @@ export interface SchemaEmitterContext {
   };
   withSchemaParameters<T>(names: ReadonlySet<string>, fn: () => T): T;
   addEffectImport(name: string): void;
-  requirePipe(): string;
+  requirePipe(expr: Expression): string;
   emitExpression(expr: Expression): string;
   emitBindingTarget(target: BindingTarget | Pattern): string;
   emitTypeNode(node: TypeNode): string;

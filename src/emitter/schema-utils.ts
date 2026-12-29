@@ -212,7 +212,7 @@ function emitRefinementExpression(
     return ctx.emitExpression(expr);
   }
   if (expr.kind === "PipelineExpression") {
-    const pipe = ctx.requirePipe();
+    const pipe = ctx.requirePipe(expr);
     const stages = flattenPipelineStages(expr);
     return `${pipe}(${stages
       .map((stage) => emitRefinementStage(ctx, stage))

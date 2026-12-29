@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { clamp } from "es-toolkit";
-import { execute, expectNoDiagnostics } from "./helpers/compiler.js";
+import {
+  compileAndRun,
+  execute,
+  expectNoDiagnostics,
+} from "./helpers/compiler.js";
 
 it("keeps explicit placeholders and data-last calls distinct from outer bindings", async () => {
   const source = `__p = 10
@@ -52,4 +56,28 @@ export piped = 5 |> dbg(__v + __v1)`,
     ["score", 3],
     ["score!", 5],
   ]);
+});
+
+it.each([
+  ["effect", "pipe"],
+  ["effect/Function", "runPipe"],
+])("reuses an existing pipe import from %s", async (module, name) => {
+  const spec = name === "pipe" ? "pipe" : "pipe as " + name;
+  const { typescript, exports } =
+    await compileAndRun(`import { ${spec} } from "${module}"
+export answer = 5 |> (_ + 1)`);
+  expect(typescript.match(/import .*from "effect(?:\/Function)?";/g)).toEqual([
+    `import { ${spec} } from "${module}";`,
+  ]);
+  expect(exports.answer).toBe(6);
+});
+it("does not reuse an imported pipe inside a scope that shadows it", async () => {
+  const { answer, apply } = await execute(
+    `import { pipe } from "effect"
+export answer = 5 |> (_ + 1)
+export apply = (pipe: Number) => 5 |> (_ + pipe)`,
+    { compileOptions: { banShadowing: false } },
+  );
+  expect(answer).toBe(6);
+  expect(apply(10)).toBe(15);
 });
