@@ -541,9 +541,10 @@ export class Formatter {
     }
 
     if (init.kind === "RecordExpression") {
-      if (this.shouldExpandRecord(init, indent)) {
-        return ` ${this.formatRecordExpression(init, indent)}`;
-      }
+      const record = this.formatRecordExpression(init, indent);
+      if (init.span.start.line > decl.span.start.line && !record.includes("\n"))
+        return `\n${this.spaces(indent + this.indentSize)}${record}`;
+      return " " + record;
     }
 
     const expandedPipeline = this.tryFormatExpandedPipeline(init, indent);
@@ -981,47 +982,36 @@ export class Formatter {
     }
   }
 
-  private shouldExpandRecord(expr: RecordExpression, indent = 0): boolean {
-    if (expr.entries.length === 0) return false;
-    if (expr.entries.length >= 3) return true;
-    if (
-      expr.entries[0].span.start.line > expr.span.start.line ||
-      expr.entries.some((e) => e.span.end.line > e.span.start.line)
-    ) {
-      return true;
-    }
-    const hasSpread = expr.entries.some((e) => e.kind === "SpreadEntry");
-    const entriesStr = expr.entries
-      .map((e) => this.formatRecordEntry(e, indent))
-      .join(", ");
-    if (entriesStr.includes("\n")) return true;
-    if (
-      hasSpread &&
-      expr.entries.length >= 2 &&
-      indent + entriesStr.length + 4 > 50
-    ) {
-      return true;
-    }
-    const maxInline = Math.min(60, this.lineWidth);
-    return indent + entriesStr.length + 4 > maxInline;
-  }
-
   private formatRecordExpression(expr: RecordExpression, indent = 0): string {
-    if (expr.entries.length === 0) return "{}";
-
-    if (!this.shouldExpandRecord(expr, indent)) {
-      const entriesStr = expr.entries
-        .map((e) => this.formatRecordEntry(e, indent))
-        .join(", ");
-      return `{ ${entriesStr} }`;
+    const { entries } = expr;
+    if (!entries.length) return "{}";
+    const childIndent = indent + this.indentSize;
+    const expanded =
+      entries.length >= 3 ||
+      entries[0].span.start.line > expr.span.start.line ||
+      entries.some((e) => e.span.end.line > e.span.start.line);
+    // Render each subtree once. Measuring by reformatting doubles the work at each level.
+    const rendered = expanded
+      ? undefined
+      : entries.map((e) => this.formatRecordEntry(e, childIndent));
+    if (rendered) {
+      const inline = `{ ${rendered.join(", ")} }`;
+      const limit =
+        entries.length >= 2 && entries.some((e) => e.kind === "SpreadEntry")
+          ? 50
+          : 60;
+      if (
+        !inline.includes("\n") &&
+        indent + inline.length <= Math.min(limit, this.lineWidth)
+      )
+        return inline;
     }
-
-    const entryIndent = this.spaces(indent + this.indentSize);
-    const closingIndent = this.spaces(indent);
-    const lines = this.formatCommentedList(expr.entries, entryIndent, (e) =>
-      this.formatRecordEntry(e, indent + this.indentSize),
+    const lines = this.formatCommentedList(
+      entries,
+      this.spaces(childIndent),
+      (e, i) => rendered?.[i] ?? this.formatRecordEntry(e, childIndent),
     );
-    return `{\n${lines.join("\n")}\n${closingIndent}}`;
+    return `{\n${lines.join("\n")}\n${this.spaces(indent)}}`;
   }
 
   private formatRecordEntry(entry: RecordEntry, indent = 0): string {

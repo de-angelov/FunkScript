@@ -1154,3 +1154,12 @@ export schema Config = {
     });
   });
 });
+
+it("formats deeply nested compact records in one stable pass", () => {
+  const depth = 32;
+  const source =
+    "export row = " + "{ a: ".repeat(depth) + "1" + " }".repeat(depth);
+  const result = format(source);
+  expect(result.replace(/\s/g, "")).toBe(source.replace(/\s/g, ""));
+  expect(format(result)).toBe(result);
+});
