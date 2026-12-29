@@ -12,7 +12,11 @@ import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
 import { codecMethods } from "../compiler/pipelines/codecs.js";
 import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 import { emitTaggedMatch } from "./tagged-match.js";
-import { callbackParameter, collectLocalBindings } from "./local-bindings.js";
+import {
+  callbackParameter,
+  collectLocalBindings,
+  sourceNames,
+} from "./local-bindings.js";
 import { walkAst } from "../ast/walk.js";
 import * as ts from "typescript71/ast";
 import { TypeFlags } from "typescript71/sync";
@@ -206,7 +210,7 @@ export class Emitter {
   private needsWithDefault = false;
   private needsOptionalProperty = false;
   public primitiveIdentifiers = new Set<string>();
-  private placeholderCounter = 0;
+  private readonly activePlaceholders = new Set<string>();
   public bindings: ProgramFacts["bindings"];
 
   private emitCtx: EmitContext = {
@@ -371,7 +375,7 @@ export class Emitter {
 
   constructor(
     private program?: Program,
-    contextProgram?: Program,
+    private readonly contextProgram?: Program,
     public options: EmitterOptions = {},
   ) {
     if (program && !contextProgram && !options.importedSchemaKinds)
@@ -1288,13 +1292,21 @@ export class Emitter {
   }
 
   private withPlaceholderParam(fn: (param: string) => string): string {
-    const placeholderParam = this.emitCtx.currentPlaceholderParam
-      ? `__p${++this.placeholderCounter}`
-      : "__p";
-    return this.withEmitContext(
-      { currentPlaceholderParam: placeholderParam },
-      () => fn(placeholderParam),
+    const names = sourceNames(this.contextProgram ?? this.program);
+    const placeholderParam = callbackParameter(
+      "__p",
+      [...this.activePlaceholders],
+      names,
     );
+    this.activePlaceholders.add(placeholderParam);
+    try {
+      return this.withEmitContext(
+        { currentPlaceholderParam: placeholderParam },
+        () => fn(placeholderParam),
+      );
+    } finally {
+      this.activePlaceholders.delete(placeholderParam);
+    }
   }
 
   private isSchemaReceiver(member: MemberExpression): boolean {

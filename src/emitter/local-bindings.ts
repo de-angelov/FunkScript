@@ -1,3 +1,5 @@
+import { walkAst } from "../ast/walk.js";
+import type { Program } from "../ast/types.js";
 import type { Expression, Statement, EffectStatement } from "../ast/types.js";
 
 export function collectLocalBindings(
@@ -50,4 +52,24 @@ export function callbackParameter(
   while (bindings?.has(name) || body.some((text) => text.includes(name)))
     name = base + ++suffix;
   return name;
+}
+
+// Source-map emission visits individual declarations with the same module context.
+const moduleNames = new WeakMap<Program, ReadonlySet<string>>();
+export function sourceNames(program: Program | undefined): ReadonlySet<string> {
+  if (!program) return new Set();
+  const cached = moduleNames.get(program);
+  if (cached) return cached;
+  const names = new Set<string>();
+  walkAst(program, (node) => {
+    if (node.kind === "Identifier" || node.kind === "UpperIdentifier")
+      names.add(node.name);
+    if ("code" in node)
+      for (const match of node.code.matchAll(
+        /[$_\p{ID_Start}][$\p{ID_Continue}]*/gu,
+      ))
+        names.add(match[0]);
+  });
+  moduleNames.set(program, names);
+  return names;
 }
