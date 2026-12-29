@@ -7,9 +7,7 @@ describe("local source module resolution", () => {
   const importer = path.join(root, "main.fun");
   const resolve = (specifier: string, files: string[]) => {
     const existing = new Set(files.map((file) => path.join(root, file)));
-    return resolveFunModule(importer, specifier, (file) => existing.has(file), {
-      directories: true,
-    });
+    return resolveFunModule(importer, specifier, (file) => existing.has(file));
   };
 
   it("honors explicit FunkScript extensions and rejects missing files", () => {

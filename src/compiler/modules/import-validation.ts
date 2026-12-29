@@ -58,7 +58,6 @@ export function assertLocalImportsResolvable(
       (candidate) =>
         options.virtualSources.has(path.normalize(candidate)) ||
         sourceFileExists(candidate),
-      { directories: true },
     );
     if (target) {
       if (!options.virtualSources.has(path.normalize(target))) {

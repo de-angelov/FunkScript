@@ -94,11 +94,8 @@ export function lspTypeSources(
           return (
             specifier === "effect" ||
             specifier.startsWith("effect/") ||
-            resolveFunModule(
-              file,
-              specifier,
-              (candidate) => virtualSources.has(candidate),
-              { directories: true },
+            resolveFunModule(file, specifier, (candidate) =>
+              virtualSources.has(candidate),
             ) !== undefined
           );
         })

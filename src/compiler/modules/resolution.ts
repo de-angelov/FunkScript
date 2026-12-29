@@ -25,7 +25,6 @@ export function resolveFunModule(
   importer: string,
   specifier: string,
   exists: (filename: string) => boolean,
-  options?: { directories?: boolean },
 ): string | undefined {
   if (!specifier.startsWith(".")) return undefined;
   const requested = path.resolve(path.dirname(importer), specifier);
@@ -46,12 +45,12 @@ export function resolveFunModule(
     `${stem}.d.cts`,
   ];
   if (regular.some(exists)) return undefined;
-  const candidates = [`${stem}.fun`, `${stem}.funx`];
-  if (options?.directories)
-    candidates.push(
-      path.join(requested, "index.fun"),
-      path.join(requested, "index.funx"),
-    );
+  const candidates = [
+    `${stem}.fun`,
+    `${stem}.funx`,
+    path.join(requested, "index.fun"),
+    path.join(requested, "index.funx"),
+  ];
   const matches = candidates.filter(exists);
   return matches.length === 1 ? matches[0] : undefined;
 }
@@ -68,7 +67,6 @@ export function resolveVirtualFunModule(
     (file) =>
       isFunSourceFile(file) &&
       hasVirtualFile(file + (file.endsWith(".funx") ? ".tsx" : ".ts")),
-    { directories: true },
   );
   return source
     ? source + (source.endsWith(".funx") ? ".tsx" : ".ts")

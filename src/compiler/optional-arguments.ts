@@ -124,7 +124,6 @@ export function resolveOptionalArguments(
           currentFile,
           specifier,
           (candidate) => known.has(candidate) || sourceFileExists(candidate),
-          { directories: true },
         );
         if (file && !visited.has(file)) {
           visited.add(file);

@@ -133,9 +133,7 @@ export function collectFunSourceGraph(
       const exists = (candidate: string) =>
         virtualSources.has(path.normalize(candidate)) ||
         (!options.virtualOnly && sourceFileExists(candidate));
-      const target = resolveFunModule(file, specifier, exists, {
-        directories: true,
-      });
+      const target = resolveFunModule(file, specifier, exists);
       if (target) {
         queue.push(target);
         continue;

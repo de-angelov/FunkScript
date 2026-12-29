@@ -137,7 +137,6 @@ class NavigationAnalysis {
       (file) =>
         this.availableByPath.has(file) ||
         this.availableByPath.has(documentKey(pathToFileURL(file).href)),
-      { directories: true },
     );
     if (funTarget)
       return (

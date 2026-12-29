@@ -140,9 +140,7 @@ export function incrementalDependencyKeys(
           specifiers.add(specifier);
           continue;
         }
-        const target = resolveFunModule(filename, specifier, exists, {
-          directories: true,
-        });
+        const target = resolveFunModule(filename, specifier, exists);
         if (!target || !sources.has(target)) {
           safe = false;
           break;

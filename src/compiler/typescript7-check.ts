@@ -585,7 +585,6 @@ export async function checkTypeScript7(
               specifier,
               (file) =>
                 sources.has(file + (file.endsWith(".funx") ? ".tsx" : ".ts")),
-              { directories: true },
             );
             const target = imported
               ? sources.get(

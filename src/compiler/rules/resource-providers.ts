@@ -90,7 +90,6 @@ export function createResourceProviderResolver(options: {
       file,
       specifier,
       (name) => options.sources.has(name) || fs.existsSync(name),
-      { directories: true },
     );
   const moduleFor = (file: string, ast?: Program): Module | undefined => {
     const cached = modules.get(file);

@@ -52,7 +52,6 @@ export function createModuleIndex(modules: readonly RuleModule[]): ModuleIndex {
       path.resolve(importer),
       specifier,
       (candidate) => knownModules.has(path.resolve(candidate)),
-      { directories: true },
     );
     return target ? path.resolve(target) : undefined;
   };

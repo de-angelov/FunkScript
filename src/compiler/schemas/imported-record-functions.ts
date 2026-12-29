@@ -77,7 +77,7 @@ export function resolveImportedRecordFunctions(
     )
       return undefined;
     const source = item.source.parts[0].value;
-    return resolveFunModule(from, source, exists, { directories: true });
+    return resolveFunModule(from, source, exists);
   };
   type ExportCandidate =
     | { kind: "schema"; declaration: SchemaDeclaration }

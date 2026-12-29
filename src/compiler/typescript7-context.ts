@@ -188,7 +188,6 @@ export class TypeScript7Context {
                     file + (file.endsWith(".funx") ? ".tsx" : ".ts"),
                   )
                 : this.fileExists(file),
-            { directories: true },
           );
           if (source)
             result = {
