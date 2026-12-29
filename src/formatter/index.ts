@@ -173,63 +173,29 @@ export class Formatter {
   }
 
   public format(): string {
-    const parts: string[] = [];
-
-    for (let i = 0; i < this.ast.body.length; i++) {
-      const decl = this.ast.body[i];
-      const leading = this.formatLeadingComments(decl, "");
-      const formattedDecl = this.formatTopLevelDeclaration(decl);
-      const trailing = this.getTrailingComment(decl.span.end.line);
-      const piece = `${leading}${formattedDecl}${trailing}`;
-      parts.push(piece);
-    }
-
     let result = "";
-    for (let i = 0; i < parts.length; i++) {
-      result += parts[i];
-      if (i < parts.length - 1) {
-        const curr = this.ast.body[i];
-        const next = this.ast.body[i + 1];
-        const currInner =
-          curr.kind === "ExportDeclaration" ? curr.declaration : curr;
-        const nextInner =
-          next.kind === "ExportDeclaration" ? next.declaration : next;
-        const currIsMulti =
-          currInner.kind === "ServiceDeclaration" ||
-          (currInner.kind === "SchemaDeclaration" &&
-            currInner.body.kind !== "TypeSignatureSchema" &&
-            currInner.body.kind !== "ImportedTsSchema") ||
-          (currInner.kind === "BindingDeclaration" &&
-            currInner.init.span &&
-            currInner.init.span.end.line > currInner.init.span.start.line) ||
-          (currInner.kind === "ExportDefaultDeclaration" &&
-            currInner.expression.span &&
-            currInner.expression.span.end.line >
-              currInner.expression.span.start.line);
-        const nextIsMulti =
-          nextInner.kind === "ServiceDeclaration" ||
-          (nextInner.kind === "SchemaDeclaration" &&
-            nextInner.body.kind !== "TypeSignatureSchema" &&
-            nextInner.body.kind !== "ImportedTsSchema") ||
-          (nextInner.kind === "BindingDeclaration" &&
-            nextInner.init.span &&
-            nextInner.init.span.end.line > nextInner.init.span.start.line) ||
-          (nextInner.kind === "ExportDefaultDeclaration" &&
-            nextInner.expression.span &&
-            nextInner.expression.span.end.line >
-              nextInner.expression.span.start.line);
-
-        if (currIsMulti || nextIsMulti) {
-          result += "\n\n";
-        } else {
-          const hasBlank = next.span.start.line - curr.span.end.line > 1;
-          if (hasBlank) {
-            result += "\n\n";
-          } else {
-            result += "\n";
-          }
-        }
+    let previousMulti = false;
+    for (const [index, decl] of this.ast.body.entries()) {
+      const leading = this.formatLeadingComments(decl, "");
+      const formatted = this.formatTopLevelDeclaration(decl);
+      const inner = decl.kind === "ExportDeclaration" ? decl.declaration : decl;
+      // Use rendered lines so expanding a declaration does not require a second pass.
+      const multi =
+        inner.kind === "ServiceDeclaration" ||
+        (inner.kind === "SchemaDeclaration" &&
+          inner.body.kind !== "TypeSignatureSchema" &&
+          inner.body.kind !== "ImportedTsSchema") ||
+        ((inner.kind === "BindingDeclaration" ||
+          inner.kind === "ExportDefaultDeclaration") &&
+          formatted.includes("\n"));
+      if (index > 0) {
+        const blank =
+          decl.span.start.line - this.ast.body[index - 1].span.end.line > 1;
+        result += previousMulti || multi || blank ? "\n\n" : "\n";
       }
+      result +=
+        leading + formatted + this.getTrailingComment(decl.span.end.line);
+      previousMulti = multi;
     }
 
     if (this.eofComments.length > 0) {
