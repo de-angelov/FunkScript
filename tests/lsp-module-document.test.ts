@@ -9,7 +9,7 @@ import { collectImportedSymbols } from "../src/lsp/completion-text.js";
 import {
   findImportedDeclaration,
   tryParseProgram,
-} from "../src/lsp/hover-resolve.js";
+} from "../src/lsp/hover-ast.js";
 
 it("resolves directory imports for hover and completion, preferring unsaved text", () => {
   const root = mkdtempSync(join(tmpdir(), "funkscript-module-"));

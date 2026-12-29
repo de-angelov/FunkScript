@@ -2,10 +2,15 @@ import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
 import { FunkScriptError } from "../errors.js";
 import type {
   BindingDeclaration,
+  EffectBindStatement,
   ErrorDeclaration,
   ErrorField,
+  ExportDeclaration,
   Expression,
   FunctionExpression,
+  ImportSpecifier,
+  JSXAttribute,
+  JSXTagName,
   Parameter,
   Program,
   RecordFieldSchema,
@@ -20,6 +25,29 @@ import type {
 } from "../ast/types.js";
 import { formatBindingTarget, formatTypeNode } from "./format-type.js";
 import { createTextDocument, lineTextAt } from "./text-document.js";
+
+export interface HoverDocument {
+  uri: string;
+  text: string;
+}
+
+export type JsxAttrHit = { tagName: JSXTagName; attr: JSXAttribute };
+
+export type AstDeclNode =
+  | ExportDeclaration
+  | SchemaDeclaration
+  | ErrorDeclaration
+  | ServiceDeclaration
+  | BindingDeclaration
+  | ImportSpecifier
+  | VariantDeclaration
+  | ServiceMember
+  | RecordFieldSchema
+  | VariantField
+  | ErrorField
+  | Parameter
+  | TypeParameter
+  | EffectBindStatement;
 
 export function isExpectedHoverError(error: unknown): boolean {
   return error instanceof FunkScriptError || error instanceof URIError;

@@ -1,12 +1,19 @@
 import { MarkupKind, type Hover } from "vscode-languageserver/node";
 import type {
   BindingDeclaration,
+  BlockStatement,
+  ExportDeclaration,
+  Expression,
   FieldEntry,
   ImportDeclaration,
+  JSXElement,
+  JSXTagName,
   Parameter,
   Program,
+  SchemaDeclaration,
   ServiceDeclaration,
   ServiceMember,
+  TypeNode,
   TypeParameter,
 } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
@@ -30,15 +37,285 @@ import {
   formatVariantSignature,
   inferQuickExprType,
   isCoarseInferredType,
+  type AstDeclNode,
+  type HoverDocument,
+  type JsxAttrHit,
 } from "./hover-format.js";
+import { symbolHover } from "./hover.js";
+import { resolveModuleDoc } from "./module-document.js";
 import {
-  findImportedDeclaration,
-  findServiceDeclaration,
-  resolveRecordMemberEntry,
-  tryParseProgram,
-} from "./hover-resolve.js";
-import type { AstDeclNode, HoverDocument } from "./hover-types.js";
-import type { ParsedDocumentCache } from "./parsed-documents.js";
+  getParsedDocument,
+  type ParsedDocumentCache,
+} from "./parsed-documents.js";
+
+export function tryParseProgram(
+  source: string,
+  uri: string,
+  cache?: ParsedDocumentCache,
+): Program | null {
+  return getParsedDocument(source, uri, cache).ast;
+}
+
+function findExportedDeclaration(
+  program: Program,
+  name: string,
+): { outer: ExportDeclaration; decl: ExportDeclaration["declaration"] } | null {
+  for (const entry of program.body) {
+    if (entry.kind !== "ExportDeclaration") continue;
+    if (
+      "id" in entry.declaration &&
+      "name" in entry.declaration.id &&
+      entry.declaration.id.name === name
+    ) {
+      return { outer: entry, decl: entry.declaration };
+    }
+  }
+  return null;
+}
+
+export function findImportedDeclaration(
+  program: Program,
+  uri: string,
+  localName: string,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): {
+  doc: HoverDocument;
+  program: Program;
+  modulePath: string;
+  outer: ExportDeclaration;
+  decl: ExportDeclaration["declaration"];
+} | null {
+  for (const item of program.body) {
+    if (item.kind !== "ImportDeclaration") continue;
+    const spec = item.specifiers.find(
+      (s) => (s.local ?? s.imported).name === localName,
+    );
+    if (!spec) continue;
+    const modulePath = item.source.parts
+      .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
+      .join("");
+    const targetDoc = resolveModuleDoc(uri, modulePath, documents);
+    if (!targetDoc) continue;
+    const targetAst = tryParseProgram(targetDoc.text, targetDoc.uri, cache);
+    if (!targetAst) continue;
+    const found = findExportedDeclaration(targetAst, spec.imported.name);
+    if (found) {
+      return {
+        doc: targetDoc,
+        program: targetAst,
+        modulePath,
+        outer: found.outer,
+        decl: found.decl,
+      };
+    }
+  }
+  return null;
+}
+
+function resolveBindingDeclaration(
+  program: Program,
+  source: string,
+  uri: string,
+  name: string,
+  usageLine: number,
+  usageCol: number,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): {
+  decl: BindingDeclaration;
+  ownerProgram: Program;
+  ownerSource: string;
+  ownerUri: string;
+  originInfo?: string;
+} | null {
+  const importedBinding = (localName: string) => {
+    const imported = findImportedDeclaration(
+      program,
+      uri,
+      localName,
+      documents,
+      cache,
+    );
+    if (imported?.decl.kind !== "BindingDeclaration") return null;
+    return {
+      decl: imported.decl,
+      ownerProgram: imported.program,
+      ownerSource: imported.doc.text,
+      ownerUri: imported.doc.uri,
+      originInfo: `imported from \`${imported.modulePath}\``,
+    };
+  };
+  const def = new DefinitionFinder(usageLine, usageCol).find(program);
+  if (def) {
+    const declNode = def.declarationNode as AstDeclNode;
+    const raw =
+      declNode.kind === "ExportDeclaration" ? declNode.declaration : declNode;
+    if (raw.kind === "BindingDeclaration") {
+      return {
+        decl: raw,
+        ownerProgram: program,
+        ownerSource: source,
+        ownerUri: uri,
+      };
+    }
+    if (raw.kind === "ImportSpecifier") {
+      const localName = (raw.local ?? raw.imported).name;
+      const binding = importedBinding(localName);
+      if (binding || localName === name) return binding;
+    }
+  }
+
+  for (const top of program.body) {
+    const inner = top.kind === "ExportDeclaration" ? top.declaration : top;
+    if (
+      inner.kind === "BindingDeclaration" &&
+      "name" in inner.id &&
+      inner.id.name === name
+    ) {
+      return {
+        decl: inner,
+        ownerProgram: program,
+        ownerSource: source,
+        ownerUri: uri,
+      };
+    }
+  }
+
+  return importedBinding(name);
+}
+
+function resolveRecordMemberEntry(
+  program: Program,
+  source: string,
+  uri: string,
+  objectName: string,
+  memberName: string,
+  usageLine: number,
+  usageCol: number,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): {
+  expr: Expression;
+  ownerProgram: Program;
+  ownerSource: string;
+  ownerUri: string;
+  originInfo?: string;
+} | null {
+  const resolved = resolveBindingDeclaration(
+    program,
+    source,
+    uri,
+    objectName,
+    usageLine,
+    usageCol,
+    documents,
+    cache,
+  );
+  if (!resolved || resolved.decl.init.kind !== "RecordExpression") {
+    return null;
+  }
+  const rec = resolved.decl.init;
+  const field = rec.entries.find(
+    (e) => e.kind === "FieldEntry" && e.key.name === memberName,
+  );
+  if (!field || field.kind !== "FieldEntry") {
+    return null;
+  }
+  return {
+    expr: field.value,
+    ownerProgram: resolved.ownerProgram,
+    ownerSource: resolved.ownerSource,
+    ownerUri: resolved.ownerUri,
+    originInfo: resolved.originInfo,
+  };
+}
+
+export function findPropInTypeNode(
+  typeNode: TypeNode,
+  propName: string,
+  ownerProgram: Program,
+  ownerSource: string,
+  ownerUri: string,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): { typeText: string; docComment: string | null } | null {
+  if (typeNode.kind === "RecordTypeNode") {
+    const field = typeNode.fields.find((f) => f.name.name === propName);
+    if (!field) return null;
+    return {
+      typeText: formatTypeNode(field.typeAnnotation),
+      docComment: extractLeadingDocComment(ownerSource, field.span.start.line),
+    };
+  }
+  if (typeNode.kind === "TypeReferenceNode") {
+    const schemaName = typeNode.name.name;
+    let targetSchema: SchemaDeclaration | null = null;
+    let schemaSource = ownerSource;
+
+    for (const top of ownerProgram.body) {
+      const inner = top.kind === "ExportDeclaration" ? top.declaration : top;
+      if (inner.kind === "SchemaDeclaration" && inner.id.name === schemaName) {
+        targetSchema = inner;
+        break;
+      }
+    }
+
+    if (!targetSchema) {
+      const imported = findImportedDeclaration(
+        ownerProgram,
+        ownerUri,
+        schemaName,
+        documents,
+        cache,
+      );
+      if (imported && imported.decl.kind === "SchemaDeclaration") {
+        targetSchema = imported.decl;
+        schemaSource = imported.doc.text;
+      }
+    }
+
+    if (!targetSchema) return null;
+    if (targetSchema.body.kind === "RecordSchema") {
+      const field = targetSchema.body.fields.find(
+        (f) => f.name.name === propName,
+      );
+      if (!field) return null;
+      return {
+        typeText: formatTypeNode(field.typeAnnotation),
+        docComment: extractLeadingDocComment(
+          schemaSource,
+          field.span.start.line,
+        ),
+      };
+    }
+  }
+  return null;
+}
+
+function findServiceDeclaration(
+  program: Program,
+  service: Expression,
+  uri: string,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): ServiceDeclaration | null {
+  if (service.kind !== "Identifier" && service.kind !== "UpperIdentifier")
+    return null;
+  for (const top of program.body) {
+    const decl = top.kind === "ExportDeclaration" ? top.declaration : top;
+    if (decl.kind === "ServiceDeclaration" && decl.id.name === service.name)
+      return decl;
+  }
+  const imported = findImportedDeclaration(
+    program,
+    uri,
+    service.name,
+    documents,
+    cache,
+  );
+  return imported?.decl.kind === "ServiceDeclaration" ? imported.decl : null;
+}
 
 function isFullyTypedBinding(decl: BindingDeclaration): boolean {
   if (decl.typeAnnotation) return true;
@@ -434,7 +711,7 @@ function findServiceMemberParameterAtPosition(
   return fromContract;
 }
 
-export function formatRecordMemberHover(
+function formatRecordMemberHover(
   tokens: Token[],
   matchedIndex: number,
   source: string,
@@ -571,4 +848,468 @@ function formatTypeParameterHover(parameter: TypeParameter): Hover {
     },
     range: spanToRange(parameter.name.span),
   };
+}
+
+export function findTokenAtPosition(
+  tokens: Token[],
+  posLine: number,
+  posCol: number,
+): { token: Token; index: number } | null {
+  // Lexer output is ordered by source position, so find this line's range
+  // without scanning and allocating an intermediate list for the whole file.
+  let low = 0;
+  let high = tokens.length;
+  while (low < high) {
+    const middle = low + ((high - low) >>> 1);
+    if (tokens[middle].span.start.line < posLine) low = middle + 1;
+    else high = middle;
+  }
+  const first = low;
+  for (let index = first; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.span.start.line !== posLine) break;
+    if (posCol >= token.span.start.column && posCol < token.span.end.column)
+      return { token, index };
+  }
+  for (let index = first; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.span.start.line !== posLine) break;
+    if (posCol === token.span.end.column) return { token, index };
+  }
+  return null;
+}
+
+export function isJsxPunctuationOrTextToken(type: TokenType): boolean {
+  return (
+    type === TokenType.JSX_TEXT ||
+    type === TokenType.JSX_TAG_OPEN ||
+    type === TokenType.JSX_TAG_CLOSE ||
+    type === TokenType.JSX_SLASH_CLOSE ||
+    type === TokenType.JSX_CLOSING_TAG_OPEN ||
+    type === TokenType.JSX_ATTRIBUTE_NAME
+  );
+}
+
+export function isJsxTagNameToken(tokens: Token[], index: number): boolean {
+  const tok = tokens[index];
+  if (
+    tok.type !== TokenType.IDENTIFIER &&
+    tok.type !== TokenType.UPPER_IDENTIFIER
+  ) {
+    return false;
+  }
+  let i = index - 1;
+  while (i >= 1 && tokens[i].type === TokenType.DOT) {
+    const prev = tokens[i - 1];
+    if (
+      prev.type !== TokenType.IDENTIFIER &&
+      prev.type !== TokenType.UPPER_IDENTIFIER
+    ) {
+      return false;
+    }
+    i -= 2;
+  }
+  if (i < 0) return false;
+  return (
+    tokens[i].type === TokenType.JSX_TAG_OPEN ||
+    tokens[i].type === TokenType.JSX_CLOSING_TAG_OPEN
+  );
+}
+
+function formatTagName(tagName: JSXTagName): string {
+  if (tagName.kind === "Identifier" || tagName.kind === "UpperIdentifier") {
+    return tagName.name;
+  }
+  return `${formatTagName(tagName.object as JSXTagName)}.${tagName.property.name}`;
+}
+
+function findJsxAttributeInList(
+  tagName: JSXTagName,
+  attributes: JSXElement["openingElement"]["attributes"],
+  posLine: number,
+  posCol: number,
+): JsxAttrHit | null {
+  for (const attr of attributes) {
+    if (attr.kind === "JSXSpreadAttribute") {
+      const nested = findJsxAttributeInExpr(attr.argument, posLine, posCol);
+      if (nested) return nested;
+      continue;
+    }
+    if (isPositionInSpan(posLine, posCol, attr.name.span)) {
+      return { tagName, attr };
+    }
+    if (attr.value?.kind === "JSXExpressionContainer") {
+      const nested = findJsxAttributeInExpr(
+        attr.value.expression,
+        posLine,
+        posCol,
+      );
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
+function findJsxAttributeInExpr(
+  expr: Expression,
+  posLine: number,
+  posCol: number,
+): JsxAttrHit | null {
+  switch (expr.kind) {
+    case "JSXElement": {
+      const inAttrs = findJsxAttributeInList(
+        expr.openingElement.name,
+        expr.openingElement.attributes,
+        posLine,
+        posCol,
+      );
+      if (inAttrs) return inAttrs;
+      for (const child of expr.children) {
+        if (
+          child.kind === "JSXElement" ||
+          child.kind === "JSXSelfClosingElement"
+        ) {
+          const nested = findJsxAttributeInExpr(child, posLine, posCol);
+          if (nested) return nested;
+        } else if (child.kind === "JSXExpressionContainer") {
+          const nested = findJsxAttributeInExpr(
+            child.expression,
+            posLine,
+            posCol,
+          );
+          if (nested) return nested;
+        }
+      }
+      return null;
+    }
+    case "JSXSelfClosingElement":
+      return findJsxAttributeInList(
+        expr.name,
+        expr.attributes,
+        posLine,
+        posCol,
+      );
+    case "FunctionExpression":
+    case "MutBlockExpression":
+      return expr.body.kind === "BlockStatement"
+        ? findJsxAttributeInBlock(expr.body, posLine, posCol)
+        : findJsxAttributeInExpr(expr.body, posLine, posCol);
+    case "PipelineExpression":
+    case "BinaryExpression":
+      return (
+        findJsxAttributeInExpr(expr.left, posLine, posCol) ??
+        findJsxAttributeInExpr(expr.right, posLine, posCol)
+      );
+    case "UnaryExpression":
+      return findJsxAttributeInExpr(expr.argument, posLine, posCol);
+    case "CallExpression": {
+      const inCallee = findJsxAttributeInExpr(expr.callee, posLine, posCol);
+      if (inCallee) return inCallee;
+      for (const arg of expr.args) {
+        const inArg = findJsxAttributeInExpr(arg, posLine, posCol);
+        if (inArg) return inArg;
+      }
+      return null;
+    }
+    case "MemberExpression":
+      return findJsxAttributeInExpr(expr.object, posLine, posCol);
+    case "IndexExpression":
+      return (
+        findJsxAttributeInExpr(expr.object, posLine, posCol) ??
+        findJsxAttributeInExpr(expr.index, posLine, posCol)
+      );
+    case "RecordExpression": {
+      for (const entry of expr.entries) {
+        if (entry.kind === "ShorthandEntry") continue;
+        const inner =
+          entry.kind === "SpreadEntry" ? entry.argument : entry.value;
+        const found = findJsxAttributeInExpr(inner, posLine, posCol);
+        if (found) return found;
+      }
+      return null;
+    }
+    case "ArrayExpression": {
+      for (const el of expr.elements) {
+        const found = findJsxAttributeInExpr(el, posLine, posCol);
+        if (found) return found;
+      }
+      return null;
+    }
+    case "MatchExpression": {
+      const inSubj = expr.scrutinee
+        ? findJsxAttributeInExpr(expr.scrutinee, posLine, posCol)
+        : null;
+      if (inSubj) return inSubj;
+      for (const arm of expr.arms) {
+        if (arm.guard) {
+          const inGuard = findJsxAttributeInExpr(arm.guard, posLine, posCol);
+          if (inGuard) return inGuard;
+        }
+        const inBody =
+          arm.body.kind === "BlockStatement"
+            ? findJsxAttributeInBlock(arm.body, posLine, posCol)
+            : findJsxAttributeInExpr(arm.body, posLine, posCol);
+        if (inBody) return inBody;
+      }
+      return null;
+    }
+    case "EffectBlockExpression": {
+      for (const stmt of expr.body) {
+        if (
+          stmt.kind === "EffectBindStatement" ||
+          stmt.kind === "EffectDiscardStatement"
+        ) {
+          const found = findJsxAttributeInExpr(stmt.effect, posLine, posCol);
+          if (found) return found;
+        } else if (stmt.kind === "EffectControlFlowStatement") {
+          const found = findJsxAttributeInExpr(stmt.statement, posLine, posCol);
+          if (found) return found;
+        } else if (stmt.kind === "BindingDeclaration") {
+          const found = findJsxAttributeInExpr(stmt.init, posLine, posCol);
+          if (found) return found;
+        } else if (stmt.kind === "AssignmentStatement") {
+          const found = findJsxAttributeInExpr(stmt.value, posLine, posCol);
+          if (found) return found;
+        } else if (stmt.kind === "WhenStatement") {
+          const inCond = findJsxAttributeInExpr(
+            stmt.condition,
+            posLine,
+            posCol,
+          );
+          if (inCond) return inCond;
+          const inCons = stmt.isEarlyReturn
+            ? findJsxAttributeInExpr(
+                stmt.consequent as Expression,
+                posLine,
+                posCol,
+              )
+            : findJsxAttributeInBlock(
+                stmt.consequent as BlockStatement,
+                posLine,
+                posCol,
+              );
+          if (inCons) return inCons;
+        }
+      }
+      return findJsxAttributeInExpr(expr.finalExpression, posLine, posCol);
+    }
+    case "StringLiteral":
+    case "TemplateLiteral": {
+      for (const part of expr.parts) {
+        if (part.kind === "StringInterpolationPart") {
+          const found = findJsxAttributeInExpr(
+            part.expression,
+            posLine,
+            posCol,
+          );
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+function findJsxAttributeInBlock(
+  block: Pick<BlockStatement, "statements" | "finalExpression">,
+  posLine: number,
+  posCol: number,
+): JsxAttrHit | null {
+  for (const stmt of block.statements) {
+    if (stmt.kind === "BindingDeclaration") {
+      const found = findJsxAttributeInExpr(stmt.init, posLine, posCol);
+      if (found) return found;
+    } else if (stmt.kind === "AssignmentStatement") {
+      const found = findJsxAttributeInExpr(stmt.value, posLine, posCol);
+      if (found) return found;
+    } else if (stmt.kind === "ExpressionStatement") {
+      const found = findJsxAttributeInExpr(stmt.expression, posLine, posCol);
+      if (found) return found;
+    } else if (stmt.kind === "ReturnStatement") {
+      const found = findJsxAttributeInExpr(stmt.argument, posLine, posCol);
+      if (found) return found;
+    } else if (stmt.kind === "WhenStatement") {
+      const inCond = findJsxAttributeInExpr(stmt.condition, posLine, posCol);
+      if (inCond) return inCond;
+      const inCons = stmt.isEarlyReturn
+        ? findJsxAttributeInExpr(stmt.consequent as Expression, posLine, posCol)
+        : findJsxAttributeInBlock(
+            stmt.consequent as BlockStatement,
+            posLine,
+            posCol,
+          );
+      if (inCons) return inCons;
+    }
+  }
+  return block.finalExpression
+    ? findJsxAttributeInExpr(block.finalExpression, posLine, posCol)
+    : null;
+}
+
+function findJsxAttributeInProgram(
+  program: Program,
+  posLine: number,
+  posCol: number,
+): JsxAttrHit | null {
+  for (const top of program.body) {
+    const inner = top.kind === "ExportDeclaration" ? top.declaration : top;
+    if (inner.kind === "BindingDeclaration") {
+      const found = findJsxAttributeInExpr(inner.init, posLine, posCol);
+      if (found) return found;
+    } else if (inner.kind === "ExportDefaultDeclaration") {
+      const found = findJsxAttributeInExpr(inner.expression, posLine, posCol);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+export function findJsxAttributeHover(
+  source: string,
+  uri: string,
+  posLine: number,
+  posCol: number,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): Hover | null {
+  const program = tryParseProgram(source, uri, cache);
+  if (!program) return null;
+  const hit = findJsxAttributeInProgram(program, posLine, posCol);
+  if (!hit || hit.attr.kind !== "JSXAttribute") return null;
+
+  const { tagName, attr } = hit;
+  let paramType: TypeNode | undefined;
+  let ownerProgram: Program | null = null;
+  let ownerSource = source;
+  let ownerUri = uri;
+  let originInfo: string | undefined;
+
+  if (
+    tagName.kind === "MemberExpression" &&
+    (tagName.object.kind === "Identifier" ||
+      tagName.object.kind === "UpperIdentifier")
+  ) {
+    const member = resolveRecordMemberEntry(
+      program,
+      source,
+      uri,
+      tagName.object.name,
+      tagName.property.name,
+      tagName.object.span.start.line,
+      tagName.object.span.start.column,
+      documents,
+      cache,
+    );
+    if (member && member.expr.kind === "FunctionExpression") {
+      paramType = member.expr.params[0]?.typeAnnotation;
+      ownerProgram = member.ownerProgram;
+      ownerSource = member.ownerSource;
+      ownerUri = member.ownerUri;
+      originInfo = member.originInfo;
+    }
+  } else if (
+    tagName.kind === "Identifier" ||
+    tagName.kind === "UpperIdentifier"
+  ) {
+    const resolved = resolveBindingDeclaration(
+      program,
+      source,
+      uri,
+      tagName.name,
+      tagName.span.start.line,
+      tagName.span.start.column,
+      documents,
+      cache,
+    );
+    if (resolved) {
+      ownerProgram = resolved.ownerProgram;
+      ownerSource = resolved.ownerSource;
+      ownerUri = resolved.ownerUri;
+      originInfo = resolved.originInfo;
+      if (resolved.decl.init.kind === "FunctionExpression") {
+        paramType = resolved.decl.init.params[0]?.typeAnnotation;
+      } else if (resolved.decl.typeAnnotation?.kind === "FunctionTypeNode") {
+        paramType = resolved.decl.typeAnnotation.params[0]?.typeAnnotation;
+      }
+    }
+  }
+
+  if (!paramType || !ownerProgram) return null;
+  const prop = findPropInTypeNode(
+    paramType,
+    attr.name.name,
+    ownerProgram,
+    ownerSource,
+    ownerUri,
+    documents,
+    cache,
+  );
+  if (!prop) return null;
+
+  const fullTag = formatTagName(tagName);
+  return {
+    contents: {
+      kind: MarkupKind.Markdown,
+      value: formatMarkdownHover(
+        `${fullTag}.${attr.name.name}: ${prop.typeText}`,
+        "prop",
+        attr.name.name,
+        prop.docComment,
+        originInfo,
+      ),
+    },
+    range: spanToRange(attr.name.span),
+  };
+}
+
+export function findJsxTagHover(
+  tokens: Token[],
+  matchedIndex: number,
+  posLine: number,
+  posCol: number,
+  source: string,
+  uri: string,
+  skipSymbol: boolean,
+  documents?: HoverDocument[],
+  cache?: ParsedDocumentCache,
+): Hover | null {
+  const token = tokens[matchedIndex];
+  const isMemberSegment =
+    matchedIndex >= 2 && tokens[matchedIndex - 1].type === TokenType.DOT;
+  const hasMemberSuffix =
+    matchedIndex + 2 < tokens.length &&
+    tokens[matchedIndex + 1].type === TokenType.DOT;
+
+  if (isMemberSegment) {
+    const memberHover = formatRecordMemberHover(
+      tokens,
+      matchedIndex,
+      source,
+      uri,
+      documents,
+      cache,
+    );
+    if (memberHover) return memberHover;
+  } else if (token.type === TokenType.UPPER_IDENTIFIER || hasMemberSuffix) {
+    const astHover = findHoverInAst(
+      source,
+      uri,
+      posLine,
+      posCol,
+      documents,
+      cache,
+      true,
+    );
+    if (astHover) return astHover;
+  } else {
+    // Lowercase intrinsic JSX tag (e.g. `<div>`, `<span>`)
+    return null;
+  }
+
+  if (!skipSymbol && posCol < token.span.end.column) {
+    return symbolHover(source, uri, token, undefined, documents, cache);
+  }
+  return null;
 }
