@@ -305,7 +305,9 @@ function emitParallelTasks(
       : emittedReturn;
   if (hasDestructuring) {
     let resultName = "__funkscriptParResult";
-    while (usedNames.includes(resultName)) resultName += "_";
+    // The callback must also leave captured names from locals and outer scopes visible.
+    while (usedNames.includes(resultName) || retExpr.includes(resultName))
+      resultName += "_";
     const declarations = bindings
       .map(
         ({ resultKey, target }) =>

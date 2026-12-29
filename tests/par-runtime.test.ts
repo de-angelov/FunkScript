@@ -113,3 +113,15 @@ it.each([
     expect(peak).toBe(expected);
   },
 );
+
+it.each(["", "  __funkscriptParResult = 99\n"])(
+  "preserves captured names in destructured parallel results with local %j",
+  async (local) => {
+    const result =
+      await execute(`${local ? "" : "__funkscriptParResult = 99\n"}export run = par {
+${local}  { x } <- Effect.succeed({ x: 1 })
+  => __funkscriptParResult
+}`);
+    expect(await Effect.runPromise(result.run)).toBe(99);
+  },
+);
