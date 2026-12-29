@@ -1277,9 +1277,8 @@ export class Formatter {
       case "BooleanLiteral":
         return expr.value ? "true" : "false";
       case "StringLiteral":
-        return this.formatStringLiteral(expr);
       case "TemplateLiteral":
-        return this.formatTemplateLiteral(expr);
+        return this.formatStringLiteral(expr);
       case "TaggedTemplateExpression":
         return this.formatTaggedTemplateExpression(expr, indent);
       case "Identifier":
@@ -1305,30 +1304,20 @@ export class Formatter {
     return `${this.spaces(indent)}${this.formatExpression(body, indent)}`;
   }
 
-  public formatStringLiteral(str: StringLiteral): string {
-    let result = '"';
-    for (const part of str.parts) {
-      if (part.kind === "StringRawPart") {
-        result += this.escapeStringPart(part.value);
-      } else {
-        result += `{${this.formatExpression(part.expression, 0)}}`;
-      }
+  public formatStringLiteral(literal: StringLiteral | TemplateLiteral): string {
+    const template = literal.kind === "TemplateLiteral";
+    const quote = template ? "`" : '"';
+    let result = quote;
+    for (const part of literal.parts) {
+      if (part.kind === "StringRawPart")
+        result += template ? part.value : this.escapeStringPart(part.value);
+      else
+        result +=
+          (template ? "${" : "{") +
+          this.formatExpression(part.expression, 0) +
+          "}";
     }
-    result += '"';
-    return result;
-  }
-
-  private formatTemplateLiteral(tpl: TemplateLiteral): string {
-    let result = "`";
-    for (const part of tpl.parts) {
-      if (part.kind === "StringRawPart") {
-        result += part.value;
-      } else {
-        result += `\${${this.formatExpression(part.expression, 0)}}`;
-      }
-    }
-    result += "`";
-    return result;
+    return result + quote;
   }
 
   private formatTaggedTemplateExpression(
@@ -1343,7 +1332,7 @@ export class Formatter {
         expr.typeArguments.map((t) => this.formatType(t)).join(", ") +
         ">";
     }
-    return `${tag}${typeArgs}${this.formatTemplateLiteral(expr.template)}`;
+    return `${tag}${typeArgs}${this.formatStringLiteral(expr.template)}`;
   }
 
   private formatLiteral(lit: Literal): string {

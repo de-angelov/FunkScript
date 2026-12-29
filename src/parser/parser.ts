@@ -954,60 +954,27 @@ export class Parser {
   }
 
   public parseStringLiteral(): StringLiteral {
-    const start = this.peek().span.start;
-    const parts: StringPart[] = [];
-
-    if (this.match(TokenType.STRING)) {
-      return {
-        kind: "StringLiteral",
-        parts: [{ kind: "StringRawPart", value: this.previous().value }],
-        raw: `"${this.previous().value}"`,
-        span: this.previous().span,
-      };
-    }
-
-    while (
-      this.check(TokenType.STRING_PART) ||
-      this.check(TokenType.INTERPOLATION_START)
-    ) {
-      if (this.match(TokenType.STRING_PART)) {
-        parts.push({ kind: "StringRawPart", value: this.previous().value });
-      } else if (this.match(TokenType.INTERPOLATION_START)) {
-        const expr = this.parseExpression();
-        this.consume(
-          TokenType.INTERPOLATION_END,
-          "Expected '}' to close interpolation",
-        );
-        parts.push({ kind: "StringInterpolationPart", expression: expr });
-      }
-    }
-
-    return {
-      kind: "StringLiteral",
-      parts,
-      raw: "",
-      span: { start, end: this.previous().span.end },
-    };
+    return { kind: "StringLiteral", ...this.parseInterpolatedLiteral(false) };
   }
 
   public parseTemplateLiteral(): TemplateLiteral {
+    return { kind: "TemplateLiteral", ...this.parseInterpolatedLiteral(true) };
+  }
+
+  private parseInterpolatedLiteral(template: boolean) {
     const start = this.peek().span.start;
     const parts: StringPart[] = [];
-
-    if (this.match(TokenType.TEMPLATE_STRING)) {
-      return {
-        kind: "TemplateLiteral",
-        parts: [{ kind: "StringRawPart", value: this.previous().value }],
-        raw: `\`${this.previous().value}\``,
-        span: this.previous().span,
-      };
+    const quote = template ? "`" : '"';
+    const partToken = template
+      ? TokenType.TEMPLATE_PART
+      : TokenType.STRING_PART;
+    if (this.match(template ? TokenType.TEMPLATE_STRING : TokenType.STRING)) {
+      const { value, span } = this.previous();
+      parts.push({ kind: "StringRawPart", value });
+      return { parts, raw: quote + value + quote, span };
     }
-
-    while (
-      this.check(TokenType.TEMPLATE_PART) ||
-      this.check(TokenType.INTERPOLATION_START)
-    ) {
-      if (this.match(TokenType.TEMPLATE_PART)) {
+    while (this.check(partToken) || this.check(TokenType.INTERPOLATION_START)) {
+      if (this.match(partToken)) {
         parts.push({ kind: "StringRawPart", value: this.previous().value });
       } else if (this.match(TokenType.INTERPOLATION_START)) {
         const expr = this.parseExpression();
@@ -1019,12 +986,7 @@ export class Parser {
       }
     }
 
-    return {
-      kind: "TemplateLiteral",
-      parts,
-      raw: "",
-      span: { start, end: this.previous().span.end },
-    };
+    return { parts, raw: "", span: { start, end: this.previous().span.end } };
   }
 
   public isTypeArgumentListBeforeTemplate(): boolean {
