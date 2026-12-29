@@ -1,3 +1,4 @@
+import { JS_ERROR_NAMES } from "../js-error-names.js";
 import { collectBindingNames } from "../ast/bindings.js";
 import type {
   BindingTarget,
@@ -57,16 +58,6 @@ export interface MatchEmitterContext {
   ): void;
   leaveOptionalRecordPattern?(): void;
 }
-
-const JS_ERROR_NAMES = new Set([
-  "Error",
-  "TypeError",
-  "RangeError",
-  "SyntaxError",
-  "ReferenceError",
-  "URIError",
-  "EvalError",
-]);
 
 export function emitPatternAsCondition(
   context: MatchEmitterContext,

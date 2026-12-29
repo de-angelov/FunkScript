@@ -1,3 +1,4 @@
+import { JS_ERROR_NAMES } from "../../js-error-names.js";
 import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import * as ts from "typescript71/ast";
@@ -108,13 +109,7 @@ const UNSUPPORTED_BUILTINS = new Set([
   "Float64Array",
   "BigInt64Array",
   "BigUint64Array",
-  "Error",
-  "EvalError",
-  "RangeError",
-  "ReferenceError",
-  "SyntaxError",
-  "TypeError",
-  "URIError",
+  ...JS_ERROR_NAMES,
 ]);
 
 type Recursion = { root: Type; referenced: boolean };

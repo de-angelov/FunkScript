@@ -1,3 +1,4 @@
+import { JS_ERROR_NAMES } from "../js-error-names.js";
 import type { ASTNode, Program, Span } from "../ast/types.js";
 import {
   asRecord,
@@ -46,15 +47,6 @@ export function createAstSafetyRule(
     );
     return true;
   }
-  const ERROR_CONSTRUCTORS = new Set([
-    "Error",
-    "TypeError",
-    "RangeError",
-    "SyntaxError",
-    "ReferenceError",
-    "EvalError",
-    "URIError",
-  ]);
 
   const processPropertySuggestion = (prop: string): string => {
     switch (prop) {
@@ -163,7 +155,7 @@ export function createAstSafetyRule(
       } else if (
         (callee?.kind === "UpperIdentifier" || callee?.kind === "Identifier") &&
         calleeName &&
-        ERROR_CONSTRUCTORS.has(calleeName)
+        JS_ERROR_NAMES.has(calleeName)
       ) {
         addAstDiag(
           node.span,
@@ -388,7 +380,7 @@ export function createAstSafetyRule(
             "Native timers run outside Effect's fiber scheduler and cannot be controlled with TestClock.",
             "Replace with `Effect.sleep(...)` or `Schedule.spaced(...)`.",
           );
-        } else if (ERROR_CONSTRUCTORS.has(nodeName)) {
+        } else if (JS_ERROR_NAMES.has(nodeName)) {
           addAstDiag(
             node.span,
             "THROW",
