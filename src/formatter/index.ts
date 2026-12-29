@@ -1010,6 +1010,7 @@ export class Formatter {
       entries,
       this.spaces(childIndent),
       (e, i) => rendered?.[i] ?? this.formatRecordEntry(e, childIndent),
+      expr.span.end.line,
     );
     return `{\n${lines.join("\n")}\n${this.spaces(indent)}}`;
   }

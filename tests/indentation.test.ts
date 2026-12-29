@@ -139,3 +139,17 @@ export run = (flag: Boolean) =>
     );
   });
 });
+
+it.each(["{ a: 1, b: 2, c: 3 }", "{ a: { x: 1, y: 2, z: 3 }, b: 2 }"])(
+  "keeps a trailing comment on the closing brace when expanding %s",
+  (record) => {
+    const result = assertFormattingIdempotent("v = " + record + " // outer");
+    expect(result.trimEnd().split("\n").at(-1)).toBe("}  // outer");
+    expect(result.match(/\/\/ outer/g)).toHaveLength(1);
+  },
+);
+
+it("keeps comments attached to both fields and the entire record", () => {
+  const source = "v = {\n  a: 1  // first\n  b: 2  // second\n}  // outer\n";
+  expect(assertFormattingIdempotent(source)).toBe(source);
+});
