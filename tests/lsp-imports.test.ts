@@ -310,3 +310,25 @@ it("offers only real Effect root exports, including implicit namespaces", async 
   expect(actions("Either")).toEqual([]);
   expect(actions("FiberMap")[0]?.title).toContain("FiberMap");
 });
+
+it.each([
+  'import * as Effect from "effect/Effect"',
+  'import Effect from "other"',
+  'import { Foo as Effect } from "other"',
+])("avoids a second binding after %s", (decl) => {
+  expect(
+    findAutoImportCodeActions(
+      decl + "\nexport x = Effect.foo()",
+      "file:///imports.fun",
+      { start: { line: 1, character: 12 }, end: { line: 1, character: 13 } },
+    ),
+  ).toEqual([]);
+});
+it("never imports a member name", () => {
+  expect(
+    findAutoImportCodeActions("export x = obj.Effect", "file:///imports.fun", {
+      start: { line: 0, character: 16 },
+      end: { line: 0, character: 17 },
+    }),
+  ).toEqual([]);
+});

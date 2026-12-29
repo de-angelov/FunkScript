@@ -1,3 +1,4 @@
+import { hasModuleBinding } from "../ast/bindings.js";
 import { EFFECT_MODULE_EXPORTS } from "../effect-modules.js";
 import {
   CodeActionKind,
@@ -122,44 +123,30 @@ function autoImportActions(
   // Check if it's a known Effect export
   if (!EFFECT_MODULE_EXPORTS.has(symbolName)) return [];
 
-  // Check if already imported
-  const importedSymbols = new Set<string>();
+  if (
+    tokens[tokens.indexOf(targetToken) - 1]?.type === TokenType.DOT ||
+    hasModuleBinding(program.body, symbolName)
+  )
+    return [];
   let existingEffectImport: ImportDeclaration | undefined;
-
   for (const entry of program.body) {
-    if (entry.kind === "ImportDeclaration") {
-      const decl = entry;
+    const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
+    if (decl.kind === "ImportDeclaration") {
       if (
         getImportSource(decl) === "effect" &&
         !decl.isTypeOnly &&
         !decl.isSideEffect &&
         !decl.defaultBinding &&
         !decl.namespaceBinding
-      ) {
+      )
         existingEffectImport = decl;
-      }
-      for (const spec of decl.specifiers) {
-        importedSymbols.add(spec.local.name);
-      }
-    }
-  }
-
-  if (importedSymbols.has(symbolName)) return [];
-
-  // Check if locally declared in the file
-  for (const entry of program.body) {
-    const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
-    if (
-      decl.kind === "SchemaDeclaration" ||
-      decl.kind === "ServiceDeclaration" ||
-      decl.kind === "ErrorDeclaration"
-    ) {
-      if ("id" in decl && decl.id && decl.id.name === symbolName) return [];
-    } else if (decl.kind === "BindingDeclaration") {
-      if (decl.id.kind === "Identifier" && decl.id.name === symbolName) {
-        return [];
-      }
-    }
+    } else if (
+      (decl.kind === "SchemaDeclaration" ||
+        decl.kind === "ServiceDeclaration" ||
+        decl.kind === "ErrorDeclaration") &&
+      decl.id.name === symbolName
+    )
+      return [];
   }
 
   const targetSource = COMPANION_IMPORT_SOURCE[symbolName] ?? "effect";
@@ -176,8 +163,7 @@ function autoImportActions(
       formatImportSpecifier,
     );
     const updatedSpecs = [...new Set([...currentSpecs, symbolName])].sort();
-    const typeOnlyDecl = existingEffectImport.isTypeOnly ? "type " : "";
-    const newText = `import ${typeOnlyDecl}{ ${updatedSpecs.join(", ")} } from ${existingEffectImport.source.raw}`;
+    const newText = `import { ${updatedSpecs.join(", ")} } from ${existingEffectImport.source.raw}`;
 
     actions.push({
       title: `Add import { ${symbolName} } from "effect"`,
