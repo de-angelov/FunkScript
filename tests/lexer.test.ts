@@ -584,3 +584,14 @@ block
     });
   });
 });
+
+it.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"])(
+  "treats %s as an identifier, not an inherited keyword",
+  (name) => {
+    const tokens = new Lexer(name + " = 1").tokenize();
+    expect(tokens[0]).toMatchObject({
+      type: TokenType.IDENTIFIER,
+      value: name,
+    });
+  },
+);

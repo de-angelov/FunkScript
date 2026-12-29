@@ -614,7 +614,7 @@ function findHoverInLineText(
       !suppressBannedHere &&
       !isMemberWord &&
       !isPropertyKeyAt(currentLine, end) &&
-      BANNED_KEYWORDS[word]
+      Object.hasOwn(BANNED_KEYWORDS, word)
     ) {
       return {
         contents: {

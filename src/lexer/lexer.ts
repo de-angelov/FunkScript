@@ -1013,7 +1013,7 @@ export class Lexer {
     const span = { start: startPos, end: this.currentPosition() };
 
     // Check banned keywords
-    if (BANNED_KEYWORDS[raw]) {
+    if (Object.hasOwn(BANNED_KEYWORDS, raw)) {
       const lastToken = this.tokens[this.tokens.length - 1];
       let previousIndex = this.tokens.length - 1;
       while (
@@ -1081,7 +1081,7 @@ export class Lexer {
     }
 
     // Check active keywords
-    if (KEYWORDS[raw]) {
+    if (Object.hasOwn(KEYWORDS, raw)) {
       this.tokens.push({
         type: KEYWORDS[raw],
         value: raw,
