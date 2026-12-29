@@ -223,6 +223,21 @@ export function evalTypescript(
   typescript: string,
   options?: EvalOptions,
 ): EvalResult {
+  // Resolve each alias against the original fixture scope. An alias cannot
+  // become the source of a later import, or override an explicit local stub.
+  const supplied = { ...getDefaultRuntimeScope(), ...options?.scope };
+  const scope = { ...supplied };
+  function bindImport(local: string, imported: string) {
+    if (
+      !Object.hasOwn(options?.scope ?? {}, local) &&
+      Object.hasOwn(supplied, imported)
+    )
+      Object.defineProperty(scope, local, {
+        value: supplied[imported],
+        enumerable: true,
+        configurable: true,
+      });
+  }
   const bindings = new Map<string, string>();
   function collect(name: ts.BindingName): void {
     if (ts.isIdentifier(name)) bindings.set(name.text, name.text);
@@ -236,7 +251,21 @@ export function evalTypescript(
     (file) => {
       const statements: ts.Statement[] = [];
       for (const node of file.statements) {
-        if (ts.isImportDeclaration(node)) continue;
+        if (ts.isImportDeclaration(node)) {
+          const named = node.importClause?.namedBindings;
+          if (named && ts.isNamedImports(named)) {
+            for (const item of named.elements)
+              if (item.propertyName)
+                bindImport(item.name.text, item.propertyName.text);
+          } else if (
+            named &&
+            ts.isStringLiteral(node.moduleSpecifier) &&
+            node.moduleSpecifier.text.startsWith("effect/")
+          ) {
+            bindImport(named.name.text, node.moduleSpecifier.text.slice(7));
+          }
+          continue;
+        }
         if (ts.isExportDeclaration(node)) {
           if (node.exportClause && ts.isNamedExports(node.exportClause)) {
             for (const item of node.exportClause.elements)
@@ -311,11 +340,6 @@ export function evalTypescript(
     },
     transformers: { after: [prepare] },
   });
-
-  const scope = {
-    ...getDefaultRuntimeScope(),
-    ...(options?.scope ?? {}),
-  };
 
   const scopeKeys = Object.keys(scope);
   const scopeValues = Object.values(scope);

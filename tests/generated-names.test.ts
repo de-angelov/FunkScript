@@ -21,6 +21,9 @@ base = { user: { value: 0 } }
 export changed = { ...base, user.value: create(create1) }
 export apply = (pipe: Number) => 5 |> (_ + pipe + pipe1)`;
   await expectNoDiagnostics(source, "helper-names.fun");
+  const { changed, apply } = await execute(source);
+  expect(changed.user.value).toBe(3);
+  expect(apply(10)).toBe(18);
 });
 it("keeps a create parameter visible in nested updates and mut stages", async () => {
   const source = `base = { user: { value: 0 } }
@@ -30,6 +33,9 @@ export append = (create: Number) =>
     draft.push(create)
     draft`;
   await expectNoDiagnostics(source, "local-create.fun");
+  const { update, append } = await execute(source);
+  expect(update(4).user.value).toBe(4);
+  expect(append(2)).toEqual([1, 2]);
 });
 
 it("preserves outer dbg labels in direct calls and pipelines", async () => {

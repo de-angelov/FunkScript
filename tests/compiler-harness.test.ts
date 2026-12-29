@@ -189,3 +189,18 @@ export msg: String = "valid"
     });
   });
 });
+
+it("resolves Effect aliases without overriding an explicit fixture or leaking imports", async () => {
+  const { answer } = await execute(
+    'import { Result as R } from "effect"\nexport answer = R.succeed(2)',
+  );
+  expect(answer.success).toBe(2);
+  const code =
+    'import * as R from "effect/Result"; export const answer=R.succeed(3);';
+  expect(evalTypescript(code).exports.answer.success).toBe(3);
+  const scope = { R: { succeed: () => 42 } };
+  expect(evalTypescript(code, { scope }).exports.answer).toBe(42);
+  expect(evalTypescript("export const missing=typeof R;").exports.missing).toBe(
+    "undefined",
+  );
+});
