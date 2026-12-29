@@ -239,9 +239,8 @@ export function emitSomeRecordUnpack(
 ): string {
   if (patternHasOptionalField(pat, payloadFields)) {
     context.addEffectImport?.("Option");
-    const cast = "";
     const lines: string[] = [
-      `const { value: $funkscriptSomeInner } = $matched${cast};`,
+      `const { value: $funkscriptSomeInner } = $matched;`,
       ...emitUnpackedRecordPattern({
         pat,
         basePath: "$funkscriptSomeInner",
@@ -254,8 +253,7 @@ export function emitSomeRecordUnpack(
   }
   const destructParts = collectRecordDestructuring(context, pat);
   if (destructParts.length === 0) return "";
-  const cast = "";
-  return `const { value: { ${destructParts.join(", ")} } } = $matched${cast};`;
+  return `const { value: { ${destructParts.join(", ")} } } = $matched;`;
 }
 
 /** Returns true when a pattern can be unpacked with plain JS destructuring. */
@@ -483,7 +481,6 @@ export function emitPatternUnpackLines(
 
     if (pat.constructorName.name === "Some" && pat.args.length === 1) {
       const arg = pat.args[0];
-      const cast = "";
       if (
         arg.kind === "RecordPattern" &&
         targetExpr === "$matched" &&
@@ -500,7 +497,7 @@ export function emitPatternUnpackLines(
       }
       if (arg.kind === "VariablePattern") {
         return [
-          `const { value: ${context.emitBindingTarget(arg)} } = ${targetExpr}${cast};`,
+          `const { value: ${context.emitBindingTarget(arg)} } = ${targetExpr};`,
         ];
       }
       if (
@@ -514,12 +511,12 @@ export function emitPatternUnpackLines(
           bindingTarget !== "{}" &&
           bindingTarget !== "_"
         ) {
-          return [`const { value: ${bindingTarget} } = ${targetExpr}${cast};`];
+          return [`const { value: ${bindingTarget} } = ${targetExpr};`];
         }
       }
       const tmp = nextTemp();
       return [
-        `const { value: ${tmp} } = ${targetExpr}${cast};`,
+        `const { value: ${tmp} } = ${targetExpr};`,
         ...emitPatternUnpackLines(context, arg, tmp, { nextTemp }),
       ];
     }
