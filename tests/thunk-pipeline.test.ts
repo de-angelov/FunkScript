@@ -1,7 +1,7 @@
+import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { execute, typeCheck } from "./helpers/index.js";
-import { format } from "../src/formatter/index.js";
 
 describe("deferred pipeline", () => {
   it("defers the complete preceding pipeline and runs it on every execution", async () => {
@@ -27,8 +27,7 @@ export result = 21 |>> applyThunk`;
     expect(checked.success, checked.formattedOutput).toBe(true);
     const { result } = await execute(source);
     expect(result).toBe(21);
-    expect(format(source)).toContain("|>>");
-    expect(format(format(source))).toBe(format(source));
+    expect(assertFormattingIdempotent(source)).toContain("|>>");
   });
 
   it("resolves bare try and preserves thrown errors as typed failures", async () => {

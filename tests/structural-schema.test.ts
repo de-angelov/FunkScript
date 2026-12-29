@@ -1,6 +1,6 @@
+import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { describe, expect, it } from "vitest";
 import { execute, typeCheck } from "./helpers/index.js";
-import { format } from "../src/formatter/index.js";
 
 describe("JavaScript-shaped schema unions", () => {
   it("validates literal unions without adding tags", async () => {
@@ -17,7 +17,7 @@ describe("JavaScript-shaped schema unions", () => {
       "literal-union.fun",
     );
     expect(invalid.success).toBe(false);
-    expect(format(format(source))).toBe(format(source));
+    assertFormattingIdempotent(source);
   });
 
   it("validates discriminated object unions and narrows their types", async () => {
@@ -32,7 +32,7 @@ describe("JavaScript-shaped schema unions", () => {
       error: "no",
     });
     expect(() => read({ ok: true, error: "no" })).toThrow();
-    expect(format(format(source))).toBe(format(source));
+    assertFormattingIdempotent(source);
     const typed = await typeCheck(
       source +
         '\nts { const accepted: Result = { ok: true, data: "yes" }; const rejected: Result = { ok: true, error: "no" }; }',

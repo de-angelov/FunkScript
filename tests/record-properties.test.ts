@@ -1,5 +1,5 @@
+import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { expect, it } from "vitest";
-import { format } from "../src/formatter/index.js";
 import { execute } from "./helpers/compiler.js";
 
 it("matches immutable record updates for every sequence of three writes and spreads", async () => {
@@ -46,8 +46,7 @@ it("matches immutable record updates for every sequence of three writes and spre
         expected[name] = value;
       }
   const source = declarations.join("\n");
-  const formatted = format(source);
-  expect(format(formatted)).toBe(formatted);
+  const formatted = assertFormattingIdempotent(source);
   for (const program of new Set([source, formatted])) {
     expect(await execute(program)).toEqual({
       base: initial,

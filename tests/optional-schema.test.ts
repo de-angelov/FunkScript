@@ -1,3 +1,4 @@
+import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { describe, expect, it } from "vitest";
 import { Effect, Option, Schema } from "effect";
 import {
@@ -48,7 +49,7 @@ describe("named schemas with Option fields", () => {
     expect((await compile(source)).typescript).toContain(
       "Schema.OptionFromOptionalNullOr",
     );
-    expect(format(format(source))).toBe(format(source));
+    assertFormattingIdempotent(source);
   });
 
   it("requires real Option handling on decoded values while exposing the encoded input", async () => {
@@ -151,12 +152,12 @@ export encoded: SchemaInput<Wire> = { bio: "Ada" }`;
     expect(
       Schema.decodeUnknownSync(Generic(Schema.String))({ value: null }),
     ).toStrictEqual({ value: null });
-    expect(format(code)).toContain("bio: JSNullish<String>");
-    expect(format(code)).not.toContain("JSNullish<String> |> optionalKey");
-    expect((await compile(format(code))).typescript).toBe(
+    const formatted = assertFormattingIdempotent(code);
+    expect(formatted).toContain("bio: JSNullish<String>");
+    expect(formatted).not.toContain("JSNullish<String> |> optionalKey");
+    expect((await compile(formatted)).typescript).toBe(
       (await compile(code)).typescript,
     );
-    expect(format(format(code))).toBe(format(code));
   });
 
   it("formats refined keys and removes redundant nullish optionalKey", async () => {

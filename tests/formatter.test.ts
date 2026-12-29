@@ -20,7 +20,7 @@ import {
   assertFormattingIdempotent,
   assertFormat,
   assertFormattingIdempotentFile,
-} from "./helpers/index.js";
+} from "./helpers/conformance.js";
 
 function operatorTree(source: string): unknown {
   const program = new Parser(
@@ -60,10 +60,9 @@ describe("FunkScript Code Formatter", () => {
   )
 )
 `;
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).not.toContain("=> {");
     expect(() => format(formatted)).not.toThrow();
-    expect(format(formatted)).toBe(formatted);
   });
   it("preserves Option and defaulted parameters in binding functions", () => {
     for (const source of [
@@ -71,9 +70,8 @@ describe("FunkScript Code Formatter", () => {
       "export read = (value: Number = 5) => value",
       "export read = <A>(value: Option<A>) => value",
     ]) {
-      const formatted = format(source);
+      const formatted = assertFormattingIdempotent(source);
       expect(operatorTree(formatted)).toEqual(operatorTree(source));
-      expect(format(formatted)).toBe(formatted);
     }
   });
 
@@ -286,7 +284,7 @@ describe("FunkScript Code Formatter", () => {
 
   it("preserves quoted literal keys and their escapes", () => {
     const source = String.raw`export headers = { "Content-Type": "application/json", "cache.key": "value", "name": 1, "a\{b": 2, "a\"b": 3 }`;
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     for (const key of [
       '"Content-Type"',
       '"cache.key"',
@@ -297,7 +295,6 @@ describe("FunkScript Code Formatter", () => {
       expect(formatted).toContain(`${key}:`);
     }
     expect(operatorTree(formatted)).toEqual(operatorTree(source));
-    expect(format(formatted)).toBe(formatted);
   });
 
   it.each([
@@ -306,9 +303,8 @@ describe("FunkScript Code Formatter", () => {
     'export schema Pair = (options: {\n  "long key": String\n  value: Number\n}) => String',
   ])("preserves quoted keys in schemas and record types: %s", (source) => {
     const key = source.match(/"[^"]+"/)?.[0];
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).toContain(`${key}:`);
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("parses once when a custom pipeline stage cannot be qualified", () => {
@@ -351,10 +347,9 @@ describe("FunkScript Code Formatter", () => {
     const source = `export calculate = effect {
   => n <- Effect.succeed(1) // result
 } // keep the closing comment`;
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).toContain("Effect.succeed(1)  // result");
     expect(formatted).toContain("}  // keep the closing comment");
-    expect(format(formatted)).toBe(formatted);
     const nested = format(
       "export main = run(effect { => n <- Effect.succeed(1) }) // call",
     );
@@ -363,10 +358,9 @@ describe("FunkScript Code Formatter", () => {
 
   it("formats Effect blocks and pipelines idempotently", () => {
     const source = `result =\n  effect {\n    value <- fetch()\n    => value |> normalize\n  }`;
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).toContain("effect {");
     expect(formatted).toContain("value |> normalize");
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("normalizes indentation to 2 spaces", () => {
@@ -600,12 +594,11 @@ export schema WidgetProps = {
   title: String
 }`;
 
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(
       formatted.match(/Preserve this as part of the TypeScript block/g),
     ).toHaveLength(1);
     expect(formatted).toContain("// Component declarations follow.");
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("respects operator precedence in binary expressions", () => {
@@ -678,10 +671,9 @@ export schema WidgetProps = {
 
     for (const [expression, expected] of expressions) {
       const source = `export result = ${expression}`;
-      const formatted = format(source);
+      const formatted = assertFormattingIdempotent(source);
       expect(formatted).toBe(`export result = ${expected}\n`);
       expect(operatorTree(formatted)).toEqual(operatorTree(source));
-      expect(format(formatted)).toBe(formatted);
       expect(operatorTree(format(formatted))).toEqual(operatorTree(source));
     }
   });
@@ -696,10 +688,9 @@ export schema WidgetProps = {
 
     for (const [expression, expected] of expressions) {
       const source = `export result = ${expression}`;
-      const formatted = format(source);
+      const formatted = assertFormattingIdempotent(source);
       expect(formatted).toBe(`export result = ${expected}\n`);
       expect(operatorTree(formatted)).toEqual(operatorTree(source));
-      expect(format(formatted)).toBe(formatted);
       expect(operatorTree(format(formatted))).toEqual(operatorTree(source));
     }
   });
@@ -934,7 +925,7 @@ export schema Config = {
     it("formats multi-step pipelines and nested lambda pipelines vertically", () => {
       const source =
         'deps = afterColon |> split(",") |> map((d: String) => d |> trim |> replace(cleanRx, "")) |> filter((d: String) => d #! "")';
-      const formatted = format(source);
+      const formatted = assertFormattingIdempotent(source);
       expect(formatted).toBe(
         "deps =\n" +
           "  afterColon\n" +
@@ -946,7 +937,6 @@ export schema Config = {
           "  )\n" +
           '  |> filter((d: String) => d #! "")\n',
       );
-      expect(format(formatted)).toBe(formatted);
 
       const blockSource =
         "process = () =>\n" +
@@ -1011,7 +1001,7 @@ export schema Config = {
         "parse = () =>\n" +
         '  res = { ...state, id: afterColon, currentSection: "none" }\n' +
         "  => res\n";
-      const formatted = format(source);
+      const formatted = assertFormattingIdempotent(source);
       expect(formatted).toBe(
         "parse = () =>\n" +
           "  res = {\n" +
@@ -1021,7 +1011,6 @@ export schema Config = {
           "  }\n" +
           "  => res\n",
       );
-      expect(format(formatted)).toBe(formatted);
 
       const typeSource =
         "export f = (cfg: { id: String, count: Number, name: String }) => 42";
@@ -1159,7 +1148,6 @@ it("formats deeply nested compact records in one stable pass", () => {
   const depth = 32;
   const source =
     "export row = " + "{ a: ".repeat(depth) + "1" + " }".repeat(depth);
-  const result = format(source);
+  const result = assertFormattingIdempotent(source);
   expect(result.replace(/\s/g, "")).toBe(source.replace(/\s/g, ""));
-  expect(format(result)).toBe(result);
 });

@@ -1,3 +1,4 @@
+import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
 import { Option, Schema } from "effect";
@@ -7,7 +8,6 @@ import {
   expectCompileError,
   typeCheck,
 } from "./helpers/index.js";
-import { format } from "../src/formatter/index.js";
 import { Effect } from "effect";
 import {
   createTypeCheckCache,
@@ -418,7 +418,7 @@ ts { const checked: Effect.Effect<string> = identity("hello"); }
   it("formats the syntax idempotently and preserves it through compilation", async () => {
     const source =
       "export f = (name: Option<String>) => name\nexport g = (n: Number = 5) => n\n";
-    expect(format(format(source))).toBe(format(source));
+    assertFormattingIdempotent(source);
     const { typescript } = await compile(source);
     expect(typescript).toContain("name: Option.Option<string>");
     expect(typescript).not.toContain("Option.fromUndefinedOr");

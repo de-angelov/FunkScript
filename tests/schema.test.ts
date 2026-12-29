@@ -1,7 +1,7 @@
+import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { compile, execute, typeCheck } from "./helpers/index.js";
-import { format } from "../src/formatter/index.js";
 
 describe("Effect Brand schemas (TASK-079)", () => {
   it("compiles string branded schema and emits Schema.brand and Brand.Brand declarations", async () => {
@@ -30,7 +30,7 @@ describe("Effect Brand schemas (TASK-079)", () => {
     expect(read(UserId.make("usr_789"))).toBe("usr_789");
     expect(() => decodeUserId(12345)).toThrow();
 
-    expect(format(format(source))).toBe(format(source));
+    assertFormattingIdempotent(source);
   });
 
   it("compiles integer branded schema and emits Schema.brand and Brand.Brand declarations", async () => {
@@ -65,7 +65,7 @@ describe("Effect Brand schemas (TASK-079)", () => {
     // Rejects non-numeric values
     expect(() => decodePositiveInt("not-a-number")).toThrow();
 
-    expect(format(format(source))).toBe(format(source));
+    assertFormattingIdempotent(source);
   });
 
   it("uses a local shadowed Int definition as the branded base type", async () => {
@@ -179,7 +179,7 @@ export decode = (input: Unknown) => Schema.decodeUnknownSync(Credentials)(input)
     });
     expect(() => decode({ username: "x", age: -1 })).toThrow();
 
-    expect(format(format(source))).toBe(format(source));
+    assertFormattingIdempotent(source);
   });
 
   it("supports multiple chained brands on a single schema", async () => {

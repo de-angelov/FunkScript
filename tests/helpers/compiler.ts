@@ -26,8 +26,6 @@ import {
   withDefault,
 } from "../../src/interop/runtime.js";
 import ts from "typescript";
-import * as fs from "node:fs";
-import * as path from "node:path";
 import {
   compileString,
   CompilerError,
@@ -41,7 +39,6 @@ import {
   type CheckOptions,
   type DiagnosticCategory,
 } from "../../src/compiler/check.js";
-import { format, checkFormat } from "../../src/formatter/index.js";
 
 // ============================================================================
 // 1. Compilation Helpers
@@ -476,61 +473,4 @@ export async function expectDiagnostics(
   }
 
   return matched;
-}
-
-// ============================================================================
-// 4. Formatter Idempotence Helpers
-// ============================================================================
-
-/**
- * Asserts that formatting the given FunkScript source code is idempotent:
- * formatting once, then formatting that result a second time, produces the identical output.
- *
- * @param source FunkScript source code to format.
- * @param message Optional custom assertion message.
- * @returns The formatted output string from the first pass for further assertions.
- */
-export function assertFormattingIdempotent(
-  source: string,
-  message?: string,
-): string {
-  const firstPass = format(source);
-  const secondPass = format(firstPass);
-  expect(
-    secondPass,
-    message ?? "Formatting must be idempotent across multiple passes",
-  ).toBe(firstPass);
-  return firstPass;
-}
-
-/**
- * Asserts that formatting matches the expected output AND that formatting is idempotent.
- */
-export function assertFormat(
-  source: string,
-  expectedFormatted: string,
-  message?: string,
-): string {
-  const firstPass = format(source);
-  expect(firstPass, message).toBe(expectedFormatted);
-  const secondPass = format(firstPass);
-  expect(
-    secondPass,
-    "Formatting must be idempotent across multiple passes",
-  ).toBe(firstPass);
-  return firstPass;
-}
-
-/**
- * Reads a FunkScript file from disk and asserts that formatting is idempotent.
- */
-export function assertFormattingIdempotentFile(filePath: string): string {
-  const fullPath = path.isAbsolute(filePath)
-    ? filePath
-    : path.resolve(filePath);
-  const content = fs.readFileSync(fullPath, "utf-8");
-  return assertFormattingIdempotent(
-    content,
-    `Formatting must be idempotent for file: ${filePath}`,
-  );
 }

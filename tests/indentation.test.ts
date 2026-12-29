@@ -1,3 +1,4 @@
+import { assertFormattingIdempotent } from "./helpers/conformance.js";
 import { describe, expect, it } from "vitest";
 import prettier from "prettier";
 import { format } from "../src/formatter/index.js";
@@ -40,11 +41,10 @@ describe("flexible indentation", () => {
   it("normalizes multiline imports without changing their bindings", () => {
     const source =
       'import Default, {\n\tConsole,\n\tEffect as E,\n\ttype Config,\n} from "effect"\n';
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).toBe(
       'import Default, { Console, Effect as E, type Config } from "effect"\n',
     );
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("keeps allowing commas and closing braces on later lines", () => {
@@ -58,21 +58,19 @@ describe("flexible indentation", () => {
     'import type {\n\t// types\n\tA as B,\n\tC,\n} from "pkg"\n',
     'import Default, {\n // default alias\n default as Other,\n A\n} from "pkg"\n',
   ])("preserves import bindings and comments through formatting", (source) => {
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(importBindings(formatted)).toEqual(importBindings(source));
     expect(formatted.match(/\/\/[^\n]*/g)).toEqual(source.match(/\/\/[^\n]*/g));
     expect(formatted).not.toContain("\t");
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("preserves comments inside multiline imports", () => {
     const source =
       'import { // services\n\t// output\n\tConsole, // used for logging\n\tEffect as E, type Config\n} from "effect" // library\n';
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).toBe(
       'import {  // services\n  // output\n  Console,  // used for logging\n  Effect as E,\n  type Config,\n} from "effect"  // library\n',
     );
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("keeps comments inside their when block", () => {
@@ -83,11 +81,10 @@ describe("flexible indentation", () => {
     // done
     => x
 `;
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).toMatch(
       /when \(x > 0\) \{\n\s+\/\/ positive\n\s+Console\.log/,
     );
-    expect(format(formatted)).toBe(formatted);
   });
   it("keeps uneven but consistent block widths in their intended scope", async () => {
     const source = `ts { declare function report(message: string): void; }
@@ -108,13 +105,12 @@ export run = (flag: Boolean) =>
     calls.length = 0;
     expect(result.run(true)).toBe(1);
     expect(calls).toEqual(["conditional", "always"]);
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     const formattedCheck = await typeCheck(
       formatted,
       "formatted-indentation.fun",
     );
     expect(formattedCheck.success, formattedCheck.formattedOutput).toBe(true);
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("accepts visually aligned tabs, spaces, and tab-indented arrays", async () => {
@@ -124,9 +120,8 @@ export run = (flag: Boolean) =>
     expect(checked.success, checked.formattedOutput).toBe(true);
     const result = await execute(source);
     expect(result.values()).toEqual([1, 2]);
-    const formatted = format(source);
+    const formatted = assertFormattingIdempotent(source);
     expect(formatted).not.toContain("\t");
-    expect(format(formatted)).toBe(formatted);
   });
 
   it("rejects a partial dedent before it can change control flow", async () => {
