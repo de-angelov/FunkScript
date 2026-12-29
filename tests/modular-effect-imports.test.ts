@@ -111,3 +111,13 @@ export doubleFirst = (nums: Array<Number>) =>
     );
   });
 });
+
+it("leaves import-like text in strings and comments intact in pipeline probes", async () => {
+  const { toCheckerSource } =
+    await import("../src/compiler/pipelines/probe-source.js");
+  const text = `import { User } from "lib";
+import { Effect as E, Option } from "effect";
+// import { Layer } from "effect"
+const note = 'import { Result } from "effect"';`;
+  expect(toCheckerSource(text).endsWith(text)).toBe(true);
+});

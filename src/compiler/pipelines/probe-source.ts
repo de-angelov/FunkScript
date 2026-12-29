@@ -1,58 +1,15 @@
 import * as ts from "typescript71/ast";
 import type { Checker } from "typescript71/sync";
-import { COMPANION_IMPORT_SOURCE } from "./catalog.js";
-
-// Bare stages are selected from the input type below, so they do not need
-// every possible companion namespace in scope. Rewrite Effect's barrel
-// imports in the checker-only source to module subpaths; loading `effect`
-// pulls its entire export graph into the TypeScript program.
+// The emitter has already lowered Effect imports. Treat its output as opaque
+// so strings, comments and embedded TypeScript retain their original text.
 export const toCheckerSource = (marked: string): string => {
-  const checkerMarked = marked.replace(
-    /import\s*\{([\s\S]*?)\}\s*from\s*(["'])effect\2\s*;?/g,
-    (_match, bindings: string) => {
-      const namespaces: string[] = [];
-      const remaining: string[] = [];
-      for (const binding of bindings
-        .split(",")
-        .map((item: string) => item.trim())
-        .filter(Boolean)) {
-        const parsed =
-          /^(type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(
-            binding,
-          );
-        if (!parsed || (parsed[2] !== "pipe" && !/^[A-Z]/.test(parsed[2]))) {
-          remaining.push(binding);
-          continue;
-        }
-        const [, typeOnly, imported, local = imported] = parsed;
-        const subpath =
-          imported === "pipe"
-            ? "effect/Function"
-            : COMPANION_IMPORT_SOURCE[imported];
-        if (subpath) {
-          const spec =
-            local === imported ? imported : `${imported} as ${local}`;
-          namespaces.push(
-            `import ${typeOnly ?? ""}{ ${spec} } from ${JSON.stringify(subpath)};`,
-          );
-        } else {
-          namespaces.push(
-            `import ${typeOnly ?? ""}* as ${local} from "effect/${imported}";`,
-          );
-        }
-      }
-      if (remaining.length)
-        namespaces.push(`import { ${remaining.join(", ")} } from "effect";`);
-      return namespaces.join("\n");
-    },
-  );
   return `declare const decode: any;
 const __funkscriptPipelineSource = <T,>(_id: number, value: T): T => value;
 const __funkscriptPipelineStage = <A, B>(_id: number, stage: (value: A) => B, input: A): B => stage(input);
 const __funkscriptDirectCall = <T,>(_id: number, value: T): T => value;
 const __funkscriptCodecReceiver = <T,>(_id: number, value: T): T => value;
 const __funkscriptCallCallee = <T,>(_id: number, value: T): T => value;
-${checkerMarked}`;
+${marked}`;
 };
 
 export function indexProbe(

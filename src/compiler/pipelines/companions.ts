@@ -41,6 +41,8 @@ export function inferPipelineCompanions(
     prevStageResolutions?: ReadonlyMap<number, StageResolution>,
   ): string =>
     new Emitter(ast, undefined, {
+      // Resolve Effect subpaths from real import declarations before rendering.
+      modularEffectImports: true,
       allowAmbiguousPipeline: true,
       markPipelineSources: true,
       markCallCallees: true,
