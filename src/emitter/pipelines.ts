@@ -1,3 +1,4 @@
+import { callbackParameter } from "./local-bindings.js";
 import { indentContinuation } from "./indent.js";
 import { type Expression, type PipelineExpression } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
@@ -115,7 +116,9 @@ export function emitPipelineExpression(
       }
       if (s.kind === "MutBlockExpression") {
         tools.requireMutative();
-        return `(__mutInput) => create(__mutInput, ${ctx.emitMutativeRecipe(s)})`;
+        const recipe = ctx.emitMutativeRecipe(s);
+        const input = callbackParameter("__mutInput", [recipe]);
+        return `(${input}) => create(${input}, ${recipe})`;
       }
 
       if (!ctx.isUserBinding("fromNullishOr")) {

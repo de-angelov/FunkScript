@@ -12,7 +12,7 @@ import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
 import { codecMethods } from "../compiler/pipelines/codecs.js";
 import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 import { emitTaggedMatch } from "./tagged-match.js";
-import { collectLocalBindings } from "./local-bindings.js";
+import { callbackParameter, collectLocalBindings } from "./local-bindings.js";
 import { walkAst } from "../ast/walk.js";
 import * as ts from "typescript71/ast";
 import { TypeFlags } from "typescript71/sync";
@@ -1525,8 +1525,7 @@ export class Emitter {
             i++;
           }
           if (mutations.length) {
-            let draft = "draft";
-            while (mutations.some((text) => text.includes(draft))) draft += "_";
+            const draft = callbackParameter("draft", mutations);
             const body = mutations
               .map((text) => `  ${draft}${text}`)
               .join("\n");

@@ -38,3 +38,16 @@ export function collectLocalBindings(
   }
   return bindings;
 }
+
+/** Generated callback parameters must leave outer references and local declarations visible. */
+export function callbackParameter(
+  base: string,
+  body: readonly string[],
+  bindings: readonly string[] = [],
+): string {
+  let name = base;
+  let suffix = 0;
+  while (bindings.includes(name) || body.some((text) => text.includes(name)))
+    name = base + ++suffix;
+  return name;
+}

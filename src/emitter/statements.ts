@@ -1,3 +1,4 @@
+import { callbackParameter } from "./local-bindings.js";
 import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type {
   BindingDeclaration,
@@ -305,10 +306,11 @@ function emitParallelTasks(
       ? `(${emittedReturn})`
       : emittedReturn;
   if (needsUnpacking) {
-    let resultName = "__funkscriptParResult";
-    // The callback must also leave captured names from locals and outer scopes visible.
-    while (usedNames.includes(resultName) || retExpr.includes(resultName))
-      resultName += "_";
+    const resultName = callbackParameter(
+      "__funkscriptParResult",
+      [retExpr],
+      usedNames,
+    );
     const declarations = bindings
       .map(
         ({ resultKey, target }) =>
