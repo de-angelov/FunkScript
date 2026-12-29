@@ -238,17 +238,18 @@ function emitParallelTasks(
     resultKey: string;
     target: BindingTarget | Pattern;
   }> = [];
-  const usedNames = expr.body.flatMap((statement) =>
-    statement.kind === "EffectBindStatement"
-      ? ctx.collectBindingNames(statement.id)
-      : [],
-  );
+  const usedNames = new Set<string>();
+  for (const statement of expr.body) {
+    if (statement.kind === "EffectBindStatement")
+      for (const name of ctx.collectBindingNames(statement.id))
+        usedNames.add(name);
+  }
   let syntheticIndex = 0;
   function syntheticKey(): string {
     let key: string;
     do {
       key = `__funkscriptPar${syntheticIndex++}`;
-    } while (usedNames.includes(key));
+    } while (usedNames.has(key));
     return key;
   }
   let needsUnpacking = false;

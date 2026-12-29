@@ -137,3 +137,36 @@ export run = par {
     expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
   }
 });
+
+it("keeps implicit parallel results independent of task order and synthetic keys", async () => {
+  const tasks = [
+    "__funkscriptPar0 <- Effect.succeed(11)",
+    "{ __funkscriptPar1 } <- Effect.succeed({ __funkscriptPar1: 22 })",
+    "_ <- tick()",
+  ];
+  const cases = tasks.flatMap((first) => {
+    const rest = tasks.filter((t) => t !== first);
+    return [
+      [first, ...rest],
+      [first, ...rest.reverse()],
+    ];
+  });
+  let ticks = 0;
+  const source = cases
+    .map(
+      (steps, i) => `export run${i} = par {
+  ${steps.join("\n  ")}
+}`,
+    )
+    .join("\n");
+  const runs = await execute(source, {
+    scope: { tick: () => Effect.sync(() => ++ticks) },
+  });
+  for (const [i, steps] of cases.entries()) {
+    expect(await Effect.runPromise(runs["run" + i]), steps.join("\n")).toEqual({
+      __funkscriptPar0: 11,
+      __funkscriptPar1: 22,
+    });
+  }
+  expect(ticks).toBe(cases.length);
+});

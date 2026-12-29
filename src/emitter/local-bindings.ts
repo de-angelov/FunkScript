@@ -43,11 +43,11 @@ export function collectLocalBindings(
 export function callbackParameter(
   base: string,
   body: readonly string[],
-  bindings: readonly string[] = [],
+  bindings?: ReadonlySet<string>,
 ): string {
   let name = base;
   let suffix = 0;
-  while (bindings.includes(name) || body.some((text) => text.includes(name)))
+  while (bindings?.has(name) || body.some((text) => text.includes(name)))
     name = base + ++suffix;
   return name;
 }
