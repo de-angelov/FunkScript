@@ -201,6 +201,53 @@ describe("Bun Plugin (bun-plugin-funkscript)", () => {
     }
   });
 
+  it("appends the main runner to the first compiled module when runMain has no entryFile", async () => {
+    let loadHandler: any;
+    const plugin = funkscriptBunPlugin({ runMain: true });
+    plugin.setup({
+      onResolve: () => {},
+      onLoad: (_opts: any, cb: any) => {
+        loadHandler = cb;
+      },
+    });
+
+    const tempDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "bun-plugin-runmain-"),
+    );
+    const entryFile = path.join(tempDir, "entry.fun");
+    const otherFile = path.join(tempDir, "other.fun");
+    const origArgv1 = process.argv[1];
+    try {
+      process.argv[1] = path.join(tempDir, "build-script.ts");
+      await fs.writeFile(
+        entryFile,
+        'import { Console } from "effect"\nexport main = Console.log("hello")',
+      );
+      await fs.writeFile(otherFile, "export value = 1");
+
+      const entryResult = await loadHandler({
+        path: entryFile,
+        namespace: "file",
+        loader: "ts",
+      });
+      const otherResult = await loadHandler({
+        path: otherFile,
+        namespace: "file",
+        loader: "ts",
+      });
+
+      expect(entryResult.contents).toContain(
+        "__funkscript_effect.Effect.isEffect(main)",
+      );
+      expect(otherResult.contents).not.toContain(
+        "__funkscript_effect.Effect.isEffect(main)",
+      );
+    } finally {
+      process.argv[1] = origArgv1;
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it("generates and updates TypeView when types option is provided", async () => {
     const tempDir = await fs.mkdtemp(
       path.join(os.tmpdir(), "bun-plugin-types-"),

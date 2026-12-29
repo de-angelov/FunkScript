@@ -122,6 +122,7 @@ export function funkscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
   return {
     name: "bun-plugin-funkscript",
     async setup(build: BunPluginBuilder) {
+      let firstCompiledPath: string | undefined;
       if (options.types) {
         await typeView.ensure();
       }
@@ -254,21 +255,28 @@ export function funkscriptBunPlugin(options: BunPluginOptions = {}): BunPlugin {
         if (options.types) {
           await typeView.update(args.path);
         }
-        const isEntry = options.entryFile
-          ? path.resolve(cwd, args.path) ===
-            path.resolve(cwd, options.entryFile)
-          : typeof process !== "undefined" &&
-            Boolean(process.argv?.[1]) &&
-            path.resolve(cwd, args.path) === path.resolve(cwd, process.argv[1]);
+        const resolvedPath = path.resolve(cwd, args.path);
+        firstCompiledPath ??= resolvedPath;
+        const argvEntry =
+          typeof process !== "undefined" ? process.argv?.[1] : undefined;
+        const matchesProcessArgv =
+          argvEntry !== undefined &&
+          argvEntry !== "" &&
+          resolvedPath === path.resolve(cwd, argvEntry);
+        const explicitEntry = options.entryFile
+          ? path.resolve(cwd, options.entryFile)
+          : options.executable || options.runMain === true
+            ? firstCompiledPath
+            : undefined;
+        const isEntry = explicitEntry
+          ? resolvedPath === explicitEntry
+          : matchesProcessArgv;
         const shouldRunMain =
-          options.runMain ||
-          options.executable ||
-          (options.runMain !== false &&
-            typeof process !== "undefined" &&
-            process.argv?.[1] &&
-            path.resolve(cwd, args.path) ===
-              path.resolve(cwd, process.argv[1]));
-        if (shouldRunMain && isEntry) {
+          isEntry &&
+          (options.executable ||
+            options.runMain === true ||
+            (options.runMain !== false && matchesProcessArgv));
+        if (shouldRunMain) {
           contents = appendMainRunner(contents);
         }
 
