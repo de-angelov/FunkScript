@@ -1,3 +1,4 @@
+import { spanToRange } from "./definition.js";
 import { localBindings } from "../ast/local-bindings.js";
 import { walkAst } from "../ast/walk.js";
 import { hasModuleBinding } from "../ast/bindings.js";
@@ -21,11 +22,7 @@ import {
   getParsedDocument,
   type ParsedDocumentCache,
 } from "./parsed-documents.js";
-import {
-  createTextDocument,
-  lineLengthAt,
-  lineTextAt,
-} from "./text-document.js";
+import { createTextDocument, lineLengthAt } from "./text-document.js";
 
 function hasImportComments(source: string, decl: ImportDeclaration): boolean {
   const lineEnd = source.indexOf("\n", decl.span.end.offset);
@@ -95,6 +92,23 @@ export function findAutoImportCodeActions(
   return analysis ? autoImportActions(source, uri, range, analysis) : [];
 }
 
+function importFix(uri: string, title: string, edit: TextEdit): CodeAction {
+  return {
+    title,
+    kind: CodeActionKind.QuickFix,
+    isPreferred: true,
+    edit: { changes: { [uri]: [edit] } },
+  };
+}
+
+function replaceSpecifiers(decl: ImportDeclaration, names: string[]): TextEdit {
+  const prefix = decl.isTypeOnly ? "import type" : "import";
+  return {
+    range: spanToRange(decl.span),
+    newText: `${prefix} { ${names.join(", ")} } from ${decl.source.raw}`,
+  };
+}
+
 function autoImportActions(
   source: string,
   uri: string,
@@ -134,10 +148,12 @@ function autoImportActions(
     hasModuleBinding(program.body, symbolName)
   )
     return [];
+  let insertLine = 0;
   let existingImport: ImportDeclaration | undefined;
   for (const entry of program.body) {
     const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
     if (decl.kind === "ImportDeclaration") {
+      insertLine = Math.max(insertLine, decl.span.end.line);
       if (
         getImportSource(decl) === targetSource &&
         !decl.isTypeOnly &&
@@ -155,86 +171,24 @@ function autoImportActions(
       return [];
   }
 
-  const actions: CodeAction[] = [];
-
+  const spec = `{ ${symbolName} } from ${JSON.stringify(targetSource)}`;
+  let edit: TextEdit;
   if (
     existingImport &&
-    !hasImportComments(source, existingImport) &&
-    existingImport.specifiers.length > 0
+    existingImport.specifiers.length &&
+    !hasImportComments(source, existingImport)
   ) {
-    // Extend a compatible import from the same package entry point.
-    const currentSpecs = existingImport.specifiers.map(formatImportSpecifier);
-    const updatedSpecs = [...new Set([...currentSpecs, symbolName])].sort();
-    const newText = `import { ${updatedSpecs.join(", ")} } from ${existingImport.source.raw}`;
-
-    actions.push({
-      title: `Add import { ${symbolName} } from ${JSON.stringify(targetSource)}`,
-      kind: CodeActionKind.QuickFix,
-      isPreferred: true,
-      edit: {
-        changes: {
-          [uri]: [
-            {
-              range: {
-                start: {
-                  line: existingImport.span.start.line - 1,
-                  character: existingImport.span.start.column - 1,
-                },
-                end: {
-                  line: existingImport.span.end.line - 1,
-                  character: existingImport.span.end.column - 1,
-                },
-              },
-              newText,
-            },
-          ],
-        },
-      },
-    });
+    const current = existingImport.specifiers.map(formatImportSpecifier);
+    edit = replaceSpecifiers(existingImport, [...current, symbolName].sort());
   } else {
-    // Insert new import line at top
-    let insertLine = 0;
-    const doc = createTextDocument(source, uri);
-
-    // If other imports exist, insert after the last import
-    let lastImportLine = -1;
-    for (const entry of program.body) {
-      if (entry.kind === "ImportDeclaration") {
-        lastImportLine = Math.max(lastImportLine, entry.span.end.line - 1);
-      }
-    }
-
-    if (lastImportLine !== -1) {
-      insertLine = lastImportLine + 1;
-    }
-
-    const newText = `import { ${symbolName} } from ${JSON.stringify(targetSource)}\n`;
-
-    actions.push({
-      title: `Add import { ${symbolName} } from ${JSON.stringify(targetSource)}`,
-      kind: CodeActionKind.QuickFix,
-      isPreferred: true,
-      edit: {
-        changes: {
-          [uri]: [
-            {
-              range: {
-                start: { line: insertLine, character: 0 },
-                end: { line: insertLine, character: 0 },
-              },
-              newText:
-                lastImportLine === -1 &&
-                (lineTextAt(doc, 0) ?? "").startsWith("//")
-                  ? "\n" + newText
-                  : newText,
-            },
-          ],
-        },
-      },
-    });
+    const position = { line: insertLine, character: 0 };
+    const prefix = !insertLine && source.startsWith("//") ? "\n" : "";
+    edit = {
+      range: { start: position, end: position },
+      newText: `${prefix}import ${spec}\n`,
+    };
   }
-
-  return actions;
+  return [importFix(uri, `Add import ${spec}`, edit)];
 }
 
 export function findRemoveUnusedImportsCodeActions(
@@ -331,61 +285,27 @@ function removeUnusedImportActions(
     const isTargeted =
       range.start.line >= declStartLine && range.end.line <= declEndLine;
 
-    if (usedSpecs.length === 0) {
-      // Entire import declaration is unused: delete the whole line
-      const hasNextLine = declEndLine + 1 < doc.lineCount;
-      const deleteRange = {
-        start: { line: declStartLine, character: 0 },
-        end: hasNextLine
+    let edit: TextEdit;
+    let title: string;
+    if (!usedSpecs.length) {
+      const end =
+        declEndLine + 1 < doc.lineCount
           ? { line: declEndLine + 1, character: 0 }
           : {
               line: declEndLine,
               character: lineLengthAt(doc, declEndLine) ?? 0,
-            },
+            };
+      edit = {
+        range: { start: { line: declStartLine, character: 0 }, end },
+        newText: "",
       };
-
-      organizeEdits.push({ range: deleteRange, newText: "" });
-
-      if (isTargeted) {
-        actions.push({
-          title: `Remove unused import from "${getImportSource(decl)}"`,
-          kind: CodeActionKind.QuickFix,
-          isPreferred: true,
-          edit: {
-            changes: { [uri]: [{ range: deleteRange, newText: "" }] },
-          },
-        });
-      }
+      title = `Remove unused import from "${getImportSource(decl)}"`;
     } else {
-      // Partially unused: rewrite specifier list
-      const updatedSpecs = usedSpecs.map(formatImportSpecifier);
-      const typeOnlyDecl = decl.isTypeOnly ? "type " : "";
-      const newText = `import ${typeOnlyDecl}{ ${updatedSpecs.join(", ")} } from ${decl.source.raw}`;
-      const editRange = {
-        start: {
-          line: declStartLine,
-          character: decl.span.start.column - 1,
-        },
-        end: {
-          line: declEndLine,
-          character: decl.span.end.column - 1,
-        },
-      };
-
-      organizeEdits.push({ range: editRange, newText });
-
-      if (isTargeted) {
-        const unusedNames = unusedSpecs.map((s) => s.local.name).join(", ");
-        actions.push({
-          title: `Remove unused import '${unusedNames}'`,
-          kind: CodeActionKind.QuickFix,
-          isPreferred: true,
-          edit: {
-            changes: { [uri]: [{ range: editRange, newText }] },
-          },
-        });
-      }
+      edit = replaceSpecifiers(decl, usedSpecs.map(formatImportSpecifier));
+      title = `Remove unused import '${unusedSpecs.map((s) => s.local.name).join(", ")}'`;
     }
+    organizeEdits.push(edit);
+    if (isTargeted) actions.push(importFix(uri, title, edit));
   }
 
   if (organizeEdits.length > 0) {
