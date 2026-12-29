@@ -31,3 +31,19 @@ export append = (create: Number) =>
     draft`;
   await expectNoDiagnostics(source, "local-create.fun");
 });
+
+it("preserves outer dbg labels in direct calls and pipelines", async () => {
+  const logged: unknown[][] = [];
+  const { direct, piped } = await execute(
+    `__v = "score"
+__v1 = "!"
+export direct = dbg(__v, 3)
+export piped = 5 |> dbg(__v + __v1)`,
+    { scope: { console: { log: (...args: unknown[]) => logged.push(args) } } },
+  );
+  expect([direct, piped]).toEqual([3, 5]);
+  expect(logged).toEqual([
+    ["score", 3],
+    ["score!", 5],
+  ]);
+});

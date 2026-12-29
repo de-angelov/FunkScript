@@ -1287,17 +1287,14 @@ export class Emitter {
         ? `((__v) => { console.log(__v); return __v; })`
         : `((__v: any) => { console.log(__v); return __v; })`;
     }
-    if (isPipeline) {
-      const label = this.emitExpression(args[0]);
-      return `((__v) => { console.log(${label}, __v); return __v; })`;
-    }
-    if (args.length === 1) {
-      const val = this.emitExpression(args[0]);
-      return `((__v) => { console.log(__v); return __v; })(${val})`;
-    }
-    const label = this.emitExpression(args[0]);
-    const val = this.emitExpression(args[1]);
-    return `((__v) => { console.log(${label}, __v); return __v; })(${val})`;
+    const label =
+      isPipeline || args.length > 1 ? this.emitExpression(args[0]) : undefined;
+    const param = label === undefined ? "__v" : generatedName("__v", [label]);
+    const logged = label === undefined ? param : `${label}, ${param}`;
+    const tap = `((${param}) => { console.log(${logged}); return ${param}; })`;
+    if (isPipeline) return tap;
+    const value = this.emitExpression(args.length === 1 ? args[0] : args[1]);
+    return `${tap}(${value})`;
   }
 
   private emitFromNullish(
