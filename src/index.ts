@@ -17,7 +17,6 @@ export {
   type FormatOptions,
 } from "./formatter/index.js";
 export * as prettierPlugin from "./formatter/prettier.js";
-export * as zodInterop from "./interop/zod.js";
 export * from "./lexer/lexer.js";
 export * from "./lexer/tokens.js";
 export * as lsp from "./lsp/index.js";

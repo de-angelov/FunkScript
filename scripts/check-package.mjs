@@ -51,6 +51,8 @@ try {
     "--engine-strict",
     join(temp, packed.filename),
     "vite@^5.4.21",
+    "zod@^4.6.7",
+    "valibot@^1.6.0",
   ]);
   const legacyCompiler = join(
     temp,

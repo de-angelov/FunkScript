@@ -229,8 +229,7 @@
     "typeCheckFiles",
     "typeCheckSource",
     "typeCheckVirtualFiles",
-    "vitePlugin",
-    "zodInterop"
+    "vitePlugin"
   ],
   "funkscript/prettier": [
     "default",
