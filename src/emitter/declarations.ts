@@ -1,3 +1,4 @@
+import { recordParameterBindings } from "./record-parameters.js";
 import { collectBindingNames } from "../ast/bindings.js";
 export { collectBindingNames };
 import type {
@@ -956,64 +957,34 @@ export function emitBindingDeclaration(
           const { recordType: recType, fields: recFields } =
             resolveRecordFieldsForType(ctx, p.typeAnnotation);
           if (patternHasOptionalField(p.name, recFields)) {
-            const collectParamsFromPattern = (
-              pat: RecordPattern,
-              fieldsMap?: Map<string, RecordFieldInfo>,
-              typeNode?: TypeNode,
-              parentIsOpt = false,
-            ) => {
-              for (const f of pat.fields) {
-                if (f.isRest) {
-                  paramScopeEntries.push([f.key.name, parentIsOpt]);
-                  varTypeEntries.push([f.key.name, undefined]);
-                  continue;
-                }
-                const info = fieldsMap?.get(f.key.name);
-                const isOpt = parentIsOpt || info?.optional === true;
-                const matchingFieldType =
-                  typeNode?.kind === "RecordTypeNode"
-                    ? typeNode.fields.find((tf) => tf.name.name === f.key.name)
-                        ?.typeAnnotation
-                    : undefined;
-                if (f.pattern?.kind === "RecordPattern") {
-                  const subType = resolveRecordFieldsForType(
-                    ctx,
-                    matchingFieldType,
-                  ).recordType;
-                  collectParamsFromPattern(
-                    f.pattern,
-                    info?.fields,
-                    subType,
-                    isOpt,
-                  );
-                } else if (f.pattern?.kind === "ArrayPattern") {
-                  const elemType =
-                    matchingFieldType?.kind === "ArrayTypeNode"
-                      ? matchingFieldType.elementType
-                      : undefined;
-                  for (const el of f.pattern.elements) {
-                    for (const n of collectBindingNames(el)) {
-                      paramScopeEntries.push([n, isOpt]);
-                      varTypeEntries.push([n, elemType]);
-                    }
-                  }
-                } else {
-                  const varName = f.pattern
-                    ? f.pattern.kind === "VariablePattern"
-                      ? f.pattern.name.name
-                      : ctx.emitBindingTarget(f.pattern)
-                    : f.key.name;
-                  paramScopeEntries.push([varName, isOpt]);
-                  if (!isOpt && info?.fields) {
-                    recordScope.set(varName, info.fields);
-                  }
-                  if (matchingFieldType) {
-                    varTypeEntries.push([varName, matchingFieldType]);
-                  }
-                }
-              }
-            };
-            collectParamsFromPattern(p.name, recFields, recType);
+            const bindings = recordParameterBindings(
+              p.name,
+              recFields,
+              recType,
+              (parent, key) => {
+                const record =
+                  parent?.kind === "TypeReferenceNode"
+                    ? lookupRecordType(ctx, parent.name.name)
+                    : parent;
+                return record?.kind === "RecordTypeNode"
+                  ? record.fields.find((field) => field.name.name === key)
+                      ?.typeAnnotation
+                  : undefined;
+              },
+            );
+            for (const binding of bindings) {
+              const target = binding.field?.pattern;
+              const name =
+                target && target.kind !== "VariablePattern"
+                  ? ctx.emitBindingTarget(target)
+                  : binding.name;
+              paramScopeEntries.push([name, binding.optional]);
+              if (!binding.optional && binding.fields)
+                recordScope.set(name, binding.fields);
+              // JS entry points infer untyped scalar fields from the decoded value.
+              if (!binding.field || binding.type)
+                varTypeEntries.push([name, binding.type]);
+            }
             continue;
           }
         }

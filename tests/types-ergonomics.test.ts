@@ -1161,3 +1161,15 @@ export js handleServer = ({ host, port }: ServerConfig) =>
     expect(result).toBe(3000);
   });
 });
+
+it("keeps renamed nested record fields consistent in ordinary and JS entry bindings", async () => {
+  const source = `
+export read = ({ inner: { count: total, note } }: { inner: { count: Number, note: Option<String> } }) => total
+export js readJs = ({ inner: { count: total, note } }: { inner: { count: Number, note: Option<String> } }) => Effect.succeed(total)
+`;
+  const { typescript } = Effect.runSync(compileString(source));
+  const read = evaluateTsFunction(typescript, "read");
+  const readJs = evaluateTsFunction(typescript, "readJs");
+  expect(read({ inner: { count: 7, note: Option.none() } })).toBe(7);
+  expect(await readJs({ inner: { count: 7 } })).toBe(7);
+});

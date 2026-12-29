@@ -1,10 +1,10 @@
+import { recordParameterBindings } from "./record-parameters.js";
 import { emitTailLoop } from "./tailrec.js";
 import { collectLocalBindings } from "./local-bindings.js";
 import { indentContinuation } from "./indent.js";
 import {
   type Expression,
   type FunctionExpression,
-  type RecordPattern,
   type TypeNode,
   type Span,
 } from "../ast/types.js";
@@ -356,53 +356,15 @@ export function emitFunctionExpression(
               tools.isRecordType(recType) ||
               patternHasOptionalField(p.name, recFields)
             ) {
-              const collectParamsFromPattern = (
-                pat: RecordPattern,
-                fieldsMap?: Map<string, RecordFieldInfo>,
-                typeNode?: TypeNode,
-                parentIsOpt = false,
-              ) => {
-                for (const f of pat.fields) {
-                  if (f.isRest) {
-                    paramScopeEntries.push([f.key.name, parentIsOpt]);
-                    varTypeEntries.push([f.key.name, undefined]);
-                    continue;
-                  }
-                  const info = fieldsMap?.get(f.key.name);
-                  const isOpt = parentIsOpt || info?.optional === true;
-                  const matchingFieldType = tools.fieldType(
-                    typeNode,
-                    f.key.name,
-                  );
-                  if (f.pattern?.kind === "RecordPattern") {
-                    collectParamsFromPattern(
-                      f.pattern,
-                      info?.fields,
-                      matchingFieldType,
-                      isOpt,
-                    );
-                  } else if (f.pattern?.kind === "ArrayPattern") {
-                    const elemType =
-                      matchingFieldType?.kind === "ArrayTypeNode"
-                        ? matchingFieldType.elementType
-                        : undefined;
-                    for (const el of f.pattern.elements) {
-                      for (const n of ctx.collectBindingNames(el)) {
-                        paramScopeEntries.push([n, isOpt]);
-                        varTypeEntries.push([n, elemType]);
-                      }
-                    }
-                  } else {
-                    const varName =
-                      f.pattern?.kind === "VariablePattern"
-                        ? f.pattern.name.name
-                        : f.key.name;
-                    paramScopeEntries.push([varName, isOpt]);
-                    varTypeEntries.push([varName, matchingFieldType]);
-                  }
-                }
-              };
-              collectParamsFromPattern(p.name, recFields, recType);
+              for (const binding of recordParameterBindings(
+                p.name,
+                recFields,
+                recType,
+                tools.fieldType,
+              )) {
+                paramScopeEntries.push([binding.name, binding.optional]);
+                varTypeEntries.push([binding.name, binding.type]);
+              }
               continue;
             }
           }
