@@ -101,6 +101,12 @@ import {
 import { validateFunkScript, validateSyntax } from "./validation.js";
 export { toDiagnostic, validateFunkScript } from "./validation.js";
 
+function documentFormatOptions(uri: string) {
+  if (!uri.startsWith("file:")) return {};
+  const filename = fileURLToPath(uri);
+  return { ...loadFormatConfigForFile(filename), filename };
+}
+
 export class FunkScriptLspServer extends EventEmitter {
   private readonly store = new DocumentStore();
   private readonly warn = (message: string) =>
@@ -317,14 +323,9 @@ export class FunkScriptLspServer extends EventEmitter {
         params.options.tabSize > 0
           ? params.options.tabSize
           : undefined;
-      const filename = uri.startsWith("file:") ? fileURLToPath(uri) : undefined;
-      const projectFormat = filename
-        ? loadFormatConfigForFile(filename)
-        : undefined;
       const formatted = format(doc.text, {
         ...(indentSize !== undefined ? { indentSize } : {}),
-        ...projectFormat,
-        ...(filename ? { filename } : {}),
+        ...documentFormatOptions(uri),
         onPipelineSkip: ({ stage, reason }) =>
           this.connection?.console.info(
             `Kept pipeline stage '${stage}' in ${uri}. ${reason}`,
@@ -357,13 +358,9 @@ export class FunkScriptLspServer extends EventEmitter {
 
     actions.push(
       ...this.collectSyntaxSafe(() => {
-        const filename = fileURLToPath(uri);
         const { text: formatted, skippedStages } = formatWithDetails(
           doc.text,
-          {
-            ...loadFormatConfigForFile(filename),
-            filename,
-          },
+          documentFormatOptions(uri),
           compile,
         );
         return formatted !== doc.text

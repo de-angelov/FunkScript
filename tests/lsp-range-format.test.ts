@@ -94,3 +94,32 @@ describe("LSP range formatting", () => {
     ).toBeNull();
   });
 });
+
+it("offers the same formatting edit for an untitled buffer", () => {
+  const server = new FunkScriptLspServer();
+  const uri = "untitled:Untitled-1";
+  try {
+    server.onDidOpenHandler({
+      textDocument: {
+        uri,
+        languageId: "funkscript",
+        version: 1,
+        text: "x=1\n",
+      },
+    });
+    const range = {
+      start: { line: 0, character: 0 },
+      end: { line: 1, character: 0 },
+    };
+    const actions = server.onCodeActionHandler({
+      textDocument: { uri },
+      range,
+      context: { diagnostics: [] },
+    });
+    expect(
+      actions.find((a) => a.title === "Format document")?.edit?.changes?.[uri],
+    ).toEqual([{ range, newText: "x = 1\n" }]);
+  } finally {
+    server.onShutdownHandler();
+  }
+});
