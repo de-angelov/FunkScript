@@ -1,3 +1,5 @@
+import { localBindings } from "../ast/local-bindings.js";
+import { walkAst } from "../ast/walk.js";
 import { hasModuleBinding } from "../ast/bindings.js";
 import { EFFECT_MODULE_EXPORTS } from "../effect-modules.js";
 import {
@@ -246,11 +248,42 @@ export function findRemoveUnusedImportsCodeActions(
     : [];
 }
 
+function importReferences(program: Program) {
+  const usages = new Set<string>();
+  const local = localBindings(program);
+  walkAst(program, (node, parent, key) => {
+    if (node.kind === "ImportDeclaration") return false;
+    if (node.kind !== "Identifier" && node.kind !== "UpperIdentifier") return;
+    if (
+      parent &&
+      ((parent.kind === "MemberExpression" && key === "property") ||
+        (parent.kind === "FieldEntry" && key === "key") ||
+        (parent.kind === "DotPathEntry" && key === "path") ||
+        (parent.kind === "RecordPatternField" && key === "key") ||
+        (key === "name" &&
+          (parent.kind === "JSXAttribute" ||
+            parent.kind === "RecordTypeField" ||
+            parent.kind === "RecordFieldSchema" ||
+            parent.kind === "VariantField" ||
+            parent.kind === "ErrorField" ||
+            parent.kind === "ServiceMember" ||
+            parent.kind === "Parameter")))
+    )
+      return;
+    if (
+      parent?.kind === "TypeReferenceNode" ||
+      !local(node.name, node.span.start.offset)
+    )
+      usages.add(node.name);
+  });
+  return usages;
+}
+
 function removeUnusedImportActions(
   source: string,
   uri: string,
   range: Range,
-  { tokens, program }: ImportAnalysis,
+  { program }: ImportAnalysis,
 ): CodeAction[] {
   const importDecls: ImportDeclaration[] = [];
   for (const entry of program.body) {
@@ -261,28 +294,7 @@ function removeUnusedImportActions(
 
   if (importDecls.length === 0) return [];
 
-  // Collect all usage tokens outside import statements
-  const usages = new Set<string>();
-  let importIndex = 0;
-  for (const t of tokens) {
-    const offset = t.span.start.offset;
-    while (
-      importIndex < importDecls.length &&
-      offset > importDecls[importIndex].span.end.offset
-    )
-      importIndex++;
-    const insideImport =
-      importIndex < importDecls.length &&
-      offset >= importDecls[importIndex].span.start.offset &&
-      offset <= importDecls[importIndex].span.end.offset;
-    if (
-      (t.type === TokenType.IDENTIFIER ||
-        t.type === TokenType.UPPER_IDENTIFIER) &&
-      !insideImport
-    ) {
-      usages.add(t.value);
-    }
-  }
+  const usages = importReferences(program);
 
   const doc = createTextDocument(source, uri);
   const actions: CodeAction[] = [];

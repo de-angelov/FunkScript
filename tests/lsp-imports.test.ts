@@ -358,3 +358,31 @@ it("routes HTTP companions to effect/http and reuses an existing import", async 
     'import { Headers, HttpClient } from "effect/http"',
   );
 });
+
+it.each([
+  "item.foo",
+  "{ foo: 1 }",
+  "(foo: Number) => foo",
+  "() =>\n  foo = 1\n  => foo",
+])("ignores non-import references in %s", (expr) => {
+  const actions = findRemoveUnusedImportsCodeActions(
+    'import { foo } from "lib"\nexport x = ' + expr,
+    "file:///imports.fun",
+    { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+  );
+  expect(actions.map((a) => a.title)).toContain("Remove all unused imports");
+});
+it.each([
+  "foo.bar",
+  "{ foo }",
+  "(n: Number) => foo(n)",
+  "() =>\n  foo = foo(1)\n  => foo",
+])("retains real references in %s", (expr) => {
+  expect(
+    findRemoveUnusedImportsCodeActions(
+      'import { foo } from "lib"\nexport x = ' + expr,
+      "file:///imports.fun",
+      { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+    ),
+  ).toEqual([]);
+});
