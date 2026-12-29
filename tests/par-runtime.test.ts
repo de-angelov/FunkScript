@@ -56,3 +56,15 @@ it("keeps local declarations out of implicit parallel results", async () => {
 }`);
   expect(await Effect.runPromise(result.run)).toEqual({ y: 1 });
 });
+
+it.each(["effect", "par"])(
+  "handles discards and destructured binds in %s",
+  async (block) => {
+    const result = await execute(`export run = ${block} {
+  _ <- Effect.succeed(0)
+  { value } <- Effect.succeed({ value: 42 })
+  => value
+}`);
+    expect(await Effect.runPromise(result.run)).toBe(42);
+  },
+);

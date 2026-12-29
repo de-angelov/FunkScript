@@ -351,6 +351,41 @@ export function parseWhenStatement(ctx: StatementParserContext): WhenStatement {
   );
 }
 
+function isEffectBindStart(ctx: StatementParserContext): boolean {
+  return (
+    ((ctx.check(TokenType.UNDERSCORE) || ctx.check(TokenType.IDENTIFIER)) &&
+      ctx.peekAhead(1).type === TokenType.LARROW) ||
+    ctx.isDestructuringEffectBindStart()
+  );
+}
+
+/** Sequential and parallel blocks share binding syntax but have different indentation rules. */
+function parseEffectBind(
+  ctx: StatementParserContext,
+  parseRhs: (parser: StatementParserContext) => Expression,
+): EffectStatement {
+  const id = ctx.match(TokenType.UNDERSCORE)
+    ? undefined
+    : ctx.check(TokenType.LBRACE) || ctx.check(TokenType.LBRACKET)
+      ? ctx.parseBindingPattern()
+      : ctx.parseIdentifier();
+  ctx.consume(TokenType.LARROW, "Expected '<-' in effect bind");
+  const effect = parseRhs(ctx);
+  ctx.consumeNewlineOrEof(
+    id
+      ? "Expected newline after effect bind"
+      : "Expected newline after discard bind",
+  );
+  if (!id)
+    return { kind: "EffectDiscardStatement", effect, span: { ...effect.span } };
+  return {
+    kind: "EffectBindStatement",
+    id,
+    effect,
+    span: { start: id.span.start, end: effect.span.end },
+  };
+}
+
 export function parseEffectBlock(
   ctx: StatementParserContext,
 ): EffectBlockExpression {
@@ -416,37 +451,8 @@ export function parseEffectBlock(
         break;
       } else if (ctx.check(TokenType.WHEN)) {
         body.push(ctx.parseWhenStatement());
-      } else if (
-        ctx.check(TokenType.UNDERSCORE) &&
-        ctx.peekAhead(1).type === TokenType.LARROW
-      ) {
-        ctx.advance(); // consume '_'
-        ctx.advance(); // consume '<-'
-        const eff = parseIndentedRhs(ctx);
-        ctx.consumeNewlineOrEof("Expected newline after discard bind");
-        body.push({
-          kind: "EffectDiscardStatement",
-          effect: eff,
-          span: { start: eff.span.start, end: eff.span.end },
-        });
-      } else if (
-        (ctx.check(TokenType.IDENTIFIER) &&
-          ctx.peekAhead(1).type === TokenType.LARROW) ||
-        ctx.isDestructuringEffectBindStart()
-      ) {
-        const id =
-          ctx.check(TokenType.LBRACE) || ctx.check(TokenType.LBRACKET)
-            ? ctx.parseBindingPattern()
-            : ctx.parseIdentifier();
-        ctx.consume(TokenType.LARROW, "Expected '<-' in effect bind");
-        const eff = parseIndentedRhs(ctx);
-        ctx.consumeNewlineOrEof("Expected newline after effect bind");
-        body.push({
-          kind: "EffectBindStatement",
-          id,
-          effect: eff,
-          span: { start: id.span.start, end: eff.span.end },
-        });
+      } else if (isEffectBindStart(ctx)) {
+        body.push(parseEffectBind(ctx, parseIndentedRhs));
       } else if (ctx.isAssignmentStart()) {
         const target = ctx.parseAssignmentTarget();
         ctx.consume(TokenType.EQ, "Expected '=' in assignment");
@@ -593,37 +599,8 @@ export function parseParBlock(ctx: StatementParserContext): ParBlockExpression {
           "Early return 'when (...) =>' is rejected inside 'par' blocks because it leaves sibling fibers in an ambiguous state",
           whenToken.span,
         );
-      } else if (
-        ctx.check(TokenType.UNDERSCORE) &&
-        ctx.peekAhead(1).type === TokenType.LARROW
-      ) {
-        ctx.advance(); // consume '_'
-        ctx.advance(); // consume '<-'
-        const eff = ctx.parseExpression();
-        ctx.consumeNewlineOrEof("Expected newline after discard bind");
-        body.push({
-          kind: "EffectDiscardStatement",
-          effect: eff,
-          span: { start: eff.span.start, end: eff.span.end },
-        });
-      } else if (
-        (ctx.check(TokenType.IDENTIFIER) &&
-          ctx.peekAhead(1).type === TokenType.LARROW) ||
-        ctx.isDestructuringEffectBindStart()
-      ) {
-        const id =
-          ctx.check(TokenType.LBRACE) || ctx.check(TokenType.LBRACKET)
-            ? ctx.parseBindingPattern()
-            : ctx.parseIdentifier();
-        ctx.consume(TokenType.LARROW, "Expected '<-' in effect bind");
-        const eff = ctx.parseExpression();
-        ctx.consumeNewlineOrEof("Expected newline after effect bind");
-        body.push({
-          kind: "EffectBindStatement",
-          id,
-          effect: eff,
-          span: { start: id.span.start, end: eff.span.end },
-        });
+      } else if (isEffectBindStart(ctx)) {
+        body.push(parseEffectBind(ctx, (ctx) => ctx.parseExpression()));
       } else if (
         ctx.check(TokenType.IDENTIFIER) &&
         ctx.peekAhead(1).type === TokenType.EQ
