@@ -41,10 +41,10 @@ widenFilter = (value: Filter): Filter => value
 
 App = () =>
   [todos, setTodos] = createSignal(initialTodos)
-  [filter, setFilter] = createSignal(widenFilter(All))
+  [selectedFilter, setFilter] = createSignal(widenFilter(All))
   [title, setTitle] = createSignal("")
   [nextId, setNextId] = createSignal(4)
-  visible = createMemo(() => visibleTodos(todos(), filter()))
+  visible = createMemo(() => visibleTodos(todos(), selectedFilter()))
   remaining = createMemo(() =>
     todos()
     |> filter((todo) => not todo.completed)
@@ -99,9 +99,9 @@ App = () =>
         <button type="button" onClick={addTodo}>Add task</button>
       </div>
       <nav aria-label="Filter tasks">
-        <button type="button" aria-pressed={filter()._tag #= "All"} onClick={() => setFilter(All)}>All</button>
-        <button type="button" aria-pressed={filter()._tag #= "Active"} onClick={() => setFilter(Active)}>Active</button>
-        <button type="button" aria-pressed={filter()._tag #= "Completed"} onClick={() => setFilter(Completed)}>Completed</button>
+        <button type="button" aria-pressed={selectedFilter()._tag #= "All"} onClick={() => setFilter(All)}>All</button>
+        <button type="button" aria-pressed={selectedFilter()._tag #= "Active"} onClick={() => setFilter(Active)}>Active</button>
+        <button type="button" aria-pressed={selectedFilter()._tag #= "Completed"} onClick={() => setFilter(Completed)}>Completed</button>
       </nav>
       <ul><For each={visible()}>{todoRow}</For></ul>
       <footer>{remaining()} remaining · {todos().length} total</footer>
