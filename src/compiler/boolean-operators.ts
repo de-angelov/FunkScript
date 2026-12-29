@@ -1,24 +1,10 @@
+import { spanAtOffset } from "./source-position.js";
 import * as ts from "typescript71/ast";
 import { TypeFlags, type Type } from "typescript71/sync";
 import { FunkScriptError } from "../errors.js";
 import { Emitter } from "../emitter/emitter.js";
 import type { OperatorValidation } from "./operator-validation.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
-
-function spanAtOffset(source: string, offset: number) {
-  let line = 1;
-  let column = 1;
-  for (let i = 0; i < offset && i < source.length; i++) {
-    if (source[i] === "\n") {
-      line++;
-      column = 1;
-    } else {
-      column++;
-    }
-  }
-  const pos = { offset, line, column };
-  return { start: pos, end: pos };
-}
 
 /**
  * Enforce boolean-only operands for FunkScript `and` and `or` operators so

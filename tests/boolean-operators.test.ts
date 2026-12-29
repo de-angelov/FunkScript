@@ -107,3 +107,13 @@ describe("boolean-only 'and' / 'or' enforcement", () => {
     expect(checked.success, checked.formattedOutput).toBe(true);
   });
 });
+
+it.each(["\n", "\r\n", "\r"])(
+  "locates invalid operands after %j",
+  async (eol) => {
+    const source = `x = 1${eol}y = x or true`;
+    await expect(compile(source)).rejects.toMatchObject({
+      span: { start: { line: 2, column: 5, offset: source.lastIndexOf("x") } },
+    });
+  },
+);

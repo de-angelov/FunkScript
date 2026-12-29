@@ -1,3 +1,4 @@
+import { spanAtOffset } from "./source-position.js";
 import * as ts from "typescript71/ast";
 import { API, TypeFlags, type Type } from "typescript71/sync";
 import type { Span } from "../ast/types.js";
@@ -17,17 +18,6 @@ class NumericComparisonError extends Error {
     super(message);
     this.name = "NumericComparisonError";
   }
-}
-
-function spanAtOffset(source: string, offset: number): Span {
-  const prefix = source.slice(0, offset);
-  const lines = prefix.split(/\r?\n/);
-  const position = {
-    offset,
-    line: lines.length,
-    column: lines[lines.length - 1].length + 1,
-  };
-  return { start: position, end: position };
 }
 
 function comparisonHelper(operator: string): string {

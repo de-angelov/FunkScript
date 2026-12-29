@@ -1,3 +1,4 @@
+import { spanAtOffset } from "./source-position.js";
 import * as ts from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
 import type { Span } from "../ast/types.js";
@@ -14,21 +15,6 @@ class StringConversionError extends Error {
     super(message);
     this.name = "StringConversionError";
   }
-}
-
-function spanAtOffset(source: string, offset: number): Span {
-  let line = 1;
-  let column = 1;
-  for (let i = 0; i < offset && i < source.length; i++) {
-    if (source[i] === "\n") {
-      line++;
-      column = 1;
-    } else {
-      column++;
-    }
-  }
-  const pos = { offset, line, column };
-  return { start: pos, end: pos };
 }
 
 type PrimitiveKind = "string" | "number" | "boolean";
