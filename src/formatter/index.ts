@@ -257,15 +257,11 @@ export class Formatter {
         ).slice(0, -1);
       }
       case "SchemaDeclaration":
-        return this.formatSchemaDeclaration(decl, 0);
       case "ErrorDeclaration":
-        return this.formatErrorDeclaration(decl);
       case "ServiceDeclaration":
-        return this.formatServiceDeclaration(decl, 0);
       case "BindingDeclaration":
-        return this.formatBindingDeclaration(decl, 0);
       case "WhenStatement":
-        return this.formatStatement(decl, 0);
+        return this.formatDeclaration(decl);
       case "TsEscapeDeclaration":
         return this.formatTsEscape(decl.code);
       case "AsDeclaration": {
