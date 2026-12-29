@@ -14,12 +14,10 @@ import { extractLeadingDocComment } from "./hover-format.js";
 import type { AstDeclNode, HoverDocument } from "./hover-types.js";
 import { getParsedDocument } from "./parsed-documents.js";
 import type { ParsedDocumentCache } from "./parsed-documents.js";
-import type { Token } from "../lexer/tokens.js";
 
 export function tryParseProgram(
   source: string,
   uri: string,
-  _existingTokens?: Token[] | null,
   cache?: ParsedDocumentCache,
 ): Program | null {
   return getParsedDocument(source, uri, cache).ast;
@@ -66,12 +64,7 @@ export function findImportedDeclaration(
       .join("");
     const targetDoc = resolveModuleDoc(uri, modulePath, documents);
     if (!targetDoc) continue;
-    const targetAst = tryParseProgram(
-      targetDoc.text,
-      targetDoc.uri,
-      null,
-      cache,
-    );
+    const targetAst = tryParseProgram(targetDoc.text, targetDoc.uri, cache);
     if (!targetAst) continue;
     const found = findExportedDeclaration(targetAst, spec.imported.name);
     if (found) {
@@ -129,7 +122,6 @@ export function resolveBindingDeclaration(
         const ownerProgram = tryParseProgram(
           imported.doc.text,
           imported.doc.uri,
-          null,
           cache,
         );
         if (ownerProgram) {
@@ -172,7 +164,6 @@ export function resolveBindingDeclaration(
     const ownerProgram = tryParseProgram(
       imported.doc.text,
       imported.doc.uri,
-      null,
       cache,
     );
     if (ownerProgram) {

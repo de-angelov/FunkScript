@@ -40,8 +40,6 @@ export interface MatchEmitterContext {
     inputType?: TypeNode,
     pipelineSource?: Expression,
   ): string | undefined;
-  isOptionalParameter(name: string): boolean;
-  isOptionalValue(expression: Expression): boolean;
   requireTsPattern(): void;
   addEffectImport?(name: string): void;
   enterOptionalPayload(
@@ -235,7 +233,6 @@ export function emitSomeRecordUnpack(
   context: MatchEmitterContext,
   pat: RecordPattern,
   payloadFields?: Map<string, RecordFieldInfo>,
-  _isOptional?: boolean,
 ): string {
   if (patternHasOptionalField(pat, payloadFields)) {
     context.addEffectImport?.("Option");
@@ -393,7 +390,6 @@ export function emitPatternUnpackLines(
   pat: Pattern,
   targetExpr: string,
   options?: {
-    isOptionalScrutinee?: boolean;
     payloadFields?: Map<string, RecordFieldInfo>;
     nextTemp?: () => string;
   },
@@ -487,12 +483,7 @@ export function emitPatternUnpackLines(
         patternHasOptionalField(arg, options?.payloadFields)
       ) {
         return [
-          emitSomeRecordUnpack(
-            context,
-            arg,
-            options?.payloadFields,
-            options?.isOptionalScrutinee,
-          ),
+          emitSomeRecordUnpack(context, arg, options?.payloadFields),
         ].filter(Boolean);
       }
       if (arg.kind === "VariablePattern") {

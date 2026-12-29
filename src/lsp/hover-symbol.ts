@@ -70,7 +70,7 @@ export function findMemberHover(
     return null;
   const objectToken = tokens[matchedIndex - 2];
   const memberToken = tokens[matchedIndex];
-  const program = tryParseProgram(source, uri, tokens, cache);
+  const program = tryParseProgram(source, uri, cache);
   if (!program) return null;
   const definition = new DefinitionFinder(
     objectToken.span.start.line,

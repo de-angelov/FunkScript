@@ -1667,8 +1667,6 @@ export class Emitter {
       isTaggedUnionVariant: (type, variant) =>
         this.facts.taggedUnionVariants.get(type)?.has(variant) ?? false,
       recordContracts: this.recordContracts,
-      isOptionalParameter: (name) => this.isOptionalParameter(name),
-      isOptionalValue: (expression) => this.isOptionalValue(expression),
       addEffectImport: (name) => this.addEffectImport(name),
       getTypeNodeForExpression: (expression) =>
         this.getTypeNodeForExpression(expression),

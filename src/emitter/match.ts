@@ -135,9 +135,6 @@ export class MatchEmitter {
     const payloadFields = optionalRecord?.optional
       ? optionalRecord.fields
       : undefined;
-    const isOptional = expr.scrutinee
-      ? this.context.isOptionalValue(expr.scrutinee)
-      : false;
 
     const hasWildcard = expr.arms.some(
       (a) => a.pattern.kind === "WildcardPattern",
@@ -331,9 +328,6 @@ export class MatchEmitter {
                       arm.pattern.args[0],
                       payloadFields,
                     ));
-                const directOptional =
-                  expr.scrutinee?.kind === "Identifier" &&
-                  this.context.isOptionalParameter(expr.scrutinee.name);
                 let unpack: string;
                 if (someRecord) {
                   unpack = emitSomeRecordUnpack(
@@ -341,7 +335,6 @@ export class MatchEmitter {
                     (arm.pattern as ConstructorPattern)
                       .args[0] as RecordPattern,
                     payloadFields,
-                    directOptional || isOptional,
                   );
                 } else if (arm.pattern.kind === "VariablePattern") {
                   unpack = `const ${vars[0]} = $matched;`;
@@ -361,7 +354,6 @@ export class MatchEmitter {
                     arm.pattern,
                     "$matched",
                     {
-                      isOptionalScrutinee: directOptional || isOptional,
                       payloadFields,
                     },
                   ).join("\n    ");
@@ -621,9 +613,6 @@ ${handler("Success", "onSuccess")}
     }
 
     const vars = pat ? collectBindingNames(pat) : [];
-    const isOptional = scrutinee
-      ? this.context.isOptionalValue(scrutinee)
-      : false;
     if (
       pat?.kind === "ConstructorPattern" &&
       JS_ERROR_NAMES.has(pat.constructorName.name)
@@ -660,12 +649,7 @@ ${handler("Success", "onSuccess")}
               : `${parameter} => ${this.context.emitArrowExpression(body)}`;
           }
         }
-        const unpack = emitSomeRecordUnpack(
-          this.context,
-          arg,
-          payloadFields,
-          isOptional,
-        );
+        const unpack = emitSomeRecordUnpack(this.context, arg, payloadFields);
         if (unpack) {
           if (body.kind === "BlockStatement")
             return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
@@ -690,7 +674,6 @@ ${handler("Success", "onSuccess")}
         }
       } else if (vars.length > 0) {
         const unpack = emitPatternUnpackLines(this.context, pat, "$matched", {
-          isOptionalScrutinee: isOptional,
           payloadFields,
         }).join("\n    ");
         if (body.kind === "BlockStatement")
@@ -706,7 +689,6 @@ ${handler("Success", "onSuccess")}
         pat.kind === "VariablePattern"
           ? `const { ${vars[0]} } = $matched;`
           : emitPatternUnpackLines(this.context, pat, "$matched", {
-              isOptionalScrutinee: isOptional,
               payloadFields,
             }).join("\n    ");
       if (body.kind === "BlockStatement") {

@@ -96,7 +96,6 @@ function findHoverInTokens(
       uri,
       posLine,
       posCol,
-      tokens,
       documents,
       cache,
     );
@@ -249,7 +248,7 @@ function findHoverInTokens(
     if (candidates.length > 1) {
       try {
         const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-        const ast = tryParseProgram(source, uri, tokens, cache);
+        const ast = tryParseProgram(source, uri, cache);
         if (ast) {
           const resolution = inferLspPipelineFacts(
             uri,
@@ -322,7 +321,6 @@ function findHoverInTokens(
       uri,
       posLine,
       posCol,
-      tokens,
       documents,
       cache,
     );
@@ -358,7 +356,6 @@ function findHoverInTokens(
       uri,
       posLine,
       posCol,
-      tokens,
       documents,
       cache,
       true,

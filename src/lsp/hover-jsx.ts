@@ -342,11 +342,10 @@ export function findJsxAttributeHover(
   uri: string,
   posLine: number,
   posCol: number,
-  tokens: Token[],
   documents?: HoverDocument[],
   cache?: ParsedDocumentCache,
 ): Hover | null {
-  const program = tryParseProgram(source, uri, tokens, cache);
+  const program = tryParseProgram(source, uri, cache);
   if (!program) return null;
   const hit = findJsxAttributeInProgram(program, posLine, posCol);
   if (!hit || hit.attr.kind !== "JSXAttribute") return null;
@@ -470,7 +469,6 @@ export function findJsxTagHover(
       uri,
       posLine,
       posCol,
-      tokens,
       documents,
       cache,
       true,

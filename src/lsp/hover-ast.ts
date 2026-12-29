@@ -61,12 +61,11 @@ export function findHoverInAst(
   uri: string,
   posLine: number,
   posCol: number,
-  tokens?: Token[] | null,
   documents?: HoverDocument[],
   cache?: ParsedDocumentCache,
   allowInferredBinding = false,
 ): Hover | null {
-  const program = tryParseProgram(source, uri, tokens, cache);
+  const program = tryParseProgram(source, uri, cache);
   if (!program) return null;
 
   const serviceImplementation = findServiceImplementationMemberAtPosition(
@@ -451,7 +450,7 @@ export function formatRecordMemberHover(
   ) {
     return null;
   }
-  const program = tryParseProgram(source, uri, tokens, cache);
+  const program = tryParseProgram(source, uri, cache);
   if (!program) return null;
   const objTok = tokens[matchedIndex - 2];
   const token = tokens[matchedIndex];
