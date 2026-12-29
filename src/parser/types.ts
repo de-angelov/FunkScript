@@ -51,6 +51,27 @@ export function parseIntersectionType(ctx: TypesParserContext): TypeNode {
   };
 }
 
+function parseIndexedAccessSuffix(
+  ctx: TypesParserContext,
+  base: TypeNode,
+): TypeNode {
+  let resultType = base;
+  while (ctx.match(TokenType.LBRACKET)) {
+    const indexType = parseTypeNode(ctx);
+    const bracketEnd = ctx.consume(
+      TokenType.RBRACKET,
+      "Expected ']' after index type",
+    ).span.end;
+    resultType = {
+      kind: "IndexedAccessTypeNode",
+      objectType: resultType,
+      indexType,
+      span: { start: resultType.span.start, end: bracketEnd },
+    };
+  }
+  return resultType;
+}
+
 export function parseFunctionTypeNode(ctx: TypesParserContext): TypeNode {
   const start = ctx.peek().span.start;
   let typeParams: TypeParameter[] | undefined;
@@ -122,25 +143,12 @@ export function parseFunctionTypeNode(ctx: TypesParserContext): TypeNode {
       const pStart = ctx.advance().span.start; // consume '('
       const inner = parseTypeNode(ctx);
       const pEnd = ctx.consume(TokenType.RPAREN, "Expected ')'").span.end;
-      let resultType: TypeNode = {
+      const resultType: TypeNode = {
         kind: "ParenthesizedTypeNode",
         typeNode: inner,
         span: { start: pStart, end: pEnd },
       };
-      while (ctx.match(TokenType.LBRACKET)) {
-        const indexType = parseTypeNode(ctx);
-        const bracketEnd = ctx.consume(
-          TokenType.RBRACKET,
-          "Expected ']' after index type",
-        ).span.end;
-        resultType = {
-          kind: "IndexedAccessTypeNode",
-          objectType: resultType,
-          indexType,
-          span: { start: resultType.span.start, end: bracketEnd },
-        };
-      }
-      return resultType;
+      return parseIndexedAccessSuffix(ctx, resultType);
     }
   }
 
@@ -264,25 +272,12 @@ export function parsePrimaryType(ctx: TypesParserContext): TypeNode {
         span: { start: expr.span.start, end: prop.span.end },
       };
     }
-    let resultType: TypeNode = {
+    const resultType: TypeNode = {
       kind: "TypeQueryNode",
       expr,
       span: { start, end: expr.span.end },
     };
-    while (ctx.match(TokenType.LBRACKET)) {
-      const indexType = parseTypeNode(ctx);
-      const bracketEnd = ctx.consume(
-        TokenType.RBRACKET,
-        "Expected ']' after index type",
-      ).span.end;
-      resultType = {
-        kind: "IndexedAccessTypeNode",
-        objectType: resultType,
-        indexType,
-        span: { start: resultType.span.start, end: bracketEnd },
-      };
-    }
-    return resultType;
+    return parseIndexedAccessSuffix(ctx, resultType);
   }
 
   if (!ctx.check(TokenType.UPPER_IDENTIFIER)) {
@@ -315,7 +310,7 @@ export function parsePrimaryType(ctx: TypesParserContext): TypeNode {
     );
   }
 
-  let resultType: TypeNode =
+  const resultType: TypeNode =
     parts.length > 1
       ? {
           kind: "QualifiedTypeReferenceNode",
@@ -330,20 +325,7 @@ export function parsePrimaryType(ctx: TypesParserContext): TypeNode {
           span: { start: typeId.span.start, end: ctx.previous().span.end },
         };
 
-  while (ctx.match(TokenType.LBRACKET)) {
-    const indexType = parseTypeNode(ctx);
-    const bracketEnd = ctx.consume(
-      TokenType.RBRACKET,
-      "Expected ']' after index type",
-    ).span.end;
-    resultType = {
-      kind: "IndexedAccessTypeNode",
-      objectType: resultType,
-      indexType,
-      span: { start: resultType.span.start, end: bracketEnd },
-    };
-  }
-  return resultType;
+  return parseIndexedAccessSuffix(ctx, resultType);
 }
 
 export function parseEffectTypeNode(ctx: TypesParserContext): EffectTypeNode {
