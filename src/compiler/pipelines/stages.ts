@@ -7,6 +7,7 @@ import {
   SymbolFlags,
   TypeFlags,
   type Checker,
+  type Symbol as TypeScriptSymbol,
   type Type,
 } from "typescript71/sync";
 import { type Expression, type PipelineExpression } from "../../ast/types.js";
@@ -60,6 +61,21 @@ export function inferStages(
     isRecordOrStructType,
   } = classifyTypes(checker, sourceFile);
   let pendingDiagnostic: PipelineResolutionError | undefined;
+
+  function companionProperty(sym: TypeScriptSymbol, fnName: string) {
+    const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
+    return (
+      checker.getPropertyOfType(symType, fnName) ??
+      sym.getExports().get(ts.escapeLeadingUnderscores(fnName))
+    );
+  }
+
+  function stageReturnType(prop: TypeScriptSymbol) {
+    const type = checker.getTypeOfSymbolAtLocation(prop, sourceFile);
+    const resultType = type.getCallSignatures()[0]?.getReturnType();
+    // A data-last method returns a function waiting for the piped value.
+    return resultType?.getCallSignatures()[0]?.getReturnType() ?? resultType;
+  }
 
   // 1. Process pipelines stage-by-stage
   for (const pipeline of pipelines) {
@@ -296,19 +312,9 @@ export function inferStages(
             false,
           );
           if (sym && fnName) {
-            const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
-            const prop =
-              checker.getPropertyOfType(symType, fnName) ??
-              sym.getExports().get(ts.escapeLeadingUnderscores(fnName));
+            const prop = companionProperty(sym, fnName);
             if (prop) {
-              const propType = checker.getTypeOfSymbolAtLocation(
-                prop,
-                sourceFile,
-              );
-              let ret = propType.getCallSignatures()[0]?.getReturnType();
-              if (ret && ret.getCallSignatures().length > 0) {
-                ret = ret.getCallSignatures()[0].getReturnType();
-              }
+              const ret = stageReturnType(prop);
               if (ret) {
                 currentType = ret;
                 currentCompanion = companionForType(ret);
@@ -746,23 +752,13 @@ export function inferStages(
               false,
             );
           if (sym) {
-            const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
-            const prop =
-              checker.getPropertyOfType(symType, fnName) ??
-              sym.getExports().get(ts.escapeLeadingUnderscores(fnName));
+            const prop = companionProperty(sym, fnName);
             if (prop) {
               stageResolutions.set(stage.span.start.offset, {
                 module: currentCompanion,
                 method: fnName,
               });
-              const propType = checker.getTypeOfSymbolAtLocation(
-                prop,
-                sourceFile,
-              );
-              let ret = propType.getCallSignatures()[0]?.getReturnType();
-              if (ret && ret.getCallSignatures().length > 0) {
-                ret = ret.getCallSignatures()[0].getReturnType();
-              }
+              const ret = stageReturnType(prop);
               if (ret) {
                 currentType = ret;
                 currentCompanion = companionForType(ret);
