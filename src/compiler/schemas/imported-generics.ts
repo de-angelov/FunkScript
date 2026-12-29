@@ -1,3 +1,4 @@
+import { schemaTypeSupport } from "./type-support.js";
 import type {
   Program,
   SchemaDeclaration,
@@ -101,22 +102,10 @@ export function genericExportResolver(
         supportsReference(type, supportsArgument)
       );
     };
-    const supports = (type: TypeNode): boolean => {
-      if (type.kind === "ParenthesizedTypeNode") return supports(type.typeNode);
-      if (type.kind === "LiteralTypeNode") return true;
-      if (type.kind === "ArrayTypeNode") return supports(type.elementType);
-      if (type.kind === "UnionTypeNode") return type.types.every(supports);
-      if (type.kind === "RecordTypeNode")
-        return type.fields.every(
-          (field) =>
-            field.name.name !== "__proto__" &&
-            !field.optional &&
-            supports(field.typeAnnotation),
-        );
-      return (
-        type.kind === "TypeReferenceNode" && supportsReference(type, supports)
-      );
-    };
+    const supports = schemaTypeSupport(
+      supportsReference,
+      (field) => !field.optional,
+    );
     if (decl.body.kind === "RecordSchema") {
       return decl.body.fields.every(
         (field) =>

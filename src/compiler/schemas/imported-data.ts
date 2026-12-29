@@ -1,3 +1,4 @@
+import { schemaTypeSupport } from "./type-support.js";
 import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import {
   builtinContainerArity,
@@ -66,40 +67,31 @@ export function createDataResolver({ targetOf, schemaExport }: SchemaModules) {
       )
     )
       return false;
-    const supports = (type: TypeNode): boolean => {
-      if (type.kind === "ParenthesizedTypeNode") return supports(type.typeNode);
-      if (type.kind === "LiteralTypeNode") return true;
-      if (type.kind === "ArrayTypeNode") return supports(type.elementType);
-      if (type.kind === "UnionTypeNode") return type.types.every(supports);
-      if (type.kind === "RecordTypeNode")
-        return type.fields.every(
-          (field) =>
-            field.name.name !== "__proto__" &&
-            !field.defaultValue &&
-            supports(field.typeAnnotation),
+    const supports = schemaTypeSupport(
+      (type, supports) => {
+        const name = type.name.name;
+        if (isGenericSchemaPrimitive(name, isShadowed))
+          return !type.typeArgs?.length;
+        const containerArity = builtinContainerArity(name, isShadowed);
+        if (
+          (name === "Array" || name === "Option") &&
+          containerArity === 1 &&
+          type.typeArgs?.length === 1
+        )
+          return supports(type.typeArgs[0]);
+        if (
+          name === "Record" &&
+          containerArity === 2 &&
+          type.typeArgs?.length === 2
+        )
+          return supports(type.typeArgs[0]) && supports(type.typeArgs[1]);
+        return (
+          !type.typeArgs?.length &&
+          resolveDataLocal(program, file, name, seen, decl)
         );
-      if (type.kind !== "TypeReferenceNode") return false;
-      const name = type.name.name;
-      if (isGenericSchemaPrimitive(name, isShadowed))
-        return !type.typeArgs?.length;
-      const containerArity = builtinContainerArity(name, isShadowed);
-      if (
-        (name === "Array" || name === "Option") &&
-        containerArity === 1 &&
-        type.typeArgs?.length === 1
-      )
-        return supports(type.typeArgs[0]);
-      if (
-        name === "Record" &&
-        containerArity === 2 &&
-        type.typeArgs?.length === 2
-      )
-        return supports(type.typeArgs[0]) && supports(type.typeArgs[1]);
-      return (
-        !type.typeArgs?.length &&
-        resolveDataLocal(program, file, name, seen, decl)
-      );
-    };
+      },
+      (field) => !field.defaultValue,
+    );
     if (decl.body.kind === "RefinementSchema")
       return supports(decl.body.baseType);
     if (decl.body.kind === "RecordSchema") {

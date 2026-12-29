@@ -1,3 +1,4 @@
+import { schemaTypeSupport } from "../compiler/schemas/type-support.js";
 import type {
   SchemaDeclaration,
   TaggedUnionSchema,
@@ -162,21 +163,9 @@ export function emitGenericDataSchema(
       supportsReference(type, supportsArgument, false)
     );
   };
-  const supports = (type: TypeNode): boolean => {
-    if (type.kind === "ParenthesizedTypeNode") return supports(type.typeNode);
-    if (type.kind === "LiteralTypeNode") return true;
-    if (type.kind === "ArrayTypeNode") return supports(type.elementType);
-    if (type.kind === "UnionTypeNode") return type.types.every(supports);
-    if (type.kind === "RecordTypeNode")
-      return type.fields.every(
-        (field) =>
-          field.name.name !== "__proto__" && supports(field.typeAnnotation),
-      );
-    return (
-      type.kind === "TypeReferenceNode" &&
-      supportsReference(type, supports, true)
-    );
-  };
+  const supports = schemaTypeSupport((type, recurse) =>
+    supportsReference(type, recurse, true),
+  );
   if (decl.body.kind === "RecordSchema") {
     for (const field of decl.body.fields) {
       if (field.name.name === "__proto__" || !supports(field.typeAnnotation)) {
