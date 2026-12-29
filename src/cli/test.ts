@@ -2,9 +2,14 @@ import { isBunRuntime } from "../bun-env.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import * as path from "node:path";
-import { FunkScriptError, isFileNotFoundError } from "../errors.js";
 import { parseTestArgs } from "./args.js";
 import { isBunAvailable } from "./build-bun.js";
 import { runDoctests } from "./doctest.js";
@@ -68,40 +73,35 @@ export const testCommand = (args: string[]) =>
 
       const bridgeDir = path.resolve(FUNKSCRIPT_CACHE_DIR, "bun-tests");
       const bridges: string[] = [];
+      let runDir: string | undefined;
 
-      try {
-        let funTargets: string[] = [];
-        if (explicitFunFiles.length > 0) {
-          funTargets = explicitFunFiles;
-        } else if (nonFunArgs.every((arg) => arg.startsWith("-"))) {
-          const allFun = yield* Effect.tryPromise({
-            try: () => findFunFiles(process.cwd()),
-            catch: () => [],
-          });
-          funTargets = allFun.filter((f) =>
-            /\.(test|spec)\.(fun|funx)$/.test(f),
+      let funTargets: string[] = [];
+      if (explicitFunFiles.length > 0) {
+        funTargets = explicitFunFiles;
+      } else if (nonFunArgs.every((arg) => arg.startsWith("-"))) {
+        const allFun = yield* Effect.tryPromise({
+          try: () => findFunFiles(process.cwd()),
+          catch: () => [],
+        });
+        funTargets = allFun.filter((f) => /\.(test|spec)\.(fun|funx)$/.test(f));
+      }
+
+      if (funTargets.length > 0) {
+        mkdirSync(bridgeDir, { recursive: true });
+        runDir = mkdtempSync(path.join(bridgeDir, "run-"));
+        for (const [index, file] of funTargets.entries()) {
+          const absPath = path.resolve(file);
+          const baseName = path
+            .basename(file)
+            .replace(/\.(fun|funx)$/, "")
+            .replace(/[^a-zA-Z0-9_-]/g, "_");
+          const bridgeFile = path.join(
+            runDir,
+            `__fun_${index}_${baseName}.test.ts`,
           );
+          writeFileSync(bridgeFile, `import ${JSON.stringify(absPath)};\n`);
+          bridges.push(bridgeFile);
         }
-
-        if (funTargets.length > 0) {
-          mkdirSync(bridgeDir, { recursive: true });
-          for (const file of funTargets) {
-            const absPath = path.resolve(file);
-            const baseName = path
-              .basename(file)
-              .replace(/\.(fun|funx)$/, "")
-              .replace(/[^a-zA-Z0-9_-]/g, "_");
-            const bridgeFile = path.join(
-              bridgeDir,
-              `__fun_${baseName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.test.ts`,
-            );
-            writeFileSync(bridgeFile, `import ${JSON.stringify(absPath)};\n`);
-            bridges.push(bridgeFile);
-          }
-        }
-      } catch (error) {
-        // Fall back to direct execution
-        if (!(error instanceof FunkScriptError)) throw error;
       }
 
       const bunArgs = [
@@ -113,13 +113,8 @@ export const testCommand = (args: string[]) =>
       ];
 
       const cleanup = () => {
-        for (const b of bridges) {
-          try {
-            unlinkSync(b);
-          } catch (error) {
-            // Bridge already removed
-            if (!isFileNotFoundError(error)) throw error;
-          }
+        if (runDir !== undefined) {
+          rmSync(runDir, { recursive: true, force: true });
         }
       };
 
