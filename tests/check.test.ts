@@ -2721,3 +2721,24 @@ export safe = (r: Result<Number, String>) => Result["isSuccess"](r)`,
   for (const d of errors)
     expect(d.suggestedAction).toContain("Effect.fromResult");
 });
+
+it("tracks throwing accessors on immutable module aliases without flagging unrelated records", async () => {
+  const result = await Effect.runPromise(
+    typeCheckSource(
+      `import { Result as R } from "effect"
+alias = R
+again = alias
+custom = { getOrThrow: (x: Number) => x }
+export safe = custom.getOrThrow(1)
+export direct = (r: R.Result<Number, String>) => alias.getOrThrow(r)
+export piped = (r: R.Result<Number, String>) => r |> again.getOrThrow
+export indexed = (r: R.Result<Number, String>) => again["getOrThrow"](r)`,
+      "src/module-alias.fun",
+    ),
+  );
+  const errors = result.diagnostics.filter((d) => d.code === "THROW");
+  expect(
+    errors.map((d) => d.line),
+    result.formattedOutput,
+  ).toEqual([6, 7, 8]);
+});

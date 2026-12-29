@@ -53,50 +53,56 @@ export function throwingAccessorResolver(
           functions.set(spec.local.name, owner);
     }
   }
-  return (target: AstInspectNode | null) => {
-    if (!target) return;
-    const label = astName(target);
-    // Follow immutable aliases only. Cycles can occur in invalid source.
+  // Follow immutable aliases for both functions and their receivers. Stop at
+  // parameters, mutable bindings and cycles instead of guessing their values.
+  function resolve(node: AstInspectNode | null): AstInspectNode | null {
     const seen = new Set<AstInspectNode>();
-    while (target.kind === "Identifier") {
-      const name = astName(target);
-      if (!name || !target.span || seen.has(target)) return;
-      seen.add(target);
-      const binding = local(name, target.span.start.offset);
-      if (!binding) {
-        const owner =
-          functions.get(name) ??
-          (!external.has(name) && accessors.has(name) ? "Option" : undefined);
-        if (owner) return { owner, label: label ?? name };
-        return;
-      }
-      if (!binding.initializer) return;
-      target = binding.initializer;
+    while (node?.kind === "Identifier" || node?.kind === "UpperIdentifier") {
+      const name = astName(node);
+      if (!name || !node.span || seen.has(node)) return null;
+      const binding = local(name, node.span.start.offset);
+      if (!binding) break;
+      seen.add(node);
+      node = binding.initializer ?? null;
     }
-    const offset = target.span?.start.offset;
-    const shadowed = (name: string) =>
-      offset !== undefined && local(name, offset);
-    const member = staticMember(target);
-    if (!member?.property || !accessors.has(member.property)) return;
-    if (member.object) {
+    return node;
+  }
+  return (target: AstInspectNode | null) => {
+    const label = astName(target);
+    const resolved = resolve(target);
+    if (!resolved) return;
+    const name = astName(resolved);
+    if (resolved.kind === "Identifier" && name) {
       const owner =
-        modules.get(member.object) ??
-        (external.has(member.object) ? undefined : member.object);
-      if (owner && owners.has(owner) && !shadowed(member.object))
-        return { owner, label: label ?? member.object + "." + member.property };
+        functions.get(name) ??
+        (!external.has(name) && accessors.has(name) ? "Option" : undefined);
+      if (owner) return { owner, label: label ?? name };
+      return;
     }
-    const nested = staticMember(astChild(target, "object"));
+    const member = staticMember(resolved);
+    if (!member?.property || !accessors.has(member.property)) return;
+    const receiver = resolve(astChild(resolved, "object"));
+    const object = astName(receiver);
+    if (object) {
+      const owner =
+        modules.get(object) ?? (external.has(object) ? undefined : object);
+      if (owner && owners.has(owner))
+        return {
+          owner,
+          label: label ?? (member.object ?? object) + "." + member.property,
+        };
+    }
+    const nested = staticMember(receiver);
+    const root = astName(resolve(astChild(receiver, "object")));
     if (
-      nested?.object &&
-      roots.has(nested.object) &&
-      !shadowed(nested.object) &&
-      nested.property &&
+      root &&
+      roots.has(root) &&
+      nested?.property &&
       owners.has(nested.property)
     )
       return {
         owner: nested.property,
-        label:
-          label ?? [nested.object, nested.property, member.property].join("."),
+        label: label ?? [root, nested.property, member.property].join("."),
       };
   };
 }
