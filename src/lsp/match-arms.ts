@@ -1,21 +1,10 @@
-import { flattenPattern, isCatchAllBranch } from "../ast/patterns.js";
-import { collectBindingNames } from "../ast/bindings.js";
-import { nullishRefinementType } from "../ast/fields.js";
+import { collectMatchScopes } from "./match-scope.js";
+import { missingVariants } from "./match-coverage.js";
 import {
   type CodeAction,
   CodeActionKind,
   type Range,
 } from "vscode-languageserver/node";
-import type {
-  BindingDeclaration,
-  EffectBindStatement,
-  MatchArm,
-  FunctionExpression,
-  MatchExpression,
-  Pattern,
-  RecordSchema,
-  TypeNode,
-} from "../ast/types.js";
 import {
   getParsedDocument,
   type ParsedDocumentCache,
@@ -25,42 +14,6 @@ import {
   lineLengthAt,
   lineTextAt,
 } from "./text-document.js";
-
-interface VariantInfo {
-  name: string;
-  fields: string[];
-}
-
-const BUILTIN_SCHEMAS = new Map<string, VariantInfo[]>([
-  [
-    "Option",
-    [
-      { name: "Some", fields: ["value"] },
-      { name: "None", fields: [] },
-    ],
-  ],
-  [
-    "Result",
-    [
-      { name: "Success", fields: ["success"] },
-      { name: "Failure", fields: ["failure"] },
-    ],
-  ],
-]);
-
-function getTypeName(typeNode: TypeNode | undefined): string | undefined {
-  if (!typeNode || !("name" in typeNode)) return undefined;
-  const nameNode = typeNode.name;
-  if (
-    nameNode &&
-    typeof nameNode === "object" &&
-    "name" in nameNode &&
-    typeof nameNode.name === "string"
-  ) {
-    return nameNode.name;
-  }
-  return undefined;
-}
 
 export function findFillMatchArmsCodeActions(
   source: string,
@@ -73,169 +26,11 @@ export function findFillMatchArmsCodeActions(
   const program = getParsedDocument(source, uri, cache).ast;
   if (!program) return [];
 
-  // 1. Collect all declared tagged union schemas in the module
-  const schemas = new Map<string, VariantInfo[]>(BUILTIN_SCHEMAS);
-  const nullishAliases = new Set<string>();
-  const recordSchemas = new Map<string, RecordSchema>();
-  const variantToSchema = new Map<string, string>();
-
-  // Register built-in variants
-  for (const [schemaName, variants] of BUILTIN_SCHEMAS.entries()) {
-    for (const v of variants) {
-      variantToSchema.set(v.name, schemaName);
-    }
-  }
-
-  // Register local schemas
-  for (const entry of program.body) {
-    const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
-    if (
-      decl.kind === "SchemaDeclaration" &&
-      decl.body.kind === "RecordSchema"
-    ) {
-      recordSchemas.set(decl.id.name, decl.body);
-    } else if (
-      decl.kind === "SchemaDeclaration" &&
-      decl.body.kind === "RefinementSchema" &&
-      nullishRefinementType(
-        decl.body.baseType,
-        decl.body.refinement,
-        program.body,
-      )
-    ) {
-      nullishAliases.add(decl.id.name);
-    }
-    if (
-      decl.kind === "SchemaDeclaration" &&
-      decl.body.kind === "TaggedUnionSchema"
-    ) {
-      const variants: VariantInfo[] = decl.body.variants.map((v) => ({
-        name: v.name.name,
-        fields: v.fields.map((f) => f.name.name),
-      }));
-      schemas.set(decl.id.name, variants);
-      for (const v of variants) {
-        variantToSchema.set(v.name, decl.id.name);
-      }
-    }
-  }
-
-  // 2. Find MatchExpressions in the AST
-  const matchExprs: MatchExpression[] = [];
-  const nullishMatches = new Set<MatchExpression>();
-  const matchTypes = new Map<MatchExpression, string>();
-  type Scope = Map<string, TypeNode | undefined>;
-  const visit = (node: unknown, parent: Scope): void => {
-    if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      for (const item of node) visit(item, parent);
-      return;
-    }
-    const n = node as Record<string, unknown>;
-    let scope = parent;
-    switch (n.kind) {
-      case "FunctionExpression":
-        scope = new Map(parent);
-        for (const param of (node as FunctionExpression).params) {
-          for (const name of collectBindingNames(param.name))
-            scope.set(
-              name,
-              param.name.kind === "Identifier"
-                ? param.typeAnnotation
-                : undefined,
-            );
-        }
-        break;
-      case "MatchArm":
-        scope = new Map(parent);
-        for (const name of collectBindingNames((node as MatchArm).pattern))
-          scope.delete(name);
-        break;
-      case "BlockStatement":
-      case "EffectBlockExpression":
-      case "ParBlockExpression":
-        scope = new Map(parent);
-        break;
-      case "BindingDeclaration":
-      case "EffectBindStatement": {
-        const binding = node as BindingDeclaration | EffectBindStatement;
-        visit(
-          binding.kind === "BindingDeclaration" ? binding.init : binding.effect,
-          scope,
-        );
-        for (const name of collectBindingNames(binding.id))
-          scope.set(
-            name,
-            binding.kind === "BindingDeclaration" &&
-              binding.id.kind === "Identifier"
-              ? binding.typeAnnotation
-              : undefined,
-          );
-        return;
-      }
-    }
-
-    if (n.kind === "MatchExpression" && !n.isCatch) {
-      const expr = node as MatchExpression;
-      matchExprs.push(expr);
-      const scrutinee = expr.scrutinee;
-      const receiver =
-        scrutinee?.kind === "Identifier"
-          ? scrutinee
-          : scrutinee?.kind === "MemberExpression" &&
-              scrutinee.object.kind === "Identifier"
-            ? scrutinee.object
-            : undefined;
-      if (receiver) {
-        let type = scope.get(receiver.name);
-        if (type) {
-          if (
-            scrutinee?.kind === "MemberExpression" &&
-            type.kind === "RecordTypeNode"
-          ) {
-            type = type.fields.find(
-              (field) => field.name.name === scrutinee.property.name,
-            )?.typeAnnotation;
-          } else if (
-            scrutinee?.kind === "MemberExpression" &&
-            type.kind === "TypeReferenceNode"
-          ) {
-            const field = recordSchemas
-              .get(type.name.name)
-              ?.fields.find(
-                (field) => field.name.name === scrutinee.property.name,
-              );
-            type =
-              field &&
-              (nullishRefinementType(
-                field.typeAnnotation,
-                field.refinement,
-                program.body,
-              ) ??
-                field.typeAnnotation);
-          } else if (scrutinee?.kind === "MemberExpression") {
-            type = undefined;
-          }
-          const name = getTypeName(type);
-          if (name) matchTypes.set(expr, name);
-          if (name && (name === "JSNullish" || nullishAliases.has(name)))
-            nullishMatches.add(expr);
-        }
-      }
-    }
-
-    for (const key of Object.keys(n)) {
-      if (key === "span") continue;
-      visit(n[key], scope);
-    }
-  };
-
-  visit(program, new Map());
-
+  const scopes = collectMatchScopes(program);
   const doc = createTextDocument(source, uri);
   const actions: CodeAction[] = [];
 
-  for (const matchExpr of matchExprs) {
+  for (const matchExpr of scopes.matchExprs) {
     const mStartLine = matchExpr.span.start.line - 1;
     const mEndLine = matchExpr.span.end.line - 1;
 
@@ -244,89 +39,8 @@ export function findFillMatchArmsCodeActions(
       continue;
     }
 
-    const patterns = matchExpr.arms.flatMap((arm) =>
-      flattenPattern(arm.pattern),
-    );
-    const unguarded = matchExpr.arms.flatMap((arm) =>
-      arm.guard ? [] : flattenPattern(arm.pattern),
-    );
-    if (unguarded.some(isCatchAllBranch)) continue;
-    const handledVariants = new Set<string>();
-    for (const pattern of unguarded) {
-      if (
-        pattern.kind === "ConstructorPattern" &&
-        pattern.args.every(isCatchAllBranch)
-      )
-        handledVariants.add(pattern.constructorName.name);
-    }
-
-    const annotated = matchTypes.get(matchExpr);
-    let targetSchema =
-      annotated && schemas.has(annotated) ? annotated : undefined;
-    if (!targetSchema) {
-      for (const pattern of patterns) {
-        if (pattern.kind !== "ConstructorPattern") continue;
-        const variant = pattern.constructorName.name;
-        targetSchema = variantToSchema.get(variant);
-        if (targetSchema) break;
-      }
-    }
-
-    let missing: VariantInfo[];
-    if (nullishMatches.has(matchExpr)) {
-      let success = false;
-      let nullValue = false;
-      let undefinedValue = false;
-      const markNullishPattern = (pattern: Pattern): void => {
-        if (pattern.kind !== "ConstructorPattern") return;
-        if (
-          pattern.constructorName.name === "Some" &&
-          pattern.args.length === 1 &&
-          (pattern.args[0].kind === "VariablePattern" ||
-            pattern.args[0].kind === "WildcardPattern")
-        )
-          success = true;
-        if (
-          pattern.constructorName.name === "None" &&
-          pattern.args.length === 0
-        ) {
-          nullValue = undefinedValue = true;
-          return;
-        }
-        if (
-          pattern.constructorName.name !== "None" ||
-          pattern.args.length !== 1
-        )
-          return;
-        const failure = pattern.args[0];
-        if (
-          failure.kind === "VariablePattern" ||
-          failure.kind === "WildcardPattern"
-        ) {
-          nullValue = true;
-          undefinedValue = true;
-        } else if (
-          failure.kind === "ConstructorPattern" &&
-          failure.args.length === 0
-        ) {
-          if (failure.constructorName.name === "Null") nullValue = true;
-          if (failure.constructorName.name === "Undefined")
-            undefinedValue = true;
-        }
-      };
-      unguarded.forEach(markNullishPattern);
-      missing = [
-        ...(!success ? [{ name: "Some", fields: ["value"] }] : []),
-        ...(!nullValue ? [{ name: "None(Null)", fields: [] }] : []),
-        ...(!undefinedValue ? [{ name: "None(Undefined)", fields: [] }] : []),
-      ];
-    } else {
-      if (!targetSchema || !schemas.has(targetSchema)) continue;
-      const allVariants = schemas.get(targetSchema)!;
-      missing = allVariants.filter((v) => !handledVariants.has(v.name));
-    }
-
-    if (missing.length === 0) continue;
+    const missing = missingVariants(matchExpr, scopes);
+    if (!missing.length) continue;
 
     // Calculate arm indentation
     const matchLine = lineTextAt(doc, mStartLine) ?? "";
