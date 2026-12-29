@@ -1,3 +1,8 @@
+import type { EmitContext, ExpressionTools } from "./context.js";
+import { emitFunctionExpression } from "./functions.js";
+import { emitCallExpression } from "./calls.js";
+import { emitPipelineExpression } from "./pipelines.js";
+import { emitBinaryExpression, emitUnaryExpression } from "./operators.js";
 import {
   ProgramFacts,
   type AnalysisOptions,
@@ -5,7 +10,6 @@ import {
 import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
 import { codecMethods } from "../compiler/pipelines/codecs.js";
 import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
-import { emitTailLoop, tailArguments } from "./tailrec.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import { collectLocalBindings } from "./local-bindings.js";
 import { walkAst } from "../ast/walk.js";
@@ -14,7 +18,6 @@ import { TypeFlags } from "typescript71/sync";
 import { withTypeScript7Probe } from "../compiler/typescript7-probe.js";
 import { indentContinuation } from "./indent.js";
 import {
-  type BinaryExpression,
   type BindingDeclaration,
   type BindingTarget,
   type CallExpression,
@@ -39,7 +42,6 @@ import {
   type ParBlockExpression,
   type Parameter,
   type Pattern,
-  type PipelineExpression,
   type Program,
   type RecordExpression,
   type RecordPattern,
@@ -53,10 +55,8 @@ import {
   type TopLevelDeclaration,
   type TypeNode,
   type TypeParameter,
-  type UnaryExpression,
   type UpperIdentifier,
   type WhenStatement,
-  type Span,
 } from "../ast/types.js";
 import { FunkScriptError, StaticSchemaError } from "../errors.js";
 import {
@@ -65,10 +65,7 @@ import {
   emitErrorDeclaration,
   emitServiceDeclaration,
   emitTopLevelDeclaration,
-  emitUnpackedRecordPattern,
-  extractRecordFields,
   isPrimitiveType,
-  patternHasOptionalField,
 } from "./declarations.js";
 import {
   emitJsxAttribute,
@@ -80,25 +77,14 @@ import {
   emitJsxText,
 } from "./jsx.js";
 import { MatchEmitter, type RecordFieldInfo } from "./match.js";
-import {
-  AUTO_NEW_CONSTRUCTORS,
-  BANNED_INSTANCE_METHODS,
-  BANNED_OBJECT_STATIC_METHODS,
-  EFFECT_MODULE_NAMES,
-  NATIVE_CONSTRUCTOR_NAMES,
-} from "./catalogs.js";
+import { NATIVE_CONSTRUCTOR_NAMES } from "./catalogs.js";
 
 export { EFFECT_MODULE_NAMES } from "./catalogs.js";
 import {
   COMPANION_IMPORT_SOURCE,
   type PipelineCompanionModule,
 } from "../compiler/pipelines/catalog.js";
-import {
-  ES_TOOLKIT_METHODS,
-  PipelineResolver,
-  isPipelineRunner,
-  type StageResolution,
-} from "../compiler/pipelines/resolution.js";
+import { type StageResolution } from "../compiler/pipelines/resolution.js";
 import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
 import { emitSchemaDeclaration, emitSchemaTypeField } from "./schemas.js";
 import type { SchemaTypeFieldOptions } from "./schema-type-field.js";
@@ -174,35 +160,7 @@ export interface EmitterOptions extends AnalysisOptions {
   preserveFunImports?: boolean;
 }
 
-function getRootCalleeName(node: Expression): string | null {
-  if (node.kind === "Identifier" || node.kind === "UpperIdentifier") {
-    return node.name;
-  }
-  if (node.kind === "MemberExpression") {
-    return getRootCalleeName(node.object);
-  }
-  if (node.kind === "CallExpression") {
-    return getRootCalleeName(node.callee);
-  }
-  return null;
-}
-
-export function isEffectModule(moduleName: string): boolean {
-  return EFFECT_MODULE_NAMES.has(moduleName);
-}
-
-interface EmitContext {
-  readonly inPipelineStage: boolean;
-  readonly currentPlaceholderParam: string | null;
-  readonly inTryContext: boolean;
-  readonly pendingTryThunk: boolean;
-  readonly pendingTryRecord: boolean;
-  readonly activeSchemaParameters?: ReadonlySet<string>;
-  /** Property access already applies field defaults; do not rebuild the base object. */
-  readonly suppressRecordDefaults?: boolean;
-  /** The record initializes an annotated binding, so literal types are contextual. */
-  readonly contextualRecord?: boolean;
-}
+export { isEffectModule } from "./catalogs.js";
 
 function programContainsJsx(program: Program): boolean {
   let found = false;
@@ -385,6 +343,35 @@ export class Emitter {
     );
     return name;
   }
+
+  private readonly expressionTools: ExpressionTools = {
+    state: () => this.emitCtx,
+    effectImports: this.effectImports,
+    esToolkitImports: this.esToolkitImports,
+    serviceParameterTypes: this.serviceParameterTypes,
+    localBindingScopes: this.localBindingScopes,
+    requireOptionTry: () => {
+      this.needsOptionTry = true;
+    },
+    requireMutative: () => {
+      this.needsMutative = true;
+    },
+    requireReferenceEquality: () => {
+      this.needsReferenceEquality = true;
+    },
+    withEmitContext: this.withEmitContext.bind(this),
+    emitCodecCall: this.emitCodecCall.bind(this),
+    emitDbg: this.emitDbg.bind(this),
+    emitFromNullish: this.emitFromNullish.bind(this),
+    checkRepeatedDecode: this.checkRepeatedDecode.bind(this),
+    emitTryArgument: this.emitTryArgument.bind(this),
+    isTargetNativeCategory: this.isTargetNativeCategory.bind(this),
+    withPlaceholderParam: this.withPlaceholderParam.bind(this),
+    emitMatchExpression: this.emitMatchExpression.bind(this),
+    fieldType: this.fieldType.bind(this),
+    isRecordType: this.isRecordType.bind(this),
+    propsRecordType: this.propsRecordType.bind(this),
+  };
 
   constructor(
     private program?: Program,
@@ -938,69 +925,12 @@ export class Emitter {
     return false;
   }
 
-  private isHtmlPropsType(type?: TypeNode): boolean {
-    if (!type) return false;
-    if (type.kind === "TypeReferenceNode" && type.name.name === "HtmlProps")
-      return true;
-    if (type.kind === "IntersectionTypeNode") {
-      return type.types.some((t) => this.isHtmlPropsType(t));
-    }
-    return false;
-  }
-
   public isOptionalValue(expr: Expression): boolean {
     if (expr.kind === "Identifier") return this.isOptionalParameter(expr.name);
     if (expr.kind === "MemberExpression")
       return this.recordField(expr)?.optional ?? false;
     if (expr.kind === "IndexExpression") return true;
     return false;
-  }
-
-  private validateRecordDefault(
-    value: Expression,
-    currentParamNames: Set<string>,
-    subsequentParamNames: Set<string>,
-  ): void {
-    const visit = (
-      item: unknown,
-      parent?: Record<string, unknown>,
-      key?: string,
-    ): void => {
-      if (!item || typeof item !== "object") return;
-      if (Array.isArray(item)) {
-        for (const child of item) visit(child, parent, key);
-        return;
-      }
-      const node = item as Record<string, unknown>;
-      if (node.kind === "Identifier" && typeof node.name === "string") {
-        if (
-          (parent?.kind === "MemberExpression" && key === "property") ||
-          (parent?.kind === "FieldEntry" && key === "key")
-        )
-          return;
-        if (currentParamNames.has(node.name)) {
-          throw new FunkScriptError(
-            `Defaulted record field cannot reference its own record parameter '${node.name}'`,
-            node.span as Span | undefined,
-          );
-        }
-        if (subsequentParamNames.has(node.name)) {
-          throw new FunkScriptError(
-            `Parameter '${node.name}' cannot be referenced in a default value before its declaration`,
-            node.span as Span | undefined,
-          );
-        }
-      }
-      for (const [childKey, child] of Object.entries(node)) {
-        if (
-          childKey !== "span" &&
-          childKey !== "typeAnnotation" &&
-          childKey !== "returnType"
-        )
-          visit(child, node, childKey);
-      }
-    };
-    visit(value);
   }
 
   public emitBindingDeclaration(
@@ -1142,13 +1072,13 @@ export class Emitter {
       case "TypedHole":
         return `(() => { throw new Error("Typed hole reached: ${expr.label || "???"}"); })()`;
       case "PipelineExpression":
-        return this.emitPipelineExpression(expr);
+        return emitPipelineExpression(this, this.expressionTools, expr);
       case "BinaryExpression":
-        return this.emitBinaryExpression(expr);
+        return emitBinaryExpression(this, this.expressionTools, expr);
       case "UnaryExpression":
-        return this.emitUnaryExpression(expr);
+        return emitUnaryExpression(this, this.expressionTools, expr);
       case "CallExpression":
-        return this.emitCallExpression(expr);
+        return emitCallExpression(this, this.expressionTools, expr);
       case "ServiceLayerExpression": {
         if (expr.service.kind === "UpperIdentifier") {
           const service = this.facts.services.get(expr.service.name);
@@ -1221,7 +1151,7 @@ export class Emitter {
       case "ArrayExpression":
         return `[${expr.elements.map((e) => this.emitExpression(e)).join(", ")}]`;
       case "FunctionExpression":
-        return this.emitFunctionExpression(expr);
+        return emitFunctionExpression(this, this.expressionTools, expr);
       case "MutBlockExpression":
         this.needsMutative = true;
         return `create(${this.emitMutativeRecipe(expr)})`;
@@ -1455,282 +1385,6 @@ export class Emitter {
     return this.emitCodec(name, schema, inputs[0]);
   }
 
-  private emitCallExpression(expr: CallExpression): string {
-    if (expr.args.length === 1)
-      this.checkRepeatedDecode(expr.args[0], expr.callee);
-    const codec = this.emitCodecCall(expr, false);
-    if (codec !== undefined) return codec;
-    if (expr.isTailCall) return `new $TailNext(${tailArguments(this, expr)})`;
-    if (
-      !this.isUserBinding("dbg") &&
-      expr.callee.kind === "Identifier" &&
-      expr.callee.name === "dbg"
-    ) {
-      return this.emitDbg(expr.args);
-    }
-
-    if (
-      expr.callee.kind === "MemberExpression" &&
-      (expr.callee.object.kind === "Identifier" ||
-        expr.callee.object.kind === "UpperIdentifier") &&
-      expr.callee.object.name === "Option" &&
-      (expr.callee.property.name === "fromNullishOr" ||
-        expr.callee.property.name === "fromNullishOrElse")
-    ) {
-      return this.emitFromNullish(expr.callee.property.name, expr.args);
-    }
-
-    if (
-      expr.callee.kind === "Identifier" &&
-      (expr.callee.name === "fromNullishOr" ||
-        expr.callee.name === "fromNullishOrElse") &&
-      !this.isUserBinding(expr.callee.name)
-    ) {
-      return this.emitFromNullish(expr.callee.name, expr.args);
-    }
-
-    if (
-      expr.callee.kind === "Identifier" &&
-      (expr.callee.name === "parseInt" || expr.callee.name === "parseFloat")
-    ) {
-      throw new FunkScriptError(
-        `'${expr.callee.name}()' is banned by the Effect style guide because it produces NaN on invalid input. Use 'Number.parse(s)' instead for total parsing returning Option<number>.`,
-        expr.callee.span,
-      );
-    }
-
-    if (
-      (expr.callee.kind === "UpperIdentifier" ||
-        expr.callee.kind === "Identifier") &&
-      expr.callee.name === "URL" &&
-      !this.emitCtx.inTryContext
-    ) {
-      throw new FunkScriptError(
-        `'URL(...)' is unsafe because URL constructors throw on malformed input. Guard it with 'js URL(...)', 'Result.try(() => URL(...))', or 'Option.try(() => URL(...))'.`,
-        expr.callee.span,
-      );
-    }
-
-    if (
-      expr.callee.kind === "MemberExpression" &&
-      (expr.callee.object.kind === "Identifier" ||
-        expr.callee.object.kind === "UpperIdentifier") &&
-      expr.callee.object.name === "Option" &&
-      expr.callee.property.name === "try"
-    ) {
-      this.needsOptionTry = true;
-      const emittedArgs = expr.args.map((a) => this.emitTryArgument(a));
-      return `optionTry(${emittedArgs.join(", ")})`;
-    }
-
-    if (
-      expr.callee.kind === "MemberExpression" &&
-      (expr.callee.object.kind === "Identifier" ||
-        expr.callee.object.kind === "UpperIdentifier") &&
-      expr.callee.object.name === "Result" &&
-      expr.callee.property.name === "try"
-    ) {
-      this.effectImports.add("Result");
-      const emittedArgs = expr.args.map((a) => this.emitTryArgument(a));
-      return `Result.try(${emittedArgs.join(", ")})`;
-    }
-
-    if (expr.callee.kind === "MemberExpression") {
-      const prop = expr.callee.property.name;
-      const root = getRootCalleeName(expr.callee.object);
-      const objName =
-        expr.callee.object.kind === "Identifier" ||
-        expr.callee.object.kind === "UpperIdentifier"
-          ? expr.callee.object.name
-          : null;
-
-      if (
-        (objName === "Number" || objName === "globalThis") &&
-        (prop === "parseInt" || prop === "parseFloat")
-      ) {
-        throw new FunkScriptError(
-          `'${objName}.${prop}()' is banned by the Effect style guide because it produces NaN on invalid input. Use 'Number.parse(s)' instead for total parsing returning Option<number>.`,
-          expr.callee.property.span,
-        );
-      }
-
-      if (
-        (objName === "JSON" || objName === "globalThis") &&
-        prop === "parse" &&
-        !this.emitCtx.inTryContext
-      ) {
-        throw new FunkScriptError(
-          `'JSON.parse()' is unsafe because it throws on malformed input. Guard it with 'js JSON.parse(...)', 'Result.try(() => JSON.parse(...))', or use 'decodeJson(MySchema)'.`,
-          expr.callee.property.span,
-        );
-      }
-
-      if (
-        (objName === "Math" || objName === "globalThis") &&
-        prop === "random"
-      ) {
-        throw new FunkScriptError(
-          `'Math.random()' is banned by the Effect style guide because it is unmanaged and non-deterministic. Use 'Random.next' or 'Random.nextIntBetween' instead.`,
-          expr.callee.property.span,
-        );
-      }
-
-      if (
-        (expr.callee.object.kind === "Identifier" ||
-          expr.callee.object.kind === "UpperIdentifier") &&
-        expr.callee.object.name === "Object" &&
-        BANNED_OBJECT_STATIC_METHODS.has(prop)
-      ) {
-        const replacement = BANNED_OBJECT_STATIC_METHODS.get(prop)!;
-        throw new FunkScriptError(
-          `'Object.${prop}()' is banned by the Effect style guide. Use ${replacement} instead.`,
-          expr.callee.property.span,
-        );
-      }
-
-      const isAllowed =
-        root !== null &&
-        (root[0] === root[0].toUpperCase() ||
-          EFFECT_MODULE_NAMES.has(root) ||
-          EFFECT_BUILTIN_MODULES.has(root));
-
-      if (
-        !isAllowed &&
-        !this.activeDraftParams.has(root ?? "") &&
-        BANNED_INSTANCE_METHODS.has(prop)
-      ) {
-        const info = BANNED_INSTANCE_METHODS.get(prop)!;
-        if (
-          this.isTargetNativeCategory(expr.callee.object, info.category, prop)
-        ) {
-          if (["push", "pop", "shift", "unshift", "splice"].includes(prop)) {
-            throw new FunkScriptError(
-              `In-place mutation '.${prop}()' is quarantined in FunkScript. Use '${info.replacement}(...)' or pipeline '${info.pipeline}' instead, or isolate mutable edits inside 'mut (draft) => { ... }'.`,
-              expr.callee.property.span,
-            );
-          } else {
-            throw new FunkScriptError(
-              `Native ${info.category} method '.${prop}()' is banned by the Effect style guide. Use '${info.replacement}(...)' or pipeline '${info.pipeline}' instead.`,
-              expr.callee.property.span,
-            );
-          }
-        }
-      }
-
-      if (
-        (expr.callee.object.kind === "Identifier" ||
-          expr.callee.object.kind === "UpperIdentifier") &&
-        EFFECT_BUILTIN_MODULES.has(expr.callee.object.name)
-      ) {
-        this.effectImports.add(expr.callee.object.name);
-      }
-    }
-
-    if (
-      (expr.callee.kind === "UpperIdentifier" ||
-        expr.callee.kind === "Identifier") &&
-      (expr.callee.name === "Map" || expr.callee.name === "WeakMap") &&
-      expr.args.length === 1 &&
-      !this.isUserBinding(expr.callee.name)
-    ) {
-      return `new ${expr.callee.name}(${this.emitExpression(expr.args[0])} as any)`;
-    }
-
-    if (this.options.constructorCalls?.has(expr.callee.span.end.offset)) {
-      return `new ${this.emitExpression(expr.callee)}(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
-    }
-
-    if (
-      (expr.callee.kind === "UpperIdentifier" ||
-        expr.callee.kind === "Identifier") &&
-      AUTO_NEW_CONSTRUCTORS.has(expr.callee.name) &&
-      !this.isUserBinding(expr.callee.name)
-    ) {
-      return `new ${expr.callee.name}(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
-    }
-
-    if (
-      expr.callee.kind === "MemberExpression" &&
-      AUTO_NEW_CONSTRUCTORS.has(expr.callee.property.name) &&
-      expr.callee.object.kind === "Identifier" &&
-      (expr.callee.object.name === "globalThis" ||
-        expr.callee.object.name === "window")
-    ) {
-      return `new ${this.emitExpression(expr.callee)}(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
-    }
-
-    if (
-      (expr.callee.kind === "UpperIdentifier" ||
-        expr.callee.kind === "Identifier") &&
-      expr.callee.name === "Brand" &&
-      !this.isUserBinding(expr.callee.name)
-    ) {
-      this.effectImports.add("Schema");
-      return `Schema.brand(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
-    }
-
-    const isPipelineStageCall = this.emitCtx.inPipelineStage;
-    return this.withEmitContext({ inPipelineStage: false }, () => {
-      if (
-        this.options.markPipelineSources &&
-        !isPipelineStageCall &&
-        expr.callee.kind === "Identifier" &&
-        expr.args.length >= 1
-      ) {
-        const fnName = expr.callee.name;
-        if (!this.isUserBinding(fnName)) {
-          const firstArg = this.emitExpression(expr.args[0]);
-          const restArgs = expr.args
-            .slice(1)
-            .map((a) => this.emitExpression(a));
-          const markedFirstArg = `__funkscriptDirectCall(${expr.span.start.offset}, ${firstArg})`;
-          return `${fnName}(${[markedFirstArg, ...restArgs].join(", ")})`;
-        }
-      }
-
-      if (this.options.directCallResolutions?.has(expr.span.start.offset)) {
-        const res = this.options.directCallResolutions.get(
-          expr.span.start.offset,
-        )!;
-        if (isEffectModule(res.module)) {
-          this.effectImports.add(res.module);
-        }
-        const callee = `${res.module}.${res.method ?? (expr.callee as Identifier).name}`;
-        return `${callee}(${expr.args.map((a) => this.emitExpression(a)).join(", ")})`;
-      }
-
-      if (
-        expr.callee.kind === "Identifier" &&
-        !this.isUserBinding(expr.callee.name) &&
-        ES_TOOLKIT_METHODS.has(expr.callee.name)
-      ) {
-        this.esToolkitImports.add(expr.callee.name);
-      }
-
-      const emittedCallee = this.emitExpression(expr.callee);
-      const calleeCode =
-        this.options.markCallCallees && !isPipelineStageCall
-          ? `__funkscriptCallCallee(${expr.callee.span.end.offset}, ${emittedCallee})`
-          : emittedCallee;
-      return `${calleeCode}(${expr.args
-        .map((a) => {
-          const emitted = this.emitExpression(a);
-          if (this.options.forwardNullArguments?.has(a.span.start.offset)) {
-            this.effectImports.add("Option");
-            return `Option.getOrNull(${emitted})`;
-          }
-          if (this.options.forwardOptionalArguments?.has(a.span.start.offset)) {
-            this.effectImports.add("Option");
-            return `Option.getOrUndefined(${emitted})`;
-          }
-          return this.options.markCallArguments
-            ? `__funkscriptCallArgument(${a.span.start.offset}, ${emitted})`
-            : emitted;
-        })
-        .join(", ")})`;
-    });
-  }
-
   private checkRepeatedDecode(input: Expression, stage: Expression): void {
     if (input.kind !== "Identifier") return;
     const type = this.getTypeNodeForIdentifier(input.name);
@@ -1772,191 +1426,6 @@ export class Emitter {
     );
   }
 
-  private emitPipelineExpression(expr: PipelineExpression): string {
-    this.effectImports.add("pipe");
-
-    const resolver = new PipelineResolver({
-      isEffectModule,
-      bindings: this.bindings,
-      pipelineCompanions: this.options.pipelineCompanions,
-      allowAmbiguousPipeline: this.options.allowAmbiguousPipeline,
-      sourceType: (source) => this.getTypeNodeForExpression(source),
-      isLocalName: (name) =>
-        this.variableTypeScopes.some((scope) => scope.has(name)),
-      isUserBinding: (name) => this.isUserBinding(name),
-      effectImports: this.effectImports,
-      esToolkitImports: this.esToolkitImports,
-    });
-
-    // Flatten left-nested pipelines: a |> b |> c
-    const stages: Expression[] = [];
-    let curr: Expression = expr;
-    let deferredSource = false;
-
-    while (curr.kind === "PipelineExpression") {
-      stages.unshift(curr.right);
-      if (curr.deferred) {
-        deferredSource = true;
-        curr = curr.left;
-        break;
-      }
-      curr = curr.left;
-    }
-    stages.unshift(curr);
-    if (!deferredSource && stages[1]) this.checkRepeatedDecode(curr, stages[1]);
-
-    let preferredCompanion = resolver.inferPipelineCompanion(stages[0]);
-    const emittedStages = stages.map((s, idx) => {
-      if (idx === 0) {
-        return this.withEmitContext({ inPipelineStage: false }, () => {
-          const value = this.emitExpression(s);
-          const emitted = deferredSource ? `() => (${value})` : value;
-          return this.options.markPipelineSources
-            ? `__funkscriptPipelineSource(${s.span.start.offset}, ${emitted})`
-            : emitted;
-        });
-      }
-      return this.withEmitContext({ inPipelineStage: true }, () => {
-        if (
-          idx === 1 &&
-          deferredSource &&
-          s.kind === "Identifier" &&
-          [
-            "sync",
-            "suspend",
-            "promise",
-            "try",
-            "tryPromise",
-            "failSync",
-          ].includes(s.name) &&
-          !this.isUserBinding(s.name)
-        ) {
-          this.effectImports.add("Effect");
-          return s.name === "try" || s.name === "tryPromise"
-            ? `(__thunk) => Effect.${s.name}(__thunk)`
-            : `Effect.${s.name}`;
-        }
-        if (
-          idx === 1 &&
-          deferredSource &&
-          s.kind === "MemberExpression" &&
-          s.object.kind === "UpperIdentifier" &&
-          s.object.name === "Effect" &&
-          (s.property.name === "try" || s.property.name === "tryPromise")
-        ) {
-          this.effectImports.add("Effect");
-          return `(__thunk) => Effect.${s.property.name}(__thunk)`;
-        }
-        if (s.kind === "MatchExpression" && s.isCatch) {
-          return this.emitMatchExpression(s);
-        }
-        if (s.kind === "MutBlockExpression") {
-          this.needsMutative = true;
-          return `(__mutInput) => create(__mutInput, ${this.emitMutativeRecipe(s)})`;
-        }
-
-        if (!this.isUserBinding("fromNullishOr")) {
-          if (s.kind === "Identifier" && s.name === "fromNullishOr") {
-            return this.emitFromNullish("fromNullishOr");
-          }
-        }
-
-        if (!this.isUserBinding("fromNullishOrElse")) {
-          if (
-            s.kind === "CallExpression" &&
-            s.callee.kind === "Identifier" &&
-            s.callee.name === "fromNullishOrElse"
-          ) {
-            return this.emitFromNullish("fromNullishOrElse", s.args);
-          }
-        }
-
-        if (!this.isUserBinding("dbg")) {
-          if (s.kind === "Identifier" && s.name === "dbg") {
-            return this.emitDbg(undefined, true);
-          }
-          if (
-            s.kind === "CallExpression" &&
-            s.callee.kind === "Identifier" &&
-            s.callee.name === "dbg"
-          ) {
-            return this.emitDbg(s.args, true);
-          }
-        }
-
-        // Evaluate the argument once outside the generated lambda. A fresh
-        // RegExp ignores lastIndex and never mutates a caller's global/sticky regex.
-        if (
-          s.kind === "CallExpression" &&
-          s.callee.kind === "Identifier" &&
-          s.callee.name === "test" &&
-          !this.isUserBinding("test")
-        ) {
-          if (s.args.length !== 1)
-            throw new FunkScriptError(
-              "The test pipeline stage expects one RegExp argument.",
-              s.span,
-            );
-          const pattern = this.emitExpression(s.args[0]);
-          preferredCompanion = "Boolean";
-          return `((re: RegExp) => (text: string) => new globalThis.RegExp(re).test(text))(${pattern})`;
-        }
-
-        if (s.kind === "CallExpression" && !resolver.hasPlaceholder(s)) {
-          const codec = this.emitCodecCall(s, true);
-          if (codec !== undefined) return codec;
-        }
-
-        const resolvedStage = resolver.resolvePipelineStage(
-          s,
-          preferredCompanion,
-          this.options.stageResolutions?.get(s.span.start.offset),
-        );
-        if (
-          resolvedStage.kind === "MemberExpression" &&
-          resolvedStage.object.kind === "UpperIdentifier" &&
-          resolvedStage.object.name === "Effect" &&
-          isPipelineRunner(resolvedStage.property.name)
-        ) {
-          preferredCompanion = undefined;
-        }
-
-        // Check if stage has placeholder '_'
-        if (resolver.hasPlaceholder(resolvedStage)) {
-          return this.withPlaceholderParam((placeholderParam) => {
-            const body = this.emitExpression(resolvedStage);
-            const formattedBody =
-              resolvedStage.kind === "RecordExpression" ? `(${body})` : body;
-            return `(${placeholderParam}) => ${formattedBody}`;
-          });
-        }
-
-        if (idx === 1 && s.kind === "MatchExpression" && !s.isCatch) {
-          return this.emitMatchExpression(
-            s,
-            this.getTypeNodeForExpression(stages[0]),
-            stages[0],
-            this.options.pipelineStageInputCompanions?.get(s.span.start.offset),
-          );
-        }
-
-        return this.emitExpression(resolvedStage);
-      });
-    });
-
-    const checkedStages = this.options.markPipelineSources
-      ? emittedStages.map((stage, index) =>
-          index === 0
-            ? stage
-            : `(__funkscriptPipelineValue) => __funkscriptPipelineStage(${stages[index].span.start.offset}, ${stage}, __funkscriptPipelineValue)`,
-        )
-      : emittedStages;
-    const formattedStages = checkedStages.map((stage) =>
-      indentContinuation(stage, 2),
-    );
-    return `pipe(\n  ${formattedStages.join(",\n  ")}\n)`;
-  }
-
   public isUserBinding(name: string): boolean {
     return (
       this.bindings.has(name) ||
@@ -1977,153 +1446,6 @@ export class Emitter {
       !this.parameterScopes.some((scope) => scope.has(name)) &&
       !this.localBindingScopes.some((scope) => scope.has(name))
     );
-  }
-
-  private emitBinaryExpression(expr: BinaryExpression): string {
-    const precedence = (operator: string): number => {
-      switch (operator) {
-        case "or":
-          return 2;
-        case "and":
-          return 3;
-        case "#=":
-        case "#!":
-        case "@=":
-        case "@!":
-          return 4;
-        case "<":
-        case "<=":
-        case ">":
-        case ">=":
-          return 5;
-        case "+":
-        case "-":
-          return 6;
-        case "*":
-        case "/":
-        case "%":
-          return 7;
-        default:
-          return 6;
-      }
-    };
-    const parentPrecedence = precedence(expr.operator);
-    const emitOperand = (
-      operand: Expression,
-      side: "left" | "right",
-      parenthesize: boolean,
-    ): string => {
-      let emitted = this.emitExpression(operand);
-      if (operand.kind === "FunctionExpression") emitted = `(${emitted})`;
-      if (parenthesize && operand.kind === "BinaryExpression") {
-        const childPrecedence = precedence(operand.operator);
-        if (
-          childPrecedence < parentPrecedence ||
-          (childPrecedence === parentPrecedence && side === "right")
-        ) {
-          emitted = `(${emitted})`;
-        }
-      }
-      return emitted;
-    };
-    const markBoolean = (operand: Expression, emitted: string) =>
-      this.options.markBooleanOperands
-        ? `__funkscriptBooleanOperand(${operand.span.start.offset}, ${JSON.stringify(expr.operator)}, ${emitted})`
-        : emitted;
-    // Calls and primitive equality do not need grouping; operators do.
-    switch (expr.operator) {
-      case "+": {
-        const literalKind = (node: Expression) => {
-          if (node.kind === "StringLiteral" || node.kind === "TemplateLiteral")
-            return "string";
-          if (
-            node.kind === "NumberLiteral" ||
-            (node.kind === "UnaryExpression" && node.operator === "-")
-          )
-            return "number";
-          if (node.kind === "BooleanLiteral") return "boolean";
-          return undefined;
-        };
-        const a = literalKind(expr.left);
-        const b = literalKind(expr.right);
-        if (a && b && a !== b && (a === "string" || b === "string")) {
-          throw new FunkScriptError(
-            "Cannot mix a string and a non-string with '+'. Use string interpolation for text or parse the number first.",
-            expr.span,
-          );
-        }
-        const left = emitOperand(expr.left, "left", true);
-        const right = emitOperand(expr.right, "right", true);
-        if (this.options.guardAddition)
-          return `__funkscriptAdd(${left}, ${right})`;
-        if (this.options.markStringConversions) {
-          const offset = expr.span.start.offset;
-          return `__funkscriptStringOperand(${offset}, "+", ${left}) + __funkscriptStringOperand(${offset}, "+", ${right})`;
-        }
-        return `${left} + ${right}`;
-      }
-      case "and":
-        return `${markBoolean(expr.left, emitOperand(expr.left, "left", true))} && ${markBoolean(expr.right, emitOperand(expr.right, "right", true))}`;
-      case "or":
-        return `${markBoolean(expr.left, emitOperand(expr.left, "left", true))} || ${markBoolean(expr.right, emitOperand(expr.right, "right", true))}`;
-      case "@=":
-        if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
-          throw new Error(
-            `Reference identity operator '@=' cannot be used with primitive values; use '#=' or '#!' for value equality`,
-          );
-        }
-        this.needsReferenceEquality = true;
-        return `referenceEquals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)})`;
-      case "@!":
-        if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
-          throw new Error(
-            `Reference identity operator '@!' cannot be used with primitive values; use '#=' or '#!' for value equality`,
-          );
-        }
-        this.needsReferenceEquality = true;
-        return `(!referenceEquals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)}))`;
-      case "#=":
-        if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
-          return `${emitOperand(expr.left, "left", true)} === ${emitOperand(expr.right, "right", true)}`;
-        }
-        this.effectImports.add("Equal");
-        return `Equal.equals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)})`;
-      case "#!":
-        if (this.isPrimitive(expr.left) || this.isPrimitive(expr.right)) {
-          return `${emitOperand(expr.left, "left", true)} !== ${emitOperand(expr.right, "right", true)}`;
-        }
-        this.effectImports.add("Equal");
-        return `(!Equal.equals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)}))`;
-      case "<":
-      case "<=":
-      case ">":
-      case ">=": {
-        const left = emitOperand(expr.left, "left", true);
-        const right = emitOperand(expr.right, "right", true);
-        if (!this.options.markNumericComparisonOperands) {
-          return `${left} ${expr.operator} ${right}`;
-        }
-        const mark = (operand: string, offset: number) =>
-          `__funkscriptNumericOperand(${offset}, ${JSON.stringify(expr.operator)}, ${operand})`;
-        return `${mark(left, expr.left.span.start.offset)} ${expr.operator} ${mark(right, expr.right.span.start.offset)}`;
-      }
-      default: {
-        const left = emitOperand(expr.left, "left", true);
-        const right = emitOperand(expr.right, "right", true);
-        return `${left} ${expr.operator} ${right}`;
-      }
-    }
-  }
-
-  private emitUnaryExpression(expr: UnaryExpression): string {
-    let arg = this.emitExpression(expr.argument);
-    if (
-      expr.argument.kind === "BinaryExpression" ||
-      (expr.operator === "-" && expr.argument.kind === "UnaryExpression")
-    ) {
-      arg = `(${arg})`;
-    }
-    return `${expr.operator === "not" ? "!" : "-"}${arg}`;
   }
 
   private emitInTryContext(arg: Expression): string {
@@ -2276,362 +1598,7 @@ export class Emitter {
     expr: FunctionExpression,
     name: string,
   ): string {
-    return this.emitFunctionExpression(expr, name);
-  }
-
-  private emitFunctionExpression(
-    expr: FunctionExpression,
-    traceName?: string,
-  ): string {
-    const isTryThunk = this.emitCtx.pendingTryThunk;
-    const prevPrimitiveIdentifiers = new Set(this.primitiveIdentifiers);
-    try {
-      return this.withEmitContext(
-        {
-          pendingTryThunk: false,
-          inTryContext: isTryThunk,
-          inPipelineStage: false,
-          currentPlaceholderParam: null,
-          contextualRecord: false,
-        },
-        () => {
-          for (const p of expr.params) {
-            const isPrim = this.isPrimitiveType(p.typeAnnotation);
-            for (const n of this.collectBindingNames(p.name)) {
-              if (isPrim) {
-                this.primitiveIdentifiers.add(n);
-              } else {
-                this.primitiveIdentifiers.delete(n);
-              }
-            }
-          }
-          const params = expr.params
-            .map((p, index) => {
-              const rest = p.isRest ? "..." : "";
-              let name = this.emitBindingTarget(p.name);
-              if (p.name.kind === "RecordPattern") {
-                let recType: TypeNode | undefined = p.typeAnnotation;
-                if (recType?.kind === "TypeReferenceNode") {
-                  recType = this.getRecordTypeNode(recType.name.name);
-                }
-                const recFields =
-                  recType?.kind === "RecordTypeNode"
-                    ? extractRecordFields(recType, (name) =>
-                        this.getRecordTypeNode(name),
-                      )
-                    : undefined;
-                if (patternHasOptionalField(p.name, recFields)) {
-                  name = `$funkscriptParam${index}`;
-                }
-              }
-              let typeAnn = "";
-              if (p.typeAnnotation) {
-                const base = this.emitTypeNode(p.typeAnnotation);
-                typeAnn = `: ${base}`;
-              }
-              const defaultValue = p.defaultValue
-                ? ` = ${this.emitExpression(p.defaultValue)}`
-                : "";
-              return `${rest}${name}${typeAnn}${defaultValue}`;
-            })
-            .join(", ");
-          const typeParams = this.emitTypeParameters(expr.typeParams, true);
-          const retType = expr.returnType
-            ? `: ${this.emitTypeNode(expr.returnType)}`
-            : "";
-
-          const records = new Map<
-            string,
-            Map<string, RecordFieldInfo> | undefined
-          >();
-          const recordDefaults: string[] = [];
-          expr.params.forEach((param, paramIndex) => {
-            if (param.name.kind === "RecordPattern") {
-              let recType: TypeNode | undefined = param.typeAnnotation;
-              if (recType?.kind === "TypeReferenceNode") {
-                recType = this.getRecordTypeNode(recType.name.name) ?? recType;
-              }
-              const recFields =
-                recType?.kind === "RecordTypeNode"
-                  ? extractRecordFields(recType, (name) =>
-                      this.getRecordTypeNode(name),
-                    )
-                  : undefined;
-              if (patternHasOptionalField(param.name, recFields)) {
-                recordDefaults.push(
-                  ...emitUnpackedRecordPattern({
-                    pat: param.name,
-                    basePath: `$funkscriptParam${paramIndex}`,
-                    fieldsMap: recFields,
-                    emitBindingTarget: (target) =>
-                      this.emitBindingTarget(target),
-                    addEffectImport: (name) => this.effectImports.add(name),
-                    indent: "  ",
-                    onRecordBinding: (varName, fields) => {
-                      records.set(varName, fields);
-                    },
-                  }),
-                );
-              }
-              return;
-            }
-            if (param.name.kind !== "Identifier") return;
-            const paramName = param.name.name;
-            const declared = param.typeAnnotation;
-            if (this.isHtmlPropsType(declared)) {
-              records.set(paramName, undefined);
-              return;
-            }
-            let recordType: TypeNode | undefined =
-              declared?.kind === "TypeReferenceNode"
-                ? this.getRecordTypeNode(declared.name.name)
-                : declared;
-            recordType ??= this.propsRecordType(declared);
-            if (recordType?.kind !== "RecordTypeNode") {
-              records.set(paramName, undefined);
-              return;
-            }
-            const fields = recordType.fields;
-            const nestedFields = (
-              type: TypeNode,
-            ): Map<string, RecordFieldInfo> | undefined => {
-              if (type.kind !== "RecordTypeNode") {
-                return undefined;
-              }
-              const result = new Map<string, RecordFieldInfo>();
-              for (const field of type.fields) {
-                const children = nestedFields(field.typeAnnotation);
-                result.set(field.name.name, {
-                  optional: Boolean(field.optional),
-                  fields: children,
-                });
-              }
-              return [...result.values()].some(
-                (field) => field.optional || field.fields,
-              )
-                ? result
-                : undefined;
-            };
-            if (
-              !fields.some(
-                (field) =>
-                  field.optional ||
-                  field.defaultValue ||
-                  nestedFields(field.typeAnnotation),
-              )
-            ) {
-              records.set(paramName, undefined);
-              return;
-            }
-            const mapped = new Map<string, RecordFieldInfo>();
-            fields.forEach((field) => {
-              const binding = field.defaultValue
-                ? `${paramName}$${field.name.name}`
-                : undefined;
-              if (field.defaultValue) {
-                const currentParamNames = new Set(
-                  this.collectBindingNames(expr.params[paramIndex].name),
-                );
-                const subsequentParamNames = new Set(
-                  expr.params
-                    .slice(paramIndex + 1)
-                    .flatMap((p) => this.collectBindingNames(p.name)),
-                );
-                this.validateRecordDefault(
-                  field.defaultValue,
-                  currentParamNames,
-                  subsequentParamNames,
-                );
-                this.needsWithDefault = true;
-                recordDefaults.push(
-                  `  const ${binding} = withDefault(${paramName}.${field.name.name}, ${this.emitExpression(field.defaultValue)});`,
-                );
-              }
-              const children = nestedFields(field.typeAnnotation);
-              mapped.set(field.name.name, {
-                optional: Boolean(field.optional),
-                defaultBinding: binding,
-                fields: children,
-              });
-            });
-            records.set(paramName, mapped);
-          });
-          if (expr.body.kind === "BlockStatement") {
-            for (const stmt of expr.body.statements) {
-              if (
-                stmt.kind !== "BindingDeclaration" ||
-                stmt.isMut ||
-                stmt.isJs ||
-                !("name" in stmt.id) ||
-                records.has(stmt.id.name)
-              )
-                continue;
-              if (stmt.init.kind === "Identifier") {
-                const fields = records.get(stmt.init.name);
-                if (
-                  !fields ||
-                  [...fields.values()].some((field) => field.defaultBinding)
-                )
-                  continue;
-                records.set(stmt.id.name, fields);
-              } else if (stmt.init.kind === "RecordExpression") {
-                const fields = new Map<string, RecordFieldInfo>();
-                let hasTracked = false;
-                for (const prop of stmt.init.entries) {
-                  if (prop.kind === "SpreadEntry") {
-                    if (prop.argument.kind === "Identifier") {
-                      const spreadFields = records.get(prop.argument.name);
-                      if (spreadFields) {
-                        for (const [key, info] of spreadFields) {
-                          if (info.optional) hasTracked = true;
-                          fields.set(key, {
-                            optional: info.optional,
-                            defaultBinding: undefined,
-                            fields: info.fields,
-                          });
-                        }
-                      }
-                    }
-                  } else if (
-                    prop.kind === "FieldEntry" ||
-                    prop.kind === "ShorthandEntry"
-                  ) {
-                    const keyName = prop.key.name;
-                    if (keyName) {
-                      fields.set(keyName, {
-                        optional: false,
-                        defaultBinding: undefined,
-                        fields: undefined,
-                      });
-                    }
-                  }
-                }
-                if (hasTracked) {
-                  records.set(stmt.id.name, fields);
-                }
-              }
-            }
-          }
-          const paramScopeEntries: [string, boolean][] = [];
-          const varTypeEntries: [string, TypeNode | undefined][] = [];
-          for (const p of expr.params) {
-            if (p.name.kind === "RecordPattern") {
-              let recType: TypeNode | undefined =
-                p.typeAnnotation ?? this.serviceParameterTypes.get(p);
-              if (recType?.kind === "TypeReferenceNode") {
-                recType = this.getRecordTypeNode(recType.name.name) ?? recType;
-              }
-              const recFields =
-                recType?.kind === "RecordTypeNode"
-                  ? extractRecordFields(recType, (name) =>
-                      this.getRecordTypeNode(name),
-                    )
-                  : undefined;
-              if (
-                this.isRecordType(recType) ||
-                patternHasOptionalField(p.name, recFields)
-              ) {
-                const collectParamsFromPattern = (
-                  pat: RecordPattern,
-                  fieldsMap?: Map<string, RecordFieldInfo>,
-                  typeNode?: TypeNode,
-                  parentIsOpt = false,
-                ) => {
-                  for (const f of pat.fields) {
-                    if (f.isRest) {
-                      paramScopeEntries.push([f.key.name, parentIsOpt]);
-                      varTypeEntries.push([f.key.name, undefined]);
-                      continue;
-                    }
-                    const info = fieldsMap?.get(f.key.name);
-                    const isOpt = parentIsOpt || info?.optional === true;
-                    const matchingFieldType = this.fieldType(
-                      typeNode,
-                      f.key.name,
-                    );
-                    if (f.pattern?.kind === "RecordPattern") {
-                      collectParamsFromPattern(
-                        f.pattern,
-                        info?.fields,
-                        matchingFieldType,
-                        isOpt,
-                      );
-                    } else if (f.pattern?.kind === "ArrayPattern") {
-                      const elemType =
-                        matchingFieldType?.kind === "ArrayTypeNode"
-                          ? matchingFieldType.elementType
-                          : undefined;
-                      for (const el of f.pattern.elements) {
-                        for (const n of this.collectBindingNames(el)) {
-                          paramScopeEntries.push([n, isOpt]);
-                          varTypeEntries.push([n, elemType]);
-                        }
-                      }
-                    } else {
-                      const varName =
-                        f.pattern?.kind === "VariablePattern"
-                          ? f.pattern.name.name
-                          : f.key.name;
-                      paramScopeEntries.push([varName, isOpt]);
-                      varTypeEntries.push([varName, matchingFieldType]);
-                    }
-                  }
-                };
-                collectParamsFromPattern(p.name, recFields, recType);
-                continue;
-              }
-            }
-            for (const n of this.collectBindingNames(p.name)) {
-              paramScopeEntries.push([n, false]);
-              varTypeEntries.push([
-                n,
-                p.typeAnnotation ?? this.serviceParameterTypes.get(p),
-              ]);
-            }
-          }
-          this.parameterScopes.push(new Map(paramScopeEntries));
-          this.variableTypeScopes.push(new Map(varTypeEntries));
-          this.recordScopes.push(records);
-          this.localBindingScopes.push(
-            collectLocalBindings(
-              expr.body.kind === "BlockStatement" ? expr.body.statements : [],
-            ),
-          );
-          try {
-            if (expr.isTailrec)
-              return `${typeParams}(${params})${retType} => {\n${emitTailLoop(this, expr)}\n}`;
-            if (
-              traceName &&
-              (expr.params.some((p) => p.defaultValue) ||
-                recordDefaults.length > 0)
-            ) {
-              const body = this.emitFunctionBody(expr.body);
-              const defaults = recordDefaults.length
-                ? `${recordDefaults.join("\n")}\n`
-                : "";
-              return `${typeParams}(${params})${retType} => {\n${defaults}  return Effect.fn(${JSON.stringify(traceName)})(() => {\n  ${indentContinuation(body, 2)}\n  })();\n}`;
-            }
-            let result: string;
-            if (expr.body.kind === "BlockStatement" || recordDefaults.length) {
-              const body = this.emitFunctionBody(expr.body);
-              result = `${typeParams}(${params})${retType} => {\n${[...recordDefaults, body].filter(Boolean).join("\n")}\n}`;
-            } else {
-              result = `${typeParams}(${params})${retType} => ${this.emitArrowExpression(expr.body)}`;
-            }
-            return traceName
-              ? `Effect.fn(${JSON.stringify(traceName)})(${result})`
-              : result;
-          } finally {
-            this.localBindingScopes.pop();
-            this.recordScopes.pop();
-            this.parameterScopes.pop();
-            this.variableTypeScopes.pop();
-          }
-        },
-      );
-    } finally {
-      this.primitiveIdentifiers = prevPrimitiveIdentifiers;
-    }
+    return emitFunctionExpression(this, this.expressionTools, expr, name);
   }
 
   public emitFunctionBody(body: FunctionBody): string {

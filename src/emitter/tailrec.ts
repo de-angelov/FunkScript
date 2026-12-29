@@ -10,13 +10,25 @@ function indent(code: string): string {
   return "  " + indentContinuation(code, 2);
 }
 
-export function tailArguments(ctx: Emitter, call: CallExpression): string {
+export function tailArguments(
+  ctx: Pick<Emitter, "emitExpression">,
+  call: CallExpression,
+): string {
   return `[${call.args.map((arg) => ctx.emitExpression(arg)).join(", ")}]`;
 }
 
 /** Lower checked tail positions directly. Pattern callbacks return a private
  * step object because a continue cannot cross a JavaScript function boundary. */
-export function emitTailLoop(ctx: Emitter, fn: FunctionExpression): string {
+export function emitTailLoop(
+  ctx: Pick<
+    Emitter,
+    | "emitExpression"
+    | "emitBindingTarget"
+    | "emitStatement"
+    | "emitFunctionBody"
+  >,
+  fn: FunctionExpression,
+): string {
   const names = fn.params.map((p) => ctx.emitBindingTarget(p.name));
   const slots = names.map((_, i) => `$tail${i}`);
   const initial = names

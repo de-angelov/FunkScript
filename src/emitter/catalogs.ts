@@ -382,3 +382,7 @@ export const NATIVE_CONSTRUCTOR_NAMES = new Set([
   "Boolean",
   "Array",
 ]);
+
+export function isEffectModule(moduleName: string): boolean {
+  return EFFECT_MODULE_NAMES.has(moduleName);
+}
