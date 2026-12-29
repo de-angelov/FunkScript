@@ -9,7 +9,7 @@ import {
 import { formatQueryReport, queryFiles } from "../compiler/query.js";
 import { toErrorMessage } from "../errors.js";
 import { COMMAND_PARSE_OPTIONS, tryParseCommandArgs } from "./args.js";
-import { findFunFiles } from "./io.js";
+import { scanFunFiles } from "./io.js";
 
 const USAGE =
   "Usage: funkscript query [file.fun|file.funx...] [--symbol <name>] [--escapes] [--json]";
@@ -108,13 +108,7 @@ function resolveQueryTargets(
           .catch(() => false),
       );
       const searchDir = hasSrc ? "src" : ".";
-      return yield* Effect.tryPromise({
-        try: () => findFunFiles(searchDir),
-        catch: (error: unknown) =>
-          new Error(
-            `Failed to scan files in '${searchDir}': ${toErrorMessage(error)}`,
-          ),
-      });
+      return yield* scanFunFiles(searchDir);
     }
 
     const resolved: string[] = [];
@@ -127,13 +121,7 @@ function resolveQueryTargets(
           ),
       });
       if (stat.isDirectory()) {
-        const nested = yield* Effect.tryPromise({
-          try: () => findFunFiles(target),
-          catch: (error: unknown) =>
-            new Error(
-              `Failed to scan files in '${target}': ${toErrorMessage(error)}`,
-            ),
-        });
+        const nested = yield* scanFunFiles(target);
         resolved.push(...nested);
       } else {
         resolved.push(target);

@@ -20,7 +20,7 @@ import {
 import { format } from "../formatter/index.js";
 import { auditIdiomaticFunkScript } from "../tooling/idiomatic.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
-import { checkNoTsPaths, findFunFiles } from "./io.js";
+import { checkNoTsPaths, scanFunFiles } from "./io.js";
 import { collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
@@ -109,13 +109,7 @@ export const checkCommand = (
         ))
       )
         return;
-      filesToCheck = yield* Effect.tryPromise({
-        try: () => findFunFiles(searchDir),
-        catch: (error: unknown) =>
-          new Error(
-            `Failed to scan files in '${searchDir}': ${toErrorMessage(error)}`,
-          ),
-      });
+      filesToCheck = yield* scanFunFiles(searchDir);
       if (filesToCheck.length === 0 && !oldFiles.size) {
         return yield* Console.error(
           "Usage: funkscript check [file.fun|file.funx...] [--idiomatic] [--no-ts]",
@@ -149,13 +143,7 @@ export const checkCommand = (
         });
         if (!stat) continue;
         if (stat.isDirectory()) {
-          const nested = yield* Effect.tryPromise({
-            try: () => findFunFiles(target),
-            catch: (error: unknown) =>
-              new Error(
-                `Failed to scan files in '${target}': ${toErrorMessage(error)}`,
-              ),
-          });
+          const nested = yield* scanFunFiles(target);
           filesToCheck.push(...nested);
         } else {
           filesToCheck.push(target);

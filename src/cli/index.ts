@@ -35,7 +35,7 @@ import { fmtCommand } from "./fmt.js";
 import { queryCommand } from "./query.js";
 import { initProject } from "./init.js";
 import { toErrorMessage } from "../errors.js";
-import { findFunFiles } from "./io.js";
+import { scanFunFiles } from "./io.js";
 import { pipelineStyleCommand } from "./pipeline-style.js";
 import { applyProjectPolicyFlags } from "./policy.js";
 import { startRepl } from "./repl.js";
@@ -167,13 +167,7 @@ const program = Effect.gen(function* () {
           ),
         );
         const sourceRoot = hasSrc ? "src" : ".";
-        const files = yield* Effect.tryPromise({
-          try: () => findFunFiles(sourceRoot),
-          catch: (error: unknown) =>
-            new Error(
-              `Failed to scan files in '${sourceRoot}': ${toErrorMessage(error)}`,
-            ),
-        });
+        const files = yield* scanFunFiles(sourceRoot);
         if (
           files.length &&
           !(yield* checkCliFiles(files, projectCheckOptions(projectPolicy)))

@@ -12,7 +12,7 @@ import type { FunkScriptProjectConfig } from "../compiler/project-config.js";
 import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { buildBunExecutable } from "./build-bun.js";
 import { watchBuild } from "./build-watch.js";
-import { checkNoTsPaths, findFunFiles, readFile, writeFile } from "./io.js";
+import { checkNoTsPaths, scanFunFiles, readFile, writeFile } from "./io.js";
 import { checkCliFiles, collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
 import {
@@ -93,13 +93,7 @@ export const buildCommand = (
           ))
         )
           return;
-        filesToBuild = yield* Effect.tryPromise({
-          try: () => findFunFiles(searchDir),
-          catch: (error: unknown) =>
-            new Error(
-              `Failed to scan files in '${searchDir}': ${toErrorMessage(error)}`,
-            ),
-        });
+        filesToBuild = yield* scanFunFiles(searchDir);
       } else {
         if (
           hasNoTsPolicy(projectPolicy, policyFlags) &&
@@ -120,13 +114,7 @@ export const buildCommand = (
           });
           if (stat.isDirectory()) {
             sourceRoots.push(absoluteTarget);
-            const nested = yield* Effect.tryPromise({
-              try: () => findFunFiles(target),
-              catch: (error: unknown) =>
-                new Error(
-                  `Failed to scan files in '${target}': ${toErrorMessage(error)}`,
-                ),
-            });
+            const nested = yield* scanFunFiles(target);
             filesToBuild.push(...nested);
           } else {
             const parts = absoluteTarget.split(path.sep);

@@ -23,15 +23,15 @@ export const writeFile = (filePath: string, content: string) =>
       new Error(`Failed to write file '${filePath}': ${toErrorMessage(error)}`),
   });
 
-export const findFunFiles = async (dir: string): Promise<string[]> => {
-  const matches = await fg.glob("**/*.{fun,funx}", {
-    cwd: dir,
-    onlyFiles: true,
-    dot: false,
-    ignore: FORMATTER_IGNORES,
+export const findFunFiles = (dir: string) => findFormatFiles(dir, true);
+
+export function scanFunFiles(dir: string) {
+  return Effect.tryPromise({
+    try: () => findFunFiles(dir),
+    catch: (error: unknown) =>
+      new Error(`Failed to scan files in '${dir}': ${toErrorMessage(error)}`),
   });
-  return matches.map((file) => path.join(dir, file));
-};
+}
 
 const FORMATTER_IGNORES = [
   "**/node_modules/**",
