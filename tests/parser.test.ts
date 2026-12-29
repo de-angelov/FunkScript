@@ -1117,3 +1117,24 @@ run = () => effect {
     });
   });
 });
+
+it("parses local discards consistently in functions and effects", () => {
+  const discard = {
+    kind: "BindingDeclaration",
+    id: { name: "_" },
+    init: { kind: "CallExpression" },
+  };
+  expect(
+    parse(`f = () =>
+  _ = log(1)
+  => 2`).body[0],
+  ).toMatchObject({
+    init: { body: { statements: [discard, { kind: "ReturnStatement" }] } },
+  });
+  expect(
+    parse(`f = effect {
+  _ = log(1)
+  => 2
+}`).body[0],
+  ).toMatchObject({ init: { body: [discard] } });
+});

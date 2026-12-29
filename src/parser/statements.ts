@@ -1,4 +1,5 @@
 import type {
+  BindingDeclaration,
   BlockStatement,
   DotPathExpression,
   EffectBlockExpression,
@@ -26,6 +27,36 @@ export type StatementParserContext = Parser;
 interface BlockOptions {
   isBraced: boolean;
   requireExplicitReturn?: boolean;
+}
+
+function isLocalBindingStart(ctx: StatementParserContext): boolean {
+  return (
+    ctx.check(TokenType.TAILREC) ||
+    ctx.check(TokenType.MUT) ||
+    (ctx.check(TokenType.IDENTIFIER) &&
+      (ctx.peekAhead(1).type === TokenType.EQ ||
+        ctx.peekAhead(1).type === TokenType.COLON)) ||
+    (ctx.check(TokenType.UNDERSCORE) &&
+      ctx.peekAhead(1).type === TokenType.EQ) ||
+    ctx.isDestructuringBindingStart()
+  );
+}
+
+function parseLocalBinding(ctx: StatementParserContext): BindingDeclaration {
+  if (!ctx.check(TokenType.UNDERSCORE)) return ctx.parseBindingDeclaration();
+  const start = ctx.peek().span.start;
+  ctx.advance();
+  ctx.consume(TokenType.EQ, "Expected '=' after discard");
+  const init = parseIndentedRhs(ctx);
+  ctx.consumeNewlineOrEof("Expected newline");
+  const span = { start, end: init.span.end };
+  return {
+    kind: "BindingDeclaration",
+    isMut: false,
+    id: { kind: "Identifier", name: "_", span },
+    init,
+    span,
+  };
 }
 
 function parseIndentedRhs(ctx: StatementParserContext): Expression {
@@ -107,55 +138,23 @@ function parseBlock(
           continue;
         }
 
-        if (
-          ctx.check(TokenType.TAILREC) ||
-          ctx.check(TokenType.MUT) ||
-          (ctx.check(TokenType.IDENTIFIER) &&
-            (ctx.peekAhead(1).type === TokenType.EQ ||
-              ctx.peekAhead(1).type === TokenType.COLON)) ||
-          (ctx.check(TokenType.UNDERSCORE) &&
-            ctx.peekAhead(1).type === TokenType.EQ) ||
-          ctx.isDestructuringBindingStart()
-        ) {
-          if (ctx.check(TokenType.UNDERSCORE)) {
-            const start = ctx.peek().span.start;
-            ctx.advance(); // consume '_'
-            ctx.advance(); // consume '='
-            const discardExpr = parseIndentedRhs(ctx);
-            ctx.consumeNewlineOrEof("Expected newline");
-            statements.push({
-              kind: "BindingDeclaration",
-              isMut: false,
-              id: {
-                kind: "Identifier",
-                name: "_",
-                span: { start, end: discardExpr.span.end },
-              },
-              init: discardExpr,
-              span: { start, end: discardExpr.span.end },
-            });
-          } else {
-            const bind = ctx.parseBindingDeclaration();
-            if (!isBraced) {
-              ctx.skipNewlines();
-              if (ctx.check(TokenType.DEDENT)) {
-                if (requireExplicitReturn) {
-                  missingReturnReported = true;
-                  throw new ParseError(FUNCTION_RETURN_DIAGNOSTIC, bind.span);
-                }
-                statements.push(bind);
-                if (
-                  bind.id.kind === "Identifier" ||
-                  bind.id.kind === "UpperIdentifier"
-                ) {
-                  finalExpression = bind.id;
-                }
-                break;
-              } else {
-                statements.push(bind);
+        if (isLocalBindingStart(ctx)) {
+          const discard = ctx.check(TokenType.UNDERSCORE);
+          const bind = parseLocalBinding(ctx);
+          statements.push(bind);
+          if (!discard && !isBraced) {
+            ctx.skipNewlines();
+            if (ctx.check(TokenType.DEDENT)) {
+              if (requireExplicitReturn) {
+                missingReturnReported = true;
+                throw new ParseError(FUNCTION_RETURN_DIAGNOSTIC, bind.span);
               }
-            } else {
-              statements.push(bind);
+              if (
+                bind.id.kind === "Identifier" ||
+                bind.id.kind === "UpperIdentifier"
+              )
+                finalExpression = bind.id;
+              break;
             }
           }
           ctx.skipNewlines();
@@ -466,37 +465,8 @@ export function parseEffectBlock(
         });
         ctx.skipNewlines();
         continue;
-      } else if (
-        ctx.check(TokenType.TAILREC) ||
-        ctx.check(TokenType.MUT) ||
-        (ctx.check(TokenType.IDENTIFIER) &&
-          (ctx.peekAhead(1).type === TokenType.EQ ||
-            ctx.peekAhead(1).type === TokenType.COLON)) ||
-        (ctx.check(TokenType.UNDERSCORE) &&
-          ctx.peekAhead(1).type === TokenType.EQ) ||
-        ctx.isDestructuringBindingStart()
-      ) {
-        if (ctx.check(TokenType.UNDERSCORE)) {
-          const start = ctx.peek().span.start;
-          ctx.advance(); // consume '_'
-          ctx.advance(); // consume '='
-          const discardExpr = parseIndentedRhs(ctx);
-          ctx.consumeNewlineOrEof("Expected newline");
-          body.push({
-            kind: "BindingDeclaration",
-            isMut: false,
-            id: {
-              kind: "Identifier",
-              name: "_",
-              span: { start, end: discardExpr.span.end },
-            },
-            init: discardExpr,
-            span: { start, end: discardExpr.span.end },
-          });
-        } else {
-          const bind = ctx.parseBindingDeclaration();
-          body.push(bind);
-        }
+      } else if (isLocalBindingStart(ctx)) {
+        body.push(parseLocalBinding(ctx));
       } else {
         // Expression - must be the final line or control flow
         const expr = ctx.parseExpression();
