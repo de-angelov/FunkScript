@@ -2006,3 +2006,16 @@ export negPow = (-3) ** 2
   expect(exports.rightAssocPow).toBe(512);
   expect(exports.negPow).toBe(9);
 });
+
+it("clears shadowed primitiveIdentifiers when destructuring records or arrays", async () => {
+  const res = await Effect.runPromise(
+    compileString(`
+schema Box = { value: Number }
+export f = (x: Number) => x
+export sameBox = (holder: { x: Box }, other: Box) =>
+  { x } = holder
+  => x #= other
+`),
+  );
+  expect(res.typescript).toContain("Equal.equals(x, other)");
+});

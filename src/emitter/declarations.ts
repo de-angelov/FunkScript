@@ -689,6 +689,10 @@ export function emitBindingDeclaration(
     } else {
       ctx.primitiveIdentifiers.delete(idName);
     }
+  } else {
+    for (const name of collectBindingNames(decl.id)) {
+      ctx.primitiveIdentifiers.delete(name);
+    }
   }
 
   const fieldsInfo =
