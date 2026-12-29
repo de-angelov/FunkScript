@@ -96,6 +96,23 @@ export function resolveBindingDeclaration(
   ownerUri: string;
   originInfo?: string;
 } | null {
+  const importedBinding = (localName: string) => {
+    const imported = findImportedDeclaration(
+      program,
+      uri,
+      localName,
+      documents,
+      cache,
+    );
+    if (imported?.decl.kind !== "BindingDeclaration") return null;
+    return {
+      decl: imported.decl,
+      ownerProgram: imported.program,
+      ownerSource: imported.doc.text,
+      ownerUri: imported.doc.uri,
+      originInfo: `imported from \`${imported.modulePath}\``,
+    };
+  };
   const def = new DefinitionFinder(usageLine, usageCol).find(program);
   if (def) {
     const declNode = def.declarationNode as AstDeclNode;
@@ -111,29 +128,8 @@ export function resolveBindingDeclaration(
     }
     if (raw.kind === "ImportSpecifier") {
       const localName = (raw.local ?? raw.imported).name;
-      const imported = findImportedDeclaration(
-        program,
-        uri,
-        localName,
-        documents,
-        cache,
-      );
-      if (imported && imported.decl.kind === "BindingDeclaration") {
-        const ownerProgram = tryParseProgram(
-          imported.doc.text,
-          imported.doc.uri,
-          cache,
-        );
-        if (ownerProgram) {
-          return {
-            decl: imported.decl,
-            ownerProgram,
-            ownerSource: imported.doc.text,
-            ownerUri: imported.doc.uri,
-            originInfo: `imported from \`${imported.modulePath}\``,
-          };
-        }
-      }
+      const binding = importedBinding(localName);
+      if (binding || localName === name) return binding;
     }
   }
 
@@ -153,30 +149,7 @@ export function resolveBindingDeclaration(
     }
   }
 
-  const imported = findImportedDeclaration(
-    program,
-    uri,
-    name,
-    documents,
-    cache,
-  );
-  if (imported && imported.decl.kind === "BindingDeclaration") {
-    const ownerProgram = tryParseProgram(
-      imported.doc.text,
-      imported.doc.uri,
-      cache,
-    );
-    if (ownerProgram) {
-      return {
-        decl: imported.decl,
-        ownerProgram,
-        ownerSource: imported.doc.text,
-        ownerUri: imported.doc.uri,
-        originInfo: `imported from \`${imported.modulePath}\``,
-      };
-    }
-  }
-  return null;
+  return importedBinding(name);
 }
 
 export function resolveRecordMemberEntry(
