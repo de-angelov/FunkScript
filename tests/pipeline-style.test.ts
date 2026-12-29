@@ -81,6 +81,12 @@ describe("pipeline style conversion", () => {
     });
     const quickfix = actions.find((action) => action.kind === "quickfix");
     expect(quickfix).toBeDefined();
+    const rewrite = actions.find(
+      (action) => action.title === "Use bare pipeline stages",
+    );
+    expect(rewrite?.edit).toEqual(quickfix?.edit);
+    expect(quickfix?.diagnostics).toEqual([diagnostic]);
+    expect(rewrite?.diagnostics).toBeUndefined();
     expect(quickfix?.title).toBe("Remove redundant pipeline prefix");
     expect(quickfix?.edit?.changes?.[uri]?.[0].newText).toContain(
       '|> startsWith("h")',

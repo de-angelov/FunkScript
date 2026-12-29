@@ -1,3 +1,4 @@
+import { pipelineStyleActions } from "./pipeline-actions.js";
 import { DocumentStore } from "./documents.js";
 import { ConfigWatcher } from "./config-watcher.js";
 import { RequestWorkers } from "./worker-manager.js";
@@ -12,7 +13,6 @@ import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
 
 import {
   createConnection,
-  CodeActionKind,
   StreamMessageWriter,
   TextDocumentSyncKind,
   type CodeAction,
@@ -61,10 +61,7 @@ import {
 } from "vscode-languageserver/node";
 import { loadFormatConfigForFile } from "../compiler/project-config.js";
 import { format, formatWithDetails } from "../formatter/index.js";
-import {
-  cachePipelineStyleCompilation,
-  convertPipelineStyle,
-} from "../tooling/pipeline-style.js";
+import { cachePipelineStyleCompilation } from "../tooling/pipeline-style.js";
 import { sourcesFromDocuments } from "./import-sources.js";
 import { FUNKSCRIPT_VERSION } from "../version.js";
 import { complete } from "./completion.js";
@@ -424,70 +421,11 @@ export class FunkScriptLspServer extends EventEmitter {
 
     if (!doc.text.includes("|>")) return actions;
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-    const range = {
-      start: textDoc.offsetAt(params.range.start),
-      end: textDoc.offsetAt(params.range.end),
-    };
-    const redundantDiag = params.context?.diagnostics?.find((d) =>
-      typeof d.message === "string"
-        ? d.message.includes("Redundant pipeline prefix")
-        : d.message?.value?.includes("Redundant pipeline prefix"),
-    );
-    if (redundantDiag) {
-      actions.push(
-        ...this.collectSyntaxSafe(() => {
-          const result = convertPipelineStyle(doc.text, filename, "bare", {
-            range,
-            compile,
-          });
-          return result.changed
-            ? [
-                {
-                  title: "Remove redundant pipeline prefix",
-                  kind: CodeActionKind.QuickFix,
-                  diagnostics: [redundantDiag],
-                  isPreferred: true,
-                  ...(result.skippedStages.length
-                    ? { data: { skippedStages: result.skippedStages } }
-                    : {}),
-                  edit: {
-                    changes: {
-                      [uri]: [{ range: wholeRange, newText: result.text }],
-                    },
-                  },
-                },
-              ]
-            : [];
-        }),
-      );
-    }
     for (const style of ["bare", "qualified"] as const) {
       actions.push(
-        ...this.collectSyntaxSafe(() => {
-          const result = convertPipelineStyle(doc.text, filename, style, {
-            range,
-            compile,
-          });
-          return result.changed
-            ? [
-                {
-                  title:
-                    style === "bare"
-                      ? "Use bare pipeline stages"
-                      : "Qualify pipeline stages",
-                  kind: "refactor.rewrite",
-                  ...(result.skippedStages.length
-                    ? { data: { skippedStages: result.skippedStages } }
-                    : {}),
-                  edit: {
-                    changes: {
-                      [uri]: [{ range: wholeRange, newText: result.text }],
-                    },
-                  },
-                },
-              ]
-            : [];
-        }),
+        ...this.collectSyntaxSafe(() =>
+          pipelineStyleActions(textDoc, filename, params, style, compile),
+        ),
       );
     }
     return actions;
