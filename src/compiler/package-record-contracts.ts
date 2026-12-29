@@ -14,11 +14,7 @@ import type {
 } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { renderImport } from "../emitter/imports.js";
-import {
-  emitTypeNode,
-  emitTypeParameters,
-  type TypeEmitterContext,
-} from "../emitter/types.js";
+import { createProbeTypes } from "./probe-types.js";
 import { FunkScriptError } from "../errors.js";
 import { RECORD_CONTRACT_BRAND } from "./record-contracts.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
@@ -62,28 +58,15 @@ export function resolvePackageRecordContracts(
     }
   }
   if (!candidates.size) return new Map();
-  const effectImports = new Set<string>();
-  const typeCtx: TypeEmitterContext = {
-    emitExpression: () => "unknown",
-    emitBindingTarget: () => "_",
-    emitTypeNode: (n) => emitTypeNode(typeCtx, n),
-    emitTypeParameters: (tp, f) => emitTypeParameters(typeCtx, tp, f),
-    declaredTypeNames: new Set(),
-    recordContracts: { has: () => false },
-    isUserBinding: (name) => importedLocals.has(name),
-    addEffectImport: (name) => effectImports.add(name),
-  };
+  const { renderProbeRef, effectImportLines } =
+    createProbeTypes(importedLocals);
   const entries = [...candidates.entries()];
   const probes = entries.map(([name], index) => {
     const ref = usedTypeRefs.get(name);
-    const rhs = ref?.typeArgs?.length ? emitTypeNode(typeCtx, ref) : name;
+    const rhs = ref ? renderProbeRef(ref) : name;
     return `type $funkscriptContractProbe${index} = ${rhs};`;
   });
-  const effectImportLines =
-    effectImports.size > 0
-      ? [`import { ${[...effectImports].sort().join(", ")} } from "effect";`]
-      : [];
-  const source = [...effectImportLines, ...imports, ...probes].join("\n");
+  const source = [...effectImportLines(), ...imports, ...probes].join("\n");
   return (
     withTypeScript7Probe(context, source, (sourceFile, checker) => {
       const result = new Map<string, RecordTypeNode>();
