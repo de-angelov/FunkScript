@@ -39,6 +39,15 @@ const JS_ERROR_NAMES = new Set([
   "EvalError",
 ]);
 
+type RecordArm = Extract<Pattern, { kind: "RecordPattern" | "OrPattern" }>;
+function isRecordArm(pattern: Pattern): pattern is RecordArm {
+  return (
+    pattern.kind === "RecordPattern" ||
+    (pattern.kind === "OrPattern" &&
+      pattern.patterns.every((p) => p.kind === "RecordPattern"))
+  );
+}
+
 /** Renders match expressions and their patterns using the enclosing emitter's scope. */
 export class MatchEmitter {
   constructor(private readonly context: MatchEmitterContext) {}
@@ -257,57 +266,13 @@ export class MatchEmitter {
           );
           if (arm.guard) {
             let guardFn: string;
-            if (arm.pattern.kind === "RecordPattern") {
-              const scrutineeName =
-                expr.scrutinee?.kind === "Identifier"
-                  ? expr.scrutinee.name
-                  : undefined;
-              const unpackLines = emitRecordPatternUnpack(
-                this.context,
+            if (isRecordArm(arm.pattern)) {
+              guardFn = this.emitRecordCallback(
                 arm.pattern,
-                "$matched",
+                expr.scrutinee,
+                arm.guard,
+                "guard",
               );
-              if (unpackLines.length > 0) {
-                const lines = [
-                  ...(scrutineeName
-                    ? [`const ${scrutineeName} = $matched;`]
-                    : []),
-                  ...unpackLines,
-                  `return ${indentContinuation(this.context.emitExpression(arm.guard), 4)};`,
-                ];
-                guardFn = `($matched) => {\n    ${lines.join("\n    ")}\n  }`;
-              } else if (scrutineeName) {
-                guardFn = `(${scrutineeName}) => ${this.context.emitExpression(arm.guard)}`;
-              } else {
-                guardFn = `($matched) => ${this.context.emitExpression(arm.guard)}`;
-              }
-            } else if (
-              arm.pattern.kind === "OrPattern" &&
-              arm.pattern.patterns.every((p) => p.kind === "RecordPattern")
-            ) {
-              const scrutineeName =
-                expr.scrutinee?.kind === "Identifier"
-                  ? expr.scrutinee.name
-                  : undefined;
-              const unpackLines = emitPatternUnpackLines(
-                this.context,
-                arm.pattern,
-                "$matched",
-              );
-              if (unpackLines.length > 0) {
-                const lines = [
-                  ...(scrutineeName
-                    ? [`const ${scrutineeName} = $matched;`]
-                    : []),
-                  ...unpackLines,
-                  `return ${indentContinuation(this.context.emitExpression(arm.guard), 4)};`,
-                ];
-                guardFn = `($matched) => {\n    ${lines.join("\n    ")}\n  }`;
-              } else if (scrutineeName) {
-                guardFn = `(${scrutineeName}) => ${this.context.emitExpression(arm.guard)}`;
-              } else {
-                guardFn = `($matched) => ${this.context.emitExpression(arm.guard)}`;
-              }
             } else {
               const vars = collectBindingNames(arm.pattern);
               if (vars.length > 0) {
@@ -444,6 +409,31 @@ ${handler("Success", "onSuccess")}
     return `Effect.match(${this.context.emitExpression(expr.scrutinee)}, ${options})`;
   }
 
+  private emitRecordCallback(
+    pattern: RecordArm,
+    scrutinee: Expression | undefined,
+    body: FunctionBody,
+    role: "guard" | "handler",
+  ): string {
+    const name = scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
+    const unpack =
+      pattern.kind === "RecordPattern"
+        ? emitRecordPatternUnpack(this.context, pattern, "$matched")
+        : emitPatternUnpackLines(this.context, pattern, "$matched");
+    if (!unpack.length) {
+      const parameter = `(${name ?? "$matched"})`;
+      if (body.kind === "BlockStatement")
+        return `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+      return `${parameter} => ${role === "guard" ? this.context.emitExpression(body) : this.context.emitArrowExpression(body)}`;
+    }
+    const lines = name ? [`const ${name} = $matched;`, ...unpack] : unpack;
+    const result =
+      body.kind === "BlockStatement"
+        ? `  ${indentContinuation(this.context.emitFunctionBody(body), 2)}`
+        : `    return ${indentContinuation(this.context.emitExpression(body), 4)};`;
+    return `($matched) => {\n    ${lines.join("\n    ")}\n${result}\n  }`;
+  }
+
   private emitArmHandler(
     body: FunctionBody,
     pat?: Pattern,
@@ -476,40 +466,6 @@ ${handler("Success", "onSuccess")}
           : `${parameter} => ${this.context.emitArrowExpression(body)}`;
       }
     }
-    if (pat?.kind === "RecordPattern") {
-      const scrutineeName =
-        scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
-      const unpackLines = emitRecordPatternUnpack(
-        this.context,
-        pat,
-        "$matched",
-      );
-
-      if (unpackLines.length > 0) {
-        const lines: string[] = [];
-        if (scrutineeName) {
-          lines.push(`const ${scrutineeName} = $matched;`);
-        }
-        lines.push(...unpackLines);
-        if (body.kind === "BlockStatement") {
-          return `($matched) => {\n    ${lines.join("\n    ")}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-        }
-        return `($matched) => {\n    ${lines.join("\n    ")}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
-      }
-
-      if (scrutineeName) {
-        if (body.kind === "BlockStatement") {
-          return `(${scrutineeName}) => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-        }
-        return `(${scrutineeName}) => ${this.context.emitArrowExpression(body)}`;
-      }
-
-      if (body.kind === "BlockStatement") {
-        return `($matched) => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-      }
-      return `($matched) => ${this.context.emitArrowExpression(body)}`;
-    }
-
     if (pat?.kind === "ArrayPattern") {
       const scrutineeName =
         scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
@@ -551,10 +507,9 @@ ${handler("Success", "onSuccess")}
       return `() => ${this.context.emitArrowExpression(body)}`;
     }
 
-    if (
-      pat?.kind === "OrPattern" &&
-      pat.patterns.every((p) => p.kind === "RecordPattern")
-    ) {
+    if (pat && isRecordArm(pat)) {
+      if (pat.kind === "RecordPattern")
+        return this.emitRecordCallback(pat, scrutinee, body, "handler");
       const scrutineeName =
         scrutinee?.kind === "Identifier" ? scrutinee.name : undefined;
       const first = pat.patterns[0];
@@ -588,28 +543,7 @@ ${handler("Success", "onSuccess")}
             : `${parameter} => ${this.context.emitArrowExpression(body)}`;
         }
       }
-      const unpackLines = emitPatternUnpackLines(this.context, pat, "$matched");
-      if (unpackLines.length > 0) {
-        const lines: string[] = [];
-        if (scrutineeName) {
-          lines.push(`const ${scrutineeName} = $matched;`);
-        }
-        lines.push(...unpackLines);
-        if (body.kind === "BlockStatement") {
-          return `($matched) => {\n    ${lines.join("\n    ")}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-        }
-        return `($matched) => {\n    ${lines.join("\n    ")}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
-      }
-      if (scrutineeName) {
-        if (body.kind === "BlockStatement") {
-          return `(${scrutineeName}) => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-        }
-        return `(${scrutineeName}) => ${this.context.emitArrowExpression(body)}`;
-      }
-      if (body.kind === "BlockStatement") {
-        return `($matched) => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-      }
-      return `($matched) => ${this.context.emitArrowExpression(body)}`;
+      return this.emitRecordCallback(pat, scrutinee, body, "handler");
     }
 
     const vars = pat ? collectBindingNames(pat) : [];
