@@ -1,9 +1,8 @@
 import * as path from "node:path";
 import * as ts from "typescript71/ast";
-import { createFileSystemLayer } from "typescript71/fs";
-import { API, JsxEmit, type Program } from "typescript71/sync";
+import type { Program } from "typescript71/sync";
 
-export interface InteropRenamePreflightOptions {
+interface InteropRenamePreflightOptions {
   files: ReadonlyMap<string, string>;
   oldName: string;
   stubFiles: ReadonlySet<string>;
@@ -12,65 +11,6 @@ export interface InteropRenamePreflightOptions {
     containingFile: string,
     specifier?: ts.StringLiteral,
   ): string | undefined;
-}
-
-/** Reuse the native process while creating a fresh snapshot for each request. */
-export class InteropPreflightSession {
-  private api?: API;
-
-  check(options: InteropRenamePreflightOptions): boolean {
-    if (!options.files.size) return true;
-    try {
-      this.api ??= new API();
-      return checkWithApi(this.api, options);
-    } catch {
-      // A failed native request must never permit a potentially unsafe rename.
-      this.dispose();
-      return false;
-    }
-  }
-
-  dispose(): void {
-    this.api?.close();
-    this.api = undefined;
-  }
-}
-
-/** Fail closed when unhandled TypeScript syntax could hide rename references. */
-export function isInteropRenameSafe(
-  options: InteropRenamePreflightOptions,
-): boolean {
-  const session = new InteropPreflightSession();
-  try {
-    return session.check(options);
-  } finally {
-    session.dispose();
-  }
-}
-
-function checkWithApi(
-  api: API,
-  options: InteropRenamePreflightOptions,
-): boolean {
-  const snapshot = api.createSnapshot({
-    fileSystem: createFileSystemLayer([...options.files]),
-    createPrograms: [
-      {
-        rootFiles: [...options.files.keys()],
-        compilerOptions: {
-          allowJs: true,
-          jsx: JsxEmit.Preserve,
-          noEmit: true,
-        },
-      },
-    ],
-  });
-  try {
-    const program = snapshot.operation.createdPrograms[0];
-    return validateInteropRename(program, options);
-  } finally {
-    snapshot.dispose();
-  }
 }
 
 /** Check the same resolved project that will be used to find references. */
