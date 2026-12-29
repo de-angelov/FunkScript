@@ -39,6 +39,11 @@ export add = (a: Number, b: Number) => a + b
     expect(returnHint?.kind).toBe(InlayHintKind.Type);
   });
 
+  it("does not place a return hint on a call inside a bare arrow", () => {
+    const source = "export get = => Math.abs(1)";
+    expect(findInlayHints(source, fixtureUri)).toEqual([]);
+  });
+
   it("infers Effect bind statement (<-) success types", () => {
     const source = `
 import { Effect } from "effect"
@@ -156,7 +161,7 @@ export c = 3
       },
     });
 
-    const res = await server.handleRequest({
+    const res = await server.handleMessage({
       jsonrpc: "2.0",
       id: 1,
       method: "textDocument/inlayHint",

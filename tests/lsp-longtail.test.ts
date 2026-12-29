@@ -250,7 +250,7 @@ describe("LSP long-tail server wiring", () => {
       textDocument: { uri, languageId: "funkscript", version: 1, text },
     });
 
-    const folding = await server.handleRequest({
+    const folding = await server.handleMessage({
       jsonrpc: "2.0",
       id: 1,
       method: "textDocument/foldingRange",
@@ -258,7 +258,7 @@ describe("LSP long-tail server wiring", () => {
     });
     expect((folding as { result: unknown[] }).result.length).toBeGreaterThan(0);
 
-    const selection = await server.handleRequest({
+    const selection = await server.handleMessage({
       jsonrpc: "2.0",
       id: 2,
       method: "textDocument/selectionRange",
@@ -268,7 +268,7 @@ describe("LSP long-tail server wiring", () => {
       (selection as { result: SelectionRange[] }).result[0].range.start.line,
     ).toBe(4);
 
-    const highlights = await server.handleRequest({
+    const highlights = await server.handleMessage({
       jsonrpc: "2.0",
       id: 3,
       method: "textDocument/documentHighlight",

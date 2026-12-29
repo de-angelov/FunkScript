@@ -1,18 +1,19 @@
 import * as Effect from "effect/Effect";
 import { fileURLToPath } from "node:url";
 import * as ts from "typescript71/ast";
-import { SignatureKind, TypeFormatFlags } from "typescript71/sync";
+import {
+  type Checker,
+  SignatureKind,
+  TypeFormatFlags,
+} from "typescript71/sync";
 import {
   type InlayHint,
   InlayHintKind,
   type Position,
   type Range,
 } from "vscode-languageserver/node";
-import type {
-  BindingDeclaration,
-  EffectBindStatement,
-  Program,
-} from "../ast/types.js";
+import type { Program, FunctionExpression } from "../ast/types.js";
+import { walkAst } from "../ast/walk.js";
 import { compileString } from "../compiler.js";
 import { isExpectedSyntaxError } from "../errors.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
@@ -85,6 +86,138 @@ function pickTsDeclByPosition(
   return best;
 }
 
+function indexVariables(sourceFile: ts.SourceFile) {
+  const tsVars = new Map<string, ts.VariableDeclaration[]>();
+  const visitTs = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      const list = tsVars.get(node.name.text) ?? [];
+      list.push(node);
+      tsVars.set(node.name.text, list);
+    }
+    node.forEachChild(visitTs);
+  };
+  visitTs(sourceFile);
+
+  return tsVars;
+}
+
+function resolveBindingType(
+  checker: Checker,
+  declaration: ts.VariableDeclaration,
+): string | undefined {
+  const symbol = checker.getSymbolAtLocation(declaration.name);
+  if (!symbol) return;
+  const type = checker.getTypeOfSymbolAtLocation(symbol, declaration.name);
+  return checker.typeToString(
+    type,
+    declaration.name,
+    TypeFormatFlags.NoTruncation,
+  );
+}
+
+function resolveReturnType(
+  checker: Checker,
+  declaration: ts.VariableDeclaration,
+): string | undefined {
+  if (!declaration.initializer) return;
+  // Effect.fn wraps the function, so inspect its call signature.
+  const type = checker.getTypeAtLocation(declaration.name);
+  const signature = checker.getSignaturesOfType(type, SignatureKind.Call)[0];
+  if (!signature) return;
+  return checker.typeToString(
+    checker.getReturnTypeOfSignature(signature),
+    declaration.initializer,
+    TypeFormatFlags.NoTruncation,
+  );
+}
+
+function returnTypeOffset(
+  source: string,
+  fn: FunctionExpression,
+): number | undefined {
+  const start = fn.params.at(-1)?.span.end.offset ?? fn.span.start.offset;
+  const close = source.indexOf(")", start);
+  if (close >= 0 && close < fn.body.span.start.offset) return close + 1;
+}
+
+function createTypeHint(
+  position: Position,
+  type: string,
+  range?: Range,
+): InlayHint | undefined {
+  const text = cleanTypeString(type);
+  if (shouldSkipType(text) || !isInsideRange(position, range)) return;
+  return {
+    position,
+    label: `: ${text}`,
+    kind: InlayHintKind.Type,
+    paddingLeft: false,
+    paddingRight: false,
+  };
+}
+
+function collectInlayHints(
+  program: Program,
+  source: string,
+  uri: string,
+  sourceFile: ts.SourceFile,
+  checker: Checker,
+  range?: Range,
+): InlayHint[] {
+  const variables = indexVariables(sourceFile);
+  const doc = createTextDocument(source, uri);
+  const hints: InlayHint[] = [];
+  const scopes = new WeakMap<object, ts.Node>();
+  walkAst(program, (node, parent) => {
+    const scope = parent && scopes.get(parent);
+    if (scope) scopes.set(node, scope);
+    if (
+      node.kind !== "BindingDeclaration" &&
+      node.kind !== "EffectBindStatement"
+    )
+      return;
+    if (
+      node.id.kind !== "Identifier" ||
+      (node.kind === "BindingDeclaration" && node.typeAnnotation)
+    )
+      return;
+    const matches = variables.get(node.id.name);
+    const candidates = scope
+      ? matches?.filter(
+          (item) =>
+            item.getStart(sourceFile) >= scope.getStart(sourceFile) &&
+            item.end <= scope.end,
+        )
+      : matches;
+    const { start, end } = node.id.span;
+    const declaration = pickTsDeclByPosition(
+      candidates,
+      sourceFile,
+      start.line - 1,
+      start.column - 1,
+    );
+    if (!declaration) return;
+    if (node.kind === "BindingDeclaration" && declaration.initializer)
+      scopes.set(node, declaration.initializer);
+
+    const fn =
+      node.kind === "BindingDeclaration" &&
+      node.init.kind === "FunctionExpression"
+        ? node.init
+        : undefined;
+    if (fn?.returnType) return;
+    const offset = fn ? returnTypeOffset(source, fn) : end.offset;
+    if (offset === undefined) return;
+    const type = fn
+      ? resolveReturnType(checker, declaration)
+      : resolveBindingType(checker, declaration);
+    if (!type) return;
+    const hint = createTypeHint(doc.positionAt(offset), type, range);
+    if (hint) hints.push(hint);
+  });
+  return hints;
+}
+
 export function findInlayHints(
   source: string,
   uri: string,
@@ -147,196 +280,8 @@ export function findInlayHints(
         nodeImportsFrom: generated,
         reuseNativeProcess: cache !== undefined,
       },
-      (sourceFile, checker) => {
-        const checked = { checker, sourceFile };
-        const tsVars = new Map<string, ts.VariableDeclaration[]>();
-        const visitTs = (node: ts.Node) => {
-          if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-            const list = tsVars.get(node.name.text) ?? [];
-            list.push(node);
-            tsVars.set(node.name.text, list);
-          }
-          node.forEachChild(visitTs);
-        };
-        visitTs(checked.sourceFile);
-
-        const doc = createTextDocument(source, uri);
-        const hints: InlayHint[] = [];
-
-        const visitAst = (node: unknown, scope?: ts.Node): void => {
-          if (!node || typeof node !== "object") return;
-          if (Array.isArray(node)) {
-            for (const item of node) visitAst(item, scope);
-            return;
-          }
-          const n = node as Record<string, unknown>;
-          let childScope = scope;
-          const inScope = (matches: ts.VariableDeclaration[] | undefined) =>
-            scope
-              ? matches?.filter(
-                  (candidate) =>
-                    candidate.getStart(checked.sourceFile) >=
-                      scope.getStart(checked.sourceFile) &&
-                    candidate.end <= scope.end,
-                )
-              : matches;
-
-          // 1. Top-level and local binding declarations
-          if (n.kind === "BindingDeclaration") {
-            const decl = node as BindingDeclaration;
-            if (decl.id.kind === "Identifier" && !decl.typeAnnotation) {
-              const name = decl.id.name;
-              const tsDecl = pickTsDeclByPosition(
-                inScope(tsVars.get(name)),
-                checked.sourceFile,
-                decl.id.span.start.line - 1,
-                decl.id.span.start.column - 1,
-              );
-              if (tsDecl) {
-                childScope = tsDecl.initializer ?? scope;
-                if (decl.init.kind === "FunctionExpression") {
-                  const func = decl.init;
-                  if (!func.returnType && tsDecl.initializer) {
-                    // Named Effect functions are emitted as Effect.fn(...) calls,
-                    // so their initializer is not necessarily a function declaration.
-                    const functionType = checked.checker.getTypeAtLocation(
-                      tsDecl.name,
-                    );
-                    const sig = checked.checker.getSignaturesOfType(
-                      functionType,
-                      SignatureKind.Call,
-                    )[0];
-                    if (sig) {
-                      const retType =
-                        checked.checker.getReturnTypeOfSignature(sig);
-                      const retTypeStr = cleanTypeString(
-                        checked.checker.typeToString(
-                          retType,
-                          tsDecl.initializer,
-                          TypeFormatFlags.NoTruncation,
-                        ),
-                      );
-                      if (!shouldSkipType(retTypeStr)) {
-                        let parenOffset = -1;
-                        if (func.params.length > 0) {
-                          const lastParam = func.params[func.params.length - 1];
-                          const slice = source.slice(lastParam.span.end.offset);
-                          const rel = slice.indexOf(")");
-                          if (rel !== -1) {
-                            parenOffset = lastParam.span.end.offset + rel + 1;
-                          }
-                        } else {
-                          const slice = source.slice(func.span.start.offset);
-                          const rel = slice.indexOf(")");
-                          if (rel !== -1) {
-                            parenOffset = func.span.start.offset + rel + 1;
-                          }
-                        }
-
-                        if (parenOffset !== -1) {
-                          const pos = doc.positionAt(parenOffset);
-                          if (isInsideRange(pos, range)) {
-                            hints.push({
-                              position: pos,
-                              label: `: ${retTypeStr}`,
-                              kind: InlayHintKind.Type,
-                              paddingLeft: false,
-                              paddingRight: false,
-                            });
-                          }
-                        }
-                      }
-                    }
-                  }
-                } else {
-                  const sym = checked.checker.getSymbolAtLocation(tsDecl.name);
-                  if (sym) {
-                    const type = checked.checker.getTypeOfSymbolAtLocation(
-                      sym,
-                      tsDecl.name,
-                    );
-                    const typeStr = cleanTypeString(
-                      checked.checker.typeToString(
-                        type,
-                        tsDecl.name,
-                        TypeFormatFlags.NoTruncation,
-                      ),
-                    );
-                    if (!shouldSkipType(typeStr)) {
-                      const pos: Position = {
-                        line: decl.id.span.end.line - 1,
-                        character: decl.id.span.end.column - 1,
-                      };
-                      if (isInsideRange(pos, range)) {
-                        hints.push({
-                          position: pos,
-                          label: `: ${typeStr}`,
-                          kind: InlayHintKind.Type,
-                          paddingLeft: false,
-                          paddingRight: false,
-                        });
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-
-          // 2. EffectBindStatement (user <- Effect.succeed(...))
-          if (n.kind === "EffectBindStatement") {
-            const bind = node as EffectBindStatement;
-            if (bind.id.kind === "Identifier") {
-              const name = bind.id.name;
-              const tsDecl = pickTsDeclByPosition(
-                inScope(tsVars.get(name)),
-                checked.sourceFile,
-                bind.id.span.start.line - 1,
-                bind.id.span.start.column - 1,
-              );
-              if (tsDecl) {
-                const sym = checked.checker.getSymbolAtLocation(tsDecl.name);
-                if (sym) {
-                  const type = checked.checker.getTypeOfSymbolAtLocation(
-                    sym,
-                    tsDecl.name,
-                  );
-                  const typeStr = cleanTypeString(
-                    checked.checker.typeToString(
-                      type,
-                      tsDecl.name,
-                      TypeFormatFlags.NoTruncation,
-                    ),
-                  );
-                  if (!shouldSkipType(typeStr)) {
-                    const pos: Position = {
-                      line: bind.id.span.end.line - 1,
-                      character: bind.id.span.end.column - 1,
-                    };
-                    if (isInsideRange(pos, range)) {
-                      hints.push({
-                        position: pos,
-                        label: `: ${typeStr}`,
-                        kind: InlayHintKind.Type,
-                        paddingLeft: false,
-                        paddingRight: false,
-                      });
-                    }
-                  }
-                }
-              }
-            }
-          }
-
-          for (const key of Object.keys(n)) {
-            if (key === "span") continue;
-            visitAst(n[key], childScope);
-          }
-        };
-
-        visitAst(program);
-        return hints;
-      },
+      (sourceFile, checker) =>
+        collectInlayHints(program, source, uri, sourceFile, checker, range),
     ) ?? []
   );
 }
