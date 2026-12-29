@@ -1,3 +1,4 @@
+import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type { EmitContext, ExpressionTools } from "./context.js";
 import { emitFunctionExpression } from "./functions.js";
 import { emitCallExpression } from "./calls.js";
@@ -98,12 +99,7 @@ import {
   emitStatement,
   emitWhenStatement,
 } from "./statements.js";
-import {
-  EFFECT_BUILTIN_MODULES,
-  emitPropertyKey,
-  emitTypeNode,
-  emitTypeParameters,
-} from "./types.js";
+import { emitPropertyKey, emitTypeNode, emitTypeParameters } from "./types.js";
 export {
   COMPARISON_METHOD_MAP,
   ES_TOOLKIT_DATA_LAST_CALLS,

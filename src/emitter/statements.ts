@@ -1,3 +1,4 @@
+import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type {
   BindingDeclaration,
   BindingTarget,
@@ -15,7 +16,6 @@ import type {
   Statement,
   WhenStatement,
 } from "../ast/types.js";
-import { EFFECT_BUILTIN_MODULES } from "./types.js";
 import { indentContinuation } from "./indent.js";
 
 export interface StatementEmitterContext {

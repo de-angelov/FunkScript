@@ -46,13 +46,6 @@ const BUILTIN_SCHEMAS = new Map<string, VariantInfo[]>([
       { name: "Failure", fields: ["failure"] },
     ],
   ],
-  [
-    "Either",
-    [
-      { name: "Right", fields: ["right"] },
-      { name: "Left", fields: ["left"] },
-    ],
-  ],
 ]);
 
 function getTypeName(typeNode: TypeNode | undefined): string | undefined {

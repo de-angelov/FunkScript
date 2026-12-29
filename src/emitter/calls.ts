@@ -1,3 +1,4 @@
+import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import { tailArguments } from "./tailrec.js";
 import {
   type CallExpression,
@@ -12,7 +13,6 @@ import {
   EFFECT_MODULE_NAMES,
 } from "./catalogs.js";
 import { ES_TOOLKIT_METHODS } from "../compiler/pipelines/resolution.js";
-import { EFFECT_BUILTIN_MODULES } from "./types.js";
 import { isEffectModule } from "./catalogs.js";
 import type { Emitter } from "./emitter.js";
 import type { ExpressionTools } from "./context.js";

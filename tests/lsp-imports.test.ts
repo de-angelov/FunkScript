@@ -292,3 +292,21 @@ export main =
     });
   });
 });
+
+it("offers only real Effect root exports, including implicit namespaces", async () => {
+  const effect = await import("effect");
+  const { EFFECT_MODULE_EXPORTS, EFFECT_BUILTIN_MODULES } =
+    await import("../src/effect-modules.js");
+  for (const name of EFFECT_MODULE_EXPORTS)
+    expect(name in effect, name).toBe(true);
+  for (const name of EFFECT_BUILTIN_MODULES)
+    expect(EFFECT_MODULE_EXPORTS.has(name)).toBe(true);
+  const actions = (name: string) =>
+    findAutoImportCodeActions(
+      "export a = " + name + ".foo()",
+      "file:///test.fun",
+      { start: { line: 0, character: 12 }, end: { line: 0, character: 13 } },
+    );
+  expect(actions("Either")).toEqual([]);
+  expect(actions("FiberMap")[0]?.title).toContain("FiberMap");
+});

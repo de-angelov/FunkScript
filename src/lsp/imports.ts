@@ -1,3 +1,4 @@
+import { EFFECT_MODULE_EXPORTS } from "../effect-modules.js";
 import {
   CodeActionKind,
   type CodeAction,
@@ -34,58 +35,6 @@ function hasImportComments(source: string, decl: ImportDeclaration): boolean {
     ).length > 0
   );
 }
-
-export const EFFECT_MODULE_EXPORTS = new Set([
-  "Array",
-  "BigDecimal",
-  "BigInt",
-  "Boolean",
-  "Brand",
-  "Cause",
-  "Chunk",
-  "Clock",
-  "Config",
-  "Console",
-  "Context",
-  "Data",
-  "DateTime",
-  "Deferred",
-  "Duration",
-  "Effect",
-  "Either",
-  "Equal",
-  "Exit",
-  "Fiber",
-  "FiberSet",
-  "Function",
-  "HashMap",
-  "HashSet",
-  "Layer",
-  "LogLevel",
-  "Logger",
-  "Match",
-  "Number",
-  "Option",
-  "Order",
-  "Pipeable",
-  "PubSub",
-  "Queue",
-  "Random",
-  "Record",
-  "Redacted",
-  "Ref",
-  "Result",
-  "Runtime",
-  "Schedule",
-  "Schema",
-  "Scope",
-  "Stream",
-  "String",
-  "Struct",
-  "SubscriptionRef",
-  "SynchronizedRef",
-  "Tuple",
-]);
 
 function getImportSource(decl: ImportDeclaration): string {
   return decl.source.raw.replace(/^["']|["']$/g, "");
