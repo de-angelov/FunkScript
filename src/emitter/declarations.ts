@@ -465,7 +465,7 @@ export function emitUnpackedRecordPattern(options: {
       if (el.kind === "RecordPattern") {
         const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
         lines.push(`${indent}const ${subOpt} = ${elemOpt};`);
-        unpackOptionalRecord(el, subOpt, undefined);
+        unpackRecord(el, subOpt, undefined, true);
       } else if (el.kind === "ArrayPattern") {
         const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
         lines.push(`${indent}const ${subOpt} = ${elemOpt};`);
@@ -479,118 +479,69 @@ export function emitUnpackedRecordPattern(options: {
     }
   };
 
-  const unpackOptionalRecord = (
+  function unpackRecord(
     recPat: RecordPattern,
-    optRef: string,
-    subFieldsMap?: Map<string, RecordFieldInfo>,
-  ) => {
-    addEffectImport("Option");
-    const restField = recPat.fields.find((f) => f.isRest);
-    if (restField) {
-      const nonRest = recPat.fields.filter((f) => !f.isRest);
-      lines.push(
-        `${indent}${exp}${keyword} ${restField.key.name} = Option.map(${optRef}, ({ ${nonRest.map((f) => `${f.key.name}: _${f.key.name}`).join(", ")}, ...$funkscriptRest }) => $funkscriptRest);`,
-      );
+    path: string,
+    fields?: Map<string, RecordFieldInfo>,
+    parentOptional = false,
+  ): void {
+    const rest = recPat.fields.find((f) => f.isRest);
+    const prefix = `${indent}${exp}${keyword}`;
+    if (rest) {
+      const excluded = recPat.fields
+        .filter((f) => !f.isRest)
+        .map((f) => `${f.key.name}: _${f.key.name}`)
+        .join(", ");
+      if (parentOptional) {
+        lines.push(
+          `${prefix} ${rest.key.name} = Option.map(${path}, ({ ${excluded}, ...$funkscriptRest }) => $funkscriptRest);`,
+        );
+      } else {
+        const temp = `$funkscriptRest${syntheticDestructureId++}`;
+        lines.push(
+          `${indent}const { ${excluded}, ...${temp} } = ${path};`,
+          `${prefix} ${rest.key.name} = ${temp};`,
+        );
+      }
     }
-    for (const f of recPat.fields) {
-      if (f.isRest) continue;
+    for (const field of recPat.fields) {
+      const { pattern, key } = field;
       if (
-        f.pattern?.kind === "WildcardPattern" ||
-        f.pattern?.kind === "LiteralPattern"
+        field.isRest ||
+        pattern?.kind === "WildcardPattern" ||
+        pattern?.kind === "LiteralPattern"
+      )
+        continue;
+      const info = fields?.get(key.name);
+      const optional = parentOptional || info?.optional === true;
+      if (optional) addEffectImport("Option");
+      let value = `${path}.${key.name}`;
+      if (parentOptional) {
+        value = info?.optional
+          ? `Option.flatMap(${path}, ($v) => Option.fromNullishOr($v.${key.name}))`
+          : `Option.map(${path}, ($v) => $v.${key.name})`;
+      } else if (optional) value = `Option.fromNullishOr(${value})`;
+      if (
+        pattern?.kind === "RecordPattern" ||
+        (optional && pattern?.kind === "ArrayPattern")
       ) {
+        if (optional) {
+          const temp = `$funkscriptOpt${syntheticDestructureId++}`;
+          lines.push(`${indent}const ${temp} = ${value};`);
+          value = temp;
+        }
+        if (pattern.kind === "RecordPattern")
+          unpackRecord(pattern, value, info?.fields, optional);
+        else unpackOptionalArray(pattern, value);
         continue;
       }
-      const info = subFieldsMap?.get(f.key.name);
-      const isOpt = info?.optional === true;
-      const mappedOpt = isOpt
-        ? `Option.flatMap(${optRef}, ($v) => Option.fromNullishOr($v.${f.key.name}))`
-        : `Option.map(${optRef}, ($v) => $v.${f.key.name})`;
-      if (f.pattern?.kind === "RecordPattern") {
-        const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
-        lines.push(`${indent}const ${subOpt} = ${mappedOpt};`);
-        unpackOptionalRecord(f.pattern, subOpt, info?.fields);
-      } else if (f.pattern?.kind === "ArrayPattern") {
-        const subOpt = `$funkscriptOpt${syntheticDestructureId++}`;
-        lines.push(`${indent}const ${subOpt} = ${mappedOpt};`);
-        unpackOptionalArray(f.pattern, subOpt);
-      } else {
-        const varName = f.pattern ? emitBindingTarget(f.pattern) : f.key.name;
-        if (varName) {
-          lines.push(`${indent}${exp}${keyword} ${varName} = ${mappedOpt};`);
-        }
-      }
+      const name = pattern ? emitBindingTarget(pattern) : key.name;
+      if (!name) continue;
+      lines.push(`${prefix} ${name} = ${value};`);
+      if (!optional && info?.fields && pattern?.kind !== "ArrayPattern")
+        onRecordBinding?.(name, info.fields);
     }
-  };
-
-  const unpackRecord = (
-    recPat: RecordPattern,
-    currentPath: string,
-    subFieldsMap?: Map<string, RecordFieldInfo>,
-  ) => {
-    const restField = recPat.fields.find((f) => f.isRest);
-    if (restField) {
-      const nonRest = recPat.fields.filter((f) => !f.isRest);
-      const restTemp = `$funkscriptRest${syntheticDestructureId++}`;
-      lines.push(
-        `${indent}const { ${nonRest.map((f) => `${f.key.name}: _${f.key.name}`).join(", ")}, ...${restTemp} } = ${currentPath};`,
-      );
-      lines.push(
-        `${indent}${exp}${keyword} ${restField.key.name} = ${restTemp};`,
-      );
-    }
-    for (const f of recPat.fields) {
-      if (f.isRest) continue;
-      if (
-        f.pattern?.kind === "WildcardPattern" ||
-        f.pattern?.kind === "LiteralPattern"
-      ) {
-        continue;
-      }
-      const info = subFieldsMap?.get(f.key.name);
-      const isOpt = info?.optional === true;
-      const fieldPath = `${currentPath}.${f.key.name}`;
-      if (f.pattern?.kind === "RecordPattern") {
-        if (isOpt) {
-          const optTemp = `$funkscriptOpt${syntheticDestructureId++}`;
-          addEffectImport("Option");
-          lines.push(
-            `${indent}const ${optTemp} = Option.fromNullishOr(${fieldPath});`,
-          );
-          unpackOptionalRecord(f.pattern, optTemp, info?.fields);
-        } else {
-          unpackRecord(f.pattern, fieldPath, info?.fields);
-        }
-      } else if (f.pattern?.kind === "ArrayPattern") {
-        if (isOpt) {
-          const optTemp = `$funkscriptOpt${syntheticDestructureId++}`;
-          addEffectImport("Option");
-          lines.push(
-            `${indent}const ${optTemp} = Option.fromNullishOr(${fieldPath});`,
-          );
-          unpackOptionalArray(f.pattern, optTemp);
-        } else {
-          const varName = emitBindingTarget(f.pattern);
-          if (varName) {
-            lines.push(`${indent}${exp}${keyword} ${varName} = ${fieldPath};`);
-          }
-        }
-      } else {
-        const varName = f.pattern ? emitBindingTarget(f.pattern) : f.key.name;
-        if (!varName) continue;
-        if (isOpt) {
-          addEffectImport("Option");
-          lines.push(
-            `${indent}${exp}${keyword} ${varName} = Option.fromNullishOr(${fieldPath});`,
-          );
-        } else {
-          lines.push(`${indent}${exp}${keyword} ${varName} = ${fieldPath};`);
-          if (info?.fields) {
-            onRecordBinding?.(varName, info.fields);
-          }
-        }
-      }
-    }
-  };
+  }
 
   unpackRecord(pat, basePath, fieldsMap);
   return lines;
