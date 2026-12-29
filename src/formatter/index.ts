@@ -533,35 +533,37 @@ export class Formatter {
       : this.formatPattern(target);
   }
 
+  private formatFunctionSignature(
+    expr: FunctionExpression,
+    indent: number,
+  ): string {
+    const typeParams = this.formatTypeParameters(expr.typeParams);
+    const params = expr.params
+      .map((p) => {
+        const rest = p.isRest ? "..." : "";
+        const type = p.typeAnnotation
+          ? `: ${this.formatType(p.typeAnnotation)}`
+          : "";
+        const defaultValue = p.defaultValue
+          ? ` = ${this.formatExpression(p.defaultValue, indent)}`
+          : "";
+        return `${rest}${this.formatBindingTarget(p.name)}${type}${defaultValue}`;
+      })
+      .join(", ");
+    const ret = expr.returnType ? `: ${this.formatType(expr.returnType)}` : "";
+    const isArrowOnly =
+      expr.params.length === 0 &&
+      !expr.returnType &&
+      expr.span &&
+      this.source.slice(expr.span.start.offset, expr.span.start.offset + 2) ===
+        "=>";
+    return isArrowOnly ? `=>` : `${typeParams}(${params})${ret} =>`;
+  }
+
   private formatBindingInit(decl: BindingDeclaration, indent = 0): string {
     const init = decl.init;
     if (init.kind === "FunctionExpression") {
-      const typeParams = this.formatTypeParameters(init.typeParams);
-      const params = init.params
-        .map((p) => {
-          const rest = p.isRest ? "..." : "";
-          const type = p.typeAnnotation
-            ? `: ${this.formatType(p.typeAnnotation)}`
-            : "";
-          const defaultValue = p.defaultValue
-            ? ` = ${this.formatExpression(p.defaultValue, indent)}`
-            : "";
-          return `${rest}${this.formatBindingTarget(p.name)}${type}${defaultValue}`;
-        })
-        .join(", ");
-      const ret = init.returnType
-        ? `: ${this.formatType(init.returnType)}`
-        : "";
-      const isArrowOnly =
-        init.params.length === 0 &&
-        !init.returnType &&
-        init.span &&
-        this.source.slice(
-          init.span.start.offset,
-          init.span.start.offset + 2,
-        ) === "=>";
-      const sig = isArrowOnly ? ` =>` : ` ${typeParams}(${params})${ret} =>`;
-
+      const sig = " " + this.formatFunctionSignature(init, indent);
       if (init.body.kind === "BlockStatement") {
         const body = this.formatBlockStatement(
           init.body,
@@ -1363,28 +1365,7 @@ export class Formatter {
     expr: FunctionExpression,
     indent = 0,
   ): string {
-    const typeParams = this.formatTypeParameters(expr.typeParams);
-    const params = expr.params
-      .map((p) => {
-        const rest = p.isRest ? "..." : "";
-        const type = p.typeAnnotation
-          ? `: ${this.formatType(p.typeAnnotation)}`
-          : "";
-        const defaultValue = p.defaultValue
-          ? ` = ${this.formatExpression(p.defaultValue, indent)}`
-          : "";
-        return `${rest}${this.formatBindingTarget(p.name)}${type}${defaultValue}`;
-      })
-      .join(", ");
-    const ret = expr.returnType ? `: ${this.formatType(expr.returnType)}` : "";
-    const isArrowOnly =
-      expr.params.length === 0 &&
-      !expr.returnType &&
-      expr.span &&
-      this.source.slice(expr.span.start.offset, expr.span.start.offset + 2) ===
-        "=>";
-    const sig = isArrowOnly ? `=>` : `${typeParams}(${params})${ret} =>`;
-
+    const sig = this.formatFunctionSignature(expr, indent);
     if (expr.body.kind === "BlockStatement") {
       if (expr.body.statements.length === 1 && !expr.body.finalExpression) {
         const single = expr.body.statements[0];
