@@ -24,6 +24,36 @@ export function getLine(
   return lines[lineNumber - 1];
 }
 
+/** Visit unquoted code, skipping comments and escaped characters. */
+function scanCode(
+  text: string,
+  start: number,
+  visit: (ch: string, index: number) => boolean | void,
+): boolean {
+  let quote: string | undefined;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = undefined;
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    } else if (text.startsWith("//", i)) {
+      while (
+        i + 1 < text.length &&
+        text[i + 1] !== "\n" &&
+        text[i + 1] !== "\r"
+      )
+        i++;
+    } else if (text.startsWith("/*", i)) {
+      const end = text.indexOf("*/", i + 2);
+      if (end === -1) return false;
+      i = end + 1;
+    } else if (visit(ch, i) === false) return false;
+  }
+  return !quote;
+}
+
 export function findBalancedEnd(
   text: string,
   openIndex: number,
@@ -31,75 +61,53 @@ export function findBalancedEnd(
   closeChar: string,
 ): number {
   let depth = 0;
-  let quote: string | null = null;
-  for (let i = openIndex; i < text.length; i++) {
-    const ch = text[i];
-    if (quote) {
-      if (ch === "\\" && i + 1 < text.length) {
-        i++;
-        continue;
-      }
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-      continue;
-    }
+  let end = -1;
+  scanCode(text, openIndex, (ch, i) => {
     if (ch === openChar) depth++;
-    else if (ch === closeChar) {
-      depth--;
-      if (depth === 0) return i;
+    else if (
+      ch === closeChar &&
+      !(ch === ">" && text[i - 1] === "=") &&
+      --depth === 0
+    ) {
+      end = i;
+      return false;
     }
-  }
-  return -1;
+  });
+  return end;
+}
+
+const closing = new Map([
+  ["(", ")"],
+  ["{", "}"],
+  ["[", "]"],
+]);
+
+export function hasBalancedDelimiters(text: string): boolean {
+  const stack: string[] = [];
+  const complete = scanCode(text, 0, (ch) => {
+    const close = closing.get(ch);
+    if (close) stack.push(close);
+    else if (")}]".includes(ch) && stack.pop() !== ch) return false;
+  });
+  return complete && stack.length === 0;
 }
 
 export function splitTopLevel(text: string, delimiter: string): string[] {
   const parts: string[] = [];
-  let angle = 0;
-  let brace = 0;
-  let paren = 0;
-  let bracket = 0;
-  let quote: string | null = null;
+  const stack: string[] = [];
   let start = 0;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quote) {
-      if (ch === "\\" && i + 1 < text.length) {
-        i++;
-        continue;
-      }
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-      continue;
-    }
-    if (ch === "<") angle++;
-    else if (ch === ">" && text[i - 1] !== "=") angle = Math.max(0, angle - 1);
-    else if (ch === "{") brace++;
-    else if (ch === "}") brace = Math.max(0, brace - 1);
-    else if (ch === "(") paren++;
-    else if (ch === ")") paren = Math.max(0, paren - 1);
-    else if (ch === "[") bracket++;
-    else if (ch === "]") bracket = Math.max(0, bracket - 1);
-    else if (
-      ch === delimiter &&
-      angle === 0 &&
-      brace === 0 &&
-      paren === 0 &&
-      bracket === 0
-    ) {
+  scanCode(text, 0, (ch, i) => {
+    const close = ch === "<" ? ">" : closing.get(ch);
+    if (close) stack.push(close);
+    else if (ch === stack.at(-1) && !(ch === ">" && text[i - 1] === "="))
+      stack.pop();
+    else if (ch === delimiter && stack.length === 0) {
       parts.push(text.slice(start, i).trim());
       start = i + 1;
     }
-  }
-
+  });
   const tail = text.slice(start).trim();
-  if (tail.length > 0) parts.push(tail);
+  if (tail) parts.push(tail);
   return parts;
 }
 

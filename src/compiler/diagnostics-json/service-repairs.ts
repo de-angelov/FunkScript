@@ -4,7 +4,12 @@ import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 import type { DiagnosticInput, SuggestedEdit } from "./types.js";
-import { findBalancedEnd, getLine, splitTopLevel } from "./common.js";
+import {
+  findBalancedEnd,
+  getLine,
+  hasBalancedDelimiters,
+  splitTopLevel,
+} from "./common.js";
 
 function extractEffectTypeAt(
   text: string,
@@ -177,98 +182,22 @@ export function toLiveLayerName(serviceType: string): string {
   return `${base}Live`;
 }
 
-function hasBalancedDelimiters(text: string): boolean {
-  let paren = 0;
-  let brace = 0;
-  let bracket = 0;
-  let quote: string | null = null;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quote) {
-      if (ch === "\\" && i + 1 < text.length) {
-        i++;
-        continue;
-      }
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-      continue;
-    }
-    if (ch === "(") paren++;
-    else if (ch === ")") paren--;
-    else if (ch === "{") brace++;
-    else if (ch === "}") brace--;
-    else if (ch === "[") bracket++;
-    else if (ch === "]") bracket--;
-    if (paren < 0 || brace < 0 || bracket < 0) return false;
-  }
-  return paren === 0 && brace === 0 && bracket === 0 && quote === null;
-}
-
-/**
- * Find the end of a multi-line expression that starts with a balanced
- * delimiter. Used to append a provide pipeline after `effect { ... }` blocks.
- */
-function findBalancedExpressionEnd(
+/** Locate the closing brace of an effect block in one-based source coordinates. */
+function findEffectBlockEnd(
   lines: string[],
   startLine: number,
   startColumn: number,
-): { line: number; column: number } | null {
-  let depth = 0;
-  let seen = false;
-  let quote: string | null = null;
-  let escaped = false;
-  let blockComment = false;
-
-  for (let li = startLine - 1; li < lines.length; li++) {
-    const text = lines[li];
-    let lineComment = false;
-    const from = li === startLine - 1 ? Math.max(0, startColumn - 1) : 0;
-    for (let i = from; i < text.length; i++) {
-      const ch = text[i];
-      const next = text[i + 1];
-      if (lineComment) break;
-      if (blockComment) {
-        if (ch === "*" && next === "/") {
-          blockComment = false;
-          i++;
-        }
-        continue;
-      }
-      if (quote) {
-        if (escaped) escaped = false;
-        else if (ch === "\\") escaped = true;
-        else if (ch === quote) quote = null;
-        continue;
-      }
-      if (ch === "/" && next === "/") {
-        lineComment = true;
-        break;
-      }
-      if (ch === "/" && next === "*") {
-        blockComment = true;
-        i++;
-        continue;
-      }
-      if (ch === '"' || ch === "'" || ch === "`") {
-        quote = ch;
-        seen = true;
-        continue;
-      }
-      if (ch === "{" || ch === "(" || ch === "[") {
-        depth++;
-        seen = true;
-        continue;
-      }
-      if (ch === "}" || ch === ")" || ch === "]") {
-        if (depth > 0) depth--;
-        if (seen && depth === 0) return { line: li + 1, column: i + 2 };
-      }
-    }
-  }
-  return null;
+) {
+  const text = lines.slice(startLine - 1).join("\n");
+  const open = text.indexOf("{", startColumn - 1);
+  if (open < 0) return null;
+  const end = findBalancedEnd(text, open, "{", "}");
+  if (end < 0) return null;
+  const prefix = text.slice(0, end + 1).split("\n");
+  return {
+    line: startLine + prefix.length - 1,
+    column: prefix.at(-1)!.length + 1,
+  };
 }
 
 export function buildProvideServiceEdits(
@@ -318,7 +247,7 @@ export function buildProvideServiceEdits(
           ];
         }
         if (lines && rhsTrimmed.startsWith("effect {")) {
-          const end = findBalancedExpressionEnd(
+          const end = findEffectBlockEnd(
             lines,
             diagnostic.line,
             rhsStartIdx + 1,
