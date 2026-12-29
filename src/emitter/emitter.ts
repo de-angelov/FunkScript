@@ -1076,7 +1076,7 @@ export class Emitter {
       case "BinaryExpression":
         return emitBinaryExpression(this, this.expressionTools, expr);
       case "UnaryExpression":
-        return emitUnaryExpression(this, this.expressionTools, expr);
+        return emitUnaryExpression(this, expr);
       case "CallExpression":
         return emitCallExpression(this, this.expressionTools, expr);
       case "ServiceLayerExpression": {

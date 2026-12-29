@@ -153,7 +153,6 @@ export function emitBinaryExpression(
 
 export function emitUnaryExpression(
   ctx: Context,
-  tools: Tools,
   expr: UnaryExpression,
 ): string {
   let arg = ctx.emitExpression(expr.argument);
