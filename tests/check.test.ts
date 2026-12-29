@@ -2431,6 +2431,24 @@ export voidSucceed = Effect.succeed(Void)
       expect(result.success, result.formattedOutput).toBe(true);
     });
 
+    it("rejects direct and piped Result throwing accessors", async () => {
+      const result = await Effect.runPromise(
+        typeCheckSource(
+          `import { Result } from "effect"
+export unwrap = (r: Result<Number, String>) => Result.getOrThrow(r)
+export piped = (r: Result<Number, String>) => r |> Result.getOrThrow
+export custom = (r: Result<Number, String>) => r |> Result.getOrThrowWith(makeError)`,
+          "result-throw.fun",
+        ),
+      );
+      const errors = result.diagnostics.filter(
+        (d) => d.code === "THROW" && d.message.includes("Result.getOrThrow"),
+      );
+      expect(errors.length, result.formattedOutput).toBeGreaterThanOrEqual(3);
+      for (const error of errors)
+        expect(error.suggestedAction).toContain("Effect.fromResult");
+    });
+
     it("suggests Either helpers for Either.getOrThrow in pipelines", async () => {
       const res = await Effect.runPromise(
         typeCheckSource(

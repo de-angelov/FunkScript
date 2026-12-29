@@ -13,6 +13,16 @@ import { getEffectRunnerName } from "./entry-rules.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
 import { INPLACE_MUTATING_METHODS } from "./typescript7-mutation-receivers.js";
 
+function isThrowingAccessor(
+  owner: string | undefined,
+  property: string | undefined,
+) {
+  return (
+    (owner === "Option" || owner === "Result" || owner === "Either") &&
+    (property === "getOrThrow" || property === "getOrThrowWith")
+  );
+}
+
 /** Source-level checks with optional type information for mutation receivers. */
 export function createAstSafetyRule(
   ast: Program,
@@ -286,10 +296,7 @@ export function createAstSafetyRule(
             "JSON.parse throws raw exceptions on malformed input.",
             "Use `text |> decodeJson(MySchema)`.",
           );
-        } else if (
-          (o === "Option" || o === "Either") &&
-          (p === "getOrThrow" || p === "getOrThrowWith")
-        ) {
+        } else if (isThrowingAccessor(o, p)) {
           addAstDiag(
             node.span,
             "THROW",
@@ -407,10 +414,7 @@ export function createAstSafetyRule(
       const rMember = getMemberNames(r);
       const rName = astName(r);
       if (
-        (rMember &&
-          (rMember.object === "Option" || rMember.object === "Either") &&
-          (rMember.property === "getOrThrow" ||
-            rMember.property === "getOrThrowWith")) ||
+        (rMember && isThrowingAccessor(rMember.object, rMember.property)) ||
         (r?.kind === "Identifier" &&
           (rName === "getOrThrow" || rName === "getOrThrowWith"))
       ) {
@@ -431,10 +435,7 @@ export function createAstSafetyRule(
         const cMember = getMemberNames(c);
         const cName = astName(c);
         if (
-          (cMember &&
-            (cMember.object === "Option" || cMember.object === "Either") &&
-            (cMember.property === "getOrThrow" ||
-              cMember.property === "getOrThrowWith")) ||
+          (cMember && isThrowingAccessor(cMember.object, cMember.property)) ||
           (c?.kind === "Identifier" &&
             (cName === "getOrThrow" || cName === "getOrThrowWith"))
         ) {
