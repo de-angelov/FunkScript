@@ -89,6 +89,7 @@ import {
   parseWhenStatement as parseWhenStatementImpl,
 } from "./statements.js";
 import {
+  afterTypeArguments,
   isGenericCallableStart,
   parseEffectTypeNode,
   parseFunctionTypeNode,
@@ -1017,26 +1018,12 @@ export class Parser {
   }
 
   public isTypeArgumentListBeforeTemplate(): boolean {
-    if (!this.check(TokenType.LT)) return false;
-    let angleDepth = 1;
-    for (let i = 1; i < 512; i++) {
-      const token = this.peekAhead(i);
-      if (token.type === TokenType.EOF || token.type === TokenType.NEWLINE)
-        return false;
-      if (token.type === TokenType.LT) {
-        angleDepth++;
-      } else if (token.type === TokenType.GT) {
-        angleDepth--;
-        if (angleDepth === 0) {
-          const next = this.peekAhead(i + 1);
-          return (
-            next.type === TokenType.TEMPLATE_STRING ||
-            next.type === TokenType.TEMPLATE_PART
-          );
-        }
-      }
-    }
-    return false;
+    const end = afterTypeArguments(this);
+    if (end === undefined) return false;
+    const next = this.peekAhead(end).type;
+    return (
+      next === TokenType.TEMPLATE_STRING || next === TokenType.TEMPLATE_PART
+    );
   }
 
   public parseTypeArguments(): TypeNode[] {

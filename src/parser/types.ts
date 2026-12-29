@@ -394,47 +394,38 @@ export function parseGenericFunctionExpression(
   return expression;
 }
 
-export function isGenericCallableStart(ctx: TypesParserContext): boolean {
-  if (!ctx.check(TokenType.LT)) return false;
-
-  let angleDepth = 1;
-  for (let i = 1; i < 512; i++) {
-    const token = ctx.peekAhead(i);
-    if (token.type === TokenType.EOF || token.type === TokenType.NEWLINE) {
-      return false;
-    }
-    if (token.type === TokenType.LT) {
-      angleDepth++;
-    } else if (token.type === TokenType.GT) {
-      angleDepth--;
-      if (angleDepth === 0) {
-        if (ctx.peekAhead(i + 1).type !== TokenType.LPAREN) return false;
-        let parenDepth = 1;
-        for (let j = i + 2; j < 1024; j++) {
-          const param = ctx.peekAhead(j);
-          if (
-            param.type === TokenType.EOF ||
-            param.type === TokenType.NEWLINE
-          ) {
-            return false;
-          }
-          if (param.type === TokenType.LPAREN) {
-            parenDepth++;
-          } else if (param.type === TokenType.RPAREN) {
-            parenDepth--;
-            if (parenDepth === 0) {
-              return (
-                ctx.peekAhead(j + 1).type === TokenType.ARROW ||
-                ctx.peekAhead(j + 1).type === TokenType.COLON
-              );
-            }
-          }
-        }
-        return false;
-      }
-    }
+/** Return the offset after a balanced group without consuming tokens or crossing lines. */
+function afterGroup(
+  ctx: TypesParserContext,
+  start: number,
+  open: TokenType,
+  close: TokenType,
+  limit: number,
+): number | undefined {
+  if (ctx.peekAhead(start).type !== open) return undefined;
+  let depth = 1;
+  for (let i = start + 1; i < limit; i++) {
+    const { type } = ctx.peekAhead(i);
+    if (type === TokenType.EOF || type === TokenType.NEWLINE) return undefined;
+    if (type === open) depth++;
+    if (type === close && --depth === 0) return i + 1;
   }
-  return false;
+  return undefined;
+}
+
+export function afterTypeArguments(
+  ctx: TypesParserContext,
+): number | undefined {
+  return afterGroup(ctx, 0, TokenType.LT, TokenType.GT, 512);
+}
+
+export function isGenericCallableStart(ctx: TypesParserContext): boolean {
+  const params = afterTypeArguments(ctx);
+  if (params === undefined) return false;
+  const end = afterGroup(ctx, params, TokenType.LPAREN, TokenType.RPAREN, 1024);
+  if (end === undefined) return false;
+  const next = ctx.peekAhead(end).type;
+  return next === TokenType.ARROW || next === TokenType.COLON;
 }
 
 export function parseTypeParameters(ctx: TypesParserContext): TypeParameter[] {

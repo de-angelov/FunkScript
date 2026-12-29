@@ -49,6 +49,23 @@ function parse(source: string, filename = "test.fun"): Program {
 }
 
 describe("FunkScript Parser", () => {
+  it("distinguishes nested generic callables and tagged templates from comparisons", () => {
+    const ast = parse(
+      [
+        "apply = <A extends Box<String>>(factory: () => A) => factory()",
+        "query = sql<Box<String>>`SELECT 1`",
+        "less = left < right",
+      ].join("\n"),
+    );
+    expect(
+      ast.body.map((item) => (item as BindingDeclaration).init.kind),
+    ).toEqual([
+      "FunctionExpression",
+      "TaggedTemplateExpression",
+      "BinaryExpression",
+    ]);
+  });
+
   describe("Import & Export Declarations", () => {
     it("parses standard and aliased imports", () => {
       const ast = parse(
