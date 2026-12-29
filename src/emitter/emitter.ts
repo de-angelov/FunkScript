@@ -1092,56 +1092,9 @@ export class Emitter {
             : "effect";
         return `${layer}.${method}(${this.emitExpression(expr.service)}, ${this.emitExpression(expr.implementation)})`;
       }
-      case "MemberExpression": {
-        const prop = expr.property.name;
-        const jsonMember = prop !== "decodeSync" && codecMethods.has(prop);
-        if (jsonMember && this.isSchemaReceiver(expr))
-          return this.emitCodec(prop, expr.object);
-        const field = this.recordField(expr);
-        if (field?.defaultBinding) return field.defaultBinding;
-        const object = this.withEmitContext(
-          { suppressRecordDefaults: true },
-          () => this.emitExpression(expr.object),
-        );
-        const objectText =
-          expr.object.kind === "BinaryExpression" ||
-          expr.object.kind === "UnaryExpression"
-            ? `(${object})`
-            : object;
-        const receiver =
-          jsonMember && this.options.markCallCallees
-            ? `__funkscriptCodecReceiver(${expr.property.span.start.offset}, ${objectText})`
-            : objectText;
-        const raw = `${receiver}.${this.emitMemberProperty(expr)}`;
-        if (field?.optional) {
-          this.effectImports.add("Option");
-          return `Option.fromNullishOr(${raw})`;
-        }
-        return raw;
-      }
-      case "IndexExpression": {
-        const field = this.recordField(expr);
-        if (field?.defaultBinding) return field.defaultBinding;
-        const object = this.withEmitContext(
-          { suppressRecordDefaults: true },
-          () => this.emitExpression(expr.object),
-        );
-        const objectText =
-          expr.object.kind === "BinaryExpression" ||
-          expr.object.kind === "UnaryExpression"
-            ? `(${object})`
-            : object;
-        const raw = `${objectText}[${this.emitExpression(expr.index)}]`;
-        if (field?.optional) {
-          this.effectImports.add("Option");
-          return `Option.fromNullishOr(${raw})`;
-        }
-        if (expr.index.kind === "StringLiteral") {
-          return raw;
-        }
-        this.needsFromNullishOr = true;
-        return `fromNullishOr(${raw})`;
-      }
+      case "MemberExpression":
+      case "IndexExpression":
+        return this.emitPropertyAccess(expr);
       case "RecordExpression":
         return this.emitRecordExpression(expr);
       case "ArrayExpression":
@@ -1184,6 +1137,43 @@ export class Emitter {
     const wrapped =
       expr.expression.kind === "RecordExpression" ? `(${inner})` : inner;
     return `__funkscriptJs(() => ${wrapped}, false)`;
+  }
+
+  private emitPropertyAccess(expr: MemberExpression | IndexExpression): string {
+    const codec =
+      expr.kind === "MemberExpression" &&
+      expr.property.name !== "decodeSync" &&
+      codecMethods.has(expr.property.name);
+    if (codec && this.isSchemaReceiver(expr))
+      return this.emitCodec(expr.property.name, expr.object);
+    const field = this.recordField(expr);
+    if (field?.defaultBinding) return field.defaultBinding;
+    const object = this.withEmitContext({ suppressRecordDefaults: true }, () =>
+      this.emitExpression(expr.object),
+    );
+    let receiver =
+      expr.object.kind === "BinaryExpression" ||
+      expr.object.kind === "UnaryExpression"
+        ? `(${object})`
+        : object;
+    if (codec && this.options.markCallCallees)
+      receiver = `__funkscriptCodecReceiver(${expr.property.span.start.offset}, ${receiver})`;
+    const raw =
+      expr.kind === "MemberExpression"
+        ? `${receiver}.${this.emitMemberProperty(expr)}`
+        : `${receiver}[${this.emitExpression(expr.index)}]`;
+    if (field?.optional) {
+      this.effectImports.add("Option");
+      return `Option.fromNullishOr(${raw})`;
+    }
+    if (
+      expr.kind === "IndexExpression" &&
+      expr.index.kind !== "StringLiteral"
+    ) {
+      this.needsFromNullishOr = true;
+      return `fromNullishOr(${raw})`;
+    }
+    return raw;
   }
 
   public emitMemberProperty(expr: MemberExpression): string {
