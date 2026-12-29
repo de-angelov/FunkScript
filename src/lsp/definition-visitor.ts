@@ -2,7 +2,7 @@ import {
   Scope,
   definePatternInScope,
   moduleScope,
-  memberScope,
+  MemberIndex,
 } from "./definition-scope.js";
 import type {
   Statement,
@@ -45,7 +45,7 @@ export interface DefinitionMatch {
 
 export class DefinitionFinder {
   private found: DefinitionMatch | null = null;
-  private members = new Scope();
+  private members!: MemberIndex;
 
   constructor(
     private posLine: number,
@@ -54,7 +54,7 @@ export class DefinitionFinder {
 
   public find(program: Program): DefinitionMatch | null {
     this.found = null;
-    this.members = memberScope(program);
+    this.members = new MemberIndex(program);
     const rootScope = moduleScope(program);
 
     for (const decl of program.body) {
@@ -315,7 +315,11 @@ export class DefinitionFinder {
       case "MemberExpression": {
         this.visitExpression(expr.object, scope);
         if (this.isCursorIn(expr.property)) {
-          const mem = this.members.lookup(expr.property.name);
+          const mem = this.members.lookup(
+            expr.property.name,
+            expr.object,
+            scope,
+          );
           if (mem) {
             this.found = {
               originNode: expr.property,

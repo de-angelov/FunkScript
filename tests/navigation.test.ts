@@ -363,3 +363,29 @@ it.each([
     { targetSelectionRange: { start: position(1, 2), end: position(1, 3) } },
   ]);
 });
+
+describe("schema field navigation", () => {
+  const schemas =
+    "schema User = { name: String }\nschema Post = { name: String }\n";
+  it.each([
+    ["User", 0],
+    ["Post", 1],
+    ["{ owner: User }", 0],
+  ])("selects the field on %s", (type, line) => {
+    const body = `f = (u: ${type}) => u${line === 0 && type !== "User" ? ".owner" : ""}.name`;
+    expect(
+      findWorkspaceDefinition(
+        schemas + body,
+        uri,
+        position(2, body.lastIndexOf("name")),
+        [],
+        true,
+      ),
+    ).toMatchObject([{ targetSelectionRange: { start: { line } } }]);
+  });
+  it("declines ambiguous untyped fields", () => {
+    expect(
+      findDefinition(schemas + "f = (u) => u.name", uri, position(2, 14)),
+    ).toBeNull();
+  });
+});

@@ -1,4 +1,7 @@
 import type {
+  ASTNode,
+  Expression,
+  TypeNode,
   BindingTarget,
   NodeBase,
   Pattern,
@@ -96,30 +99,97 @@ export function moduleScope(program: Program): Scope {
   return scope;
 }
 
-/** Record fields and variant members occupy a separate namespace. */
-export function memberScope(program: Program): Scope {
-  const members = new Scope();
-  for (const item of program.body) {
-    const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-    if (
-      decl.kind === "SchemaDeclaration" &&
-      decl.body.kind === "TaggedUnionSchema"
-    ) {
-      for (const variant of decl.body.variants) {
-        for (const field of variant.fields)
-          members.define(field.name.name, field, field.name, "field");
+function annotation(node: NodeBase | undefined): TypeNode | undefined {
+  const decl = node as ASTNode | undefined;
+  if (!decl) return;
+  if (decl.kind === "ExportDeclaration") return annotation(decl.declaration);
+  return "typeAnnotation" in decl ? decl.typeAnnotation : undefined;
+}
+
+/** Resolve qualified fields by owner. An untyped reference must be unambiguous. */
+export class MemberIndex {
+  private readonly owners = new Map<
+    string,
+    Map<string, SymbolDefinition | undefined>
+  >();
+  private readonly unique = new Map<string, SymbolDefinition | undefined>();
+  private readonly aliases = new Map<string, TypeNode>();
+
+  constructor(program: Program) {
+    for (const item of program.body) {
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+      if (
+        decl.kind !== "SchemaDeclaration" &&
+        decl.kind !== "ErrorDeclaration" &&
+        decl.kind !== "ServiceDeclaration"
+      )
+        continue;
+      const body = decl.kind === "SchemaDeclaration" ? decl.body : decl;
+      if (body.kind === "TypeSignatureSchema") {
+        this.aliases.set(decl.id.name, body.signature);
+        continue;
       }
-      continue;
-    }
-    const body = decl.kind === "SchemaDeclaration" ? decl.body : decl;
-    if (
-      body.kind === "RecordSchema" ||
-      body.kind === "ErrorDeclaration" ||
-      body.kind === "ServiceDeclaration"
-    ) {
-      for (const field of declarationFields(body) ?? [])
-        members.define(field.name.name, field, field.name, "field");
+      const fields =
+        body.kind === "TaggedUnionSchema"
+          ? body.variants.flatMap((v) => v.fields)
+          : body.kind === "RecordSchema" ||
+              body.kind === "ErrorDeclaration" ||
+              body.kind === "ServiceDeclaration"
+            ? (declarationFields(body) ?? [])
+            : [];
+      const members = new Map<string, SymbolDefinition | undefined>();
+      this.owners.set(decl.id.name, members);
+      for (const field of fields) {
+        const name = field.name.name;
+        const symbol: SymbolDefinition = {
+          name,
+          declarationNode: field,
+          identifierNode: field.name,
+          kind: "field",
+        };
+        members.set(name, members.has(name) ? undefined : symbol);
+        this.unique.set(name, this.unique.has(name) ? undefined : symbol);
+      }
     }
   }
-  return members;
+
+  private ownerType(expr: Expression, scope: Scope): TypeNode | undefined {
+    if (expr.kind === "Identifier" || expr.kind === "UpperIdentifier")
+      return annotation(scope.lookup(expr.name)?.declarationNode);
+    if (expr.kind === "MemberExpression")
+      return annotation(
+        this.lookup(expr.property.name, expr.object, scope)?.declarationNode,
+      );
+    return undefined;
+  }
+
+  lookup(
+    name: string,
+    receiver?: Expression,
+    scope?: Scope,
+  ): SymbolDefinition | undefined {
+    let type = receiver && scope && this.ownerType(receiver, scope);
+    if (!type) return this.unique.get(name);
+    const visited = new Set<TypeNode>();
+    while (type && !visited.has(type)) {
+      visited.add(type);
+      if (type.kind === "ParenthesizedTypeNode") type = type.typeNode;
+      else if (type.kind === "TypeReferenceNode") {
+        const owner = type.name.name;
+        if (this.owners.has(owner)) return this.owners.get(owner)?.get(name);
+        type = this.aliases.get(owner);
+      } else if (type.kind === "RecordTypeNode") {
+        const field = type.fields.find((f) => f.name.name === name);
+        return (
+          field && {
+            name,
+            declarationNode: field,
+            identifierNode: field.name,
+            kind: "field",
+          }
+        );
+      } else break;
+    }
+    return undefined;
+  }
 }
