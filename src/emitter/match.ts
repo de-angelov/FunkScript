@@ -137,7 +137,7 @@ export class MatchEmitter {
       : undefined;
 
     const hasWildcard = expr.arms.some(
-      (a) => a.pattern.kind === "WildcardPattern",
+      (a) => a.pattern.kind === "WildcardPattern" && !a.guard,
     );
     const lastArm = expr.arms[expr.arms.length - 1];
     const isBooleanLiteralPattern = (

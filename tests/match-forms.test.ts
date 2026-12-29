@@ -289,6 +289,28 @@ export label = (code: Number) =>
       expect(res.typescript).toContain('.with(2, () => "two")');
       expect(res.typescript).toContain('.otherwise(() => "other")');
     });
+
+    it("emits .exhaustive() when a wildcard arm is guarded", async () => {
+      const code = `
+schema Flag =
+  | A
+  | B
+
+export label = (v: Flag, flag: Boolean) =>
+  match v
+    | _ when flag => "flagged"
+    | A => "a"
+    | B => "b"
+`.trim();
+
+      const res = await Effect.runPromise(compileString(code));
+      expect(res.typescript).toContain(".with(P._, () => flag,");
+      expect(res.typescript).toContain(".exhaustive()");
+      const { label } = evaluateTsExports(res.typescript);
+      expect(label({ _tag: "A" }, true)).toBe("flagged");
+      expect(label({ _tag: "A" }, false)).toBe("a");
+      expect(label({ _tag: "B" }, false)).toBe("b");
+    });
   });
 
   describe("4. Match Form 2: Subjectless Matching (Ordered Boolean Conditions)", () => {
