@@ -266,6 +266,43 @@ export main = effect {
       expect(mainPos.line).toBe(1);
     });
 
+    it("maps declarations accurately after Effect.scoped elision and Effect.fn flattening", async () => {
+      const code = `
+import { Effect } from "effect"
+
+export first = (n: Number) => effect {
+  x <- Effect.succeed(n)
+  => x + 1
+}
+
+export second = (n: Number) => effect {
+  y <- Effect.succeed(n * 2)
+  => y
+}
+`.trim();
+
+      const res = await Effect.runPromise(
+        compileString(code, "optimized-effect.fun"),
+      );
+      expect(res.typescript).not.toContain("Effect.scoped(");
+      expect(res.typescript).toContain('Effect.fn("second")(function* (n');
+      expect(res.map).toBeDefined();
+
+      const tracer = new TraceMap(res.map!.toString());
+      const tsLines = res.typescript.split("\n");
+      const secondLine = tsLines.findIndex((l) =>
+        l.includes("export const second ="),
+      );
+      expect(secondLine).toBeGreaterThanOrEqual(0);
+
+      const secondPos = originalPositionFor(tracer, {
+        line: secondLine + 1,
+        column: 0,
+      });
+      expect(secondPos.source).toBe("optimized-effect.fun");
+      expect(secondPos.line).toBe(8);
+    });
+
     it("maps schemas and tagged unions", async () => {
       const code = `
 export schema User = {

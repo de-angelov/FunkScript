@@ -1,7 +1,12 @@
 import * as ts from "typescript71/ast";
-import { withTypeScript7Probe } from "./typescript7-probe.js";
+import { API } from "typescript71/sync";
 import { dedentContinuation } from "../emitter/indent.js";
 import type { TypeScriptCompilationContext } from "./typescript-context.js";
+
+export interface TextRange {
+  readonly start: number;
+  readonly end: number;
+}
 
 /**
  * `Effect.fn("name")((args) => { return Effect.gen(function* () { ... }); })`
@@ -10,11 +15,29 @@ import type { TypeScriptCompilationContext } from "./typescript-context.js";
  */
 export function applyEffectFnFlattening(
   typescript: string,
-  context: TypeScriptCompilationContext,
+  _context?: TypeScriptCompilationContext,
 ): string {
-  if (!typescript.includes("Effect.fn(")) return typescript;
-  return (
-    withTypeScript7Probe(context, typescript, (sourceFile) => {
+  return applyEffectFnFlatteningWithRanges(typescript).typescript;
+}
+
+/**
+ * Flatten scope-free `Effect.fn` generators and project tracked source ranges
+ * (e.g. per-declaration outputs) through the same edits.
+ */
+export function applyEffectFnFlatteningWithRanges(
+  typescript: string,
+  ranges: readonly TextRange[] = [],
+): { typescript: string; rangeOutputs: string[] } {
+  const unchanged = () => ({
+    typescript,
+    rangeOutputs: ranges.map((r) => typescript.slice(r.start, r.end)),
+  });
+  if (!typescript.includes("Effect.fn(")) return unchanged();
+  const api = new API();
+  try {
+    const retained = api.createSourceFile("effect-fn-flatten.tsx", typescript);
+    try {
+      const sourceFile = retained.sourceFile;
       interface FlattenEdit {
         start: number;
         end: number;
@@ -107,7 +130,7 @@ export function applyEffectFnFlattening(
         node.forEachChild(visit);
       };
       visit(sourceFile);
-      if (edits.length === 0) return typescript;
+      if (edits.length === 0) return unchanged();
       const sorted = [...edits].sort((left, right) => left.start - right.start);
       const render = (start: number, end: number): string => {
         let cursor = start;
@@ -124,7 +147,14 @@ export function applyEffectFnFlattening(
         }
         return text + typescript.slice(cursor, end);
       };
-      return render(0, typescript.length);
-    }) ?? typescript
-  );
+      return {
+        typescript: render(0, typescript.length),
+        rangeOutputs: ranges.map((r) => render(r.start, r.end)),
+      };
+    } finally {
+      retained.dispose();
+    }
+  } finally {
+    api.close();
+  }
 }

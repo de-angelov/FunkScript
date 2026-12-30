@@ -1,5 +1,6 @@
 import * as ts from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
+import type { TextRange } from "./effect-fn-flatten.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 import { getEffectTypeArguments } from "./query-helpers.js";
 import type { TypeScriptCompilationContext } from "./typescript-context.js";
@@ -26,18 +27,19 @@ interface ScopeEdit {
 }
 
 /**
- * Drop `Effect.scoped(...)` wrappers whose effect cannot require a `Scope`.
- * A scope-free effect has no finalizers to own, so the wrapper changes only
- * allocation. Unresolved or `any` requirement types stay wrapped.
- *
- * Scoped calls nest (a layer owns method effects), so replacements are
- * rendered recursively: edits are never applied against stale offsets.
+ * Drop `Effect.scoped(...)` wrappers whose effect cannot require a `Scope`
+ * and project tracked source ranges through the same edits.
  */
-export function applyEffectScopeElision(
+export function applyEffectScopeElisionWithRanges(
   typescript: string,
   context: TypeScriptCompilationContext,
-): string {
-  if (!typescript.includes("Effect.scoped(")) return typescript;
+  ranges: readonly TextRange[] = [],
+): { typescript: string; rangeOutputs: string[] } {
+  const unchanged = () => ({
+    typescript,
+    rangeOutputs: ranges.map((r) => typescript.slice(r.start, r.end)),
+  });
+  if (!typescript.includes("Effect.scoped(")) return unchanged();
   return (
     withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
       const edits: ScopeEdit[] = [];
@@ -65,7 +67,7 @@ export function applyEffectScopeElision(
         node.forEachChild(visit);
       };
       visit(sourceFile);
-      if (edits.length === 0) return typescript;
+      if (edits.length === 0) return unchanged();
       const sorted = [...edits].sort((left, right) => left.start - right.start);
       const render = (start: number, end: number): string => {
         let cursor = start;
@@ -78,7 +80,10 @@ export function applyEffectScopeElision(
         }
         return text + typescript.slice(cursor, end);
       };
-      return render(0, typescript.length);
-    }) ?? typescript
+      return {
+        typescript: render(0, typescript.length),
+        rangeOutputs: ranges.map((r) => render(r.start, r.end)),
+      };
+    }) ?? unchanged()
   );
 }

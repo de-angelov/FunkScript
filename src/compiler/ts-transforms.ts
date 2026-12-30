@@ -1,7 +1,10 @@
 import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
-import { applyEffectFnFlattening } from "./effect-fn-flatten.js";
-import { applyEffectScopeElision } from "./effect-scope.js";
+import {
+  applyEffectFnFlatteningWithRanges,
+  type TextRange,
+} from "./effect-fn-flatten.js";
+import { applyEffectScopeElisionWithRanges } from "./effect-scope.js";
 import type { TypeScriptCompilationContext } from "./typescript-context.js";
 
 export type TransformName = "effectScopeElision" | "effectFnFlattening";
@@ -17,6 +20,11 @@ interface TypeScriptTransform {
   precondition(input: TransformInput): boolean;
   /** Apply the structured AST-backed transformation. */
   apply(input: TransformInput): string;
+  /** Apply the transformation while projecting tracked source ranges. */
+  applyWithRanges?(
+    input: TransformInput,
+    ranges: readonly TextRange[],
+  ): { typescript: string; rangeOutputs: string[] };
   /** Verify AST and semantic invariants after the transformation. */
   postcondition(before: string, after: string, input: TransformInput): boolean;
 }
@@ -57,7 +65,11 @@ function parsesWithoutNewSyntaxErrors(source: string): boolean {
 const effectScopeElisionTransform: TypeScriptTransform = {
   name: "effectScopeElision",
   precondition: (input) => input.typescript.includes("Effect.scoped("),
-  apply: (input) => applyEffectScopeElision(input.typescript, input.context),
+  apply: (input) =>
+    applyEffectScopeElisionWithRanges(input.typescript, input.context)
+      .typescript,
+  applyWithRanges: (input, ranges) =>
+    applyEffectScopeElisionWithRanges(input.typescript, input.context, ranges),
   postcondition: (before, after) => {
     if (after === before) return true;
     return (
@@ -71,7 +83,10 @@ const effectScopeElisionTransform: TypeScriptTransform = {
 const effectFnFlatteningTransform: TypeScriptTransform = {
   name: "effectFnFlattening",
   precondition: (input) => input.typescript.includes("Effect.fn("),
-  apply: (input) => applyEffectFnFlattening(input.typescript, input.context),
+  apply: (input) =>
+    applyEffectFnFlatteningWithRanges(input.typescript).typescript,
+  applyWithRanges: (input, ranges) =>
+    applyEffectFnFlatteningWithRanges(input.typescript, ranges),
   postcondition: (before, after) => {
     if (after === before) return true;
     return (
@@ -95,15 +110,37 @@ interface TransformPipelineOptions {
   readonly disableTransforms?: readonly TransformName[];
 }
 
+function locateDeclarationRanges(
+  typescript: string,
+  declarationOutputs: readonly string[],
+): Array<{ index: number; range: TextRange }> {
+  const joinedBody = declarationOutputs.join("\n\n").trim();
+  let cursor = joinedBody.length
+    ? Math.max(0, typescript.length - joinedBody.length - 1)
+    : 0;
+  const located: Array<{ index: number; range: TextRange }> = [];
+  for (let i = 0; i < declarationOutputs.length; i++) {
+    const part = declarationOutputs[i].trim();
+    if (!part) continue;
+    const start = typescript.indexOf(part, cursor);
+    if (start < 0) return [];
+    const end = start + part.length;
+    located.push({ index: i, range: { start, end } });
+    cursor = end;
+  }
+  return located;
+}
+
 /**
- * Run the ordered TypeScript optimization passes, enforcing each
- * transform's precondition and postcondition.
+ * Run the ordered TypeScript optimization passes while projecting per-declaration
+ * outputs so source maps remain accurate after optimization.
  */
-export function applyTypeScriptTransforms(
+export function applyTypeScriptTransformsWithDeclarations(
   typescript: string,
   context: TypeScriptCompilationContext,
+  declarationOutputs: readonly string[],
   options?: TransformPipelineOptions,
-): string {
+): { typescript: string; declarationOutputs: string[] } {
   const optimize = options?.optimize ?? true;
   const disabled = new Set<TransformName>(options?.disableTransforms ?? []);
   if (!optimize) {
@@ -112,6 +149,7 @@ export function applyTypeScriptTransforms(
   }
 
   let current = typescript;
+  const currentOutputs = [...declarationOutputs];
   for (const transform of TYPESCRIPT_TRANSFORMS) {
     if (disabled.has(transform.name)) continue;
     const input: TransformInput = {
@@ -119,7 +157,23 @@ export function applyTypeScriptTransforms(
       context,
     };
     if (!transform.precondition(input)) continue;
-    const next = transform.apply(input);
+    const located =
+      currentOutputs.length > 0 && transform.applyWithRanges
+        ? locateDeclarationRanges(current, currentOutputs)
+        : [];
+    let next: string;
+    if (located.length > 0 && transform.applyWithRanges) {
+      const projected = transform.applyWithRanges(
+        input,
+        located.map((item) => item.range),
+      );
+      next = projected.typescript;
+      for (let i = 0; i < located.length; i++) {
+        currentOutputs[located[i].index] = projected.rangeOutputs[i];
+      }
+    } else {
+      next = transform.apply(input);
+    }
     if (!transform.postcondition(current, next, input)) {
       throw new Error(
         `Postcondition failed for TypeScript transform '${transform.name}'.`,
@@ -127,5 +181,5 @@ export function applyTypeScriptTransforms(
     }
     current = next;
   }
-  return current;
+  return { typescript: current, declarationOutputs: currentOutputs };
 }

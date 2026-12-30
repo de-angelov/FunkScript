@@ -10,7 +10,7 @@ import { resolveImportedSchemas } from "./compiler/schemas/imported-schemas.js";
 import { walkAst } from "./ast/walk.js";
 import { resolveJsInteropNullabilityFlags } from "./compiler/js-interop-nullability.js";
 import {
-  applyTypeScriptTransforms,
+  applyTypeScriptTransformsWithDeclarations,
   type TransformName,
 } from "./compiler/ts-transforms.js";
 import { validateOperators } from "./compiler/operator-validation.js";
@@ -484,14 +484,16 @@ export const compileString = (
           preserveFunImports: options?.preserveFunImports,
         };
         const generated = emit(checked, emitOptions);
-        const emitted = applyTypeScriptTransforms(
+        const transformed = applyTypeScriptTransformsWithDeclarations(
           generated.typescript,
           context,
+          generated.declarationOutputs ?? [],
           {
             optimize: options?.optimize,
             disableTransforms: options?.disableTransforms,
           },
         );
+        const emitted = transformed.typescript;
         const shebang = source.startsWith("#!")
           ? source.includes("\n")
             ? source.slice(0, source.indexOf("\n") + 1)
@@ -507,7 +509,7 @@ export const compileString = (
                 filename,
                 typescript,
                 checked.program,
-                generated.declarationOutputs ?? [],
+                transformed.declarationOutputs,
                 options?.outputFile,
               )
             : undefined;
