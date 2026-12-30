@@ -53,6 +53,7 @@ import { JsxFormatter } from "./jsx.js";
 import { ASSOCIATIVITY, PRECEDENCE } from "./operator-precedence.js";
 import {
   CommentAttachments,
+  parItems,
   extractComments,
   type Comment,
 } from "./comments.js";
@@ -857,13 +858,15 @@ export class Formatter {
   private formatParBlock(expr: ParBlockExpression, indent = 0): string {
     const innerIndent = indent + this.indentSize;
     const stmtIndent = this.spaces(innerIndent);
-    const items: ASTNode[] = expr.hasExplicitReturn
-      ? [...expr.body, expr.finalExpression]
-      : expr.body;
-    const lines = this.formatCommentedList(items, stmtIndent, (_item, i) =>
-      i < expr.body.length
-        ? this.formatEffectStatement(expr.body[i], innerIndent)
-        : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
+    const lines = this.formatCommentedList(
+      parItems(expr),
+      stmtIndent,
+      (_item, i) =>
+        i < expr.body.length
+          ? this.formatEffectStatement(expr.body[i], innerIndent)
+          : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
+      expr.span.end.line,
+      expr,
     );
 
     const opt = expr.concurrency

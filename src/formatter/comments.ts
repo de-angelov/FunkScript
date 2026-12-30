@@ -166,8 +166,33 @@ export function extractComments(
   return comments;
 }
 
-import type { ASTNode, Expression, Program, NodeBase } from "../ast/types.js";
+import type {
+  ASTNode,
+  Expression,
+  Program,
+  NodeBase,
+  ParBlockExpression,
+} from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
+
+export function parItems(expr: ParBlockExpression) {
+  return expr.hasExplicitReturn
+    ? [...expr.body, expr.finalExpression]
+    : expr.body;
+}
+
+function listItems(node: ASTNode) {
+  switch (node.kind) {
+    case "ArrayExpression":
+      return node.elements;
+    case "CallExpression":
+      return node.args;
+    case "RecordExpression":
+      return node.entries;
+    case "ParBlockExpression":
+      return parItems(node);
+  }
+}
 
 interface ListComments {
   before: Map<number, Comment[]>;
@@ -194,27 +219,22 @@ export class CommentAttachments {
     const regexEnds = new Map<number, number>();
     const standaloneComments: Comment[] = [];
     const rawCodeRanges: Array<{ start: number; end: number }> = [];
-    walkAst(this.ast, (node) => {
+    walkAst(this.ast, (node, parent) => {
+      // The inferred result record spans the whole par block but has no source fields.
       if (
-        node.kind === "RecordExpression" ||
-        node.kind === "ArrayExpression" ||
-        node.kind === "CallExpression"
-      ) {
+        parent?.kind === "ParBlockExpression" &&
+        !parent.hasExplicitReturn &&
+        node === parent.finalExpression
+      )
+        return false;
+      const items = listItems(node);
+      if (items && "span" in node) {
         const start =
           node.kind === "CallExpression"
             ? node.callee.span.end.line
             : node.span.start.line;
         if (start < node.span.end.line)
-          lists.push({
-            owner: node,
-            items:
-              node.kind === "RecordExpression"
-                ? node.entries
-                : node.kind === "ArrayExpression"
-                  ? node.elements
-                  : node.args,
-            start,
-          });
+          lists.push({ owner: node, items, start });
       }
       if (node.kind === "RegexLiteral")
         regexEnds.set(node.span.start.offset, node.span.end.offset);

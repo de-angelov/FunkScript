@@ -622,7 +622,7 @@ export function parseParBlock(ctx: StatementParserContext): ParBlockExpression {
       body,
       finalExpression: resolvedFinalExpression,
       hasExplicitReturn,
-      span: { start, end: resolvedFinalExpression.span.end },
+      span: { start, end: ctx.previous().span.end },
     };
   } finally {
     ctx.exitScope();

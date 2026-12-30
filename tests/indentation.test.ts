@@ -189,3 +189,18 @@ it.each([
     "v = {\n" + fields + "\n}\n",
   );
 });
+
+it.each([
+  ["par", ""],
+  ["par (2)", "  // result\n  => x + y  // sum\n"],
+])("preserves comments in %s blocks", (prefix, result) => {
+  const source = `v = ${prefix} {
+  // first task
+  x <- fetch()  // source
+  // second task
+  y <- next()
+${result}  // end
+}  // outside
+`;
+  expect(assertFormattingIdempotent(source)).toBe(source);
+});
