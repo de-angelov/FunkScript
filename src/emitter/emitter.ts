@@ -916,8 +916,11 @@ export class Emitter {
       effect.callee.kind === "MemberExpression" &&
       effect.callee.object.kind === "UpperIdentifier" &&
       effect.callee.object.name === "Effect" &&
-      (!this.isUserBinding("Effect") ||
-        this.effectModuleBindings.has("Effect")) &&
+      (!this.isUserBinding("Effect", effect.callee.object.span.start.offset) ||
+        this.isEffectModuleBinding(
+          "Effect",
+          effect.callee.object.span.start.offset,
+        )) &&
       effect.callee.property.name === "succeed" &&
       effect.args.length === 1
     ) {
@@ -1570,6 +1573,23 @@ export class Emitter {
       !this.parameterScopes.some((scope) => scope.has(name)) &&
       !this.localBindingScopes.some((scope) => scope.has(name))
     );
+  }
+
+  public isEffectModuleBinding(name: string, siteOffset?: number): boolean {
+    if (this.options.bindingTable && siteOffset !== undefined) {
+      const sym = this.options.bindingTable.lookupAtOffset(
+        siteOffset,
+        name,
+        "value",
+      );
+      return (
+        sym?.kind === "import" &&
+        !sym.isTypeOnly &&
+        (sym.importSource === "effect" ||
+          sym.importSource?.startsWith("effect/") === true)
+      );
+    }
+    return this.effectModuleBindings.has(name);
   }
 
   private emitInTryContext(arg: Expression): string {

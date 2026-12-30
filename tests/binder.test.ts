@@ -187,4 +187,26 @@ export update = (b: Box, pipe: Number) =>
     );
     expect(serviceLayerRef?.id).toBe(serviceDecl?.id);
   });
+
+  it("treats shadowed effect module names as service calls via BindingTable", async () => {
+    const source = `
+import { Config } from "effect"
+
+export service Local = {
+  get: () => Effect<Number>
+}
+
+export run = (Config: Local) => effect {
+  n <- Config.get()
+  => n
+}
+`;
+    const parsed = await Effect.runPromise(
+      parse(source, "effect-shadow.fun", { banShadowing: false }),
+    );
+    const checked = await Effect.runPromise(analyze(parsed));
+    const generated = emit(checked);
+
+    expect(generated.typescript).toContain("(yield* Config).get()");
+  });
 });

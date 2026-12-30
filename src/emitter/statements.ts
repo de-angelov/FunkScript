@@ -31,7 +31,7 @@ export interface StatementEmitterContext {
   emitJsExpression(expr: JsExpression): string;
   emitMemberProperty(expr: MemberExpression): string;
   activeDraftParams: Set<string>;
-  effectModuleBindings: ReadonlySet<string>;
+  isEffectModuleBinding(name: string, siteOffset?: number): boolean;
   isImportedNamespace(name: string, siteOffset?: number): boolean;
   isUserBinding(name: string, siteOffset?: number): boolean;
   freshName(name: string): string;
@@ -148,8 +148,9 @@ export function emitEffectCall(
     const obj = effectExpr.callee.object;
     if (obj.kind === "UpperIdentifier") {
       if (
-        EFFECT_BUILTIN_MODULES.has(obj.name) ||
-        ctx.effectModuleBindings.has(obj.name) ||
+        (EFFECT_BUILTIN_MODULES.has(obj.name) &&
+          !ctx.isUserBinding(obj.name, obj.span.start.offset)) ||
+        ctx.isEffectModuleBinding(obj.name, obj.span.start.offset) ||
         ctx.isImportedNamespace(obj.name, obj.span.start.offset) ||
         obj.name === "Promise"
       ) {
