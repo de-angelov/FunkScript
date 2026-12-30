@@ -1,6 +1,3 @@
-import { emittedModuleSource } from "../../module-source.js";
-export { emittedModuleSource };
-
 import * as path from "node:path";
 import * as fs from "node:fs";
 import { isFileNotFoundError } from "../../errors.js";

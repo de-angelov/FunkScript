@@ -49,7 +49,7 @@ export function parseCompletionAst(
   return parsed.ast ?? parsed.partialAst ?? getCleanPrefixAst(parsed);
 }
 
-export function completionTokens(
+function completionTokens(
   source: string,
   uri: string,
   cache?: ParsedDocumentCache,
