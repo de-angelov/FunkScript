@@ -130,7 +130,7 @@ export direct = (console: Number) => dbg(console)`;
   await expectNoDiagnostics(source, "dbg-parameter.fun");
   const logged: unknown[][] = [];
   const { show, tap, direct } = await execute(source, {
-    scope: { console: { log: (...args: unknown[]) => logged.push(args) } },
+    scope: { hostConsole: { log: (...args: unknown[]) => logged.push(args) } },
   });
   expect([show(2, 2), tap(3), direct(4)]).toEqual([5, 3, 4]);
   expect(logged).toEqual([[2, 5], [3], [4]]);
@@ -228,4 +228,18 @@ export generated = js(42)`;
   const { authored, generated } = await execute(source);
   expect(await Effect.runPromise(authored)).toEqual(Option.some(4));
   expect(await Effect.runPromise(generated)).toBe(42);
+});
+
+it("logs through the runtime when both console and globalThis are module bindings", async () => {
+  const source = `globalThis = 4
+console = 3
+export answer = dbg(console)
+export sum = globalThis + console`;
+  await expectNoDiagnostics(source, "dbg-module.fun");
+  const logged: unknown[][] = [];
+  const { answer, sum } = await execute(source, {
+    scope: { hostConsole: { log: (...args: unknown[]) => logged.push(args) } },
+  });
+  expect([answer, sum]).toEqual([3, 7]);
+  expect(logged).toEqual([[3]]);
 });

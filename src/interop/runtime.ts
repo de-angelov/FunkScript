@@ -1,6 +1,10 @@
 import * as Option from "effect/Option";
 export { wrapCallableEffectSchema as callableSchema } from "./callable-schema.js";
 
+/** Capture the host logger outside modules that bind console or globalThis. */
+export const hostConsole: { log(...values: unknown[]): void } =
+  globalThis.console;
+
 /**
  * Require an immediate value from a JavaScript API that may return a thenable.
  * This assertion does not wait for the pending result.

@@ -350,10 +350,9 @@ ${n}
 `}if(this.needsTsPattern&&(n+=`import { match, P } from "ts-pattern";
 `),this.mutativeName){let a=this.mutativeName==="create"?"create":"create as "+this.mutativeName;n+=`import { ${a} } from "mutative";
 `}this.jsInteropName&&(n+=`import { jsInterop as ${this.jsInteropName} } from "funkscript/js";
-`);let i=yF({fromNullishOrElse:this.needsFromNullishOrElse,fromNullishOr:this.needsFromNullishOr,optionTry:this.needsOptionTry,withDefault:this.needsWithDefault});if(this.needsCallableSchema&&i.push("callableSchema as $funkscriptCallableSchema"),i.length>0&&(n+=`import { ${i.join(", ")} } from "funkscript/runtime";
+`);let i=yF({fromNullishOrElse:this.needsFromNullishOrElse,fromNullishOr:this.needsFromNullishOr,optionTry:this.needsOptionTry,withDefault:this.needsWithDefault});return this.needsCallableSchema&&i.push("callableSchema as $funkscriptCallableSchema"),this.debugConsole&&i.push(`hostConsole as ${this.debugConsole}`),i.length>0&&(n+=`import { ${i.join(", ")} } from "funkscript/runtime";
 `),this.needsOptionalProperty&&(n+=`import { optionalProperty as $funkscriptOptionalProperty } from "funkscript/record";
-`),this.debugConsole){let a=this.isUserBinding("console")?"globalThis.console":"console";n+=`const ${this.debugConsole} = ${a};
-`}return n+=gF({referenceEquality:this.needsReferenceEquality}),n.length>0&&(n+=`
+`),n+=gF({referenceEquality:this.needsReferenceEquality}),n.length>0&&(n+=`
 `),n+t.join(`
 
 `).trim()+`

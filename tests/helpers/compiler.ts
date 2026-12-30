@@ -20,6 +20,7 @@ import { jsInterop } from "../../src/interop/js.js";
 import { optionalProperty } from "../../src/interop/record.js";
 import {
   callableSchema,
+  hostConsole,
   fromNullishOr,
   fromNullishOrElse,
   optionTry,
@@ -206,6 +207,7 @@ export function getDefaultRuntimeScope(): Record<string, any> {
     P,
     create: mutativeCreate,
     jsInterop,
+    hostConsole,
     fromNullishOr,
     fromNullishOrElse,
     optionTry,

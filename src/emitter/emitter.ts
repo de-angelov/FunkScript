@@ -615,18 +615,13 @@ export class Emitter {
     });
     if (this.needsCallableSchema)
       runtimeHelpers.push("callableSchema as $funkscriptCallableSchema");
+    if (this.debugConsole)
+      runtimeHelpers.push(`hostConsole as ${this.debugConsole}`);
     if (runtimeHelpers.length > 0) {
       header += `import { ${runtimeHelpers.join(", ")} } from "funkscript/runtime";\n`;
     }
     if (this.needsOptionalProperty) {
       header += `import { optionalProperty as $funkscriptOptionalProperty } from "funkscript/record";\n`;
-    }
-    if (this.debugConsole) {
-      // Capture the console outside user functions, where even globalThis may be a parameter.
-      const source = this.isUserBinding("console")
-        ? "globalThis.console"
-        : "console";
-      header += `const ${this.debugConsole} = ${source};\n`;
     }
     header += emitRuntimeHelpers({
       referenceEquality: this.needsReferenceEquality,
