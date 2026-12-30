@@ -50,15 +50,11 @@ function countEffectMemberCalls(source: string, method: string): number {
 
 function parsesWithoutNewSyntaxErrors(source: string): boolean {
   const api = new API();
-  const retained = api.createSourceFile("transform-check.tsx", source);
-  try {
-    const sf = retained.sourceFile as ts.SourceFile & {
-      parseDiagnostics?: readonly unknown[];
-    };
-    return (sf.parseDiagnostics?.length ?? 0) === 0;
-  } finally {
-    retained.dispose();
-  }
+  const result = api.transpileModule(source, {
+    fileName: "transform-check.tsx",
+    reportDiagnostics: true,
+  });
+  return (result.diagnostics?.length ?? 0) === 0;
 }
 
 const jsInteropNullabilityTransform: TypeScriptTransform = {

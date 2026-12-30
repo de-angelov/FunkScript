@@ -442,6 +442,14 @@ function evalStatement(stmt: Statement, env: Env): void {
           const leafKey = stmt.target.path[stmt.target.path.length - 1].name;
           curr[leafKey] = value;
         }
+      } else if (stmt.target.kind === "IndexExpression") {
+        const targetObj = evalExpression(stmt.target.object, env);
+        const idx = evalExpression(stmt.target.index, env);
+        if (Array.isArray(targetObj) && typeof idx === "number") {
+          targetObj[idx] = value;
+        } else if (isRecord(targetObj) && typeof idx === "string") {
+          (targetObj as Record<string, CoreValue>)[idx] = value;
+        }
       }
       break;
     }
@@ -482,6 +490,12 @@ function evalEffectBlock(
         evalStatement(stmt, env);
       } else if (stmt.kind === "AssignmentStatement") {
         evalStatement(stmt, env);
+      } else if (stmt.kind === "EffectControlFlowStatement") {
+        const inner = evalExpression(stmt.statement, env);
+        if (isCoreEffect(inner)) {
+          const res = inner.run();
+          if (!res.ok) return res;
+        }
       } else if (stmt.kind === "WhenStatement") {
         evalStatement(stmt, env);
       }
@@ -618,6 +632,18 @@ function evalExpression(expr: Expression, env: Env): CoreValue {
           out[entry.key.name] = evalExpression(entry.value, env);
         } else if (entry.kind === "ShorthandEntry") {
           out[entry.key.name] = env.get(entry.key.name);
+        } else if (entry.kind === "DotPathEntry") {
+          let curr = out;
+          for (let i = 0; i < entry.path.length - 1; i++) {
+            const key = entry.path[i].name;
+            const next = isRecord(curr[key])
+              ? { ...(curr[key] as Record<string, CoreValue>) }
+              : {};
+            curr[key] = next;
+            curr = next;
+          }
+          const leaf = entry.path[entry.path.length - 1]?.name;
+          if (leaf) curr[leaf] = evalExpression(entry.value, env);
         }
       }
       return out;
