@@ -1151,3 +1151,10 @@ it("formats deeply nested compact records in one stable pass", () => {
   const result = assertFormattingIdempotent(source);
   expect(result.replace(/\s/g, "")).toBe(source.replace(/\s/g, ""));
 });
+
+it("formats deeply nested multiline arrays in one stable pass", () => {
+  const depth = 24;
+  const source = "v = " + "[\n".repeat(depth) + "1" + "\n]".repeat(depth);
+  const result = assertFormattingIdempotent(source);
+  expect(result.replace(/\s/g, "")).toBe(source.replace(/\s/g, ""));
+});

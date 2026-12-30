@@ -1071,28 +1071,24 @@ export class Formatter {
       );
     if (expr.elements.length === 0) return "[]";
 
-    const isMultiline =
-      expr.elements.some((e) => e.span.end.line > e.span.start.line) ||
-      (expr.elements.length > 0 &&
-        expr.elements[0].span.start.line > expr.span.start.line);
-
-    const elements = expr.elements
-      .map((e) => this.formatExpression(e, indent))
-      .join(", ");
-    if (
-      !isMultiline &&
-      indent + elements.length + 2 <= this.lineWidth &&
-      !elements.includes("\n")
-    ) {
-      return `[${elements}]`;
-    }
-
-    const elemIndent = this.spaces(indent + this.indentSize);
-    const closingIndent = this.spaces(indent);
-    const lines = expr.elements.map(
-      (e) =>
-        `${elemIndent}${this.formatExpression(e, indent + this.indentSize)}`,
+    const childIndent = indent + this.indentSize;
+    const elements = expr.elements.map((e) =>
+      this.formatExpression(e, childIndent),
     );
+    const multiline =
+      expr.elements[0].span.start.line > expr.span.start.line ||
+      expr.elements.some((e) => e.span.end.line > e.span.start.line);
+    if (!multiline) {
+      const inline = elements.join(", ");
+      if (
+        indent + inline.length + 2 <= this.lineWidth &&
+        !inline.includes("\n")
+      )
+        return `[${inline}]`;
+    }
+    const elemIndent = this.spaces(childIndent);
+    const closingIndent = this.spaces(indent);
+    const lines = elements.map((element) => elemIndent + element);
     return `[\n${lines.join(",\n")}\n${closingIndent}]`;
   }
 
