@@ -9,6 +9,7 @@ import { collectImportedSchemaFacts } from "./compiler/schemas/analysis.js";
 import { resolveImportedSchemas } from "./compiler/schemas/imported-schemas.js";
 import { walkAst } from "./ast/walk.js";
 import { resolveJsInteropNullabilityFlags } from "./compiler/js-interop-nullability.js";
+import { collectElidedEffectScopeOffsets } from "./compiler/effect-scope.js";
 import {
   applyTypeScriptTransformsWithDeclarations,
   type TransformName,
@@ -334,8 +335,12 @@ function buildCheckedProgram(
       performance.now() - optionalArgumentsStart;
 
   let hasJsExpression = false;
+  let hasScopedEffectBlock = false;
   walkAst(resolvedAst, (node) => {
     if (node.kind === "JsExpression") hasJsExpression = true;
+    if (node.kind === "EffectBlockExpression" && !node.unscoped) {
+      hasScopedEffectBlock = true;
+    }
   });
   let jsInteropNullability:
     | ReadonlyMap<
@@ -343,22 +348,30 @@ function buildCheckedProgram(
         import("./semantic/checked-program.js").JsInteropNullabilityFlag
       >
     | undefined;
-  if (hasJsExpression) {
-    const jsProbeEmitter = new Emitter(resolvedAst, undefined, {
+  let elidedEffectScopeOffsets: ReadonlySet<number> | undefined;
+  if (hasJsExpression || hasScopedEffectBlock) {
+    const probeEmitter = new Emitter(resolvedAst, undefined, {
       ...probeOptions,
       bindingTable: bindings,
+      markEffectScopes: hasScopedEffectBlock,
       forwardOptionalArguments: optionalResolutions.arguments,
       forwardNullArguments: optionalResolutions.nullArguments,
       forwardOptionalProperties: optionalResolutions.properties,
       forwardNullProperties: optionalResolutions.nullProperties,
     });
-    const jsProbeTs = jsProbeEmitter.emit();
-    if (jsProbeEmitter.generatedJsInteropName) {
+    const probeTs = probeEmitter.emit();
+    if (hasJsExpression && probeEmitter.generatedJsInteropName) {
       jsInteropNullability = resolveJsInteropNullabilityFlags(
-        jsProbeTs,
+        probeTs,
         context,
-        jsProbeEmitter.generatedJsInteropName,
-        jsProbeEmitter.jsInteropOffsets,
+        probeEmitter.generatedJsInteropName,
+        probeEmitter.jsInteropOffsets,
+      );
+    }
+    if (hasScopedEffectBlock) {
+      elidedEffectScopeOffsets = collectElidedEffectScopeOffsets(
+        probeTs,
+        context,
       );
     }
   }
@@ -384,6 +397,7 @@ function buildCheckedProgram(
       forwardOptionalProperties: optionalResolutions.properties,
       forwardNullProperties: optionalResolutions.nullProperties,
       jsInteropNullability,
+      elidedEffectScopeOffsets,
     },
     schemas: {
       importedSchemas,
@@ -482,6 +496,8 @@ export const compileString = (
         const emitOptions: EmitCheckedOptions = {
           modularEffectImports: options?.modularEffectImports,
           preserveFunImports: options?.preserveFunImports,
+          optimize: options?.optimize,
+          disableTransforms: options?.disableTransforms,
         };
         const generated = emit(checked, emitOptions);
         const transformed = applyTypeScriptTransformsWithDeclarations(

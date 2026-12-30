@@ -47,6 +47,7 @@ export function applyEffectScopeElisionWithRanges(
         if (
           ts.isCallExpression(node) &&
           ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.expression &&
           ts.isIdentifier(node.expression.expression) &&
           node.expression.expression.text === "Effect" &&
           node.expression.name.text === "scoped" &&
@@ -86,4 +87,45 @@ export function applyEffectScopeElisionWithRanges(
       };
     }) ?? unchanged()
   );
+}
+
+/**
+ * Probe marked `Effect.scoped(/*@fs-scope:OFFSET*\/...)` calls and return the
+ * AST offsets of effect blocks that cannot require a `Scope`.
+ */
+export function collectElidedEffectScopeOffsets(
+  typescript: string,
+  context: TypeScriptCompilationContext,
+): ReadonlySet<number> {
+  const elided = new Set<number>();
+  if (!typescript.includes("/*@fs-scope:")) return elided;
+  withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === "Effect" &&
+        node.expression.name.text === "scoped" &&
+        node.arguments.length === 1
+      ) {
+        const argument = node.arguments[0];
+        const leading = typescript.slice(
+          argument.getFullStart(),
+          argument.getStart(sourceFile),
+        );
+        const match = /\/\*@fs-scope:(\d+)\*\//.exec(leading);
+        if (match) {
+          const type = checker.getTypeAtLocation(argument);
+          const typeArguments = getEffectTypeArguments(type, checker);
+          if (typeArguments && !referencesScope(typeArguments[2], checker)) {
+            elided.add(Number(match[1]));
+          }
+        }
+      }
+      node.forEachChild(visit);
+    };
+    visit(sourceFile);
+  });
+  return elided;
 }

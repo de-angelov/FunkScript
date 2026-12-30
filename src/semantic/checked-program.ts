@@ -102,6 +102,7 @@ export interface CallSemantics {
   readonly forwardOptionalProperties: ReadonlySet<number>;
   readonly forwardNullProperties: ReadonlySet<number>;
   readonly jsInteropNullability?: ReadonlyMap<number, JsInteropNullabilityFlag>;
+  readonly elidedEffectScopeOffsets?: ReadonlySet<number>;
 }
 
 /** Resolved cross-module schema classifications and field shapes. */

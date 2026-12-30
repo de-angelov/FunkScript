@@ -160,6 +160,14 @@ export interface EmitterOptions extends AnalysisOptions {
   forwardNullProperties?: ReadonlySet<number>;
   /** Resolved nullability flags for `js ...` expressions keyed by source offset. */
   jsInteropNullability?: ReadonlyMap<number, JsInteropNullabilityFlag>;
+  /** Effect block offsets whose `Effect.scoped(...)` wrapper can be elided. */
+  elidedEffectScopeOffsets?: ReadonlySet<number>;
+  /** Emit `/*@fs-scope:OFFSET*\/` markers during analysis probing. */
+  markEffectScopes?: boolean;
+  /** Enable/disable emission-time Effect scope elision (defaults to true). */
+  optimize?: boolean;
+  /** Disable `Effect.scoped(...)` elision during emission. */
+  disableEffectScopeElision?: boolean;
   /** Pre-resolved Effect schema expressions for imported data types keyed by schema name. */
   importedSchemas?: ReadonlyMap<string, string>;
   /** Direct imported FunkScript functions with verified optional-record parameters. */
@@ -1475,6 +1483,19 @@ export class Emitter {
     return this.userImportBindings.has(name);
   }
 
+  public get markEffectScopes(): boolean | undefined {
+    return this.options.markEffectScopes;
+  }
+  public get elidedEffectScopeOffsets(): ReadonlySet<number> | undefined {
+    return this.options.elidedEffectScopeOffsets;
+  }
+  public get disableEffectScopeElision(): boolean | undefined {
+    return this.options.disableEffectScopeElision;
+  }
+  public get optimize(): boolean | undefined {
+    return this.options.optimize;
+  }
+
   public isEffectModuleBinding(name: string, siteOffset?: number): boolean {
     if (this.bindingTable && siteOffset !== undefined) {
       const sym = this.bindingTable.lookupAtOffset(siteOffset, name, "value");
@@ -1848,6 +1869,8 @@ export class Emitter {
 export interface EmitCheckedOptions {
   readonly modularEffectImports?: boolean;
   readonly preserveFunImports?: boolean;
+  readonly optimize?: boolean;
+  readonly disableTransforms?: readonly string[];
 }
 
 /** Build EmitterOptions from a validated CheckedProgram without re-analyzing. */
@@ -1869,6 +1892,10 @@ export function checkedProgramToEmitterOptions(
     forwardOptionalProperties: checked.calls.forwardOptionalProperties,
     forwardNullProperties: checked.calls.forwardNullProperties,
     jsInteropNullability: checked.calls.jsInteropNullability,
+    elidedEffectScopeOffsets: checked.calls.elidedEffectScopeOffsets,
+    optimize: options?.optimize,
+    disableEffectScopeElision:
+      options?.disableTransforms?.includes("effectScopeElision") ?? false,
     importedSchemas: checked.schemas.importedSchemas,
     importedRecordFunctions: checked.schemas.importedRecordFunctions,
     importedDataSchemas: checked.schemas.importedDataSchemas,

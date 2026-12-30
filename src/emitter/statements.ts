@@ -31,6 +31,10 @@ export interface StatementEmitterContext {
   emitJsExpression(expr: JsExpression): string;
   emitMemberProperty(expr: MemberExpression): string;
   activeDraftParams: Set<string>;
+  markEffectScopes?: boolean;
+  elidedEffectScopeOffsets?: ReadonlySet<number>;
+  disableEffectScopeElision?: boolean;
+  optimize?: boolean;
   isEffectModuleBinding(name: string, siteOffset?: number): boolean;
   isImportedNamespace(name: string, siteOffset?: number): boolean;
   isUserBinding(name: string, siteOffset?: number): boolean;
@@ -211,8 +215,16 @@ export function emitEffectBlockExpression(
     ? `  return;`
     : `  return ${indentContinuation(ctx.emitExpression(expr.finalExpression), 2)};`;
   const gen = `${effect}.gen(function* () {\n${statements}\n${ret}\n})`;
-  if (expr.unscoped) {
+  const canElideScope =
+    expr.unscoped ||
+    (ctx.optimize !== false &&
+      !ctx.disableEffectScopeElision &&
+      ctx.elidedEffectScopeOffsets?.has(expr.span.start.offset) === true);
+  if (canElideScope) {
     return gen;
+  }
+  if (ctx.markEffectScopes) {
+    return `${effect}.scoped(/*@fs-scope:${expr.span.start.offset}*/${gen})`;
   }
   return `${effect}.scoped(${gen})`;
 }
