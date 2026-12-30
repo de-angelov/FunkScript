@@ -195,7 +195,7 @@ export function emitSchemaTypeField(
     ) {
       return `Schema.Record(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)}, ${emitSchemaTypeField(ctx, typeNode.typeArgs[1], options)})`;
     }
-    if (ctx.userImportBindings.has(tName)) {
+    if (ctx.isImportedBinding(tName, typeNode.span.start.offset)) {
       if (typeNode.typeArgs?.length)
         throw new FunkScriptError(
           `Cannot derive a runtime schema for imported generic '${tName}' here. Instantiate its schema factory explicitly.`,
@@ -266,7 +266,7 @@ function emitGenericSchemaArgument(
       !type.typeArgs?.length &&
       (ctx.runtimeSchemaNames.has(name) ||
         ctx.recordContracts.has(name) ||
-        (ctx.userImportBindings.has(name) &&
+        (ctx.isImportedBinding(name, type.span.start.offset) &&
           (!verifyImports || ctx.options.importedDataSchemas?.has(name))))
     )
       return emitSchemaTypeField(ctx, type, { onUnsupported });

@@ -127,11 +127,7 @@ export function emitCheckedRecordDecoder(
   }
   if (!hasContractType) return "";
   const name = `${decl.id.name}DecodeChecked`;
-  if (
-    ctx.bindings.has(name) ||
-    ctx.declaredTypeNames.has(name) ||
-    ctx.userImportBindings.has(name)
-  ) {
+  if (ctx.isUserBinding(name, decl.span.start.offset)) {
     return "";
   }
   const shadowed = (name: string): boolean =>
@@ -346,18 +342,10 @@ export function emitCheckedRecordDecoder(
   const hasEffect = callbacks.some((callback) => callback.kind === "effect");
   if (hasEffect) {
     const checkedName = `${decl.id.name}Checked`;
-    if (
-      ctx.declaredTypeNames.has(checkedName) ||
-      ctx.bindings.has(checkedName) ||
-      ctx.userImportBindings.has(checkedName)
-    )
-      return "";
+    if (ctx.isUserBinding(checkedName, decl.span.start.offset)) return "";
   }
   const adaptersName = `$funkscript${decl.id.name}DecodeCheckedAdapters`;
-  if (
-    ctx.bindings.has(adaptersName) ||
-    ctx.userImportBindings.has(adaptersName)
-  )
+  if (ctx.isUserBinding(adaptersName, decl.span.start.offset))
     return skip(
       `generated adapter name '${adaptersName}' conflicts with an existing binding`,
     );

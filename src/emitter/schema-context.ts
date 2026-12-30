@@ -44,6 +44,8 @@ export interface SchemaEmitterContext {
     importedGenericDataSchemas?: ReadonlyMap<string, number>;
   };
   withSchemaParameters<T>(names: ReadonlySet<string>, fn: () => T): T;
+  isUserBinding(name: string, siteOffset?: number): boolean;
+  isImportedBinding(name: string, siteOffset?: number): boolean;
   addEffectImport(name: string): void;
   requirePipe(expr: Expression): string;
   emitExpression(expr: Expression): string;

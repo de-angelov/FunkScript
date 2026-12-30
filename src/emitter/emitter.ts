@@ -1575,6 +1575,18 @@ export class Emitter {
     );
   }
 
+  public isImportedBinding(name: string, siteOffset?: number): boolean {
+    if (this.options.bindingTable && siteOffset !== undefined) {
+      const sym = this.options.bindingTable.lookupAtOffset(
+        siteOffset,
+        name,
+        "value",
+      );
+      return sym?.kind === "import" && !sym.isTypeOnly;
+    }
+    return this.userImportBindings.has(name);
+  }
+
   public isEffectModuleBinding(name: string, siteOffset?: number): boolean {
     if (this.options.bindingTable && siteOffset !== undefined) {
       const sym = this.options.bindingTable.lookupAtOffset(

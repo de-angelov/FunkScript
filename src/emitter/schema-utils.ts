@@ -58,8 +58,12 @@ const fieldWrappers = new Set([
   "required",
 ]);
 
-function isUnbound(ctx: SchemaEmitterContext, name: string): boolean {
-  return !ctx.bindings.has(name) && !ctx.userImportBindings.has(name);
+function isUnbound(
+  ctx: SchemaEmitterContext,
+  name: string,
+  siteOffset?: number,
+): boolean {
+  return !ctx.isUserBinding(name, siteOffset);
 }
 
 function emitFieldTransform(
@@ -72,7 +76,7 @@ function emitFieldTransform(
   if (
     callee.kind === "Identifier" &&
     fieldTransforms.has(callee.name) &&
-    isUnbound(ctx, callee.name)
+    isUnbound(ctx, callee.name, callee.span.start.offset)
   ) {
     ctx.addEffectImport("Struct");
     transform = `Struct.${callee.name}`;
@@ -89,7 +93,7 @@ function emitFieldTransform(
     if (
       (arg.kind === "Identifier" || arg.kind === "UpperIdentifier") &&
       fieldWrappers.has(arg.name) &&
-      isUnbound(ctx, arg.name)
+      isUnbound(ctx, arg.name, arg.span.start.offset)
     ) {
       ctx.addEffectImport("Schema");
       return `Schema.${arg.name}`;
@@ -107,7 +111,7 @@ export function isMapFieldsStage(
     return false;
   }
   const { name } = stage.callee;
-  if (!isUnbound(ctx, name)) return false;
+  if (!isUnbound(ctx, name, stage.callee.span.start.offset)) return false;
   if (name === "mapFields") return true;
   if (stage.args.length !== 1) return false;
   const [arg] = stage.args;
@@ -117,7 +121,7 @@ export function isMapFieldsStage(
     (name === "map" &&
       (((arg.kind === "Identifier" || arg.kind === "UpperIdentifier") &&
         (fieldWrappers.has(arg.name) || arg.name === "JSNullish") &&
-        isUnbound(ctx, arg.name)) ||
+        isUnbound(ctx, arg.name, arg.span.start.offset)) ||
         (arg.kind === "MemberExpression" &&
           arg.object.kind === "UpperIdentifier" &&
           arg.object.name === "Schema" &&
@@ -177,7 +181,7 @@ function emitRefinementExpression(
 ): string {
   if (expr.kind === "Identifier" || expr.kind === "UpperIdentifier") {
     const name = expr.name;
-    if (isUnbound(ctx, name)) {
+    if (isUnbound(ctx, name, expr.span.start.offset)) {
       ctx.addEffectImport("Schema");
       return `Schema.${name}`;
     }
@@ -192,7 +196,7 @@ function emitRefinementExpression(
       expr.callee.kind === "UpperIdentifier"
     ) {
       const name = expr.callee.name;
-      if (isUnbound(ctx, name)) {
+      if (isUnbound(ctx, name, expr.callee.span.start.offset)) {
         ctx.addEffectImport("Schema");
         return `Schema.${name}(${args})`;
       }
