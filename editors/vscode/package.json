@@ -3,7 +3,7 @@
   "displayName": "FunkScript",
   "description": "FunkScript language support with syntax highlighting, language server, diagnostics, formatting, and snippets",
   "icon": "icon.png",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "de-angelov",
   "license": "MIT",
   "repository": {
