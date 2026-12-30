@@ -8,10 +8,11 @@ import { emitBinaryExpression, emitUnaryExpression } from "./operators.js";
 import {
   ProgramFacts,
   type AnalysisOptions,
-} from "../compiler/analysis/program-facts.js";
-import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
-import { codecMethods } from "../compiler/pipelines/catalog.js";
-import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
+} from "../semantic/program-facts.js";
+import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
+import { codecMethods } from "../semantic/pipeline-catalog.js";
+import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
+import type { NativeCategory } from "../semantic/native-categories.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import {
   temporaryNames,
@@ -19,9 +20,6 @@ import {
   sourceNames,
 } from "./local-bindings.js";
 import { walkAst } from "../ast/walk.js";
-import * as ts from "typescript71/ast";
-import { TypeFlags } from "typescript71/sync";
-import { withTypeScript7Probe } from "../compiler/typescript7-probe.js";
 import { indentContinuation } from "./indent.js";
 import {
   type BindingDeclaration,
@@ -89,8 +87,8 @@ export { EFFECT_MODULE_NAMES } from "./catalogs.js";
 import {
   COMPANION_IMPORT_SOURCE,
   type PipelineCompanionModule,
-} from "../compiler/pipelines/catalog.js";
-import { type StageResolution } from "../compiler/pipelines/resolution.js";
+} from "../semantic/pipeline-catalog.js";
+import { type StageResolution } from "../semantic/pipeline-resolution.js";
 import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
 import { emitSchemaDeclaration, emitSchemaTypeField } from "./schemas.js";
 import type { SchemaTypeFieldOptions } from "./schema-type-field.js";
@@ -114,9 +112,9 @@ export {
   ES_TOOLKIT_STRING_METHODS,
   ES_TOOLKIT_TIMING_DATA_LAST,
   PipelineResolutionError,
-} from "../compiler/pipelines/resolution.js";
+} from "../semantic/pipeline-resolution.js";
 
-export type { StageResolution } from "../compiler/pipelines/resolution.js";
+export type { StageResolution } from "../semantic/pipeline-resolution.js";
 
 export interface EmitterOptions extends AnalysisOptions {
   /** TypeScript-directed companion facts keyed by the pipeline source offset. */
@@ -156,7 +154,8 @@ export interface EmitterOptions extends AnalysisOptions {
   /** Direct imported FunkScript functions with verified optional-record parameters. */
   importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>;
   importedDataSchemas?: ReadonlySet<string>;
-  context?: import("../compiler/typescript-context.js").TypeScriptCompilationContext;
+  /** Native JS receiver categories probed before lowering for unannotated names. */
+  nativeCategories?: ReadonlyMap<string, ReadonlySet<NativeCategory>>;
   modularEffectImports?: boolean;
   preserveFunImports?: boolean;
 }
@@ -181,10 +180,6 @@ function programContainsJsx(program: Program): boolean {
 
 export class Emitter {
   private readonly facts: ProgramFacts;
-  private readonly nativeCategories = new Map<
-    string,
-    ReadonlySet<string> | undefined
-  >();
   private effectImports = new Set<string>();
   public parameterScopes: Array<Map<string, boolean>> = [];
   public variableTypeScopes: Array<Map<string, TypeNode | undefined>> = [];
@@ -259,7 +254,7 @@ export class Emitter {
   >();
   public checkedDecoderSkips = new Map<
     string,
-    import("../compiler/record-contracts.js").CheckedDecoderSkip
+    import("../semantic/record-contracts.js").CheckedDecoderSkip
   >();
   public identityRecordSchemas: ProgramFacts["identityRecordSchemas"];
   /** Local record-schema fields, used to lower defaulted component props. */
@@ -961,51 +956,10 @@ export class Emitter {
       }
     }
 
-    // TypeScript TypeChecker check (for unannotated identifiers, ts escape blocks, external imports)
-    if (this.options.context) {
-      const context = this.options.context;
-      const source = context.getCurrentSource();
-      if (source !== undefined && expr.kind === "Identifier") {
-        if (!this.nativeCategories.has(expr.name)) {
-          const categories = withTypeScript7Probe(
-            context,
-            source,
-            (sourceFile, checker) => {
-              let found: ts.Node | undefined;
-              const visit = (node: ts.Node): void => {
-                if (ts.isIdentifier(node) && node.text === expr.name)
-                  found = node;
-                if (!found) node.forEachChild(visit);
-              };
-              visit(sourceFile);
-              if (!found) return undefined;
-              const type = checker.getTypeAtLocation(found);
-              const name =
-                type.getSymbol()?.name ?? type.getAliasSymbol()?.name;
-              const result = new Set<string>();
-              if (
-                checker.isArrayType(type) ||
-                name === "Array" ||
-                name === "ReadonlyArray"
-              )
-                result.add("array");
-              if (type.flags & TypeFlags.StringLike) result.add("string");
-              if (
-                name === "Map" ||
-                name === "Set" ||
-                name === "WeakMap" ||
-                name === "WeakSet"
-              )
-                result.add("collection");
-              if (name === "Date") result.add("date");
-              return result;
-            },
-          );
-          this.nativeCategories.set(expr.name, categories);
-        }
-        const categories = this.nativeCategories.get(expr.name);
-        if (categories) return categories.has(category);
-      }
+    // Pre-probed native categories for unannotated identifiers, ts escapes, and external imports.
+    if (expr.kind === "Identifier") {
+      const categories = this.options.nativeCategories?.get(expr.name);
+      if (categories) return categories.has(category as NativeCategory);
     }
 
     return false;

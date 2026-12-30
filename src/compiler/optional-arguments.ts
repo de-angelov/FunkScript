@@ -19,6 +19,10 @@ import {
   type TypeScriptProbeContext,
 } from "./typescript7-probe.js";
 import { resolveFunModule, sourceFileExists } from "./modules/resolution.js";
+import {
+  collectNativeCategories,
+  needsNativeCategoryProbe,
+} from "../type-probes/native-categories.js";
 
 const noForwarding = {
   arguments: new Set<number>(),
@@ -78,11 +82,17 @@ export function resolveOptionalArguments(
   // Primitive literals cannot carry the Option brand. Keep their markers in
   // mixed probes so the checker sees the same generic and contextual types.
   if (!candidates.size) return noForwarding;
+  const currentSource = context.getCurrentSource();
   const marked = new Emitter(ast, undefined, {
     ...options,
     preserveFunImports: false,
     markCallArguments: true,
     allowAmbiguousPipeline: true,
+    nativeCategories:
+      options.nativeCategories ??
+      (currentSource && needsNativeCategoryProbe(ast)
+        ? collectNativeCategories(context, currentSource)
+        : undefined),
   }).emit();
   if (!marked.includes("__funkscriptCallArgument(")) return noForwarding;
   const auxiliary = new Map(retainedAuxiliarySources ?? []);

@@ -1,15 +1,10 @@
+import { emittedModuleSource } from "../../module-source.js";
+export { emittedModuleSource };
+
 import * as path from "node:path";
 import * as fs from "node:fs";
 import { isFileNotFoundError } from "../../errors.js";
 import { isFunSourceFile, toVirtualTsPath } from "./source-files.js";
-
-/** Source module specifiers become JavaScript paths in emitted TypeScript. */
-export function emittedModuleSource(source: string): string {
-  return source.replace(
-    /^(('|"))((?:\.\.?\/).*?)\.(?:funx?|tsx?)\2$/,
-    "$1$3.js$2",
-  );
-}
 
 export function sourceFileExists(filename: string): boolean {
   try {

@@ -7,7 +7,7 @@ import type {
   TypeParameter,
 } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
-import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
+import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
 
 export const PRIMITIVE_TYPES: Readonly<Record<string, string>> = {
   String: "string",

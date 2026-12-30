@@ -17,6 +17,10 @@ import { collectProbeImportSources } from "./compiler/modules/probe-sources.js";
 import type { CompilePolicy, DepthPaths } from "./compiler/project-config.js";
 import { generateSourceMap } from "./compiler/source-map.js";
 import { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
+import {
+  collectNativeCategories,
+  needsNativeCategoryProbe,
+} from "./type-probes/native-categories.js";
 import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./compiler/assemblyscript/compilation.js";
 import { Emitter, type EmitterOptions } from "./emitter/emitter.js";
@@ -221,13 +225,17 @@ export const compileString = (
         };
         validateOperators({ ast, source, context, facts });
         const importedSchemas = resolveImportedSchemas(ast, context);
+        const currentSource = context.getCurrentSource();
         const emitterOptions: EmitterOptions = {
           ...facts,
           importedSchemas,
           validateImportedGenericSchemas: true,
           modularEffectImports: options?.modularEffectImports,
           preserveFunImports: options?.preserveFunImports,
-          context,
+          nativeCategories:
+            currentSource && needsNativeCategoryProbe(ast)
+              ? collectNativeCategories(context, currentSource)
+              : undefined,
         };
         const optionalArgumentsStart = passTiming ? performance.now() : 0;
         const optionalResolutions = resolveOptionalArguments(

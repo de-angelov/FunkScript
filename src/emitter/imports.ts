@@ -4,7 +4,7 @@ import type {
   ImportDeclaration,
   UpperIdentifier,
 } from "../ast/types.js";
-import { emittedModuleSource } from "../compiler/modules/resolution.js";
+import { emittedModuleSource } from "../module-source.js";
 
 /** Lower schema imports for both emitted programs and TypeScript probes. */
 export function renderImport(

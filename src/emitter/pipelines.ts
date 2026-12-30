@@ -4,7 +4,7 @@ import { FunkScriptError } from "../errors.js";
 import {
   PipelineResolver,
   isPipelineRunner,
-} from "../compiler/pipelines/resolution.js";
+} from "../semantic/pipeline-resolution.js";
 import { isEffectModule } from "./catalogs.js";
 import type { Emitter } from "./emitter.js";
 import type { ExpressionTools } from "./context.js";

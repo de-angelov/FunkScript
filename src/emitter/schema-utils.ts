@@ -1,15 +1,7 @@
+import { flattenPipelineStages } from "../ast/pipelines.js";
+export { flattenPipelineStages };
 import type { Expression, TypeNode } from "../ast/types.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
-
-export function flattenPipelineStages(expr: Expression): Expression[] {
-  if (expr.kind === "PipelineExpression") {
-    return [
-      ...flattenPipelineStages(expr.left),
-      ...flattenPipelineStages(expr.right),
-    ];
-  }
-  return [expr];
-}
 
 export function extractBrandNames(stages: Expression[]): string[] {
   const brands: string[] = [];

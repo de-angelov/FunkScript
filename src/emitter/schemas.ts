@@ -6,10 +6,10 @@ import type {
 import {
   RECORD_CONTRACT_BRAND,
   recordContractType,
-} from "../compiler/record-contracts.js";
+} from "../semantic/record-contracts.js";
 import { FunkScriptError } from "../errors.js";
 import { emitPropertyKey } from "./types.js";
-import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
+import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import {
   emitCheckedRecordDecoder,

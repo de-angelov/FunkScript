@@ -56,9 +56,12 @@ funkscript/
     errors.ts             FunkScriptError base
     compiler.ts           compileString / checkString orchestrators
     compiler/             semantic passes + TS context
+    semantic/             shared AST/schema facts and pipeline resolution model
+    type-probes/          TypeScript-checker probes feeding semantic facts
+    assemblyscript/       shared AssemblyScript ABI metadata and kernel cache
     lexer/                tokenizer (indentation, JSX)
     parser/               recursive-descent parser
-    emitter/              TS/TSX codegen + pipeline catalog + imports
+    emitter/              TS/TSX codegen + imports (no compiler imports)
     formatter/            pretty printer + prettier plugin
     lsp/                  language server, hover, completion, definition
     plugins/              Vite, Bun, and esbuild plugins, server-boundary, type-view
@@ -211,6 +214,11 @@ Cross-module analysis uses `options.virtualSources: Map<absPath, source>` and `s
 These passes work by emitting _marked_ code (identity wrappers) and asking TypeScript for types,
 then feeding facts back into the real emitter. This is a key pattern: **probe with tsc, emit for real**.
 
+Shared schema facts, `ProgramFacts`, and pipeline resolution live in `src/semantic/` so the emitter
+does not import compiler internals. `tests/architecture-boundaries.test.ts` enforces that
+`src/emitter/` imports neither `src/compiler/` nor `src/type-probes/`, and that `src/semantic/`
+stays independent of both code generation and checker probes.
+
 ---
 
 ## 9. Emitter (`src/emitter/emitter.ts`, 1738 lines)
@@ -228,7 +236,7 @@ then feeding facts back into the real emitter. This is a key pattern: **probe wi
 Pipeline emission (`emitPipelineExpression`) is the most intricate: resolves companion module
 (Array/Effect/Option/Result/Chunk/Schedule/Layer/Stream/Schema/Number/String/...) and rewrites
 `x |> f` into `pipe(x, ...)` with companion-qualified calls. Catalog in
-`src/compiler/pipelines/catalog.ts` (`PIPELINE_COMPANION_CATALOG`, `pipelineCompanionCandidates`).
+`src/semantic/pipeline-catalog.ts` (`PIPELINE_COMPANION_CATALOG`, `pipelineCompanionCandidates`).
 
 Service declarations emit `Context.Tag` + Layer wiring. Error declarations emit tagged errors.
 

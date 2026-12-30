@@ -1,4 +1,4 @@
-import { isEffectSchemaValue } from "../compiler/record-contracts.js";
+import { isEffectSchemaValue } from "../semantic/record-contracts.js";
 import { isJSNullishType } from "../ast/fields.js";
 import type { TypeNode } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
@@ -9,7 +9,7 @@ import {
   builtinContainerArity,
   isEmitterSchemaNameShadowed,
   isGenericSchemaPrimitive,
-} from "../compiler/schemas/schema-type-names.js";
+} from "../semantic/schema-type-names.js";
 
 interface GenericSchemaInfo {
   arity: number;

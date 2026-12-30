@@ -1,4 +1,4 @@
-import { schemaTypeSupport } from "../compiler/schemas/type-support.js";
+import { schemaTypeSupport } from "../semantic/type-support.js";
 import type {
   SchemaDeclaration,
   TaggedUnionSchema,
@@ -7,7 +7,7 @@ import type {
 } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
 import { emitPropertyKey } from "./types.js";
-import { genericSchemaParametersAreSupported } from "../compiler/schemas/generic-parameters.js";
+import { genericSchemaParametersAreSupported } from "../semantic/generic-parameters.js";
 import type { SchemaEmitterContext } from "./schema-context.js";
 import { extractOptionInnerType } from "./schema-utils.js";
 import { emitSchemaTypeField } from "./schema-type-field.js";
@@ -17,7 +17,7 @@ import {
   isEmitterSchemaNameShadowed,
   isGenericSchemaPrimitive,
   isSchemaBindingShadowed,
-} from "../compiler/schemas/schema-type-names.js";
+} from "../semantic/schema-type-names.js";
 
 export function emitGenericSchemaRuntimeParameters(
   name: string,

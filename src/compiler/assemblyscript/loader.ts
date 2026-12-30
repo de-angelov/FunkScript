@@ -3,17 +3,8 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Span } from "../../ast/types.js";
 import { FunkScriptError } from "../../errors.js";
-export interface AscModule {
-  compileString(
-    source: string,
-    options: object,
-  ): Promise<{
-    error: unknown;
-    binary: Uint8Array | null;
-    stderr: { toString(): string };
-  }>;
-}
-
+import type { AscModule } from "../../assemblyscript/types.js";
+export type { AscModule };
 const MISSING_ASSEMBLYSCRIPT_CODES = new Set([
   "ERR_MODULE_NOT_FOUND",
   "MODULE_NOT_FOUND",

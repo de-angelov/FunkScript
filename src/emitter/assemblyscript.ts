@@ -1,6 +1,6 @@
 import type { AsDeclaration } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
-import { preparedKernel } from "../compiler/assemblyscript/cache.js";
+import { preparedKernel } from "../assemblyscript/cache.js";
 import {
   describeAsType,
   safeArrayElemName,
@@ -8,7 +8,7 @@ import {
   BIGINT_SCALAR_TYPES,
   isHandleEligibleDesc,
   isMarshalledDesc,
-} from "../compiler/assemblyscript/types.js";
+} from "../assemblyscript/types.js";
 const SCALAR_READ_NORMALIZE: Record<
   string,
   (expr: string, castScalar: boolean) => string

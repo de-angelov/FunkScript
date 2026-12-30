@@ -9,7 +9,7 @@ import type {
   TypeNode,
   TypeParameter,
 } from "../ast/types.js";
-import type { CheckedDecoderSkip } from "../compiler/record-contracts.js";
+import type { CheckedDecoderSkip } from "../semantic/record-contracts.js";
 
 export interface SchemaEmitterContext {
   recordContracts: {

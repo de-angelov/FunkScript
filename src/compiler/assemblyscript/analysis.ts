@@ -2,6 +2,7 @@ import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
 import type { AsDeclaration } from "../../ast/types.js";
 import { FunkScriptError } from "../../errors.js";
+import type { KernelAnalysis } from "../../assemblyscript/types.js";
 import {
   describeAsType,
   parseArrayElementType,
@@ -216,4 +217,4 @@ export function analyzeKernel(decl: AsDeclaration) {
     retained.dispose();
   }
 }
-export type KernelAnalysis = ReturnType<typeof analyzeKernel>;
+export type { KernelAnalysis };

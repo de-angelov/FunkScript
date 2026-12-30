@@ -12,7 +12,7 @@ import {
   BANNED_OBJECT_STATIC_METHODS,
   EFFECT_MODULE_NAMES,
 } from "./catalogs.js";
-import { ES_TOOLKIT_METHODS } from "../compiler/pipelines/resolution.js";
+import { ES_TOOLKIT_METHODS } from "../semantic/pipeline-resolution.js";
 import { isEffectModule } from "./catalogs.js";
 import type { Emitter } from "./emitter.js";
 import type { ExpressionTools } from "./context.js";

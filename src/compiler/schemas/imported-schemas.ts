@@ -20,7 +20,7 @@ import {
   type Span,
 } from "../../ast/types.js";
 import { renderImport } from "../../emitter/imports.js";
-import { emittedModuleSource } from "../modules/resolution.js";
+import { emittedModuleSource } from "../../module-source.js";
 import { createProbeTypes } from "../probe-types.js";
 import { FunkScriptError } from "../../errors.js";
 import { type TypeScriptCompilationContext } from "../typescript-context.js";

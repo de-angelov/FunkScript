@@ -18,7 +18,7 @@ import { emitSchemaTypeField } from "./schema-type-field.js";
 import {
   isEmitterSchemaNameShadowed,
   isGenericSchemaPrimitive,
-} from "../compiler/schemas/schema-type-names.js";
+} from "../semantic/schema-type-names.js";
 
 /** Emits a record field schema, including an inline `|>` refinement when present. */
 export function emitRecordFieldSchema(
