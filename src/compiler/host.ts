@@ -5,6 +5,8 @@ import { isFileNotFoundError } from "../errors.js";
 export interface CompilerFileSystem {
   fileExists(filePath: string): boolean;
   readFile(filePath: string): string | undefined;
+  pathExists?(filePath: string): boolean;
+  realpath?(filePath: string): string;
 }
 
 /** Default Node.js-backed file system for compiler analysis. */
@@ -24,6 +26,12 @@ export const nodeCompilerFileSystem: CompilerFileSystem = {
       if (isFileNotFoundError(error)) return undefined;
       throw error;
     }
+  },
+  pathExists(filePath: string): boolean {
+    return fs.existsSync(filePath);
+  },
+  realpath(filePath: string): string {
+    return fs.realpathSync(filePath);
   },
 };
 

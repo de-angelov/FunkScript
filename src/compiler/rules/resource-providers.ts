@@ -1,10 +1,10 @@
 import { collectBindingNames } from "../../ast/bindings.js";
-import * as fs from "node:fs";
 import type { BlockStatement, Expression, Program } from "../../ast/types.js";
-import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
+import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 import { getMemberNames } from "../ast-inspection.js";
+import { nodeCompilerFileSystem, type CompilerFileSystem } from "../host.js";
 import { resolveFunModule } from "../modules/resolution.js";
 import { findResourceEscape } from "./resource-escape.js";
 
@@ -83,13 +83,15 @@ export function createResourceProviderResolver(options: {
   shadowed: ReadonlySet<string>;
   sources: ReadonlyMap<string, string>;
   programs: ReadonlyMap<string, Program>;
+  host?: CompilerFileSystem;
 }): (expr: Expression, seen: Set<string>) => boolean {
+  const host = options.host ?? nodeCompilerFileSystem;
   const modules = new Map<string, Module>();
   const resolveTarget = (file: string, specifier: string) =>
     resolveFunModule(
       file,
       specifier,
-      (name) => options.sources.has(name) || fs.existsSync(name),
+      (name) => options.sources.has(name) || host.fileExists(name),
     );
   const moduleFor = (file: string, ast?: Program): Module | undefined => {
     const cached = modules.get(file);
@@ -98,19 +100,15 @@ export function createResourceProviderResolver(options: {
       ast = options.programs.get(file);
       if (!ast) {
         try {
-          const source =
-            options.sources.get(file) ?? fs.readFileSync(file, "utf8");
+          const source = options.sources.get(file) ?? host.readFile(file);
+          if (source === undefined) return undefined;
           ast = new Parser(
             new Lexer(source, file).tokenize(),
             file,
             source,
           ).parse();
         } catch (error) {
-          if (
-            !(error instanceof FunkScriptError) &&
-            !isFileNotFoundError(error)
-          )
-            throw error;
+          if (!(error instanceof FunkScriptError)) throw error;
           return undefined;
         }
       }

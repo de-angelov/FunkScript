@@ -1,29 +1,28 @@
-import * as fs from "node:fs";
 import * as path from "node:path";
 import type {
   ExportFromDeclaration,
   ImportDeclaration,
   Program,
 } from "../../ast/types.js";
-import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
+import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
+import { nodeCompilerFileSystem, type CompilerFileSystem } from "../host.js";
 import { resolveFunModule, sourceFileExists } from "../modules/resolution.js";
 
 /** Read dependencies from the editor overlay before falling back to disk. */
-export function schemaSource(virtualSources?: ReadonlyMap<string, string>) {
+export function schemaSource(
+  virtualSources?: ReadonlyMap<string, string>,
+  host: CompilerFileSystem = nodeCompilerFileSystem,
+) {
   const read = (file: string): string | undefined => {
     const normalized = path.resolve(file);
     if (virtualSources?.has(normalized)) return virtualSources.get(normalized);
-    try {
-      return fs.readFileSync(normalized, "utf8");
-    } catch (error) {
-      if (!isFileNotFoundError(error)) throw error;
-      return undefined;
-    }
+    return host.readFile(normalized);
   };
   const exists = (file: string): boolean =>
-    virtualSources?.has(path.resolve(file)) === true || sourceFileExists(file);
+    virtualSources?.has(path.resolve(file)) === true ||
+    sourceFileExists(file, host);
   const targetOf = (
     item: ImportDeclaration | ExportFromDeclaration,
     from: string,

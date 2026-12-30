@@ -1,9 +1,9 @@
 import type { Program } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
 import { FunkScriptError } from "../../errors.js";
-import * as fs from "node:fs";
 import * as path from "node:path";
 import type { CompileOptions } from "../../compiler.js";
+import { nodeCompilerFileSystem } from "../host.js";
 import { isPathPolicyEnabled } from "../project-config.js";
 import { isPropertyName, validateNoTs } from "./source-restrictions.js";
 /** Conservative source-level Effect ecosystem boundary; this is not a purity proof. */
@@ -82,11 +82,11 @@ export function validateEffectOnly(
           `${stem}.mjs`,
           `${stem}.cjs`,
         ].filter((file) => /\.(?:[cm]?[jt]s|[jt]sx)$/i.test(file));
-        if (
-          nonFunSources.some(
-            (file) => fs.existsSync(file) || options.virtualSources?.has(file),
-          )
-        ) {
+        const existsOnHost = (file: string) =>
+          (nodeCompilerFileSystem.pathExists?.(file) ??
+            nodeCompilerFileSystem.fileExists(file)) ||
+          options.virtualSources?.has(file);
+        if (nonFunSources.some(existsOnHost)) {
           throw new FunkScriptError(
             `Effect-only local import '${name}' resolves to a JavaScript or TypeScript file`,
             node.span,
@@ -99,21 +99,22 @@ export function validateEffectOnly(
           path.join(target, "index.fun"),
           path.join(target, "index.funx"),
         ].filter((file) => /\.funx?$/.test(file));
-        const resolved = funSources.find(
-          (file) => fs.existsSync(file) || options.virtualSources?.has(file),
-        );
+        const resolved = funSources.find(existsOnHost);
         if (!resolved)
           throw new FunkScriptError(
             `Effect-only local import '${name}' must resolve to a FunkScript source file`,
             node.span,
           );
-        if (fs.existsSync(resolved)) {
-          const real = fs.realpathSync(resolved);
+        const pathExists = (file: string) =>
+          nodeCompilerFileSystem.pathExists?.(file) ??
+          nodeCompilerFileSystem.fileExists(file);
+        const realpath = (file: string) =>
+          nodeCompilerFileSystem.realpath?.(file) ?? file;
+        if (pathExists(resolved)) {
+          const real = realpath(resolved);
           const realDirs = options.effectOnlyDirectories.map((directory) => {
             const absolute = path.resolve(root, directory);
-            return fs.existsSync(absolute)
-              ? fs.realpathSync(absolute)
-              : absolute;
+            return pathExists(absolute) ? realpath(absolute) : absolute;
           });
           if (
             !/\.funx?$/.test(real) ||
