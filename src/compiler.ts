@@ -347,6 +347,7 @@ function buildCheckedProgram(
   if (hasJsExpression) {
     const jsProbeEmitter = new Emitter(resolvedAst, undefined, {
       ...probeOptions,
+      bindingTable: bindings,
       forwardOptionalArguments: optionalResolutions.arguments,
       forwardNullArguments: optionalResolutions.nullArguments,
       forwardOptionalProperties: optionalResolutions.properties,

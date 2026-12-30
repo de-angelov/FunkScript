@@ -405,10 +405,13 @@ export class Emitter {
     if (this.options.bindingTable) {
       return this.options.bindingTable.isUserBindingAt(node.span.start.offset);
     }
-    return this.isUserBinding(node.name);
+    return this.isUserBinding(node.name, node.span.start.offset);
   }
 
   private generatedReference(name: string, siteOffset?: number): string {
+    if (this.options.bindingTable && siteOffset !== undefined) {
+      return this.isUserBinding(name, siteOffset) ? this.freshName(name) : name;
+    }
     return this.isUserBinding(name, siteOffset) ||
       this.facts.typeImportBindings.has(name)
       ? this.freshName(name)
@@ -1465,7 +1468,7 @@ export class Emitter {
       !codecMethods.has(name) ||
       (member
         ? name === "decodeSync" || !this.isSchemaReceiver(callee)
-        : this.isUserBinding(name))
+        : this.isUserBinding(name, callee.span.start.offset))
     )
       return;
 
@@ -1539,10 +1542,7 @@ export class Emitter {
         this.options.bindingTable.lookupAtOffset(siteOffset, name, "value") !==
           undefined ||
         this.options.bindingTable.lookupAtOffset(siteOffset, name, "type") !==
-          undefined ||
-        this.declaredTypeNames.has(name) ||
-        this.userEffectBindings.has(name) ||
-        this.facts.userEsToolkitBindings.has(name)
+          undefined
       );
     }
     return (
