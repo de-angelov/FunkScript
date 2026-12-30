@@ -10,6 +10,7 @@ import {
   emit,
   parse,
 } from "../src/compiler.js";
+import { typeCheckSource } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
 import { execute } from "./helpers/index.js";
 
@@ -23,8 +24,11 @@ const { numExpr, boolExpr } = fc.letrec((tie) => ({
     fc.tuple(tie("numExpr"), tie("numExpr")).map(([a, b]) => `(${a} - ${b})`),
     fc.tuple(tie("numExpr"), tie("numExpr")).map(([a, b]) => `(${a} * ${b})`),
     fc
-      .tuple(tie("boolExpr"), tie("numExpr"), tie("numExpr"))
-      .map(([cond, t, f]) => `(match ${cond} | true => ${t} | false => ${f})`),
+      .tuple(tie("numExpr"), tie("numExpr"), tie("numExpr"), tie("numExpr"))
+      .map(
+        ([a, b, t, f]) =>
+          `(match (${a} < ${b}) | true => ${t} | false => ${f})`,
+      ),
   ),
   boolExpr: fc.oneof(
     { depthSize: "small", withCrossShrink: true },
@@ -41,18 +45,84 @@ const { numExpr, boolExpr } = fc.letrec((tie) => ({
   ),
 }));
 
-const effectProgramArb = fc.tuple(numExpr, intLit, boolExpr).map(
-  ([expr, factor, cond]) => `import { Effect } from "effect"
+const arrayPipelineProgramArb = fc
+  .tuple(
+    fc.array(fc.integer({ min: -10, max: 25 }), { minLength: 1, maxLength: 6 }),
+    fc.integer({ min: 1, max: 5 }),
+    fc.integer({ min: 0, max: 10 }),
+  )
+  .map(
+    ([nums, mul, threshold]) => `export transform = () =>
+  [${nums.join(", ")}]
+  |> map((x) => x * ${mul})
+  |> filter((x) => x >= ${threshold})
+  |> dedupe
+`,
+  );
 
-export run = () => effect {
+const richProgramArb = fc
+  .tuple(
+    numExpr,
+    intLit,
+    boolExpr,
+    fc.integer({ min: 1, max: 20 }),
+    fc.integer({ min: 1, max: 10 }),
+  )
+  .map(
+    ([
+      expr,
+      factor,
+      cond,
+      delta,
+      guardLimit,
+    ]) => `import { Effect, Option } from "effect"
+
+export error BadValue = {
+  code: Number
+}
+
+export schema Entry =
+  | Single(v: Number)
+  | Pair(a: Number, b: Number)
+
+export schema Stats = {
+  total: Number
+  label: String
+}
+
+asBool = (b: Boolean): Boolean => b
+
+bumpTotal = (s: Stats, amount: Number): Stats =>
+  s |> mut (d) =>
+    d.total = d.total + amount
+
+scoreEntry = (entry: Entry): Number =>
+  match entry
+    | Single(v) when v > ${guardLimit} => v * 2
+    | Single(v) => v
+    | Pair(a, b) => a + b
+
+export run = (usePair: Boolean) => effect {
   base <- Effect.succeed(${expr})
-  bonus <- match ${cond}
+  _ <- match base < 0
+    | true => Effect.fail(BadValue({ code: 1 }))
+    | false => Effect.void
+  entry = match usePair
+    | true => Pair(base, ${factor})
+    | false => Single(base)
+  initial: Stats = { total: scoreEntry(entry), label: "  ok  " }
+  updated = bumpTotal(initial, ${delta})
+  bonus <- match asBool(${cond})
     | true => Effect.succeed(${factor})
     | false => Effect.succeed(0)
-  => base + bonus
+  optTag = Option.some(updated.label) |> Option.map((s) => "{s}!")
+  tag = optTag |> Option.getOrElse(() => "empty")
+  => "{tag}:{updated.total + bonus}"
 }
+  |> catch
+    | BadValue(err) => Effect.succeed("err:{err.code}")
 `,
-);
+  );
 
 describe("Compiler conformance properties (fast-check)", () => {
   it("establishes frozen CheckedProgram contracts for generated expressions", async () => {
@@ -63,7 +133,7 @@ export value: Number = ${n}
 export flag: Boolean = ${b}
 `;
         const parsed = await Effect.runPromise(
-          parse(source, "prop.fun", { maxMatchDepth: 10 }),
+          parse(source, "prop.fun", { maxMatchDepth: 50 }),
         );
         const checked = await Effect.runPromise(analyze(parsed));
         expect(Object.isFrozen(checked)).toBe(true);
@@ -77,6 +147,23 @@ export flag: Boolean = ${b}
       { numRuns: 25 },
     );
   });
+
+  it("type-checks and executes generated pipeline programs", async () => {
+    await fc.assert(
+      fc.asyncProperty(arrayPipelineProgramArb, async (source) => {
+        const check = await Effect.runPromise(
+          typeCheckSource(source, "pipeline.fun"),
+        );
+        expect(check.success).toBe(true);
+        expect(check.errorCount).toBe(0);
+
+        const optMod = await execute(source, { optimize: true });
+        const unoptMod = await execute(source, { optimize: false });
+        expect(optMod.transform()).toEqual(unoptMod.transform());
+      }),
+      { numRuns: 8 },
+    );
+  }, 20000);
 
   it("keeps formatter idempotent on generated arithmetic and boolean programs", () => {
     const simpleNum = fc.oneof(
@@ -101,24 +188,34 @@ export flag: Boolean = ${b}
     );
   });
 
-  it("preserves runtime behavior across optimize: true vs optimize: false", async () => {
+  it("type-checks and preserves runtime behavior across schemas, mut, catch, and effect optimizations", async () => {
     await fc.assert(
-      fc.asyncProperty(effectProgramArb, async (source) => {
-        const optMod = await execute(source, {
-          optimize: true,
-          maxMatchDepth: 10,
-        });
-        const unoptMod = await execute(source, {
-          optimize: false,
-          maxMatchDepth: 10,
-        });
-        const optVal = await Effect.runPromise(optMod.run());
-        const unoptVal = await Effect.runPromise(unoptMod.run());
-        expect(optVal).toBe(unoptVal);
-      }),
+      fc.asyncProperty(
+        richProgramArb,
+        fc.boolean(),
+        async (source, usePair) => {
+          const check = await Effect.runPromise(
+            typeCheckSource(source, "rich.fun", { maxMatchDepth: 50 }),
+          );
+          expect(check.success).toBe(true);
+          expect(check.errorCount).toBe(0);
+
+          const optMod = await execute(source, {
+            optimize: true,
+            maxMatchDepth: 50,
+          });
+          const unoptMod = await execute(source, {
+            optimize: false,
+            maxMatchDepth: 50,
+          });
+          const optVal = await Effect.runPromise(optMod.run(usePair));
+          const unoptVal = await Effect.runPromise(unoptMod.run(usePair));
+          expect(optVal).toBe(unoptVal);
+        },
+      ),
       { numRuns: 8 },
     );
-  }, 15000);
+  }, 30000);
 
   it("rejects malformed fuzz inputs with structured CompilerError diagnostics", async () => {
     const fuzzArb = fc.oneof(
