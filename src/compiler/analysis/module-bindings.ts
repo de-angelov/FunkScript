@@ -28,6 +28,12 @@ export function collectModuleBindings(
   });
   if (!options.importedNullishSchemas)
     collectNullishSchemas(allItems, facts.nullishSchemaFields);
+  function recordValue(source: string, exported: string, local: string) {
+    const values =
+      facts.importedValues.get(source) ?? new Map<string, string>();
+    if (!values.has(exported)) values.set(exported, local);
+    facts.importedValues.set(source, values);
+  }
   const schemaAdapters = new Set<string>();
   validateImportedGenerics(allItems, options);
   for (const item of allItems) {
@@ -49,26 +55,28 @@ export function collectModuleBindings(
         (item.isTypeOnly || item.source.raw !== '"effect/Schema"')
       )
         unsafeSchemaBinding = true;
-      if (!item.isTypeOnly) {
-        if (item.defaultBinding)
-          facts.userImportBindings.add(item.defaultBinding.name);
-        for (const spec of item.specifiers) {
-          if (spec.isTypeOnly) continue;
-          facts.userImportBindings.add(spec.local.name);
-          if (
-            spec.imported.name === "pipe" &&
-            ["effect", "effect/Function"].includes(item.source.raw.slice(1, -1))
-          )
-            facts.importedPipe ??= spec.local.name;
-          if (
-            isSchemaAdapter(item.source.raw.slice(1, -1), spec.imported.name)
-          ) {
-            schemaAdapters.add(spec.local.name);
-          }
+      const source = item.source.raw.slice(1, -1);
+      const bindings = item.isTypeOnly
+        ? facts.typeImportBindings
+        : facts.userImportBindings;
+      if (item.defaultBinding) bindings.add(item.defaultBinding.name);
+      for (const spec of item.specifiers) {
+        const local = spec.local.name;
+        if (item.isTypeOnly || spec.isTypeOnly) {
+          facts.typeImportBindings.add(local);
+          continue;
         }
-        if (item.namespaceBinding) {
-          facts.userImportBindings.add(item.namespaceBinding.name);
-          facts.moduleNamespaceBindings.add(item.namespaceBinding.name);
+        facts.userImportBindings.add(local);
+        recordValue(source, spec.imported.name, local);
+        if (isSchemaAdapter(source, spec.imported.name))
+          schemaAdapters.add(local);
+      }
+      if (item.namespaceBinding) {
+        const name = item.namespaceBinding.name;
+        bindings.add(name);
+        if (!item.isTypeOnly) {
+          facts.moduleNamespaceBindings.add(name);
+          recordValue(source, "*", name);
         }
       }
     }

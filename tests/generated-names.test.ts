@@ -172,3 +172,36 @@ export answer = match Full(Full(2))
     expect((await execute(source)).answer).toBe(expected);
   },
 );
+
+it.each(["Option as Effect", "type Effect"])(
+  "keeps the Effect runtime distinct from %s",
+  async (specifier) => {
+    const source = `import { ${specifier} } from "effect"
+export answer = effect {
+  => 43
+}`;
+    await expectNoDiagnostics(source, "runtime-import.fun");
+    for (const modularEffectImports of [false, true]) {
+      const { answer } = await execute(source, {
+        compileOptions: { modularEffectImports },
+      });
+      expect(Effect.runSync(answer)).toBe(43);
+    }
+  },
+);
+
+it("reuses a visible Effect namespace and preserves a shadowing parameter", async () => {
+  const source = `import { Effect as api } from "effect"
+export outer = effect {
+  => 1
+}
+export run = (api: Number) => effect {
+  => api
+}`;
+  const { typescript, exports } = await compileAndRun(source, {
+    compileOptions: { banShadowing: false },
+  });
+  expect(typescript).toContain("api.gen(");
+  expect(Effect.runSync(exports.outer)).toBe(1);
+  expect(Effect.runSync(exports.run(42))).toBe(42);
+});

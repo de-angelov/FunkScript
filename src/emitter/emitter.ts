@@ -326,13 +326,26 @@ export class Emitter {
     this.effectImports.add(name);
   }
 
-  private pipeLocals?: ReturnType<typeof localBindings>;
-  public requirePipe(expr: Expression): string {
-    const imported = this.facts.importedPipe;
-    if (imported && this.program) {
-      this.pipeLocals ??= localBindings(this.program);
-      if (!this.pipeLocals(imported, expr.span.start.offset)) return imported;
+  private importLocals?: ReturnType<typeof localBindings>;
+  private visibleImport(
+    source: string,
+    exported: string,
+    site?: Expression,
+  ): string | undefined {
+    const local = this.facts.importedValues.get(source)?.get(exported);
+    if (!local || this.hasLocalBinding(local)) return;
+    if (site && this.program) {
+      this.importLocals ??= localBindings(this.contextProgram ?? this.program);
+      if (this.importLocals(local, site.span.start.offset)) return;
     }
+    return local;
+  }
+
+  public requirePipe(expr: Expression): string {
+    const imported =
+      this.visibleImport("effect", "pipe", expr) ??
+      this.visibleImport("effect/Function", "pipe", expr);
+    if (imported) return imported;
     return (this.pipeName ??= this.requireGeneratedImport(
       this.effectImports,
       "pipe",
@@ -350,11 +363,10 @@ export class Emitter {
     )();
   }
 
-  private generatedReference(name: string, reuseImport = false): string {
-    const shadowed = reuseImport
-      ? this.hasLocalBinding(name)
-      : this.isUserBinding(name);
-    return shadowed ? this.freshName(name) : name;
+  private generatedReference(name: string): string {
+    return this.isUserBinding(name) || this.facts.typeImportBindings.has(name)
+      ? this.freshName(name)
+      : name;
   }
 
   private requireGeneratedImport(
@@ -367,14 +379,23 @@ export class Emitter {
   }
 
   public requireEffect(): string {
-    const local = this.generatedReference(
-      "Effect",
-      this.userEffectBindings.has("Effect"),
+    return (
+      this.visibleImport("effect", "Effect") ??
+      this.visibleImport("effect/Effect", "*") ??
+      this.requireGeneratedImport(
+        this.effectImports,
+        "Effect",
+        this.generatedReference("Effect"),
+      )
     );
-    return this.requireGeneratedImport(this.effectImports, "Effect", local);
   }
 
   public requireQualifiedToolkit(name: string): string {
+    const imported = this.visibleImport(
+      "es-toolkit",
+      name === "slug" ? "kebabCase" : name,
+    );
+    if (imported) return imported;
     const local = this.generatedReference(name);
     // Keep the canonical slug import key unless another binding forces an alias.
     const exported = name === "slug" && local !== name ? "kebabCase" : name;
