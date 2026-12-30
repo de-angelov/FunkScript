@@ -1,3 +1,4 @@
+import { jsInteropReference } from "./js-interop-nullability.js";
 import { collectBindingNames } from "../ast/bindings.js";
 import * as ts7 from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
@@ -20,6 +21,7 @@ export function checkTypeScript7EffectRules(
   ) => void,
   brandSeverity: RuleSeverity = "off",
 ): void {
+  const isInteropReference = jsInteropReference(file, checker);
   const unannotatedBindings = new Set<string>();
   const memberAccesses = new Set<string>();
   const tsEscapeRanges: Array<{ start: number; end: number }> = [];
@@ -356,8 +358,7 @@ export function checkTypeScript7EffectRules(
   const visit = (node: ts7.Node): void => {
     if (
       ts7.isFunctionDeclaration(node) &&
-      (node.name?.text === "__funkscriptJs" ||
-        node.name?.text === "fromNullishOrElse" ||
+      (node.name?.text === "fromNullishOrElse" ||
         node.name?.text === "fromNullishOr" ||
         node.name?.text === "optionTry")
     )
@@ -464,8 +465,7 @@ export function checkTypeScript7EffectRules(
       const expression = node.expression;
       const isInterop =
         ts7.isCallExpression(expression) &&
-        ts7.isIdentifier(expression.expression) &&
-        expression.expression.text === "__funkscriptJs";
+        isInteropReference(expression.expression);
       if (
         !isInterop &&
         checker.getTypeAtLocation(expression).flags & TypeFlags.Any
@@ -533,8 +533,7 @@ export function checkTypeScript7EffectRules(
       !(
         node.parent &&
         ts7.isCallExpression(node.parent) &&
-        ts7.isIdentifier(node.parent.expression) &&
-        node.parent.expression.text === "__funkscriptJs"
+        isInteropReference(node.parent.expression)
       ) &&
       !isNodeInTsEscape(node.body)
     ) {

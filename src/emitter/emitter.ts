@@ -206,7 +206,7 @@ export class Emitter {
   private debugConsole?: string;
   private pipeName?: string;
   private needsReferenceEquality = false;
-  private needsJsInterop = false;
+  private jsInteropName?: string;
   private needsFromNullishOrElse = false;
   private needsFromNullishOr = false;
   private needsOptionTry = false;
@@ -604,8 +604,8 @@ export class Emitter {
           : "create as " + this.mutativeName;
       header += `import { ${spec} } from "mutative";\n`;
     }
-    if (this.needsJsInterop) {
-      header += `import { jsInterop as __funkscriptJs } from "funkscript/js";\n`;
+    if (this.jsInteropName) {
+      header += `import { jsInterop as ${this.jsInteropName} } from "funkscript/js";\n`;
     }
     const runtimeHelpers = runtimeHelperImports({
       fromNullishOrElse: this.needsFromNullishOrElse,
@@ -1218,7 +1218,7 @@ export class Emitter {
   }
 
   public emitJsExpression(expr: JsExpression): string {
-    this.needsJsInterop = true;
+    const adapter = (this.jsInteropName ??= this.freshName("__funkscriptJs"));
     // compiler.ts replaces this provisional flag with the nullability inferred
     // from the native TypeScript return type.
     const inner = this.emitInTryContext(expr.expression);
@@ -1226,11 +1226,11 @@ export class Emitter {
       expr.expression.kind === "FunctionExpression" &&
       expr.expression.params.length === 0
     ) {
-      return `__funkscriptJs(${inner}, false)`;
+      return `${adapter}(${inner}, false)`;
     }
     const wrapped =
       expr.expression.kind === "RecordExpression" ? `(${inner})` : inner;
-    return `__funkscriptJs(() => ${wrapped}, false)`;
+    return `${adapter}(() => ${wrapped}, false)`;
   }
 
   private emitPropertyAccess(expr: MemberExpression | IndexExpression): string {

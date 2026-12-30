@@ -48,6 +48,30 @@ export result = match Full(5)
       expect(position.source).toBe("variant-map.fun");
       expect(position.line).toBe(4);
     });
+    it("uses the same js adapter alias for the module and its individual declarations", async () => {
+      const code = `export first = js(42)
+__funkscriptJs = 1
+export last = js(__funkscriptJs)`;
+      const result = await Effect.runPromise(
+        compileString(code, "adapter-map.fun"),
+      );
+      const tracer = new TraceMap(result.map!.toString());
+      for (const [name, expected] of [
+        ["first", 1],
+        ["last", 3],
+      ] as const) {
+        const line = result.typescript
+          .split("\n")
+          .findIndex((text) => text.startsWith("export const " + name));
+        expect(line).toBeGreaterThanOrEqual(0);
+        const position = originalPositionFor(tracer, {
+          line: line + 1,
+          column: 0,
+        });
+        expect(position.source).toBe("adapter-map.fun");
+        expect(position.line).toBe(expected);
+      }
+    });
     it("maps declarations after a merged generated import", async () => {
       const code = `import { Console } from "effect"
 export clean = (name: String) => name |> String.trim

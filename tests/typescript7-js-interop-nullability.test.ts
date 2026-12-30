@@ -20,7 +20,7 @@ it("keeps nullable, PromiseLike and untrusted unsaved imports distinct", () => {
     const imported = path.join(root, "value.ts");
     const context = new TypeScriptCompilationContext(main);
     const generated =
-      'import { value } from "./value.js"; declare function __funkscriptJs(f: () => unknown, flag: boolean | string): unknown; export const result = __funkscriptJs(() => value(), false);';
+      'import { value } from "./value.js"; import {jsInterop as __funkscriptJs} from "funkscript/js"; export const result = __funkscriptJs(() => value(), false);';
     for (const [resultType, expected] of [
       ["PromiseLike<string | null>", "true"],
       ["PromiseLike<string>", "false"],
@@ -39,12 +39,20 @@ it("keeps nullable, PromiseLike and untrusted unsaved imports distinct", () => {
       ).toContain(`__funkscriptJs(() => value(), ${expected})`);
     }
     const blockGenerated =
-      'import { value } from "./value.js"; declare function __funkscriptJs(f: () => unknown, flag: boolean | string): unknown; export const result = __funkscriptJs(() => { return value(); }, false);';
+      'import { value } from "./value.js"; import {jsInterop as __funkscriptJs} from "funkscript/js"; export const result = __funkscriptJs(() => { return value(); }, false);';
     context.setAuxiliarySources(
       new Map([[imported, "export declare function value(): string | null;"]]),
     );
     expect(applyJsInteropNullability(blockGenerated, context)).toContain(
       "__funkscriptJs(() => { return value(); }, true)",
+    );
+    const shadowed =
+      'import { jsInterop as adapter } from "funkscript/js"; export function f(adapter: Function) { return adapter(() => null, false); } export const r = adapter(() => null, false);';
+    expect(applyJsInteropNullability(shadowed, context)).toBe(
+      shadowed.replace(
+        "r = adapter(() => null, false)",
+        "r = adapter(() => null, true)",
+      ),
     );
   } finally {
     process.chdir(previous);

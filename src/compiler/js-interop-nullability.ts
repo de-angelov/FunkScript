@@ -1,7 +1,43 @@
 import * as ts from "typescript71/ast";
-import { TypeFlags, type Type } from "typescript71/sync";
+import { TypeFlags, type Type, type Checker } from "typescript71/sync";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
+
+/** Resolve the adapter by its import symbol so local aliases and shadowing
+ * have the same meaning in the nullability and effect checks. */
+export function jsInteropReference(file: ts.SourceFile, checker: Checker) {
+  const aliases = new Map<string, number>();
+  for (const statement of file.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      statement.moduleSpecifier.text !== "funkscript/js"
+    )
+      continue;
+    const clause = statement.importClause;
+    const bindings = clause?.namedBindings;
+    if (
+      clause?.phaseModifier === ts.SyntaxKind.TypeKeyword ||
+      !bindings ||
+      !ts.isNamedImports(bindings)
+    )
+      continue;
+    for (const spec of bindings.elements) {
+      if (
+        spec.isTypeOnly ||
+        (spec.propertyName ?? spec.name).text !== "jsInterop"
+      )
+        continue;
+      const symbol = checker.getSymbolAtLocation(spec.name);
+      if (symbol) aliases.set(spec.name.text, symbol.id);
+    }
+  }
+  return (node: ts.Node): boolean => {
+    if (!ts.isIdentifier(node)) return false;
+    const id = aliases.get(node.text);
+    return id !== undefined && checker.getSymbolAtLocation(node)?.id === id;
+  };
+}
 
 /**
  * Resolves the awaited TypeScript type of each generated js interop call. The
@@ -13,10 +49,11 @@ export function applyJsInteropNullability(
   typescript: string,
   context: TypeScriptCompilationContext,
 ): string {
-  if (!typescript.includes("__funkscriptJs(")) return typescript;
+  if (!typescript.includes("funkscript/js")) return typescript;
 
   return (
     withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
+      const isInterop = jsInteropReference(sourceFile, checker);
       const replacements: Array<{
         start: number;
         end: number;
@@ -34,8 +71,7 @@ export function applyJsInteropNullability(
       const visit = (node: ts.Node): void => {
         if (
           ts.isCallExpression(node) &&
-          ts.isIdentifier(node.expression) &&
-          node.expression.text === "__funkscriptJs" &&
+          isInterop(node.expression) &&
           node.arguments.length === 2 &&
           ts.isArrowFunction(node.arguments[0])
         ) {

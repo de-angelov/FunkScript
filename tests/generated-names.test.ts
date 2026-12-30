@@ -205,3 +205,18 @@ export run = (api: Number) => effect {
   expect(Effect.runSync(exports.outer)).toBe(1);
   expect(Effect.runSync(exports.run(42))).toBe(42);
 });
+
+it("keeps js interop callable when parameters or module bindings use the adapter name", async () => {
+  const source = `__funkscriptJs1 = 1
+export run = (__funkscriptJs: Number) => js(__funkscriptJs + __funkscriptJs1)`;
+  await expectNoDiagnostics(source, "js-parameter.fun");
+  const { run } = await execute(source);
+  expect(await Effect.runPromise(run(43))).toBe(44);
+  const moduleSource = `__funkscriptJs = (n: Number) => 77
+export answer = js(47)
+export authored = __funkscriptJs(3)`;
+  await expectNoDiagnostics(moduleSource, "js-binding.fun");
+  const { answer, authored } = await execute(moduleSource);
+  expect(await Effect.runPromise(answer)).toBe(47);
+  expect(authored).toBe(77);
+});

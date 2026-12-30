@@ -205,7 +205,7 @@ export function getDefaultRuntimeScope(): Record<string, any> {
     match,
     P,
     create: mutativeCreate,
-    __funkscriptJs: jsInterop,
+    jsInterop,
     fromNullishOr,
     fromNullishOrElse,
     optionTry,
