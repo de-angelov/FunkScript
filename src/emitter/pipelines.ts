@@ -11,6 +11,7 @@ import type { Emitter } from "./emitter.js";
 import type { ExpressionTools } from "./context.js";
 type Context = Pick<
   Emitter,
+  | "requireQualifiedToolkit"
   | "requirePipe"
   | "requireMutative"
   | "bindings"
@@ -51,6 +52,7 @@ export function emitPipelineExpression(
     isUserBinding: (name) => ctx.isUserBinding(name),
     effectImports: tools.effectImports,
     esToolkitImports: tools.esToolkitImports,
+    qualifiedToolkitName: (name) => ctx.requireQualifiedToolkit(name),
   });
 
   // Flatten left-nested pipelines: a |> b |> c

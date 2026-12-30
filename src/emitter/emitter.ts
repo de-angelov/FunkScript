@@ -344,6 +344,22 @@ export class Emitter {
     return this.pipeName;
   }
 
+  public requireQualifiedToolkit(name: string): string {
+    // A qualified stage names the library operation even when a local function has the same spelling.
+    if (!this.isUserBinding(name)) {
+      this.esToolkitImports.add(name);
+      return name;
+    }
+    const local = generatedName(
+      name,
+      [],
+      sourceNames(this.contextProgram ?? this.program),
+    );
+    const exported = name === "slug" ? "kebabCase" : name;
+    this.esToolkitImports.add(`${exported} as ${local}`);
+    return local;
+  }
+
   public requireMutative(): string {
     return (this.mutativeName ??= generatedName(
       "create",

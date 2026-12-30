@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { clamp } from "es-toolkit";
+import { clamp, kebabCase, sum } from "es-toolkit";
 import {
   compileAndRun,
   execute,
@@ -80,4 +80,25 @@ export apply = (pipe: Number) => 5 |> (_ + pipe)`,
   );
   expect(answer).toBe(6);
   expect(apply(10)).toBe(15);
+});
+
+it("keeps qualified toolkit stages separate from user functions", async () => {
+  const source = `clamp1 = 2
+export limit = (clamp: (a: Number, b: Number, c: Number) => Number) => 15 |> Math.clamp(0, 10)
+export answer = limit((a: Number, b: Number, c: Number) => 999)
+slug = (value: String) => "local"
+sum = (values: Array<Number>) => 0
+export label = "Hello World" |> String.slug
+export total = [1, clamp1] |> Math.sum
+export custom = slug("Hello World")`;
+  await expectNoDiagnostics(source, "qualified-stage.fun");
+  const { answer, label, total, custom } = await execute(source, {
+    scope: { clamp, kebabCase, sum },
+  });
+  expect({ answer, label, total, custom }).toEqual({
+    answer: 10,
+    label: "hello-world",
+    total: 3,
+    custom: "local",
+  });
 });

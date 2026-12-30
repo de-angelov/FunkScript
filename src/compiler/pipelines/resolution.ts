@@ -209,6 +209,7 @@ interface PipelineResolutionContext {
   isUserBinding(name: string): boolean;
   effectImports: Set<string>;
   esToolkitImports: Set<string>;
+  qualifiedToolkitName(name: string): string;
 }
 
 function isEsToolkitCompanionMatch(
@@ -577,23 +578,24 @@ export class PipelineResolver {
       const obj = stage.callee.object;
       const prop = stage.callee.property;
       if (obj.kind === "UpperIdentifier") {
-        if (obj.name === "Math" && ES_TOOLKIT_MATH_DATA_LAST.has(prop.name)) {
-          this.context.esToolkitImports.add(prop.name);
-          if (stage.args.length === 0) {
-            return prop;
-          }
-          if (!this.hasPlaceholder(stage)) {
+        const math =
+          obj.name === "Math" && ES_TOOLKIT_MATH_DATA_LAST.has(prop.name);
+        if (
+          math ||
+          (obj.name === "String" && ES_TOOLKIT_STRING_METHODS.has(prop.name))
+        ) {
+          const callee = {
+            ...prop,
+            name: this.context.qualifiedToolkitName(prop.name),
+          };
+          if (!stage.args.length) return callee;
+          if (math && !this.hasPlaceholder(stage))
             return {
               ...stage,
-              callee: prop,
+              callee,
               args: [{ kind: "Placeholder", span: stage.span }, ...stage.args],
             };
-          }
-          return { ...stage, callee: prop };
-        }
-        if (obj.name === "String" && ES_TOOLKIT_STRING_METHODS.has(prop.name)) {
-          this.context.esToolkitImports.add(prop.name);
-          return stage.args.length === 0 ? prop : { ...stage, callee: prop };
+          return { ...stage, callee };
         }
         const companion = obj.name as CompanionModule;
         if (this.isCompanionOperation(companion, prop.name)) {
@@ -641,20 +643,18 @@ export class PipelineResolver {
       stage.kind === "MemberExpression" &&
       stage.object.kind === "UpperIdentifier"
     ) {
+      const { object, property } = stage;
       if (
-        stage.object.name === "String" &&
-        ES_TOOLKIT_STRING_METHODS.has(stage.property.name)
+        (object.name === "String" &&
+          ES_TOOLKIT_STRING_METHODS.has(property.name)) ||
+        (object.name === "Math" &&
+          (ES_TOOLKIT_MATH_DATA_LAST.has(property.name) ||
+            ES_TOOLKIT_MATH_COLLECTION.has(property.name)))
       ) {
-        this.context.esToolkitImports.add(stage.property.name);
-        return stage.property;
-      }
-      if (
-        stage.object.name === "Math" &&
-        (ES_TOOLKIT_MATH_DATA_LAST.has(stage.property.name) ||
-          ES_TOOLKIT_MATH_COLLECTION.has(stage.property.name))
-      ) {
-        this.context.esToolkitImports.add(stage.property.name);
-        return stage.property;
+        return {
+          ...property,
+          name: this.context.qualifiedToolkitName(property.name),
+        };
       }
     }
 
