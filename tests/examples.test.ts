@@ -82,10 +82,15 @@ describe("Sample Applications & Real-World Programs", () => {
       expect(res.typescript).toContain(".exhaustive()");
 
       // Mutative deep updates & draft recipe
-      expect(res.typescript).toContain("draft.shipping.carrier = carrier;");
-      expect(res.typescript).toContain(
-        "draft.shipping.trackingNumber = trackingNumber;",
-      );
+      const draft = /create\(order, \(([\w$]+)\) => \{/.exec(
+        res.typescript,
+      )?.[1];
+      expect(draft).toBeDefined();
+      for (const field of ["carrier", "trackingNumber", "estimatedDays"]) {
+        expect(res.typescript).toContain(
+          `${draft}.shipping.${field} = ${field};`,
+        );
+      }
       expect(res.typescript).toContain("draft[draft.length] = entry;");
 
       // Effect concurrency, retry, fiber, and layers
