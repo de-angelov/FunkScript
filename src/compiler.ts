@@ -67,6 +67,8 @@ export {
   type CoreEffect,
   type CoreExit,
   type CoreFunction,
+  type CoreLayer,
+  type CoreService,
   type CoreValue,
 } from "./semantic/interpreter.js";
 export type {

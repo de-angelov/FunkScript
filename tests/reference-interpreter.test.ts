@@ -114,6 +114,33 @@ export run = (flag: Boolean) => effect {
     );
   });
 
+  it("matches compiled Effect runtime on services, layers, and provide", async () => {
+    const source = `
+import { Effect } from "effect"
+
+export service Adder = {
+  add: (n: Number) => Effect<Number>
+}
+
+export AdderLive = Adder {
+  add: (n: Number) => Effect.succeed(n + 10)
+}
+
+export main = effect {
+  a <- Adder.add(5)
+  adder <- Adder
+  b <- adder.add(2)
+  => a + b
+}
+  |> provide(AdderLive)
+`;
+    const parsed = await Effect.runPromise(parse(source, "service.fun"));
+    const compiledMod = await execute(source);
+    expect(runCoreExport(parsed.ast, "main")).toBe(
+      await Effect.runPromise(compiledMod.main),
+    );
+  });
+
   it("matches compiled Effect runtime across fast-check generated programs", async () => {
     const intLit = fc.integer({ min: -10, max: 30 }).map((n) => String(n));
     const exprArb = fc.oneof(

@@ -18,7 +18,9 @@ export type CoreValue =
   | CoreValue[]
   | { readonly [key: string]: CoreValue }
   | CoreFunction
-  | CoreEffect;
+  | CoreEffect
+  | CoreService
+  | CoreLayer;
 
 export interface CoreFunction {
   readonly _kind: "CoreFunction";
@@ -27,7 +29,20 @@ export interface CoreFunction {
 
 export interface CoreEffect {
   readonly _kind: "CoreEffect";
-  readonly run: () => CoreExit;
+  readonly run: (services?: Map<string, Record<string, CoreValue>>) => CoreExit;
+}
+
+export interface CoreService {
+  readonly _kind: "CoreService";
+  readonly name: string;
+}
+
+export interface CoreLayer {
+  readonly _kind: "CoreLayer";
+  readonly service: string;
+  readonly build: (
+    services: Map<string, Record<string, CoreValue>>,
+  ) => CoreExit;
 }
 
 export type CoreExit =
@@ -99,8 +114,13 @@ function makeCoreFn(call: (args: CoreValue[]) => CoreValue): CoreFunction {
   return { _kind: "CoreFunction", call };
 }
 
-function makeEffect(run: () => CoreExit): CoreEffect {
-  return { _kind: "CoreEffect", run };
+function makeEffect(
+  run: (services: Map<string, Record<string, CoreValue>>) => CoreExit,
+): CoreEffect {
+  return {
+    _kind: "CoreEffect",
+    run: (services = new Map()) => run(services),
+  };
 }
 
 const OPTION_NONE: CoreValue = { _tag: "None" };
@@ -167,15 +187,15 @@ function createBuiltinEnv(): Env {
       if (maybeFn !== undefined) {
         const eff = fnOrEff as CoreEffect;
         const fn = maybeFn as CoreFunction;
-        return makeEffect(() => {
-          const res = eff.run();
+        return makeEffect((services) => {
+          const res = eff.run(services);
           return res.ok ? { ok: true, value: fn.call([res.value]) } : res;
         });
       }
       const fn = fnOrEff as CoreFunction;
       return makeCoreFn(([eff]) =>
-        makeEffect(() => {
-          const res = (eff as CoreEffect).run();
+        makeEffect((services) => {
+          const res = (eff as CoreEffect).run(services);
           return res.ok ? { ok: true, value: fn.call([res.value]) } : res;
         }),
       );
@@ -184,18 +204,41 @@ function createBuiltinEnv(): Env {
       if (maybeFn !== undefined) {
         const eff = fnOrEff as CoreEffect;
         const fn = maybeFn as CoreFunction;
-        return makeEffect(() => {
-          const res = eff.run();
+        return makeEffect((services) => {
+          const res = eff.run(services);
           if (!res.ok) return res;
-          return (fn.call([res.value]) as CoreEffect).run();
+          return (fn.call([res.value]) as CoreEffect).run(services);
         });
       }
       const fn = fnOrEff as CoreFunction;
       return makeCoreFn(([eff]) =>
-        makeEffect(() => {
-          const res = (eff as CoreEffect).run();
+        makeEffect((services) => {
+          const res = (eff as CoreEffect).run(services);
           if (!res.ok) return res;
-          return (fn.call([res.value]) as CoreEffect).run();
+          return (fn.call([res.value]) as CoreEffect).run(services);
+        }),
+      );
+    }),
+    provide: makeCoreFn(([layerOrEff, maybeLayer]) => {
+      if (maybeLayer !== undefined) {
+        const eff = layerOrEff as CoreEffect;
+        const layer = maybeLayer as CoreLayer;
+        return makeEffect((services) => {
+          const built = layer.build(services);
+          if (!built.ok) return built;
+          const next = new Map(services);
+          next.set(layer.service, built.value as Record<string, CoreValue>);
+          return eff.run(next);
+        });
+      }
+      const layer = layerOrEff as CoreLayer;
+      return makeCoreFn(([eff]) =>
+        makeEffect((services) => {
+          const built = layer.build(services);
+          if (!built.ok) return built;
+          const next = new Map(services);
+          next.set(layer.service, built.value as Record<string, CoreValue>);
+          return (eff as CoreEffect).run(next);
         }),
       );
     }),
@@ -273,6 +316,7 @@ const BARE_COMPANIONS: Readonly<Record<string, [string, string]>> = {
   toLowerCase: ["String", "toLowerCase"],
   toUpperCase: ["String", "toUpperCase"],
   getOrElse: ["Option", "getOrElse"],
+  provide: ["Effect", "provide"],
 };
 
 function bindPattern(pattern: Pattern, value: CoreValue, env: Env): boolean {
@@ -508,17 +552,30 @@ function evalEffectBlock(
   expr: EffectBlockExpression,
   parentEnv: Env,
 ): CoreEffect {
-  return makeEffect(() => {
+  return makeEffect((services) => {
     const env = childEnv(parentEnv);
     for (const stmt of expr.body) {
       if (stmt.kind === "EffectBindStatement") {
+        if (
+          stmt.effect.kind === "UpperIdentifier" &&
+          isCoreService(env.get(stmt.effect.name))
+        ) {
+          const impl = services.get(stmt.effect.name);
+          if (!impl) {
+            throw new InterpreterError(
+              `Missing service implementation for ${stmt.effect.name}`,
+            );
+          }
+          assignTarget(stmt.id, impl, env);
+          continue;
+        }
         const eff = evalExpression(stmt.effect, env) as CoreEffect;
-        const res = eff.run();
+        const res = eff.run(services);
         if (!res.ok) return res;
         assignTarget(stmt.id, res.value, env);
       } else if (stmt.kind === "EffectDiscardStatement") {
         const eff = evalExpression(stmt.effect, env) as CoreEffect;
-        const res = eff.run();
+        const res = eff.run(services);
         if (!res.ok) return res;
       } else if (stmt.kind === "BindingDeclaration") {
         evalStatement(stmt, env);
@@ -527,7 +584,7 @@ function evalEffectBlock(
       } else if (stmt.kind === "EffectControlFlowStatement") {
         const inner = evalExpression(stmt.statement, env);
         if (isCoreEffect(inner)) {
-          const res = inner.run();
+          const res = inner.run(services);
           if (!res.ok) return res;
         }
       } else if (stmt.kind === "WhenStatement") {
@@ -567,15 +624,15 @@ function evalPipelineStage(
 ): CoreValue {
   if (right.kind === "MatchExpression" && right.isCatch) {
     const eff = leftVal as CoreEffect;
-    return makeEffect(() => {
-      const res = eff.run();
+    return makeEffect((services) => {
+      const res = eff.run(services);
       if (res.ok) return res;
       for (const arm of right.arms) {
         const armEnv = childEnv(env);
         if (!bindPattern(arm.pattern, res.error, armEnv)) continue;
         if (arm.guard && !evalExpression(arm.guard, armEnv)) continue;
         const recovered = evalFunctionBody(arm.body, armEnv) as CoreEffect;
-        return recovered.run();
+        return recovered.run(services);
       }
       return res;
     });
@@ -684,6 +741,30 @@ function evalExpression(expr: Expression, env: Env): CoreValue {
     }
     case "MemberExpression": {
       const obj = evalExpression(expr.object, env);
+      if (isCoreService(obj)) {
+        const serviceName = obj.name;
+        const methodName = expr.property.name;
+        return makeCoreFn((args) =>
+          makeEffect((services) => {
+            const impl = services.get(serviceName);
+            if (!impl) {
+              throw new InterpreterError(
+                `Missing service implementation for ${serviceName}`,
+              );
+            }
+            const method = impl[methodName];
+            if (!isCoreFunction(method)) {
+              throw new InterpreterError(
+                `Method ${methodName} not found on ${serviceName}`,
+              );
+            }
+            const res = method.call(args);
+            return isCoreEffect(res)
+              ? res.run(services)
+              : { ok: true, value: res };
+          }),
+        );
+      }
       if (
         (Array.isArray(obj) || typeof obj === "string") &&
         expr.property.name === "length"
@@ -761,8 +842,29 @@ function evalExpression(expr: Expression, env: Env): CoreValue {
       return callee.call(args);
     }
     case "PipelineExpression": {
-      const leftVal = evalExpression(expr.left, env);
+      const leftVal = expr.deferred
+        ? makeCoreFn(() => evalExpression(expr.left, env))
+        : evalExpression(expr.left, env);
       return evalPipelineStage(leftVal, expr.right, env);
+    }
+    case "ServiceLayerExpression": {
+      const serviceName =
+        expr.service.kind === "MemberExpression"
+          ? expr.service.property.name
+          : expr.service.name;
+      return {
+        _kind: "CoreLayer",
+        service: serviceName,
+        build: (services) => {
+          if (expr.implementation.kind === "EffectBlockExpression") {
+            return evalEffectBlock(expr.implementation, env).run(services);
+          }
+          return {
+            ok: true,
+            value: evalExpression(expr.implementation, env),
+          };
+        },
+      };
     }
     case "MatchExpression": {
       const scrutinee = expr.scrutinee
@@ -832,6 +934,8 @@ export function evaluateCoreProgram(
           }
         }
       }
+    } else if (decl.kind === "ServiceDeclaration") {
+      env.set(decl.id.name, { _kind: "CoreService", name: decl.id.name });
     } else if (decl.kind === "ErrorDeclaration") {
       env.set(
         decl.id.name,
@@ -872,6 +976,15 @@ function isCoreEffect(val: CoreValue): val is CoreEffect {
     val !== null &&
     "_kind" in val &&
     val._kind === "CoreEffect"
+  );
+}
+
+function isCoreService(val: CoreValue): val is CoreService {
+  return (
+    typeof val === "object" &&
+    val !== null &&
+    "_kind" in val &&
+    val._kind === "CoreService"
   );
 }
 
