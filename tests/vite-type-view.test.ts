@@ -323,8 +323,9 @@ describe("Vite type view", () => {
         minify: false,
       },
     });
-    const output = Array.isArray(result) ? result[0].output : result.output;
-    const code = output.find((item) => item.type === "chunk");
+    const first = Array.isArray(result) ? result[0] : result;
+    const output = "output" in first ? first.output : [];
+    const code = output.find((item: { type: string }) => item.type === "chunk");
     expect(code && code.type === "chunk" && code.code).not.toContain("999");
     expect(
       await readFile(

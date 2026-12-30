@@ -110,9 +110,9 @@ describe("tailrec", () => {
     "tailrec bad = (n: Number) =>\n  match\n    | bad(n) => 0\n    | _ => bad(n - 1)",
     "tailrec bad = (bad: Number) => bad(1)",
     "tailrec bad = (n: Number) => effect { => bad(n) }",
-  ])("rejects %s", (source) => {
+  ])("rejects %s", (source: string) => {
     const { diagnostics } = validateSyntax(source, "file:///test.fun");
-    expect(diagnostics[0]?.code, diagnostics[0]?.message).toBe(
+    expect(diagnostics[0]?.code, String(diagnostics[0]?.message ?? "")).toBe(
       "FS_NON_TAIL_RECURSION",
     );
   });

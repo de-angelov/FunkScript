@@ -21,14 +21,12 @@ import type {
   PipelineExpression,
   CallExpression,
   MemberExpression,
-  IndexExpression,
   RecordExpression,
   ArrayExpression,
   FunctionExpression,
   FunctionTypeNode,
   EffectTypeNode,
   BlockStatement,
-  AssignmentStatement,
   MutBlockExpression,
   MatchExpression,
   EffectBlockExpression,
@@ -36,10 +34,9 @@ import type {
   EffectDiscardStatement,
   TypedHole,
   ConstructorPattern,
-  LiteralPattern,
   VariablePattern,
-  WildcardPattern,
   OrPattern,
+  Identifier,
 } from "../src/ast/types.js";
 
 describe("FunkScript Parser", () => {
@@ -429,21 +426,21 @@ mut flag: Boolean = true
 
       const b0 = ast.body[0] as BindingDeclaration;
       expect(b0.isMut).toBe(false);
-      expect(b0.id.name).toBe("x");
+      expect((b0.id as Identifier).name).toBe("x");
       expect(b0.typeAnnotation).toBeUndefined();
 
       const b1 = ast.body[1] as BindingDeclaration;
       expect(b1.isMut).toBe(false);
-      expect(b1.id.name).toBe("count");
+      expect((b1.id as Identifier).name).toBe("count");
       expect(b1.typeAnnotation?.kind).toBe("TypeReferenceNode");
 
       const b2 = ast.body[2] as BindingDeclaration;
       expect(b2.isMut).toBe(true);
-      expect(b2.id.name).toBe("total");
+      expect((b2.id as Identifier).name).toBe("total");
 
       const b3 = ast.body[3] as BindingDeclaration;
       expect(b3.isMut).toBe(true);
-      expect(b3.id.name).toBe("flag");
+      expect((b3.id as Identifier).name).toBe("flag");
       expect(b3.typeAnnotation?.kind).toBe("TypeReferenceNode");
     });
   });
@@ -717,7 +714,7 @@ f4 = (a: Number, b: Number): Number => a + b
 
       const l3 = (ast.body[2] as BindingDeclaration).init as FunctionExpression;
       expect(l3.params.length).toBe(1);
-      expect(l3.params[0].name.name).toBe("x");
+      expect((l3.params[0].name as Identifier).name).toBe("x");
 
       const l4 = (ast.body[3] as BindingDeclaration).init as FunctionExpression;
       expect(l4.params.length).toBe(2);
@@ -757,7 +754,7 @@ updated = user |> mut(draft) =>
 
       const block = mutBlock.body as BlockStatement;
       expect(block.statements.length).toBe(1);
-      expect(block.finalExpression.kind).toBe("Identifier");
+      expect(block.finalExpression?.kind).toBe("Identifier");
     });
 
     it("preserves outer draft variable tracking in nested mut blocks", () => {
@@ -954,7 +951,7 @@ getUser = (id: String) => effect {
 
       expect(eff.body[0].kind).toBe("EffectBindStatement");
       const bind = eff.body[0] as EffectBindStatement;
-      expect(bind.id.name).toBe("user");
+      expect((bind.id as Identifier).name).toBe("user");
 
       expect(eff.body[1].kind).toBe("EffectDiscardStatement");
       const discard = eff.body[1] as EffectDiscardStatement;
@@ -962,7 +959,7 @@ getUser = (id: String) => effect {
 
       expect(eff.body[2].kind).toBe("BindingDeclaration");
       const local = eff.body[2] as BindingDeclaration;
-      expect(local.id.name).toBe("prefix");
+      expect((local.id as Identifier).name).toBe("prefix");
 
       expect(eff.finalExpression.kind).toBe("Identifier");
     });

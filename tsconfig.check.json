@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "rootDir": "." },
-  "include": ["src/**/*", "tests/helpers/**/*.ts"]
+  "compilerOptions": { "rootDir": ".", "allowJs": true, "checkJs": false },
+  "include": ["src/**/*", "tests/*.ts", "tests/helpers/**/*.ts"],
+  "exclude": ["tests/vscode-extension.test.ts", "tests/fixtures/**"]
 }

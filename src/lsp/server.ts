@@ -38,6 +38,8 @@ import {
   type HoverParams,
   type InitializeParams,
   type InitializeResult,
+  type NotificationMessage,
+  type RequestMessage,
   type InlayHint,
   type InlayHintParams,
   type Location,
@@ -794,7 +796,9 @@ export class FunkScriptLspServer extends EventEmitter {
     );
   }
 
-  public handleMessage(msg: Message): Promise<ResponseMessage | void> {
+  public handleMessage(
+    msg: Message | RequestMessage | NotificationMessage | ResponseMessage,
+  ): Promise<ResponseMessage | void> {
     return this.protocol.handleMessage(msg);
   }
 

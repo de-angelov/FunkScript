@@ -4,14 +4,13 @@ import { Effect } from "effect";
 import { ParseError } from "../src/parser/parser.js";
 import { format } from "../src/formatter/index.js";
 import { assertFormattingIdempotent } from "./helpers/conformance.js";
-import { compileString, CompilerError } from "../src/compiler.js";
+import { compileString } from "../src/compiler.js";
 import type {
   ExportDeclaration,
   BindingDeclaration,
   BinaryExpression,
   EffectBlockExpression,
   EffectBindStatement,
-  EffectDiscardStatement,
   Identifier,
 } from "../src/ast/types.js";
 
@@ -38,9 +37,9 @@ export program = effect {
         const effectBlock = binding.init as EffectBlockExpression;
         expect(effectBlock.body).toHaveLength(3);
         expect(effectBlock.body[0].kind).toBe("EffectBindStatement");
-        expect((effectBlock.body[0] as EffectBindStatement).id.name).toBe(
-          "user",
-        );
+        expect(
+          ((effectBlock.body[0] as EffectBindStatement).id as Identifier).name,
+        ).toBe("user");
         expect(effectBlock.body[1].kind).toBe("EffectDiscardStatement");
         expect(effectBlock.body[2].kind).toBe("BindingDeclaration");
         expect(

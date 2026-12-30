@@ -127,7 +127,9 @@ describe("rename worker", () => {
         'import { value } from "./lib.js";\n',
       );
       server.listen(input, output);
-      await writer.write({
+      const writeMessage = (msg: Record<string, unknown>) =>
+        writer.write(msg as never);
+      await writeMessage({
         jsonrpc: "2.0",
         id: 1,
         method: "initialize",
@@ -140,8 +142,8 @@ describe("rename worker", () => {
       await vi.waitFor(() =>
         expect(responses.some((response) => response.id === 1)).toBe(true),
       );
-      await writer.write({ jsonrpc: "2.0", method: "initialized", params: {} });
-      await writer.write({
+      await writeMessage({ jsonrpc: "2.0", method: "initialized", params: {} });
+      await writeMessage({
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
         params: {
@@ -153,7 +155,7 @@ describe("rename worker", () => {
           },
         },
       });
-      await writer.write({
+      await writeMessage({
         jsonrpc: "2.0",
         method: "funkscript/interopDocument",
         params: {
@@ -166,7 +168,7 @@ describe("rename worker", () => {
           },
         },
       });
-      await writer.write({
+      await writeMessage({
         jsonrpc: "2.0",
         id: 2,
         method: "textDocument/rename",
@@ -184,12 +186,12 @@ describe("rename worker", () => {
       expect(
         responses.find((response) => response.id === 2).result.changes[app],
       ).toBeUndefined();
-      await writer.write({
+      await writeMessage({
         jsonrpc: "2.0",
         method: "funkscript/interopDocument",
         params: { kind: "close", uri: app },
       });
-      await writer.write({
+      await writeMessage({
         jsonrpc: "2.0",
         id: 3,
         method: "textDocument/rename",

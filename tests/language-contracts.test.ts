@@ -106,7 +106,7 @@ describe("documented language contracts", () => {
     expect(result.success, result.formattedOutput).toBe(true);
   }, 30_000);
 
-  it.each(catalog.contracts)(
+  it.each([...catalog.contracts])(
     "compiles and executes the documented $id example",
     async (contract) => {
       const source = readFileSync(resolve(directory, contract.file), "utf8");

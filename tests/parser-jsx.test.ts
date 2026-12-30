@@ -10,6 +10,7 @@ import type {
   JSXText,
   JSXExpressionContainer,
   JSXAttribute,
+  JSXNamedAttribute,
   StringLiteral,
   BinaryExpression,
   PipelineExpression,
@@ -23,6 +24,12 @@ const parse = (source: string, filename = "test.funx") =>
   parseSource(source, filename);
 const parseJsx = (source: string) =>
   createParser(source, "test.funx").parseJsxElement();
+const namedAttr = (attr: JSXAttribute): JSXNamedAttribute => {
+  if (attr.kind !== "JSXAttribute") {
+    throw new Error(`Expected JSXAttribute, got ${attr.kind}`);
+  }
+  return attr;
+};
 
 describe("JSX Parser (.funx mode)", () => {
   describe("Self-closing elements", () => {
@@ -54,7 +61,7 @@ describe("JSX Parser (.funx mode)", () => {
       expect((member.object as UpperIdentifier).name).toBe("Icons");
       expect(member.property.name).toBe("Close");
       expect(el.attributes.length).toBe(1);
-      expect(el.attributes[0].name.name).toBe("size");
+      expect(namedAttr(el.attributes[0]).name.name).toBe("size");
     });
   });
 
@@ -145,11 +152,11 @@ describe("JSX Parser (.funx mode)", () => {
       ) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(2);
-      expect(el.attributes[0].name.name).toBe("disabled");
-      expect(el.attributes[0].value).toBeUndefined();
+      expect(namedAttr(el.attributes[0]).name.name).toBe("disabled");
+      expect(namedAttr(el.attributes[0]).value).toBeUndefined();
 
-      expect(el.attributes[1].name.name).toBe("autofocus");
-      expect(el.attributes[1].value).toBeUndefined();
+      expect(namedAttr(el.attributes[1]).name.name).toBe("autofocus");
+      expect(namedAttr(el.attributes[1]).value).toBeUndefined();
     });
 
     it("parses string literal attributes", () => {
@@ -158,7 +165,7 @@ describe("JSX Parser (.funx mode)", () => {
       ) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(2);
-      const attr1 = el.attributes[0];
+      const attr1 = namedAttr(el.attributes[0]);
       expect(attr1.name.name).toBe("className");
       expect(attr1.value?.kind).toBe("StringLiteral");
       expect((attr1.value as StringLiteral).parts[0]).toEqual({
@@ -166,7 +173,7 @@ describe("JSX Parser (.funx mode)", () => {
         value: "btn-primary",
       });
 
-      const attr2 = el.attributes[1];
+      const attr2 = namedAttr(el.attributes[1]);
       expect(attr2.name.name).toBe("id");
       expect((attr2.value as StringLiteral).parts[0]).toEqual({
         kind: "StringRawPart",
@@ -181,7 +188,7 @@ describe("JSX Parser (.funx mode)", () => {
 
       expect(el.openingElement.attributes.length).toBe(2);
 
-      const countAttr = el.openingElement.attributes[0];
+      const countAttr = namedAttr(el.openingElement.attributes[0]);
       expect(countAttr.name.name).toBe("count");
       expect(countAttr.value?.kind).toBe("JSXExpressionContainer");
       const countExpr = (countAttr.value as JSXExpressionContainer)
@@ -189,7 +196,7 @@ describe("JSX Parser (.funx mode)", () => {
       expect(countExpr.kind).toBe("BinaryExpression");
       expect(countExpr.operator).toBe("+");
 
-      const clickAttr = el.openingElement.attributes[1];
+      const clickAttr = namedAttr(el.openingElement.attributes[1]);
       expect(clickAttr.name.name).toBe("onClick");
       expect(clickAttr.value?.kind).toBe("JSXExpressionContainer");
       const clickExpr = (clickAttr.value as JSXExpressionContainer)
@@ -204,9 +211,9 @@ describe("JSX Parser (.funx mode)", () => {
       const el = parseJsx(code) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(3);
-      expect(el.attributes[0].name.name).toBe("data-testid");
-      expect(el.attributes[1].name.name).toBe("aria-label");
-      expect(el.attributes[2].name.name).toBe("on:input");
+      expect(namedAttr(el.attributes[0]).name.name).toBe("data-testid");
+      expect(namedAttr(el.attributes[1]).name.name).toBe("aria-label");
+      expect(namedAttr(el.attributes[2]).name.name).toBe("on:input");
     });
   });
 
@@ -275,7 +282,7 @@ describe("JSX Parser (.funx mode)", () => {
       expect(ast.body.length).toBe(1);
       const decl = ast.body[0] as BindingDeclaration;
       expect(decl.kind).toBe("BindingDeclaration");
-      expect(decl.id.name).toBe("view");
+      expect((decl.id as Identifier).name).toBe("view");
       expect(decl.init.kind).toBe("JSXElement");
 
       const root = decl.init as JSXElement;
@@ -371,11 +378,11 @@ describe("JSX Parser (.funx mode)", () => {
       expect(el.openingElement.span.start.offset).toBe(0);
       expect(el.closingElement.span.end.offset).toBe(code.length);
 
-      const attr0 = el.openingElement.attributes[0];
+      const attr0 = namedAttr(el.openingElement.attributes[0]);
       expect(attr0.span.start.offset).toBeGreaterThan(0);
       expect(attr0.value).toBeUndefined();
 
-      const attr1 = el.openingElement.attributes[1];
+      const attr1 = namedAttr(el.openingElement.attributes[1]);
       expect(attr1.span.start.offset).toBeGreaterThan(attr0.span.end.offset);
       expect(attr1.value?.span.end.offset).toBe(attr1.span.end.offset);
 

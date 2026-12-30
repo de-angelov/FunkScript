@@ -5,10 +5,7 @@ import * as os from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { auditIdiomaticFunkScript } from "../src/tooling/idiomatic.js";
-import {
-  checkIdiomatic,
-  findFunkScriptFiles,
-} from "../scripts/check-idiomatic.mjs";
+import { checkIdiomatic } from "../scripts/check-idiomatic.mjs";
 
 const execFileAsync = promisify(execFile);
 const cliPath = path.resolve("dist/cli/index.js");

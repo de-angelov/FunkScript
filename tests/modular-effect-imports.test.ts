@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import * as fs from "node:fs/promises";
-import * as os from "node:os";
-import * as path from "node:path";
 import { compileString } from "../src/compiler.js";
 
 describe("Modular Subpath Import Emission for Effect", () => {

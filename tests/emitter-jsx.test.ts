@@ -9,15 +9,10 @@ import {
   typeCheckSource,
   typeCheckVirtualFiles,
 } from "../src/compiler/check.js";
-import {
-  JSXElement,
-  JSXSelfClosingElement,
+import type {
   JSXAttribute,
   JSXExpressionContainer,
   JSXText,
-  Identifier,
-  UpperIdentifier,
-  StringLiteral,
   Span,
 } from "../src/index.js";
 

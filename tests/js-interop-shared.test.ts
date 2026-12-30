@@ -34,9 +34,9 @@ export run = effect {
         await writeFile(file, js);
         modules.push(await import(pathToFileURL(file).href));
       }
-      const failures = await Promise.all(
+      const failures = (await Promise.all(
         modules.map((mod) => Effect.runPromise(Effect.flip(mod.run))),
-      );
+      )) as Array<{ _tag: string; cause: { message: string } }>;
       for (const failure of failures) {
         expect(failure).toBeInstanceOf(JsInteropError);
         expect(failure._tag).toBe("JsInteropError");

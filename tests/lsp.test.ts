@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { PassThrough } from "node:stream";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,16 +13,12 @@ import {
   ErrorCodes,
   TextDocumentSyncKind,
   type RequestMessage,
-  type NotificationMessage,
   type ResponseMessage,
   type PublishDiagnosticsParams,
-  type DocumentFormattingParams,
   type TextEdit,
   type Location,
   type LocationLink,
-  type DefinitionParams,
   type Hover,
-  type HoverParams,
   MarkupKind,
   findHover,
 } from "../src/lsp/index.js";
@@ -1160,7 +1156,8 @@ calculate = (x: Number) =>
       expect(Array.isArray(response.result)).toBe(true);
       expect(response.result).toHaveLength(1);
 
-      const edit: TextEdit = response.result[0];
+      const edits = response.result as TextEdit[];
+      const edit: TextEdit = edits[0];
       expect(edit.range).toEqual({
         start: { line: 0, character: 0 },
         end: { line: 2, character: 15 },
@@ -1212,7 +1209,8 @@ export greet = (user: User) =>
 
       expect(response.error).toBeUndefined();
       expect(response.result).toHaveLength(1);
-      const edit: TextEdit = response.result[0];
+      const edits = response.result as TextEdit[];
+      const edit: TextEdit = edits[0];
       expect(edit.newText).toBe(
         'export schema User = {\n  id: String\n  name: String\n}\n\nexport greet = (user: User) =>\n  "Hello, {user.name}!"\n',
       );
@@ -1259,7 +1257,8 @@ export schema Config = {
 
       expect(response.error).toBeUndefined();
       expect(response.result).toHaveLength(1);
-      const edit: TextEdit = response.result[0];
+      const edits = response.result as TextEdit[];
+      const edit: TextEdit = edits[0];
       expect(edit.newText).toBe(
         "export schema Config = {\n    host: String\n}\n",
       );
@@ -1354,7 +1353,8 @@ export schema Config = {
           options: { tabSize: 2, insertSpaces: true },
         },
       })) as ResponseMessage;
-      expect(formatted.result[0].newText).toBe(
+      const formattedEdits = formatted.result as TextEdit[];
+      expect(formattedEdits[0].newText).toBe(
         format(source, { filename: "/workspace/message.funx" }),
       );
 
@@ -1448,7 +1448,9 @@ export schema Config = {
 
       expect(response.id).toBe(70);
       expect(response.result).toHaveLength(1);
-      expect(response.result[0].newText).toBe("total = 100 + 200\n");
+      expect((response.result as TextEdit[])[0].newText).toBe(
+        "total = 100 + 200\n",
+      );
     });
   });
 

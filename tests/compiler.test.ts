@@ -16,7 +16,6 @@ import {
 } from "../src/compiler/check.js";
 import {
   compile,
-  compileFailure,
   expectCompileError,
   execute,
   evalTypescript,
@@ -1025,7 +1024,9 @@ export failure = effect {
         },
       });
       expect(await Effect.runPromise(output.value)).toBe(value);
-      const failure = await Effect.runPromise(Effect.flip(output.failure));
+      const failure = (await Effect.runPromise(
+        Effect.flip(output.failure),
+      )) as { _tag: string; cause: unknown };
       expect(failure._tag).toBe("JsInteropError");
       expect(failure.cause).toBe(cause);
     }
@@ -1073,8 +1074,15 @@ export rejected = effect {
     });
     expect(await Effect.runPromise(output.value)).toBe("resolved");
     expect(reads).toBe(1);
-    expect(Option.isNone(await Effect.runPromise(output.nullable))).toBe(true);
-    const failure = await Effect.runPromise(Effect.flip(output.rejected));
+    expect(
+      Option.isNone(
+        (await Effect.runPromise(output.nullable)) as Option.Option<unknown>,
+      ),
+    ).toBe(true);
+    const failure = (await Effect.runPromise(Effect.flip(output.rejected))) as {
+      _tag: string;
+      cause: unknown;
+    };
     expect(failure._tag).toBe("JsInteropError");
     expect(failure.cause).toBe(cause);
     const checked = await Effect.runPromise(
@@ -1138,12 +1146,16 @@ export runThrow = effect {
     const successVal = await Effect.runPromise(output.runSuccess);
     expect(successVal).toBe("computed");
 
-    const nullableVal = await Effect.runPromise(output.runNullable);
+    const nullableVal = (await Effect.runPromise(
+      output.runNullable,
+    )) as Option.Option<unknown>;
     expect(Option.isNone(nullableVal)).toBe(true);
 
-    const failureVal = await Effect.runPromise(Effect.flip(output.runThrow));
+    const failureVal = (await Effect.runPromise(
+      Effect.flip(output.runThrow),
+    )) as { _tag: string; cause: { message: string } };
     expect(failureVal._tag).toBe("JsInteropError");
-    expect((failureVal as any).cause.message).toBe("sync error message");
+    expect(failureVal.cause.message).toBe("sync error message");
 
     // Rejects redundant js.try with clear guidance
     await expectCompileError(

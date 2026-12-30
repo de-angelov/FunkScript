@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import type { Program } from "../src/ast/types.js";
 import prettier from "prettier";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -1070,15 +1071,18 @@ export schema Config = {
         span,
       });
 
-      expect(new Formatter("", makeFnProg([mutDecl], xId)).format()).toBe(
-        "arr = [\n  () => {\n    x = 1\n    x\n  }\n]\n",
-      );
-      expect(new Formatter("", makeFnProg([mutDecl])).format()).toBe(
-        "arr = [\n  () => {\n    x = 1\n  }\n]\n",
-      );
-      expect(new Formatter("", makeFnProg([], xId)).format()).toBe(
-        "arr = [\n  () => {\n    x\n  }\n]\n",
-      );
+      expect(
+        new Formatter(
+          "",
+          makeFnProg([mutDecl], xId) as unknown as Program,
+        ).format(),
+      ).toBe("arr = [\n  () => {\n    x = 1\n    x\n  }\n]\n");
+      expect(
+        new Formatter("", makeFnProg([mutDecl]) as unknown as Program).format(),
+      ).toBe("arr = [\n  () => {\n    x = 1\n  }\n]\n");
+      expect(
+        new Formatter("", makeFnProg([], xId) as unknown as Program).format(),
+      ).toBe("arr = [\n  () => {\n    x\n  }\n]\n");
     });
 
     it("preserves => in single-return when blocks", () => {

@@ -137,11 +137,13 @@ export class LspProtocol {
     }
   }
 
-  public async handleMessage(msg: Message): Promise<ResponseMessage | void> {
+  public async handleMessage(
+    msg: Message | RequestMessage | NotificationMessage | ResponseMessage,
+  ): Promise<ResponseMessage | void> {
     if ("id" in msg && msg.id !== undefined && msg.id !== null) {
       return this.handleRequest(msg as RequestMessage);
     } else if ("method" in msg) {
-      this.handleNotification(msg as NotificationMessage);
+      this.handleNotification(msg);
       return undefined;
     }
     return undefined;

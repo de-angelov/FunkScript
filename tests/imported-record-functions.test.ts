@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { compile, expectCompileError } from "./helpers/index.js";
+import { compile } from "./helpers/index.js";
 
 describe("cross-module optional record forwarding", () => {
   it("uses a direct FunkScript export only when JavaScript resolution is unambiguous", async () => {

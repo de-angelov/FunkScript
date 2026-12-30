@@ -264,7 +264,9 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
       },
     });
     expect(props.event).toEqual(Option.some(event));
-    expect(Option.getOrThrow(props.event).country).toBe(country);
+    expect(
+      (Option.getOrThrow(props.event) as { country: unknown }).country,
+    ).toBe(country);
     props.onEvent(event);
     expect(seen).toBe(event);
     expect(() =>
@@ -488,7 +490,9 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
       });
       props.onEvent(event);
       expect(props.event).toEqual(Option.some(event));
-      expect(Option.getOrThrow(props.event).country).toBe(data);
+      expect(
+        (Option.getOrThrow(props.event) as { country: unknown }).country,
+      ).toBe(data);
       expect(seen).toBe(event);
       expect(() =>
         props.onEvent({
@@ -910,7 +914,7 @@ export decode = (input: Unknown) => PropsDecodeChecked(input)`;
       loadNumber: rawFetch,
     });
     expect(present.onClick).toEqual(Option.some(expect.any(Function)));
-    Option.getOrThrow(present.onClick)("BG");
+    (Option.getOrThrow(present.onClick) as (code: string) => void)("BG");
     expect(seen).toBe("BG");
     expect(() =>
       decode({ kind: "other", run: rawRun, loadNumber: rawFetch }),
@@ -1009,7 +1013,9 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
       load: () => Effect.succeed(1),
       onClick: (value: unknown) => Effect.succeed(String(value).toUpperCase()),
     });
-    const checkedOnClick = Option.getOrThrow(withOptional.onClick);
+    const checkedOnClick = Option.getOrThrow(withOptional.onClick) as (
+      value: string,
+    ) => Effect.Effect<string>;
     expect(await Effect.runPromise(checkedOnClick("hi"))).toBe("HI");
     const bad = Option.getOrThrow(
       decode({
@@ -1019,7 +1025,7 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
         load: () => Effect.succeed(1),
         onClick: () => Effect.succeed(42),
       }).onClick,
-    );
+    ) as (value: string) => Effect.Effect<unknown, unknown>;
     const badResult = await Effect.runPromise(Effect.result(bad("hi")));
     expect(badResult).toMatchObject({
       _tag: "Failure",

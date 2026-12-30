@@ -147,6 +147,8 @@ export interface EvalResult {
 
 export interface CompileAndRunOptions extends EvalOptions {
   filename?: string;
+  optimize?: boolean;
+  maxMatchDepth?: number;
   compileOptions?: CompileOptions;
 }
 
@@ -404,6 +406,10 @@ export async function compileAndRun(
   // Runtime fixtures do not use source maps unless a test explicitly requests one.
   const compileRes = await compile(source, filename, {
     sourcemap: false,
+    ...(options?.optimize !== undefined ? { optimize: options.optimize } : {}),
+    ...(options?.maxMatchDepth !== undefined
+      ? { maxMatchDepth: options.maxMatchDepth }
+      : {}),
     ...options?.compileOptions,
   });
   const evalRes = evalTypescript(compileRes.typescript, options);

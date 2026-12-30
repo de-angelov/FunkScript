@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser, ParseError } from "../src/parser/parser.js";
-import { Program, BindingDeclaration } from "../src/ast/types.js";
+import type {
+  BindingDeclaration,
+  Identifier,
+  Program,
+} from "../src/ast/types.js";
 
 function createParser(source: string, filename = "test.fun"): Parser {
   const lexer = new Lexer(source, filename);
@@ -18,18 +22,18 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics.length).toBe(2);
-      expect(parser.diagnostics[0].span.start.line).toBe(1);
-      expect(parser.diagnostics[1].span.start.line).toBe(3);
+      expect(parser.diagnostics[0].span!.start.line).toBe(1);
+      expect(parser.diagnostics[1].span!.start.line).toBe(3);
 
       // Successfully parsed declarations should be present in AST body
       expect(ast.body.length).toBe(2);
       const bDecl = ast.body[0] as BindingDeclaration;
       expect(bDecl.kind).toBe("BindingDeclaration");
-      expect(bDecl.id.name).toBe("b");
+      expect((bDecl.id as Identifier).name).toBe("b");
 
       const dDecl = ast.body[1] as BindingDeclaration;
       expect(dDecl.kind).toBe("BindingDeclaration");
-      expect(dDecl.id.name).toBe("d");
+      expect((dDecl.id as Identifier).name).toBe("d");
     });
 
     it("recovers across different declaration kinds (schema, binding, import)", () => {
@@ -47,14 +51,18 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       expect(parser.diagnostics[0].message).toContain(
         "Expected '=' after schema name",
       );
-      expect(parser.diagnostics[0].span.start.line).toBe(1);
+      expect(parser.diagnostics[0].span!.start.line).toBe(1);
 
-      expect(parser.diagnostics[1].span.start.line).toBe(3);
+      expect(parser.diagnostics[1].span!.start.line).toBe(3);
 
       // Valid declarations should be captured
       expect(ast.body.length).toBe(2);
-      expect((ast.body[0] as BindingDeclaration).id.name).toBe("validVar");
-      expect((ast.body[1] as BindingDeclaration).id.name).toBe("anotherVar");
+      expect(((ast.body[0] as BindingDeclaration).id as Identifier).name).toBe(
+        "validVar",
+      );
+      expect(((ast.body[1] as BindingDeclaration).id as Identifier).name).toBe(
+        "anotherVar",
+      );
     });
 
     it("reports diagnostics with accurate line and column spans", () => {
@@ -67,11 +75,11 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       for (const diag of parser.diagnostics) {
         expect(diag).toBeInstanceOf(ParseError);
         expect(diag.span).toBeDefined();
-        expect(diag.span.start.line).toBeGreaterThan(0);
-        expect(diag.span.start.column).toBeGreaterThan(0);
+        expect(diag.span!.start.line).toBeGreaterThan(0);
+        expect(diag.span!.start.column).toBeGreaterThan(0);
       }
-      expect(parser.diagnostics[0].span.start.line).toBe(1);
-      expect(parser.diagnostics[1].span.start.line).toBe(2);
+      expect(parser.diagnostics[0].span!.start.line).toBe(1);
+      expect(parser.diagnostics[1].span!.start.line).toBe(2);
     });
   });
 
@@ -89,12 +97,12 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics.length).toBe(2);
-      expect(parser.diagnostics[0].span.start.line).toBe(2);
-      expect(parser.diagnostics[1].span.start.line).toBe(4);
+      expect(parser.diagnostics[0].span!.start.line).toBe(2);
+      expect(parser.diagnostics[1].span!.start.line).toBe(4);
 
       expect(ast.body.length).toBe(1);
       const fnDecl = ast.body[0] as BindingDeclaration;
-      expect(fnDecl.id.name).toBe("compute");
+      expect((fnDecl.id as Identifier).name).toBe("compute");
     });
 
     it("reports missing explicit return diagnostic only once during recovery", () => {
@@ -112,10 +120,14 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       expect(parser.diagnostics[0].message).toContain(
         "Function block must end with an explicit '=> returnValue'",
       );
-      expect(parser.diagnostics[0].span.start.line).toBe(3);
+      expect(parser.diagnostics[0].span!.start.line).toBe(3);
       expect(ast.body).toHaveLength(2);
-      expect((ast.body[0] as BindingDeclaration).id.name).toBe("bad");
-      expect((ast.body[1] as BindingDeclaration).id.name).toBe("good");
+      expect(((ast.body[0] as BindingDeclaration).id as Identifier).name).toBe(
+        "bad",
+      );
+      expect(((ast.body[1] as BindingDeclaration).id as Identifier).name).toBe(
+        "good",
+      );
     });
 
     it("reports missing explicit return on trailing binding only once during recovery", () => {
@@ -133,9 +145,11 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       expect(parser.diagnostics[0].message).toContain(
         "Function block must end with an explicit '=> returnValue'",
       );
-      expect(parser.diagnostics[0].span.start.line).toBe(3);
+      expect(parser.diagnostics[0].span!.start.line).toBe(3);
       expect(ast.body).toHaveLength(2);
-      expect((ast.body[1] as BindingDeclaration).id.name).toBe("good");
+      expect(((ast.body[1] as BindingDeclaration).id as Identifier).name).toBe(
+        "good",
+      );
     });
   });
 

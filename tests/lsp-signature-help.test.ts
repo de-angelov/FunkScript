@@ -150,6 +150,8 @@ describe("signature help", () => {
   it("advertises and handles the language-server request", async () => {
     const server = new FunkScriptLspServer();
     const capabilities = server.onInitializeHandler({
+      processId: null,
+      rootUri: null,
       capabilities: {},
     }).capabilities;
     expect(capabilities.signatureHelpProvider?.triggerCharacters).toEqual([

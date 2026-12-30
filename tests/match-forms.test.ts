@@ -200,7 +200,7 @@ export compareVenuesNeq = (v1: Venue, v2: Venue) => v1 #! v2
       values[Symbol.iterator] = function* () {
         yield 100;
         yield 200;
-      };
+      } as unknown as () => ArrayIterator<number>;
       expect(sum(values)).toBe(7);
       expect(reads).toEqual([0, 1, 0, 1, 0, 1]);
       expect(sum([-1, 3])).toBe(2);

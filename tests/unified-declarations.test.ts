@@ -21,9 +21,9 @@ function hoverAt(source: string, word: string, occurrence = 0): string {
     match = pattern.exec(source);
     if (!match) throw new Error(`missing ${word} #${occurrence}`);
   }
-  const before = source.slice(0, match.index);
+  const before = source.slice(0, match!.index);
   const line = before.split("\n").length - 1;
-  const character = match.index - before.lastIndexOf("\n") - 1;
+  const character = match!.index - before.lastIndexOf("\n") - 1;
   const hover = findHover(source, "file:///project/unified.fun", {
     line,
     character,

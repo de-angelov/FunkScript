@@ -1,7 +1,6 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
-import {
+import type {
   Span,
-  Position,
   NodeBase,
   Expression,
   BindingDeclaration,
@@ -17,8 +16,6 @@ import {
   JSXExpressionContainer,
   JSXText,
   JSXChild,
-  JSXTagName,
-  JSXAttributeValue,
 } from "../src/index.js";
 
 describe("JSX AST Node Definitions", () => {
@@ -199,7 +196,9 @@ describe("JSX AST Node Definitions", () => {
 
       expect(binding.init.kind).toBe("JSXElement");
       const initElement = binding.init as JSXElement;
-      expect(initElement.openingElement.name.name).toBe("MyComponent");
+      expect((initElement.openingElement.name as UpperIdentifier).name).toBe(
+        "MyComponent",
+      );
       expect(initElement.children.length).toBe(1);
       expect((initElement.children[0] as JSXText).value).toBe("Content here");
     });

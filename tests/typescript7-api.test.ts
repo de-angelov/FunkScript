@@ -362,12 +362,12 @@ it("checks generated virtual FunkScript imports with TypeScript 7 snapshots", as
         {
           start: errors[0].pos,
           length: errors[0].end - errors[0].pos,
-          position: errors[0].startPosition,
+          position: errors[0].startPosition!,
           message: errors[0].text,
         },
         "main.fun",
         mainSource,
-        new TraceMap(main.map!),
+        new TraceMap(main.map!.toString()),
         main.typescript,
       ),
     ).toMatchObject({ file: "main.fun", line: 2, column: 8 });

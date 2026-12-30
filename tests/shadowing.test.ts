@@ -69,7 +69,7 @@ describe("shadowing policy", () => {
       const failure = await compileFailure(source, "shadow.fun");
       expect(failure.message).toContain("shadows an outer binding");
       expect(failure.message).toContain("rules.banShadowing to false");
-      expect(failure.error.span).toBeDefined();
+      expect(failure.span).toBeDefined();
     },
   );
 

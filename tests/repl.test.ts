@@ -3,7 +3,6 @@ import vm from "node:vm";
 import { PassThrough } from "node:stream";
 import { spawn } from "node:child_process";
 import * as path from "node:path";
-import { Effect } from "effect";
 import {
   startRepl,
   createReplEvaluator,
@@ -172,10 +171,16 @@ describe("FunkScript Interactive REPL (TASK-020)", () => {
       const evaluate = createReplEvaluator();
       const run = (input: string) =>
         new Promise<any>((resolve, reject) => {
-          evaluate(input, context, "repl", (error, result) => {
-            if (error) reject(error);
-            else resolve(result);
-          });
+          evaluate.call(
+            {} as never,
+            input,
+            context,
+            "repl",
+            (error, result) => {
+              if (error) reject(error);
+              else resolve(result);
+            },
+          );
         });
 
       const declaration = run('msg = "hello"');

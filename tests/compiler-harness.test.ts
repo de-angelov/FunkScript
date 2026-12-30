@@ -8,7 +8,6 @@ import {
   execute,
   evalExpression,
   evalTypescript,
-  typeCheck,
   expectNoDiagnostics,
   expectDiagnostic,
   assertFormattingIdempotent,

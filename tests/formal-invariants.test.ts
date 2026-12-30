@@ -65,16 +65,19 @@ export safe = (flag: Boolean) => effect {
     ];
 
     for (const source of samples) {
-      const optCheck = await Effect.runPromise(
-        typeCheckSource(source, "invariant-opt.fun", { optimize: true }),
+      const optCompiled = await Effect.runPromise(
+        compileString(source, "invariant-opt.fun", { optimize: true }),
       );
-      const unoptCheck = await Effect.runPromise(
-        typeCheckSource(source, "invariant-unopt.fun", { optimize: false }),
+      const unoptCompiled = await Effect.runPromise(
+        compileString(source, "invariant-unopt.fun", { optimize: false }),
+      );
+      expect(optCompiled.typescript).not.toContain("Effect.scoped(");
+      expect(unoptCompiled.typescript).toContain("Effect.scoped(");
+      const optCheck = await Effect.runPromise(
+        typeCheckSource(source, "invariant-opt.fun"),
       );
       expect(optCheck.success).toBe(true);
-      expect(unoptCheck.success).toBe(true);
       expect(optCheck.errorCount).toBe(0);
-      expect(unoptCheck.errorCount).toBe(0);
     }
   });
 

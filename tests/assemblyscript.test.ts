@@ -939,7 +939,9 @@ export sumFn = sum
       }),
     );
 
-    const result = await Effect.runPromise(program);
+    const result = await Effect.runPromise(
+      program as Effect.Effect<number, unknown, never>,
+    );
     expect(result).toBe(180.0);
   });
 

@@ -3,7 +3,7 @@ import { FunkScriptError } from "../src/errors.js";
 import { LexerError, Lexer } from "../src/lexer/lexer.js";
 import { ParseError, Parser } from "../src/parser/parser.js";
 import { CompilerError } from "../src/compiler.js";
-import { Span } from "../src/ast/types.js";
+import type { Span } from "../src/ast/types.js";
 
 describe("FunkScript Unified Error Hierarchy", () => {
   const dummySpan: Span = {

@@ -24,9 +24,10 @@ describe("pipeline companion catalog", () => {
       PIPELINE_COMPANION_CATALOG,
     )) {
       const importSource = COMPANION_IMPORT_SOURCE[module] ?? "effect";
-      const namespace = (
+      const pkg = (
         importSource === "effect/http" ? HttpPackage : EffectPackage
-      )[module as keyof typeof EffectPackage] as Record<string, unknown>;
+      ) as Record<string, unknown>;
+      const namespace = pkg[module] as Record<string, unknown>;
       const declarationPath =
         importSource === "effect/http"
           ? `node_modules/effect/dist/http/${module}.d.ts`

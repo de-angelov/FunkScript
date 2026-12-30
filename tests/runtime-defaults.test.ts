@@ -20,7 +20,7 @@ describe("funkscript/runtime helpers", () => {
       includeSprite: true,
       className: "",
     });
-    expect(props.includeSprite).toBe(true);
+    expect((props as { includeSprite?: boolean }).includeSprite).toBe(true);
   });
 
   it("keeps supplied values, including false and null", () => {

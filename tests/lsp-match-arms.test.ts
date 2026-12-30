@@ -131,7 +131,7 @@ export sound = (a: Animal) =>
       a.title.includes("Fill missing match arms"),
     );
     expect(matchAction).toBeDefined();
-    expect(matchAction.title).toContain("Cat");
+    expect(matchAction!.title).toContain("Cat");
   });
 });
 

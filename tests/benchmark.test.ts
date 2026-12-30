@@ -187,7 +187,7 @@ describe("compiler and LSP performance benchmarks", () => {
 
       // Measure hover latency
       const hoverStart = performance.now();
-      const hoverResult = server.onHoverHandler({
+      server.onHoverHandler({
         textDocument: { uri: docUri },
         position: { line: 5, character: 12 },
       });
