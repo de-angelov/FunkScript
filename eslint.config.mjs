@@ -20,7 +20,7 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        project: ["./tsconfig.build.json", "./editors/vscode/tsconfig.json"],
         tsconfigRootDir: import.meta.dirname,
       },
     },
