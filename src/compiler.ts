@@ -162,7 +162,7 @@ export interface CompileResult {
 export class CompilerError extends FunkScriptError {
   readonly _tag = "CompilerError";
   constructor(
-    public readonly message: string,
+    public override readonly message: string,
     public readonly error: LexerError | ParseError | Error,
     source?: string,
   ) {

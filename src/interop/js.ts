@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 /** Failure from a synchronous JavaScript throw or asynchronous rejection. */
 export class JsInteropError extends Error {
   readonly _tag = "JsInteropError" as const;
-  readonly cause: unknown;
+  override readonly cause: unknown;
 
   constructor(cause: unknown) {
     super("Native JavaScript interop failed");
