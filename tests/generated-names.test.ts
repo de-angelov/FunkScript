@@ -135,3 +135,22 @@ export direct = (console: Number) => dbg(console)`;
   expect([show(2, 2), tap(3), direct(4)]).toEqual([5, 3, 4]);
   expect(logged).toEqual([[2, 5], [3], [4]]);
 });
+
+it("keeps outer values visible inside Effect match and catch pipelines", async () => {
+  const source = `error Missing = { message: String }
+__effectInput = 41
+__catchInput = 42
+export inspect = (value: Effect<Number, String>) =>
+  value |> match
+    | Failure(err) => 0
+    | Success(n) => __effectInput
+export recover = (value: Effect<Number, Missing>) =>
+  value |> catch
+    | Missing => Effect.succeed(__catchInput)`;
+  await expectNoDiagnostics(source, "handler-capture.fun");
+  const { inspect, recover } = await execute(source);
+  expect(Effect.runSync(inspect(Effect.succeed(2)))).toBe(41);
+  expect(
+    Effect.runSync(recover(Effect.fail({ _tag: "Missing", message: "x" }))),
+  ).toBe(42);
+});

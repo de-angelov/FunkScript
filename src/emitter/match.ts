@@ -395,7 +395,7 @@ ${handler("Failure", "onFailure")},
 ${handler("Success", "onSuccess")}
 }`;
     if (expr.isPipeline || !expr.scrutinee) {
-      return `(__effectInput) => ${effect}.match(__effectInput, ${options})`;
+      return `${effect}.match(${options})`;
     }
     return `${effect}.match(${this.context.emitExpression(expr.scrutinee)}, ${options})`;
   }
@@ -708,7 +708,7 @@ ${handler("Success", "onSuccess")}
     );
     const handlers = `{\n${cases.join(",\n")}\n}`;
     if (expr.isPipeline || !expr.scrutinee) {
-      return `(__catchInput) => ${effect}.catchTags(__catchInput, ${handlers})`;
+      return `${effect}.catchTags(${handlers})`;
     }
     return `${effect}.catchTags(${this.context.emitExpression(expr.scrutinee)}, ${handlers})`;
   }
