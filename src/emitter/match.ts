@@ -378,7 +378,7 @@ export class MatchEmitter {
       );
     }
 
-    this.context.addEffectImport?.("Effect");
+    const effect = this.context.requireEffect();
     const handler = (
       tag: "Failure" | "Success",
       key: "onFailure" | "onSuccess",
@@ -395,9 +395,9 @@ ${handler("Failure", "onFailure")},
 ${handler("Success", "onSuccess")}
 }`;
     if (expr.isPipeline || !expr.scrutinee) {
-      return `(__effectInput) => Effect.match(__effectInput, ${options})`;
+      return `(__effectInput) => ${effect}.match(__effectInput, ${options})`;
     }
-    return `Effect.match(${this.context.emitExpression(expr.scrutinee)}, ${options})`;
+    return `${effect}.match(${this.context.emitExpression(expr.scrutinee)}, ${options})`;
   }
 
   private emitRecordCallback(
@@ -689,7 +689,7 @@ ${handler("Success", "onSuccess")}
   }
 
   private emitCatchExpression(expr: MatchExpression): string {
-    this.context.addEffectImport?.("Effect");
+    const effect = this.context.requireEffect();
     const collectCases = (pattern: Pattern, body: string): string[] => {
       if (pattern.kind === "OrPattern") {
         return pattern.patterns.flatMap((part) => collectCases(part, body));
@@ -708,9 +708,9 @@ ${handler("Success", "onSuccess")}
     );
     const handlers = `{\n${cases.join(",\n")}\n}`;
     if (expr.isPipeline || !expr.scrutinee) {
-      return `(__catchInput) => Effect.catchTags(__catchInput, ${handlers})`;
+      return `(__catchInput) => ${effect}.catchTags(__catchInput, ${handlers})`;
     }
-    return `Effect.catchTags(${this.context.emitExpression(expr.scrutinee)}, ${handlers})`;
+    return `${effect}.catchTags(${this.context.emitExpression(expr.scrutinee)}, ${handlers})`;
   }
 
   private emitJSNullishMatch(

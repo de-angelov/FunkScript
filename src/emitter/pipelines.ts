@@ -11,6 +11,7 @@ import type { Emitter } from "./emitter.js";
 import type { ExpressionTools } from "./context.js";
 type Context = Pick<
   Emitter,
+  | "requireEffect"
   | "requireQualifiedToolkit"
   | "requirePipe"
   | "requireMutative"
@@ -50,6 +51,7 @@ export function emitPipelineExpression(
     isLocalName: (name) =>
       ctx.variableTypeScopes.some((scope) => scope.has(name)),
     isUserBinding: (name) => ctx.isUserBinding(name),
+    requireEffect: () => ctx.requireEffect(),
     effectImports: tools.effectImports,
     esToolkitImports: tools.esToolkitImports,
     qualifiedToolkitName: (name) => ctx.requireQualifiedToolkit(name),
@@ -98,10 +100,10 @@ export function emitPipelineExpression(
         ].includes(s.name) &&
         !ctx.isUserBinding(s.name)
       ) {
-        tools.effectImports.add("Effect");
+        const effect = ctx.requireEffect();
         return s.name === "try" || s.name === "tryPromise"
-          ? `(__thunk) => Effect.${s.name}(__thunk)`
-          : `Effect.${s.name}`;
+          ? `(__thunk) => ${effect}.${s.name}(__thunk)`
+          : `${effect}.${s.name}`;
       }
       if (
         idx === 1 &&

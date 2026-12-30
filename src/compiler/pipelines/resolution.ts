@@ -209,6 +209,7 @@ interface PipelineResolutionContext {
   isUserBinding(name: string): boolean;
   effectImports: Set<string>;
   esToolkitImports: Set<string>;
+  requireEffect(): string;
   qualifiedToolkitName(name: string): string;
 }
 
@@ -536,10 +537,13 @@ export class PipelineResolver {
       const { module } = resolution;
       const method = resolution.method ?? name;
       if (method) {
-        if (module === "Struct" || this.context.isEffectModule(module))
+        if (
+          module !== "Effect" &&
+          (module === "Struct" || this.context.isEffectModule(module))
+        )
           this.context.effectImports.add(module);
         const member = moduleMember(
-          module,
+          module === "Effect" ? this.context.requireEffect() : module,
           module === "Schema" && method === "decode"
             ? "decodeUnknownEffect"
             : method,

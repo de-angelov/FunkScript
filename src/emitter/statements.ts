@@ -34,6 +34,7 @@ export interface StatementEmitterContext {
   effectModuleBindings: Set<string>;
   isImportedNamespace(name: string): boolean;
   isUserBinding(name: string): boolean;
+  requireEffect(): string;
   addEffectImport(name: string): void;
 }
 
@@ -170,7 +171,7 @@ export function emitEffectBlockExpression(
   ctx: StatementEmitterContext,
   expr: EffectBlockExpression,
 ): string {
-  ctx.addEffectImport("Effect");
+  const effect = ctx.requireEffect();
   const statements = expr.body
     .map((s) => {
       if (s.kind === "EffectBindStatement") {
@@ -207,30 +208,31 @@ export function emitEffectBlockExpression(
   const ret = isUnit
     ? `  return;`
     : `  return ${indentContinuation(ctx.emitExpression(expr.finalExpression), 2)};`;
-  const gen = `Effect.gen(function* () {\n${statements}\n${ret}\n})`;
+  const gen = `${effect}.gen(function* () {\n${statements}\n${ret}\n})`;
   if (expr.unscoped) {
     return gen;
   }
-  return `Effect.scoped(${gen})`;
+  return `${effect}.scoped(${gen})`;
 }
 
 export function emitParBlockExpression(
   ctx: StatementEmitterContext,
   expr: ParBlockExpression,
 ): string {
-  ctx.addEffectImport("Effect");
+  const effect = ctx.requireEffect();
   const locals = expr.body.filter((s) => s.kind === "BindingDeclaration");
-  if (!locals.length) return emitParallelTasks(ctx, expr);
+  if (!locals.length) return emitParallelTasks(ctx, expr, effect);
   // Evaluate local values once per run, in a scope shared by tasks and the result.
   const declarations = locals.map((s) => ctx.emitBindingDeclaration(s));
-  const result = emitParallelTasks(ctx, expr);
+  const result = emitParallelTasks(ctx, expr, effect);
   const body = [...declarations, `return ${result};`].join("\n");
-  return `Effect.suspend(() => {\n  ${indentContinuation(body, 2)}\n})`;
+  return `${effect}.suspend(() => {\n  ${indentContinuation(body, 2)}\n})`;
 }
 
 function emitParallelTasks(
   ctx: StatementEmitterContext,
   expr: ParBlockExpression,
+  effect: string,
 ): string {
   const entries: string[] = [];
   const boundNames: string[] = [];
@@ -276,7 +278,7 @@ function emitParallelTasks(
     ? ctx.emitExpression(expr.concurrency)
     : `"unbounded"`;
   const dict = `{\n${entries.join(",\n")}\n    }`;
-  const allCall = `Effect.all(${dict}, { concurrency: ${concurrencyArg} })`;
+  const allCall = `${effect}.all(${dict}, { concurrency: ${concurrencyArg} })`;
 
   const isExactShorthand =
     entries.length === boundNames.length &&
@@ -318,9 +320,9 @@ function emitParallelTasks(
           `  const ${ctx.emitBindingTarget(target)} = ${resultName}[${JSON.stringify(resultKey)}];`,
       )
       .join("\n");
-    return `Effect.map(${allCall}, (${resultName}) => {\n${declarations}\n  return ${retExpr};\n})`;
+    return `${effect}.map(${allCall}, (${resultName}) => {\n${declarations}\n  return ${retExpr};\n})`;
   }
-  return `Effect.map(${allCall}, ({ ${boundNames.join(", ")} }) => ${retExpr})`;
+  return `${effect}.map(${allCall}, ({ ${boundNames.join(", ")} }) => ${retExpr})`;
 }
 
 export function emitMutativeRecipe(

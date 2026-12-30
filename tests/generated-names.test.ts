@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { expect, it } from "vitest";
 import { clamp, kebabCase, sum } from "es-toolkit";
 import {
@@ -101,4 +102,22 @@ export custom = slug("Hello World")`;
     total: 3,
     custom: "local",
   });
+});
+
+it("keeps Effect parameters separate from generated effect and par operations", async () => {
+  const source = `import { Effect as Effect1 } from "effect"
+value = (n: Number) => Effect1.succeed(n)
+export go = (Effect: Number) => effect {
+  => Effect
+}
+export parallel = (Effect: Number) => par {
+  x <- value(Effect)
+  => x
+}
+export evaluate = (Effect: Number) => value(Effect) |> map((n: Number) => n + 1)`;
+  await expectNoDiagnostics(source, "effect-parameter.fun");
+  const { go, parallel, evaluate } = await execute(source);
+  expect(await Effect.runPromise(go(3))).toBe(3);
+  expect(await Effect.runPromise(parallel(5))).toBe(5);
+  expect(await Effect.runPromise(evaluate(6))).toBe(7);
 });

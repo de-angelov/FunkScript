@@ -44,6 +44,7 @@ export interface DeclarationEmitterContext {
   emitBindingTarget(target: BindingTarget | Pattern): string;
   emitSchemaDeclaration(decl: SchemaDeclaration, isExport: boolean): string;
   emitWhenStatement(stmt: WhenStatement): string;
+  requireEffect(): string;
   addEffectImport(name: string): void;
   recordContracts: Map<string, TypeNode>;
   parameterScopes: Array<Map<string, boolean>>;
@@ -747,7 +748,7 @@ export function emitBindingDeclaration(
     let sourceRef = "";
     let initStatement = "";
     const initExpr = decl.isJs
-      ? `Effect.runPromise(${ctx.emitExpression(decl.init)})`
+      ? `${ctx.requireEffect()}.runPromise(${ctx.emitExpression(decl.init)})`
       : ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));
 
     if (canUseDirectInit) {
@@ -773,7 +774,6 @@ export function emitBindingDeclaration(
   const target = ctx.emitBindingTarget(decl.id);
 
   if (decl.isJs) {
-    ctx.addEffectImport("Effect");
     if (decl.init.kind === "FunctionExpression") {
       const fn = decl.init;
       const validations = fn.params
@@ -964,14 +964,14 @@ export function emitBindingDeclaration(
             ? ctx.emitExpression(fn.body.finalExpression)
             : "undefined";
           if (fn.body.statements.length === 0) {
-            return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return Effect.runPromise(${retExpr});\n};`;
+            return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${ctx.requireEffect()}.runPromise(${retExpr});\n};`;
           }
           const stmts = fn.body.statements
             .map((s) => "    " + ctx.emitStatement(s))
             .join("\n");
-          return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return Effect.runPromise(Effect.gen(function* () {\n${stmts}\n    return ${retExpr};\n  }));\n};`;
+          return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${ctx.requireEffect()}.runPromise(${ctx.requireEffect()}.gen(function* () {\n${stmts}\n    return ${retExpr};\n  }));\n};`;
         }
-        return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return Effect.runPromise(${ctx.emitExpression(fn.body)});\n};`;
+        return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${ctx.requireEffect()}.runPromise(${ctx.emitExpression(fn.body)});\n};`;
       } finally {
         ctx.primitiveIdentifiers = prevPrimitiveIdentifiers;
         ctx.recordScopes.pop();
@@ -979,7 +979,7 @@ export function emitBindingDeclaration(
         ctx.variableTypeScopes.pop();
       }
     }
-    return `${exp}${keyword} ${target}${typeAnn} = Effect.runPromise(${ctx.emitExpression(decl.init)});`;
+    return `${exp}${keyword} ${target}${typeAnn} = ${ctx.requireEffect()}.runPromise(${ctx.emitExpression(decl.init)});`;
   }
 
   const bindingName =
@@ -1009,7 +1009,6 @@ export function emitBindingDeclaration(
     decl.init.kind === "FunctionExpression" &&
     bindingName
   ) {
-    ctx.addEffectImport("Effect");
     initExpr = ctx.emitNamedEffectFunction(decl.init, bindingName);
   } else {
     initExpr = ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));

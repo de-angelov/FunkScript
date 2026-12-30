@@ -332,40 +332,56 @@ export class Emitter {
       this.pipeLocals ??= localBindings(this.program);
       if (!this.pipeLocals(imported, expr.span.start.offset)) return imported;
     }
-    if (!this.pipeName) {
-      const name = generatedName(
-        "pipe",
-        [],
-        sourceNames(this.contextProgram ?? this.program),
-      );
-      this.addEffectImport(name === "pipe" ? "pipe" : "pipe as " + name);
-      this.pipeName = name;
-    }
-    return this.pipeName;
+    return (this.pipeName ??= this.requireGeneratedImport(
+      this.effectImports,
+      "pipe",
+      this.freshName("pipe"),
+    ));
   }
 
-  public requireQualifiedToolkit(name: string): string {
-    // A qualified stage names the library operation even when a local function has the same spelling.
-    if (!this.isUserBinding(name)) {
-      this.esToolkitImports.add(name);
-      return name;
-    }
-    const local = generatedName(
+  // A generated reference must resolve to the same value inside nested scopes
+  // and when emitting individual declarations for source maps.
+  private freshName(name: string): string {
+    return generatedName(
       name,
       [],
       sourceNames(this.contextProgram ?? this.program),
     );
-    const exported = name === "slug" ? "kebabCase" : name;
-    this.esToolkitImports.add(`${exported} as ${local}`);
+  }
+
+  private generatedReference(name: string, reuseImport = false): string {
+    const shadowed = reuseImport
+      ? this.hasLocalBinding(name)
+      : this.isUserBinding(name);
+    return shadowed ? this.freshName(name) : name;
+  }
+
+  private requireGeneratedImport(
+    imports: Set<string>,
+    exported: string,
+    local: string,
+  ): string {
+    imports.add(exported === local ? exported : exported + " as " + local);
     return local;
   }
 
+  public requireEffect(): string {
+    const local = this.generatedReference(
+      "Effect",
+      this.userEffectBindings.has("Effect"),
+    );
+    return this.requireGeneratedImport(this.effectImports, "Effect", local);
+  }
+
+  public requireQualifiedToolkit(name: string): string {
+    const local = this.generatedReference(name);
+    // Keep the canonical slug import key unless another binding forces an alias.
+    const exported = name === "slug" && local !== name ? "kebabCase" : name;
+    return this.requireGeneratedImport(this.esToolkitImports, exported, local);
+  }
+
   public requireMutative(): string {
-    return (this.mutativeName ??= generatedName(
-      "create",
-      [],
-      sourceNames(this.contextProgram ?? this.program),
-    ));
+    return (this.mutativeName ??= this.freshName("create"));
   }
 
   public requireWithDefault(): void {
@@ -1466,16 +1482,22 @@ export class Emitter {
     );
   }
 
+  private hasLocalBinding(name: string): boolean {
+    return (
+      this.variableTypeScopes.some((scope) => scope.has(name)) ||
+      this.parameterScopes.some((scope) => scope.has(name))
+    );
+  }
+
   public isUserBinding(name: string): boolean {
     return (
       this.bindings.has(name) ||
       this.facts.destructuredBindings.has(name) ||
-      this.variableTypeScopes.some((scope) => scope.has(name)) ||
+      this.hasLocalBinding(name) ||
       this.userImportBindings.has(name) ||
       this.userEffectBindings.has(name) ||
       this.facts.userEsToolkitBindings.has(name) ||
-      this.declaredTypeNames.has(name) ||
-      this.parameterScopes.some((scope) => scope.has(name))
+      this.declaredTypeNames.has(name)
     );
   }
 
@@ -1729,6 +1751,7 @@ export class Emitter {
       isTaggedUnionVariant: (type, variant) =>
         this.facts.taggedUnionVariants.get(type)?.has(variant) ?? false,
       recordContracts: this.recordContracts,
+      requireEffect: () => this.requireEffect(),
       addEffectImport: (name) => this.addEffectImport(name),
       getTypeNodeForExpression: (expression) =>
         this.getTypeNodeForExpression(expression),
