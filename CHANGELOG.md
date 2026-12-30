@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.2
+
+- [View the published package](https://www.npmjs.com/package/funkscript/v/0.6.2).
+
 ## 0.6.1
 
 - [View the published package](https://www.npmjs.com/package/funkscript/v/0.6.1).
