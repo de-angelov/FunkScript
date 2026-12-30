@@ -1,32 +1,15 @@
-import type { BindingDeclaration, Program, TypeNode } from "../ast/types.js";
+import type { BindingDeclaration, TypeNode } from "../ast/types.js";
 import type { IndexedDocument } from "./completion-types.js";
 import { escapeRegExp } from "../regex.js";
 import {
   collectImportedSymbols,
   collectNamespaceImports,
   collectSchemaMembersFromText,
+  findBindingDeclaration,
   formatCompletionType,
-  tryParse,
+  parseCompletionAst,
 } from "./completion-text.js";
 import type { ParsedDocumentCache } from "./parsed-documents.js";
-import { createTextDocument, lineRangeAt } from "./text-document.js";
-
-function findBindingInProgram(
-  program: Program,
-  name: string,
-): BindingDeclaration | null {
-  for (const top of program.body) {
-    const inner = top.kind === "ExportDeclaration" ? top.declaration : top;
-    if (
-      inner.kind === "BindingDeclaration" &&
-      "name" in inner.id &&
-      inner.id.name === name
-    ) {
-      return inner;
-    }
-  }
-  return null;
-}
 
 function resolvePropsFromTypeNode(
   typeNode: TypeNode,
@@ -87,28 +70,6 @@ function resolveFunctionComponentProps(
     : [];
 }
 
-function parseCleanPrefixAst(
-  source: string,
-  uri: string,
-  cache?: ParsedDocumentCache,
-): Program | null {
-  const direct = tryParse(source, uri, cache);
-  if (direct) return direct;
-  // When the user is mid-edit on a JSX tag, strip trailing lines until a clean AST parses
-  const doc = createTextDocument(source, uri);
-  for (let end = doc.lineCount - 1; end >= 1; end--) {
-    const endRange = lineRangeAt(doc, end - 1);
-    if (!endRange) continue;
-    const candidate = doc.getText({
-      start: { line: 0, character: 0 },
-      end: endRange.end,
-    });
-    const parsed = tryParse(candidate, uri);
-    if (parsed) return parsed;
-  }
-  return null;
-}
-
 export function collectComponentProps(
   source: string,
   uri: string,
@@ -134,9 +95,9 @@ export function collectComponentProps(
     } else {
       const ns = collectNamespaceImports(source, uri, documents).get(objName);
       if (ns) {
-        const nsAst = parseCleanPrefixAst(ns.doc.text, ns.doc.uri, cache);
+        const nsAst = parseCompletionAst(ns.doc.text, ns.doc.uri, cache);
         const memberBinding = nsAst
-          ? findBindingInProgram(nsAst, propName)
+          ? findBindingDeclaration(nsAst, propName)
           : null;
         if (memberBinding) {
           return resolveFunctionComponentProps(
@@ -150,8 +111,8 @@ export function collectComponentProps(
       }
     }
 
-    const ast = parseCleanPrefixAst(ownerText, ownerUri, cache);
-    const binding = ast ? findBindingInProgram(ast, targetObjName) : null;
+    const ast = parseCompletionAst(ownerText, ownerUri, cache);
+    const binding = ast ? findBindingDeclaration(ast, targetObjName) : null;
     if (binding && binding.init.kind === "RecordExpression") {
       const field = binding.init.entries.find(
         (e) => e.kind === "FieldEntry" && e.key.name === propName,
@@ -179,9 +140,9 @@ export function collectComponentProps(
     targetName = imported.exportedName;
   }
 
-  const ast = parseCleanPrefixAst(ownerText, ownerUri, cache);
+  const ast = parseCompletionAst(ownerText, ownerUri, cache);
   if (ast) {
-    const binding = findBindingInProgram(ast, targetName);
+    const binding = findBindingDeclaration(ast, targetName);
     if (binding) {
       const props = resolveFunctionComponentProps(
         binding,

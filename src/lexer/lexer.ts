@@ -459,6 +459,19 @@ export class Lexer {
     return this.tokens;
   }
 
+  /** Tokenize a possibly invalid buffer, keeping tokens emitted before a lexer error. */
+  public tokenizeRecovering(): {
+    tokens: Token[];
+    error: LexerError | null;
+  } {
+    try {
+      return { tokens: this.tokenize(), error: null };
+    } catch (error) {
+      if (!(error instanceof LexerError)) throw error;
+      return { tokens: [...this.tokens], error };
+    }
+  }
+
   private handleIndentation(): void {
     if (
       this.bracketLevel > 0 ||
