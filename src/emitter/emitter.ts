@@ -15,7 +15,11 @@ import type {
   ImmutableProgramFacts,
   JsInteropNullabilityFlag,
 } from "../semantic/checked-program.js";
-import type { BindingTable, BoundSymbol } from "../semantic/binder.js";
+import {
+  bindProgram,
+  type BindingTable,
+  type BoundSymbol,
+} from "../semantic/binder.js";
 import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
 import { codecMethods } from "../semantic/pipeline-catalog.js";
 import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
@@ -205,6 +209,7 @@ export class Emitter {
   public userEffectBindings: ImmutableProgramFacts["userEffectBindings"];
   public effectModuleBindings: ImmutableProgramFacts["effectModuleBindings"];
 
+  private readonly bindingTable?: BindingTable;
   public readonly adapterSchemaNames: ImmutableProgramFacts["adapterSchemaNames"];
   public needsCallableSchema = false;
   public userImportBindings: ImmutableProgramFacts["userImportBindings"];
@@ -341,15 +346,12 @@ export class Emitter {
     exported: string,
     site?: Expression,
   ): string | undefined {
-    if (this.options.bindingTable) {
-      const imported = this.options.bindingTable.importedBindingFor(
-        source,
-        exported,
-      );
+    if (this.bindingTable) {
+      const imported = this.bindingTable.importedBindingFor(source, exported);
       if (!imported || imported.isTypeOnly) return undefined;
       if (site) {
         if (
-          !this.options.bindingTable.isSymbolVisibleAt(
+          !this.bindingTable.isSymbolVisibleAt(
             site.span.start.offset,
             imported.id,
           )
@@ -395,21 +397,21 @@ export class Emitter {
   public resolveSymbol(node: {
     span: { start: { offset: number } };
   }): BoundSymbol | undefined {
-    return this.options.bindingTable?.resolveAt(node.span.start.offset);
+    return this.bindingTable?.resolveAt(node.span.start.offset);
   }
 
   public isUserBindingNode(node: {
     name: string;
     span: { start: { offset: number } };
   }): boolean {
-    if (this.options.bindingTable) {
-      return this.options.bindingTable.isUserBindingAt(node.span.start.offset);
+    if (this.bindingTable) {
+      return this.bindingTable.isUserBindingAt(node.span.start.offset);
     }
     return this.isUserBinding(node.name, node.span.start.offset);
   }
 
   private generatedReference(name: string, siteOffset?: number): string {
-    if (this.options.bindingTable && siteOffset !== undefined) {
+    if (this.bindingTable && siteOffset !== undefined) {
       return this.isUserBinding(name, siteOffset) ? this.freshName(name) : name;
     }
     return this.isUserBinding(name, siteOffset) ||
@@ -516,6 +518,10 @@ export class Emitter {
       this.program = program = resolveSchemaUnions(program).program;
     this.modularEffectImports = options.modularEffectImports ?? false;
     this.preserveFunImports = options.preserveFunImports ?? false;
+    const bindingSource = contextProgram ?? program;
+    this.bindingTable =
+      options.bindingTable ??
+      (bindingSource ? bindProgram(bindingSource) : undefined);
     this.facts =
       options.facts ??
       new ProgramFacts((contextProgram ?? program)?.body ?? [], options);
@@ -1544,12 +1550,11 @@ export class Emitter {
   }
 
   public isUserBinding(name: string, siteOffset?: number): boolean {
-    if (this.options.bindingTable && siteOffset !== undefined) {
+    if (this.bindingTable && siteOffset !== undefined) {
       return (
-        this.options.bindingTable.lookupAtOffset(siteOffset, name, "value") !==
+        this.bindingTable.lookupAtOffset(siteOffset, name, "value") !==
           undefined ||
-        this.options.bindingTable.lookupAtOffset(siteOffset, name, "type") !==
-          undefined
+        this.bindingTable.lookupAtOffset(siteOffset, name, "type") !== undefined
       );
     }
     return (
@@ -1564,12 +1569,8 @@ export class Emitter {
   }
 
   public isImportedNamespace(name: string, siteOffset?: number): boolean {
-    if (this.options.bindingTable && siteOffset !== undefined) {
-      const sym = this.options.bindingTable.lookupAtOffset(
-        siteOffset,
-        name,
-        "value",
-      );
+    if (this.bindingTable && siteOffset !== undefined) {
+      const sym = this.bindingTable.lookupAtOffset(siteOffset, name, "value");
       return (
         sym?.kind === "import" && sym.importedName === "*" && !sym.isTypeOnly
       );
@@ -1583,24 +1584,16 @@ export class Emitter {
   }
 
   public isImportedBinding(name: string, siteOffset?: number): boolean {
-    if (this.options.bindingTable && siteOffset !== undefined) {
-      const sym = this.options.bindingTable.lookupAtOffset(
-        siteOffset,
-        name,
-        "value",
-      );
+    if (this.bindingTable && siteOffset !== undefined) {
+      const sym = this.bindingTable.lookupAtOffset(siteOffset, name, "value");
       return sym?.kind === "import" && !sym.isTypeOnly;
     }
     return this.userImportBindings.has(name);
   }
 
   public isEffectModuleBinding(name: string, siteOffset?: number): boolean {
-    if (this.options.bindingTable && siteOffset !== undefined) {
-      const sym = this.options.bindingTable.lookupAtOffset(
-        siteOffset,
-        name,
-        "value",
-      );
+    if (this.bindingTable && siteOffset !== undefined) {
+      const sym = this.bindingTable.lookupAtOffset(siteOffset, name, "value");
       return (
         sym?.kind === "import" &&
         !sym.isTypeOnly &&
