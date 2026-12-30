@@ -153,6 +153,43 @@ export calc = (x: Number): Number =>
     expect(runCoreExport(parsed.ast, "calc", [3])).toBe(compiledMod.calc(3));
   });
 
+  it("supports OrPattern, ArrayPattern rest, IndexExpression, ShorthandEntry, and |>>", async () => {
+    const source = `
+import { Effect, Option } from "effect"
+
+classify = (n: Number): String =>
+  match n
+    | 1 | 2 => "small"
+    | _ => "other"
+
+headTail = (xs: Array<Number>): Number =>
+  match xs
+    | [h, ...rest] => h + rest.length + (xs[0] |> Option.getOrElse(() => 0))
+    | _ => 0
+
+compute = (n: Number): Number => n + 1
+
+export run = (n: Number, xs: Array<Number>) => effect {
+  tag = classify(n)
+  score = headTail(xs)
+  res <- compute(n) |>> Effect.sync
+  obj = { tag, score, res }
+  => "{obj.tag}:{obj.score}:{obj.res}"
+}
+`;
+    const parsed = await Effect.runPromise(parse(source, "patterns-extra.fun"));
+    const compiledMod = await execute(source);
+
+    for (const [n, xs] of [
+      [1, [10, 20, 30]],
+      [5, []],
+    ] as const) {
+      expect(runCoreExport(parsed.ast, "run", [n, [...xs]])).toBe(
+        await Effect.runPromise(compiledMod.run(n, [...xs])),
+      );
+    }
+  });
+
   it("matches compiled Effect runtime across fast-check generated programs", async () => {
     const intLit = fc.integer({ min: -10, max: 30 }).map((n) => String(n));
     const exprArb = fc.oneof(

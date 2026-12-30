@@ -132,4 +132,59 @@ export f = (xs: Array<Number>) =>
     expect(generated.typescript).toContain("Array.map");
     expect(generated.typescript).toContain("const map = 99");
   });
+
+  it("binds mut drafts, shorthand records, services, and checks import visibility", async () => {
+    const source = `
+import { Effect, pipe } from "effect"
+
+export schema Box = {
+  value: Number
+}
+
+export service Store = {
+  get: () => Effect<Number>
+}
+
+export StoreLive = Store {
+  get: () => Effect.succeed(1)
+}
+
+export update = (b: Box, pipe: Number) =>
+  updated = b |> mut (d) =>
+    d.value = d.value + pipe
+  value = updated.value
+  => { value }
+`;
+    const parsed = await Effect.runPromise(
+      parse(source, "scope-extra.fun", { banShadowing: false }),
+    );
+    const checked = await Effect.runPromise(analyze(parsed));
+
+    const pipeImport = checked.bindings.importedBindingFor("effect", "pipe");
+    expect(pipeImport).toBeDefined();
+    expect(
+      checked.bindings.isSymbolVisibleAt(
+        source.indexOf("d.value + pipe") + 10,
+        pipeImport!.id,
+      ),
+    ).toBe(false);
+
+    const draftDecl = checked.bindings.declarationAt(source.indexOf("d) =>"));
+    expect(draftDecl?.kind).toBe("mutDraft");
+    const draftRef = checked.bindings.resolveAt(source.indexOf("d.value ="));
+    expect(draftRef?.id).toBe(draftDecl?.id);
+
+    const shorthandRef = checked.bindings.resolveAt(
+      source.indexOf("{ value }") + 2,
+    );
+    expect(shorthandRef?.name).toBe("value");
+
+    const serviceDecl = checked.bindings.declarationAt(
+      source.indexOf("Store ="),
+    );
+    const serviceLayerRef = checked.bindings.resolveAt(
+      source.indexOf("Store {") + 0,
+    );
+    expect(serviceLayerRef?.id).toBe(serviceDecl?.id);
+  });
 });

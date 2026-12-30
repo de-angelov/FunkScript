@@ -54,4 +54,32 @@ export Badge = ({ label }: { label: String }) =>
     expect(generated.targetExtension).toBe(".tsx");
     expect(generated.typescript).toContain("<span>{label}</span>");
   });
+
+  it("populates jsInteropNullability in CheckedProgram.calls during analyze()", async () => {
+    const source = `
+import { Option } from "effect"
+
+ts {
+  const maybe = (b: boolean): string | null => (b ? "x" : null);
+  const sure = (): string => "y";
+}
+
+export run = (b: Boolean) => effect {
+  a <- js maybe(b)
+  c <- js sure()
+  => "{a |> Option.getOrElse(() => "none")}:{c}"
+}
+`;
+    const parsed = await Effect.runPromise(parse(source, "js-checked.fun"));
+    const checked = await Effect.runPromise(analyze(parsed));
+
+    expect(checked.calls.jsInteropNullability?.size).toBe(2);
+    const flags = Array.from(checked.calls.jsInteropNullability!.values());
+    expect(flags).toContain("true");
+    expect(flags).toContain("false");
+
+    const generated = emit(checked);
+    expect(generated.typescript).toContain("true)");
+    expect(generated.typescript).toContain("false)");
+  });
 });

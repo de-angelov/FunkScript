@@ -77,6 +77,12 @@ class TailCallSignal extends Error {
   }
 }
 
+class EarlyReturnSignal extends Error {
+  constructor(public readonly value: CoreValue) {
+    super("EarlyReturnSignal");
+  }
+}
+
 type Env = Map<string, CoreValue>;
 
 function childEnv(parent: Env): Env {
@@ -462,6 +468,9 @@ function evalFunction(
           currentArgs = signal.args;
           continue;
         }
+        if (signal instanceof EarlyReturnSignal) {
+          return signal.value;
+        }
         throw signal;
       }
     }
@@ -536,11 +545,11 @@ function evalStatement(stmt: Statement, env: Env): void {
       break;
     case "WhenStatement":
       if (evalExpression(stmt.condition, env)) {
-        if (stmt.consequent.kind === "BlockStatement") {
-          evalBlock(stmt.consequent, env);
-        } else {
-          evalExpression(stmt.consequent, env);
-        }
+        const retVal =
+          stmt.consequent.kind === "BlockStatement"
+            ? evalBlock(stmt.consequent, env)
+            : evalExpression(stmt.consequent, env);
+        throw new EarlyReturnSignal(retVal);
       }
       break;
     default:
@@ -588,7 +597,16 @@ function evalEffectBlock(
           if (!res.ok) return res;
         }
       } else if (stmt.kind === "WhenStatement") {
-        evalStatement(stmt, env);
+        if (evalExpression(stmt.condition, env)) {
+          const retVal =
+            stmt.consequent.kind === "BlockStatement"
+              ? evalBlock(stmt.consequent, env)
+              : evalExpression(stmt.consequent, env);
+          if (isCoreEffect(retVal)) {
+            return retVal.run(services);
+          }
+          return { ok: true, value: retVal };
+        }
       }
     }
     return {
@@ -785,9 +803,17 @@ function evalExpression(expr: Expression, env: Env): CoreValue {
     case "IndexExpression": {
       const obj = evalExpression(expr.object, env);
       const idx = evalExpression(expr.index, env);
-      if (Array.isArray(obj) && typeof idx === "number") return obj[idx];
-      if (isRecord(obj) && typeof idx === "string") return obj[idx];
-      return undefined;
+      if (Array.isArray(obj) && typeof idx === "number") {
+        return idx >= 0 && idx < obj.length
+          ? { _tag: "Some", value: obj[idx] }
+          : OPTION_NONE;
+      }
+      if (isRecord(obj) && typeof idx === "string") {
+        return Object.hasOwn(obj, idx)
+          ? { _tag: "Some", value: obj[idx] }
+          : OPTION_NONE;
+      }
+      return OPTION_NONE;
     }
     case "UnaryExpression": {
       const v = evalExpression(expr.argument, env);

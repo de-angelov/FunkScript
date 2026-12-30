@@ -93,4 +93,22 @@ export check = (flag: Boolean) => effect {
       expect(transform.precondition(emptyInput)).toBe(false);
     }
   });
+
+  it("supports disabling individual transforms via disableTransforms", async () => {
+    const source = `
+import { Effect } from "effect"
+
+export runFn = () => effect {
+  x <- Effect.succeed(1)
+  => x + 1
+}
+`;
+    const withoutScopeElision = await Effect.runPromise(
+      compileString(source, "disable.fun", {
+        sourcemap: false,
+        disableTransforms: ["effectScopeElision"],
+      }),
+    );
+    expect(withoutScopeElision.typescript).toContain("Effect.scoped(");
+  });
 });
