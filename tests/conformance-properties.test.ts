@@ -75,7 +75,7 @@ const simpleNum = fc.oneof(
 const simpleBool = fc.oneof(
   fc.constantFrom("true", "false"),
   fc.tuple(simpleNum, simpleNum).map(([a, b]) => `(${a} < ${b})`),
-  fc.tuple(simpleNum, simpleNum).map(([a, b]) => `(${a} #= ${b})`),
+  fc.tuple(simpleNum, simpleNum).map(([a, b]) => `((${a} + 0) #= (${b} + 0))`),
 );
 
 const richProgramArb = fc
