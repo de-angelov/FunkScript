@@ -249,9 +249,14 @@ export const compileString = (
         emitterOptions.forwardNullProperties =
           optionalResolutions.nullProperties;
         const emitter = new Emitter(ast, undefined, emitterOptions);
+        const generated = emitter.emit();
         const emitted = applyEffectFnFlattening(
           applyEffectScopeElision(
-            applyJsInteropNullability(emitter.emit(), context),
+            applyJsInteropNullability(
+              generated,
+              context,
+              emitter.generatedJsInteropName,
+            ),
             context,
           ),
           context,

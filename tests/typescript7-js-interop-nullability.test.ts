@@ -34,7 +34,7 @@ it("keeps nullable, PromiseLike and untrusted unsaved imports distinct", () => {
         ]),
       );
       expect(
-        applyJsInteropNullability(generated, context),
+        applyJsInteropNullability(generated, context, "__funkscriptJs"),
         resultType,
       ).toContain(`__funkscriptJs(() => value(), ${expected})`);
     }
@@ -43,12 +43,12 @@ it("keeps nullable, PromiseLike and untrusted unsaved imports distinct", () => {
     context.setAuxiliarySources(
       new Map([[imported, "export declare function value(): string | null;"]]),
     );
-    expect(applyJsInteropNullability(blockGenerated, context)).toContain(
-      "__funkscriptJs(() => { return value(); }, true)",
-    );
+    expect(
+      applyJsInteropNullability(blockGenerated, context, "__funkscriptJs"),
+    ).toContain("__funkscriptJs(() => { return value(); }, true)");
     const shadowed =
       'import { jsInterop as adapter } from "funkscript/js"; export function f(adapter: Function) { return adapter(() => null, false); } export const r = adapter(() => null, false);';
-    expect(applyJsInteropNullability(shadowed, context)).toBe(
+    expect(applyJsInteropNullability(shadowed, context, "adapter")).toBe(
       shadowed.replace(
         "r = adapter(() => null, false)",
         "r = adapter(() => null, true)",
@@ -64,9 +64,9 @@ it("does not start a TypeScript project when no interop call exists", () => {
   const update = vi.spyOn(TypeScript7Context.prototype, "update");
   try {
     const context = new TypeScriptCompilationContext("main.fun");
-    expect(applyJsInteropNullability("export const value = 1;", context)).toBe(
-      "export const value = 1;",
-    );
+    expect(
+      applyJsInteropNullability("export const value = 1;", context, undefined),
+    ).toBe("export const value = 1;");
     expect(update).not.toHaveBeenCalled();
   } finally {
     update.mockRestore();

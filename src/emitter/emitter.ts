@@ -1217,6 +1217,10 @@ export class Emitter {
     }
   }
 
+  public get generatedJsInteropName(): string | undefined {
+    return this.jsInteropName;
+  }
+
   public emitJsExpression(expr: JsExpression): string {
     const adapter = (this.jsInteropName ??= this.freshName("__funkscriptJs"));
     // compiler.ts replaces this provisional flag with the nullability inferred

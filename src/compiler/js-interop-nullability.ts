@@ -5,7 +5,11 @@ import { withTypeScript7Probe } from "./typescript7-probe.js";
 
 /** Resolve the adapter by its import symbol so local aliases and shadowing
  * have the same meaning in the nullability and effect checks. */
-export function jsInteropReference(file: ts.SourceFile, checker: Checker) {
+export function jsInteropReference(
+  file: ts.SourceFile,
+  checker: Checker,
+  generatedAlias?: string,
+) {
   const aliases = new Map<string, number>();
   for (const statement of file.statements) {
     if (
@@ -25,6 +29,7 @@ export function jsInteropReference(file: ts.SourceFile, checker: Checker) {
     for (const spec of bindings.elements) {
       if (
         spec.isTypeOnly ||
+        (generatedAlias !== undefined && spec.name.text !== generatedAlias) ||
         (spec.propertyName ?? spec.name).text !== "jsInterop"
       )
         continue;
@@ -48,12 +53,14 @@ export function jsInteropReference(file: ts.SourceFile, checker: Checker) {
 export function applyJsInteropNullability(
   typescript: string,
   context: TypeScriptCompilationContext,
+  generatedAlias: string | undefined,
 ): string {
-  if (!typescript.includes("funkscript/js")) return typescript;
+  // Calls through an authored import already have an explicit nullability flag.
+  if (!generatedAlias) return typescript;
 
   return (
     withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
-      const isInterop = jsInteropReference(sourceFile, checker);
+      const isInterop = jsInteropReference(sourceFile, checker, generatedAlias);
       const replacements: Array<{
         start: number;
         end: number;

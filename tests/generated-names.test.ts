@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { expect, it } from "vitest";
 import { clamp, kebabCase, sum } from "es-toolkit";
 import {
@@ -219,4 +219,13 @@ export authored = __funkscriptJs(3)`;
   const { answer, authored } = await execute(moduleSource);
   expect(await Effect.runPromise(answer)).toBe(47);
   expect(authored).toBe(77);
+});
+
+it("preserves explicit interop flags alongside a generated js adapter", async () => {
+  const source = `import { jsInterop as __funkscriptJs } from "funkscript/js"
+export authored = __funkscriptJs(() => 4, true)
+export generated = js(42)`;
+  const { authored, generated } = await execute(source);
+  expect(await Effect.runPromise(authored)).toEqual(Option.some(4));
+  expect(await Effect.runPromise(generated)).toBe(42);
 });
