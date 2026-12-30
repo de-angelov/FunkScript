@@ -195,7 +195,11 @@ export class CommentAttachments {
     const standaloneComments: Comment[] = [];
     const rawCodeRanges: Array<{ start: number; end: number }> = [];
     walkAst(this.ast, (node) => {
-      if (node.kind === "ArrayExpression" || node.kind === "CallExpression") {
+      if (
+        node.kind === "RecordExpression" ||
+        node.kind === "ArrayExpression" ||
+        node.kind === "CallExpression"
+      ) {
         const start =
           node.kind === "CallExpression"
             ? node.callee.span.end.line
@@ -203,7 +207,12 @@ export class CommentAttachments {
         if (start < node.span.end.line)
           lists.push({
             owner: node,
-            items: node.kind === "ArrayExpression" ? node.elements : node.args,
+            items:
+              node.kind === "RecordExpression"
+                ? node.entries
+                : node.kind === "ArrayExpression"
+                  ? node.elements
+                  : node.args,
             start,
           });
       }

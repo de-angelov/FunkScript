@@ -179,3 +179,13 @@ it("keeps nested comments when measuring pipeline width", () => {
     "// element",
   ]);
 });
+
+it.each([
+  ["{ a: 1, // first\nb: 2 }", "  a: 1  // first\n  b: 2"],
+  ["{ a: 1,\n// about b\nb: 2 }", "  a: 1\n  // about b\n  b: 2"],
+  ["{\n  a: 1\n  // end\n}", "  a: 1\n  // end"],
+])("keeps internal comments when expanding %s", (record, fields) => {
+  expect(assertFormattingIdempotent("v = " + record)).toBe(
+    "v = {\n" + fields + "\n}\n",
+  );
+});

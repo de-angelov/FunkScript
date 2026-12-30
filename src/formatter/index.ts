@@ -997,9 +997,11 @@ export class Formatter {
 
   private formatRecordExpression(expr: RecordExpression, indent = 0): string {
     const { entries } = expr;
-    if (!entries.length) return "{}";
+    const commented = this.listComments.has(expr);
+    if (!entries.length && !commented) return "{}";
     const childIndent = indent + this.indentSize;
     const expanded =
+      commented ||
       entries.length >= 3 ||
       entries[0].span.start.line > expr.span.start.line ||
       entries.some((e) => e.span.end.line > e.span.start.line);
@@ -1024,6 +1026,7 @@ export class Formatter {
       this.spaces(childIndent),
       (e, i) => rendered?.[i] ?? this.formatRecordEntry(e, childIndent),
       expr.span.end.line,
+      expr,
     );
     return `{\n${lines.join("\n")}\n${this.spaces(indent)}}`;
   }
