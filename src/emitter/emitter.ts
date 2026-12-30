@@ -346,19 +346,17 @@ export class Emitter {
         source,
         exported,
       );
-      if (
-        !imported ||
-        imported.isTypeOnly ||
-        this.hasLocalBinding(imported.name)
-      )
-        return undefined;
-      if (
-        site &&
-        !this.options.bindingTable.isSymbolVisibleAt(
-          site.span.start.offset,
-          imported.id,
-        )
-      ) {
+      if (!imported || imported.isTypeOnly) return undefined;
+      if (site) {
+        if (
+          !this.options.bindingTable.isSymbolVisibleAt(
+            site.span.start.offset,
+            imported.id,
+          )
+        ) {
+          return undefined;
+        }
+      } else if (this.hasLocalBinding(imported.name)) {
         return undefined;
       }
       return imported.name;
@@ -1555,7 +1553,17 @@ export class Emitter {
     );
   }
 
-  public isImportedNamespace(name: string): boolean {
+  public isImportedNamespace(name: string, siteOffset?: number): boolean {
+    if (this.options.bindingTable && siteOffset !== undefined) {
+      const sym = this.options.bindingTable.lookupAtOffset(
+        siteOffset,
+        name,
+        "value",
+      );
+      return (
+        sym?.kind === "import" && sym.importedName === "*" && !sym.isTypeOnly
+      );
+    }
     return (
       this.facts.moduleNamespaceBindings.has(name) &&
       !this.bindings.has(name) &&
