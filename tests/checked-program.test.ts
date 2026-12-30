@@ -19,6 +19,7 @@ export formatNames = (users: Array<User>): Array<String> =>
     const checked = await Effect.runPromise(analyze(parsed));
 
     expect(Object.isFrozen(checked)).toBe(true);
+    expect(Object.isFrozen(checked.bindings)).toBe(true);
     expect(Object.isFrozen(checked.facts)).toBe(true);
     expect(Object.isFrozen(checked.pipelines)).toBe(true);
     expect(Object.isFrozen(checked.calls)).toBe(true);

@@ -35,6 +35,14 @@ import {
   type CheckedProgram,
   type ParsedProgram,
 } from "./semantic/checked-program.js";
+import {
+  bindProgram,
+  type BindingTable,
+  type BoundSymbol,
+  type LexicalScope,
+  type ScopeId,
+  type SymbolId,
+} from "./semantic/binder.js";
 import { ProgramFacts } from "./semantic/program-facts.js";
 import { FunkScriptError, toErrorMessage } from "./errors.js";
 import { Lexer, type LexerError } from "./lexer/lexer.js";
@@ -43,6 +51,8 @@ import { Parser, type ParseError } from "./parser/parser.js";
 export { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 export { TYPE_FEST_DECLARATION } from "./compiler/typescript-intrinsics.js";
 export { emit, type EmitCheckedOptions };
+export { bindProgram };
+export type { BindingTable, BoundSymbol, LexicalScope, ScopeId, SymbolId };
 export type {
   CallSemantics,
   CheckedProgram,
@@ -263,6 +273,7 @@ function buildCheckedProgram(
       ? collectNativeCategories(context, currentSource)
       : undefined;
 
+  const bindings = bindProgram(resolvedAst);
   const programFacts = freezeProgramFacts(
     new ProgramFacts(resolvedAst.body, {
       ...schemaFacts,
@@ -295,6 +306,7 @@ function buildCheckedProgram(
     program: resolvedAst,
     source: parsed.source,
     filename: parsed.filename,
+    bindings,
     facts: programFacts,
     pipelines: {
       companions: pipelineCompanions,

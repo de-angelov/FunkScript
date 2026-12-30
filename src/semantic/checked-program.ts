@@ -10,6 +10,7 @@ import type {
   TypeNode,
   TypeParameter,
 } from "../ast/types.js";
+import type { BindingTable } from "./binder.js";
 import type { NativeCategory } from "./native-categories.js";
 import type { PipelineCompanionModule } from "./pipeline-catalog.js";
 import type { StageResolution } from "./pipeline-resolution.js";
@@ -133,6 +134,7 @@ export interface CheckedProgram {
   readonly program: Program;
   readonly source: string;
   readonly filename: string;
+  readonly bindings: BindingTable;
   readonly facts: ImmutableProgramFacts;
   readonly pipelines: PipelineSemantics;
   readonly calls: CallSemantics;
@@ -154,9 +156,7 @@ export function freezeProgramFacts(facts: ProgramFacts): ImmutableProgramFacts {
 }
 
 /** Construct an immutable, frozen CheckedProgram contract. */
-export function createCheckedProgram(
-  input: CheckedProgram,
-): CheckedProgram {
+export function createCheckedProgram(input: CheckedProgram): CheckedProgram {
   return Object.freeze({
     ...input,
     facts: Object.isFrozen(input.facts)

@@ -14,6 +14,7 @@ import type {
   GeneratedCode,
   ImmutableProgramFacts,
 } from "../semantic/checked-program.js";
+import type { BindingTable, BoundSymbol } from "../semantic/binder.js";
 import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
 import { codecMethods } from "../semantic/pipeline-catalog.js";
 import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
@@ -163,6 +164,8 @@ export interface EmitterOptions extends AnalysisOptions {
   nativeCategories?: ReadonlyMap<string, ReadonlySet<NativeCategory>>;
   /** Pre-computed immutable semantic facts supplied by CheckedProgram. */
   facts?: ImmutableProgramFacts;
+  /** Authoritative lexical binding & symbol table supplied by CheckedProgram. */
+  bindingTable?: BindingTable;
   modularEffectImports?: boolean;
   preserveFunImports?: boolean;
 }
@@ -363,6 +366,22 @@ export class Emitter {
       sourceNames(this.contextProgram ?? this.program),
       { active: this.activePlaceholders },
     )();
+  }
+
+  public resolveSymbol(node: {
+    span: { start: { offset: number } };
+  }): BoundSymbol | undefined {
+    return this.options.bindingTable?.resolveAt(node.span.start.offset);
+  }
+
+  public isUserBindingNode(node: {
+    name: string;
+    span: { start: { offset: number } };
+  }): boolean {
+    if (this.options.bindingTable) {
+      return this.options.bindingTable.isUserBindingAt(node.span.start.offset);
+    }
+    return this.isUserBinding(node.name);
   }
 
   private generatedReference(name: string): string {
@@ -1963,6 +1982,7 @@ export function checkedProgramToEmitterOptions(
 ): EmitterOptions {
   return {
     facts: checked.facts,
+    bindingTable: checked.bindings,
     pipelineCompanions: checked.pipelines.companions,
     pipelineStageInputCompanions: checked.pipelines.stageInputCompanions,
     stageResolutions: checked.pipelines.stageResolutions,
