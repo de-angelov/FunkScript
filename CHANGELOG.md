@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0
+
 - **Breaking change** — Use `|> runPromise` and `|> runSync` without empty
   parentheses. This also applies to the qualified Effect runners.
 - **Breaking change** — Use `times` for the retry limit in

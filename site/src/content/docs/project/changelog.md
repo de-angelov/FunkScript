@@ -3,6 +3,19 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.6.0
+
+- **Breaking change** — Use `|> runPromise` and `|> runSync` without empty
+  parentheses. This also applies to the qualified Effect runners.
+- **Breaking change** — Use `times` for the retry limit in
+  `retry({ backoff: "100 millis", times: 3 })`. The `max` alias was removed.
+- Preserve user-defined runner and retry functions in pipelines. Both checkers
+  now track scoped resources through or-patterns.
+
+- Add `rules.banShadowing` to reject inner value bindings that reuse an outer
+  binding name. It is enabled by default; set `rules.banShadowing` to `false`
+  in `funkscript.config.fun` to allow shadowing.
+
 ## 0.5.0
 
 - **Breaking change** — Removed the built-in comparison names `lessThan`,
