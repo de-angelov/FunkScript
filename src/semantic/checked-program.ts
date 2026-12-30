@@ -151,6 +151,7 @@ export interface GeneratedCode {
   readonly targetExtension: ".ts" | ".tsx";
   readonly generatedJsInteropName?: string;
   readonly checkedDecoderSkips: ReadonlyMap<string, CheckedDecoderSkip>;
+  readonly declarationOutputs?: readonly string[];
 }
 
 /** Freeze a ProgramFacts instance and return its immutable contract view. */

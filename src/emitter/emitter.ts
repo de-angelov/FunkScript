@@ -544,6 +544,7 @@ export class Emitter {
     const bodyParts =
       this.program?.body.map((decl) => this.emitTopLevelDeclaration(decl)) ??
       [];
+    this.declarationOutputsList = bodyParts;
 
     // Generate header imports
     let header = "";
@@ -1228,6 +1229,12 @@ export class Emitter {
       case "SpreadElement":
         return `...${this.emitExpression(expr.argument)}`;
     }
+  }
+
+  private declarationOutputsList: string[] = [];
+
+  public get declarationOutputs(): readonly string[] {
+    return this.declarationOutputsList;
   }
 
   public get generatedJsInteropName(): string | undefined {
@@ -2113,5 +2120,6 @@ export function emit(
     targetExtension: checked.filename.endsWith(".funx") ? ".tsx" : ".ts",
     generatedJsInteropName: emitter.generatedJsInteropName,
     checkedDecoderSkips: emitter.checkedDecoderSkips,
+    declarationOutputs: emitter.declarationOutputs,
   };
 }

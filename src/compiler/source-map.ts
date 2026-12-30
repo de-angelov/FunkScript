@@ -2,7 +2,6 @@ import MagicString, { Bundle, type SourceMap } from "magic-string";
 import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
 import type { Program } from "../ast/types.js";
-import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
 import { funSourceToTypeScriptFile } from "./modules/source-files.js";
 
 /** Map generated TypeScript back to declarations in the original source. */
@@ -11,7 +10,7 @@ export function generateSourceMap(
   filename: string,
   typescript: string,
   ast: Program,
-  emitterOptions: EmitterOptions,
+  declarationOutputs: readonly string[],
   outputFile?: string,
 ): SourceMap {
   const outTarget =
@@ -78,24 +77,11 @@ export function generateSourceMap(
         api.close();
       }
     };
-    const parts = ast.body.map((decl) => {
-      const single = new Emitter(
-        { kind: "Program", body: [decl], span: decl.span },
-        ast,
-        emitterOptions,
-      );
-      const singleOut = single.emit();
-      const code =
-        decl.kind === "ImportDeclaration"
-          ? singleOut.trim()
-          : singleOut
-              .split("\n")
-              .filter((line) => !line.startsWith("import "))
-              .join("\n")
-              .trim();
+    const parts = ast.body.map((decl, index) => {
+      const code = (declarationOutputs[index] ?? "").trim();
       if (
         decl.kind !== "ImportDeclaration" ||
-        typescript.includes(code) ||
+        (code.length > 0 && typescript.includes(code)) ||
         decl.isSideEffect ||
         decl.isTypeOnly ||
         decl.defaultBinding ||

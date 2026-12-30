@@ -27,7 +27,6 @@ import {
 import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./compiler/assemblyscript/compilation.js";
 import {
-  checkedProgramToEmitterOptions,
   emit,
   Emitter,
   type EmitCheckedOptions,
@@ -508,7 +507,7 @@ export const compileString = (
                 filename,
                 typescript,
                 checked.program,
-                checkedProgramToEmitterOptions(checked, emitOptions),
+                generated.declarationOutputs ?? [],
                 options?.outputFile,
               )
             : undefined;
