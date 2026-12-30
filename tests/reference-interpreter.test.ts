@@ -1,0 +1,147 @@
+import * as Effect from "effect/Effect";
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { parse } from "../src/compiler.js";
+import { runCoreExport } from "../src/semantic/interpreter.js";
+import { execute } from "./helpers/index.js";
+
+describe("Reference interpreter differential oracle", () => {
+  it("matches compiled Effect runtime on schemas, mut, when guards, Option, and error/catch", async () => {
+    const source = `
+import { Effect, Option } from "effect"
+
+export error BadValue = {
+  code: Number
+}
+
+export schema Entry =
+  | Single(v: Number)
+  | Pair(a: Number, b: Number)
+
+export schema Stats = {
+  total: Number
+  label: String
+}
+
+bumpTotal = (s: Stats, amount: Number): Stats =>
+  s |> mut (d) =>
+    d.total = d.total + amount
+
+scoreEntry = (entry: Entry): Number =>
+  match entry
+    | Single(v) when v > 10 => v * 2
+    | Single(v) => v
+    | Pair(a, b) => a + b
+
+export run = (n: Number, usePair: Boolean) => effect {
+  _ <- match n < 0
+    | true => Effect.fail(BadValue({ code: 42 }))
+    | false => Effect.void
+  entry = match usePair
+    | true => Pair(n, 5)
+    | false => Single(n)
+  initial: Stats = { total: scoreEntry(entry), label: "ok" }
+  updated = bumpTotal(initial, 3)
+  tag = Option.some(updated.label)
+    |> Option.map((s) => "{s}!")
+    |> Option.getOrElse(() => "empty")
+  => "{tag}:{updated.total}:{initial.total}"
+}
+  |> catch
+    | BadValue(err) => Effect.succeed("err:{err.code}")
+`;
+
+    const parsed = await Effect.runPromise(parse(source, "oracle.fun"));
+    const compiledMod = await execute(source);
+
+    for (const [n, usePair] of [
+      [-1, false],
+      [4, false],
+      [15, false],
+      [7, true],
+    ] as const) {
+      const interp = runCoreExport(parsed.ast, "run", [n, usePair]);
+      const compiled = await Effect.runPromise(compiledMod.run(n, usePair));
+      expect(interp).toBe(compiled);
+    }
+  });
+
+  it("matches compiled output on Array pipelines and deep tailrec", async () => {
+    const source = `
+tailrec sumTo = (n: Number, acc: Number): Number =>
+  match n <= 0
+    | true => acc
+    | false => sumTo(n - 1, acc + n)
+
+export pipeline = (xs: Array<Number>) =>
+  xs
+  |> map((x) => x * 2)
+  |> filter((x) => x > 4)
+  |> dedupe
+  |> join("-")
+
+export deepSum = (n: Number) => sumTo(n, 0)
+`;
+    const parsed = await Effect.runPromise(parse(source, "tailrec.fun"));
+    const compiledMod = await execute(source);
+
+    const xs = [1, 2, 3, 2, 4];
+    expect(runCoreExport(parsed.ast, "pipeline", [xs])).toBe(
+      compiledMod.pipeline(xs),
+    );
+    expect(runCoreExport(parsed.ast, "deepSum", [10000])).toBe(
+      compiledMod.deepSum(10000),
+    );
+  });
+
+  it("matches compiled Effect runtime across fast-check generated programs", async () => {
+    const intLit = fc.integer({ min: -10, max: 30 }).map((n) => String(n));
+    const exprArb = fc.oneof(
+      intLit,
+      fc.tuple(intLit, intLit).map(([a, b]) => `(${a} + ${b})`),
+      fc.tuple(intLit, intLit).map(([a, b]) => `(${a} - ${b})`),
+      fc.tuple(intLit, intLit).map(([a, b]) => `(${a} * ${b})`),
+      fc
+        .tuple(intLit, intLit, intLit, intLit)
+        .map(
+          ([a, b, t, f]) =>
+            `(match (${a} < ${b}) | true => ${t} | false => ${f})`,
+        ),
+    );
+
+    const progArb = fc
+      .tuple(
+        exprArb,
+        fc.array(fc.integer({ min: 0, max: 10 }), {
+          minLength: 1,
+          maxLength: 5,
+        }),
+        fc.integer({ min: 1, max: 5 }),
+      )
+      .map(
+        ([expr, arr, factor]) => `import { Effect } from "effect"
+
+export evalProg = () => effect {
+  v <- Effect.succeed(${expr})
+  xs = [${arr.join(", ")}]
+    |> map((x) => x + ${factor})
+    |> filter((x) => x >= 3)
+  => v + xs.length
+}
+`,
+      );
+
+    await fc.assert(
+      fc.asyncProperty(progArb, async (source) => {
+        const parsed = await Effect.runPromise(
+          parse(source, "prop-oracle.fun"),
+        );
+        const compiledMod = await execute(source);
+        const interpVal = runCoreExport(parsed.ast, "evalProg");
+        const compiledVal = await Effect.runPromise(compiledMod.evalProg());
+        expect(interpVal).toBe(compiledVal);
+      }),
+      { numRuns: 10 },
+    );
+  }, 20000);
+});

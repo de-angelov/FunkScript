@@ -60,6 +60,15 @@ export { TYPE_FEST_DECLARATION } from "./compiler/typescript-intrinsics.js";
 export { emit, type EmitCheckedOptions };
 export type { TransformName };
 export { bindProgram };
+export {
+  evaluateCoreProgram,
+  InterpreterError,
+  runCoreExport,
+  type CoreEffect,
+  type CoreExit,
+  type CoreFunction,
+  type CoreValue,
+} from "./semantic/interpreter.js";
 export type {
   BindingTable,
   BoundSymbol,
