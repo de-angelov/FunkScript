@@ -327,6 +327,7 @@
     "expectSync",
     "fromNullishOr",
     "fromNullishOrElse",
+    "hostConsole",
     "optionTry",
     "withDefault",
     "withDefaults"
