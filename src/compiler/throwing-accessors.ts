@@ -17,7 +17,8 @@ function staticMember(node: AstInspectNode | null) {
   const index = astChild(node, "index");
   if (index?.kind !== "StringLiteral") return null;
   const parts = astChildren(index, "parts");
-  if (parts.length !== 1 || parts[0].kind !== "StringRawPart") return null;
+  if (parts.length !== 1 || !parts[0] || parts[0].kind !== "StringRawPart")
+    return null;
   return {
     object: astName(astChild(node, "object")),
     property: astString(parts[0], "value"),

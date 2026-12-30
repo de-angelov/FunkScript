@@ -54,10 +54,10 @@ function checkFlags(record: RecordSchema, report: AuthoringReport) {
     const index = lifecycleFlags.findIndex((group) =>
       group.some((flag) => flag === key),
     );
-    if (index >= 0) groups[index].push(field);
+    if (index >= 0) groups[index]?.push(field);
   }
   for (const group of groups) {
-    if (group.length > 1)
+    if (group.length > 1 && group[1])
       report(
         "noInvalidState",
         group[1].name.span,

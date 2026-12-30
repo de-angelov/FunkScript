@@ -130,10 +130,10 @@ describe("generated reference documentation", () => {
     for (const [file, prefix] of [
       ["site/public/llms.txt", raw],
       ["docs/agents.md", "../"],
-    ]) {
+    ] as const) {
       const body = await readFile(resolve(root, file), "utf8");
       const paths = [...body.matchAll(/\]\(([^)]+)\)/g)]
-        .map(([, url]) => url)
+        .map(([, url]) => url ?? "")
         .filter((url) => url.startsWith(prefix))
         .map((url) => url.slice(prefix.length));
       for (const name of [
@@ -179,7 +179,7 @@ describe("generated reference documentation", () => {
     expect(links.length).toBeGreaterThan(0);
     for (const [, target] of links) {
       await expect(
-        access(resolve(root, "docs/reference", target)),
+        access(resolve(root, "docs/reference", target!)),
       ).resolves.toBeUndefined();
     }
   });
@@ -223,7 +223,7 @@ describe("generated reference documentation", () => {
   it.each(PARSED_DOC_EXAMPLES)(
     "parses the documented %s example with the current language",
     (name) => {
-      const source = DOC_CATALOG[name].snippet;
+      const source = DOC_CATALOG[name]!.snippet;
       const ext = source.includes("<div") ? ".funx" : ".fun";
       const filename = `documentation-${name}${ext}`;
       expect(() =>
@@ -239,7 +239,7 @@ describe("generated reference documentation", () => {
   it.each(Object.keys(DOC_CATALOG))(
     "compiles the documented %s example cleanly",
     async (name) => {
-      const source = DOC_CATALOG[name].snippet;
+      const source = DOC_CATALOG[name]!.snippet;
       const ext = source.includes("<div") ? ".funx" : ".fun";
       const filename = `documentation-${name}${ext}`;
       const result = await Effect.runPromise(
@@ -256,7 +256,7 @@ describe("generated reference documentation", () => {
 
   it("type-checks the export hover example", async () => {
     const result = await typeCheck(
-      DOC_CATALOG.export.snippet,
+      DOC_CATALOG.export!.snippet,
       "documentation-export.fun",
     );
     expect(result.success, result.formattedOutput).toBe(true);
@@ -285,7 +285,7 @@ describe("generated reference documentation", () => {
         "docs/syntax.md must contain the keywords text block",
       ).toBeTruthy();
 
-      const documentedKeywords = keywordBlockMatch![1]
+      const documentedKeywords = keywordBlockMatch![1]!
         .trim()
         .split(/\s+/)
         .filter(Boolean)

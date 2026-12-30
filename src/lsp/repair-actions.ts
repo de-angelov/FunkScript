@@ -20,6 +20,7 @@ function sameEdits(value: unknown, edits: SuggestedEdit[]): boolean {
     if (!item || typeof item !== "object") return false;
     const candidate = item as Record<string, unknown>;
     const edit = edits[index];
+    if (!edit) return false;
     return (
       candidate.file === edit.file &&
       candidate.startLine === edit.startLine &&
@@ -166,7 +167,7 @@ export function findDiagnosticRepairActions(
       emittedKinds.add(hint.kind);
       actions.push({
         title:
-          hint.edits.length === 1
+          hint.edits.length === 1 && hint.edits[0]
             ? hint.edits[0].description
             : hint.description,
         kind: CodeActionKind.QuickFix,

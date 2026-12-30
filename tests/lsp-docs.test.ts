@@ -321,7 +321,7 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
       expect(allKeys.length).toBeGreaterThan(30);
 
       for (const key of allKeys) {
-        const item = DOC_CATALOG[key];
+        const item = DOC_CATALOG[key]!;
         expect(item).toBeDefined();
         expect(item.name).toBeTruthy();
         expect(item.category).toBeTruthy();
@@ -358,8 +358,8 @@ describe("LSP Keyword & Built-in Documentation Catalog", () => {
         }
       }
 
-      expect(DOC_CATALOG.isGreaterThan.summary).toContain("greater-than ");
-      expect(DOC_CATALOG.isGreaterThan.summary).not.toContain(
+      expect(DOC_CATALOG.isGreaterThan!.summary).toContain("greater-than ");
+      expect(DOC_CATALOG.isGreaterThan!.summary).not.toContain(
         "greater-than-or-equal",
       );
     });

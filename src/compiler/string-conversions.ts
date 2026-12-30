@@ -134,13 +134,17 @@ export function validateStringConversions({
         ts.isIdentifier(node.expression) &&
         node.expression.text === "__funkscriptStringOperand" &&
         node.arguments.length === 3 &&
+        node.arguments[0] &&
+        node.arguments[1] &&
+        node.arguments[2] &&
         ts.isNumericLiteral(node.arguments[0]) &&
         ts.isStringLiteral(node.arguments[1])
       ) {
         const offset = Number(node.arguments[0].text);
         const kind = node.arguments[1].text;
+        const operandNode = node.arguments[2];
         if (kind === "interpolation") {
-          const type = checker.getTypeAtLocation(node.arguments[2]);
+          const type = checker.getTypeAtLocation(operandNode);
           if (!interpolatableKind(type, checker)) {
             const awaited = checker.getAwaitedType(type);
             throw interpolationError(

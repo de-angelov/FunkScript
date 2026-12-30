@@ -33,6 +33,7 @@ function scanCode(
   let quote: string | undefined;
   for (let i = start; i < text.length; i++) {
     const ch = text[i];
+    if (ch === undefined) continue;
     if (quote) {
       if (ch === "\\") i++;
       else if (ch === quote) quote = undefined;

@@ -113,6 +113,7 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
   while (i < len) {
     const top = stack[stack.length - 1];
     const ch = sourceUpToCursor[i];
+    if (!top || ch === undefined) break;
 
     if (top.kind === "string") {
       if (ch === "\\") {
@@ -171,15 +172,14 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
         stack.pop();
         if (top.isClosing) {
           for (let k = stack.length - 1; k >= 0; k--) {
-            if (stack[k].kind === "jsx-children") {
-              if (
-                !top.tagName ||
-                (stack[k] as { tagName: string }).tagName === top.tagName
-              ) {
+            const frame = stack[k];
+            if (!frame) continue;
+            if (frame.kind === "jsx-children") {
+              if (!top.tagName || frame.tagName === top.tagName) {
                 stack.splice(k);
                 break;
               }
-            } else if (stack[k].kind === "code") {
+            } else if (frame.kind === "code") {
               break;
             }
           }
@@ -346,6 +346,9 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
   }
 
   const finalTop = stack[stack.length - 1];
+  if (!finalTop) {
+    return { kind: "normal" };
+  }
   if (finalTop.kind === "string") {
     return { kind: "non-jsx" };
   }
@@ -356,12 +359,14 @@ export function detectJsxContext(sourceUpToCursor: string): JsxCursorContext {
     if (finalTop.isClosing) {
       let expectedTag: string | null = null;
       for (let k = stack.length - 2; k >= 0; k--) {
-        if (stack[k].kind === "jsx-children") {
-          const name = (stack[k] as { tagName: string }).tagName;
+        const frame = stack[k];
+        if (!frame) continue;
+        if (frame.kind === "jsx-children") {
+          const name = frame.tagName;
           if (name) expectedTag = name;
           break;
         }
-        if (stack[k].kind === "code") break;
+        if (frame.kind === "code") break;
       }
       return { kind: "jsx-close-tag", prefix: finalTop.tagName, expectedTag };
     }

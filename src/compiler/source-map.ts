@@ -115,10 +115,11 @@ export function generateSourceMap(
     });
     const first = parts.findIndex((part) => part.length > 0);
     let last = parts.length - 1;
-    while (last >= 0 && parts[last].length === 0) last--;
+    while (last >= 0 && parts[last]?.length === 0) last--;
     let totalBody = "";
     for (let i = 0; i < ast.body.length; i++) {
       const decl = ast.body[i];
+      if (!decl) continue;
       const startOffset = i === 0 ? 0 : decl.span.start.offset;
       const endOffset = ast.body[i + 1]?.span.start.offset ?? source.length;
       let replacement =

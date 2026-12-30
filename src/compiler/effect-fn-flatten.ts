@@ -63,6 +63,7 @@ export function applyEffectFnFlatteningWithRanges(
           isEffectMember(node.expression, "fn") &&
           node.expression.arguments.length === 1 &&
           node.arguments.length === 1 &&
+          node.arguments[0] &&
           ts.isArrowFunction(node.arguments[0])
         ) {
           const arrow = node.arguments[0];
@@ -81,7 +82,11 @@ export function applyEffectFnFlatteningWithRanges(
               return;
             }
             const statement = arrow.body.statements[0];
-            if (!ts.isReturnStatement(statement) || !statement.expression) {
+            if (
+              !statement ||
+              !ts.isReturnStatement(statement) ||
+              !statement.expression
+            ) {
               node.forEachChild(visit);
               return;
             }
@@ -100,6 +105,7 @@ export function applyEffectFnFlatteningWithRanges(
           }
           const generator = genCall.arguments[0];
           if (
+            !generator ||
             !ts.isFunctionExpression(generator) ||
             !generator.asteriskToken ||
             !ts.isBlock(generator.body)

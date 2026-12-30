@@ -721,18 +721,21 @@ function formatRecordMemberHover(
   documents?: HoverDocument[],
   cache?: ParsedDocumentCache,
 ): Hover | null {
+  const dotTok = matchedIndex >= 1 ? tokens[matchedIndex - 1] : undefined;
+  const objTok = matchedIndex >= 2 ? tokens[matchedIndex - 2] : undefined;
+  const token = tokens[matchedIndex];
   if (
-    matchedIndex < 2 ||
-    tokens[matchedIndex - 1].type !== TokenType.DOT ||
-    (tokens[matchedIndex - 2].type !== TokenType.UPPER_IDENTIFIER &&
-      tokens[matchedIndex - 2].type !== TokenType.IDENTIFIER)
+    !dotTok ||
+    !objTok ||
+    !token ||
+    dotTok.type !== TokenType.DOT ||
+    (objTok.type !== TokenType.UPPER_IDENTIFIER &&
+      objTok.type !== TokenType.IDENTIFIER)
   ) {
     return null;
   }
   const program = tryParseProgram(source, uri, cache);
   if (!program) return null;
-  const objTok = tokens[matchedIndex - 2];
-  const token = tokens[matchedIndex];
   const recMember = resolveRecordMemberEntry(
     program,
     source,
@@ -863,19 +866,20 @@ export function findTokenAtPosition(
   let high = tokens.length;
   while (low < high) {
     const middle = low + ((high - low) >>> 1);
-    if (tokens[middle].span.start.line < posLine) low = middle + 1;
+    const midToken = tokens[middle];
+    if (midToken && midToken.span.start.line < posLine) low = middle + 1;
     else high = middle;
   }
   const first = low;
   for (let index = first; index < tokens.length; index++) {
     const token = tokens[index];
-    if (token.span.start.line !== posLine) break;
+    if (!token || token.span.start.line !== posLine) break;
     if (posCol >= token.span.start.column && posCol < token.span.end.column)
       return { token, index };
   }
   for (let index = first; index < tokens.length; index++) {
     const token = tokens[index];
-    if (token.span.start.line !== posLine) break;
+    if (!token || token.span.start.line !== posLine) break;
     if (posCol === token.span.end.column) return { token, index };
   }
   return null;
@@ -895,26 +899,28 @@ export function isJsxPunctuationOrTextToken(type: TokenType): boolean {
 export function isJsxTagNameToken(tokens: Token[], index: number): boolean {
   const tok = tokens[index];
   if (
-    tok.type !== TokenType.IDENTIFIER &&
-    tok.type !== TokenType.UPPER_IDENTIFIER
+    !tok ||
+    (tok.type !== TokenType.IDENTIFIER &&
+      tok.type !== TokenType.UPPER_IDENTIFIER)
   ) {
     return false;
   }
   let i = index - 1;
-  while (i >= 1 && tokens[i].type === TokenType.DOT) {
+  while (i >= 1 && tokens[i]?.type === TokenType.DOT) {
     const prev = tokens[i - 1];
     if (
-      prev.type !== TokenType.IDENTIFIER &&
-      prev.type !== TokenType.UPPER_IDENTIFIER
+      !prev ||
+      (prev.type !== TokenType.IDENTIFIER &&
+        prev.type !== TokenType.UPPER_IDENTIFIER)
     ) {
       return false;
     }
     i -= 2;
   }
-  if (i < 0) return false;
+  const openToken = i >= 0 ? tokens[i] : undefined;
   return (
-    tokens[i].type === TokenType.JSX_TAG_OPEN ||
-    tokens[i].type === TokenType.JSX_CLOSING_TAG_OPEN
+    openToken?.type === TokenType.JSX_TAG_OPEN ||
+    openToken?.type === TokenType.JSX_CLOSING_TAG_OPEN
   );
 }
 
@@ -1278,11 +1284,12 @@ export function findJsxTagHover(
   cache?: ParsedDocumentCache,
 ): Hover | null {
   const token = tokens[matchedIndex];
+  if (!token) return null;
   const isMemberSegment =
-    matchedIndex >= 2 && tokens[matchedIndex - 1].type === TokenType.DOT;
+    matchedIndex >= 2 && tokens[matchedIndex - 1]?.type === TokenType.DOT;
   const hasMemberSuffix =
     matchedIndex + 2 < tokens.length &&
-    tokens[matchedIndex + 1].type === TokenType.DOT;
+    tokens[matchedIndex + 1]?.type === TokenType.DOT;
 
   if (isMemberSegment) {
     const memberHover = formatRecordMemberHover(

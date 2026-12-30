@@ -165,7 +165,7 @@ function convertUnionMembers(
       visited,
       recursion,
     )})`;
-  } else if (filteredNonNullish.length === 1) {
+  } else if (filteredNonNullish.length === 1 && filteredNonNullish[0]) {
     inner = convertType(
       filteredNonNullish[0],
       checker,
@@ -317,7 +317,7 @@ function convertType(
     const nextVisited = new Set(visited).add(type);
     const elements = args.map((element, index) => {
       const elementPath = [...path, `[${index}]`];
-      if (flags[index] & ElementFlags.Optional) {
+      if ((flags[index] ?? 0) & ElementFlags.Optional) {
         const inner = element.isUnionType()
           ? convertUnionMembers(
               element
@@ -613,16 +613,18 @@ export function resolveImportedSchemas(
         for (const d of diags) {
           const message = d.text;
           for (let i = 0; i < tsSchemas.length; i++) {
+            const schema = tsSchemas[i];
+            if (!schema) continue;
             const probeName = `__FunkScript_Probe_${i}`;
             if (d.pos >= 0) {
               const diagSlice = probeCode.slice(d.pos, d.end);
               if (
                 diagSlice.includes(probeName) ||
-                diagSlice.includes(tsSchemas[i].rhsName)
+                diagSlice.includes(schema.rhsName)
               ) {
                 throw new ImportedSchemaError(
-                  `Cannot resolve type '${tsSchemas[i].rhsName}': ${message}`,
-                  tsSchemas[i].decl.span,
+                  `Cannot resolve type '${schema.rhsName}': ${message}`,
+                  schema.decl.span,
                   "Check the type name, its import path, and the source module's type exports.",
                 );
               }
@@ -630,7 +632,7 @@ export function resolveImportedSchemas(
           }
           throw new ImportedSchemaError(
             `Cannot resolve imported schema types: ${message}`,
-            tsSchemas[0].decl.span,
+            tsSchemas[0]!.decl.span,
             "Check the type name, its import path, and the source module's type exports.",
           );
         }
@@ -681,7 +683,7 @@ export function resolveImportedSchemas(
   if (!result)
     throw new ImportedSchemaError(
       "Failed to initialize TypeScript context for schema derivation.",
-      tsSchemas[0].decl.span,
+      tsSchemas[0]!.decl.span,
     );
   return result;
 }

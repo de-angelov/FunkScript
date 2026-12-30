@@ -73,13 +73,13 @@ describe("FunkScript Parser", () => {
       });
       expect(imp.specifiers.length).toBe(2);
 
-      expect(imp.specifiers[0].imported.name).toBe("User");
-      expect(imp.specifiers[0].local.name).toBe("User");
-      expect(imp.specifiers[0].isTypeOnly).toBe(false);
+      expect(imp.specifiers[0]!.imported.name).toBe("User");
+      expect(imp.specifiers[0]!.local.name).toBe("User");
+      expect(imp.specifiers[0]!.isTypeOnly).toBe(false);
 
-      expect(imp.specifiers[1].imported.name).toBe("Config");
-      expect(imp.specifiers[1].local.name).toBe("AppConfig");
-      expect(imp.specifiers[1].isTypeOnly).toBe(false);
+      expect(imp.specifiers[1]!.imported.name).toBe("Config");
+      expect(imp.specifiers[1]!.local.name).toBe("AppConfig");
+      expect(imp.specifiers[1]!.isTypeOnly).toBe(false);
     });
 
     it("parses multiple imports", () => {
@@ -90,13 +90,13 @@ describe("FunkScript Parser", () => {
 
       const imp1 = ast.body[0] as ImportDeclaration;
       expect(imp1.kind).toBe("ImportDeclaration");
-      expect(imp1.specifiers[0].imported.name).toBe("State");
+      expect(imp1.specifiers[0]!.imported.name).toBe("State");
 
       const imp2 = ast.body[1] as ImportDeclaration;
       expect(imp2.kind).toBe("ImportDeclaration");
       expect(imp2.specifiers.length).toBe(2);
-      expect(imp2.specifiers[0].imported.name).toBe("client");
-      expect(imp2.specifiers[1].imported.name).toBe("Config");
+      expect(imp2.specifiers[0]!.imported.name).toBe("client");
+      expect(imp2.specifiers[1]!.imported.name).toBe("Config");
     });
 
     it("parses exported declarations", () => {
@@ -105,12 +105,12 @@ export schema Item = { id: String }
 export count = 10
 `);
       expect(ast.body.length).toBe(2);
-      expect(ast.body[0].kind).toBe("ExportDeclaration");
+      expect(ast.body[0]!.kind).toBe("ExportDeclaration");
       expect((ast.body[0] as ExportDeclaration).declaration.kind).toBe(
         "SchemaDeclaration",
       );
 
-      expect(ast.body[1].kind).toBe("ExportDeclaration");
+      expect(ast.body[1]!.kind).toBe("ExportDeclaration");
       expect((ast.body[1] as ExportDeclaration).declaration.kind).toBe(
         "BindingDeclaration",
       );
@@ -167,12 +167,12 @@ schema User = {
       expect(body.kind).toBe("RecordSchema");
       expect(body.fields.length).toBe(4);
 
-      expect(body.fields[0].name.name).toBe("id");
-      expect(body.fields[0].typeAnnotation.kind).toBe("TypeReferenceNode");
-      expect(body.fields[0].defaultValue).toBeUndefined();
+      expect(body.fields[0]!.name.name).toBe("id");
+      expect(body.fields[0]!.typeAnnotation.kind).toBe("TypeReferenceNode");
+      expect(body.fields[0]!.defaultValue).toBeUndefined();
 
-      expect(body.fields[2].name.name).toBe("role");
-      expect(body.fields[2].defaultValue?.kind).toBe("StringLiteral");
+      expect(body.fields[2]!.name.name).toBe("role");
+      expect(body.fields[2]!.defaultValue?.kind).toBe("StringLiteral");
     });
 
     it("parses TaggedUnionSchema with variants, fields, and unit variants", () => {
@@ -189,17 +189,17 @@ schema Shape =
       expect(body.kind).toBe("TaggedUnionSchema");
       expect(body.variants.length).toBe(3);
 
-      expect(body.variants[0].name.name).toBe("Circle");
-      expect(body.variants[0].fields.length).toBe(1);
-      expect(body.variants[0].fields[0].name.name).toBe("radius");
+      expect(body.variants[0]!.name.name).toBe("Circle");
+      expect(body.variants[0]!.fields.length).toBe(1);
+      expect(body.variants[0]!.fields[0]!.name.name).toBe("radius");
 
-      expect(body.variants[1].name.name).toBe("Rect");
-      expect(body.variants[1].fields.length).toBe(2);
-      expect(body.variants[1].fields[0].name.name).toBe("width");
-      expect(body.variants[1].fields[1].name.name).toBe("height");
+      expect(body.variants[1]!.name.name).toBe("Rect");
+      expect(body.variants[1]!.fields.length).toBe(2);
+      expect(body.variants[1]!.fields[0]!.name.name).toBe("width");
+      expect(body.variants[1]!.fields[1]!.name.name).toBe("height");
 
-      expect(body.variants[2].name.name).toBe("Point");
-      expect(body.variants[2].fields.length).toBe(0);
+      expect(body.variants[2]!.name.name).toBe("Point");
+      expect(body.variants[2]!.fields.length).toBe(0);
     });
 
     it("parses schema with type parameters", () => {
@@ -214,8 +214,8 @@ schema Result<T, E> =
 
       const body = decl.body as TaggedUnionSchema;
       expect(body.variants.length).toBe(2);
-      expect(body.variants[0].name.name).toBe("Ok");
-      expect(body.variants[1].name.name).toBe("Err");
+      expect(body.variants[0]!.name.name).toBe("Ok");
+      expect(body.variants[1]!.name.name).toBe("Err");
     });
 
     it("parses RefinementSchema", () => {
@@ -243,8 +243,8 @@ schema ServerConfig = {
       const decl = ast.body[0] as SchemaDeclaration;
       const body = decl.body as RecordSchema;
       expect(body.fields.length).toBe(3);
-      expect(body.fields[2].name.name).toBe("db");
-      expect(body.fields[2].typeAnnotation.kind).toBe("RecordTypeNode");
+      expect(body.fields[2]!.name.name).toBe("db");
+      expect(body.fields[2]!.typeAnnotation.kind).toBe("RecordTypeNode");
     });
 
     it("parses schema with Effect types including error and requirements channels", () => {
@@ -341,8 +341,8 @@ Container = derive(Box<TargetType>)
       expect(err.kind).toBe("ErrorDeclaration");
       expect(err.id.name).toBe("NotFound");
       expect(err.fields.length).toBe(2);
-      expect(err.fields[0].name.name).toBe("id");
-      expect(err.fields[1].name.name).toBe("code");
+      expect(err.fields[0]!.name.name).toBe("id");
+      expect(err.fields[1]!.name.name).toBe("code");
     });
 
     it("parses ErrorDeclaration without fields", () => {
@@ -376,9 +376,9 @@ service UserRepo = {
       expect(svc.customTag).toBeUndefined();
       expect(svc.members.length).toBe(2);
 
-      expect(svc.members[0].name.name).toBe("find");
-      expect(svc.members[0].typeAnnotation.kind).toBe("FunctionTypeNode");
-      expect(svc.members[1].name.name).toBe("save");
+      expect(svc.members[0]!.name.name).toBe("find");
+      expect(svc.members[0]!.typeAnnotation.kind).toBe("FunctionTypeNode");
+      expect(svc.members[1]!.name.name).toBe("save");
     });
 
     it("parses ServiceDeclaration with custom tag string", () => {
@@ -396,7 +396,7 @@ service PaymentGateway "custom/payment/gateway" = {
         value: "custom/payment/gateway",
       });
       expect(svc.members.length).toBe(1);
-      expect(svc.members[0].name.name).toBe("charge");
+      expect(svc.members[0]!.name.name).toBe("charge");
     });
 
     it("rejects the legacy indented form with canonical guidance", () => {
@@ -664,12 +664,12 @@ user = {
       expect(rec.kind).toBe("RecordExpression");
       expect(rec.entries.length).toBe(4);
 
-      expect(rec.entries[0].kind).toBe("FieldEntry");
-      expect(rec.entries[1].kind).toBe("ShorthandEntry");
-      expect(rec.entries[2].kind).toBe("SpreadEntry");
-      expect(rec.entries[3].kind).toBe("DotPathEntry");
-      if (rec.entries[3].kind === "DotPathEntry") {
-        expect(rec.entries[3].path.map((p) => p.name)).toEqual([
+      expect(rec.entries[0]!.kind).toBe("FieldEntry");
+      expect(rec.entries[1]!.kind).toBe("ShorthandEntry");
+      expect(rec.entries[2]!.kind).toBe("SpreadEntry");
+      expect(rec.entries[3]!.kind).toBe("DotPathEntry");
+      if (rec.entries[3]!.kind === "DotPathEntry") {
+        expect(rec.entries[3]!.path.map((p) => p.name)).toEqual([
           "address",
           "city",
         ]);
@@ -714,7 +714,7 @@ f4 = (a: Number, b: Number): Number => a + b
 
       const l3 = (ast.body[2] as BindingDeclaration).init as FunctionExpression;
       expect(l3.params.length).toBe(1);
-      expect((l3.params[0].name as Identifier).name).toBe("x");
+      expect((l3.params[0]!.name as Identifier).name).toBe("x");
 
       const l4 = (ast.body[3] as BindingDeclaration).init as FunctionExpression;
       expect(l4.params.length).toBe(2);
@@ -732,8 +732,8 @@ calculate = (x: Number) =>
       expect(fn.body.kind).toBe("BlockStatement");
       const block = fn.body as BlockStatement;
       expect(block.statements.length).toBe(3);
-      expect(block.statements[0].kind).toBe("BindingDeclaration");
-      expect(block.statements[2].kind).toBe("ReturnStatement");
+      expect(block.statements[0]!.kind).toBe("BindingDeclaration");
+      expect(block.statements[2]!.kind).toBe("ReturnStatement");
     });
   });
 
@@ -771,8 +771,8 @@ updated = user |> mut(draft) =>
       const outerMut = pipe.right as MutBlockExpression;
       const outerBlock = outerMut.body as BlockStatement;
       expect(outerBlock.statements.length).toBe(2);
-      expect(outerBlock.statements[0].kind).toBe("BindingDeclaration");
-      expect(outerBlock.statements[1].kind).toBe("AssignmentStatement");
+      expect(outerBlock.statements[0]!.kind).toBe("BindingDeclaration");
+      expect(outerBlock.statements[1]!.kind).toBe("AssignmentStatement");
     });
 
     it("isolates mutable variables lexically between sibling functions", () => {
@@ -789,14 +789,14 @@ second = () =>
       expect(ast.body.length).toBe(2);
       const f1 = ast.body[0] as BindingDeclaration;
       const f1Body = (f1.init as FunctionExpression).body as BlockStatement;
-      expect(f1Body.statements[0].kind).toBe("BindingDeclaration");
+      expect(f1Body.statements[0]!.kind).toBe("BindingDeclaration");
       expect((f1Body.statements[0] as BindingDeclaration).isMut).toBe(true);
-      expect(f1Body.statements[1].kind).toBe("AssignmentStatement");
+      expect(f1Body.statements[1]!.kind).toBe("AssignmentStatement");
 
       const f2 = ast.body[1] as BindingDeclaration;
       const f2Body = (f2.init as FunctionExpression).body as BlockStatement;
       // In second(), x is a new immutable binding, not an assignment to first's mutable x
-      expect(f2Body.statements[0].kind).toBe("BindingDeclaration");
+      expect(f2Body.statements[0]!.kind).toBe("BindingDeclaration");
       expect((f2Body.statements[0] as BindingDeclaration).isMut).toBe(false);
     });
   });
@@ -817,27 +817,27 @@ res = match shape
       expect(matchExpr.scrutinee?.kind).toBe("Identifier");
       expect(matchExpr.arms.length).toBe(5);
 
-      const a0 = matchExpr.arms[0];
+      const a0 = matchExpr.arms[0]!;
       expect(a0.pattern.kind).toBe("ConstructorPattern");
       const cp0 = a0.pattern as ConstructorPattern;
       expect(cp0.constructorName.name).toBe("Circle");
       expect(cp0.args.length).toBe(1);
 
-      const a1 = matchExpr.arms[1];
+      const a1 = matchExpr.arms[1]!;
       const cp1 = a1.pattern as ConstructorPattern;
       expect(cp1.constructorName.name).toBe("Rect");
       expect(cp1.args.length).toBe(2);
 
-      const a2 = matchExpr.arms[2];
+      const a2 = matchExpr.arms[2]!;
       const cp2 = a2.pattern as ConstructorPattern;
       expect(cp2.constructorName.name).toBe("Point");
       expect(cp2.args.length).toBe(0);
 
-      const a3 = matchExpr.arms[3];
+      const a3 = matchExpr.arms[3]!;
       expect(a3.pattern.kind).toBe("VariablePattern");
       expect((a3.pattern as VariablePattern).name.name).toBe("other");
 
-      const a4 = matchExpr.arms[4];
+      const a4 = matchExpr.arms[4]!;
       expect(a4.pattern.kind).toBe("WildcardPattern");
     });
 
@@ -849,8 +849,8 @@ res = match shape
 `);
       const matchExpr = (ast.body[0] as BindingDeclaration)
         .init as MatchExpression;
-      expect(matchExpr.arms[0].guard).toBeDefined();
-      expect(matchExpr.arms[0].guard?.kind).toBe("PipelineExpression");
+      expect(matchExpr.arms[0]!.guard).toBeDefined();
+      expect(matchExpr.arms[0]!.guard?.kind).toBe("PipelineExpression");
     });
 
     it("parses literal patterns (numbers, booleans) in match arms", () => {
@@ -862,8 +862,8 @@ res = match flag
       const matchExpr = (ast.body[0] as BindingDeclaration)
         .init as MatchExpression;
       expect(matchExpr.arms.length).toBe(2);
-      expect(matchExpr.arms[0].pattern.kind).toBe("LiteralPattern");
-      expect(matchExpr.arms[1].pattern.kind).toBe("LiteralPattern");
+      expect(matchExpr.arms[0]!.pattern.kind).toBe("LiteralPattern");
+      expect(matchExpr.arms[1]!.pattern.kind).toBe("LiteralPattern");
     });
 
     it("parses OrPattern in match arm", () => {
@@ -874,7 +874,7 @@ res = match code
 `);
       const matchExpr = (ast.body[0] as BindingDeclaration)
         .init as MatchExpression;
-      const orPat = matchExpr.arms[0].pattern as OrPattern;
+      const orPat = matchExpr.arms[0]!.pattern as OrPattern;
       expect(orPat.kind).toBe("OrPattern");
       expect(orPat.patterns.length).toBe(3);
     });
@@ -891,8 +891,8 @@ grade = match
       expect(matchExpr.scrutinee).toBeUndefined();
       expect(matchExpr.arms.length).toBe(3);
 
-      expect(matchExpr.arms[0].pattern.kind).toBe("LiteralPattern");
-      expect(matchExpr.arms[2].pattern.kind).toBe("WildcardPattern");
+      expect(matchExpr.arms[0]!.pattern.kind).toBe("LiteralPattern");
+      expect(matchExpr.arms[2]!.pattern.kind).toBe("WildcardPattern");
     });
   });
 
@@ -906,7 +906,7 @@ grade = match
       );
       const eff = (ast.body[0] as BindingDeclaration)
         .init as EffectBlockExpression;
-      expect(eff.body[0].kind).toBe("EffectBindStatement");
+      expect(eff.body[0]!.kind).toBe("EffectBindStatement");
       expect(eff.finalExpression.kind).toBe("PipelineExpression");
     });
 
@@ -949,15 +949,15 @@ getUser = (id: String) => effect {
       expect(eff.kind).toBe("EffectBlockExpression");
       expect(eff.body.length).toBe(3);
 
-      expect(eff.body[0].kind).toBe("EffectBindStatement");
+      expect(eff.body[0]!.kind).toBe("EffectBindStatement");
       const bind = eff.body[0] as EffectBindStatement;
       expect((bind.id as Identifier).name).toBe("user");
 
-      expect(eff.body[1].kind).toBe("EffectDiscardStatement");
+      expect(eff.body[1]!.kind).toBe("EffectDiscardStatement");
       const discard = eff.body[1] as EffectDiscardStatement;
       expect(discard.effect.kind).toBe("CallExpression");
 
-      expect(eff.body[2].kind).toBe("BindingDeclaration");
+      expect(eff.body[2]!.kind).toBe("BindingDeclaration");
       const local = eff.body[2] as BindingDeclaration;
       expect((local.id as Identifier).name).toBe("prefix");
 
@@ -1043,8 +1043,8 @@ increment = (value) =>
       const prog = parse(`a = { ...base }`);
       const bind = prog.body[0] as BindingDeclaration;
       const expr = bind.init as RecordExpression;
-      expect(expr.entries[0].kind).toBe("SpreadEntry");
-      expect(expr.entries[0].span.start.offset).toBe(6);
+      expect(expr.entries[0]!.kind).toBe("SpreadEntry");
+      expect(expr.entries[0]!.span.start.offset).toBe(6);
     });
 
     it("captures '...' start span for RecordPatternField rest", () => {

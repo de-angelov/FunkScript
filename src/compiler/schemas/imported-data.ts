@@ -76,13 +76,16 @@ export function createDataResolver({ targetOf, schemaExport }: SchemaModules) {
         if (
           (name === "Array" || name === "Option") &&
           containerArity === 1 &&
-          type.typeArgs?.length === 1
+          type.typeArgs?.length === 1 &&
+          type.typeArgs[0]
         )
           return supports(type.typeArgs[0]);
         if (
           name === "Record" &&
           containerArity === 2 &&
-          type.typeArgs?.length === 2
+          type.typeArgs?.length === 2 &&
+          type.typeArgs[0] &&
+          type.typeArgs[1]
         )
           return supports(type.typeArgs[0]) && supports(type.typeArgs[1]);
         return (

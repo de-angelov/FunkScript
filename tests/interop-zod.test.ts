@@ -248,7 +248,7 @@ describe("Zod and @effect/schema bidirectional interop", () => {
 
       expect(invalid.success).toBe(false);
       if (!invalid.success) {
-        expect(invalid.error.issues[0].path).toEqual(["meta", "version"]);
+        expect(invalid.error.issues[0]!.path).toEqual(["meta", "version"]);
       }
     });
 

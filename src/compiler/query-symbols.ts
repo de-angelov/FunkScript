@@ -104,7 +104,7 @@ export function resolveErrorSymbol(
   if (classDecl) {
     const classType = checker.getTypeAtLocation(classDecl);
     const baseTypes = classType.getBaseTypes();
-    if (baseTypes && baseTypes.length > 0) {
+    if (baseTypes?.[0]) {
       typeStr = formatType(checker, baseTypes[0], classDecl);
     } else {
       typeStr = formatType(checker, classType, classDecl);
@@ -138,15 +138,15 @@ export function resolveServiceSymbol(
   if (classDecl) {
     const classType = checker.getTypeAtLocation(classDecl);
     const baseTypes = classType.getBaseTypes();
-    if (baseTypes && baseTypes.length > 0) {
-      const base = baseTypes[0];
+    const base = baseTypes?.[0];
+    if (base) {
       const shapeArgs = base.isTypeReference()
         ? checker.getTypeArguments(base)
         : [];
-      if (shapeArgs.length >= 2) {
+      if (shapeArgs[1]) {
         typeStr = formatType(checker, shapeArgs[1], classDecl);
       } else {
-        typeStr = formatType(checker, baseTypes[0], classDecl);
+        typeStr = formatType(checker, base, classDecl);
       }
     } else {
       typeStr = formatType(checker, classType, classDecl);

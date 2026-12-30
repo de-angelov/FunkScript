@@ -168,30 +168,23 @@ export class MatchEmitter {
 
     for (let i = 0; i < expr.arms.length; i++) {
       const arm = expr.arms[i];
+      if (!arm) continue;
       const isLastArm = i === expr.arms.length - 1;
       let payloadName: string | undefined;
       let recordPattern: RecordPattern | undefined;
       if (payloadFields) {
         const pat = arm.pattern;
-        if (
-          pat.kind === "ConstructorPattern" &&
-          pat.constructorName.name === "Some" &&
-          pat.args.length === 1 &&
-          pat.args[0].kind === "VariablePattern"
-        ) {
-          payloadName = pat.args[0].name.name;
-        } else if (
-          pat.kind === "ConstructorPattern" &&
-          pat.constructorName.name === "Some" &&
-          pat.args.length === 1 &&
-          pat.args[0].kind === "RecordPattern"
-        ) {
-          recordPattern = pat.args[0];
-        } else if (
+        const firstArg =
           pat.kind === "ConstructorPattern" &&
           pat.constructorName.name === "Some" &&
           pat.args.length === 1
-        ) {
+            ? pat.args[0]
+            : undefined;
+        if (firstArg?.kind === "VariablePattern") {
+          payloadName = firstArg.name.name;
+        } else if (firstArg?.kind === "RecordPattern") {
+          recordPattern = firstArg;
+        } else if (firstArg) {
           // Allowed: Some(...) with any pattern
         } else if (!(
           pat.kind === "WildcardPattern" ||
@@ -267,37 +260,32 @@ export class MatchEmitter {
             } else {
               const vars = collectBindingNames(arm.pattern);
               if (vars.length > 0) {
+                const someArg =
+                  arm.pattern.kind === "ConstructorPattern" &&
+                  arm.pattern.constructorName.name === "Some" &&
+                  arm.pattern.args.length === 1
+                    ? arm.pattern.args[0]
+                    : undefined;
                 const some =
-                  arm.pattern.kind === "ConstructorPattern" &&
-                  arm.pattern.constructorName.name === "Some" &&
-                  arm.pattern.args.length === 1 &&
-                  (arm.pattern.args[0].kind === "VariablePattern" ||
-                    (arm.pattern.args[0].kind === "ArrayPattern" &&
-                      isSimpleBindingPattern(arm.pattern.args[0])));
+                  someArg !== undefined &&
+                  (someArg.kind === "VariablePattern" ||
+                    (someArg.kind === "ArrayPattern" &&
+                      isSimpleBindingPattern(someArg)));
                 const someRecord =
-                  arm.pattern.kind === "ConstructorPattern" &&
-                  arm.pattern.constructorName.name === "Some" &&
-                  arm.pattern.args.length === 1 &&
-                  arm.pattern.args[0].kind === "RecordPattern" &&
-                  (isSimpleBindingPattern(arm.pattern.args[0]) ||
-                    patternHasOptionalField(
-                      arm.pattern.args[0],
-                      payloadFields,
-                    ));
+                  someArg?.kind === "RecordPattern" &&
+                  (isSimpleBindingPattern(someArg) ||
+                    patternHasOptionalField(someArg, payloadFields));
                 let unpack: string;
                 if (someRecord) {
                   unpack = emitSomeRecordUnpack(
                     this.context,
-                    (arm.pattern as ConstructorPattern)
-                      .args[0] as RecordPattern,
+                    someArg,
                     payloadFields,
                   );
                 } else if (arm.pattern.kind === "VariablePattern") {
                   unpack = `const ${vars[0]} = $matched;`;
                 } else if (some) {
-                  const target = this.context.emitBindingTarget(
-                    (arm.pattern as ConstructorPattern).args[0],
-                  );
+                  const target = this.context.emitBindingTarget(someArg);
                   unpack = `const { value: ${target} } = $matched;`;
                 } else if (
                   arm.pattern.kind === "ConstructorPattern" &&
@@ -360,8 +348,8 @@ export class MatchEmitter {
           pattern.constructorName.name !== "Success") ||
         pattern.args.length > 1 ||
         (pattern.args.length === 1 &&
-          pattern.args[0].kind !== "VariablePattern" &&
-          pattern.args[0].kind !== "WildcardPattern") ||
+          pattern.args[0]?.kind !== "VariablePattern" &&
+          pattern.args[0]?.kind !== "WildcardPattern") ||
         handlers.has(pattern.constructorName.name)
       ) {
         throw new FunkScriptError(
@@ -557,7 +545,8 @@ ${handler("Success", "onSuccess")}
     if (
       pat?.kind === "ConstructorPattern" &&
       pat.constructorName.name === "Some" &&
-      pat.args.length === 1
+      pat.args.length === 1 &&
+      pat.args[0] !== undefined
     ) {
       const arg = pat.args[0];
       if (
@@ -637,6 +626,7 @@ ${handler("Success", "onSuccess")}
       let code = "";
       for (let i = 0; i < arms.length; i++) {
         const arm = arms[i];
+        if (!arm) continue;
         const isDefault =
           (arm.pattern.kind === "WildcardPattern" ||
             arm.pattern.kind === "VariablePattern") &&
@@ -659,6 +649,7 @@ ${handler("Success", "onSuccess")}
     let hasDefault = false;
     for (let i = 0; i < arms.length; i++) {
       const arm = arms[i];
+      if (!arm) continue;
       const isDefault =
         (arm.pattern.kind === "WildcardPattern" ||
           arm.pattern.kind === "VariablePattern") &&
@@ -753,6 +744,7 @@ ${handler("Success", "onSuccess")}
         const arg = pat.args[0];
         if (
           pat.args.length !== 1 ||
+          !arg ||
           (arg.kind !== "VariablePattern" && arg.kind !== "WildcardPattern")
         ) {
           throw new FunkScriptError(
@@ -775,7 +767,7 @@ ${handler("Success", "onSuccess")}
         pat.constructorName.name === "None"
       ) {
         const arg = pat.args[0];
-        if (pat.args.length !== 1) {
+        if (pat.args.length !== 1 || !arg) {
           throw new FunkScriptError(
             `JSNullish ${pat.constructorName.name} expects Null, Undefined, a variable, or '_'`,
             pat.span,

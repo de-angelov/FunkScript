@@ -14,7 +14,7 @@ outside = values |> map`;
   const scopes = analyzePipelineScopes(ast);
   expect(
     collectPipelines(ast).map((pipeline) =>
-      scopes.isShadowed(unrollPipeline(pipeline)[1].span.start.offset, "map"),
+      scopes.isShadowed(unrollPipeline(pipeline)[1]!.span.start.offset, "map"),
     ),
   ).toEqual([true, false]);
 });
@@ -24,12 +24,12 @@ it("resets inferred companions between checker passes without losing scope infor
   ).parse();
   const [values, size] = collectPipelines(ast);
   const scopes = analyzePipelineScopes(ast);
-  scopes.recordBinding(values, "Array");
-  expect(scopes.lookupBindingCompanion(size.span.start.offset, "result")).toBe(
+  scopes.recordBinding(values!, "Array");
+  expect(scopes.lookupBindingCompanion(size!.span.start.offset, "result")).toBe(
     "Array",
   );
   scopes.resetBindings();
   expect(
-    scopes.lookupBindingCompanion(size.span.start.offset, "result"),
+    scopes.lookupBindingCompanion(size!.span.start.offset, "result"),
   ).toBeUndefined();
 });

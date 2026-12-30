@@ -256,7 +256,7 @@ export function emitFunctionExpression(
               : undefined;
             if (field.defaultValue) {
               const currentParamNames = new Set(
-                ctx.collectBindingNames(expr.params[paramIndex].name),
+                ctx.collectBindingNames(expr.params[paramIndex]!.name),
               );
               const subsequentParamNames = new Set(
                 expr.params

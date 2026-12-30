@@ -21,7 +21,7 @@ describe("diagnostic worker", () => {
     const dispatchedVersions = () =>
       dispatch.mock.calls.map(
         ([request]) =>
-          (request as { documents: Array<{ version: number }> }).documents[0]
+          (request as { documents: Array<{ version: number }> }).documents[0]!
             .version,
       );
 

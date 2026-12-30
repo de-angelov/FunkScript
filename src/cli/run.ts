@@ -101,7 +101,7 @@ export const runCommand = (
           );
           const fullPath = path.resolve(filePath);
           const originalArgv = process.argv;
-          process.argv = [process.argv[0], fullPath, ...programArgs];
+          process.argv = [process.argv[0] ?? "bun", fullPath, ...programArgs];
           try {
             const mod = (await import(fullPath)) as { main?: unknown };
             await runModuleMain(mod);

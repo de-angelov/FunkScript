@@ -86,7 +86,8 @@ export function mapGeneratedDiagnosticLocation(
         if (
           generated.length > 1 &&
           generated.length === original.length &&
-          ordinal >= 0
+          ordinal >= 0 &&
+          original[ordinal]
         ) {
           const offset = original[ordinal].index;
           const prefix = funSource.slice(0, offset);
@@ -108,20 +109,24 @@ export function mapGeneratedDiagnosticLocation(
       // 2. If not found on origLine, search lines forward from origLine then backward
       if (!match) {
         for (let i = origLine - 1; i < funLines.length; i++) {
-          const m = findTokenInLine(funLines[i], searchToken, isId);
+          const candidateLine = funLines[i];
+          if (candidateLine === undefined) continue;
+          const m = findTokenInLine(candidateLine, searchToken, isId);
           if (m) {
             origLine = i + 1;
-            lineText = funLines[i];
+            lineText = candidateLine;
             match = m;
             break;
           }
         }
         if (!match) {
           for (let i = 0; i < origLine - 1; i++) {
-            const m = findTokenInLine(funLines[i], searchToken, isId);
+            const candidateLine = funLines[i];
+            if (candidateLine === undefined) continue;
+            const m = findTokenInLine(candidateLine, searchToken, isId);
             if (m) {
               origLine = i + 1;
-              lineText = funLines[i];
+              lineText = candidateLine;
               match = m;
               break;
             }

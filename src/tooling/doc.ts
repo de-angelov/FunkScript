@@ -112,15 +112,15 @@ export function extractDocTestSnippets(source: string): DocTestSnippet[] {
       if (/^```\s*$/.test(docLine.text.trim())) {
         let start = 0;
         let end = fence.length;
-        while (start < end && !fence[start].text.trim()) start++;
-        while (end > start && !fence[end - 1].text.trim()) end--;
-        if (start < end) {
+        while (start < end && !fence[start]?.text.trim()) start++;
+        while (end > start && !fence[end - 1]?.text.trim()) end--;
+        if (start < end && fence[start]) {
           snippets.push({
             code: fence
               .slice(start, end)
               .map((line) => line.text)
               .join("\n"),
-            line: fence[start].line,
+            line: fence[start]!.line,
           });
         }
         fence = null;
@@ -137,7 +137,7 @@ export function extractDocTestSnippets(source: string): DocTestSnippet[] {
       flush();
       return;
     }
-    docLines.push({ text: comment[1], line: index + 1 });
+    docLines.push({ text: comment[1] ?? "", line: index + 1 });
   });
   flush();
   return snippets;
@@ -149,7 +149,7 @@ function extractPrecedingDocComment(
 ): string | undefined {
   const before = source.slice(0, startOffset);
   const match = before.match(/(?:^|\n)((?:[ \t]*\/\/\/[^\n]*\n)+)[ \t]*$/);
-  if (!match) return undefined;
+  if (!match?.[1]) return undefined;
   return match[1]
     .split("\n")
     .map((line) => line.replace(/^\s*\/\/\/ ?/, ""))
@@ -165,7 +165,7 @@ function extractModuleDocComment(
   const match = topText.match(
     /(?:^|\n)((?:[ \t]*\/\/(?:!|\/)[^\n]*\n)+)[ \t]*$/,
   );
-  if (!match) return undefined;
+  if (!match?.[1]) return undefined;
   return match[1]
     .split("\n")
     .map((line) => line.replace(/^\s*\/\/(?:!|\/) ?/, ""))
@@ -179,7 +179,7 @@ function extractExamples(docComment?: string): string[] {
   const examples: string[] = [];
   let m: RegExpExecArray | null;
   while ((m = regex.exec(docComment)) !== null) {
-    examples.push(m[1].trim());
+    if (m[1] !== undefined) examples.push(m[1].trim());
   }
   return examples;
 }
@@ -210,8 +210,9 @@ export function extractModuleDoc(
     };
   }
 
-  const firstOffset =
-    program.body.length > 0 ? program.body[0].span.start.offset : source.length;
+  const firstOffset = program.body[0]
+    ? program.body[0].span.start.offset
+    : source.length;
   const moduleDoc = extractModuleDocComment(source, firstOffset);
 
   const schemas: DocSchema[] = [];

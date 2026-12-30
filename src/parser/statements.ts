@@ -633,15 +633,15 @@ export function isBraceBlock(ctx: StatementParserContext): boolean {
   if (!ctx.check(TokenType.LBRACE)) return false;
   let i = 1;
   while (ctx.current + i < ctx.tokens.length) {
-    const t = ctx.tokens[ctx.current + i].type;
+    const t = ctx.tokens[ctx.current + i]?.type;
     if (t === TokenType.NEWLINE || t === TokenType.INDENT) {
       i++;
     } else {
       break;
     }
   }
-  if (ctx.current + i >= ctx.tokens.length) return false;
   const firstTok = ctx.tokens[ctx.current + i];
+  if (!firstTok) return false;
   if (firstTok.type === TokenType.DOTDOTDOT) return false;
   if (firstTok.type === TokenType.RBRACE) return false;
   if (
@@ -665,7 +665,8 @@ export function isBraceBlock(ctx: StatementParserContext): boolean {
 
   while (ctx.current + i < ctx.tokens.length) {
     const tok = ctx.tokens[ctx.current + i];
-    if (tok.type === TokenType.RBRACE || tok.type === TokenType.DEDENT) break;
+    if (!tok || tok.type === TokenType.RBRACE || tok.type === TokenType.DEDENT)
+      break;
     if (tok.type === TokenType.ARROW) return true;
     if (
       tok.type === TokenType.WHEN ||
@@ -680,6 +681,7 @@ export function isBraceBlock(ctx: StatementParserContext): boolean {
       while (ctx.current + j < ctx.tokens.length) {
         const t = ctx.tokens[ctx.current + j];
         if (
+          !t ||
           t.type === TokenType.NEWLINE ||
           t.type === TokenType.COMMA ||
           t.type === TokenType.RBRACE ||

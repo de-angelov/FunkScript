@@ -211,8 +211,8 @@ export forward = (value: Option<String>): JSNullish<String> => read(value)`;
       "ambiguous-option.fun",
     );
     expect(ambiguous.success).toBe(false);
-    expect(ambiguous.diagnostics[0].line).toBe(3);
-    expect(ambiguous.diagnostics[0].column).toBe(44);
+    expect(ambiguous.diagnostics[0]!.line).toBe(3);
+    expect(ambiguous.diagnostics[0]!.column).toBe(44);
     const source =
       prefix +
       "export pass = (value: Option<String>) => read(Option.some(value))\nexport forward = (value: Option<String>) => read(Option.getOrUndefined(value))";

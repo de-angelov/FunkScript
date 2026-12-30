@@ -30,10 +30,10 @@ export label = (c: Color) =>
         (d) => d.code === "UNREACHABLE_MATCH_ARM",
       );
       expect(warnings).toHaveLength(1);
-      expect(warnings[0].diagnosticCode).toBe("FS_UNREACHABLE_MATCH_ARM");
-      expect(warnings[0].category).toBe("warning");
-      expect(warnings[0].line).toBe(10);
-      expect(warnings[0].message).toContain("'_'");
+      expect(warnings[0]!.diagnosticCode).toBe("FS_UNREACHABLE_MATCH_ARM");
+      expect(warnings[0]!.category).toBe("warning");
+      expect(warnings[0]!.line).toBe(10);
+      expect(warnings[0]!.message).toContain("'_'");
     });
 
     it("warns on arms after an unguarded variable catch-all and on duplicate unguarded patterns", async () => {
@@ -150,9 +150,9 @@ export service Config "app/cfg2" = {
         (d) => d.code === "DUPLICATE_SERVICE_TAG",
       );
       expect(dupDiags).toHaveLength(2);
-      expect(dupDiags[0].diagnosticCode).toBe("FS_DUPLICATE_SERVICE_TAG");
-      expect(dupDiags[0].message).toContain("app/Logger");
-      expect(dupDiags[1].message).toContain("Config");
+      expect(dupDiags[0]!.diagnosticCode).toBe("FS_DUPLICATE_SERVICE_TAG");
+      expect(dupDiags[0]!.message).toContain("app/Logger");
+      expect(dupDiags[1]!.message).toContain("Config");
     });
 
     it("rejects duplicate service tags across modules in a project", async () => {
@@ -176,9 +176,9 @@ export service UserRepo "app/Repo" = {
         (d) => d.code === "DUPLICATE_SERVICE_TAG",
       );
       expect(dupDiags).toHaveLength(1);
-      expect(dupDiags[0].file).toContain("b.fun");
-      expect(dupDiags[0].message).toContain("app/Repo");
-      expect(dupDiags[0].related?.file).toContain("a.fun");
+      expect(dupDiags[0]!.file).toContain("b.fun");
+      expect(dupDiags[0]!.message).toContain("app/Repo");
+      expect(dupDiags[0]!.related?.file).toContain("a.fun");
     });
 
     it("allows services in different modules with distinct custom tags", async () => {

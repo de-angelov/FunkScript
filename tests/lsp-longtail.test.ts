@@ -146,8 +146,8 @@ describe("LSP selection ranges", () => {
       end: { line: 5, character: 11 },
     });
     for (let index = 1; index < ranges.length; index++) {
-      const parent = ranges[index];
-      const child = ranges[index - 1];
+      const parent = ranges[index]!;
+      const child = ranges[index - 1]!;
       expect(parent.start.line <= child.start.line).toBe(true);
       expect(parent.end.line >= child.end.line).toBe(true);
     }
@@ -265,7 +265,7 @@ describe("LSP long-tail server wiring", () => {
       params: { textDocument: { uri }, positions: [{ line: 4, character: 3 }] },
     });
     expect(
-      (selection as { result: SelectionRange[] }).result[0].range.start.line,
+      (selection as { result: SelectionRange[] }).result[0]!.range.start.line,
     ).toBe(4);
 
     const highlights = await server.handleMessage({

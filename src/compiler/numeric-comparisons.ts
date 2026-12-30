@@ -67,6 +67,7 @@ function directPrimitive(value: ts.Expression, body: ts.Node) {
   const parameter = matches[0];
   if (
     matches.length !== 1 ||
+    !parameter ||
     !parameter.type ||
     parameter.questionToken ||
     parameter.initializer ||
@@ -106,7 +107,13 @@ function checkDirectParameters(generated: string, source: string): boolean {
         count++;
         const [offset, operator, value] = node.arguments;
         const binary = node.parent;
-        if (!ts.isNumericLiteral(offset) || !ts.isStringLiteral(operator)) {
+        if (
+          !offset ||
+          !operator ||
+          !value ||
+          !ts.isNumericLiteral(offset) ||
+          !ts.isStringLiteral(operator)
+        ) {
           unresolved = true;
         } else if (
           !ts.isBinaryExpression(binary) ||
@@ -178,21 +185,29 @@ export function validateNumericComparisons({
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
         node.expression.text === "__funkscriptNumericOperand" &&
-        node.arguments.length === 3 &&
-        ts.isNumericLiteral(node.arguments[0]) &&
-        ts.isStringLiteral(node.arguments[1])
+        node.arguments.length === 3
       ) {
+        const arg0 = node.arguments[0];
+        const arg1 = node.arguments[1];
         const operand = node.arguments[2];
-        const type = checker.getTypeAtLocation(operand);
-        if (!isDefinitelyNumber(type)) {
-          const operator = node.arguments[1].text;
-          const received = checker.typeToString(type);
-          throw comparisonError(
-            source,
-            Number(node.arguments[0].text),
-            operator,
-            received,
-          );
+        if (
+          arg0 &&
+          arg1 &&
+          operand &&
+          ts.isNumericLiteral(arg0) &&
+          ts.isStringLiteral(arg1)
+        ) {
+          const type = checker.getTypeAtLocation(operand);
+          if (!isDefinitelyNumber(type)) {
+            const operator = arg1.text;
+            const received = checker.typeToString(type);
+            throw comparisonError(
+              source,
+              Number(arg0.text),
+              operator,
+              received,
+            );
+          }
         }
       }
       node.forEachChild(visit);

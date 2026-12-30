@@ -24,8 +24,8 @@ it("pins source and agent links without rewriting independent application repos"
   ];
   const release = pinLinks(urls.join("\n"), "1.2.3");
   expect(release.split("\n")).toEqual([
-    urls[0].replace("/main/", "/v1.2.3/"),
-    urls[1].replace("/main/", "/v1.2.3/"),
+    urls[0]!.replace("/main/", "/v1.2.3/"),
+    urls[1]!.replace("/main/", "/v1.2.3/"),
     urls[2],
     "Documentation for FunkScript v1.2.3.",
   ]);
@@ -55,8 +55,8 @@ it("pins manual site deployments to the selected main commit", () => {
     [...links, "Online sources track main."].join("\n"),
     sha,
   );
-  expect(result).toContain(links[0].replace("/main/", `/${sha}/`));
-  expect(result).toContain(links[1].replace("/main/", `/${sha}/`));
+  expect(result).toContain(links[0]!.replace("/main/", `/${sha}/`));
+  expect(result).toContain(links[1]!.replace("/main/", `/${sha}/`));
   expect(result).toContain(links[2]);
   expect(result).toContain(`built from main at ${sha}`);
   expect(() => pinMainLinks("", "main")).toThrow("Invalid docs commit");

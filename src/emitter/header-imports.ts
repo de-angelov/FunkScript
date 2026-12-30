@@ -36,8 +36,9 @@ export function emitHeaderImports(ctx: HeaderImportsContext): string {
   const generatedEffectImports = Array.from(ctx.effectImports).filter(
     (name) => {
       const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(name);
-      const localName = asMatch ? asMatch[2] : name;
-      const source = COMPANION_IMPORT_SOURCE[asMatch ? asMatch[1] : name];
+      const originalName = asMatch?.[1] ?? name;
+      const localName = asMatch?.[2] ?? name;
+      const source = COMPANION_IMPORT_SOURCE[originalName];
       if (source) return !ctx.userImportBindings.has(localName);
       return !ctx.userEffectBindings.has(localName);
     },
@@ -73,8 +74,8 @@ export function emitHeaderImports(ctx: HeaderImportsContext): string {
     if (ctx.modularEffectImports) {
       for (const name of generatedEffectImports.sort()) {
         const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(name);
-        const moduleName = asMatch ? asMatch[1] : name;
-        const localName = asMatch ? asMatch[2] : name;
+        const moduleName = asMatch?.[1] ?? name;
+        const localName = asMatch?.[2] ?? name;
         const source = COMPANION_IMPORT_SOURCE[moduleName];
         if (moduleName === "pipe") {
           const spec =
@@ -94,7 +95,7 @@ export function emitHeaderImports(ctx: HeaderImportsContext): string {
       const bySource = new Map<string, string[]>();
       for (const name of generatedEffectImports.sort()) {
         const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(name);
-        const moduleName = asMatch ? asMatch[1] : name;
+        const moduleName = asMatch?.[1] ?? name;
         const source = COMPANION_IMPORT_SOURCE[moduleName] ?? "effect";
         const list = bySource.get(source) ?? [];
         list.push(name);

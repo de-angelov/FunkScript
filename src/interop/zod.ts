@@ -44,7 +44,7 @@ function convertZodErrorToIssue(
     return leaf;
   });
 
-  if (issues.length === 1) {
+  if (issues.length === 1 && issues[0]) {
     return issues[0];
   }
 

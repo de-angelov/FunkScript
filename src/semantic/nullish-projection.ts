@@ -51,17 +51,19 @@ function projectNullishFields(
     if (name === "check" || name === "brand") continue;
     if (args.length !== 1) return;
     const [arg] = args;
+    if (!arg) return;
     if (name === "pick" || name === "omit") {
       if (arg.kind !== "ArrayExpression") return;
       const keys = new Set<string>();
       for (const item of arg.elements) {
+        const part = item.kind === "StringLiteral" ? item.parts[0] : undefined;
         if (
           item.kind !== "StringLiteral" ||
           item.parts.length !== 1 ||
-          item.parts[0].kind !== "StringRawPart"
+          part?.kind !== "StringRawPart"
         )
           return;
-        keys.add(item.parts[0].value);
+        keys.add(part.value);
       }
       fields = fields.filter(
         (f) => keys.has(f.name.name) === (name === "pick"),
@@ -229,7 +231,7 @@ export function collectNullishSchemas(
     }
     if (found.length !== 1) return undefined;
     const candidate = found[0];
-    if (candidate.kind === "other") return undefined;
+    if (!candidate || candidate.kind === "other") return undefined;
     if (candidate.kind === "adapter") {
       const record: RecordTypeNode = {
         kind: "RecordTypeNode",

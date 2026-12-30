@@ -48,7 +48,7 @@ export async function importedFunSchemaHover(
   );
   if (!Array.isArray(links) || links.length !== 1) return null;
   const link = links[0];
-  if (link.targetUri === uri) return null;
+  if (!link || link.targetUri === uri) return null;
   const target = docs.find((doc) => doc.uri === link.targetUri);
   if (!target) return null;
 

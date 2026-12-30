@@ -52,7 +52,7 @@ export function emitRecordExpression(
         const start = i;
         while (
           i < expr.entries.length &&
-          expr.entries[i].kind !== "DotPathEntry"
+          expr.entries[i]?.kind !== "DotPathEntry"
         )
           i++;
         if (i > start) {
@@ -61,7 +61,7 @@ export function emitRecordExpression(
           if (
             base === undefined &&
             entries.length === 1 &&
-            first.kind === "SpreadEntry"
+            first?.kind === "SpreadEntry"
           )
             base = ctx.emitExpression(first.argument);
           else {
@@ -72,7 +72,7 @@ export function emitRecordExpression(
         const mutations: string[] = [];
         while (i < expr.entries.length) {
           const entry = expr.entries[i];
-          if (entry.kind !== "DotPathEntry") break;
+          if (!entry || entry.kind !== "DotPathEntry") break;
           const path = entry.path.map((p) => p.name).join(".");
           mutations.push(`.${path} = ${ctx.emitExpression(entry.value)};`);
           i++;

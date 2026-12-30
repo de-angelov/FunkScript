@@ -511,7 +511,7 @@ export class PipelineResolver {
       operation === "retry" &&
       stage.kind === "CallExpression" &&
       stage.args.length === 1 &&
-      stage.args[0].kind === "RecordExpression" &&
+      stage.args[0]?.kind === "RecordExpression" &&
       (explicitEffect || !resolution || resolution.module === "Effect")
     ) {
       const lowered = this.lowerRetry(stage, stage.args[0]);
@@ -627,7 +627,7 @@ export class PipelineResolver {
             STRUCT_COMPANION_METHODS.has(prop.name) &&
             !(
               stage.args.length === 1 &&
-              stage.args[0].kind === "ArrayExpression"
+              stage.args[0]?.kind === "ArrayExpression"
             )
           ) {
             return {
@@ -637,10 +637,12 @@ export class PipelineResolver {
                   kind: "ArrayExpression",
                   elements: stage.args,
                   span:
-                    stage.args.length > 0
+                    stage.args.length > 0 &&
+                    stage.args[0] &&
+                    stage.args[stage.args.length - 1]
                       ? {
                           start: stage.args[0].span.start,
-                          end: stage.args[stage.args.length - 1].span.end,
+                          end: stage.args[stage.args.length - 1]!.span.end,
                         }
                       : stage.span,
                 },
@@ -750,7 +752,7 @@ export class PipelineResolver {
       (name === "retry" &&
         stage.kind === "CallExpression" &&
         stage.args.length === 1 &&
-        stage.args[0].kind === "RecordExpression")
+        stage.args[0]?.kind === "RecordExpression")
     )
       return;
 

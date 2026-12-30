@@ -15,20 +15,21 @@ import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 function levenshteinDistance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
-  const d: number[][] = [];
-  for (let i = 0; i <= m; i++) d[i] = [i];
-  for (let j = 0; j <= n; j++) d[0][j] = j;
+  const d: number[][] = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 0; j <= n; j++) d[0]![j] = j;
   for (let i = 1; i <= m; i++) {
+    const row = d[i]!;
+    const prevRow = d[i - 1]!;
     for (let j = 1; j <= n; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      d[i][j] = Math.min(
-        d[i - 1][j] + 1,
-        d[i][j - 1] + 1,
-        d[i - 1][j - 1] + cost,
+      row[j] = Math.min(
+        prevRow[j]! + 1,
+        row[j - 1]! + 1,
+        prevRow[j - 1]! + cost,
       );
     }
   }
-  return d[m][n];
+  return d[m]![n]!;
 }
 
 export const explainCommand = (args: string[]) =>
@@ -59,10 +60,8 @@ export const explainCommand = (args: string[]) =>
         operator: [],
       };
       for (const item of Object.values(DOC_CATALOG)) {
-        if (!categories[item.category]) {
-          categories[item.category] = [];
-        }
-        categories[item.category].push(item);
+        const list = (categories[item.category] ??= []);
+        list.push(item);
       }
 
       const categoryTitles: Record<string, string> = {
@@ -99,7 +98,7 @@ export const explainCommand = (args: string[]) =>
       return;
     }
 
-    const topic = positional[0];
+    const topic = positional[0]!;
     const diagnostic = getDiagnosticExplainEntry(topic.toUpperCase());
     if (diagnostic) {
       if (isJson) {

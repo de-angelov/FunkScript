@@ -54,7 +54,7 @@ greetingPrefix = "Hello"
     expect(report.schemaVersion).toBe(1);
     expect(report.files).toHaveLength(1);
 
-    const file = report.files[0];
+    const file = report.files[0]!;
     expect(file.file).toBe("domain.fun");
     expect(file.imports).toEqual(["effect"]);
     expect(file.holes).toEqual([]);
@@ -147,7 +147,7 @@ export fullProgram =
     const report = await Effect.runPromise(
       queryVirtualFiles({ "effects.fun": source }),
     );
-    const byName = new Map(report.files[0].symbols.map((s) => [s.name, s]));
+    const byName = new Map(report.files[0]!.symbols.map((s) => [s.name, s]));
 
     const loadGreeting = byName.get("loadGreeting");
     expect(loadGreeting).toBeDefined();
@@ -191,10 +191,10 @@ export answer: Number = 42
     );
 
     expect(report.files).toHaveLength(1);
-    expect(report.files[0].symbols).toHaveLength(1);
-    expect(report.files[0].symbols[0].name).toBe("double");
-    expect(report.files[0].symbols[0].kind).toBe("function");
-    expect(report.files[0].symbols[0].type).toBe("(x: number) => number");
+    expect(report.files[0]!.symbols).toHaveLength(1);
+    expect(report.files[0]!.symbols[0]!.name).toBe("double");
+    expect(report.files[0]!.symbols[0]!.kind).toBe("function");
+    expect(report.files[0]!.symbols[0]!.type).toBe("(x: number) => number");
   });
 
   it("resolves typed holes (???) and their contextual expectedType across positions", async () => {
@@ -240,32 +240,32 @@ export unconstrained = ???
     const report = await Effect.runPromise(
       queryVirtualFiles({ "holes.fun": source }),
     );
-    const holes = report.files[0].holes;
+    const holes = report.files[0]!.holes;
     expect(holes).toHaveLength(7);
 
-    expect(holes[0].message).toBe("need age");
-    expect(holes[0].expectedType).toBe("number");
-    expect(holes[0].file).toBe("holes.fun");
-    expect(holes[0].line).toBe(12);
+    expect(holes[0]!.message).toBe("need age");
+    expect(holes[0]!.expectedType).toBe("number");
+    expect(holes[0]!.file).toBe("holes.fun");
+    expect(holes[0]!.line).toBe(12);
 
-    expect(holes[1].message).toBe("implement formatter");
-    expect(holes[1].expectedType).toBe("string");
+    expect(holes[1]!.message).toBe("implement formatter");
+    expect(holes[1]!.expectedType).toBe("string");
 
-    expect(holes[2].message).toBe("provide user");
-    expect(holes[2].expectedType).toContain("name: string");
-    expect(holes[2].expectedType).toContain("age: number");
+    expect(holes[2]!.message).toBe("provide user");
+    expect(holes[2]!.expectedType).toContain("name: string");
+    expect(holes[2]!.expectedType).toContain("age: number");
 
-    expect(holes[3].message).toBe("compute result");
-    expect(holes[3].expectedType).toBe("number");
+    expect(holes[3]!.message).toBe("compute result");
+    expect(holes[3]!.expectedType).toBe("number");
 
-    expect(holes[4].message).toBe("parallel result");
-    expect(holes[4].expectedType).toBe("number");
+    expect(holes[4]!.message).toBe("parallel result");
+    expect(holes[4]!.expectedType).toBe("number");
 
-    expect(holes[5].message).toBe("false case");
-    expect(holes[5].expectedType).toBe("number");
+    expect(holes[5]!.message).toBe("false case");
+    expect(holes[5]!.expectedType).toBe("number");
 
-    expect(holes[6].message).toBeUndefined();
-    expect(holes[6].expectedType).toBeUndefined();
+    expect(holes[6]!.message).toBeUndefined();
+    expect(holes[6]!.expectedType).toBeUndefined();
   });
 
   it("resolves cross-file virtual imports accurately", async () => {
@@ -417,7 +417,7 @@ export useGreeter = () =>
 
     expect(report.files).toHaveLength(2);
 
-    const greeterReport = report.files[0];
+    const greeterReport = report.files[0]!;
     expect(greeterReport.file).toBe("examples/greeter-service.fun");
     const mainSym = greeterReport.symbols.find((s) => s.name === "main");
     expect(mainSym).toBeDefined();
@@ -427,7 +427,7 @@ export useGreeter = () =>
       requirements: [],
     });
 
-    const shapesReport = report.files[1];
+    const shapesReport = report.files[1]!;
     expect(shapesReport.file).toBe("examples/shapes.fun");
     const shapeSym = shapesReport.symbols.find((s) => s.name === "Shape");
     expect(shapeSym?.kind).toBe("schema");
@@ -444,7 +444,7 @@ export useGreeter = () =>
     const diskReport = await Effect.runPromise(
       queryFiles(["local.fun"], { cwd: tmpDir }),
     );
-    expect(diskReport.files[0].symbols[0]).toMatchObject({
+    expect(diskReport.files[0]!.symbols[0]).toMatchObject({
       name: "greeting",
       kind: "binding",
       exported: true,
@@ -475,9 +475,9 @@ export pending: Number = ??? "fill me"
     const jsonText = formatQueryReport(report, { json: true });
     const parsed = JSON.parse(jsonText) as QueryReport;
     expect(parsed.schemaVersion).toBe(1);
-    expect(parsed.files[0].file).toBe("demo.fun");
-    expect(parsed.files[0].symbols.some((s) => s.name === "greet")).toBe(true);
-    expect(parsed.files[0].holes).toHaveLength(1);
+    expect(parsed.files[0]!.file).toBe("demo.fun");
+    expect(parsed.files[0]!.symbols.some((s) => s.name === "greet")).toBe(true);
+    expect(parsed.files[0]!.holes).toHaveLength(1);
 
     const humanText = formatQueryReport(report);
     expect(humanText).toContain("File: demo.fun");
@@ -498,7 +498,7 @@ export pending: Number = ??? "fill me"
       );
       const output = String(logSpy.mock.calls.at(-1)?.[0] ?? "");
       const parsed = JSON.parse(output) as QueryReport;
-      expect(parsed.files[0].symbols.map((s) => s.name)).toEqual(["area"]);
+      expect(parsed.files[0]!.symbols.map((s) => s.name)).toEqual(["area"]);
 
       logSpy.mockClear();
       await Effect.runPromise(

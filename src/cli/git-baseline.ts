@@ -30,7 +30,8 @@ export function readBaseline(ref: string) {
           row,
         );
       if (
-        !match ||
+        !match?.[1] ||
+        !match[2] ||
         /(^|\/)(\.[^/]*|node_modules|dist|build|coverage)\//.test(match[2])
       )
         return [];

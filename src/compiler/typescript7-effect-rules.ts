@@ -387,7 +387,9 @@ export function checkTypeScript7EffectRules(
           "Option.fromUndefinedOr",
         ].includes(callee)
       ) {
-        const type = checker.getTypeAtLocation(node.arguments[0]);
+        const firstArg = node.arguments[0];
+        if (!firstArg) return;
+        const type = checker.getTypeAtLocation(firstArg);
         const text = checker.typeToString(type);
         if (
           isOptionType(type) ||
@@ -407,7 +409,9 @@ export function checkTypeScript7EffectRules(
         !hasExplicitTypeAnnotation(node) &&
         !node.typeArguments?.length
       ) {
-        const type = checker.getTypeAtLocation(node.arguments[0]);
+        const firstArg = node.arguments[0];
+        if (!firstArg) return;
+        const type = checker.getTypeAtLocation(firstArg);
         const handled =
           callee === "Effect.succeed" &&
           ts7.isYieldExpression(node.parent) &&
@@ -415,11 +419,7 @@ export function checkTypeScript7EffectRules(
           ts7.isVariableDeclaration(node.parent.parent) &&
           isMatched(node.parent.parent.name);
         if (!handled && hasNullishMember(type))
-          reportNullishValue(
-            node.arguments[0],
-            type,
-            `Argument to '${callee}'`,
-          );
+          reportNullishValue(firstArg, type, `Argument to '${callee}'`);
       }
     }
     if (

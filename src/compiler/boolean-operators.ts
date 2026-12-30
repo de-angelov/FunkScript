@@ -45,27 +45,35 @@ export function validateBooleanOperators({
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
         node.expression.text === "__funkscriptBooleanOperand" &&
-        node.arguments.length === 3 &&
-        ts.isNumericLiteral(node.arguments[0]) &&
-        ts.isStringLiteral(node.arguments[1])
+        node.arguments.length === 3
       ) {
+        const arg0 = node.arguments[0];
+        const arg1 = node.arguments[1];
         const operand = node.arguments[2];
-        const type = checker.getTypeAtLocation(operand);
-        let definitelyBoolean = isDefinitelyBoolean(type);
-        if (!definitelyBoolean && ts.isCallExpression(operand)) {
-          const signature = checker.getResolvedSignature(operand);
-          const predicate = signature
-            ? checker.getTypePredicateOfSignature(signature)
-            : undefined;
-          if (predicate) definitelyBoolean = true;
-        }
-        if (!definitelyBoolean) {
-          const operator = node.arguments[1].text;
-          const received = checker.typeToString(type);
-          throw new FunkScriptError(
-            `Logical '${operator}' requires boolean operands; got '${received}'. Use 'match' for branching or 'Option' / 'Schema' for defaults.`,
-            spanAtOffset(source, Number(node.arguments[0].text)),
-          );
+        if (
+          arg0 &&
+          arg1 &&
+          operand &&
+          ts.isNumericLiteral(arg0) &&
+          ts.isStringLiteral(arg1)
+        ) {
+          const type = checker.getTypeAtLocation(operand);
+          let definitelyBoolean = isDefinitelyBoolean(type);
+          if (!definitelyBoolean && ts.isCallExpression(operand)) {
+            const signature = checker.getResolvedSignature(operand);
+            const predicate = signature
+              ? checker.getTypePredicateOfSignature(signature)
+              : undefined;
+            if (predicate) definitelyBoolean = true;
+          }
+          if (!definitelyBoolean) {
+            const operator = arg1.text;
+            const received = checker.typeToString(type);
+            throw new FunkScriptError(
+              `Logical '${operator}' requires boolean operands; got '${received}'. Use 'match' for branching or 'Option' / 'Schema' for defaults.`,
+              spanAtOffset(source, Number(arg0.text)),
+            );
+          }
         }
       }
       node.forEachChild(visit);

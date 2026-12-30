@@ -124,13 +124,14 @@ export function resolveOptionalArguments(
         }
       }
       for (const item of currentAst.body) {
+        if (item.kind !== "ImportDeclaration") continue;
+        const firstPart = item.source.parts[0];
         if (
-          item.kind !== "ImportDeclaration" ||
           item.source.parts.length !== 1 ||
-          item.source.parts[0].kind !== "StringRawPart"
+          firstPart?.kind !== "StringRawPart"
         )
           continue;
-        const specifier = item.source.parts[0].value;
+        const specifier = firstPart.value;
         const file = resolveFunModule(
           currentFile,
           specifier,
@@ -260,6 +261,8 @@ export function resolveOptionalArguments(
             ts.isCallExpression(node) &&
             ts.isIdentifier(node.expression) &&
             node.expression.text === "__funkscriptCallArgument" &&
+            node.arguments[0] !== undefined &&
+            node.arguments[1] !== undefined &&
             ts.isNumericLiteral(node.arguments[0]) &&
             candidates.has(Number(node.arguments[0].text)) &&
             (ts.isPropertyAssignment(node.parent) ||
@@ -354,6 +357,8 @@ export function resolveOptionalArguments(
                 !ts.isCallExpression(argument) ||
                 !ts.isIdentifier(argument.expression) ||
                 argument.expression.text !== "__funkscriptCallArgument" ||
+                !argument.arguments[0] ||
+                !argument.arguments[1] ||
                 !ts.isNumericLiteral(argument.arguments[0]) ||
                 !candidates.has(Number(argument.arguments[0].text))
               )

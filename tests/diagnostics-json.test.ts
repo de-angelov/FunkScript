@@ -21,8 +21,8 @@ function applySuggestedEdit(source: string, edit: SuggestedEdit): string {
     offset += line.length + 1;
   }
   const startOffset =
-    lineStartOffsets[edit.startLine - 1] + (edit.startColumn - 1);
-  const endOffset = lineStartOffsets[edit.endLine - 1] + (edit.endColumn - 1);
+    lineStartOffsets[edit.startLine - 1]! + (edit.startColumn - 1);
+  const endOffset = lineStartOffsets[edit.endLine - 1]! + (edit.endColumn - 1);
   return (
     source.slice(0, startOffset) + edit.replacement + source.slice(endOffset)
   );
@@ -72,15 +72,15 @@ export eff = effect {
     expect(report.errorCount).toBe(1);
     expect(report.diagnostics).toHaveLength(1);
 
-    const diag = report.diagnostics[0];
+    const diag = report.diagnostics[0]!;
     expect(diag.funCode).toBe("FUN_NON_FINAL_EFFECT");
     expect(diag.file).toBe(file);
     expect(diag.line).toBe(4);
     expect(diag.repairHints).toHaveLength(1);
-    expect(diag.repairHints[0].kind).toBe("discard-effect-bind");
-    expect(diag.repairHints[0].edits).toHaveLength(1);
+    expect(diag.repairHints[0]!.kind).toBe("discard-effect-bind");
+    expect(diag.repairHints[0]!.edits).toHaveLength(1);
 
-    const edit = diag.repairHints[0].edits[0];
+    const edit = diag.repairHints[0]!.edits[0]!;
     expect(edit.replacement).toBe('_ <- Effect.log("starting")');
 
     const repaired = applySuggestedEdit(source, edit);
@@ -104,10 +104,10 @@ export eff = effect {
       typeCheckVirtualFiles(effectFiles),
     );
     const effectReport = enrichCheckResult(effectResult, effectFiles);
-    expect(effectReport.diagnostics[0].funCode).toBe(
+    expect(effectReport.diagnostics[0]!.funCode).toBe(
       "FUN_EFFECT_MISSING_RETURN",
     );
-    expect(effectReport.diagnostics[0].repairHints[0].kind).toBe(
+    expect(effectReport.diagnostics[0]!.repairHints[0]!.kind).toBe(
       "explicit-return",
     );
 
@@ -120,8 +120,12 @@ compute = (x: Number) =>
     };
     const fnResult = await Effect.runPromise(typeCheckVirtualFiles(fnFiles));
     const fnReport = enrichCheckResult(fnResult, fnFiles);
-    expect(fnReport.diagnostics[0].funCode).toBe("FUN_FUNCTION_MISSING_RETURN");
-    expect(fnReport.diagnostics[0].repairHints[0].kind).toBe("explicit-return");
+    expect(fnReport.diagnostics[0]!.funCode).toBe(
+      "FUN_FUNCTION_MISSING_RETURN",
+    );
+    expect(fnReport.diagnostics[0]!.repairHints[0]!.kind).toBe(
+      "explicit-return",
+    );
   });
 
   it("reports one FunkScript location without generated TypeScript paths", async () => {
@@ -153,8 +157,8 @@ compute = (x: Number) =>
     const report = enrichCheckResult(result, files);
 
     expect(report.success).toBe(false);
-    expect(report.diagnostics[0].funCode).toBe("FUN_PARSE_ERROR");
-    expect(report.diagnostics[0].code).toBe("SYNTAX");
+    expect(report.diagnostics[0]!.funCode).toBe("FUN_PARSE_ERROR");
+    expect(report.diagnostics[0]!.code).toBe("SYNTAX");
   });
 
   it("classifies banned syntax and produces working edits for let, &&, and @= on primitives", async () => {
@@ -186,13 +190,13 @@ compute = (x: Number) =>
       const report = enrichCheckResult(result, files);
 
       expect(report.success).toBe(false);
-      const diag = report.diagnostics[0];
+      const diag = report.diagnostics[0]!;
       expect(diag.funCode).toBe("FUN_BANNED_SYNTAX");
-      expect(diag.repairHints[0].edits.length).toBeGreaterThanOrEqual(1);
+      expect(diag.repairHints[0]!.edits.length).toBeGreaterThanOrEqual(1);
 
       const repaired = applySuggestedEdit(
         c.source,
-        diag.repairHints[0].edits[0],
+        diag.repairHints[0]!.edits[0]!,
       );
       expect(repaired).toContain(c.expectedSubstring);
 
@@ -250,14 +254,17 @@ export area = (s: Shape) => match s
     );
     expect(diag).toBeDefined();
     expect(diag!.repairHints).toHaveLength(1);
-    expect(diag!.repairHints[0].kind).toBe("add-match-arms");
-    expect(diag!.repairHints[0].description).toContain(
+    expect(diag!.repairHints[0]!.kind).toBe("add-match-arms");
+    expect(diag!.repairHints[0]!.description).toContain(
       "| Rect(width, height) => ???",
     );
-    expect(diag!.repairHints[0].description).toContain("| Point => ???");
-    expect(diag!.repairHints[0].edits).toHaveLength(1);
+    expect(diag!.repairHints[0]!.description).toContain("| Point => ???");
+    expect(diag!.repairHints[0]!.edits).toHaveLength(1);
 
-    const repaired = applySuggestedEdit(source, diag!.repairHints[0].edits[0]);
+    const repaired = applySuggestedEdit(
+      source,
+      diag!.repairHints[0]!.edits[0]!,
+    );
     expect(repaired).toContain("  | Rect(width, height) => ???");
     expect(repaired).toContain("  | Point => ???");
 
@@ -282,9 +289,12 @@ export flag = (b: Boolean) => match b
       (d) => d.funCode === "FUN_NON_EXHAUSTIVE_MATCH",
     );
     expect(diag).toBeDefined();
-    expect(diag!.repairHints[0].edits).toHaveLength(1);
+    expect(diag!.repairHints[0]!.edits).toHaveLength(1);
 
-    const repaired = applySuggestedEdit(source, diag!.repairHints[0].edits[0]);
+    const repaired = applySuggestedEdit(
+      source,
+      diag!.repairHints[0]!.edits[0]!,
+    );
     expect(repaired).toContain("  | false => ???");
 
     const recheck = await Effect.runPromise(
@@ -321,14 +331,17 @@ export eff: Effect<Number> = prog
     );
     expect(diag).toBeDefined();
     expect(diag!.repairHints).toHaveLength(1);
-    expect(diag!.repairHints[0].kind).toBe("provide-service");
-    expect(diag!.repairHints[0].description).toContain("AuditLogger");
-    expect(diag!.repairHints[0].description).toContain(
+    expect(diag!.repairHints[0]!.kind).toBe("provide-service");
+    expect(diag!.repairHints[0]!.description).toContain("AuditLogger");
+    expect(diag!.repairHints[0]!.description).toContain(
       "|> Effect.provide(AuditLoggerLive)",
     );
-    expect(diag!.repairHints[0].edits).toHaveLength(1);
+    expect(diag!.repairHints[0]!.edits).toHaveLength(1);
 
-    const repaired = applySuggestedEdit(source, diag!.repairHints[0].edits[0]);
+    const repaired = applySuggestedEdit(
+      source,
+      diag!.repairHints[0]!.edits[0]!,
+    );
     expect(repaired).toContain(
       "export eff: Effect<Number> = prog |> Effect.provide(AuditLoggerLive)",
     );
@@ -367,11 +380,11 @@ export res = Effect.runPromise(prog)
       (d) => d.funCode === "FUN_MISSING_SERVICE",
     );
     expect(diag).toBeDefined();
-    expect(diag!.repairHints[0].description).toContain("AuditLogger, Db");
-    expect(diag!.repairHints[0].description).toContain(
+    expect(diag!.repairHints[0]!.description).toContain("AuditLogger, Db");
+    expect(diag!.repairHints[0]!.description).toContain(
       "|> Effect.provide(AuditLoggerLive) |> Effect.provide(DbLive)",
     );
-    expect(diag!.repairHints[0].edits[0].replacement).toBe(
+    expect(diag!.repairHints[0]!.edits[0]!.replacement).toBe(
       "prog |> Effect.provide(AuditLoggerLive) |> Effect.provide(DbLive)",
     );
   });
@@ -401,10 +414,13 @@ export use: Effect<Number> = effect {
     expect(diag!.message).toContain(
       "Missing service Clock2 in Effect environment.",
     );
-    expect(diag!.repairHints[0].description).toContain("Clock2Live");
-    expect(diag!.repairHints[0].edits).toHaveLength(1);
+    expect(diag!.repairHints[0]!.description).toContain("Clock2Live");
+    expect(diag!.repairHints[0]!.edits).toHaveLength(1);
 
-    const repaired = applySuggestedEdit(source, diag!.repairHints[0].edits[0]);
+    const repaired = applySuggestedEdit(
+      source,
+      diag!.repairHints[0]!.edits[0]!,
+    );
     expect(repaired).toContain("} |> Effect.provide(Clock2Live)");
   });
 
@@ -419,7 +435,7 @@ export eff: Effect<Number, Never, Never> = Effect.succeed("wrong")
     const report = enrichCheckResult(result, files);
 
     expect(report.success).toBe(false);
-    expect(report.diagnostics[0].funCode).toBe("FUN_TYPE_ERROR");
+    expect(report.diagnostics[0]!.funCode).toBe("FUN_TYPE_ERROR");
   });
 
   it("attaches repairHints to 0.2.6 TypeCheckDiagnostic and CLI JSON entries without breaking existing fields", () => {
@@ -448,7 +464,7 @@ export eff: Effect<Number, Never, Never> = Effect.succeed("wrong")
       "demo.fun:1:1 - error NON_EXHAUSTIVE_MATCH",
     );
     expect(attached.funCode).toBe("FUN_NON_EXHAUSTIVE_MATCH");
-    expect(attached.repairHints[0].kind).toBe("add-match-arms");
+    expect(attached.repairHints[0]!.kind).toBe("add-match-arms");
 
     const cliJsonEntry = {
       file: rawDiag.file,
@@ -516,7 +532,7 @@ export eff: Effect<Number, Never, Never> = Effect.succeed("wrong")
       funCode: "FUN_WARNING",
       repairHints: [],
     });
-    expect("formatted" in parsed.diagnostics[0]).toBe(false);
-    expect("frame" in parsed.diagnostics[0]).toBe(false);
+    expect("formatted" in parsed.diagnostics[0]!).toBe(false);
+    expect("frame" in parsed.diagnostics[0]!).toBe(false);
   });
 });

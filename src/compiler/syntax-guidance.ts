@@ -34,7 +34,8 @@ export function syntaxGuidance(
     ["||", "or"],
     ["!", "not"],
   ] as const) {
-    if (message.startsWith(BANNED_SYMBOLS[symbol])) {
+    const bannedMsg = BANNED_SYMBOLS[symbol];
+    if (bannedMsg && message.startsWith(bannedMsg)) {
       return {
         explanation: "FunkScript uses word operators for boolean expressions.",
         suggestedAction: `Replace '${symbol}' with '${replacement}'.`,

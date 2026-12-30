@@ -354,16 +354,16 @@ it("checks generated virtual FunkScript imports with TypeScript 7 snapshots", as
     const program = snapshot.operation.createdPrograms[0];
     const errors = program.getSemanticDiagnostics(mainFile);
     expect(errors.map((error) => error.code)).toEqual([2322]);
-    expect(errors[0].fileName).toBe(mainFile);
-    expect(errors[0].text).toContain("number");
+    expect(errors[0]!.fileName).toBe(mainFile);
+    expect(errors[0]!.text).toContain("number");
     expect(main.map).toBeDefined();
     expect(
       mapGeneratedDiagnosticLocation(
         {
-          start: errors[0].pos,
-          length: errors[0].end - errors[0].pos,
-          position: errors[0].startPosition!,
-          message: errors[0].text,
+          start: errors[0]!.pos,
+          length: errors[0]!.end - errors[0]!.pos,
+          position: errors[0]!.startPosition!,
+          message: errors[0]!.text,
         },
         "main.fun",
         mainSource,
@@ -443,7 +443,7 @@ it("checks generated Effect types and JSX with TypeScript 7", async () => {
     );
     const errors = program.getSemanticDiagnostics(effectFile);
     expect(errors.map((error) => error.code)).toEqual([2322]);
-    expect(errors[0].text).toContain("string");
+    expect(errors[0]!.text).toContain("string");
     expect(program.getSemanticDiagnostics(jsxFile)).toEqual([]);
   } finally {
     context.close();

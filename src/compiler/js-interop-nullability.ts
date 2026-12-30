@@ -75,9 +75,12 @@ function collectJsInteropReplacements(
           ts.isCallExpression(node) &&
           isInterop(node.expression) &&
           node.arguments.length === 2 &&
+          node.arguments[0] &&
+          node.arguments[1] &&
           ts.isArrowFunction(node.arguments[0])
         ) {
           const arrow = node.arguments[0];
+          const flagNode = node.arguments[1];
           const returnType =
             checker
               .getTypeAtLocation(arrow)
@@ -92,8 +95,8 @@ function collectJsInteropReplacements(
                 ? "true"
                 : "false";
           replacements.push({
-            start: node.arguments[1].getStart(sourceFile),
-            end: node.arguments[1].getEnd(),
+            start: flagNode.getStart(sourceFile),
+            end: flagNode.getEnd(),
             value: flag,
           });
         }
@@ -122,7 +125,11 @@ export function resolveJsInteropNullabilityFlags(
     generatedAlias,
   );
   for (let i = 0; i < replacements.length && i < jsOffsets.length; i++) {
-    result.set(jsOffsets[i], replacements[i].value);
+    const offset = jsOffsets[i];
+    const replacement = replacements[i];
+    if (offset !== undefined && replacement !== undefined) {
+      result.set(offset, replacement.value);
+    }
   }
   return result;
 }

@@ -81,7 +81,7 @@ describe("formatter project settings", () => {
       textDocument: { uri },
       options: { tabSize: 2, insertSpaces: true },
     });
-    expect(edits?.[0].newText).toContain('\n    "aaaaaaaaaaaa",');
+    expect(edits?.[0]!.newText).toContain('\n    "aaaaaaaaaaaa",');
   });
 
   it("uses the nearest project settings ahead of Prettier's tab width", async () => {
@@ -127,7 +127,7 @@ describe("formatter project settings", () => {
         textDocument: { uri },
         options: { tabSize: 2, insertSpaces: true },
       });
-      expect(edits?.[0].newText).toBe("value = 1\n");
+      expect(edits?.[0]!.newText).toBe("value = 1\n");
     } finally {
       server.onShutdownHandler();
     }

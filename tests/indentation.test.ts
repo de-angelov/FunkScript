@@ -8,7 +8,7 @@ import { Parser } from "../src/parser/parser.js";
 import { execute, typeCheck } from "./helpers/index.js";
 
 function importBindings(source: string): unknown {
-  const declaration = new Parser(new Lexer(source).tokenize()).parse().body[0];
+  const declaration = new Parser(new Lexer(source).tokenize()).parse().body[0]!;
   if (declaration.kind !== "ImportDeclaration")
     throw new Error("Expected import");
   return {

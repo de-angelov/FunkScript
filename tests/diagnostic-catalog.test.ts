@@ -49,7 +49,7 @@ it("reports useful, correctly located diagnostics for the catalog examples", asy
       (diagnostic) => basename(diagnostic.file) === entry.source,
     );
     expect(matches, entry.name).toHaveLength(1);
-    const diagnostic = matches[0];
+    const diagnostic = matches[0]!;
     expect(diagnostic, entry.name).toMatchObject({
       diagnosticCode: entry.code,
       line: entry.line,
@@ -59,10 +59,11 @@ it("reports useful, correctly located diagnostics for the catalog examples", asy
     expect(diagnostic.message, entry.name).toContain(entry.message);
     const source = await readFile(join(catalogDir, entry.source), "utf8");
     const cli = attachRepairHints(diagnosticFields(diagnostic), source);
-    const editor =
+    const editor = (
       entry.code === "FS_SYNTAX"
         ? validateSyntax(source, join(catalogDir, entry.source)).diagnostics[0]
-        : toLspDiagnostic(diagnostic, source);
+        : toLspDiagnostic(diagnostic, source)
+    )!;
     expect(editor.code, entry.name).toBe(cli.code);
     expect(editor.message, entry.name).toBe(cli.message);
     expect(editor.range.start, entry.name).toEqual({
@@ -114,7 +115,7 @@ it("keeps every emitted compiler rule code in the stable registry", async () => 
   for (const file of ruleFiles) {
     const source = await readFile(resolve(file), "utf8");
     for (const [, code] of source.matchAll(/"([A-Z][A-Z0-9_]{2,})"/g)) {
-      if (code.startsWith("FUN_")) continue;
+      if (!code || code.startsWith("FUN_")) continue;
       if (code.includes("_") || code === "THROW") {
         ruleCodes.add(code.startsWith("FS_") ? code : `FS_${code}`);
       }
@@ -222,7 +223,7 @@ it("retains numeric TypeScript codes as the CLI JSON and LSP fallback", () => {
 });
 
 it("uses the same stable syntax code for lexer errors on the LSP", () => {
-  const diagnostic = validateSyntax("@", "broken.fun").diagnostics[0];
+  const diagnostic = validateSyntax("@", "broken.fun").diagnostics[0]!;
   const data = diagnostic.data as {
     diagnosticCode?: string;
     funCode?: string;

@@ -63,7 +63,7 @@ export function nullishRefinementType(
       if (decl.kind !== "ImportDeclaration" || decl.source.parts.length !== 1)
         return false;
       const source = decl.source.parts[0];
-      if (source.kind !== "StringRawPart") return false;
+      if (!source || source.kind !== "StringRawPart") return false;
       if (source.value === "effect/Schema" && qualified)
         return decl.namespaceBinding?.name === ref.name;
       if (source.value !== (qualified ? "effect" : "effect/Schema"))

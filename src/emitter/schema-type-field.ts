@@ -166,13 +166,14 @@ export function emitSchemaTypeField(
     if (builtinAvailable && tName === "UUID")
       return "Schema.String.check(Schema.isUUID())";
     if (builtinAvailable && tName === "Int") return "Schema.Int";
-    if (builtinAvailable && tName === "Option" && typeNode.typeArgs) {
+    if (builtinAvailable && tName === "Option" && typeNode.typeArgs?.[0]) {
       return `Schema.Option(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
     if (
       builtinAvailable &&
       tName === "JSNullish" &&
-      typeNode.typeArgs?.length === 1
+      typeNode.typeArgs?.length === 1 &&
+      typeNode.typeArgs[0]
     ) {
       return `Schema.NullishOr(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
@@ -185,14 +186,17 @@ export function emitSchemaTypeField(
     if (
       builtinAvailable &&
       tName === "Array" &&
-      typeNode.typeArgs?.length === 1
+      typeNode.typeArgs?.length === 1 &&
+      typeNode.typeArgs[0]
     ) {
       return `Schema.Array(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)})`;
     }
     if (
       builtinAvailable &&
       tName === "Record" &&
-      typeNode.typeArgs?.length === 2
+      typeNode.typeArgs?.length === 2 &&
+      typeNode.typeArgs[0] &&
+      typeNode.typeArgs[1]
     ) {
       return `Schema.Record(${emitSchemaTypeField(ctx, typeNode.typeArgs[0], options)}, ${emitSchemaTypeField(ctx, typeNode.typeArgs[1], options)})`;
     }
@@ -252,14 +256,17 @@ function emitGenericSchemaArgument(
     if (
       (name === "Option" || name === "Array") &&
       containerArity === 1 &&
-      type.typeArgs?.length === 1
+      type.typeArgs?.length === 1 &&
+      type.typeArgs[0]
     ) {
       return `Schema.${name}(${emitArgument(type.typeArgs[0])})`;
     }
     if (
       name === "Record" &&
       containerArity === 2 &&
-      type.typeArgs?.length === 2
+      type.typeArgs?.length === 2 &&
+      type.typeArgs[0] &&
+      type.typeArgs[1]
     ) {
       return `Schema.Record(${emitArgument(type.typeArgs[0])}, ${emitArgument(type.typeArgs[1])})`;
     }

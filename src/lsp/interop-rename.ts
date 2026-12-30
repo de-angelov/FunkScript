@@ -32,10 +32,10 @@ function positionAtOffset(
   let high = lineStarts.length;
   while (low + 1 < high) {
     const mid = Math.floor((low + high) / 2);
-    if (lineStarts[mid] <= offset) low = mid;
+    if ((lineStarts[mid] ?? 0) <= offset) low = mid;
     else high = mid;
   }
-  return { line: low, character: offset - lineStarts[low] };
+  return { line: low, character: offset - (lineStarts[low] ?? 0) };
 }
 
 /** Keep a native process available for fresh rename snapshots. */
@@ -241,7 +241,7 @@ export function renameInterop(
           const matches = [...new Set(candidates)].filter((file) =>
             stubs.has(file),
           );
-          return matches.length === 1
+          return matches.length === 1 && matches[0] !== undefined
             ? { resolvedFileName: stubs.get(matches[0])! }
             : undefined;
         },

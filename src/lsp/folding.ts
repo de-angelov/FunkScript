@@ -90,7 +90,7 @@ export function findFoldingRanges(
   for (const group of importGroups(ast.body)) {
     const first = group[0];
     const last = group[group.length - 1];
-    if (group.length > 1) {
+    if (group.length > 1 && first && last) {
       add(
         toFoldingRange(
           { start: first.span.start, end: last.span.end },

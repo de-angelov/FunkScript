@@ -41,14 +41,14 @@ connect = <Client extends RedisConnectableClient>(factory: () => Client) => fact
     expect(identityFn.typeParams?.map((param) => param.name.name)).toEqual([
       "A",
     ]);
-    expect(identityFn.typeParams?.[0].constraint).toBeUndefined();
+    expect(identityFn.typeParams?.[0]!.constraint).toBeUndefined();
 
     const connectFn = connect.init as FunctionExpression;
-    expect(connectFn.typeParams?.[0].name.name).toBe("Client");
-    expect(connectFn.typeParams?.[0].constraint?.kind).toBe(
+    expect(connectFn.typeParams?.[0]!.name.name).toBe("Client");
+    expect(connectFn.typeParams?.[0]!.constraint?.kind).toBe(
       "TypeReferenceNode",
     );
-    expect((connectFn.typeParams?.[0].constraint as any).name.name).toBe(
+    expect((connectFn.typeParams?.[0]!.constraint as any).name.name).toBe(
       "RedisConnectableClient",
     );
   });

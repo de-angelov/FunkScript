@@ -42,23 +42,23 @@ export error UserNotFound = { id: String }
     expect(mod.moduleName).toBe("src/users");
 
     expect(mod.schemas.length).toBe(1);
-    expect(mod.schemas[0].name).toBe("User");
-    expect(mod.schemas[0].kind).toBe("record");
-    expect(mod.schemas[0].docComment).toBe("A user profile model.");
-    expect(mod.schemas[0].fields?.length).toBe(3);
+    expect(mod.schemas[0]!.name).toBe("User");
+    expect(mod.schemas[0]!.kind).toBe("record");
+    expect(mod.schemas[0]!.docComment).toBe("A user profile model.");
+    expect(mod.schemas[0]!.fields?.length).toBe(3);
 
     expect(mod.services.length).toBe(1);
-    expect(mod.services[0].name).toBe("UserService");
-    expect(mod.services[0].docComment).toBe("Service managing user entities.");
-    expect(mod.services[0].methods.length).toBe(2);
+    expect(mod.services[0]!.name).toBe("UserService");
+    expect(mod.services[0]!.docComment).toBe("Service managing user entities.");
+    expect(mod.services[0]!.methods.length).toBe(2);
 
     expect(mod.functions.length).toBe(1);
-    expect(mod.functions[0].name).toBe("formatUser");
-    expect(mod.functions[0].docComment).toContain("Format user display name.");
-    expect(mod.functions[0].exampleSnippets?.length).toBe(1);
+    expect(mod.functions[0]!.name).toBe("formatUser");
+    expect(mod.functions[0]!.docComment).toContain("Format user display name.");
+    expect(mod.functions[0]!.exampleSnippets?.length).toBe(1);
 
     expect(mod.errors.length).toBe(1);
-    expect(mod.errors[0].name).toBe("UserNotFound");
+    expect(mod.errors[0]!.name).toBe("UserNotFound");
   });
 
   it("renders markdown documentation", () => {

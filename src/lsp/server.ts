@@ -458,7 +458,7 @@ export class FunkScriptLspServer extends EventEmitter {
           end.character >= wholeRange.end.character))
     )
       return formatting;
-    return formatSelection(doc.text, formatting[0].newText, uri, params.range);
+    return formatSelection(doc.text, formatting[0]!.newText, uri, params.range);
   }
 
   public onDefinitionHandler(
@@ -724,7 +724,7 @@ export class FunkScriptLspServer extends EventEmitter {
             continue;
           const id = item.declaration.id;
           if (
-            !edit.changes[file.uri].some(
+            !edit.changes[file.uri]?.some(
               (change) =>
                 change.range.start.line === id.span.start.line - 1 &&
                 change.range.start.character === id.span.start.column - 1,

@@ -9,7 +9,7 @@ import { typeCheckFiles } from "../src/compiler/check.js";
 
 const execFileAsync = promisify(execFile);
 const examplePath = path.resolve("examples/sqlite-repository.fun");
-const [major, minor] = process.versions.node.split(".").map(Number);
+const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
 const supportsSqlite = major > 22 || (major === 22 && minor >= 16);
 
 describe("SQLite repository example", () => {

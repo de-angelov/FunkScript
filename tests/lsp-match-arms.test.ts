@@ -23,9 +23,9 @@ export area = (shape: Shape) =>
     });
 
     expect(actions.length).toBe(1);
-    expect(actions[0].title).toBe("Fill missing match arms (Rect, Point)");
-    expect(actions[0].kind).toBe("quickfix");
-    const edit = actions[0].edit?.changes?.[uri]?.[0];
+    expect(actions[0]!.title).toBe("Fill missing match arms (Rect, Point)");
+    expect(actions[0]!.kind).toBe("quickfix");
+    const edit = actions[0]!.edit?.changes?.[uri]?.[0];
     expect(edit).toBeDefined();
     expect(edit?.newText).toContain("| Rect(width, height) => ???");
     expect(edit?.newText).toContain("| Point => ???");
@@ -47,8 +47,10 @@ export name = (c: Color) =>
     });
 
     expect(actions.length).toBe(1);
-    expect(actions[0].title).toBe("Fill missing match arms (Red, Green, Blue)");
-    const edit = actions[0].edit?.changes?.[uri]?.[0];
+    expect(actions[0]!.title).toBe(
+      "Fill missing match arms (Red, Green, Blue)",
+    );
+    const edit = actions[0]!.edit?.changes?.[uri]?.[0];
     expect(edit?.newText).toContain("| Red => ???");
     expect(edit?.newText).toContain("| Green => ???");
     expect(edit?.newText).toContain("| Blue => ???");
@@ -66,8 +68,8 @@ export unwrap = (opt: Option<Number>) =>
     });
 
     expect(actions.length).toBe(1);
-    expect(actions[0].title).toContain("None");
-    const edit = actions[0].edit?.changes?.[uri]?.[0];
+    expect(actions[0]!.title).toContain("None");
+    const edit = actions[0]!.edit?.changes?.[uri]?.[0];
     expect(edit?.newText).toContain("| None => ???");
   });
 
@@ -140,7 +142,7 @@ function suggestedArms(source: string) {
   return findFillMatchArmsCodeActions(source, uri, {
     start: { line: 1, character: 0 },
     end: { line: 2, character: 0 },
-  })[0]?.edit?.changes?.[uri][0].newText.trim();
+  })[0]?.edit?.changes?.[uri]?.[0]?.newText.trim();
 }
 
 it.each([

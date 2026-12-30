@@ -110,7 +110,7 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
         /[/\\]effect[/\\]dist[/\\](?:http[/\\])?([A-Za-z0-9_]+)\.d\.ts$/.exec(
           declFile,
         );
-      if (effectMatch && effectMatch[1] in PIPELINE_COMPANION_CATALOG) {
+      if (effectMatch?.[1] && effectMatch[1] in PIPELINE_COMPANION_CATALOG) {
         return effectMatch[1];
       }
     }

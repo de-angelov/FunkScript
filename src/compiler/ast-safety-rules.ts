@@ -587,7 +587,10 @@ export function createAstSafetyRule(
         const args = astChildren(node, "args");
         if (isFail && args.length > 0) {
           const arg = args[0];
-          if (arg.kind === "StringLiteral" || arg.kind === "NumberLiteral") {
+          if (
+            arg &&
+            (arg.kind === "StringLiteral" || arg.kind === "NumberLiteral")
+          ) {
             addAstDiag(
               arg.span || node.span,
               "UNTYPED_ERROR",

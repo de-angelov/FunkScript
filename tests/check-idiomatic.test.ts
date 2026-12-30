@@ -104,8 +104,8 @@ ts {
       const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(false);
       expect(res.diagnostics).toHaveLength(1);
-      expect(res.diagnostics[0].kind).toBe("non-ambient-function-declaration");
-      expect(res.diagnostics[0].message).toContain(
+      expect(res.diagnostics[0]!.kind).toBe("non-ambient-function-declaration");
+      expect(res.diagnostics[0]!.message).toContain(
         "Top-level function declaration 'writeTaskFile' inside 'ts { }' block is forbidden",
       );
     });
@@ -121,8 +121,8 @@ ts {
       const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(false);
       expect(res.diagnostics).toHaveLength(1);
-      expect(res.diagnostics[0].kind).toBe("non-ambient-function-definition");
-      expect(res.diagnostics[0].message).toContain(
+      expect(res.diagnostics[0]!.kind).toBe("non-ambient-function-definition");
+      expect(res.diagnostics[0]!.message).toContain(
         "Function definition 'addTodo' inside 'ts { }' block is forbidden",
       );
     });
@@ -136,8 +136,8 @@ ts {
       const res = auditIdiomaticFunkScript(code, "test.fun");
       expect(res.success).toBe(false);
       expect(res.diagnostics).toHaveLength(1);
-      expect(res.diagnostics[0].kind).toBe("import-inside-ts-block");
-      expect(res.diagnostics[0].message).toContain(
+      expect(res.diagnostics[0]!.kind).toBe("import-inside-ts-block");
+      expect(res.diagnostics[0]!.message).toContain(
         "Import declaration inside 'ts { }' block is forbidden",
       );
     });

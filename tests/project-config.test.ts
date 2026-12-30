@@ -239,7 +239,7 @@ describe("FunkScript project policy", () => {
         "export [] = [1, 2]",
         "export {} = { a: 1 }",
         'import { Option } from "effect"\nexport f = (opt) => match opt | Some({ id }) => id | None => 0',
-      ];
+      ] as const;
       for (const source of sources) {
         await expect(
           Effect.runPromise(
@@ -269,7 +269,7 @@ describe("FunkScript project policy", () => {
           "effect bind statement",
           "export f = effect {\n  { user: { profile: { name } } } <- getUser\n  => name\n}",
         ],
-      ];
+      ] as const;
       for (const [kind, source] of violations) {
         await expect(
           Effect.runPromise(

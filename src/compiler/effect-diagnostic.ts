@@ -65,7 +65,7 @@ export function effectTypesInDiagnostic(
       }
     }
     if (stack.length === 0 && parts.length === 3 && parts.every(Boolean)) {
-      results.push([parts[0], parts[1], parts[2]]);
+      results.push([parts[0]!, parts[1]!, parts[2]!]);
     }
   }
   return results;

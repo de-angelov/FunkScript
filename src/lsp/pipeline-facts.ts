@@ -88,9 +88,10 @@ export function lspTypeSources(
           )
             return true;
           const parts = declaration.source.parts;
-          if (parts.length !== 1 || parts[0].kind !== "StringRawPart")
+          const part0 = parts[0];
+          if (parts.length !== 1 || part0?.kind !== "StringRawPart")
             return false;
-          const specifier = parts[0].value;
+          const specifier = part0.value;
           return (
             specifier === "effect" ||
             specifier.startsWith("effect/") ||

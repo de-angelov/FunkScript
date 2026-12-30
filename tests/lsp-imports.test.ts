@@ -64,9 +64,9 @@ export main =
       });
 
       expect(actions.length).toBe(1);
-      expect(actions[0].title).toBe('Add import { Ref } from "effect"');
-      expect(actions[0].kind).toBe("quickfix");
-      const edit = actions[0].edit?.changes?.[uri]?.[0];
+      expect(actions[0]!.title).toBe('Add import { Ref } from "effect"');
+      expect(actions[0]!.kind).toBe("quickfix");
+      const edit = actions[0]!.edit?.changes?.[uri]?.[0];
       expect(edit).toBeDefined();
       expect(edit?.newText).toBe('import { Console, Ref } from "effect"');
     });
@@ -86,8 +86,8 @@ export main =
       });
 
       expect(actions.length).toBe(1);
-      expect(actions[0].title).toBe('Add import { Duration } from "effect"');
-      const edit = actions[0].edit?.changes?.[uri]?.[0];
+      expect(actions[0]!.title).toBe('Add import { Duration } from "effect"');
+      const edit = actions[0]!.edit?.changes?.[uri]?.[0];
       expect(edit?.newText).toContain('import { Duration } from "effect"');
     });
 
@@ -138,7 +138,7 @@ export main = (s: Scope) =>
       });
 
       expect(actions.length).toBe(1);
-      const edit = actions[0].edit?.changes?.[uri]?.[0];
+      const edit = actions[0]!.edit?.changes?.[uri]?.[0];
       expect(edit?.newText).toBe(
         'import { Console as C, Ref, type Scope } from "effect"',
       );
@@ -225,10 +225,10 @@ export main = (s: Scope, d: Duration.Duration) => C.log("hi")
       expect(organize).toBeDefined();
       const edits = organize?.edit?.changes?.[uri] ?? [];
       expect(edits).toHaveLength(2);
-      expect(edits[0].newText).toBe(
+      expect(edits[0]!.newText).toBe(
         'import { Console as C, type Scope } from "effect"',
       );
-      expect(edits[1].newText).toBe('import type { Duration } from "effect"');
+      expect(edits[1]!.newText).toBe('import type { Duration } from "effect"');
     });
   });
 
@@ -344,8 +344,8 @@ it("routes HTTP companions to effect/http and reuses an existing import", async 
       "export x = " + name + ".foo()",
       uri,
       { start: { line: 0, character: 12 }, end: { line: 0, character: 13 } },
-    )[0];
-    expect(action.edit?.changes?.[uri][0].newText).toBe(
+    )[0]!;
+    expect(action.edit?.changes?.[uri]![0]!.newText).toBe(
       `import { ${name} } from "${source}"\n`,
     );
   }
@@ -353,8 +353,8 @@ it("routes HTTP companions to effect/http and reuses an existing import", async 
     'import { Headers } from "effect/http"\nexport x = HttpClient.foo()',
     uri,
     { start: { line: 1, character: 12 }, end: { line: 1, character: 13 } },
-  )[0];
-  expect(action.edit?.changes?.[uri][0].newText).toBe(
+  )[0]!;
+  expect(action.edit?.changes?.[uri]![0]!.newText).toBe(
     'import { Headers, HttpClient } from "effect/http"',
   );
 });
@@ -398,7 +398,7 @@ it.each([
     uri,
     { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
   );
-  expect(actions[0]?.edit?.changes?.[uri][0].newText).toBe(
+  expect(actions[0]?.edit?.changes?.[uri]?.[0]?.newText).toBe(
     'import { foo } from "lib"',
   );
 });
@@ -411,7 +411,7 @@ it("counts only the root of a qualified type as an imported name", () => {
     start: { line: 0, character: 0 },
     end: { line: 0, character: 1 },
   });
-  expect(actions[0]?.edit?.changes?.[uri][0].newText).toBe(
+  expect(actions[0]?.edit?.changes?.[uri]?.[0]?.newText).toBe(
     'import type { Bar } from "lib"',
   );
 });
@@ -423,7 +423,7 @@ it("ignores comments and literal text in TypeScript while retaining template exp
     start: { line: 0, character: 0 },
     end: { line: 0, character: 1 },
   });
-  expect(actions[0]?.edit?.changes?.[uri][0].newText).toBe(
+  expect(actions[0]?.edit?.changes?.[uri]?.[0]?.newText).toBe(
     'import { foo, bar } from "lib"',
   );
 });

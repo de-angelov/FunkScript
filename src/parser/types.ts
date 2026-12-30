@@ -30,7 +30,7 @@ export function parseUnionType(ctx: TypesParserContext): TypeNode {
   return {
     kind: "UnionTypeNode",
     types,
-    span: { start: first.span.start, end: types[types.length - 1].span.end },
+    span: { start: first.span.start, end: types[types.length - 1]!.span.end },
   };
 }
 
@@ -45,7 +45,7 @@ export function parseIntersectionType(ctx: TypesParserContext): TypeNode {
   return {
     kind: "IntersectionTypeNode",
     types,
-    span: { start: first.span.start, end: types[types.length - 1].span.end },
+    span: { start: first.span.start, end: types[types.length - 1]!.span.end },
   };
 }
 
@@ -359,7 +359,7 @@ export function parseGenericFunctionExpression(
   if (expression.typeParams?.length) {
     throw new ParseError(
       "Generic type parameters may be declared only once",
-      typeParams[0].span,
+      typeParams[0]!.span,
     );
   }
   expression.typeParams = typeParams;

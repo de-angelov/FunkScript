@@ -30,11 +30,12 @@ export async function prepareAssemblyScript(
           const line = Number(location[1]);
           const column = Number(location[2]);
           const lines = decl.code.split("\n");
+          const lineText = lines[line - 1];
           if (
             line >= 1 &&
-            line <= lines.length &&
+            lineText !== undefined &&
             column >= 1 &&
-            column <= lines[line - 1].length + 1
+            column <= lineText.length + 1
           ) {
             const preceding = lines
               .slice(0, line - 1)

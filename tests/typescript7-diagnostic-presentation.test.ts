@@ -112,8 +112,8 @@ export failWithBoom = (): Effect<String, Boom, Never> => Effect.fail(Boom({ mess
 export operation = (): Effect<Number, Never, Never> => failWithBoom()`;
   const diagnostics = await checkTypeScript7({ [file]: source });
   expect(diagnostics).toHaveLength(1);
-  expect(diagnostics[0].presentation.diagnosticCode).toBe("TS2322");
-  expect(diagnostics[0].presentation.message).toContain("not assignable");
+  expect(diagnostics[0]!.presentation.diagnosticCode).toBe("TS2322");
+  expect(diagnostics[0]!.presentation.message).toContain("not assignable");
 });
 
 it("does not rewrite unrelated generated $Class names as FunkScript errors", async () => {

@@ -142,7 +142,7 @@ function isGlobalConsoleProperty(
     ? node.property.name === "console"
     : node.index.kind === "StringLiteral" &&
         node.index.parts.length === 1 &&
-        node.index.parts[0].kind === "StringRawPart" &&
+        node.index.parts[0]?.kind === "StringRawPart" &&
         node.index.parts[0].value === "console";
 }
 

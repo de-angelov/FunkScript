@@ -146,7 +146,11 @@ export function emitGenericDataSchema(
     const containerArity = builtinContainerArity(name, shadowed);
     if (containerArity === 1) {
       if (name === "JSNullish" && !allowJSNullish) return false;
-      return type.typeArgs?.length === 1 && supportsNested(type.typeArgs[0]);
+      return (
+        type.typeArgs?.length === 1 &&
+        type.typeArgs[0] !== undefined &&
+        supportsNested(type.typeArgs[0])
+      );
     }
     return (
       !type.typeArgs?.length &&

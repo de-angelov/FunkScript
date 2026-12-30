@@ -71,9 +71,9 @@ export function createSchemaModules(
     const candidates = exportCandidates(program, name);
     if (candidates.length !== 1) return;
     const candidate = candidates[0];
+    if (!candidate || candidate.kind === "other") return;
     if (candidate.kind === "schema" || candidate.kind === "error")
       return schemaKinds.get(file)?.get(name);
-    if (candidate.kind === "other") return;
     if (candidate.declaration.isTypeOnly || candidate.spec.isTypeOnly)
       return "static";
     const target = targetOf(candidate.declaration, file);
@@ -125,6 +125,7 @@ export function createSchemaModules(
       const candidates = exportCandidates(program, name);
       if (candidates.length !== 1) return;
       const candidate = candidates[0];
+      if (!candidate) return;
       if (candidate.kind === "schema")
         return {
           file,

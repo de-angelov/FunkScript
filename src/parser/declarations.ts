@@ -673,7 +673,7 @@ export function parseStructuralUnionSchema(
   return {
     kind: "StructuralUnionSchema",
     members,
-    span: { start, end: members[members.length - 1].span.end },
+    span: { start, end: members[members.length - 1]?.span.end ?? start },
   };
 }
 
@@ -736,7 +736,7 @@ export function parseTaggedUnionSchema(
   return {
     kind: "TaggedUnionSchema",
     variants,
-    span: { start, end: variants[variants.length - 1].span.end },
+    span: { start, end: variants[variants.length - 1]?.span.end ?? start },
   };
 }
 
@@ -963,7 +963,7 @@ export function parseBindingDeclaration(
   }
   const init = ctx.parseExpression();
   if (isTailrec) checkTailrec(id, init);
-  if (typeParams) {
+  if (typeParams?.[0]) {
     if (init.kind !== "FunctionExpression") {
       throw new ParseError(
         "Generic type parameters require a function initializer",

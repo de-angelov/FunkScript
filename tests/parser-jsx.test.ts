@@ -61,7 +61,7 @@ describe("JSX Parser (.funx mode)", () => {
       expect((member.object as UpperIdentifier).name).toBe("Icons");
       expect(member.property.name).toBe("Close");
       expect(el.attributes.length).toBe(1);
-      expect(namedAttr(el.attributes[0]).name.name).toBe("size");
+      expect(namedAttr(el.attributes[0]!).name.name).toBe("size");
     });
   });
 
@@ -137,7 +137,7 @@ describe("JSX Parser (.funx mode)", () => {
       expect(p.kind).toBe("JSXElement");
       expect(p.children.length).toBe(2);
       expect((p.children[0] as JSXText).value).toBe("Paragraph text");
-      expect(p.children[1].kind).toBe("JSXSelfClosingElement");
+      expect(p.children[1]!.kind).toBe("JSXSelfClosingElement");
 
       const footer = el.children[1] as JSXSelfClosingElement;
       expect(footer.kind).toBe("JSXSelfClosingElement");
@@ -152,11 +152,11 @@ describe("JSX Parser (.funx mode)", () => {
       ) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(2);
-      expect(namedAttr(el.attributes[0]).name.name).toBe("disabled");
-      expect(namedAttr(el.attributes[0]).value).toBeUndefined();
+      expect(namedAttr(el.attributes[0]!).name.name).toBe("disabled");
+      expect(namedAttr(el.attributes[0]!).value).toBeUndefined();
 
-      expect(namedAttr(el.attributes[1]).name.name).toBe("autofocus");
-      expect(namedAttr(el.attributes[1]).value).toBeUndefined();
+      expect(namedAttr(el.attributes[1]!).name.name).toBe("autofocus");
+      expect(namedAttr(el.attributes[1]!).value).toBeUndefined();
     });
 
     it("parses string literal attributes", () => {
@@ -165,7 +165,7 @@ describe("JSX Parser (.funx mode)", () => {
       ) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(2);
-      const attr1 = namedAttr(el.attributes[0]);
+      const attr1 = namedAttr(el.attributes[0]!);
       expect(attr1.name.name).toBe("className");
       expect(attr1.value?.kind).toBe("StringLiteral");
       expect((attr1.value as StringLiteral).parts[0]).toEqual({
@@ -173,7 +173,7 @@ describe("JSX Parser (.funx mode)", () => {
         value: "btn-primary",
       });
 
-      const attr2 = namedAttr(el.attributes[1]);
+      const attr2 = namedAttr(el.attributes[1]!);
       expect(attr2.name.name).toBe("id");
       expect((attr2.value as StringLiteral).parts[0]).toEqual({
         kind: "StringRawPart",
@@ -188,7 +188,7 @@ describe("JSX Parser (.funx mode)", () => {
 
       expect(el.openingElement.attributes.length).toBe(2);
 
-      const countAttr = namedAttr(el.openingElement.attributes[0]);
+      const countAttr = namedAttr(el.openingElement.attributes[0]!);
       expect(countAttr.name.name).toBe("count");
       expect(countAttr.value?.kind).toBe("JSXExpressionContainer");
       const countExpr = (countAttr.value as JSXExpressionContainer)
@@ -196,7 +196,7 @@ describe("JSX Parser (.funx mode)", () => {
       expect(countExpr.kind).toBe("BinaryExpression");
       expect(countExpr.operator).toBe("+");
 
-      const clickAttr = namedAttr(el.openingElement.attributes[1]);
+      const clickAttr = namedAttr(el.openingElement.attributes[1]!);
       expect(clickAttr.name.name).toBe("onClick");
       expect(clickAttr.value?.kind).toBe("JSXExpressionContainer");
       const clickExpr = (clickAttr.value as JSXExpressionContainer)
@@ -211,9 +211,9 @@ describe("JSX Parser (.funx mode)", () => {
       const el = parseJsx(code) as JSXSelfClosingElement;
 
       expect(el.attributes.length).toBe(3);
-      expect(namedAttr(el.attributes[0]).name.name).toBe("data-testid");
-      expect(namedAttr(el.attributes[1]).name.name).toBe("aria-label");
-      expect(namedAttr(el.attributes[2]).name.name).toBe("on:input");
+      expect(namedAttr(el.attributes[0]!).name.name).toBe("data-testid");
+      expect(namedAttr(el.attributes[1]!).name.name).toBe("aria-label");
+      expect(namedAttr(el.attributes[2]!).name.name).toBe("on:input");
     });
   });
 
@@ -314,7 +314,7 @@ describe("JSX Parser (.funx mode)", () => {
       expect(fn.body.kind).toBe("BlockStatement");
       const block = fn.body as BlockStatement;
       expect(block.statements.length).toBe(2);
-      expect(block.statements[1].kind).toBe("ReturnStatement");
+      expect(block.statements[1]!.kind).toBe("ReturnStatement");
     });
 
     it("parses JSX elements inside array literal", () => {
@@ -339,7 +339,7 @@ describe("JSX Parser (.funx mode)", () => {
       const matchExpr = block.finalExpression as MatchExpression;
       expect(matchExpr.kind).toBe("MatchExpression");
       expect(matchExpr.arms.length).toBe(3);
-      expect((matchExpr.arms[0].body as JSXSelfClosingElement).kind).toBe(
+      expect((matchExpr.arms[0]!.body as JSXSelfClosingElement).kind).toBe(
         "JSXSelfClosingElement",
       );
     });
@@ -378,11 +378,11 @@ describe("JSX Parser (.funx mode)", () => {
       expect(el.openingElement.span.start.offset).toBe(0);
       expect(el.closingElement.span.end.offset).toBe(code.length);
 
-      const attr0 = namedAttr(el.openingElement.attributes[0]);
+      const attr0 = namedAttr(el.openingElement.attributes[0]!);
       expect(attr0.span.start.offset).toBeGreaterThan(0);
       expect(attr0.value).toBeUndefined();
 
-      const attr1 = namedAttr(el.openingElement.attributes[1]);
+      const attr1 = namedAttr(el.openingElement.attributes[1]!);
       expect(attr1.span.start.offset).toBeGreaterThan(attr0.span.end.offset);
       expect(attr1.value?.span.end.offset).toBe(attr1.span.end.offset);
 
@@ -497,7 +497,7 @@ describe("JSX Parser (.funx mode)", () => {
       const fn = decl.init as FunctionExpression;
       expect(fn.body.kind).toBe("JSXElement");
       const fragment = fn.body as JSXElement;
-      expect(fragment.children[0].kind).toBe("JSXElement");
+      expect(fragment.children[0]!.kind).toBe("JSXElement");
     });
 
     it("parses arrow function declaration with implicit JSX return (indented and inline)", () => {
@@ -553,7 +553,7 @@ describe("JSX Parser (.funx mode)", () => {
       const fn = decl.init as FunctionExpression;
       const block = fn.body as BlockStatement;
       expect(block.statements.length).toBe(2);
-      expect(block.statements[1].kind).toBe("ReturnStatement");
+      expect(block.statements[1]!.kind).toBe("ReturnStatement");
     });
 
     it("accepts single-expression non-JSX function bodies in .funx without explicit return", () => {

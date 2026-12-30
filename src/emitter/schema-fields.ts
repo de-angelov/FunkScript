@@ -226,6 +226,7 @@ export function emitCheckedRecordDecoder(
       resolved.kind === "TypeReferenceNode" &&
       resolved.name.name === "Option" &&
       resolved.typeArgs?.length === 1 &&
+      resolved.typeArgs[0] &&
       !shadowed("Option")
     ) {
       const inner = unwrapParenthesized(resolved.typeArgs[0]);
@@ -284,6 +285,7 @@ export function emitCheckedRecordDecoder(
       );
     for (let index = 0; index < fn.params.length; index++) {
       const param = fn.params[index];
+      if (!param) continue;
       if (param.defaultValue)
         return skip(
           `callback field '${field.name.name}' has a defaulted parameter`,
@@ -317,7 +319,8 @@ export function emitCheckedRecordDecoder(
       returnType.kind === "TypeReferenceNode" &&
       returnType.name.name === "Promise" &&
       !shadowed("Promise") &&
-      returnType.typeArgs?.length === 1
+      returnType.typeArgs?.length === 1 &&
+      returnType.typeArgs[0]
     ) {
       const inner = returnType.typeArgs[0];
       if (!isVoidType(inner) && !supportsValue(inner))
@@ -394,7 +397,8 @@ export function emitCheckedRecordDecoder(
       if (
         !shadowed(resolved.name.name) &&
         resolved.name.name === "Option" &&
-        resolved.typeArgs?.length === 1
+        resolved.typeArgs?.length === 1 &&
+        resolved.typeArgs[0]
       ) {
         return `Schema.Option(${checkedCodec(resolved.typeArgs[0])})`;
       }
@@ -402,14 +406,17 @@ export function emitCheckedRecordDecoder(
         !shadowed(resolved.name.name) &&
         (resolved.name.name === "Array" ||
           resolved.name.name === "ReadonlyArray") &&
-        resolved.typeArgs?.length === 1
+        resolved.typeArgs?.length === 1 &&
+        resolved.typeArgs[0]
       ) {
         return `Schema.Array(${checkedCodec(resolved.typeArgs[0])})`;
       }
       if (
         !shadowed(resolved.name.name) &&
         resolved.name.name === "Record" &&
-        resolved.typeArgs?.length === 2
+        resolved.typeArgs?.length === 2 &&
+        resolved.typeArgs[0] &&
+        resolved.typeArgs[1]
       ) {
         return `Schema.Record(${checkedCodec(resolved.typeArgs[0])}, ${checkedCodec(resolved.typeArgs[1])})`;
       }

@@ -70,7 +70,7 @@ export function emitTypeParameters(
   );
   // Vite parses both .fun and .funx output as TSX.
   const needsTsxComma =
-    forArrowExpression && typeParams.length === 1 && !typeParams[0].constraint;
+    forArrowExpression && typeParams.length === 1 && !typeParams[0]?.constraint;
   return `<${params.join(", ")}${needsTsxComma ? "," : ""}>`;
 }
 
@@ -137,17 +137,18 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
         );
       }
       if (name === "JSNullish") {
-        if (!node.typeArgs || node.typeArgs.length !== 1) {
+        if (!node.typeArgs || node.typeArgs.length !== 1 || !node.typeArgs[0]) {
           throw new FunkScriptError(
             "JSNullish requires exactly one type argument",
             node.span,
           );
         }
-        const inner = ctx.emitTypeNode(node.typeArgs[0]);
-        return `(${node.typeArgs[0].kind === "FunctionTypeNode" ? `(${inner})` : inner} | null | undefined)`;
+        const innerArg = node.typeArgs[0];
+        const inner = ctx.emitTypeNode(innerArg);
+        return `(${innerArg.kind === "FunctionTypeNode" ? `(${inner})` : inner} | null | undefined)`;
       }
-      if (PRIMITIVE_TYPES[name] && !shadowed(name))
-        return PRIMITIVE_TYPES[name];
+      const primitive = PRIMITIVE_TYPES[name];
+      if (primitive && !shadowed(name)) return primitive;
       if (name === "Array" && !shadowed(name)) name = "ReadonlyArray";
       else if (name === "Map" && !shadowed(name)) name = "ReadonlyMap";
       else if (name === "Set" && !shadowed(name)) name = "ReadonlySet";

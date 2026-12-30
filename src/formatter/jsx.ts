@@ -138,14 +138,14 @@ export class JsxFormatter {
     if (prev.kind === "JSXText") {
       const prevRaw = prev.raw ?? prev.value;
       const trailingMatch = prevRaw.match(/((?:\r?\n\s*)+)$/);
-      if (!trailingMatch) return 0;
+      if (!trailingMatch?.[1]) return 0;
       const newlineCount = (trailingMatch[1].match(/\n/g) ?? []).length;
       return Math.max(1, newlineCount);
     }
     if (curr.kind === "JSXText") {
       const currRaw = curr.raw ?? curr.value;
       const leadingMatch = currRaw.match(/^((?:\s*\r?\n)+)/);
-      if (!leadingMatch) return 0;
+      if (!leadingMatch?.[1]) return 0;
       const newlineCount = (leadingMatch[1].match(/\n/g) ?? []).length;
       return Math.max(1, newlineCount);
     }
@@ -197,12 +197,14 @@ export class JsxFormatter {
 
     for (let i = 0; i < formattedChildren.length; i++) {
       const curr = formattedChildren[i];
+      if (!curr) continue;
       if (i === 0) {
         currentLine = curr.text;
         continue;
       }
 
       const prev = formattedChildren[i - 1];
+      if (!prev) continue;
       const gap = this.getJsxChildLineGap(prev.node, curr.node);
       const mustStayInline =
         gap === 0 && !prev.text.includes("\n") && !curr.text.includes("\n");

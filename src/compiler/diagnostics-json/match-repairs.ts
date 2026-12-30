@@ -20,7 +20,7 @@ function extractTopLevelObjectFields(objectType: string): string[] {
       /^(?:readonly\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*\??\s*:/u.exec(
         prop.trim(),
       );
-    if (m && m[1] !== "_tag") {
+    if (m?.[1] && m[1] !== "_tag") {
       fields.push(m[1]);
     }
   }
@@ -197,7 +197,7 @@ export function findMatchInsertPoint(
   let firstArmIdx = -1;
 
   for (let i = startIdx; i < lines.length; i++) {
-    const trimmed = lines[i].trimStart();
+    const trimmed = lines[i]?.trimStart() ?? "";
     if (trimmed.startsWith("| ")) {
       firstArmIdx = i;
       break;
@@ -209,21 +209,25 @@ export function findMatchInsertPoint(
 
   if (firstArmIdx === -1) return null;
 
-  const armIndentMatch = /^(\s*)/.exec(lines[firstArmIdx]);
-  const armIndent = armIndentMatch ? armIndentMatch[1] : "";
+  const armIndentMatch = /^(\s*)/.exec(lines[firstArmIdx] ?? "");
+  const armIndent = armIndentMatch?.[1] ?? "";
   let lastArmIdx = firstArmIdx;
 
   for (let i = firstArmIdx + 1; i < lines.length; i++) {
     const line = lines[i];
+    if (line === undefined) continue;
     const trimmed = line.trim();
     if (trimmed === "") {
       let nextNonEmpty = i + 1;
-      while (nextNonEmpty < lines.length && lines[nextNonEmpty].trim() === "") {
+      while (
+        nextNonEmpty < lines.length &&
+        lines[nextNonEmpty]?.trim() === ""
+      ) {
         nextNonEmpty++;
       }
       if (
         nextNonEmpty < lines.length &&
-        lines[nextNonEmpty].startsWith(`${armIndent}| `)
+        lines[nextNonEmpty]?.startsWith(`${armIndent}| `)
       ) {
         i = nextNonEmpty - 1;
         continue;
@@ -241,7 +245,7 @@ export function findMatchInsertPoint(
 
   return {
     line: lastArmIdx + 1,
-    column: lines[lastArmIdx].length + 1,
+    column: (lines[lastArmIdx]?.length ?? 0) + 1,
     indent: armIndent,
   };
 }

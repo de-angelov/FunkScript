@@ -42,9 +42,9 @@ describe("workspace navigation", () => {
     const refs = references(source, uri, position(0, 8), docs, true);
     expect(refs.map((ref) => ref.range.start.line)).toEqual([0, 1, 5]);
     const edits = rename(source, uri, position(0, 8), "amount", docs);
-    expect(edits?.changes?.[uri].map((edit) => edit.range.start.line)).toEqual([
-      0, 1, 5,
-    ]);
+    expect(edits?.changes?.[uri]!.map((edit) => edit.range.start.line)).toEqual(
+      [0, 1, 5],
+    );
   });
 
   it("resolves imported uses and respects a shadowing parameter", () => {
@@ -105,10 +105,10 @@ describe("workspace navigation", () => {
     ]);
     const exported = rename(libSource, library, position(0, 8), "amount", docs);
     expect(
-      exported?.changes?.[library].map((edit) => edit.range.start.character),
+      exported?.changes?.[library]!.map((edit) => edit.range.start.character),
     ).toEqual([7]);
     expect(
-      exported?.changes?.[uri].map((edit) => [
+      exported?.changes?.[uri]!.map((edit) => [
         edit.range.start.line,
         edit.range.start.character,
       ]),
@@ -116,7 +116,7 @@ describe("workspace navigation", () => {
     const alias = rename(source, uri, position(1, 9), "amount", docs);
     expect(Object.keys(alias?.changes ?? {})).toEqual([uri]);
     expect(
-      alias?.changes?.[uri].map((edit) => [
+      alias?.changes?.[uri]!.map((edit) => [
         edit.range.start.line,
         edit.range.start.character,
       ]),
@@ -148,7 +148,7 @@ describe("workspace navigation", () => {
       findWorkspaceDefinition(
         source,
         uri,
-        position(1, source.split("\n")[1].indexOf("Local")),
+        position(1, source.split("\n")[1]!.indexOf("Local")),
         docs,
       ),
     ).toMatchObject({ uri: library });
@@ -203,7 +203,7 @@ describe("workspace navigation", () => {
     const localAlias = rename(
       source,
       uri,
-      position(1, source.split("\n")[1].indexOf("Local")),
+      position(1, source.split("\n")[1]!.indexOf("Local")),
       "Area",
       docs,
     );
@@ -214,7 +214,7 @@ describe("workspace navigation", () => {
       ]),
     ).toEqual([
       [0, source.indexOf("Local")],
-      [1, source.split("\n")[1].indexOf("Local")],
+      [1, source.split("\n")[1]!.indexOf("Local")],
     ]);
     expect(localAlias?.changes?.[outer]).toBeUndefined();
   });
@@ -246,7 +246,7 @@ describe("workspace navigation", () => {
       findWorkspaceDefinition(
         source,
         uri,
-        position(1, source.split("\n")[1].indexOf("Country")),
+        position(1, source.split("\n")[1]!.indexOf("Country")),
         missing,
       ),
     ).toBeNull();
@@ -254,7 +254,7 @@ describe("workspace navigation", () => {
       rename(
         source,
         uri,
-        position(1, source.split("\n")[1].indexOf("Country")),
+        position(1, source.split("\n")[1]!.indexOf("Country")),
         "Region",
         missing,
       ),
@@ -263,7 +263,7 @@ describe("workspace navigation", () => {
       prepareRename(
         source,
         uri,
-        position(1, source.split("\n")[1].indexOf("Country")),
+        position(1, source.split("\n")[1]!.indexOf("Country")),
         missing,
       ),
     ).toBeNull();
@@ -276,7 +276,7 @@ describe("workspace navigation", () => {
       rename(
         source,
         uri,
-        position(1, source.split("\n")[1].indexOf("Country")),
+        position(1, source.split("\n")[1]!.indexOf("Country")),
         "Region",
         cyclic,
       ),
@@ -289,7 +289,7 @@ describe("workspace navigation", () => {
       findWorkspaceDefinition(
         source,
         uri,
-        position(1, source.split("\n")[1].indexOf("Country")),
+        position(1, source.split("\n")[1]!.indexOf("Country")),
         ambiguous,
       ),
     ).toBeNull();
@@ -297,7 +297,7 @@ describe("workspace navigation", () => {
       rename(
         source,
         uri,
-        position(1, source.split("\n")[1].indexOf("Country")),
+        position(1, source.split("\n")[1]!.indexOf("Country")),
         "Region",
         ambiguous,
       ),
@@ -307,7 +307,7 @@ describe("workspace navigation", () => {
   it("refuses unresolved or ambiguous imports at the first hop", () => {
     const source =
       'import { Country } from "./lib.js"\nexport read = (value: Country) => value';
-    const pos = position(1, source.split("\n")[1].indexOf("Country"));
+    const pos = position(1, source.split("\n")[1]!.indexOf("Country"));
     const missing = [{ uri, text: source }];
     expect(findWorkspaceDefinition(source, uri, pos, missing)).toMatchObject({
       uri,
@@ -394,7 +394,7 @@ describe("schema field navigation", () => {
   ] as const)(
     "does not resolve member properties to lexical variables",
     (source, line) => {
-      const text = source.split("\n")[line];
+      const text = source.split("\n")[line]!;
       expect(
         findDefinition(
           source,

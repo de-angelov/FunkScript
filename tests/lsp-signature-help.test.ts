@@ -23,8 +23,8 @@ describe("signature help", () => {
       "greet = (name: String, count: Number) => name\nvalue = greet(<cursor>",
     );
     const help = findSignatureHelp(source, uri, position);
-    expect(help?.signatures[0].label).toContain("name: string");
-    expect(help?.signatures[0].label).toContain("count: number");
+    expect(help?.signatures[0]!.label).toContain("name: string");
+    expect(help?.signatures[0]!.label).toContain("count: number");
     expect(help?.activeParameter).toBe(0);
   });
 
@@ -34,7 +34,7 @@ describe("signature help", () => {
     );
     const help = findSignatureHelp(source, uri, position);
     expect(help?.activeParameter).toBe(1);
-    expect(help?.signatures[0].parameters?.map((p) => p.label)).toEqual([
+    expect(help?.signatures[0]!.parameters?.map((p) => p.label)).toEqual([
       "a",
       "b",
     ]);
@@ -46,8 +46,8 @@ describe("signature help", () => {
     );
     const help = findSignatureHelp(source, uri, position);
     expect(help?.signatures).toHaveLength(2);
-    expect(help?.signatures[0].label).toContain("value: string");
-    expect(help?.signatures[1].label).toContain("value: number");
+    expect(help?.signatures[0]!.label).toContain("value: string");
+    expect(help?.signatures[1]!.label).toContain("value: number");
   });
 
   it("shows signatures for imported TypeScript functions", () => {
@@ -65,8 +65,8 @@ describe("signature help", () => {
         pathToFileURL(join(directory, "main.fun")).href,
         position,
       );
-      expect(help?.signatures[0].label).toContain("name: string");
-      expect(help?.signatures[0].label).toContain("count: number");
+      expect(help?.signatures[0]!.label).toContain("name: string");
+      expect(help?.signatures[0]!.label).toContain("count: number");
       expect(help?.activeParameter).toBe(1);
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -97,7 +97,7 @@ describe("signature help", () => {
           text: "export greet = (name: String, count: Number) => name\n",
         },
       ]);
-      expect(help?.signatures[0].label).toContain("count: number");
+      expect(help?.signatures[0]!.label).toContain("count: number");
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -122,8 +122,8 @@ describe("signature help", () => {
         pathToFileURL(join(directory, "main.fun")).href,
         position,
       );
-      expect(help?.signatures[0].label).toContain("name: string");
-      expect(help?.signatures[0].label).toContain("count: number");
+      expect(help?.signatures[0]!.label).toContain("name: string");
+      expect(help?.signatures[0]!.label).toContain("count: number");
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -134,7 +134,7 @@ describe("signature help", () => {
       'greet = (name: String) => name\nvalue = greet("hel<cursor>lo")',
     );
     expect(
-      findSignatureHelp(source, uri, position)?.signatures[0].label,
+      findSignatureHelp(source, uri, position)?.signatures[0]!.label,
     ).toContain("name: string");
   });
 
@@ -143,7 +143,7 @@ describe("signature help", () => {
       'greet = (name: String) => name\nvalue = greet("hello<cursor>',
     );
     expect(
-      findSignatureHelp(source, uri, position)?.signatures[0].label,
+      findSignatureHelp(source, uri, position)?.signatures[0]!.label,
     ).toContain("name: string");
   });
 
@@ -166,7 +166,7 @@ describe("signature help", () => {
     });
     expect(
       server.onSignatureHelpHandler({ textDocument: { uri }, position })
-        ?.signatures[0].label,
+        ?.signatures[0]!.label,
     ).toContain("name: string");
     server.dispose();
   });

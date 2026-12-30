@@ -52,7 +52,7 @@ export function emitCallExpression(
   tools: Tools,
   expr: CallExpression,
 ): string {
-  if (expr.args.length === 1)
+  if (expr.args.length === 1 && expr.args[0])
     tools.checkRepeatedDecode(expr.args[0], expr.callee);
   const codec = tools.emitCodecCall(expr, false);
   if (codec !== undefined) return codec;
@@ -183,7 +183,8 @@ export function emitCallExpression(
 
     const isAllowed =
       root !== null &&
-      (root[0] === root[0].toUpperCase() ||
+      root.length > 0 &&
+      (root[0] === root[0]!.toUpperCase() ||
         EFFECT_MODULE_NAMES.has(root) ||
         EFFECT_BUILTIN_MODULES.has(root));
 
@@ -224,6 +225,7 @@ export function emitCallExpression(
       expr.callee.kind === "Identifier") &&
     (expr.callee.name === "Map" || expr.callee.name === "WeakMap") &&
     expr.args.length === 1 &&
+    expr.args[0] !== undefined &&
     !ctx.isUserBinding(expr.callee.name, expr.callee.span.start.offset)
   ) {
     return `new ${expr.callee.name}(${ctx.emitExpression(expr.args[0])} as any)`;
@@ -271,7 +273,10 @@ export function emitCallExpression(
       expr.args.length >= 1
     ) {
       const fnName = expr.callee.name;
-      if (!ctx.isUserBinding(fnName, expr.callee.span.start.offset)) {
+      if (
+        !ctx.isUserBinding(fnName, expr.callee.span.start.offset) &&
+        expr.args[0] !== undefined
+      ) {
         const firstArg = ctx.emitExpression(expr.args[0]);
         const restArgs = expr.args.slice(1).map((a) => ctx.emitExpression(a));
         const markedFirstArg = `__funkscriptDirectCall(${expr.span.start.offset}, ${firstArg})`;

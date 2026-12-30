@@ -221,7 +221,7 @@ export class Parser {
     const end = this.previous()?.span.end ?? start;
 
     if (throwOnError && this.diagnostics.length > 0) {
-      const err = this.diagnostics[0];
+      const err = this.diagnostics[0]!;
       err.diagnostics = this.diagnostics;
       throw err;
     }
@@ -460,17 +460,18 @@ export class Parser {
 
   public validateValueParameters(params: Parameter[]): void {
     for (let i = 0; i < params.length; i++) {
-      if (params[i].isRest) {
+      const param = params[i];
+      if (param?.isRest) {
         if (i !== params.length - 1) {
           throw new ParseError(
             "A rest parameter must be the last parameter in a parameter list",
-            params[i].span,
+            param.span,
           );
         }
-        if (params[i].defaultValue) {
+        if (param.defaultValue) {
           throw new ParseError(
             "A rest parameter cannot have a default value",
-            params[i].span,
+            param.span,
           );
         }
       }
@@ -564,7 +565,7 @@ export class Parser {
     let column = this.tokens[index]?.span.start.column ?? 1;
     while (index > 0) {
       const token = this.tokens[index - 1];
-      if (token.span.start.line !== line) break;
+      if (!token || token.span.start.line !== line) break;
       index--;
       if (
         token.type !== TokenType.NEWLINE &&
@@ -707,8 +708,8 @@ export class Parser {
         pat.kind !== "ConstructorPattern" ||
         pat.args.length > 1 ||
         (pat.args.length === 1 &&
-          pat.args[0].kind !== "VariablePattern" &&
-          pat.args[0].kind !== "WildcardPattern")
+          pat.args[0]?.kind !== "VariablePattern" &&
+          pat.args[0]?.kind !== "WildcardPattern")
       ) {
         throw new ParseError(
           "Catch arms require a tag, optionally followed by a single error binding or '_'; guards are not supported",
@@ -1059,15 +1060,17 @@ export class Parser {
   }
 
   public peek(): Token {
-    return this.tokens[this.current] || this.tokens[this.tokens.length - 1];
+    return this.tokens[this.current] ?? this.tokens[this.tokens.length - 1]!;
   }
 
   public peekAhead(n: number): Token {
-    return this.tokens[this.current + n] || this.tokens[this.tokens.length - 1];
+    return (
+      this.tokens[this.current + n] ?? this.tokens[this.tokens.length - 1]!
+    );
   }
 
   public previous(): Token {
-    return this.tokens[this.current - 1];
+    return this.tokens[this.current - 1]!;
   }
 
   public consume(type: TokenType, message: string): Token {

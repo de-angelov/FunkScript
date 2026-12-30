@@ -14,9 +14,9 @@ describe("deferred pipeline code action", () => {
   it("rewrites a thunk without changing evaluation or outer pipeline precedence", async () => {
     const source = `ts { declare function next(): number }
 export result = Effect.sync(() => next() + 1) |> Effect.map((value) => value * 2)`;
-    const action = findThunkPipelineCodeActions(source, uri, cursor)[0];
+    const action = findThunkPipelineCodeActions(source, uri, cursor)[0]!;
     expect(action?.title).toContain("|>>");
-    const edit = action.edit!.changes![uri][0];
+    const edit = action.edit!.changes![uri]![0]!;
     const start = source.indexOf("Effect.sync");
     const end = source.indexOf(" |> Effect.map");
     const rewritten = source.slice(0, start) + edit.newText + source.slice(end);
@@ -54,7 +54,7 @@ export result = Effect.sync(() => next() + 1) |> Effect.map((value) => value * 2
       start: { line: 1, character: 13 },
       end: { line: 1, character: 13 },
     });
-    const edit = actions[0].edit!.changes![uri][0];
+    const edit = actions[0]!.edit!.changes![uri]![0]!;
     expect(edit.newText).toBe("((42) |>> run)");
     const checked = await typeCheck(
       source.replace("run(() => 42)", edit.newText),

@@ -120,7 +120,7 @@ function locateDeclarationRanges(
     : 0;
   const located: Array<{ index: number; range: TextRange }> = [];
   for (let i = 0; i < declarationOutputs.length; i++) {
-    const part = declarationOutputs[i].trim();
+    const part = declarationOutputs[i]?.trim();
     if (!part) continue;
     const start = typescript.indexOf(part, cursor);
     if (start < 0) return [];
@@ -169,7 +169,11 @@ export function applyTypeScriptTransformsWithDeclarations(
       );
       next = projected.typescript;
       for (let i = 0; i < located.length; i++) {
-        currentOutputs[located[i].index] = projected.rangeOutputs[i];
+        const loc = located[i];
+        const rangeOutput = projected.rangeOutputs[i];
+        if (loc !== undefined && rangeOutput !== undefined) {
+          currentOutputs[loc.index] = rangeOutput;
+        }
       }
     } else {
       next = transform.apply(input);

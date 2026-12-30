@@ -83,7 +83,7 @@ describe("VS Code TextMate grammars", () => {
         ["handler: Effect<(value: String) => Result<Number>> = value", "=>"],
         ["handler: Effect<(value: String) => Number |> map>", "|>"],
         ["handler: Effect<(value: String) => Number |>> sync>", "|>>"],
-      ]) {
+      ] as const) {
         const tokens = grammar!.tokenizeLine(sample, textmate.INITIAL).tokens;
         const token = tokens.find(
           (entry) =>
@@ -143,7 +143,7 @@ describe("VS Code TextMate grammars", () => {
         ],
         ["digits = /^a+$/gi", "/^a+$/gi", "string.regexp.funkscript"],
         ["left #= right", "#=", "keyword.operator.comparison.funkscript"],
-      ]) {
+      ] as const) {
         const token = grammar!
           .tokenizeLine(sample, textmate.INITIAL)
           .tokens.find(
@@ -353,7 +353,7 @@ describe("VS Code TextMate grammars", () => {
         ["  value={name}", "name", "variable.other.funkscript"],
         ["/>", "/>", "punctuation.definition.tag.end.funkscript"],
         ["export value = 1", "export", "keyword.control.funkscript"],
-      ]) {
+      ] as const) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;
         expect(
@@ -370,7 +370,7 @@ describe("VS Code TextMate grammars", () => {
         ["  return obj", "return", "keyword.control.ts"],
         ["}", "}", "punctuation.section.block.end.funkscript"],
         ["export value = 1", "export", "keyword.control.funkscript"],
-      ]) {
+      ] as const) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;
         expect(
@@ -389,7 +389,7 @@ describe("VS Code TextMate grammars", () => {
         ["Hello and welcome", "Hello and welcome", "meta.jsx.text.funkscript"],
         ["</section>", "section", "entity.name.tag.funkscript"],
         ["export value = 1", "export", "keyword.control.funkscript"],
-      ]) {
+      ] as const) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;
         expect(
@@ -416,7 +416,7 @@ describe("VS Code TextMate grammars", () => {
         ["  </p>", "p", "entity.name.tag.funkscript"],
         ["</html>", "html", "entity.name.tag.funkscript"],
         ["export value = 1", "export", "keyword.control.funkscript"],
-      ]) {
+      ] as const) {
         const result = grammar!.tokenizeLine(line, state);
         state = result.ruleStack;
         expect(

@@ -77,25 +77,26 @@ function activeArgument(
   sourceLength: number,
 ): { start: number; end: number; index: number; closed: boolean } | undefined {
   const stack: number[] = [];
-  for (
-    let i = 0;
-    i < tokens.length && tokens[i].span.start.offset < offset;
-    i++
-  ) {
+  for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
+    if (!token || token.span.start.offset >= offset) break;
+    const topIndex = stack[stack.length - 1];
     if (opening.has(token.type)) stack.push(i);
     else if (
       closing.has(token.type) &&
-      tokens[stack[stack.length - 1]]?.type === closing.get(token.type)
+      topIndex !== undefined &&
+      tokens[topIndex]?.type === closing.get(token.type)
     )
       stack.pop();
   }
   const openIndex = [...stack]
     .reverse()
-    .find((i) => tokens[i].type === TokenType.LPAREN);
+    .find((i) => tokens[i]?.type === TokenType.LPAREN);
   if (openIndex === undefined) return undefined;
+  const openToken = tokens[openIndex];
   const previous = tokens[openIndex - 1];
   if (
+    !openToken ||
     !previous ||
     ![
       TokenType.IDENTIFIER,
@@ -106,10 +107,11 @@ function activeArgument(
   )
     return undefined;
   let depth = 0;
-  let start = tokens[openIndex].span.end.offset;
+  let start = openToken.span.end.offset;
   let index = 0;
   for (let i = openIndex + 1; i < tokens.length; i++) {
     const token = tokens[i];
+    if (!token) continue;
     if (
       depth === 0 &&
       (token.type === TokenType.COMMA || token.type === TokenType.RPAREN)

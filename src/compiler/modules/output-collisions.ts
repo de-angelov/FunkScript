@@ -32,12 +32,13 @@ export function sourceOutputCollision(
         declaration.kind !== "ExportFromDeclaration"
       )
         continue;
+      const firstPart = declaration.source.parts[0];
       if (
         declaration.source.parts.length !== 1 ||
-        declaration.source.parts[0].kind !== "StringRawPart"
+        firstPart?.kind !== "StringRawPart"
       )
         continue;
-      const specifier = declaration.source.parts[0].value;
+      const specifier = firstPart.value;
       if (!/^\.{1,2}\//.test(specifier) || !/\.tsx?$/.test(specifier)) continue;
       const target = path.resolve(path.dirname(file), specifier);
       const conflict = stems.get(target.replace(/\.tsx?$/, ""));

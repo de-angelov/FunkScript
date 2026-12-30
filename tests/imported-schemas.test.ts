@@ -581,7 +581,7 @@ export Nested = fromTs(NestedUser)
   describe("Rejection of Unsupported Types", () => {
     it("reports the nested path and actionable schema diagnostics in the editor and check command", async () => {
       const source = `import { fromTs } from "funkscript/schema"\nimport type { NestedUnsupported } from "${fixturePath}.js"\nexport Bad = fromTs(NestedUnsupported)`;
-      const editorDiagnostic = validateFunkScript(source, dummyFile)[0];
+      const editorDiagnostic = validateFunkScript(source, dummyFile)[0]!;
       expect(editorDiagnostic).toMatchObject({
         code: "FS_IMPORTED_SCHEMA",
         range: { start: { line: 2 } },
@@ -603,7 +603,7 @@ export Nested = fromTs(NestedUser)
         )
       ).split("\n");
       expect(
-        lines[related!.location.range.start.line].slice(
+        lines[related!.location.range.start.line]!.slice(
           related!.location.range.start.character,
         ),
       ).toMatch(/^extra:/);
@@ -621,7 +621,7 @@ export Nested = fromTs(NestedUser)
       expect(result.formattedOutput).toContain(
         "NestedUnsupported.items[].extra",
       );
-      expect(result.diagnostics[0].related?.file).toMatch(/model\.ts$/);
+      expect(result.diagnostics[0]!.related?.file).toMatch(/model\.ts$/);
       expect(result.formattedOutput).toContain("TypeScript declaration:");
       expect(result.formattedOutput).not.toContain("Fix the syntax");
     });

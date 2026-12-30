@@ -151,14 +151,14 @@ function selectSymbolMatch(
   };
   visit(sourceFile);
   if (!candidates.length) return null;
-  if (found.size === 1) return [...found.values()][0];
+  if (found.size === 1) return [...found.values()][0] ?? null;
   candidates.sort(
     (a, b) =>
       Math.abs(a.line - position.line) - Math.abs(b.line - position.line) ||
       Math.abs(a.character - position.character) -
         Math.abs(b.character - position.character),
   );
-  return candidates[0];
+  return candidates[0] ?? null;
 }
 
 function extractCallSignature(

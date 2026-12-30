@@ -158,7 +158,7 @@ export async function runTsc(
         lines.map(async (line) => {
           const match =
             /^(.*)\((\d+),(\d+)\): ((?:error|warning) TS\d+: .*)$/.exec(line);
-          if (!match) return line;
+          if (!match?.[1] || !match[2] || !match[3]) return line;
           const generated = path.resolve(cwd, match[1]);
           const original = views.get(generated);
           if (!original) return line;

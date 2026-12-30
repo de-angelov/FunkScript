@@ -88,10 +88,12 @@ export function inferStages(
       pipeNode = pipeNode.left;
     }
     const s0 = stages[0];
+    if (!s0) continue;
     const sourceNode = pipelineSourceNodes.get(s0.span.start.offset);
-    if (!sourceNode) continue;
+    const sourceArg = sourceNode?.arguments[1];
+    if (!sourceNode || !sourceArg) continue;
 
-    let currentType = checker.getTypeAtLocation(sourceNode.arguments[1]);
+    let currentType = checker.getTypeAtLocation(sourceArg);
     let currentCompanion = companionForType(currentType);
     if (
       s0.kind === "Identifier" &&
@@ -130,8 +132,9 @@ export function inferStages(
         ) {
           const targetArg = stage.arguments[0];
           if (
-            (ts.isIdentifier(targetArg) && schemaNames.has(targetArg.text)) ||
-            isSchemaType(checker.getTypeAtLocation(targetArg))
+            targetArg &&
+            ((ts.isIdentifier(targetArg) && schemaNames.has(targetArg.text)) ||
+              isSchemaType(checker.getTypeAtLocation(targetArg)))
           ) {
             currentCompanion = "Schema";
             break;
@@ -151,6 +154,7 @@ export function inferStages(
     for (let i = 1; i < stages.length; i++) {
       try {
         const stage = stages[i];
+        if (!stage) continue;
         const stageNode = pipelineStageNodes.get(stage.span.start.offset);
         if (stageNode) {
           // The third argument is the pipe value flowing into the stage. Its
@@ -784,7 +788,7 @@ export function inferStages(
             fnName === "retry" &&
             stage.kind === "CallExpression" &&
             stage.args.length === 1 &&
-            stage.args[0].kind === "RecordExpression"
+            stage.args[0]?.kind === "RecordExpression"
           ) {
             stageResolutions.set(stage.span.start.offset, {
               module: "Effect",
@@ -828,11 +832,12 @@ export function inferStages(
               stage.span,
             );
           } else if (candidates.length === 1) {
+            const candidate = candidates[0]!;
             stageResolutions.set(stage.span.start.offset, {
-              module: candidates[0],
+              module: candidate,
               method: fnName,
             });
-            currentCompanion = candidates[0];
+            currentCompanion = candidate;
             continue;
           }
         }

@@ -23,11 +23,11 @@ describe("TypeScript interop and record algebra", () => {
       );
       expect(result.value).toBe(input.value);
     }
-    expect(propertyPresence(inputs[0], "value")).toEqual(Option.none());
-    expect(propertyPresence(inputs[1], "value")).toEqual(
+    expect(propertyPresence(inputs[0]!, "value")).toEqual(Option.none());
+    expect(propertyPresence(inputs[1]!, "value")).toEqual(
       Option.some(undefined),
     );
-    expect(propertyPresence(inputs[2], "value")).toEqual(Option.some(null));
+    expect(propertyPresence(inputs[2]!, "value")).toEqual(Option.some(null));
     let reads = 0;
     const object = {
       get value() {

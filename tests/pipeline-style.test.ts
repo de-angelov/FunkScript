@@ -52,7 +52,7 @@ describe("pipeline style conversion", () => {
     });
     expect(
       actions.find((action) => action.title === "Use bare pipeline stages")
-        ?.edit?.changes?.[uri]?.[0].newText,
+        ?.edit?.changes?.[uri]?.[0]?.newText,
     ).toContain('|> startsWith("h")');
   }, 60000);
 
@@ -88,7 +88,7 @@ describe("pipeline style conversion", () => {
     expect(quickfix?.diagnostics).toEqual([diagnostic]);
     expect(rewrite?.diagnostics).toBeUndefined();
     expect(quickfix?.title).toBe("Remove redundant pipeline prefix");
-    expect(quickfix?.edit?.changes?.[uri]?.[0].newText).toContain(
+    expect(quickfix?.edit?.changes?.[uri]?.[0]?.newText).toContain(
       '|> startsWith("h")',
     );
   }, 60000);

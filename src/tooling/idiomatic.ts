@@ -20,7 +20,7 @@ interface IdiomaticDiagnostic {
   column: number;
   message: string;
   kind: IdiomaticViolationKind;
-  snippet?: string;
+  snippet?: string | undefined;
 }
 
 export interface IdiomaticAuditResult {
@@ -179,7 +179,7 @@ export function auditIdiomaticFunkScript(
         const prefix = source.slice(0, contentStart);
         const lines = prefix.split("\n");
         const baseLine = lines.length;
-        const baseCol = lines[lines.length - 1].length + 1;
+        const baseCol = (lines[lines.length - 1]?.length ?? 0) + 1;
         api ??= new API();
         const diags = checkTsBlockCode(
           decl.code,

@@ -161,10 +161,10 @@ service S = {
       (d) => d.code === "UNCONSTRAINED_GENERIC_ERROR",
     );
     expect(looseDiagnostics).toHaveLength(1);
-    expect(looseDiagnostics[0].diagnosticCode).toBe(
+    expect(looseDiagnostics[0]!.diagnosticCode).toBe(
       "FS_UNCONSTRAINED_GENERIC_ERROR",
     );
-    expect(looseDiagnostics[0].message).toContain(
+    expect(looseDiagnostics[0]!.message).toContain(
       "unconstrained type parameter",
     );
 
@@ -178,7 +178,7 @@ service S = {
       (d) => d.code === "UNCONSTRAINED_GENERIC_ERROR",
     );
     expect(contractDiagnostics).toHaveLength(1);
-    expect(contractDiagnostics[0].message).toContain(
+    expect(contractDiagnostics[0]!.message).toContain(
       "not a runtime schema-backed type",
     );
 
@@ -353,11 +353,11 @@ export main =
       (d) => d.code === "GENERIC_SERVICE_DIRECT_CALL",
     );
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].diagnosticCode).toBe(
+    expect(diagnostics[0]!.diagnosticCode).toBe(
       "FS_GENERIC_SERVICE_DIRECT_CALL",
     );
-    expect(diagnostics[0].message).toContain("untyped instance");
-    expect(diagnostics[0].suggestedAction).toContain("repo <- Repo");
+    expect(diagnostics[0]!.message).toContain("untyped instance");
+    expect(diagnostics[0]!.suggestedAction).toContain("repo <- Repo");
   });
 
   it("rejects direct calls on imported generic services", async () => {
@@ -371,7 +371,7 @@ export main =
       (d) => d.code === "GENERIC_SERVICE_DIRECT_CALL",
     );
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].file).toContain("main.fun");
+    expect(diagnostics[0]!.file).toContain("main.fun");
   });
 
   it("rejects direct calls on generic services reached through re-exports", async () => {
@@ -386,7 +386,7 @@ export main =
       (d) => d.code === "GENERIC_SERVICE_DIRECT_CALL",
     );
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].message).toContain("AliasedRepo");
+    expect(diagnostics[0]!.message).toContain("AliasedRepo");
   });
 
   it("allows Effect tag helpers on generic services", async () => {

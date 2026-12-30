@@ -128,14 +128,15 @@ export function incrementalDependencyKeys(
           item.kind !== "ExportFromDeclaration"
         )
           continue;
+        const firstPart = item.source.parts[0];
         if (
           item.source.parts.length !== 1 ||
-          item.source.parts[0].kind !== "StringRawPart"
+          firstPart?.kind !== "StringRawPart"
         ) {
           safe = false;
           break;
         }
-        const specifier = item.source.parts[0].value;
+        const specifier = firstPart.value;
         if (!specifier.startsWith(".")) {
           specifiers.add(specifier);
           continue;

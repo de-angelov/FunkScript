@@ -249,7 +249,7 @@ export res = 5 |> add(10, _)
         'export value = Effect.fail("no") |> catchAll((err) => Effect.succeed(err))',
         "catch",
       ],
-    ]) {
+    ] as const) {
       await expect(Effect.runPromise(compileString(source))).rejects.toThrow(
         replacement,
       );

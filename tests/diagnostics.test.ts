@@ -284,7 +284,7 @@ calculate = (x: Number) =>
 
       const diagnostics = validateFunkScript(code, "file:///calc.fun");
       expect(diagnostics).toHaveLength(1);
-      const diag = diagnostics[0];
+      const diag = diagnostics[0]!;
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
       expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
@@ -315,7 +315,7 @@ compute = effect {
 
       const diagnostics = validateFunkScript(code, "file:///compute.fun");
       expect(diagnostics).toHaveLength(1);
-      const diag = diagnostics[0];
+      const diag = diagnostics[0]!;
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
       expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
@@ -341,7 +341,7 @@ compute = effect {
         "export valid = (left: String, right: String) => left < right";
       const diagnostics = validateFunkScript(code, "file:///test.fun");
       expect(diagnostics).toHaveLength(1);
-      const diag = diagnostics[0];
+      const diag = diagnostics[0]!;
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
       expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
@@ -383,13 +383,13 @@ export UserSchema = fromTs(User)
 
       const diagnostics = validateFunkScript(code, "file:///schema.fun");
       expect(diagnostics).toHaveLength(1);
-      expect(diagnostics[0].message).toContain(
+      expect(diagnostics[0]!.message).toContain(
         "Type 'Date' in 'User.created' is not supported for schema derivation.",
       );
-      expect(diagnostics[0].message).toContain(
+      expect(diagnostics[0]!.message).toContain(
         "Provide an explicit runtime schema that defines how this value is validated or decoded.",
       );
-      expect(diagnostics[0].range.start.line).toBe(2);
+      expect(diagnostics[0]!.range.start.line).toBe(2);
     });
 
     it("publishes enhanced diagnostics over LSP server textDocument/didOpen and clears them on didChange", async () => {
@@ -424,15 +424,15 @@ calculate = (x: Number) =>
       });
 
       expect(diagEvents).toHaveLength(1);
-      const openDiag = diagEvents[0].diagnostics;
+      const openDiag = diagEvents[0]!.diagnostics;
       expect(openDiag).toHaveLength(1);
-      expect(openDiag[0].message).toContain(
+      expect(openDiag[0]!.message).toContain(
         "Function block must end with an explicit '=> returnValue'",
       );
-      expect(openDiag[0].message).toContain(
+      expect(openDiag[0]!.message).toContain(
         "Use '=> value' or rewrite as an inline single-expression lambda '(args) => expr'.",
       );
-      expect(openDiag[0].message).toContain(
+      expect(openDiag[0]!.message).toContain(
         "docs/syntax.md#311-explicit-returns-and-conditional-execution",
       );
 
@@ -455,7 +455,7 @@ calculate = (x: Number) =>
       });
 
       expect(diagEvents).toHaveLength(2);
-      expect(diagEvents[1].diagnostics).toEqual([]);
+      expect(diagEvents[1]!.diagnostics).toEqual([]);
     });
   });
 });

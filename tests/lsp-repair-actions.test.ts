@@ -30,7 +30,7 @@ describe("diagnostic repair actions", () => {
       const source = `export compare = (left: Unknown, right: Unknown) => left ${operator} right`;
       try {
         open(server, uri, source, 1);
-        const diagnostic = validateSyntax(source, uri, 1).diagnostics[0];
+        const diagnostic = validateSyntax(source, uri, 1).diagnostics[0]!;
         const actions = server.onCodeActionHandler({
           textDocument: { uri },
           range: diagnostic.range,
@@ -55,7 +55,7 @@ describe("diagnostic repair actions", () => {
       const source = `${keyword} value = 42`;
       try {
         open(server, uri, source, 1);
-        const diagnostic = validateSyntax(source, uri, 1).diagnostics[0];
+        const diagnostic = validateSyntax(source, uri, 1).diagnostics[0]!;
         const actions = server.onCodeActionHandler({
           textDocument: { uri },
           range: diagnostic.range,
@@ -161,7 +161,7 @@ describe("diagnostic repair actions", () => {
     const source = "export allowed = true && false";
     try {
       open(server, uri, source, 1);
-      const diagnostic = validateSyntax(source, uri, 1).diagnostics[0];
+      const diagnostic = validateSyntax(source, uri, 1).diagnostics[0]!;
       const actions = server.onCodeActionHandler({
         textDocument: { uri },
         range: diagnostic.range,
@@ -234,8 +234,8 @@ describe("diagnostic repair actions", () => {
       const fix = server
         .onCodeActionHandler({
           textDocument: { uri },
-          range: diagnostic.range,
-          context: { diagnostics: [diagnostic] },
+          range: diagnostic!.range,
+          context: { diagnostics: [diagnostic!] },
         })
         .find(
           (action) =>

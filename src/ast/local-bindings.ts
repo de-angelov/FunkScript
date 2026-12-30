@@ -67,7 +67,8 @@ export function localBindings(program: Program) {
     if (!entries) return;
     for (let i = entries.length - 1; i >= 0; i--) {
       const binding = entries[i];
-      if (binding.start <= offset && offset < binding.end) return binding;
+      if (binding && binding.start <= offset && offset < binding.end)
+        return binding;
     }
   };
 }

@@ -1135,15 +1135,15 @@ export schema Config = {
         's = "val: { { a: 1 } } // not comment" // trailing\n';
       const nestedComments = extractComments(nestedBraceSource);
       expect(nestedComments).toHaveLength(1);
-      expect(nestedComments[0].text).toBe("// trailing");
-      expect(nestedComments[0].isTrailing).toBe(true);
+      expect(nestedComments[0]!.text).toBe("// trailing");
+      expect(nestedComments[0]!.isTrailing).toBe(true);
 
       const nestedTplSource =
         "s = `val: ${ { a: 1 } } // not comment` // tpl trailing\n";
       const nestedTplComments = extractComments(nestedTplSource);
       expect(nestedTplComments).toHaveLength(1);
-      expect(nestedTplComments[0].text).toBe("// tpl trailing");
-      expect(nestedTplComments[0].isTrailing).toBe(true);
+      expect(nestedTplComments[0]!.text).toBe("// tpl trailing");
+      expect(nestedTplComments[0]!.isTrailing).toBe(true);
     });
   });
 });

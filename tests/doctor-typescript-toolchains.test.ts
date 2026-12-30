@@ -43,7 +43,7 @@ describe("TypeScript toolchain health", () => {
         message: expect.stringContaining("Project resolves TypeScript 5.9.3"),
       });
       // The project does not need its own typescript71 alias.
-      expect(checks[0].message).toContain(
+      expect(checks[0]!.message).toContain(
         join(compiler, "node_modules", "typescript71"),
       );
     } finally {

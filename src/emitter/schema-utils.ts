@@ -32,7 +32,7 @@ function getBrandNameFromStage(stage: Expression): string | null {
   }
   if (!isBrand || stage.args.length === 0) return null;
   const first = stage.args[0];
-  if (first.kind === "StringLiteral") {
+  if (first?.kind === "StringLiteral") {
     return first.parts
       .map((p) => (p.kind === "StringRawPart" ? p.value : ""))
       .join("");
@@ -115,6 +115,7 @@ export function isMapFieldsStage(
   if (name === "mapFields") return true;
   if (stage.args.length !== 1) return false;
   const [arg] = stage.args;
+  if (!arg) return false;
   return (
     name === "pick" ||
     name === "omit" ||
@@ -151,7 +152,7 @@ export function emitSchemaPipeline(
         const [wrapper] = stage.args;
         if (
           stage.callee.name === "map" &&
-          wrapper.kind === "UpperIdentifier" &&
+          wrapper?.kind === "UpperIdentifier" &&
           wrapper.name === "JSNullish"
         ) {
           ctx.addEffectImport("Struct");

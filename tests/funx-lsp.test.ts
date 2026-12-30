@@ -86,7 +86,7 @@ describe(".funx LSP Completion, Definition, and Hover", () => {
         docs,
       );
       expect(filtered.map((i) => i.label)).toEqual(["MyButton"]);
-      expect(filtered[0].textEdit).toMatchObject({
+      expect(filtered[0]!.textEdit).toMatchObject({
         range: {
           start: { line: 3, character: 16 },
           end: { line: 3, character: 18 },
@@ -112,7 +112,7 @@ describe(".funx LSP Completion, Definition, and Hover", () => {
         [{ uri: "file:///project/app.funx", text: source }],
       );
       expect(items.map((i) => i.label)).toEqual(["Card"]);
-      expect(items[0].textEdit).toMatchObject({
+      expect(items[0]!.textEdit).toMatchObject({
         range: {
           start: { line: 3, character: 6 },
           end: { line: 3, character: 6 },
@@ -128,7 +128,7 @@ describe(".funx LSP Completion, Definition, and Hover", () => {
         [{ uri: "file:///project/app.funx", text: partialSource }],
       );
       expect(partialItems.map((i) => i.label)).toEqual(["Card"]);
-      expect(partialItems[0].textEdit).toMatchObject({
+      expect(partialItems[0]!.textEdit).toMatchObject({
         range: {
           start: { line: 2, character: 6 },
           end: { line: 2, character: 8 },
@@ -250,7 +250,7 @@ describe(".funx LSP Completion, Definition, and Hover", () => {
         ],
       );
       expect(filtered.map((i) => i.label)).toEqual(["Check"]);
-      expect(filtered[0].textEdit).toMatchObject({
+      expect(filtered[0]!.textEdit).toMatchObject({
         range: {
           start: { line: 1, character: 20 },
           end: { line: 1, character: 22 },

@@ -22,8 +22,8 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics.length).toBe(2);
-      expect(parser.diagnostics[0].span!.start.line).toBe(1);
-      expect(parser.diagnostics[1].span!.start.line).toBe(3);
+      expect(parser.diagnostics[0]!.span!.start.line).toBe(1);
+      expect(parser.diagnostics[1]!.span!.start.line).toBe(3);
 
       // Successfully parsed declarations should be present in AST body
       expect(ast.body.length).toBe(2);
@@ -48,12 +48,12 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics.length).toBe(2);
-      expect(parser.diagnostics[0].message).toContain(
+      expect(parser.diagnostics[0]!.message).toContain(
         "Expected '=' after schema name",
       );
-      expect(parser.diagnostics[0].span!.start.line).toBe(1);
+      expect(parser.diagnostics[0]!.span!.start.line).toBe(1);
 
-      expect(parser.diagnostics[1].span!.start.line).toBe(3);
+      expect(parser.diagnostics[1]!.span!.start.line).toBe(3);
 
       // Valid declarations should be captured
       expect(ast.body.length).toBe(2);
@@ -78,8 +78,8 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
         expect(diag.span!.start.line).toBeGreaterThan(0);
         expect(diag.span!.start.column).toBeGreaterThan(0);
       }
-      expect(parser.diagnostics[0].span!.start.line).toBe(1);
-      expect(parser.diagnostics[1].span!.start.line).toBe(2);
+      expect(parser.diagnostics[0]!.span!.start.line).toBe(1);
+      expect(parser.diagnostics[1]!.span!.start.line).toBe(2);
     });
   });
 
@@ -97,8 +97,8 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics.length).toBe(2);
-      expect(parser.diagnostics[0].span!.start.line).toBe(2);
-      expect(parser.diagnostics[1].span!.start.line).toBe(4);
+      expect(parser.diagnostics[0]!.span!.start.line).toBe(2);
+      expect(parser.diagnostics[1]!.span!.start.line).toBe(4);
 
       expect(ast.body.length).toBe(1);
       const fnDecl = ast.body[0] as BindingDeclaration;
@@ -117,10 +117,10 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics).toHaveLength(1);
-      expect(parser.diagnostics[0].message).toContain(
+      expect(parser.diagnostics[0]!.message).toContain(
         "Function block must end with an explicit '=> returnValue'",
       );
-      expect(parser.diagnostics[0].span!.start.line).toBe(3);
+      expect(parser.diagnostics[0]!.span!.start.line).toBe(3);
       expect(ast.body).toHaveLength(2);
       expect(((ast.body[0] as BindingDeclaration).id as Identifier).name).toBe(
         "bad",
@@ -142,10 +142,10 @@ describe("Parser Error Recovery & Multi-Diagnostic Reporting", () => {
       const ast = parser.parse(false);
 
       expect(parser.diagnostics).toHaveLength(1);
-      expect(parser.diagnostics[0].message).toContain(
+      expect(parser.diagnostics[0]!.message).toContain(
         "Function block must end with an explicit '=> returnValue'",
       );
-      expect(parser.diagnostics[0].span!.start.line).toBe(3);
+      expect(parser.diagnostics[0]!.span!.start.line).toBe(3);
       expect(ast.body).toHaveLength(2);
       expect(((ast.body[1] as BindingDeclaration).id as Identifier).name).toBe(
         "good",

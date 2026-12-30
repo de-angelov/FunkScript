@@ -23,8 +23,8 @@ describe("FunkScript Lexer", () => {
         TokenType.NUMBER,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("42");
-      expect(tokens[6].value).toBe("3.14");
+      expect(tokens[2]!.value).toBe("42");
+      expect(tokens[6]!.value).toBe("3.14");
     });
 
     it("accepts TypeScript-style numeric separators", () => {
@@ -71,10 +71,10 @@ describe("FunkScript Lexer", () => {
         TokenType.UNDERSCORE,
         TokenType.EOF,
       ]);
-      expect(tokens[0].value).toBe("foo");
-      expect(tokens[1].value).toBe("barBaz");
-      expect(tokens[2].value).toBe("UserShape");
-      expect(tokens[3].value).toBe("_");
+      expect(tokens[0]!.value).toBe("foo");
+      expect(tokens[1]!.value).toBe("barBaz");
+      expect(tokens[2]!.value).toBe("UserShape");
+      expect(tokens[3]!.value).toBe("_");
     });
 
     it("tokenizes boolean literals", () => {
@@ -191,7 +191,7 @@ parent
 
       const dedents = tokens.filter((t) => t.type === TokenType.DEDENT);
       expect(dedents.length).toBe(2);
-      expect(tokens[tokens.length - 1].type).toBe(TokenType.EOF);
+      expect(tokens[tokens.length - 1]!.type).toBe(TokenType.EOF);
     });
   });
 
@@ -207,7 +207,7 @@ parent
         TokenType.STRING,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("Hello, world!");
+      expect(tokens[2]!.value).toBe("Hello, world!");
     });
 
     it("tokenizes string interpolation with single expression", () => {
@@ -225,9 +225,9 @@ parent
         TokenType.STRING_PART,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("Hello, ");
-      expect(tokens[4].value).toBe("name");
-      expect(tokens[6].value).toBe("!");
+      expect(tokens[2]!.value).toBe("Hello, ");
+      expect(tokens[4]!.value).toBe("name");
+      expect(tokens[6]!.value).toBe("!");
     });
 
     it("tokenizes string with multiple interpolations", () => {
@@ -268,7 +268,7 @@ parent
         TokenType.STRING_PART,
         TokenType.EOF,
       ]);
-      expect(tokens[5].value).toBe('\n"foo"\\{bar}');
+      expect(tokens[5]!.value).toBe('\n"foo"\\{bar}');
     });
 
     it("distinguishes escaped braces from interpolated braces after interpolation", () => {
@@ -287,7 +287,7 @@ parent
         TokenType.INTERPOLATION_END,
         TokenType.EOF,
       ]);
-      expect(tokens[5].value).toBe("\\");
+      expect(tokens[5]!.value).toBe("\\");
     });
 
     it("throws on unclosed string at newline", () => {

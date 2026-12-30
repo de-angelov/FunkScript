@@ -19,7 +19,7 @@ describe("TypeScript 7 idiomatic audit", () => {
       { line: 3, column: 3, kind: "non-ambient-function-definition" },
       { line: 4, column: 3, kind: "non-ambient-statement" },
     ]);
-    expect(result.diagnostics[1].message).toContain("ExpressionStatement");
+    expect(result.diagnostics[1]!.message).toContain("ExpressionStatement");
   });
 
   it("handles several TypeScript blocks without sharing declarations", () => {

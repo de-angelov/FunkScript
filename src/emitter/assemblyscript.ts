@@ -313,7 +313,7 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
         return `${head} ${checks}`;
       }
       default: {
-        const invalidFn = SCALAR_INVALID_EXPR[type] ?? SCALAR_INVALID_EXPR.f64;
+        const invalidFn = SCALAR_INVALID_EXPR[type] ?? SCALAR_INVALID_EXPR.f64!;
         return `if (${invalidFn(valExpr)}) ${failInput(type)}`;
       }
     }

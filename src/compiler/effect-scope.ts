@@ -54,15 +54,21 @@ export function applyEffectScopeElisionWithRanges(
           node.arguments.length === 1
         ) {
           const argument = node.arguments[0];
-          const type = checker.getTypeAtLocation(argument);
-          const typeArguments = getEffectTypeArguments(type, checker);
-          if (typeArguments && !referencesScope(typeArguments[2], checker)) {
-            edits.push({
-              start: node.getStart(sourceFile),
-              end: node.getEnd(),
-              argumentStart: argument.getStart(sourceFile),
-              argumentEnd: argument.getEnd(),
-            });
+          if (argument) {
+            const type = checker.getTypeAtLocation(argument);
+            const typeArguments = getEffectTypeArguments(type, checker);
+            if (
+              typeArguments &&
+              typeArguments[2] &&
+              !referencesScope(typeArguments[2], checker)
+            ) {
+              edits.push({
+                start: node.getStart(sourceFile),
+                end: node.getEnd(),
+                argumentStart: argument.getStart(sourceFile),
+                argumentEnd: argument.getEnd(),
+              });
+            }
           }
         }
         node.forEachChild(visit);
@@ -110,16 +116,22 @@ export function collectElidedEffectScopeOffsets(
         node.arguments.length === 1
       ) {
         const argument = node.arguments[0];
-        const leading = typescript.slice(
-          argument.getFullStart(),
-          argument.getStart(sourceFile),
-        );
-        const match = /\/\*@fs-scope:(\d+)\*\//.exec(leading);
-        if (match) {
-          const type = checker.getTypeAtLocation(argument);
-          const typeArguments = getEffectTypeArguments(type, checker);
-          if (typeArguments && !referencesScope(typeArguments[2], checker)) {
-            elided.add(Number(match[1]));
+        if (argument) {
+          const leading = typescript.slice(
+            argument.getFullStart(),
+            argument.getStart(sourceFile),
+          );
+          const match = /\/\*@fs-scope:(\d+)\*\//.exec(leading);
+          if (match) {
+            const type = checker.getTypeAtLocation(argument);
+            const typeArguments = getEffectTypeArguments(type, checker);
+            if (
+              typeArguments &&
+              typeArguments[2] &&
+              !referencesScope(typeArguments[2], checker)
+            ) {
+              elided.add(Number(match[1]));
+            }
           }
         }
       }

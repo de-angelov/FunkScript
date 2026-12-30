@@ -27,13 +27,14 @@ export function schemaSource(
     item: ImportDeclaration | ExportFromDeclaration,
     from: string,
   ): string | undefined => {
+    const firstPart = item.source.parts[0];
     if (
       (item.kind === "ImportDeclaration" && item.isSideEffect) ||
       item.source.parts.length !== 1 ||
-      item.source.parts[0].kind !== "StringRawPart"
+      firstPart?.kind !== "StringRawPart"
     )
       return undefined;
-    const source = item.source.parts[0].value;
+    const source = firstPart.value;
     return resolveFunModule(from, source, exists);
   };
 

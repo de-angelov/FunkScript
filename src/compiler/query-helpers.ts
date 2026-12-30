@@ -144,6 +144,7 @@ export function decomposeEffectType(
   if (!args) return undefined;
 
   const [success, error, requirements] = args;
+  if (!success || !error || !requirements) return undefined;
   return {
     success: formatType(checker, success, enclosingNode),
     error: formatType(checker, error, enclosingNode),

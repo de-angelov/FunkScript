@@ -12,6 +12,7 @@ function missingNullishVariants(patterns: Pattern[]): VariantInfo[] {
     if (
       pattern.constructorName.name === "Some" &&
       pattern.args.length === 1 &&
+      arg &&
       isCatchAllBranch(arg)
     )
       success = true;

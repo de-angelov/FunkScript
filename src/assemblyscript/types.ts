@@ -48,7 +48,7 @@ export function parseArrayElementType(t: string): string | null {
   const trimmed = t.trim();
   if (trimmed.endsWith("[]")) return trimmed.slice(0, -2).trim();
   const match = /^Array<(.+)>$/.exec(trimmed);
-  if (match) return match[1].trim();
+  if (match?.[1]) return match[1].trim();
   return null;
 }
 

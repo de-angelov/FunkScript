@@ -328,8 +328,14 @@ export function decodeCheckedRecord<
     const raw: unknown = present ? Reflect.get(input, key) : undefined;
     const hadOwn = present || option;
     if (!hadOwn) continue;
+    const adapter = adapters[key];
     Object.defineProperty(output, key, {
-      value: optional && raw === undefined ? undefined : adapters[key](raw),
+      value:
+        optional && raw === undefined
+          ? undefined
+          : adapter
+            ? adapter(raw)
+            : raw,
       enumerable: true,
       configurable: true,
       writable: true,

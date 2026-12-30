@@ -664,7 +664,8 @@ export class Emitter {
 
   public recordFields(name: string): Map<string, RecordFieldInfo> | undefined {
     for (let i = this.recordScopes.length - 1; i >= 0; i--) {
-      if (this.recordScopes[i].has(name)) return this.recordScopes[i].get(name);
+      const scope = this.recordScopes[i];
+      if (scope?.has(name)) return scope.get(name);
     }
     return undefined;
   }
@@ -693,8 +694,9 @@ export class Emitter {
 
   public getTypeNodeForIdentifier(name: string): TypeNode | undefined {
     for (let i = this.variableTypeScopes.length - 1; i >= 0; i--) {
-      if (this.variableTypeScopes[i].has(name)) {
-        return this.variableTypeScopes[i].get(name);
+      const scope = this.variableTypeScopes[i];
+      if (scope?.has(name)) {
+        return scope.get(name);
       }
     }
     return this.bindings.get(name)?.typeAnnotation;
@@ -712,8 +714,8 @@ export class Emitter {
   ): TypeNode | undefined {
     if (expr.kind === "Identifier") {
       for (let i = this.variableTypeScopes.length - 1; i >= 0; i--) {
-        if (this.variableTypeScopes[i].has(expr.name))
-          return this.variableTypeScopes[i].get(expr.name);
+        const scope = this.variableTypeScopes[i];
+        if (scope?.has(expr.name)) return scope.get(expr.name);
       }
       if (visited.has(expr.name)) return undefined;
       const binding = this.bindings.get(expr.name);
@@ -831,7 +833,8 @@ export class Emitter {
           effect.callee.object.span.start.offset,
         )) &&
       effect.callee.property.name === "succeed" &&
-      effect.args.length === 1
+      effect.args.length === 1 &&
+      effect.args[0] !== undefined
     ) {
       success = this.getTypeNodeForExpression(effect.args[0]);
     }
@@ -1233,8 +1236,9 @@ export class Emitter {
   }
 
   public emitStringLiteral(lit: StringLiteral): string {
-    if (lit.parts.length === 1 && lit.parts[0].kind === "StringRawPart") {
-      return JSON.stringify(lit.parts[0].value);
+    const firstPart = lit.parts[0];
+    if (lit.parts.length === 1 && firstPart?.kind === "StringRawPart") {
+      return JSON.stringify(firstPart.value);
     }
     const template = lit.parts
       .map((p) => {
@@ -1290,13 +1294,15 @@ export class Emitter {
       const param = isPipeline ? "__v" : "__v: any";
       return `((${param}) => { ${logger}.log(__v); return __v; })`;
     }
+    const firstArg = args[0]!;
     const label =
-      isPipeline || args.length > 1 ? this.emitExpression(args[0]) : undefined;
+      isPipeline || args.length > 1 ? this.emitExpression(firstArg) : undefined;
     const param = label === undefined ? "__v" : this.freshName("__v");
     const logged = label === undefined ? param : `${label}, ${param}`;
     const tap = `((${param}) => { ${logger}.log(${logged}); return ${param}; })`;
     if (isPipeline) return tap;
-    const value = this.emitExpression(args.length === 1 ? args[0] : args[1]);
+    const valueExpr = args.length === 1 ? firstArg : args[1]!;
+    const value = this.emitExpression(valueExpr);
     return `${tap}(${value})`;
   }
 
@@ -1395,9 +1401,10 @@ export class Emitter {
           : "a schema and optionally an input";
       throw new FunkScriptError(`${name} expects ${expected}.`, expr.span);
     }
-    if (name === "decodeSync" && inputs.length)
-      this.checkRepeatedDecode(inputs[0], { ...expr, args: [schema] });
-    return this.emitCodec(name, schema, inputs[0]);
+    const firstInput = inputs[0];
+    if (name === "decodeSync" && firstInput)
+      this.checkRepeatedDecode(firstInput, { ...expr, args: [schema] });
+    return this.emitCodec(name, schema, firstInput);
   }
 
   private checkRepeatedDecode(input: Expression, stage: Expression): void {
@@ -1414,7 +1421,7 @@ export class Emitter {
     if (
       stage.kind !== "CallExpression" ||
       stage.args.length !== 1 ||
-      stage.args[0].kind !== "UpperIdentifier" ||
+      stage.args[0]?.kind !== "UpperIdentifier" ||
       stage.args[0].name !== name
     )
       return;

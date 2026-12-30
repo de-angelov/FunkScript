@@ -125,7 +125,11 @@ function isIdentifierToken(token: Token | undefined): boolean {
 
 function skipLayoutTokens(tokens: readonly Token[], index: number): number {
   let current = index;
-  while (current < tokens.length && isLayoutToken(tokens[current])) current++;
+  while (current < tokens.length) {
+    const token = tokens[current];
+    if (!token || !isLayoutToken(token)) break;
+    current++;
+  }
   return current;
 }
 
@@ -136,17 +140,22 @@ function isBindingNamePosition(
   let current = index;
   while (true) {
     let previous = current - 1;
-    while (
-      previous >= 0 &&
-      (tokens[previous].type === TokenType.INDENT ||
-        tokens[previous].type === TokenType.DEDENT)
-    ) {
+    while (previous >= 0) {
+      const prevToken = tokens[previous];
+      if (
+        !prevToken ||
+        (prevToken.type !== TokenType.INDENT &&
+          prevToken.type !== TokenType.DEDENT)
+      ) {
+        break;
+      }
       previous--;
     }
-    if (previous < 0 || tokens[previous].type === TokenType.NEWLINE) {
+    const prevToken = previous >= 0 ? tokens[previous] : undefined;
+    if (!prevToken || prevToken.type === TokenType.NEWLINE) {
       return true;
     }
-    const type = tokens[previous].type;
+    const type = prevToken.type;
     if (
       type === TokenType.EXPORT ||
       type === TokenType.MUT ||
@@ -174,29 +183,37 @@ function scanBraceMembers(
 
   const flush = (endIndex: number) => {
     let start = segmentStart;
-    while (start < endIndex && isLayoutToken(tokens[start])) start++;
+    while (start < endIndex) {
+      const tok = tokens[start];
+      if (!tok || !isLayoutToken(tok)) break;
+      start++;
+    }
     if (start >= endIndex) return;
-    if (!isIdentifierToken(tokens[start])) return;
+    const startToken = tokens[start];
+    if (!startToken || !isIdentifierToken(startToken)) return;
     if (tokens[start + 1]?.type !== TokenType.COLON) return;
     let last = endIndex - 1;
-    while (last > start + 1 && isLayoutToken(tokens[last])) last--;
+    while (last > start + 1) {
+      const tok = tokens[last];
+      if (!tok || !isLayoutToken(tok)) break;
+      last--;
+    }
     const detailStart = start + 2;
+    const detailStartTok = tokens[detailStart];
+    const lastTok = tokens[last];
     const detail =
-      last >= detailStart
+      last >= detailStart && detailStartTok && lastTok
         ? source
-            .slice(
-              tokens[detailStart].span.start.offset,
-              tokens[last].span.end.offset,
-            )
+            .slice(detailStartTok.span.start.offset, lastTok.span.end.offset)
             .trim()
         : "";
     if (options.requireDetail && !detail) return;
-    members.push({ name: tokens[start].value, detail });
+    members.push({ name: startToken.value, detail });
   };
 
   for (let i = openBraceIndex + 1; i < tokens.length; i++) {
     const token = tokens[i];
-    if (token.type === TokenType.EOF) break;
+    if (!token || token.type === TokenType.EOF) break;
     if (
       braceDepth === 1 &&
       parenDepth === 0 &&
@@ -249,7 +266,7 @@ function findDeclarationBodyStart(
   name: string,
 ): number | null {
   for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].type !== keyword) continue;
+    if (tokens[i]?.type !== keyword) continue;
     const nameToken = tokens[i + 1];
     if (
       nameToken?.type !== TokenType.UPPER_IDENTIFIER ||
@@ -258,12 +275,16 @@ function findDeclarationBodyStart(
       continue;
     }
     let cursor = i + 2;
-    while (
-      cursor < tokens.length &&
-      tokens[cursor].type !== TokenType.EQ &&
-      tokens[cursor].type !== TokenType.NEWLINE &&
-      tokens[cursor].type !== TokenType.EOF
-    ) {
+    while (cursor < tokens.length) {
+      const cur = tokens[cursor];
+      if (
+        !cur ||
+        cur.type === TokenType.EQ ||
+        cur.type === TokenType.NEWLINE ||
+        cur.type === TokenType.EOF
+      ) {
+        break;
+      }
       cursor++;
     }
     if (tokens[cursor]?.type !== TokenType.EQ) continue;
@@ -277,15 +298,20 @@ function findBindingBodyStart(
   name: string,
 ): number | null {
   for (let i = 0; i < tokens.length; i++) {
-    if (!isIdentifierToken(tokens[i]) || tokens[i].value !== name) continue;
+    const tok = tokens[i];
+    if (!tok || !isIdentifierToken(tok) || tok.value !== name) continue;
     if (!isBindingNamePosition(tokens, i)) continue;
     let cursor = i + 1;
-    while (
-      cursor < tokens.length &&
-      tokens[cursor].type !== TokenType.EQ &&
-      tokens[cursor].type !== TokenType.NEWLINE &&
-      tokens[cursor].type !== TokenType.EOF
-    ) {
+    while (cursor < tokens.length) {
+      const cur = tokens[cursor];
+      if (
+        !cur ||
+        cur.type === TokenType.EQ ||
+        cur.type === TokenType.NEWLINE ||
+        cur.type === TokenType.EOF
+      ) {
+        break;
+      }
       cursor++;
     }
     if (tokens[cursor]?.type !== TokenType.EQ) continue;
@@ -356,7 +382,7 @@ function scanUnionVariants(
   let angleDepth = 0;
   for (let i = bodyStart; i < tokens.length; i++) {
     const token = tokens[i];
-    if (token.type === TokenType.EOF) break;
+    if (!token || token.type === TokenType.EOF) break;
     if (
       token.span.start.line > declarationLine &&
       token.span.start.column === 1 &&
@@ -674,9 +700,10 @@ export function collectExportedSymbolsFromText(
   for (const found of text.matchAll(
     /^\s*export\s+(?:(?:schema|error|service|tailrec)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
   )) {
-    if (seen.has(found[1])) continue;
+    const name = found[1];
+    if (!name || seen.has(name)) continue;
     results.push({
-      name: found[1],
+      name,
       kind: CompletionItemKind.Variable,
       detail: "export",
     });
@@ -698,6 +725,7 @@ export function collectNamespaceImports(
   )) {
     const localName = match[1];
     const modulePath = match[2];
+    if (!localName || !modulePath) continue;
     const targetDoc = resolveModuleDoc(uri, modulePath, documents);
     if (targetDoc) {
       namespaces.set(localName, { doc: targetDoc, modulePath });
@@ -723,6 +751,7 @@ export function collectImportedSymbols(
   )) {
     const specList = match[1];
     const modulePath = match[2];
+    if (!specList || !modulePath) continue;
     const targetDoc = resolveModuleDoc(uri, modulePath, documents);
     if (!targetDoc) continue;
     for (const rawSpec of specList.split(",")) {
@@ -732,8 +761,8 @@ export function collectImportedSymbols(
         /^([\p{ID_Start}_$][\p{ID_Continue}$]*)\s+as\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)$/u.exec(
           cleaned,
         );
-      const exportedName = aliasMatch ? aliasMatch[1] : cleaned;
-      const localName = aliasMatch ? aliasMatch[2] : cleaned;
+      const exportedName = aliasMatch?.[1] ?? cleaned;
+      const localName = aliasMatch?.[2] ?? cleaned;
       imported.set(localName, { doc: targetDoc, exportedName, modulePath });
     }
   }

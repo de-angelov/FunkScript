@@ -45,7 +45,7 @@ export function emitTaggedMatch(
   );
   const visible = candidates.filter(([name]) => !name.startsWith("import("));
   const chosen = visible.length ? visible : candidates;
-  if (chosen.length !== 1) return undefined;
+  if (chosen.length !== 1 || !chosen[0]) return undefined;
   const [name] = chosen[0];
   const source = expression ?? pipelineSource;
   const localSource =
@@ -165,7 +165,7 @@ function findLocalBinding(
 ): { init: Expression; isMut: boolean } | undefined {
   let binding: { init: Expression; isMut: boolean } | undefined;
   for (let i = ctx.localBindingScopes.length - 1; i >= 0; i--) {
-    binding = ctx.localBindingScopes[i].get(name);
+    binding = ctx.localBindingScopes[i]?.get(name);
     if (binding) break;
   }
   if (!binding && ctx.parameterScopes.some((scope) => scope.has(name)))

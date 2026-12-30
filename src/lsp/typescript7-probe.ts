@@ -229,7 +229,7 @@ export function inspectEditorTypeScript<T>(
   syncJsxProbeIntrinsic(files, options.jsx);
   const includeNodeTypes = [
     ...(options.nodeImportsFrom ?? "").matchAll(/\bfrom\s*["']([^"']+)["']/g),
-  ].some((match) => nodeModules.has(match[1]));
+  ].some((match) => match[1] !== undefined && nodeModules.has(match[1]));
   const api = options.reuseNativeProcess ? reusableEditorApi() : new API();
   try {
     const compilerOptions: RawCompilerOptions = {

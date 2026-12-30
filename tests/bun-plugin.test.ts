@@ -196,7 +196,7 @@ describe("Bun Plugin (bun-plugin-funkscript)", () => {
         "if (__funkscript_effect.Effect.isEffect(main)) await __funkscript_effect.Effect.runPromise(main);",
       );
     } finally {
-      process.argv[1] = origArgv1;
+      if (origArgv1 !== undefined) process.argv[1] = origArgv1;
       await fs.rm(tempDir, { recursive: true, force: true });
     }
   });
@@ -243,7 +243,7 @@ describe("Bun Plugin (bun-plugin-funkscript)", () => {
         "__funkscript_effect.Effect.isEffect(main)",
       );
     } finally {
-      process.argv[1] = origArgv1;
+      if (origArgv1 !== undefined) process.argv[1] = origArgv1;
       await fs.rm(tempDir, { recursive: true, force: true });
     }
   });

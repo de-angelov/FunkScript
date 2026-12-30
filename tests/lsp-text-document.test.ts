@@ -73,7 +73,7 @@ describe("LSP TextDocument helpers", () => {
       line: 1,
       character: "x = greet(".length,
     });
-    expect(sigHelp?.signatures[0].label).toContain("name: string");
+    expect(sigHelp?.signatures[0]!.label).toContain("name: string");
 
     const thunkSource = "a = 1\r\nb = Effect.sync(() => a + 1)\r\n";
     const thunkActions = findThunkPipelineCodeActions(thunkSource, uri, {

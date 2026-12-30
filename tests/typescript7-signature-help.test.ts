@@ -15,12 +15,12 @@ declare function choose(value: number): number;
 const value = choose(${marker});`;
     const help = signatureHelpTypeScript7(file, source, marker, 0, new Map());
     expect(help?.signatures).toHaveLength(2);
-    expect(help?.signatures[0].label).toContain("value: string");
-    expect(help?.signatures[1].label).toContain("value: number");
-    expect(help?.signatures[0].parameters?.map((item) => item.label)).toEqual([
+    expect(help?.signatures[0]!.label).toContain("value: string");
+    expect(help?.signatures[1]!.label).toContain("value: number");
+    expect(help?.signatures[0]!.parameters?.map((item) => item.label)).toEqual([
       "value",
     ]);
-    expect(help?.signatures[0].documentation).toMatchObject({
+    expect(help?.signatures[0]!.documentation).toMatchObject({
       value: "Select by text.",
     });
   });
@@ -40,7 +40,7 @@ const value = choose(${marker});`;
         ],
       ]),
     );
-    expect(help?.signatures[0].label).toContain("count: number");
+    expect(help?.signatures[0]!.label).toContain("count: number");
   });
 
   it("uses updated virtual documents across repeated requests", () => {
@@ -62,10 +62,10 @@ const value = current(${marker});`;
       "export const current = (count: number, enabled: boolean) => enabled;",
     );
 
-    expect(first?.signatures[0].label).toContain("value: string");
-    expect(updated?.signatures[0].label).toContain("count: number");
-    expect(updated?.signatures[0].label).toContain("enabled: boolean");
-    expect(updated?.signatures[0].label).not.toContain("value: string");
+    expect(first?.signatures[0]!.label).toContain("value: string");
+    expect(updated?.signatures[0]!.label).toContain("count: number");
+    expect(updated?.signatures[0]!.label).toContain("enabled: boolean");
+    expect(updated?.signatures[0]!.label).not.toContain("value: string");
   });
 
   it("recreates the native process after a failed inspection", () => {
@@ -86,7 +86,7 @@ declare function choose(value: number): number;
 const value = choose(${marker});`;
     expect(
       signatureHelpTypeScript7(file, source, marker, 0, new Map())
-        ?.signatures[0].label,
+        ?.signatures[0]!.label,
     ).toContain("value: number");
   });
 
@@ -100,7 +100,7 @@ declare const ${marker}: any;
 const value = current(${marker});`;
       const signature = () =>
         signatureHelpTypeScript7(entry, source, marker, 0, new Map())
-          ?.signatures[0].label;
+          ?.signatures[0]!.label;
       writeFileSync(
         dependency,
         "export const current = (value: string) => value;",

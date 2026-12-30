@@ -31,7 +31,7 @@ function extractTypedHoleCallMessage(node: ts.Node): string | undefined {
     return undefined;
   }
   const stmt = arrow.body.statements[0];
-  if (!ts.isThrowStatement(stmt) || !stmt.expression) {
+  if (!stmt || !ts.isThrowStatement(stmt) || !stmt.expression) {
     return undefined;
   }
   if (!ts.isNewExpression(stmt.expression)) {
@@ -42,14 +42,20 @@ function extractTypedHoleCallMessage(node: ts.Node): string | undefined {
     return undefined;
   }
   const args = stmt.expression.arguments;
-  if (!args || args.length !== 1 || !ts.isStringLiteral(args[0])) {
+  const firstArg = args?.[0];
+  if (
+    !args ||
+    args.length !== 1 ||
+    !firstArg ||
+    !ts.isStringLiteral(firstArg)
+  ) {
     return undefined;
   }
   const prefix = "Typed hole reached: ";
-  if (!args[0].text.startsWith(prefix)) {
+  if (!firstArg.text.startsWith(prefix)) {
     return undefined;
   }
-  return args[0].text.slice(prefix.length);
+  return firstArg.text.slice(prefix.length);
 }
 
 function collectTsHoleCalls(sourceFile: ts.SourceFile): TsHoleMatch[] {
@@ -221,9 +227,10 @@ export function resolveFileHoles(
     }
 
     let expectedType: string | undefined;
-    if (matchedIdx !== -1) {
+    const matchedHole = matchedIdx !== -1 ? tsHoles[matchedIdx] : undefined;
+    if (matchedHole) {
       usedTsIndices.add(matchedIdx);
-      expectedType = resolveHoleExpectedType(tsHoles[matchedIdx].call, checker);
+      expectedType = resolveHoleExpectedType(matchedHole.call, checker);
     }
 
     queriedHoles.push({

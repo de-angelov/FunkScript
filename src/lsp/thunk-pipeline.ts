@@ -44,9 +44,8 @@ export function findThunkPipelineCodeActions(
       node.callee.object.name === "Effect" &&
       THUNK_CONSTRUCTORS.has(node.callee.property.name);
     if (!simpleFunction && !effectConstructor) return;
-    if (node.args.length !== 1 || node.args[0].kind !== "FunctionExpression")
-      return;
     const fn = node.args[0];
+    if (node.args.length !== 1 || fn?.kind !== "FunctionExpression") return;
     if (
       fn.params.length ||
       fn.typeParams?.length ||

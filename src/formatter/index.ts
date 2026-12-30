@@ -155,7 +155,9 @@ export class Formatter {
     const lines: string[] = [];
     for (let i = 0; i < comments.length; i++) {
       const c = comments[i];
-      if (i > 0 && c.line - comments[i - 1].line > 1) {
+      if (!c) continue;
+      const prev = i > 0 ? comments[i - 1] : undefined;
+      if (prev && c.line - prev.line > 1) {
         lines.push("");
       }
       lines.push(`${indentStr}${c.text}`);
@@ -163,7 +165,8 @@ export class Formatter {
 
     const lastComment = comments[comments.length - 1];
     const nodeSpan = "span" in node ? node.span : undefined;
-    const blankAfter = nodeSpan && nodeSpan.start.line - lastComment.line > 1;
+    const blankAfter =
+      nodeSpan && lastComment && nodeSpan.start.line - lastComment.line > 1;
 
     return lines.join("\n") + "\n" + (blankAfter ? "\n" : "");
   }
@@ -192,8 +195,10 @@ export class Formatter {
           inner.kind === "ExportDefaultDeclaration") &&
           formatted.includes("\n"));
       if (index > 0) {
-        const blank =
-          decl.span.start.line - this.ast.body[index - 1].span.end.line > 1;
+        const prevDecl = this.ast.body[index - 1];
+        const blank = prevDecl
+          ? decl.span.start.line - prevDecl.span.end.line > 1
+          : false;
         result += previousMulti || multi || blank ? "\n\n" : "\n";
       }
       result +=
@@ -296,39 +301,46 @@ export class Formatter {
       return pos.line < line || (pos.line === line && pos.column < column);
     };
     for (const specifier of decl.specifiers) {
-      while (
-        commentIndex < comments.length &&
-        before(
-          comments[commentIndex],
-          specifier.span.start.line,
-          specifier.span.start.column,
-        )
-      ) {
-        const comment = comments[commentIndex++];
+      while (commentIndex < comments.length) {
+        const candidate = comments[commentIndex];
         if (
-          comment.isTrailing &&
-          position(comment).line === decl.span.start.line
+          !candidate ||
+          !before(
+            candidate,
+            specifier.span.start.line,
+            specifier.span.start.column,
+          )
         ) {
-          lines[0] += `  ${comment.text}`;
+          break;
+        }
+        commentIndex++;
+        if (
+          candidate.isTrailing &&
+          position(candidate).line === decl.span.start.line
+        ) {
+          lines[0] += `  ${candidate.text}`;
         } else {
-          lines.push(`${indent}${comment.text}`);
+          lines.push(`${indent}${candidate.text}`);
         }
       }
       const name = specifier.imported.name;
       const alias =
         specifier.local.name === name ? "" : ` as ${specifier.local.name}`;
       let line = `${indent}${specifier.isTypeOnly ? "type " : ""}${name}${alias},`;
+      const trailingComment = comments[commentIndex];
       if (
-        commentIndex < comments.length &&
-        comments[commentIndex].isTrailing &&
-        position(comments[commentIndex]).line === specifier.span.end.line
+        trailingComment &&
+        trailingComment.isTrailing &&
+        position(trailingComment).line === specifier.span.end.line
       ) {
-        line += `  ${comments[commentIndex++].text}`;
+        line += `  ${trailingComment.text}`;
+        commentIndex++;
       }
       lines.push(line);
     }
     while (commentIndex < comments.length) {
-      lines.push(`${indent}${comments[commentIndex++].text}`);
+      const restComment = comments[commentIndex++];
+      if (restComment) lines.push(`${indent}${restComment.text}`);
     }
     lines.push(rendered.slice(close));
     return lines.join("\n");
@@ -569,7 +581,7 @@ export class Formatter {
     if (init.kind === "MatchExpression") {
       const isSingleLine =
         init.arms.length > 0 &&
-        init.arms[0].span.start.line === init.span.start.line &&
+        init.arms[0]?.span.start.line === init.span.start.line &&
         init.arms.every((a) => a.body.kind !== "BlockStatement");
       if (!isSingleLine) {
         return `\n${this.spaces(indent + this.indentSize)}${this.formatMatchExpression(init, indent + this.indentSize)}`;
@@ -605,15 +617,17 @@ export class Formatter {
   }
 
   private shouldExpandPipeline(chain: PipelineChain, indent: number): boolean {
-    const lastStep = chain.steps[chain.steps.length - 1].expr;
+    const lastStep = chain.steps[chain.steps.length - 1]?.expr;
     if (
       this.inlinePipelineDepth > 0 &&
+      lastStep &&
       chain.head.span.start.line === lastStep.span.end.line
     ) {
       return false;
     }
     if (chain.steps.length > 1) return true;
-    const firstStep = chain.steps[0].expr;
+    const firstStep = chain.steps[0]?.expr;
+    if (!firstStep) return false;
     if (
       chain.head.span.end.line < firstStep.span.start.line ||
       chain.head.kind === "EffectBlockExpression"
@@ -748,6 +762,7 @@ export class Formatter {
     for (let i = 0; i < items.length; i++) {
       before(i);
       const item = items[i];
+      if (!item) continue;
       const itemSpan = "span" in item ? item.span : undefined;
       const leading = this.formatLeadingComments(item, itemIndent);
       const attached = comments?.after.get(i);
@@ -759,7 +774,7 @@ export class Formatter {
       lines.push(`${leading}${itemIndent}${formatItem(item, i)}${trailing}`);
       if (i < items.length - 1) {
         const next = items[i + 1];
-        const nextSpan = "span" in next ? next.span : undefined;
+        const nextSpan = next && "span" in next ? next.span : undefined;
         if (
           nextSpan &&
           itemSpan &&
@@ -789,7 +804,7 @@ export class Formatter {
     const isSingleReturn =
       !preserveSingleReturn &&
       stmt.statements.length === 1 &&
-      stmt.statements[0].kind === "ReturnStatement" &&
+      stmt.statements[0]?.kind === "ReturnStatement" &&
       !stmt.finalExpression;
 
     const items: ASTNode[] = stmt.finalExpression
@@ -800,7 +815,7 @@ export class Formatter {
         if (i >= stmt.statements.length) {
           return this.formatExpression(stmt.finalExpression!, indent);
         }
-        const s = stmt.statements[i];
+        const s = stmt.statements[i]!;
         return isSingleReturn && s.kind === "ReturnStatement"
           ? this.formatExpression(s.argument, indent)
           : this.formatStatement(s, indent);
@@ -841,12 +856,12 @@ export class Formatter {
         }
         const arrow =
           expr.hasReturnBind && i === expr.body.length - 1 ? "=> " : "";
-        return arrow + this.formatEffectStatement(expr.body[i], innerIndent);
+        return arrow + this.formatEffectStatement(expr.body[i]!, innerIndent);
       },
       end.line,
     );
 
-    if (keepInline && !lines[0].includes("\n")) {
+    if (keepInline && lines[0] && !lines[0].includes("\n")) {
       const inline = `${prefix} { ${lines[0].trimStart()} }`;
       if (indent + inline.length + closingComment.length <= this.lineWidth)
         return inline + closingComment;
@@ -863,7 +878,7 @@ export class Formatter {
       stmtIndent,
       (_item, i) =>
         i < expr.body.length
-          ? this.formatEffectStatement(expr.body[i], innerIndent)
+          ? this.formatEffectStatement(expr.body[i]!, innerIndent)
           : `=> ${this.formatExpression(expr.finalExpression, innerIndent)}`,
       expr.span.end.line,
       expr,
@@ -901,7 +916,7 @@ export class Formatter {
     const keyword = expr.isCatch ? "catch" : "match";
     const isSingleLine =
       expr.arms.length > 0 &&
-      expr.arms[0].span.start.line === expr.span.start.line &&
+      expr.arms[0]?.span.start.line === expr.span.start.line &&
       expr.arms.every((a) => a.body.kind !== "BlockStatement");
 
     if (isSingleLine) {
@@ -1006,7 +1021,7 @@ export class Formatter {
     const expanded =
       commented ||
       entries.length >= 3 ||
-      entries[0].span.start.line > expr.span.start.line ||
+      (entries[0]?.span.start.line ?? 0) > expr.span.start.line ||
       entries.some((e) => e.span.end.line > e.span.start.line);
     // Render each subtree once. Measuring by reformatting doubles the work at each level.
     const rendered = expanded
@@ -1079,7 +1094,7 @@ export class Formatter {
       this.formatExpression(e, childIndent),
     );
     const multiline =
-      expr.elements[0].span.start.line > expr.span.start.line ||
+      (expr.elements[0]?.span.start.line ?? 0) > expr.span.start.line ||
       expr.elements.some((e) => e.span.end.line > e.span.start.line);
     if (!multiline) {
       const inline = elements.join(", ");
@@ -1193,6 +1208,7 @@ export class Formatter {
 
     const lastArg = expr.args[expr.args.length - 1];
     const isMultilineBlock =
+      lastArg !== undefined &&
       lastArg.kind === "FunctionExpression" &&
       (lastArg.body.kind === "BlockStatement" ||
         lastArg.body.kind === "MatchExpression" ||
@@ -1418,7 +1434,7 @@ export class Formatter {
           node.typeArgs && node.typeArgs.length > 0
             ? `<${node.typeArgs.map((t) => this.formatType(t, indent)).join(", ")}>`
             : "";
-        return `${node.name.name[0].toUpperCase()}${node.name.name.slice(1)}${typeArgs}`;
+        return `${(node.name.name[0] ?? "").toUpperCase()}${node.name.name.slice(1)}${typeArgs}`;
       }
       case "FunctionTypeNode": {
         const params = node.params

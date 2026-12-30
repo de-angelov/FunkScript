@@ -82,7 +82,8 @@ export function genericExportResolver(
       if (
         (name === "Array" || name === "Option") &&
         containerArity === 1 &&
-        type.typeArgs?.length === 1
+        type.typeArgs?.length === 1 &&
+        type.typeArgs[0]
       )
         return supportsNested(type.typeArgs[0]);
       if (!type.typeArgs?.length)

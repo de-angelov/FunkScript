@@ -21,7 +21,7 @@ export function findErrorChannelCodeActions(
     const match = message.match(
       /Effect error channel mismatch: expected (.+), got (.+)\./,
     );
-    if (!match) continue;
+    if (!match?.[1] || !match[2]) continue;
     const expected = match[1].trim();
     const actual = match[2].trim();
     const diagRange = diagnostic.range ?? range;

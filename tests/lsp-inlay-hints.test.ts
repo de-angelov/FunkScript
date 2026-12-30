@@ -140,7 +140,7 @@ export c = 3
       end: { line: 2, character: 20 },
     });
     expect(hints.length).toBe(1);
-    expect(hints[0].position.line).toBe(2);
+    expect(hints[0]!.position.line).toBe(2);
   });
 
   it("handles textDocument/inlayHint JSON-RPC request on FunkScriptLspServer", async () => {

@@ -18,7 +18,7 @@ export function kernelSource({
       .join("\n");
     let opDef = "";
     const firstType = elemTypes[0];
-    if (elemTypes.every((t) => t === firstType)) {
+    if (firstType !== undefined && elemTypes.every((t) => t === firstType)) {
       const asElem = assemblyScriptValueType(firstType);
       const branches = elemTypes
         .map((_, fi) => `if (index == ${fi}) return this._${fi};`)
@@ -35,6 +35,7 @@ export function kernelSource({
 
     for (let fi = 0; fi < elemTypes.length; fi++) {
       const t = elemTypes[fi];
+      if (!t) continue;
       const asType = assemblyScriptValueType(t);
       compileSource += `export function __fs_get_${clsName}_${fi}(o: ${clsName}): ${asType} { return o._${fi}; }\n`;
     }

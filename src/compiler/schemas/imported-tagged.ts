@@ -97,7 +97,7 @@ export function taggedExportResolver({
     }
     if (found.length !== 1) return undefined;
     const candidate = found[0];
-    if (candidate.kind === "other") return undefined;
+    if (!candidate || candidate.kind === "other") return undefined;
     if (candidate.kind === "reexport") {
       const target = targetOf(candidate.declaration, file);
       return target

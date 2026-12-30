@@ -75,7 +75,9 @@ function firstCursorAtOrAfter(
   let high = cursors.length;
   while (low < high) {
     const middle = low + ((high - low) >>> 1);
-    if (compareCursor(cursors[middle], line, character) < 0) low = middle + 1;
+    const midCursor = cursors[middle];
+    if (midCursor && compareCursor(midCursor, line, character) < 0)
+      low = middle + 1;
     else high = middle;
   }
   return low;
@@ -113,8 +115,10 @@ function candidatesForPositions(
     if (first === afterLast) return false;
     const candidate = toCandidate(node);
     if (candidate)
-      for (let cursor = first; cursor < afterLast; cursor++)
-        candidates[cursors[cursor].index].push(candidate);
+      for (let cursor = first; cursor < afterLast; cursor++) {
+        const entry = cursors[cursor];
+        if (entry) candidates[entry.index]?.push(candidate);
+      }
   });
   return candidates;
 }
@@ -189,13 +193,14 @@ export function findSelectionRanges(
     : positions.map(() => [] as Candidate[]);
   for (let index = 0; index < positions.length; index++) {
     const position = positions[index];
+    if (!position) continue;
     if (!parsed.ast) {
       results.push(
         fallbackSelection(position, parsed.tokens, lines, documentRange),
       );
       continue;
     }
-    const candidates = candidatesByPosition[index];
+    const candidates = candidatesByPosition[index] ?? [];
     // Nested nodes can share a span (for example a wrapper and its child).
     // Deduplicate before building the ancestor chain.
     const unique = new Map<string, Candidate>();

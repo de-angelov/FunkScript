@@ -26,7 +26,9 @@ export function planBuildOutputs(
   const result = new Map<string, string>();
   const destinations = new Map<string, string>();
   for (let i = 0; i < files.length; i++) {
+    const sourceFile = files[i];
     const file = absoluteFiles[i];
+    if (!sourceFile || !file) continue;
     const extension = file.endsWith(".funx") ? ".tsx" : ".ts";
     let output: string;
     if (options.out && files.length === 1) {
@@ -46,7 +48,7 @@ export function planBuildOutputs(
         `Build output collision at '${destination}': ${previous ?? destination}, ${file}`,
       );
     destinations.set(destination, file);
-    result.set(files[i], destination);
+    result.set(sourceFile, destination);
   }
   return result;
 }

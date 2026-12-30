@@ -188,8 +188,8 @@ export function funkscriptPlugin(
     },
 
     async transform(code: string, id: string) {
-      const [cleanPath] = id.split("?");
-      const cleanId = cleanPath.split("#")[0];
+      const cleanPath = id.split("?")[0] ?? id;
+      const cleanId = cleanPath.split("#")[0] ?? cleanPath;
 
       if (!cleanId.endsWith(".fun") && !cleanId.endsWith(".funx")) {
         return null;
@@ -234,8 +234,8 @@ export function funkscriptPlugin(
     },
 
     handleHotUpdate(ctx) {
-      const [cleanPath] = ctx.file.split("?");
-      const cleanFile = cleanPath.split("#")[0];
+      const cleanPath = ctx.file.split("?")[0] ?? ctx.file;
+      const cleanFile = cleanPath.split("#")[0] ?? cleanPath;
       if (cleanFile.endsWith(".fun") || cleanFile.endsWith(".funx")) {
         return ctx.modules;
       }

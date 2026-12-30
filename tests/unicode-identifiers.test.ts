@@ -126,7 +126,7 @@ export schema 𐐀Shape = { id: String }
       line: 1,
       column: 8,
     });
-    expect(result.diagnostics[0].formatted).toContain(
+    expect(result.diagnostics[0]!.formatted).toContain(
       'export café: Number = "pas un nombre"',
     );
   });

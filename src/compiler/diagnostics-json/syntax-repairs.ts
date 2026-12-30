@@ -34,7 +34,7 @@ export function buildPrimitiveTypeHints(
           startColumn: diagnostic.column,
           endLine: diagnostic.line,
           endColumn: diagnostic.column + name.length,
-          replacement: spelling.replacement,
+          replacement: spelling.replacement!,
           description,
         },
       ],

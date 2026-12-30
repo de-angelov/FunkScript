@@ -24,7 +24,7 @@ export function parsePattern(ctx: PatternParserContext): Pattern {
       patterns,
       span: {
         start: pat.span.start,
-        end: patterns[patterns.length - 1].span.end,
+        end: patterns[patterns.length - 1]!.span.end,
       },
     };
   }
@@ -175,7 +175,7 @@ function parsePrimaryPattern(ctx: PatternParserContext): Pattern {
       TokenType.RPAREN,
       "Expected ')' after tuple pattern",
     );
-    if (!sawComma && elements.length === 1) {
+    if (!sawComma && elements.length === 1 && elements[0]) {
       return elements[0];
     }
     return {

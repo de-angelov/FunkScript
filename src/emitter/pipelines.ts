@@ -75,7 +75,8 @@ export function emitPipelineExpression(
   stages.unshift(curr);
   if (!deferredSource && stages[1]) tools.checkRepeatedDecode(curr, stages[1]);
 
-  let preferredCompanion = resolver.inferPipelineCompanion(stages[0]);
+  const firstStage = stages[0]!;
+  let preferredCompanion = resolver.inferPipelineCompanion(firstStage);
   const emittedStages = stages.map((s, idx) => {
     if (idx === 0) {
       return tools.withEmitContext({ inPipelineStage: false }, () => {
@@ -164,7 +165,7 @@ export function emitPipelineExpression(
         s.callee.name === "test" &&
         !ctx.isUserBinding("test", s.span.start.offset)
       ) {
-        if (s.args.length !== 1)
+        if (s.args.length !== 1 || !s.args[0])
           throw new FunkScriptError(
             "The test pipeline stage expects one RegExp argument.",
             s.span,
@@ -206,8 +207,8 @@ export function emitPipelineExpression(
       if (idx === 1 && s.kind === "MatchExpression" && !s.isCatch) {
         return tools.emitMatchExpression(
           s,
-          ctx.getTypeNodeForExpression(stages[0]),
-          stages[0],
+          ctx.getTypeNodeForExpression(firstStage),
+          firstStage,
           ctx.options.pipelineStageInputCompanions?.get(s.span.start.offset),
         );
       }
@@ -220,7 +221,7 @@ export function emitPipelineExpression(
     ? emittedStages.map((stage, index) =>
         index === 0
           ? stage
-          : `(__funkscriptPipelineValue) => __funkscriptPipelineStage(${stages[index].span.start.offset}, ${stage}, __funkscriptPipelineValue)`,
+          : `(__funkscriptPipelineValue) => __funkscriptPipelineStage(${stages[index]!.span.start.offset}, ${stage}, __funkscriptPipelineValue)`,
       )
     : emittedStages;
   const formattedStages = checkedStages.map((stage) =>

@@ -27,8 +27,10 @@ export function resolveDirectCalls(
     if (call.callee.kind !== "Identifier") continue;
     const name = call.callee.name;
     const directNode = directCallNodes.get(call.span.start.offset);
-    if (!directNode || isShadowed(call.span.start.offset, name)) continue;
-    const argType = checker.getTypeAtLocation(directNode.arguments[1]);
+    const directArg = directNode?.arguments[1];
+    if (!directNode || !directArg || isShadowed(call.span.start.offset, name))
+      continue;
+    const argType = checker.getTypeAtLocation(directArg);
 
     if (Object.hasOwn(COMPARISON_METHOD_MAP, name)) {
       const method = COMPARISON_METHOD_MAP[name];
@@ -79,7 +81,9 @@ export function resolveDirectCalls(
   }
 
   for (const [offset, node] of callCalleeNodes) {
-    const type = checker.getTypeAtLocation(node.arguments[1]);
+    const calleeArg = node.arguments[1];
+    if (!calleeArg) continue;
+    const type = checker.getTypeAtLocation(calleeArg);
     if (type.flags & (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.Never))
       continue;
     if (

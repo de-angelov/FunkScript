@@ -23,9 +23,9 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_SLASH_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[0].value).toBe("<");
-      expect(tokens[1].value).toBe("br");
-      expect(tokens[2].value).toBe("/>");
+      expect(tokens[0]?.value).toBe("<");
+      expect(tokens[1]?.value).toBe("br");
+      expect(tokens[2]?.value).toBe("/>");
     });
 
     it("tokenizes a capitalized component self-closing element", () => {
@@ -39,7 +39,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_SLASH_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[1].value).toBe("Avatar");
+      expect(tokens[1]?.value).toBe("Avatar");
     });
 
     it("tokenizes an element with text content and closing tag", () => {
@@ -57,13 +57,13 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[0].value).toBe("<");
-      expect(tokens[1].value).toBe("div");
-      expect(tokens[2].value).toBe(">");
-      expect(tokens[3].value).toBe("Hello, FunkScript!");
-      expect(tokens[4].value).toBe("</");
-      expect(tokens[5].value).toBe("div");
-      expect(tokens[6].value).toBe(">");
+      expect(tokens[0]?.value).toBe("<");
+      expect(tokens[1]?.value).toBe("div");
+      expect(tokens[2]?.value).toBe(">");
+      expect(tokens[3]?.value).toBe("Hello, FunkScript!");
+      expect(tokens[4]?.value).toBe("</");
+      expect(tokens[5]?.value).toBe("div");
+      expect(tokens[6]?.value).toBe(">");
     });
 
     it("tokenizes nested elements with text", () => {
@@ -87,7 +87,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[6].value).toBe("Inner Text");
+      expect(tokens[6]?.value).toBe("Inner Text");
     });
 
     it("tokenizes empty fragments (<> and </>) ", () => {
@@ -103,7 +103,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("Fragment content");
+      expect(tokens[2]?.value).toBe("Fragment content");
     });
 
     it("tokenizes member access components like <Icons.Close />", () => {
@@ -124,10 +124,10 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_SLASH_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[1].value).toBe("Icons");
-      expect(tokens[3].value).toBe("Close");
-      expect(tokens[4].value).toBe("size");
-      expect(tokens[7].value).toBe("24");
+      expect(tokens[1]?.value).toBe("Icons");
+      expect(tokens[3]?.value).toBe("Close");
+      expect(tokens[4]?.value).toBe("size");
+      expect(tokens[7]?.value).toBe("24");
     });
   });
 
@@ -145,8 +145,8 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_SLASH_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("disabled");
-      expect(tokens[3].value).toBe("autofocus");
+      expect(tokens[2]?.value).toBe("disabled");
+      expect(tokens[3]?.value).toBe("autofocus");
     });
 
     it("tokenizes string attributes", () => {
@@ -166,10 +166,10 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_SLASH_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("className");
-      expect(tokens[4].value).toBe("btn-primary");
-      expect(tokens[5].value).toBe("id");
-      expect(tokens[7].value).toBe("main");
+      expect(tokens[2]?.value).toBe("className");
+      expect(tokens[4]?.value).toBe("btn-primary");
+      expect(tokens[5]?.value).toBe("id");
+      expect(tokens[7]?.value).toBe("main");
     });
 
     it("tokenizes hyphenated and colon attribute names (aria, data, on:click)", () => {
@@ -194,10 +194,10 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_SLASH_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("data-testid");
-      expect(tokens[5].value).toBe("aria-label");
-      expect(tokens[8].value).toBe("on:input");
-      expect(tokens[11].value).toBe("handleInput");
+      expect(tokens[2]?.value).toBe("data-testid");
+      expect(tokens[5]?.value).toBe("aria-label");
+      expect(tokens[8]?.value).toBe("on:input");
+      expect(tokens[11]?.value).toBe("handleInput");
     });
 
     it("tokenizes embedded expressions in attributes", () => {
@@ -227,11 +227,11 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[2].value).toBe("count");
-      expect(tokens[5].value).toBe("x");
-      expect(tokens[7].value).toBe("1");
-      expect(tokens[9].value).toBe("onClick");
-      expect(tokens[12].value).toBe("handleClick");
+      expect(tokens[2]?.value).toBe("count");
+      expect(tokens[5]?.value).toBe("x");
+      expect(tokens[7]?.value).toBe("1");
+      expect(tokens[9]?.value).toBe("onClick");
+      expect(tokens[12]?.value).toBe("handleClick");
     });
   });
 
@@ -253,7 +253,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[4].value).toBe("count");
+      expect(tokens[4]?.value).toBe("count");
     });
 
     it("tokenizes mixed text and expression children", () => {
@@ -278,10 +278,10 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[3].value).toBe("Hello, ");
-      expect(tokens[5].value).toBe("name");
-      expect(tokens[7].value).toBe("! Total: ");
-      expect(tokens[9].value).toBe("total");
+      expect(tokens[3]?.value).toBe("Hello, ");
+      expect(tokens[5]?.value).toBe("name");
+      expect(tokens[7]?.value).toBe("! Total: ");
+      expect(tokens[9]?.value).toBe("total");
     });
 
     it("tokenizes pipeline operator inside embedded JSX child expression", () => {
@@ -308,8 +308,8 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[5].type).toBe(TokenType.PIPE);
-      expect(tokens[5].value).toBe("|>");
+      expect(tokens[5]?.type).toBe(TokenType.PIPE);
+      expect(tokens[5]?.value).toBe("|>");
     });
 
     it("tokenizes JSX nested inside embedded FunkScript expression", () => {
@@ -337,7 +337,7 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[9].value).toBe("Active");
+      expect(tokens[9]?.value).toBe("Active");
     });
   });
 
@@ -348,30 +348,30 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
       const tokens = lexer.tokenize();
 
       // Line 1: count < 10
-      expect(tokens[0].value).toBe("isSmall");
-      expect(tokens[1].type).toBe(TokenType.EQ);
-      expect(tokens[2].value).toBe("count");
-      expect(tokens[3].type).toBe(TokenType.LT);
-      expect(tokens[3].value).toBe("<");
-      expect(tokens[4].value).toBe("10");
-      expect(tokens[5].type).toBe(TokenType.NEWLINE);
+      expect(tokens[0]?.value).toBe("isSmall");
+      expect(tokens[1]?.type).toBe(TokenType.EQ);
+      expect(tokens[2]?.value).toBe("count");
+      expect(tokens[3]?.type).toBe(TokenType.LT);
+      expect(tokens[3]?.value).toBe("<");
+      expect(tokens[4]?.value).toBe("10");
+      expect(tokens[5]?.type).toBe(TokenType.NEWLINE);
 
       // Line 2: count > 100
-      expect(tokens[6].value).toBe("isLarge");
-      expect(tokens[7].type).toBe(TokenType.EQ);
-      expect(tokens[8].value).toBe("count");
-      expect(tokens[9].type).toBe(TokenType.GT);
-      expect(tokens[9].value).toBe(">");
-      expect(tokens[10].value).toBe("100");
-      expect(tokens[11].type).toBe(TokenType.NEWLINE);
+      expect(tokens[6]?.value).toBe("isLarge");
+      expect(tokens[7]?.type).toBe(TokenType.EQ);
+      expect(tokens[8]?.value).toBe("count");
+      expect(tokens[9]?.type).toBe(TokenType.GT);
+      expect(tokens[9]?.value).toBe(">");
+      expect(tokens[10]?.value).toBe("100");
+      expect(tokens[11]?.type).toBe(TokenType.NEWLINE);
 
       // Line 3: view = <div />
-      expect(tokens[12].value).toBe("view");
-      expect(tokens[13].type).toBe(TokenType.EQ);
-      expect(tokens[14].type).toBe(TokenType.JSX_TAG_OPEN);
-      expect(tokens[14].value).toBe("<");
-      expect(tokens[15].value).toBe("div");
-      expect(tokens[16].type).toBe(TokenType.JSX_SLASH_CLOSE);
+      expect(tokens[12]?.value).toBe("view");
+      expect(tokens[13]?.type).toBe(TokenType.EQ);
+      expect(tokens[14]?.type).toBe(TokenType.JSX_TAG_OPEN);
+      expect(tokens[14]?.value).toBe("<");
+      expect(tokens[15]?.value).toBe("div");
+      expect(tokens[16]?.type).toBe(TokenType.JSX_SLASH_CLOSE);
     });
 
     it("correctly tokenizes comparison operators inside JSX attribute expressions", () => {
@@ -392,8 +392,8 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_SLASH_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[6].type).toBe(TokenType.LT);
-      expect(tokens[6].value).toBe("<");
+      expect(tokens[6]?.type).toBe(TokenType.LT);
+      expect(tokens[6]?.value).toBe("<");
     });
 
     it("correctly tokenizes comparison operators inside JSX child expressions", () => {
@@ -419,8 +419,8 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
         TokenType.JSX_TAG_CLOSE,
         TokenType.EOF,
       ]);
-      expect(tokens[5].type).toBe(TokenType.GT);
-      expect(tokens[9].type).toBe(TokenType.LT);
+      expect(tokens[5]?.type).toBe(TokenType.GT);
+      expect(tokens[9]?.type).toBe(TokenType.LT);
     });
 
     it("distinguishes pipeline operator (|>) from JSX", () => {
@@ -428,13 +428,13 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
       const lexer = new Lexer(code, "test.funx");
       const tokens = lexer.tokenize();
 
-      expect(tokens[1].type).toBe(TokenType.PIPE);
-      expect(tokens[3].type).toBe(TokenType.PIPE);
-      expect(tokens[4].type).toBe(TokenType.LPAREN);
-      expect(tokens[5].type).toBe(TokenType.JSX_TAG_OPEN);
-      expect(tokens[6].value).toBe("div");
-      expect(tokens[7].type).toBe(TokenType.JSX_SLASH_CLOSE);
-      expect(tokens[8].type).toBe(TokenType.RPAREN);
+      expect(tokens[1]?.type).toBe(TokenType.PIPE);
+      expect(tokens[3]?.type).toBe(TokenType.PIPE);
+      expect(tokens[4]?.type).toBe(TokenType.LPAREN);
+      expect(tokens[5]?.type).toBe(TokenType.JSX_TAG_OPEN);
+      expect(tokens[6]?.value).toBe("div");
+      expect(tokens[7]?.type).toBe(TokenType.JSX_SLASH_CLOSE);
+      expect(tokens[8]?.type).toBe(TokenType.RPAREN);
     });
 
     it("preserves generic type parameter angle brackets in schema definitions", () => {
@@ -442,13 +442,13 @@ describe("JSX Lexer Tokenization (.funx mode)", () => {
       const lexer = new Lexer(code, "test.funx");
       const tokens = lexer.tokenize();
 
-      expect(tokens[0].type).toBe(TokenType.SCHEMA);
-      expect(tokens[1].type).toBe(TokenType.UPPER_IDENTIFIER);
-      expect(tokens[1].value).toBe("Box");
-      expect(tokens[2].type).toBe(TokenType.LT);
-      expect(tokens[3].type).toBe(TokenType.UPPER_IDENTIFIER);
-      expect(tokens[3].value).toBe("T");
-      expect(tokens[4].type).toBe(TokenType.GT);
+      expect(tokens[0]?.type).toBe(TokenType.SCHEMA);
+      expect(tokens[1]?.type).toBe(TokenType.UPPER_IDENTIFIER);
+      expect(tokens[1]?.value).toBe("Box");
+      expect(tokens[2]?.type).toBe(TokenType.LT);
+      expect(tokens[3]?.type).toBe(TokenType.UPPER_IDENTIFIER);
+      expect(tokens[3]?.value).toBe("T");
+      expect(tokens[4]?.type).toBe(TokenType.GT);
     });
 
     it("tokenizes JSX after function arrow, effect larrow, match, and array bracket", () => {
@@ -471,25 +471,25 @@ arr = [<li />, <li />]
     it("enables JSX tokenization with filename ending in .funx", () => {
       const code = `x = <div />`;
       const tokens = new Lexer(code, "App.funx").tokenize();
-      expect(tokens[2].type).toBe(TokenType.JSX_TAG_OPEN);
+      expect(tokens[2]?.type).toBe(TokenType.JSX_TAG_OPEN);
     });
 
     it("enables JSX tokenization with options { jsx: true }", () => {
       const code = `x = <div />`;
       const tokens = new Lexer(code, "App.fun", { jsx: true }).tokenize();
-      expect(tokens[2].type).toBe(TokenType.JSX_TAG_OPEN);
+      expect(tokens[2]?.type).toBe(TokenType.JSX_TAG_OPEN);
     });
 
     it("enables JSX tokenization with boolean true option", () => {
       const code = `x = <div />`;
       const tokens = new Lexer(code, "<anonymous>", true).tokenize();
-      expect(tokens[2].type).toBe(TokenType.JSX_TAG_OPEN);
+      expect(tokens[2]?.type).toBe(TokenType.JSX_TAG_OPEN);
     });
 
     it("does NOT tokenize JSX in standard .fun mode (treats < as LT)", () => {
       const code = `x = <div`;
       const tokens = new Lexer(code, "App.fun").tokenize();
-      expect(tokens[2].type).toBe(TokenType.LT);
+      expect(tokens[2]?.type).toBe(TokenType.LT);
     });
 
     it("exports direct token constants matching TokenType values", () => {

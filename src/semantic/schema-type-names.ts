@@ -48,7 +48,7 @@ export function isEffectCompanionImport(
   return (
     spec.local.name === spec.imported.name &&
     item.source.parts.length === 1 &&
-    item.source.parts[0].kind === "StringRawPart" &&
+    item.source.parts[0]?.kind === "StringRawPart" &&
     item.source.parts[0].value === "effect"
   );
 }

@@ -23,38 +23,40 @@ export function indexProbe(
   const callCalleeNodes = new Map<number, ts.CallExpression>();
   const visitNodes = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const arg0 = node.arguments[0];
+      const arg1 = node.arguments[1];
+      if (!arg0 || !ts.isNumericLiteral(arg0)) {
+        node.forEachChild(visitNodes);
+        return;
+      }
       if (
         node.expression.text === "__funkscriptPipelineSource" &&
-        node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
+        node.arguments.length === 2
       ) {
-        pipelineSourceNodes.set(Number(node.arguments[0].text), node);
+        pipelineSourceNodes.set(Number(arg0.text), node);
       } else if (
         node.expression.text === "__funkscriptPipelineStage" &&
-        node.arguments.length >= 2 &&
-        ts.isNumericLiteral(node.arguments[0])
+        node.arguments.length >= 2
       ) {
-        pipelineStageNodes.set(Number(node.arguments[0].text), node);
+        pipelineStageNodes.set(Number(arg0.text), node);
       } else if (
         node.expression.text === "__funkscriptDirectCall" &&
-        node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
+        node.arguments.length === 2
       ) {
-        directCallNodes.set(Number(node.arguments[0].text), node);
+        directCallNodes.set(Number(arg0.text), node);
       } else if (
         node.expression.text === "__funkscriptCallCallee" &&
-        node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
+        node.arguments.length === 2
       ) {
-        callCalleeNodes.set(Number(node.arguments[0].text), node);
+        callCalleeNodes.set(Number(arg0.text), node);
       } else if (
         node.expression.text === "__funkscriptCodecReceiver" &&
         node.arguments.length === 2 &&
-        ts.isNumericLiteral(node.arguments[0])
+        arg1
       ) {
-        const type = checker.getTypeAtLocation(node.arguments[1]);
+        const type = checker.getTypeAtLocation(arg1);
         if (checker.getPropertyOfType(type, "~effect/Schema/Schema"))
-          schemaCodecMembers.add(Number(node.arguments[0].text));
+          schemaCodecMembers.add(Number(arg0.text));
       }
     }
     node.forEachChild(visitNodes);

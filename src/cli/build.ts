@@ -206,7 +206,7 @@ export const buildCommand = (
           "--target bun requires exactly one entry file; pass its path explicitly.",
         );
       }
-      const entryFile = entryFiles[0];
+      const entryFile = entryFiles[0]!;
       const entryRoot = sourceRoots[0] ?? path.dirname(entryFile);
       const relativeEntry = path
         .relative(entryRoot, entryFile)

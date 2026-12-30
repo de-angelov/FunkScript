@@ -12,8 +12,8 @@ describe("JSNullish match completion", () => {
     const source = `export show = (value: JSNullish<String>) =>
   match value
     | Some(text) => text`;
-    const inserted = findFillMatchArmsCodeActions(source, uri, range)[0].edit!
-      .changes![uri][0].newText;
+    const inserted = findFillMatchArmsCodeActions(source, uri, range)[0]!.edit!
+      .changes![uri]![0]!.newText;
     expect(inserted).toContain("| None(Null) => ???");
     expect(inserted).toContain("| None(Undefined) => ???");
     expect(
@@ -30,8 +30,8 @@ describe("JSNullish match completion", () => {
 export show = (props: Props) =>
   match props.text
     | Some(text) => text`;
-    const action = findFillMatchArmsCodeActions(source, uri, range)[0];
-    const inserted = action.edit!.changes![uri][0].newText;
+    const action = findFillMatchArmsCodeActions(source, uri, range)[0]!;
+    const inserted = action.edit!.changes![uri]![0]!.newText;
     expect(inserted).toContain("| None(Null) => ???");
     expect(inserted).toContain("| None(Undefined) => ???");
   });
@@ -40,8 +40,8 @@ export show = (props: Props) =>
     const source = `export show = (value: JSNullish<String>) =>
   match value
     | Some(text) => text`;
-    const action = findFillMatchArmsCodeActions(source, uri, range)[0];
-    const inserted = action.edit!.changes![uri][0].newText;
+    const action = findFillMatchArmsCodeActions(source, uri, range)[0]!;
+    const inserted = action.edit!.changes![uri]![0]!.newText;
     expect(inserted).toContain("| None(Null) => ???");
     expect(inserted).toContain("| None(Undefined) => ???");
     expect(inserted).not.toContain("Some");
@@ -52,8 +52,8 @@ export show = (props: Props) =>
   match value
     | Some(text) when text.length #= 0 => "empty"
     | None(reason) => "missing"`;
-    const inserted = findFillMatchArmsCodeActions(source, uri, range)[0].edit!
-      .changes![uri][0].newText;
+    const inserted = findFillMatchArmsCodeActions(source, uri, range)[0]!.edit!
+      .changes![uri]![0]!.newText;
     expect(inserted).toContain("| Some(value) => ???");
     expect(inserted).not.toContain("None");
   });
@@ -62,8 +62,8 @@ export show = (props: Props) =>
     const source = `export view = (props: { text: JSNullish<String> }) =>
   match props.text
     | None(Null) => "null"`;
-    const inserted = findFillMatchArmsCodeActions(source, uri, range)[0].edit!
-      .changes![uri][0].newText;
+    const inserted = findFillMatchArmsCodeActions(source, uri, range)[0]!.edit!
+      .changes![uri]![0]!.newText;
     expect(inserted).toContain("| Some(value) => ???");
     expect(inserted).toContain("| None(Undefined) => ???");
     expect(inserted).not.toContain("None(Null)");
@@ -75,8 +75,10 @@ export show = (value: Unknown) =>
   match value
     | Some(text) => text`;
     // Some alone suggests the ordinary Option case, never raw nullish cases.
-    const action = findFillMatchArmsCodeActions(source, uri, range)[0];
-    expect(action.edit!.changes![uri][0].newText.trim()).toBe("| None => ???");
+    const action = findFillMatchArmsCodeActions(source, uri, range)[0]!;
+    expect(action.edit!.changes![uri]![0]!.newText.trim()).toBe(
+      "| None => ???",
+    );
   });
 
   it("does not offer an action after complete matching", () => {
@@ -95,7 +97,7 @@ export show = (value: Unknown) =>
     const inserted = findFillMatchArmsCodeActions(source, uri, {
       start: { line: 2, character: 5 },
       end: { line: 2, character: 5 },
-    })[0].edit!.changes![uri][0].newText;
+    })[0]!.edit!.changes![uri]![0]!.newText;
     expect(inserted).toContain("| Some(value) => ???");
     expect(inserted).not.toContain("None(Null)");
     expect(inserted).not.toContain("None(Undefined)");

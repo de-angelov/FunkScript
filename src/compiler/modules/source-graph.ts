@@ -100,7 +100,7 @@ export function collectFunSourceGraph(
   const host = options.host ?? nodeCompilerFileSystem;
   for (let index = 0; index < queue.length; index++) {
     const file = queue[index];
-    if (seen.has(file)) continue;
+    if (!file || seen.has(file)) continue;
     seen.add(file);
 
     const source = virtualSources.get(file) ?? host.readFile(file);

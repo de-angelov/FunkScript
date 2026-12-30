@@ -88,13 +88,13 @@ export replaced = "aba" |> String.replaceAll(/a/g, "x")`,
         "x = " + literal,
         "file:///test.fun",
       );
-      expect(diagnostics[0].code).toBe("FS_INVALID_REGEX");
-      expect(diagnostics[0].range.start.character).toBe(4);
+      expect(diagnostics[0]!.code).toBe("FS_INVALID_REGEX");
+      expect(diagnostics[0]!.range.start.character).toBe(4);
     },
   );
   it("reports invalid flags during checking", async () => {
     const { diagnostics } = await typeCheck("x = /x/gg");
-    expect(diagnostics[0].diagnosticCode).toBe("FS_INVALID_REGEX");
+    expect(diagnostics[0]!.diagnosticCode).toBe("FS_INVALID_REGEX");
   });
   it("shows RegExp documentation", () => {
     expect(

@@ -217,6 +217,7 @@ class NavigationAnalysis {
     }
     if (candidates.length !== 1) return undefined;
     const candidate = candidates[0];
+    if (!candidate) return undefined;
     if (candidate.kind === "declaration") {
       const id = candidate.item.declaration.id;
       if (!("name" in id)) return undefined;

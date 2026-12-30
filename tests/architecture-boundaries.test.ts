@@ -21,10 +21,10 @@ function relativeImports(file: string): string[] {
   for (const match of source.matchAll(
     /(?:import|export)\s+(?:type\s+)?(?:[^"']*?\s+from\s+)?["'](\.[^"']+)["']/g,
   )) {
-    imports.push(match[1]);
+    imports.push(match[1]!);
   }
   for (const match of source.matchAll(/import\(\s*["'](\.[^"']+)["']\s*\)/g)) {
-    imports.push(match[1]);
+    imports.push(match[1]!);
   }
   return imports;
 }

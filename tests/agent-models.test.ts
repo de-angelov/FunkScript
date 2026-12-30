@@ -8,7 +8,7 @@ async function example(declaration: string) {
   const source = guide
     .split("```funkscript\n")
     .slice(1)
-    .map((block) => block.split("```")[0])
+    .map((block) => block.split("```")[0] ?? "")
     .find((code) => code.includes(declaration));
   if (!source) throw new Error(`Missing guide example for ${declaration}`);
   const result = await typeCheck(source, "model.fun");

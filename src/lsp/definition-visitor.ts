@@ -766,7 +766,7 @@ export class DefinitionFinder {
         break;
       case "QualifiedTypeReferenceNode": {
         const root = typeNode.parts[0];
-        if (this.isCursorIn(root)) {
+        if (root && this.isCursorIn(root)) {
           const sym = scope.lookup(root.name);
           if (sym) {
             this.found = {

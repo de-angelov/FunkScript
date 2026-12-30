@@ -146,7 +146,9 @@ function assignNestedPath(
 ): void {
   let curr = root;
   for (let i = 0; i < path.length - 1; i++) {
-    const key = path[i].name;
+    const seg = path[i];
+    if (!seg) continue;
+    const key = seg.name;
     const next = isRecord(curr[key])
       ? { ...(curr[key] as Record<string, CoreValue>) }
       : {};
@@ -330,31 +332,31 @@ function bindPattern(pattern: Pattern, value: CoreValue, env: Env): boolean {
       }
       if (ctor === "Some") {
         if (!isRecord(value) || value._tag !== "Some") return false;
-        return pattern.args.length === 0
+        const firstArg = pattern.args[0];
+        return firstArg === undefined
           ? true
-          : bindPattern(pattern.args[0], value.value, env);
+          : bindPattern(firstArg, value.value, env);
       }
       if (!isRecord(value) || value._tag !== ctor) return false;
       if (pattern.args.length === 0) return true;
-      if (
-        pattern.args.length === 1 &&
-        pattern.args[0].kind === "RecordPattern"
-      ) {
-        return bindPattern(pattern.args[0], value, env);
+      const onlyArg = pattern.args[0];
+      if (pattern.args.length === 1 && onlyArg?.kind === "RecordPattern") {
+        return bindPattern(onlyArg, value, env);
       }
-      if (value._isError === true && pattern.args.length === 1) {
-        return bindPattern(pattern.args[0], value, env);
+      if (value._isError === true && pattern.args.length === 1 && onlyArg) {
+        return bindPattern(onlyArg, value, env);
       }
       const fieldKeys = Object.keys(value).filter(
         (k) => k !== "_tag" && k !== "_isError",
       );
-      if (pattern.args.length === 1 && fieldKeys.length === 1) {
-        return bindPattern(pattern.args[0], value[fieldKeys[0]], env);
+      const firstKey = fieldKeys[0];
+      if (pattern.args.length === 1 && firstKey !== undefined && onlyArg) {
+        return bindPattern(onlyArg, value[firstKey], env);
       }
-      return pattern.args.every(
-        (arg, i) =>
-          i < fieldKeys.length && bindPattern(arg, value[fieldKeys[i]], env),
-      );
+      return pattern.args.every((arg, i) => {
+        const key = fieldKeys[i];
+        return key !== undefined && bindPattern(arg, value[key], env);
+      });
     }
     case "RecordPattern": {
       if (!isRecord(value)) return false;
@@ -381,10 +383,11 @@ function bindPattern(pattern: Pattern, value: CoreValue, env: Env): boolean {
       }
       if (value.length < restIndex) return false;
       for (let i = 0; i < restIndex; i++) {
-        if (!bindPattern(pattern.elements[i], value[i], env)) return false;
+        const elem = pattern.elements[i];
+        if (!elem || !bindPattern(elem, value[i], env)) return false;
       }
       const restPat = pattern.elements[restIndex];
-      if (restPat.kind === "RestPattern") {
+      if (restPat?.kind === "RestPattern") {
         return bindPattern(restPat.argument, value.slice(restIndex), env);
       }
       return false;
@@ -431,6 +434,7 @@ function evalFunction(
       }
       for (let i = 0; i < expr.params.length; i++) {
         const param = expr.params[i];
+        if (!param) continue;
         const argVal =
           i < currentArgs.length && currentArgs[i] !== undefined
             ? currentArgs[i]
@@ -668,12 +672,12 @@ function evalPipelineStage(
           (name === "map" || name === "getOrElse" || name === "flatMap")
         ) {
           const optMod = env.get("Option") as Record<string, CoreFunction>;
-          return optMod[name].call([leftVal, ...args]);
+          return optMod[name]!.call([leftVal, ...args]);
         }
         const bare = BARE_COMPANIONS[name];
         if (bare) {
           const mod = env.get(bare[0]) as Record<string, CoreFunction>;
-          const stageFn = mod[bare[1]].call(args) as CoreFunction;
+          const stageFn = mod[bare[1]]!.call(args) as CoreFunction;
           return stageFn.call([leftVal]);
         }
       }

@@ -449,7 +449,11 @@ export function emitUnpackedRecordPattern(options: {
     addEffectImport("Option");
     for (let i = 0; i < arrPat.elements.length; i++) {
       const el = arrPat.elements[i];
-      if (el.kind === "WildcardPattern" || el.kind === "LiteralPattern") {
+      if (
+        !el ||
+        el.kind === "WildcardPattern" ||
+        el.kind === "LiteralPattern"
+      ) {
         continue;
       }
       if (el.kind === "RestPattern") {
@@ -870,6 +874,7 @@ export function emitBindingDeclaration(
       >();
       for (let paramIndex = 0; paramIndex < fn.params.length; paramIndex++) {
         const p = fn.params[paramIndex];
+        if (!p) continue;
         if (p.name.kind === "Identifier") {
           const paramName = p.name.name;
           paramScopeEntries.push([paramName, false]);

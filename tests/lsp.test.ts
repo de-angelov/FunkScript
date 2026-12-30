@@ -32,7 +32,7 @@ describe("FunkScript LSP Server", () => {
       ["@=", "Compare reference identity"],
       ["@!", "Compare reference inequality"],
       ["|>>", "Pass a deferred expression"],
-    ]) {
+    ] as const) {
       for (const incomplete of [false, true]) {
         const source = `left ${operator} right${incomplete ? '\n"unterminated' : ""}`;
         for (let offset = 0; offset < operator.length; offset++) {
@@ -678,8 +678,8 @@ export service Greeter = {
         context: { diagnostics: [] },
       });
       expect(actions).toHaveLength(1);
-      expect(actions[0].title).toBe("Format document");
-      expect(actions[0].edit?.changes?.[uri]?.[0].newText).toBe(
+      expect(actions[0]!.title).toBe("Format document");
+      expect(actions[0]!.edit?.changes?.[uri]?.[0]?.newText).toBe(
         format("value=1", { filename: "/example.fun" }),
       );
     });
@@ -713,8 +713,8 @@ export service Greeter = {
 
       expect(server.getDocument("file:///workspace/valid.fun")).toBeDefined();
       expect(diagEvents).toHaveLength(1);
-      expect(diagEvents[0].uri).toBe("file:///workspace/valid.fun");
-      expect(diagEvents[0].diagnostics).toEqual([]);
+      expect(diagEvents[0]!.uri).toBe("file:///workspace/valid.fun");
+      expect(diagEvents[0]!.diagnostics).toEqual([]);
     });
 
     it("reports 0 diagnostics for optional properties and function parameters", async () => {
@@ -745,7 +745,7 @@ export service Greeter = {
         },
       });
       expect(diagEvents).toHaveLength(1);
-      expect(diagEvents[0].diagnostics).toEqual([]);
+      expect(diagEvents[0]!.diagnostics).toEqual([]);
     });
 
     it("reports diagnostic for banned let keyword with exact line and column range", async () => {
@@ -774,12 +774,12 @@ export service Greeter = {
       });
 
       expect(diagEvents).toHaveLength(1);
-      const diagnostics = diagEvents[0].diagnostics;
+      const diagnostics = diagEvents[0]!.diagnostics;
       expect(diagnostics).toHaveLength(1);
-      expect(diagnostics[0].severity).toBe(DiagnosticSeverity.Error);
-      expect(diagnostics[0].source).toBe("funkscript");
-      expect(diagnostics[0].message).toContain("FunkScript has no 'let'");
-      expect(diagnostics[0].range).toEqual({
+      expect(diagnostics[0]!.severity).toBe(DiagnosticSeverity.Error);
+      expect(diagnostics[0]!.source).toBe("funkscript");
+      expect(diagnostics[0]!.message).toContain("FunkScript has no 'let'");
+      expect(diagnostics[0]!.range).toEqual({
         start: { line: 0, character: 0 },
         end: { line: 0, character: 3 },
       });
@@ -812,7 +812,7 @@ export service Greeter = {
       });
 
       expect(diagEvents).toHaveLength(1);
-      const diag = diagEvents[0].diagnostics[0];
+      const diag = diagEvents[0]!.diagnostics[0]!;
       expect(diag.message).toContain("FunkScript logical AND is 'and'");
       expect(diag.range).toEqual({
         start: { line: 1, character: 4 },
@@ -846,7 +846,7 @@ export service Greeter = {
       });
 
       expect(diagEvents).toHaveLength(1);
-      const diag = diagEvents[0].diagnostics[0];
+      const diag = diagEvents[0]!.diagnostics[0]!;
       expect(diag.message).toContain("Indentation");
       expect(diag.range.start.line).toBe(3);
       expect(diag.range.start.character).toBe(0);
@@ -878,7 +878,7 @@ export service Greeter = {
       });
 
       expect(diagEvents).toHaveLength(1);
-      const diag = diagEvents[0].diagnostics[0];
+      const diag = diagEvents[0]!.diagnostics[0]!;
       expect(diag.message).toContain("Expected '=' after schema name");
       expect(diag.range.start.line).toBe(0);
     });
@@ -912,7 +912,7 @@ export service Greeter = {
       });
 
       expect(diagEvents).toHaveLength(1);
-      expect(diagEvents[0].diagnostics).toHaveLength(1);
+      expect(diagEvents[0]!.diagnostics).toHaveLength(1);
 
       // 2. Change to valid code
       await server.handleMessage({
@@ -925,8 +925,8 @@ export service Greeter = {
       });
 
       expect(diagEvents).toHaveLength(2);
-      expect(diagEvents[1].version).toBe(2);
-      expect(diagEvents[1].diagnostics).toEqual([]);
+      expect(diagEvents[1]!.version).toBe(2);
+      expect(diagEvents[1]!.diagnostics).toEqual([]);
       expect(server.getDocument(uri)?.text).toBe("a = 1\n");
     });
 
@@ -969,7 +969,7 @@ export service Greeter = {
 
       expect(server.getDocument(uri)).toBeUndefined();
       expect(diagEvents).toHaveLength(2);
-      expect(diagEvents[1].diagnostics).toEqual([]);
+      expect(diagEvents[1]!.diagnostics).toEqual([]);
     });
 
     it("tracks multiple open documents simultaneously", async () => {
@@ -1032,17 +1032,17 @@ getUser = () =>
         "file:///test.fun",
       );
       expect(diagnostics).toHaveLength(1);
-      expect(diagnostics[0].severity).toBe(DiagnosticSeverity.Error);
-      expect(diagnostics[0].message).toContain(
+      expect(diagnostics[0]!.severity).toBe(DiagnosticSeverity.Error);
+      expect(diagnostics[0]!.message).toContain(
         "Effect block must end with an explicit '=> returnValue'",
       );
-      expect(diagnostics[0].message).toContain(
+      expect(diagnostics[0]!.message).toContain(
         "Effect blocks require an explicit return arrow to ensure values are yielded and returned properly.",
       );
-      expect(diagnostics[0].message).toContain(
+      expect(diagnostics[0]!.message).toContain(
         "Use '=> value' to return, or '_ <- effect' followed by '=> Void' to discard.",
       );
-      expect(diagnostics[0].message).toContain(
+      expect(diagnostics[0]!.message).toContain(
         "docs/syntax.md#93-the-non-final-expression-rule-and-control-flow-lowering",
       );
     });
@@ -1059,7 +1059,7 @@ calculate = (x: Number) =>
         "file:///test.fun",
       );
       expect(diagnostics).toHaveLength(1);
-      const diag = diagnostics[0];
+      const diag = diagnostics[0]!;
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
       expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
@@ -1086,7 +1086,7 @@ calculate = (x: Number) =>
         "file:///test.fun",
       );
       expect(diagnostics).toHaveLength(1);
-      expect(diagnostics[0].message).toContain(
+      expect(diagnostics[0]!.message).toContain(
         "Expected '}' to close effect block",
       );
     });
@@ -1096,7 +1096,7 @@ calculate = (x: Number) =>
         "export valid = (left: String, right: String) => left < right";
       const diagnostics = validateFunkScript(code, "file:///test.fun");
       expect(diagnostics).toHaveLength(1);
-      const diag = diagnostics[0];
+      const diag = diagnostics[0]!;
       expect(diag.severity).toBe(DiagnosticSeverity.Error);
       expect(diag.source).toBe("funkscript");
       expect(diag.message).toContain(
@@ -1157,7 +1157,7 @@ calculate = (x: Number) =>
       expect(response.result).toHaveLength(1);
 
       const edits = response.result as TextEdit[];
-      const edit: TextEdit = edits[0];
+      const edit: TextEdit = edits[0]!;
       expect(edit.range).toEqual({
         start: { line: 0, character: 0 },
         end: { line: 2, character: 15 },
@@ -1210,7 +1210,7 @@ export greet = (user: User) =>
       expect(response.error).toBeUndefined();
       expect(response.result).toHaveLength(1);
       const edits = response.result as TextEdit[];
-      const edit: TextEdit = edits[0];
+      const edit: TextEdit = edits[0]!;
       expect(edit.newText).toBe(
         'export schema User = {\n  id: String\n  name: String\n}\n\nexport greet = (user: User) =>\n  "Hello, {user.name}!"\n',
       );
@@ -1258,7 +1258,7 @@ export schema Config = {
       expect(response.error).toBeUndefined();
       expect(response.result).toHaveLength(1);
       const edits = response.result as TextEdit[];
-      const edit: TextEdit = edits[0];
+      const edit: TextEdit = edits[0]!;
       expect(edit.newText).toBe(
         "export schema Config = {\n    host: String\n}\n",
       );
@@ -1354,7 +1354,7 @@ export schema Config = {
         },
       })) as ResponseMessage;
       const formattedEdits = formatted.result as TextEdit[];
-      expect(formattedEdits[0].newText).toBe(
+      expect(formattedEdits[0]!.newText).toBe(
         format(source, { filename: "/workspace/message.funx" }),
       );
 
@@ -1448,7 +1448,7 @@ export schema Config = {
 
       expect(response.id).toBe(70);
       expect(response.result).toHaveLength(1);
-      expect((response.result as TextEdit[])[0].newText).toBe(
+      expect((response.result as TextEdit[])[0]!.newText).toBe(
         "total = 100 + 200\n",
       );
     });
@@ -2141,7 +2141,7 @@ export schema Config = {
       expect(errRes.error).toBeUndefined();
       expect((errRes.result as Location).range).toEqual({
         start: { line: 0, character: 0 },
-        end: { line: 0, character: source.split("\n")[0].length },
+        end: { line: 0, character: source.split("\n")[0]!.length },
       });
 
       // Cursor on 'OrderService' in the binding.
@@ -2461,7 +2461,7 @@ export schema Config = {
       expect(Array.isArray(response.result)).toBe(true);
       const links = response.result as LocationLink[];
       expect(links).toHaveLength(1);
-      const link = links[0];
+      const link = links[0]!;
       expect(link.targetUri).toBe(uri);
       expect(link.targetRange).toEqual({
         start: { line: 0, character: 0 },

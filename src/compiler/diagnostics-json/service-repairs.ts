@@ -22,9 +22,9 @@ function extractEffectTypeAt(
   const args = splitTopLevel(text.slice(angleStart + 1, angleEnd), ",");
   if (args.length < 3) return null;
   return {
-    a: args[0],
-    e: args[1],
-    r: args[2],
+    a: args[0]!,
+    e: args[1]!,
+    r: args[2]!,
     endIndex: angleEnd,
   };
 }
@@ -81,7 +81,7 @@ export function inferMissingServicesFromSource(
   const friendly = /^Missing services? (.+) in Effect environment\.$/.exec(
     message,
   );
-  if (friendly) {
+  if (friendly?.[1]) {
     return {
       matched: true,
       services: friendly[1]
@@ -92,7 +92,11 @@ export function inferMissingServicesFromSource(
   }
   const mismatch =
     /^Effect error channel mismatch: expected (.+), got (.+)\.$/.exec(message);
-  if (!mismatch || mismatch[1].trim() !== mismatch[2].trim()) {
+  if (
+    !mismatch?.[1] ||
+    !mismatch[2] ||
+    mismatch[1].trim() !== mismatch[2].trim()
+  ) {
     return { matched: false, services: [] };
   }
   if (source === undefined) {

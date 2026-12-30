@@ -57,7 +57,7 @@ export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | 
     const source = "schema UserId = String\nread = (id: UserId) => id";
     const hover = findHover(source, "file:///project/model.fun", {
       line: 1,
-      character: source.split("\n")[1].indexOf("UserId"),
+      character: source.split("\n")[1]!.indexOf("UserId"),
     });
     const text =
       (hover?.contents as { value?: string } | undefined)?.value ?? "";
@@ -69,11 +69,11 @@ export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | 
     for (const [declaration, name, annotation] of [
       ["schema E = String | Number", "E", "E"],
       ["schema Person = { name: String }", "Person", "Person"],
-    ]) {
+    ] as const) {
       const source = `${declaration}\nread = (value: ${annotation}) => value`;
       const hover = findHover(source, "file:///project/model.fun", {
         line: 1,
-        character: source.split("\n")[1].indexOf(annotation),
+        character: source.split("\n")[1]!.indexOf(annotation),
       });
       const text =
         (hover?.contents as { value?: string } | undefined)?.value ?? "";
@@ -86,7 +86,7 @@ export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | 
   it("does not mistake a shadowing generic type parameter for a schema", () => {
     const source =
       "schema Item = String\nidentity = <Item>(value: Item) => value";
-    const line = source.split("\n")[1];
+    const line = source.split("\n")[1]!;
     const hover = findHover(source, "file:///project/model.fun", {
       line: 1,
       character: line.lastIndexOf("Item"),
@@ -98,7 +98,7 @@ export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | 
     const source = "schema Maybe<A> = A | String\nfoo: Maybe<Number> = 42";
     const hover = findHover(source, "file:///project/model.fun", {
       line: 1,
-      character: source.split("\n")[1].indexOf("Maybe"),
+      character: source.split("\n")[1]!.indexOf("Maybe"),
     });
     expect(JSON.stringify(hover)).toContain("schema Maybe<A> = A | String");
   });
@@ -162,7 +162,7 @@ export schema Handler = | Run(callback: Callback) | Idle`;
   it("does not label a shadowing parameter as the schema declaration", () => {
     const source =
       "schema Page<A> = { value: A }\nexport read = (Page: String) => Page";
-    const line = source.split("\n")[1];
+    const line = source.split("\n")[1]!;
     const hover = findHover(source, "file:///project/model.fun", {
       line: 1,
       character: line.indexOf("Page"),

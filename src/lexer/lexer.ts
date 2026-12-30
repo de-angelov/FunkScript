@@ -89,7 +89,7 @@ export class Lexer {
 
   private isImportBrace(): boolean {
     for (let i = this.tokens.length - 1; i >= 0; i--) {
-      const type = this.tokens[i].type;
+      const type = this.tokens[i]?.type;
       if (type === TokenType.IMPORT) return true;
       if (type === TokenType.NEWLINE || type === TokenType.LBRACE) return false;
     }
@@ -108,7 +108,7 @@ export class Lexer {
       return true;
     }
     for (let i = this.tokens.length - 1; i >= 0; i--) {
-      const t = this.tokens[i].type;
+      const t = this.tokens[i]?.type;
       if (
         t === TokenType.NEWLINE ||
         t === TokenType.INDENT ||
@@ -172,10 +172,10 @@ export class Lexer {
         !this.braceStack.includes("interpolation")
       ) {
         const top = this.jsxStack[this.jsxStack.length - 1];
-        if (top.kind === "children") {
+        if (top?.kind === "children") {
           this.readJsxChildren();
           continue;
-        } else if (top.kind === "tag" || top.kind === "closing_tag") {
+        } else if (top && (top.kind === "tag" || top.kind === "closing_tag")) {
           this.readJsxTag(top);
           continue;
         }
@@ -197,10 +197,10 @@ export class Lexer {
 
       // Banned multi-character operators check
       if (this.matchAhead("&&")) {
-        throw new LexerError(BANNED_SYMBOLS["&&"], this.currentSpan(2));
+        throw new LexerError(BANNED_SYMBOLS["&&"]!, this.currentSpan(2));
       }
       if (this.matchAhead("||")) {
-        throw new LexerError(BANNED_SYMBOLS["||"], this.currentSpan(2));
+        throw new LexerError(BANNED_SYMBOLS["||"]!, this.currentSpan(2));
       }
 
       // Equality operators must precede comments: '#' starts a comment unless
@@ -223,11 +223,11 @@ export class Lexer {
       }
       if (this.matchAhead("===") || this.matchAhead("!==")) {
         const op = this.source.slice(this.offset, this.offset + 3);
-        throw new LexerError(BANNED_SYMBOLS[op], this.currentSpan(3));
+        throw new LexerError(BANNED_SYMBOLS[op]!, this.currentSpan(3));
       }
       if (this.matchAhead("==") || this.matchAhead("!=")) {
         const op = this.source.slice(this.offset, this.offset + 2);
-        throw new LexerError(BANNED_SYMBOLS[op], this.currentSpan(2));
+        throw new LexerError(BANNED_SYMBOLS[op]!, this.currentSpan(2));
       }
 
       // TypeScript-style line comments
@@ -266,7 +266,7 @@ export class Lexer {
         continue;
       }
       if (this.matchAhead("??")) {
-        throw new LexerError(BANNED_SYMBOLS["??"], this.currentSpan(2));
+        throw new LexerError(BANNED_SYMBOLS["??"]!, this.currentSpan(2));
       }
       if (
         this.matchAhead("++") ||
@@ -274,7 +274,7 @@ export class Lexer {
         this.matchAhead(":=")
       ) {
         const op = this.source.slice(this.offset, this.offset + 2);
-        throw new LexerError(BANNED_SYMBOLS[op], this.currentSpan(2));
+        throw new LexerError(BANNED_SYMBOLS[op]!, this.currentSpan(2));
       }
 
       // Strings
@@ -321,14 +321,13 @@ export class Lexer {
         case "*":
           this.emitToken(TokenType.STAR, "*", 1);
           break;
-        case "/":
-          if (
-            !this.tokens.length ||
-            REGEX_PREFIX.has(this.tokens[this.tokens.length - 1].type)
-          ) {
+        case "/": {
+          const last = this.tokens[this.tokens.length - 1];
+          if (!last || REGEX_PREFIX.has(last.type)) {
             this.readRegex();
           } else this.emitToken(TokenType.SLASH, "/", 1);
           break;
+        }
         case "%":
           this.emitToken(TokenType.PERCENT, "%", 1);
           break;
@@ -393,7 +392,7 @@ export class Lexer {
             this.braceStack.pop();
             if (
               this.jsxStack.length > 0 &&
-              this.jsxStack[this.jsxStack.length - 1].kind === "expr"
+              this.jsxStack[this.jsxStack.length - 1]?.kind === "expr"
             ) {
               this.jsxStack.pop();
             }
@@ -428,9 +427,9 @@ export class Lexer {
           );
           break;
         case "!":
-          throw new LexerError(BANNED_SYMBOLS["!"], this.currentSpan(1));
+          throw new LexerError(BANNED_SYMBOLS["!"]!, this.currentSpan(1));
         case ";":
-          throw new LexerError(BANNED_SYMBOLS[";"], this.currentSpan(1));
+          throw new LexerError(BANNED_SYMBOLS[";"]!, this.currentSpan(1));
         default:
           throw new LexerError(
             `Unexpected character '${char}'`,
@@ -523,7 +522,7 @@ export class Lexer {
 
     this.atLineStart = false;
 
-    const currentIndent = this.indentStack[this.indentStack.length - 1];
+    const currentIndent = this.indentStack[this.indentStack.length - 1] ?? 0;
 
     if (openBlocks && spaces > currentIndent) {
       this.indentStack.push(spaces);
@@ -541,7 +540,7 @@ export class Lexer {
       }
       while (
         this.indentStack.length > 1 &&
-        this.indentStack[this.indentStack.length - 1] > spaces
+        (this.indentStack[this.indentStack.length - 1] ?? 0) > spaces
       ) {
         this.indentStack.pop();
         this.tokens.push({
@@ -591,8 +590,9 @@ export class Lexer {
 
   private hasTrailingContinuation(): boolean {
     for (let index = this.tokens.length - 1; index >= 0; index -= 1) {
-      const type = this.tokens[index].type;
+      const type = this.tokens[index]?.type;
       if (
+        type === undefined ||
         type === TokenType.NEWLINE ||
         type === TokenType.INDENT ||
         type === TokenType.DEDENT
@@ -685,7 +685,7 @@ export class Lexer {
         const inJsxTag =
           this.isFunx &&
           this.jsxStack.length > 0 &&
-          this.jsxStack[this.jsxStack.length - 1].kind === "tag";
+          this.jsxStack[this.jsxStack.length - 1]?.kind === "tag";
         if (inJsxTag && buffer.endsWith("$")) {
           buffer = buffer.slice(0, -1);
         }
@@ -904,7 +904,7 @@ export class Lexer {
       column:
         lines.length === 1
           ? startPos.column + 1 + leading.length
-          : lines[lines.length - 1].length + 1,
+          : (lines[lines.length - 1]?.length ?? 0) + 1,
     };
     this.tokens.push({
       type: language === "ts" ? TokenType.TS_CODE : TokenType.AS_CODE,
@@ -1031,11 +1031,12 @@ export class Lexer {
       let previousIndex = this.tokens.length - 1;
       while (
         previousIndex >= 0 &&
-        this.tokens[previousIndex].type === TokenType.NEWLINE
+        this.tokens[previousIndex]?.type === TokenType.NEWLINE
       )
         previousIndex--;
       if (
         raw === "try" &&
+        previousIndex >= 0 &&
         this.tokens[previousIndex]?.type === TokenType.THUNK_PIPE
       ) {
         this.tokens.push({ type: TokenType.IDENTIFIER, value: raw, span });
@@ -1071,8 +1072,8 @@ export class Lexer {
             lastToken.type === TokenType.COMMA)
         ) {
           for (let j = this.tokens.length - 1; j >= 0; j--) {
-            if (this.tokens[j].type === TokenType.NEWLINE) break;
-            if (this.tokens[j].type === TokenType.IMPORT) {
+            if (this.tokens[j]?.type === TokenType.NEWLINE) break;
+            if (this.tokens[j]?.type === TokenType.IMPORT) {
               this.tokens.push({
                 type: TokenType.IDENTIFIER,
                 value: raw,
@@ -1083,7 +1084,7 @@ export class Lexer {
           }
         }
       }
-      throw new LexerError(BANNED_KEYWORDS[raw], span);
+      throw new LexerError(BANNED_KEYWORDS[raw]!, span);
     }
 
     // Keep import aliases named `as` compatible; only recognize a block here.
@@ -1096,7 +1097,7 @@ export class Lexer {
     // Check active keywords
     if (Object.hasOwn(KEYWORDS, raw)) {
       this.tokens.push({
-        type: KEYWORDS[raw],
+        type: KEYWORDS[raw]!,
         value: raw,
         span,
       });
@@ -1104,8 +1105,8 @@ export class Lexer {
         let prevIdx = this.tokens.length - 2;
         while (
           prevIdx >= 0 &&
-          (this.tokens[prevIdx].type === TokenType.NEWLINE ||
-            this.tokens[prevIdx].type === TokenType.INDENT)
+          (this.tokens[prevIdx]?.type === TokenType.NEWLINE ||
+            this.tokens[prevIdx]?.type === TokenType.INDENT)
         ) {
           prevIdx--;
         }
@@ -1124,7 +1125,7 @@ export class Lexer {
         if (
           this.source.slice(p, p + 6) === "schema" &&
           (p + 6 >= this.source.length ||
-            !this.isAlphaNumeric(this.source[p + 6]))
+            !this.isAlphaNumeric(this.source[p + 6] ?? ""))
         ) {
           return;
         }
@@ -1186,7 +1187,7 @@ export class Lexer {
   }
 
   private advance(): string {
-    const c = this.source[this.offset++];
+    const c = this.source[this.offset++] ?? "\0";
     this.column++;
     return c;
   }
@@ -1255,12 +1256,12 @@ export class Lexer {
   }
 
   private isInJsxChildrenOrTag(): boolean {
-    if (this.jsxStack.length === 0) return false;
     const top = this.jsxStack[this.jsxStack.length - 1];
     return (
-      top.kind === "tag" ||
-      top.kind === "closing_tag" ||
-      top.kind === "children"
+      top !== undefined &&
+      (top.kind === "tag" ||
+        top.kind === "closing_tag" ||
+        top.kind === "children")
     );
   }
 
@@ -1351,8 +1352,7 @@ export class Lexer {
   private isInJsxChildren(): boolean {
     return (
       !this.braceStack.includes("interpolation") &&
-      this.jsxStack.length > 0 &&
-      this.jsxStack[this.jsxStack.length - 1].kind === "children"
+      this.jsxStack[this.jsxStack.length - 1]?.kind === "children"
     );
   }
 
@@ -1492,10 +1492,7 @@ export class Lexer {
         top.kind = "children";
       } else {
         this.jsxStack.pop();
-        if (
-          this.jsxStack.length > 0 &&
-          this.jsxStack[this.jsxStack.length - 1].kind === "children"
-        ) {
+        if (this.jsxStack[this.jsxStack.length - 1]?.kind === "children") {
           this.jsxStack.pop();
         }
       }

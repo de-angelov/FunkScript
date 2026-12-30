@@ -189,8 +189,9 @@ class BinderState {
         const entries = scope.sequentialValueBindings.get(name);
         if (entries) {
           for (let i = entries.length - 1; i >= 0; i--) {
-            if (entries[i].visibleFromOffset <= offset) {
-              return entries[i].id;
+            const entry = entries[i];
+            if (entry && entry.visibleFromOffset <= offset) {
+              return entry.id;
             }
           }
         }

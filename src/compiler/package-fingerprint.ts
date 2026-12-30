@@ -229,7 +229,7 @@ export function packageFingerprint(
             if (builtins.has(reference)) continue;
             const dependency = reference.startsWith("@")
               ? reference.split("/").slice(0, 2).join("/")
-              : reference.split("/")[0];
+              : (reference.split("/")[0] ?? reference);
             if (dependency !== name && !declared.has(dependency))
               throw new UncacheablePackageError("Undeclared package reference");
           }

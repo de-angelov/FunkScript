@@ -106,7 +106,7 @@ export function matchPattern(
       if (pat.args.length === 0) {
         return `P.instanceOf(${pat.constructorName.name})`;
       }
-      if (pat.args.length === 1) {
+      if (pat.args.length === 1 && pat.args[0]) {
         return `P.intersection(P.instanceOf(${pat.constructorName.name}), { message: ${matchPattern(context, pat.args[0])} })`;
       }
     }
@@ -116,14 +116,15 @@ export function matchPattern(
     if (pat.constructorName.name === "Some" && pat.args.length === 1) {
       const arg = pat.args[0];
       if (
-        arg.kind === "ArrayPattern" ||
-        arg.kind === "LiteralPattern" ||
-        arg.kind === "OrPattern" ||
-        arg.kind === "ConstructorPattern"
+        arg &&
+        (arg.kind === "ArrayPattern" ||
+          arg.kind === "LiteralPattern" ||
+          arg.kind === "OrPattern" ||
+          arg.kind === "ConstructorPattern")
       ) {
         return `{ _tag: "Some", value: ${matchPattern(context, arg)} }`;
       }
-      if (arg.kind === "RecordPattern") {
+      if (arg?.kind === "RecordPattern") {
         const filteringFields = arg.fields.filter(
           (f) => !f.isRest && isFilteringPattern(f.pattern),
         );
@@ -140,10 +141,9 @@ export function matchPattern(
       const filteringFields: string[] = [];
       for (let i = 0; i < fieldNames.length; i++) {
         const arg = pat.args[i];
-        if (isFilteringPattern(arg)) {
-          filteringFields.push(
-            `${fieldNames[i]}: ${matchPattern(context, arg)}`,
-          );
+        const fieldName = fieldNames[i];
+        if (arg && fieldName && isFilteringPattern(arg)) {
+          filteringFields.push(`${fieldName}: ${matchPattern(context, arg)}`);
         }
       }
       if (filteringFields.length > 0) {
@@ -413,6 +413,7 @@ export function emitPatternUnpackLines(
     const lines: string[] = [];
     for (let i = 0; i < pat.elements.length; i++) {
       const el = pat.elements[i];
+      if (!el) continue;
       const elemExpr = `${targetExpr}[${i}]`;
       if (el.kind === "RestPattern") {
         if (el.argument.kind === "VariablePattern") {
@@ -471,6 +472,7 @@ export function emitPatternUnpackLines(
 
     if (pat.constructorName.name === "Some" && pat.args.length === 1) {
       const arg = pat.args[0];
+      if (!arg) return [];
       if (
         arg.kind === "RecordPattern" &&
         targetExpr === "$matched" &&
@@ -512,25 +514,27 @@ export function emitPatternUnpackLines(
       const nestedLines: string[] = [];
       for (let i = 0; i < fieldNames.length; i++) {
         const arg = pat.args[i];
-        if (collectBindingNames(arg).length === 0) continue;
+        const fieldName = fieldNames[i];
+        if (!arg || !fieldName || collectBindingNames(arg).length === 0)
+          continue;
         if (arg.kind === "VariablePattern") {
-          parts.push(`${fieldNames[i]}: ${context.emitBindingTarget(arg)}`);
+          parts.push(`${fieldName}: ${context.emitBindingTarget(arg)}`);
         } else if (
           arg.kind === "RecordPattern" &&
           isSimpleBindingPattern(arg)
         ) {
           const sub = collectRecordDestructuring(context, arg);
           if (sub.length > 0) {
-            parts.push(`${fieldNames[i]}: { ${sub.join(", ")} }`);
+            parts.push(`${fieldName}: { ${sub.join(", ")} }`);
           }
         } else if (arg.kind === "ArrayPattern" && isSimpleBindingPattern(arg)) {
           const target = context.emitBindingTarget(arg);
           if (target && target !== "[]") {
-            parts.push(`${fieldNames[i]}: ${target}`);
+            parts.push(`${fieldName}: ${target}`);
           }
         } else {
           const tmp = nextTemp();
-          parts.push(`${fieldNames[i]}: ${tmp}`);
+          parts.push(`${fieldName}: ${tmp}`);
           nestedLines.push(
             ...emitPatternUnpackLines(context, arg, tmp, { nextTemp }),
           );

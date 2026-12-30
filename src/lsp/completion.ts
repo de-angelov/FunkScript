@@ -149,7 +149,7 @@ function thunkTakingFunctions(
   for (const pattern of patterns) {
     for (const match of text.matchAll(pattern)) {
       const name = match[1];
-      if (!exportedName || name === exportedName)
+      if (name && (!exportedName || name === exportedName))
         candidates.push({ name, detail: `${name}(thunk: () => …)` });
     }
   }
@@ -414,6 +414,7 @@ export function complete(
         key.startsWith("Effect."),
       )) {
         const doc = DOC_CATALOG[key];
+        if (!doc) continue;
         add(
           key.slice(7),
           CompletionItemKind.Function,
@@ -429,15 +430,15 @@ export function complete(
         for (const found of priorSource.matchAll(
           /^\s*(?!export\s)(?:(?:mut|tailrec)\s+)?((?!\p{Lu})[\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|:|<)/gmu,
         ))
-          visible.add(found[1]);
+          if (found[1]) visible.add(found[1]);
         for (const found of doc.text.matchAll(
           /^\s*export\s+(?:(?:schema|error|service|tailrec)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?:=|\(|:|<)/gmu,
         ))
-          visible.add(found[1]);
+          if (found[1]) visible.add(found[1]);
         for (const found of doc.text.matchAll(
           /\b(?:export\s+)?(?:schema|error|service)\s+([\p{Lu}][\p{ID_Continue}$]*)/gu,
         ))
-          visible.add(found[1]);
+          if (found[1]) visible.add(found[1]);
       } else {
         const base = doc.uri
           .replace(/\.(funx?|tsx?)$/, "")
@@ -452,7 +453,7 @@ export function complete(
           for (const found of doc.text.matchAll(
             /^\s*export\s+(?:(?:schema|error|service|tailrec)\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*)/gmu,
           ))
-            visible.add(found[1]);
+            if (found[1]) visible.add(found[1]);
         }
       }
     }

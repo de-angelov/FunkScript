@@ -161,14 +161,14 @@ export function collectComponentProps(
     "u",
   );
   const fnMatch = fnRe.exec(ownerText);
-  if (fnMatch) {
+  if (fnMatch?.[1]) {
     const paramType = fnMatch[1].trim();
     if (paramType.startsWith("{")) {
       const fields: Array<{ name: string; type: string }> = [];
       for (const f of paramType
         .slice(1, -1)
         .matchAll(/([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*:\s*([^,\n}]+)/gu)) {
-        fields.push({ name: f[1], type: f[2].trim() });
+        if (f[1] && f[2]) fields.push({ name: f[1], type: f[2].trim() });
       }
       return fields;
     }
@@ -208,13 +208,13 @@ export function collectPascalCaseComponents(
   for (const found of source.matchAll(
     /\b(?:export\s+)?(?:schema|error|service)\s+([\p{Lu}][\p{ID_Continue}$]*)/gu,
   )) {
-    nonComponentDecls.add(found[1]);
+    if (found[1]) nonComponentDecls.add(found[1]);
   }
 
   for (const found of priorSource.matchAll(
     /^\s*(?:export\s+)?(?:mut\s+)?([\p{Lu}][\p{ID_Continue}$]*)\s*(?:=|:)/gmu,
   )) {
-    if (!nonComponentDecls.has(found[1])) {
+    if (found[1] && !nonComponentDecls.has(found[1])) {
       components.add(found[1]);
     }
   }

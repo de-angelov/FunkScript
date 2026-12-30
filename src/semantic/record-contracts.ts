@@ -20,7 +20,8 @@ export function isEffectSchemaValue(type: TypeNode): boolean {
   return (
     type.kind === "QualifiedTypeReferenceNode" &&
     type.parts.length === 2 &&
-    type.parts[0].name === "Schema" &&
+    type.parts[0]?.name === "Schema" &&
+    type.parts[1] !== undefined &&
     !type.typeArgs?.length &&
     Schema.isSchema(Reflect.get(Schema, type.parts[1].name))
   );

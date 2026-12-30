@@ -43,7 +43,7 @@ it.each([
     },
   });
   if (code === "DUPLICATE_SERVICE_TAG") {
-    expect(diagnostics[0].related?.file).toBe("src/__ts7_rules__/a.fun");
+    expect(diagnostics[0]!.related?.file).toBe("src/__ts7_rules__/a.fun");
   }
 });
 

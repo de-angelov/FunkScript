@@ -47,9 +47,9 @@ export function findFillMatchArmsCodeActions(
     const matchIndent = matchLine.match(/^\s*/)?.[0] || "";
     let armIndent = matchIndent + "  ";
 
-    if (matchExpr.arms.length > 0) {
-      const firstArmLine =
-        lineTextAt(doc, matchExpr.arms[0].span.start.line - 1) ?? "";
+    const firstArm = matchExpr.arms[0];
+    if (firstArm) {
+      const firstArmLine = lineTextAt(doc, firstArm.span.start.line - 1) ?? "";
       const existingArmIndent = firstArmLine.match(/^\s*/)?.[0];
       if (existingArmIndent) armIndent = existingArmIndent;
     }
@@ -61,10 +61,9 @@ export function findFillMatchArmsCodeActions(
       })
       .join("\n");
 
+    const lastArm = matchExpr.arms[matchExpr.arms.length - 1];
     const endLine =
-      (matchExpr.arms.length > 0
-        ? matchExpr.arms[matchExpr.arms.length - 1].span.end.line
-        : matchExpr.span.start.line) - 1;
+      (lastArm ? lastArm.span.end.line : matchExpr.span.start.line) - 1;
     const endCol = lineLengthAt(doc, endLine) ?? 0;
     actions.push({
       title: `Fill missing match arms (${missing.map((v) => v.name).join(", ")})`,

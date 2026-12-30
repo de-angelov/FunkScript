@@ -76,7 +76,9 @@ export function resolvePackageRecordContracts(
           statement.name.text,
         );
         if (!match) continue;
-        const [name, span] = entries[Number(match[1])];
+        const entry = entries[Number(match[1])];
+        if (!entry) continue;
+        const [name, span] = entry;
         const type = checker.getTypeAtLocation(statement.type);
         const brand = checker
           .getPropertiesOfType(type)

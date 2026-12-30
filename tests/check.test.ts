@@ -76,7 +76,7 @@ export bad: Number = "not a number"
       );
 
       expect(result.diagnostics).toHaveLength(1);
-      const diagnostic = result.diagnostics[0];
+      const diagnostic = result.diagnostics[0]!;
       expect(diagnostic.file).toBe("single-frame.fun");
       expect(diagnostic.formatted).toContain(
         "single-frame.fun:3:8 - error TS2322",
@@ -334,11 +334,11 @@ x = (
       );
       expect(result.success).toBe(false);
       expect(result.errorCount).toBe(1);
-      expect(result.diagnostics[0].category).toBe("error");
-      expect(result.diagnostics[0].code).toBe("SYNTAX");
-      expect(result.diagnostics[0].diagnosticCode).toBe("FS_SYNTAX");
-      expect(result.diagnostics[0].line).toBe(1);
-      expect(result.diagnostics[0].frame).toBeDefined();
+      expect(result.diagnostics[0]!.category).toBe("error");
+      expect(result.diagnostics[0]!.code).toBe("SYNTAX");
+      expect(result.diagnostics[0]!.diagnosticCode).toBe("FS_SYNTAX");
+      expect(result.diagnostics[0]!.line).toBe(1);
+      expect(result.diagnostics[0]!.frame).toBeDefined();
     });
 
     it("makes ambient type-fest utility types available in .fun source files and passes type checking", async () => {
@@ -931,10 +931,10 @@ export failNum = () => Effect.fail(404)
         (d) => d.code === "UNTYPED_ERROR",
       );
       expect(untyped.length).toBe(2);
-      expect(untyped[0].diagnosticCode).toBe("FS_UNTYPED_ERROR");
-      expect(untyped[0].category).toBe("warning");
-      expect(untyped[0].message).toContain("Effect.fail");
-      expect(untyped[0].message).toContain("untyped literal");
+      expect(untyped[0]!.diagnosticCode).toBe("FS_UNTYPED_ERROR");
+      expect(untyped[0]!.category).toBe("warning");
+      expect(untyped[0]!.message).toContain("Effect.fail");
+      expect(untyped[0]!.message).toContain("untyped literal");
     });
 
     it.each([
@@ -1129,12 +1129,12 @@ export inc = () => effect {
         (d) => d.code === "CAPTURED_MUT",
       );
       expect(captured1.length).toBeGreaterThan(0);
-      expect(captured1[0].diagnosticCode).toBe("FS_CAPTURED_MUT");
-      expect(captured1[0].category).toBe("error");
-      expect(captured1[0].message).toContain(
+      expect(captured1[0]!.diagnosticCode).toBe("FS_CAPTURED_MUT");
+      expect(captured1[0]!.category).toBe("error");
+      expect(captured1[0]!.message).toContain(
         "Mutable variable 'globalCounter' declared outside this effect block cannot be captured inside an effect block",
       );
-      expect(captured1[0].suggestedAction).toContain("Ref.make");
+      expect(captured1[0]!.suggestedAction).toContain("Ref.make");
 
       // 2. Local mut variable in outer function captured in effect block
       const res2 = await Effect.runPromise(
@@ -1158,8 +1158,8 @@ export run = () =>
         (d) => d.code === "CAPTURED_MUT",
       );
       expect(captured2.length).toBeGreaterThan(0);
-      expect(captured2[0].diagnosticCode).toBe("FS_CAPTURED_MUT");
-      expect(captured2[0].message).toContain(
+      expect(captured2[0]!.diagnosticCode).toBe("FS_CAPTURED_MUT");
+      expect(captured2[0]!.message).toContain(
         "Mutable variable 'count' declared outside this effect block cannot be captured inside an effect block",
       );
 
@@ -1185,7 +1185,7 @@ export run = () => par {
         (d) => d.code === "CAPTURED_MUT",
       );
       expect(captured3.length).toBeGreaterThan(0);
-      expect(captured3[0].diagnosticCode).toBe("FS_CAPTURED_MUT");
+      expect(captured3[0]!.diagnosticCode).toBe("FS_CAPTURED_MUT");
 
       // 4. Permitted: local mut variable declared inside the effect block itself
       const res4 = await Effect.runPromise(
@@ -1280,9 +1280,9 @@ export run = effect {
         (d) => d.code === "UNBOUNDED_QUEUE",
       );
       expect(queueWarnings.length).toBe(2);
-      expect(queueWarnings[0].diagnosticCode).toBe("FS_UNBOUNDED_QUEUE");
-      expect(queueWarnings[0].category).toBe("warning");
-      expect(queueWarnings[0].message).toContain(
+      expect(queueWarnings[0]!.diagnosticCode).toBe("FS_UNBOUNDED_QUEUE");
+      expect(queueWarnings[0]!.category).toBe("warning");
+      expect(queueWarnings[0]!.message).toContain(
         "Queue created with infinite capacity",
       );
     });
@@ -2674,7 +2674,7 @@ export actual = (r: Result<Number, String>) => unwrap(r)`,
   );
   const errors = result.diagnostics.filter((d) => d.code === "THROW");
   expect(errors, result.formattedOutput).toHaveLength(1);
-  expect(errors[0].message).toContain("unwrap");
+  expect(errors[0]!.message).toContain("unwrap");
 });
 
 it("keeps process checks active outside a parameter's scope", async () => {

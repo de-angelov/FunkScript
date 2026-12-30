@@ -291,7 +291,7 @@ export function loadProjectConfig(
       file,
       source,
     ).parse();
-    if (ast.body.length !== 1 || ast.body[0].kind !== "ExportDeclaration")
+    if (ast.body.length !== 1 || ast.body[0]?.kind !== "ExportDeclaration")
       throw new Error("expected only 'export config = { ... }'");
     const binding = ast.body[0].declaration;
     if (

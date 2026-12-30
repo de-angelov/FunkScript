@@ -26,8 +26,8 @@ describe("ESBuild Plugin (funkscript-esbuild)", () => {
         write: false,
         plugins: [funkscriptEsbuildPlugin({ cwd: dir })],
       });
-      expect(result.outputFiles[0].text).toContain("42");
-      expect(result.outputFiles[0].text).not.toContain("99");
+      expect(result.outputFiles[0]!.text).toContain("42");
+      expect(result.outputFiles[0]!.text).not.toContain("99");
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

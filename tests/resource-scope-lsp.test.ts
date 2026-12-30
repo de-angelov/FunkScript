@@ -63,7 +63,7 @@ export work = effect {
           "resource-consumer.fun",
           'import * as Database from "./resource-barrel.fun"\nexport work = effect {\n  value <- Database.acquire()\n  => { handle: value }\n}',
         ],
-      ]) {
+      ] as const) {
         server.onDidOpenHandler({
           textDocument: {
             uri: uri(name),

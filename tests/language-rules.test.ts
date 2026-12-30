@@ -36,12 +36,12 @@ export program = effect {
 
         const effectBlock = binding.init as EffectBlockExpression;
         expect(effectBlock.body).toHaveLength(3);
-        expect(effectBlock.body[0].kind).toBe("EffectBindStatement");
+        expect(effectBlock.body[0]!.kind).toBe("EffectBindStatement");
         expect(
           ((effectBlock.body[0] as EffectBindStatement).id as Identifier).name,
         ).toBe("user");
-        expect(effectBlock.body[1].kind).toBe("EffectDiscardStatement");
-        expect(effectBlock.body[2].kind).toBe("BindingDeclaration");
+        expect(effectBlock.body[1]!.kind).toBe("EffectDiscardStatement");
+        expect(effectBlock.body[2]!.kind).toBe("BindingDeclaration");
         expect(
           ((effectBlock.body[2] as BindingDeclaration).id as Identifier).name,
         ).toBe("summary");

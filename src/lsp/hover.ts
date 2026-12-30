@@ -90,15 +90,18 @@ export function findMemberHover(
   documents?: HoverDocument[],
   cache?: ParsedDocumentCache,
 ): Hover | null {
-  if (
-    matchedIndex < 2 ||
-    tokens[matchedIndex - 1].type !== TokenType.DOT ||
-    (tokens[matchedIndex - 2].type !== TokenType.IDENTIFIER &&
-      tokens[matchedIndex - 2].type !== TokenType.UPPER_IDENTIFIER)
-  )
-    return null;
   const objectToken = tokens[matchedIndex - 2];
   const memberToken = tokens[matchedIndex];
+  const dotToken = tokens[matchedIndex - 1];
+  if (
+    matchedIndex < 2 ||
+    !objectToken ||
+    !memberToken ||
+    dotToken?.type !== TokenType.DOT ||
+    (objectToken.type !== TokenType.IDENTIFIER &&
+      objectToken.type !== TokenType.UPPER_IDENTIFIER)
+  )
+    return null;
   const program = tryParseProgram(source, uri, cache);
   if (!program) return null;
   const definition = definitionAtToken(program, objectToken);
@@ -259,7 +262,7 @@ function findTopLevelBindingAtToken(
       ? [{ decl, outer: entry }]
       : [];
   });
-  if (direct.length === 1) return direct[0];
+  if (direct.length === 1) return direct[0] ?? null;
 
   const target = definitionAtToken(result.ast, token)?.targetIdentifierNode.span
     .start;
@@ -272,7 +275,7 @@ function findTopLevelBindingAtToken(
       ? [{ decl, outer: entry }]
       : [];
   });
-  return resolved.length === 1 ? resolved[0] : null;
+  return resolved.length === 1 ? (resolved[0] ?? null) : null;
 }
 
 function findParameterAtToken(
@@ -332,8 +335,8 @@ export function symbolHoverFromResult(
         ? [decl]
         : [];
     });
-    if (schemaDeclaration.length === 1) {
-      const decl = schemaDeclaration[0];
+    const decl = schemaDeclaration[0];
+    if (decl) {
       if (
         decl.body.kind !== "RecordSchema" ||
         schemaDeclarationShapeTypeScript7(result.typescript, decl.id.name)
@@ -382,8 +385,8 @@ export function symbolHoverFromResult(
           ? [decl]
           : [];
       });
-      if (declaration.length === 1) {
-        const decl = declaration[0];
+      const decl = declaration[0];
+      if (decl) {
         const signature = source.slice(
           decl.id.span.start.offset,
           decl.body.span.end.offset,
@@ -503,12 +506,13 @@ export function symbolHoverFromResult(
         ? [entry]
         : [];
     });
-    if (declarations.length === 1) {
-      const before = source.slice(0, declarations[0].span.start.offset);
+    const firstDecl = declarations[0];
+    if (declarations.length === 1 && firstDecl) {
+      const before = source.slice(0, firstDecl.span.start.offset);
       const comment = before.match(
         /(?:^|\n)((?:[ \t]*\/\/\/[^\n]*\n)+)[ \t]*$/,
       );
-      if (comment)
+      if (comment?.[1])
         docs = comment[1]
           .split("\n")
           .map((line) => line.replace(/^\s*\/\/\/ ?/, ""))
@@ -606,8 +610,8 @@ export function importedSchemaHover(
   }
 }
 
-function isWordChar(ch: string): boolean {
-  return /[\p{ID_Continue}$]/u.test(ch);
+function isWordChar(ch: string | undefined): boolean {
+  return ch !== undefined && /[\p{ID_Continue}$]/u.test(ch);
 }
 
 function findHoverInTokens(
@@ -628,7 +632,7 @@ function findHoverInTokens(
 
   const { token, index: matchedIndex } = matched;
   const isMemberAccess =
-    matchedIndex >= 2 && tokens[matchedIndex - 1].type === TokenType.DOT;
+    matchedIndex >= 2 && tokens[matchedIndex - 1]?.type === TokenType.DOT;
   const isOnToken =
     posCol >= token.span.start.column && posCol < token.span.end.column;
 
@@ -680,13 +684,15 @@ function findHoverInTokens(
   }
 
   // Case A: token is a member after a dot (e.g. `succeed` in `Effect.succeed` or `scoped` in `Layer.scoped`)
+  const prefixTokenA = matchedIndex >= 2 ? tokens[matchedIndex - 2] : undefined;
+  const dotTokenA = matchedIndex >= 1 ? tokens[matchedIndex - 1] : undefined;
   if (
-    matchedIndex >= 2 &&
-    tokens[matchedIndex - 1].type === TokenType.DOT &&
-    (tokens[matchedIndex - 2].type === TokenType.UPPER_IDENTIFIER ||
-      tokens[matchedIndex - 2].type === TokenType.IDENTIFIER)
+    prefixTokenA &&
+    dotTokenA?.type === TokenType.DOT &&
+    (prefixTokenA.type === TokenType.UPPER_IDENTIFIER ||
+      prefixTokenA.type === TokenType.IDENTIFIER)
   ) {
-    const prefix = tokens[matchedIndex - 2].value;
+    const prefix = prefixTokenA.value;
     // A locally bound value's member must win over a same-named catalog entry
     // such as `Layer.scoped` or `Effect.map`.
     if (isOnToken) {
@@ -709,7 +715,7 @@ function findHoverInTokens(
           value: doc,
         },
         range: spanToRange({
-          start: tokens[matchedIndex - 2].span.start,
+          start: prefixTokenA.span.start,
           end: token.span.end,
         }),
       };
@@ -717,16 +723,18 @@ function findHoverInTokens(
   }
 
   // Case B: cursor is directly on the DOT between prefix and member (e.g. `.` in `Effect.succeed`)
+  const prevTokenB = matchedIndex >= 1 ? tokens[matchedIndex - 1] : undefined;
+  const nextTokenB = tokens[matchedIndex + 1];
   if (
     token.type === TokenType.DOT &&
-    matchedIndex >= 1 &&
-    matchedIndex + 1 < tokens.length &&
-    (tokens[matchedIndex - 1].type === TokenType.UPPER_IDENTIFIER ||
-      tokens[matchedIndex - 1].type === TokenType.IDENTIFIER) &&
-    (tokens[matchedIndex + 1].type === TokenType.UPPER_IDENTIFIER ||
-      tokens[matchedIndex + 1].type === TokenType.IDENTIFIER)
+    prevTokenB &&
+    nextTokenB &&
+    (prevTokenB.type === TokenType.UPPER_IDENTIFIER ||
+      prevTokenB.type === TokenType.IDENTIFIER) &&
+    (nextTokenB.type === TokenType.UPPER_IDENTIFIER ||
+      nextTokenB.type === TokenType.IDENTIFIER)
   ) {
-    const qualified = `${tokens[matchedIndex - 1].value}.${tokens[matchedIndex + 1].value}`;
+    const qualified = `${prevTokenB.value}.${nextTokenB.value}`;
     const doc = getHoverDocumentation(qualified);
     if (doc) {
       return {
@@ -735,21 +743,23 @@ function findHoverInTokens(
           value: doc,
         },
         range: spanToRange({
-          start: tokens[matchedIndex - 1].span.start,
-          end: tokens[matchedIndex + 1].span.end,
+          start: prevTokenB.span.start,
+          end: nextTokenB.span.end,
         }),
       };
     }
   }
 
   // Case C: cursor is on prefix followed by DOT and member (e.g. `Effect` in `Effect.succeed`)
+  const dotTokenC = tokens[matchedIndex + 1];
+  const memberTokenC = tokens[matchedIndex + 2];
   if (
-    matchedIndex + 2 < tokens.length &&
-    tokens[matchedIndex + 1].type === TokenType.DOT &&
-    (tokens[matchedIndex + 2].type === TokenType.UPPER_IDENTIFIER ||
-      tokens[matchedIndex + 2].type === TokenType.IDENTIFIER)
+    dotTokenC?.type === TokenType.DOT &&
+    memberTokenC &&
+    (memberTokenC.type === TokenType.UPPER_IDENTIFIER ||
+      memberTokenC.type === TokenType.IDENTIFIER)
   ) {
-    const qualified = `${token.value}.${tokens[matchedIndex + 2].value}`;
+    const qualified = `${token.value}.${memberTokenC.value}`;
     const doc = getHoverDocumentation(qualified);
 
     // If the token itself has documentation (like `Effect` or `Layer`), prioritize the token's own doc
@@ -773,7 +783,7 @@ function findHoverInTokens(
         },
         range: spanToRange({
           start: token.span.start,
-          end: tokens[matchedIndex + 2].span.end,
+          end: memberTokenC.span.end,
         }),
       };
     }

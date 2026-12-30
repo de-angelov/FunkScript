@@ -25,7 +25,7 @@ export class ScopeStack {
   }
 
   public currentScope(): ParserScope {
-    return this.scopes[this.scopes.length - 1];
+    return this.scopes[this.scopes.length - 1]!;
   }
 
   public enterScope(): void {
@@ -51,7 +51,7 @@ export class ScopeStack {
 
   public isMutableVariable(name: string): boolean {
     for (let i = this.scopes.length - 1; i >= 0; i--) {
-      if (this.scopes[i].mutableVariables.has(name)) {
+      if (this.scopes[i]?.mutableVariables.has(name)) {
         return true;
       }
     }
@@ -60,7 +60,7 @@ export class ScopeStack {
 
   public isMutDraftVariable(name: string): boolean {
     for (let i = this.scopes.length - 1; i >= 0; i--) {
-      if (this.scopes[i].mutDraftVariables.has(name)) {
+      if (this.scopes[i]?.mutDraftVariables.has(name)) {
         return true;
       }
     }
