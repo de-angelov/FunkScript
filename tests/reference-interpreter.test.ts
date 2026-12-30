@@ -94,6 +94,26 @@ export deepSum = (n: Number) => sumTo(n, 0)
     );
   });
 
+  it("supports data-first Array.map/Effect.map calls and EffectControlFlowStatement", async () => {
+    const source = `
+import { Effect, Array as Arr } from "effect"
+
+export run = (flag: Boolean) => effect {
+  _ <- match flag
+    | true => Effect.void
+    | false => Effect.void
+  mapped = Arr.map([1, 2, 3], (x) => x + 10)
+  v <- Effect.map(Effect.succeed(mapped.length), (n) => n * 2)
+  => v
+}
+`;
+    const parsed = await Effect.runPromise(parse(source, "data-first.fun"));
+    const compiledMod = await execute(source);
+    expect(runCoreExport(parsed.ast, "run", [true])).toBe(
+      await Effect.runPromise(compiledMod.run(true)),
+    );
+  });
+
   it("matches compiled Effect runtime across fast-check generated programs", async () => {
     const intLit = fc.integer({ min: -10, max: 30 }).map((n) => String(n));
     const exprArb = fc.oneof(

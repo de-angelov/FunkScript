@@ -163,42 +163,71 @@ function createBuiltinEnv(): Env {
         value: (fn as CoreFunction).call([]),
       })),
     ),
-    map: makeCoreFn(([fn]) =>
-      makeCoreFn(([eff]) =>
+    map: makeCoreFn(([fnOrEff, maybeFn]) => {
+      if (maybeFn !== undefined) {
+        const eff = fnOrEff as CoreEffect;
+        const fn = maybeFn as CoreFunction;
+        return makeEffect(() => {
+          const res = eff.run();
+          return res.ok ? { ok: true, value: fn.call([res.value]) } : res;
+        });
+      }
+      const fn = fnOrEff as CoreFunction;
+      return makeCoreFn(([eff]) =>
         makeEffect(() => {
           const res = (eff as CoreEffect).run();
-          return res.ok
-            ? { ok: true, value: (fn as CoreFunction).call([res.value]) }
-            : res;
+          return res.ok ? { ok: true, value: fn.call([res.value]) } : res;
         }),
-      ),
-    ),
-    flatMap: makeCoreFn(([fn]) =>
-      makeCoreFn(([eff]) =>
+      );
+    }),
+    flatMap: makeCoreFn(([fnOrEff, maybeFn]) => {
+      if (maybeFn !== undefined) {
+        const eff = fnOrEff as CoreEffect;
+        const fn = maybeFn as CoreFunction;
+        return makeEffect(() => {
+          const res = eff.run();
+          if (!res.ok) return res;
+          return (fn.call([res.value]) as CoreEffect).run();
+        });
+      }
+      const fn = fnOrEff as CoreFunction;
+      return makeCoreFn(([eff]) =>
         makeEffect(() => {
           const res = (eff as CoreEffect).run();
           if (!res.ok) return res;
-          return ((fn as CoreFunction).call([res.value]) as CoreEffect).run();
+          return (fn.call([res.value]) as CoreEffect).run();
         }),
-      ),
-    ),
+      );
+    }),
   };
 
   const arrayModule: { [key: string]: CoreValue } = {
-    map: makeCoreFn(([fn]) =>
-      makeCoreFn(([arr]) =>
-        (arr as CoreValue[]).map((item, idx) =>
-          (fn as CoreFunction).call([item, idx]),
-        ),
-      ),
-    ),
-    filter: makeCoreFn(([fn]) =>
-      makeCoreFn(([arr]) =>
+    map: makeCoreFn(([fnOrArr, maybeFn]) => {
+      if (maybeFn !== undefined) {
+        const fn = maybeFn as CoreFunction;
+        return (fnOrArr as CoreValue[]).map((item, idx) =>
+          fn.call([item, idx]),
+        );
+      }
+      const fn = fnOrArr as CoreFunction;
+      return makeCoreFn(([arr]) =>
+        (arr as CoreValue[]).map((item, idx) => fn.call([item, idx])),
+      );
+    }),
+    filter: makeCoreFn(([fnOrArr, maybeFn]) => {
+      if (maybeFn !== undefined) {
+        const fn = maybeFn as CoreFunction;
+        return (fnOrArr as CoreValue[]).filter((item, idx) =>
+          Boolean(fn.call([item, idx])),
+        );
+      }
+      const fn = fnOrArr as CoreFunction;
+      return makeCoreFn(([arr]) =>
         (arr as CoreValue[]).filter((item, idx) =>
-          Boolean((fn as CoreFunction).call([item, idx])),
+          Boolean(fn.call([item, idx])),
         ),
-      ),
-    ),
+      );
+    }),
     dedupe: makeCoreFn(([arr]) => {
       const out: CoreValue[] = [];
       for (const item of arr as CoreValue[]) {
@@ -208,11 +237,16 @@ function createBuiltinEnv(): Env {
       }
       return out;
     }),
-    join: makeCoreFn(([sep]) =>
-      makeCoreFn(([arr]) =>
-        (arr as CoreValue[]).map(stringifyValue).join(stringifyValue(sep)),
-      ),
-    ),
+    join: makeCoreFn(([sepOrArr, maybeSep]) => {
+      if (maybeSep !== undefined) {
+        return (sepOrArr as CoreValue[])
+          .map(stringifyValue)
+          .join(stringifyValue(maybeSep));
+      }
+      return makeCoreFn(([arr]) =>
+        (arr as CoreValue[]).map(stringifyValue).join(stringifyValue(sepOrArr)),
+      );
+    }),
   };
 
   const stringModule: { [key: string]: CoreValue } = {
@@ -756,6 +790,16 @@ export function evaluateCoreProgram(
 
   for (const item of program.body) {
     const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+    if (decl.kind === "ImportDeclaration") {
+      for (const spec of decl.specifiers) {
+        if (decl.isTypeOnly || spec.isTypeOnly) continue;
+        const target = env.get(spec.imported.name);
+        if (target !== undefined) {
+          env.set(spec.local.name, target);
+        }
+      }
+      continue;
+    }
     if (decl.kind === "SchemaDeclaration") {
       if (decl.body.kind === "TaggedUnionSchema") {
         for (const variant of decl.body.variants) {
