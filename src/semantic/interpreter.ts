@@ -129,6 +129,34 @@ function makeEffect(
   };
 }
 
+function dataFirstOrLast(
+  apply: (receiver: CoreValue, arg: CoreValue) => CoreValue,
+): CoreFunction {
+  return makeCoreFn(([first, second]) =>
+    second !== undefined
+      ? apply(first, second)
+      : makeCoreFn(([receiver]) => apply(receiver, first)),
+  );
+}
+
+function assignNestedPath(
+  root: Record<string, CoreValue>,
+  path: ReadonlyArray<{ name: string }>,
+  value: CoreValue,
+): void {
+  let curr = root;
+  for (let i = 0; i < path.length - 1; i++) {
+    const key = path[i].name;
+    const next = isRecord(curr[key])
+      ? { ...(curr[key] as Record<string, CoreValue>) }
+      : {};
+    curr[key] = next;
+    curr = next;
+  }
+  const leaf = path[path.length - 1]?.name;
+  if (leaf) curr[leaf] = value;
+}
+
 const OPTION_NONE: CoreValue = { _tag: "None" };
 
 function createBuiltinEnv(): Env {
@@ -137,45 +165,22 @@ function createBuiltinEnv(): Env {
   const optionModule: { [key: string]: CoreValue } = {
     some: makeCoreFn(([value]) => ({ _tag: "Some", value })),
     none: makeCoreFn(() => OPTION_NONE),
-    map: makeCoreFn(([fnOrOpt, maybeFn]) => {
-      if (maybeFn !== undefined) {
-        const opt = fnOrOpt as { _tag: string; value?: CoreValue };
-        const fn = maybeFn as CoreFunction;
-        return opt._tag === "Some"
-          ? { _tag: "Some", value: fn.call([opt.value]) }
-          : OPTION_NONE;
-      }
-      const fn = fnOrOpt as CoreFunction;
-      return makeCoreFn(([optVal]) => {
-        const opt = optVal as { _tag: string; value?: CoreValue };
-        return opt._tag === "Some"
-          ? { _tag: "Some", value: fn.call([opt.value]) }
-          : OPTION_NONE;
-      });
+    map: dataFirstOrLast((optVal, fnVal) => {
+      const opt = optVal as { _tag: string; value?: CoreValue };
+      const fn = fnVal as CoreFunction;
+      return opt._tag === "Some"
+        ? { _tag: "Some", value: fn.call([opt.value]) }
+        : OPTION_NONE;
     }),
-    flatMap: makeCoreFn(([fnOrOpt, maybeFn]) => {
-      if (maybeFn !== undefined) {
-        const opt = fnOrOpt as { _tag: string; value?: CoreValue };
-        const fn = maybeFn as CoreFunction;
-        return opt._tag === "Some" ? fn.call([opt.value]) : OPTION_NONE;
-      }
-      const fn = fnOrOpt as CoreFunction;
-      return makeCoreFn(([optVal]) => {
-        const opt = optVal as { _tag: string; value?: CoreValue };
-        return opt._tag === "Some" ? fn.call([opt.value]) : OPTION_NONE;
-      });
+    flatMap: dataFirstOrLast((optVal, fnVal) => {
+      const opt = optVal as { _tag: string; value?: CoreValue };
+      const fn = fnVal as CoreFunction;
+      return opt._tag === "Some" ? fn.call([opt.value]) : OPTION_NONE;
     }),
-    getOrElse: makeCoreFn(([fnOrOpt, maybeFn]) => {
-      if (maybeFn !== undefined) {
-        const opt = fnOrOpt as { _tag: string; value?: CoreValue };
-        const fallback = maybeFn as CoreFunction;
-        return opt._tag === "Some" ? opt.value : fallback.call([]);
-      }
-      const fallback = fnOrOpt as CoreFunction;
-      return makeCoreFn(([optVal]) => {
-        const opt = optVal as { _tag: string; value?: CoreValue };
-        return opt._tag === "Some" ? opt.value : fallback.call([]);
-      });
+    getOrElse: dataFirstOrLast((optVal, fallbackVal) => {
+      const opt = optVal as { _tag: string; value?: CoreValue };
+      const fallback = fallbackVal as CoreFunction;
+      return opt._tag === "Some" ? opt.value : fallback.call([]);
     }),
   };
 
@@ -251,32 +256,16 @@ function createBuiltinEnv(): Env {
   };
 
   const arrayModule: { [key: string]: CoreValue } = {
-    map: makeCoreFn(([fnOrArr, maybeFn]) => {
-      if (maybeFn !== undefined) {
-        const fn = maybeFn as CoreFunction;
-        return (fnOrArr as CoreValue[]).map((item, idx) =>
-          fn.call([item, idx]),
-        );
-      }
-      const fn = fnOrArr as CoreFunction;
-      return makeCoreFn(([arr]) =>
-        (arr as CoreValue[]).map((item, idx) => fn.call([item, idx])),
-      );
-    }),
-    filter: makeCoreFn(([fnOrArr, maybeFn]) => {
-      if (maybeFn !== undefined) {
-        const fn = maybeFn as CoreFunction;
-        return (fnOrArr as CoreValue[]).filter((item, idx) =>
-          Boolean(fn.call([item, idx])),
-        );
-      }
-      const fn = fnOrArr as CoreFunction;
-      return makeCoreFn(([arr]) =>
-        (arr as CoreValue[]).filter((item, idx) =>
-          Boolean(fn.call([item, idx])),
-        ),
-      );
-    }),
+    map: dataFirstOrLast((arrVal, fnVal) =>
+      (arrVal as CoreValue[]).map((item, idx) =>
+        (fnVal as CoreFunction).call([item, idx]),
+      ),
+    ),
+    filter: dataFirstOrLast((arrVal, fnVal) =>
+      (arrVal as CoreValue[]).filter((item, idx) =>
+        Boolean((fnVal as CoreFunction).call([item, idx])),
+      ),
+    ),
     dedupe: makeCoreFn(([arr]) => {
       const out: CoreValue[] = [];
       for (const item of arr as CoreValue[]) {
@@ -286,16 +275,9 @@ function createBuiltinEnv(): Env {
       }
       return out;
     }),
-    join: makeCoreFn(([sepOrArr, maybeSep]) => {
-      if (maybeSep !== undefined) {
-        return (sepOrArr as CoreValue[])
-          .map(stringifyValue)
-          .join(stringifyValue(maybeSep));
-      }
-      return makeCoreFn(([arr]) =>
-        (arr as CoreValue[]).map(stringifyValue).join(stringifyValue(sepOrArr)),
-      );
-    }),
+    join: dataFirstOrLast((arrVal, sepVal) =>
+      (arrVal as CoreValue[]).map(stringifyValue).join(stringifyValue(sepVal)),
+    ),
   };
 
   const stringModule: { [key: string]: CoreValue } = {
@@ -517,17 +499,7 @@ function evalStatement(stmt: Statement, env: Env): void {
           ? (env.get(rootName) as Record<string, CoreValue> | undefined)
           : undefined;
         if (rootName && rootObj && isRecord(rootObj)) {
-          let curr: Record<string, CoreValue> = rootObj;
-          for (let i = 1; i < stmt.target.path.length - 1; i++) {
-            const key = stmt.target.path[i].name;
-            const next = isRecord(curr[key])
-              ? { ...(curr[key] as Record<string, CoreValue>) }
-              : {};
-            curr[key] = next;
-            curr = next;
-          }
-          const leafKey = stmt.target.path[stmt.target.path.length - 1].name;
-          curr[leafKey] = value;
+          assignNestedPath(rootObj, stmt.target.path.slice(1), value);
         }
       } else if (stmt.target.kind === "IndexExpression") {
         const targetObj = evalExpression(stmt.target.object, env);
@@ -751,17 +723,7 @@ function evalExpression(expr: Expression, env: Env): CoreValue {
         } else if (entry.kind === "ShorthandEntry") {
           out[entry.key.name] = env.get(entry.key.name);
         } else if (entry.kind === "DotPathEntry") {
-          let curr = out;
-          for (let i = 0; i < entry.path.length - 1; i++) {
-            const key = entry.path[i].name;
-            const next = isRecord(curr[key])
-              ? { ...(curr[key] as Record<string, CoreValue>) }
-              : {};
-            curr[key] = next;
-            curr = next;
-          }
-          const leaf = entry.path[entry.path.length - 1]?.name;
-          if (leaf) curr[leaf] = evalExpression(entry.value, env);
+          assignNestedPath(out, entry.path, evalExpression(entry.value, env));
         }
       }
       return out;
