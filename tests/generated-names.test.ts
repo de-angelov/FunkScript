@@ -154,3 +154,21 @@ export recover = (value: Effect<Number, Missing>) =>
     Effect.runSync(recover(Effect.fail({ _tag: "Missing", message: "x" }))),
   ).toBe(42);
 });
+
+it.each([
+  ["__match0 = 45\n__match1 = 1", "n", 45],
+  ["", "__match0", 2],
+])(
+  "keeps nested bindings distinct from pattern temporaries with %s and %s",
+  async (outer, binding, expected) => {
+    const source = `schema Box<A> =
+  | Full(value: A)
+  | Empty
+${outer}
+export answer = match Full(Full(2))
+  | Full(Full(${binding})) => __match0
+  | _ => 0`;
+    await expectNoDiagnostics(source, "pattern-capture.fun");
+    expect((await execute(source)).answer).toBe(expected);
+  },
+);

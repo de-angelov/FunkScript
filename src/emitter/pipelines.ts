@@ -1,4 +1,3 @@
-import { generatedName } from "./local-bindings.js";
 import { indentContinuation } from "./indent.js";
 import { type Expression, type PipelineExpression } from "../ast/types.js";
 import { FunkScriptError } from "../errors.js";
@@ -13,6 +12,7 @@ type Context = Pick<
   Emitter,
   | "requireEffect"
   | "requireQualifiedToolkit"
+  | "freshName"
   | "requirePipe"
   | "requireMutative"
   | "bindings"
@@ -122,7 +122,7 @@ export function emitPipelineExpression(
       if (s.kind === "MutBlockExpression") {
         const create = ctx.requireMutative();
         const recipe = ctx.emitMutativeRecipe(s);
-        const input = generatedName("__mutInput", [recipe]);
+        const input = ctx.freshName("__mutInput");
         return `(${input}) => ${create}(${input}, ${recipe})`;
       }
 

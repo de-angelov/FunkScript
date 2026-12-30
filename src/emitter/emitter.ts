@@ -14,7 +14,7 @@ import { codecMethods } from "../compiler/pipelines/catalog.js";
 import { isEmitterSchemaNameShadowed } from "../compiler/schemas/schema-type-names.js";
 import { emitTaggedMatch } from "./tagged-match.js";
 import {
-  generatedName,
+  temporaryNames,
   collectLocalBindings,
   sourceNames,
 } from "./local-bindings.js";
@@ -342,12 +342,12 @@ export class Emitter {
 
   // A generated reference must resolve to the same value inside nested scopes
   // and when emitting individual declarations for source maps.
-  private freshName(name: string): string {
-    return generatedName(
+  public freshName(name: string): string {
+    return temporaryNames(
       name,
-      [],
       sourceNames(this.contextProgram ?? this.program),
-    );
+      { active: this.activePlaceholders },
+    )();
   }
 
   private generatedReference(name: string, reuseImport = false): string {
@@ -1337,7 +1337,7 @@ export class Emitter {
     }
     const label =
       isPipeline || args.length > 1 ? this.emitExpression(args[0]) : undefined;
-    const param = label === undefined ? "__v" : generatedName("__v", [label]);
+    const param = label === undefined ? "__v" : this.freshName("__v");
     const logged = label === undefined ? param : `${label}, ${param}`;
     const tap = `((${param}) => { ${logger}.log(${logged}); return ${param}; })`;
     if (isPipeline) return tap;
@@ -1359,12 +1359,7 @@ export class Emitter {
   }
 
   private withPlaceholderParam(fn: (param: string) => string): string {
-    const names = sourceNames(this.contextProgram ?? this.program);
-    const placeholderParam = generatedName(
-      "__p",
-      [...this.activePlaceholders],
-      names,
-    );
+    const placeholderParam = this.freshName("__p");
     this.activePlaceholders.add(placeholderParam);
     try {
       return this.withEmitContext(
@@ -1610,7 +1605,7 @@ export class Emitter {
             i++;
           }
           if (mutations.length) {
-            const draft = generatedName("draft", mutations);
+            const draft = this.freshName("draft");
             const body = mutations
               .map((text) => `  ${draft}${text}`)
               .join("\n");
@@ -1760,6 +1755,7 @@ export class Emitter {
       isTaggedUnionVariant: (type, variant) =>
         this.facts.taggedUnionVariants.get(type)?.has(variant) ?? false,
       recordContracts: this.recordContracts,
+      sourceNames: sourceNames(this.contextProgram ?? this.program),
       requireEffect: () => this.requireEffect(),
       addEffectImport: (name) => this.addEffectImport(name),
       getTypeNodeForExpression: (expression) =>

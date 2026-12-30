@@ -41,17 +41,24 @@ export function collectLocalBindings(
   return bindings;
 }
 
-/** Avoid capturing user bindings in generated imports and callback parameters. */
-export function generatedName(
+/** Allocate a sequence in one generated scope. Sibling scopes can reuse names. */
+export function temporaryNames(
   base: string,
-  body: readonly string[] = [],
-  bindings?: ReadonlySet<string>,
-): string {
-  let name = base;
-  let suffix = 0;
-  while (bindings?.has(name) || body.some((text) => text.includes(name)))
-    name = base + ++suffix;
-  return name;
+  reserved: ReadonlySet<string>,
+  {
+    numbered = false,
+    active,
+  }: { numbered?: boolean; active?: ReadonlySet<string> } = {},
+) {
+  let index = 0;
+  return () => {
+    let name: string;
+    do {
+      name = numbered || index > 0 ? base + index : base;
+      index++;
+    } while (reserved.has(name) || active?.has(name));
+    return name;
+  };
 }
 
 // Source-map emission visits individual declarations with the same module context.

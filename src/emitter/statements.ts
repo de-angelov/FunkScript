@@ -1,4 +1,4 @@
-import { generatedName } from "./local-bindings.js";
+import { temporaryNames } from "./local-bindings.js";
 import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type {
   BindingDeclaration,
@@ -34,6 +34,7 @@ export interface StatementEmitterContext {
   effectModuleBindings: Set<string>;
   isImportedNamespace(name: string): boolean;
   isUserBinding(name: string): boolean;
+  freshName(name: string): string;
   requireEffect(): string;
   addEffectImport(name: string): void;
 }
@@ -246,14 +247,9 @@ function emitParallelTasks(
       for (const name of ctx.collectBindingNames(statement.id))
         usedNames.add(name);
   }
-  let syntheticIndex = 0;
-  function syntheticKey(): string {
-    let key: string;
-    do {
-      key = `__funkscriptPar${syntheticIndex++}`;
-    } while (usedNames.has(key));
-    return key;
-  }
+  const syntheticKey = temporaryNames("__funkscriptPar", usedNames, {
+    numbered: true,
+  });
   let needsUnpacking = false;
 
   for (const s of expr.body) {
@@ -309,11 +305,7 @@ function emitParallelTasks(
       ? `(${emittedReturn})`
       : emittedReturn;
   if (needsUnpacking) {
-    const resultName = generatedName(
-      "__funkscriptParResult",
-      [retExpr],
-      usedNames,
-    );
+    const resultName = ctx.freshName("__funkscriptParResult");
     const declarations = bindings
       .map(
         ({ resultKey, target }) =>

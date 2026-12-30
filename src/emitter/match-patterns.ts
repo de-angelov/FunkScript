@@ -1,3 +1,4 @@
+import { temporaryNames } from "./local-bindings.js";
 import { JS_ERROR_NAMES } from "../js-error-names.js";
 import { collectBindingNames } from "../ast/bindings.js";
 import type {
@@ -23,6 +24,7 @@ export type RecordFieldInfo = {
 };
 
 export interface MatchEmitterContext {
+  readonly sourceNames: ReadonlySet<string>;
   emitExpression(expression: Expression): string;
   emitFunctionBody(body: FunctionBody): string;
   emitArrowExpression(expression: Expression): string;
@@ -317,10 +319,9 @@ export function emitRecordPatternUnpack(
   context: MatchEmitterContext,
   pat: RecordPattern,
   targetExpr: string,
-  nextTemp: () => string = (() => {
-    let idx = 0;
-    return () => `__match${idx++}`;
-  })(),
+  nextTemp: () => string = temporaryNames("__match", context.sourceNames, {
+    numbered: true,
+  }),
 ): string[] {
   if (isSimpleBindingPattern(pat)) {
     const destructParts = collectRecordDestructuring(context, pat);
@@ -386,8 +387,9 @@ export function emitPatternUnpackLines(
     nextTemp?: () => string;
   },
 ): string[] {
-  let tempCounter = 0;
-  const nextTemp = options?.nextTemp ?? (() => `__match${tempCounter++}`);
+  const nextTemp =
+    options?.nextTemp ??
+    temporaryNames("__match", context.sourceNames, { numbered: true });
   const vars = collectBindingNames(pat);
   if (vars.length === 0) {
     return [];
