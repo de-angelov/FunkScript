@@ -110,7 +110,8 @@ import {
   emitStatement,
   emitWhenStatement,
 } from "./statements.js";
-import { emitPropertyKey, emitTypeNode, emitTypeParameters } from "./types.js";
+import { emitRecordExpression } from "./records.js";
+import { emitTypeNode, emitTypeParameters } from "./types.js";
 export {
   COMPARISON_METHOD_MAP,
   ES_TOOLKIT_DATA_LAST_CALLS,
@@ -1539,120 +1540,25 @@ export class Emitter {
   }
 
   private emitRecordExpression(expr: RecordExpression): string {
-    const isTryRecord = this.emitCtx.pendingTryRecord;
-    return this.withEmitContext({ pendingTryRecord: false }, () => {
-      const hasDotPaths = expr.entries.some((e) => e.kind === "DotPathEntry");
-      if (hasDotPaths) {
-        const create = this.requireMutative();
-        // Apply consecutive nested updates to the record built so far. A
-        // subsequent spread may replace any field, including an updated one.
-        let base: string | undefined;
-        let i = 0;
-        while (i < expr.entries.length) {
-          const start = i;
-          while (
-            i < expr.entries.length &&
-            expr.entries[i].kind !== "DotPathEntry"
-          )
-            i++;
-          if (i > start) {
-            const entries = expr.entries.slice(start, i);
-            const first = entries[0];
-            if (
-              base === undefined &&
-              entries.length === 1 &&
-              first.kind === "SpreadEntry"
-            )
-              base = this.emitExpression(first.argument);
-            else {
-              const plain = this.emitRecordExpression({ ...expr, entries });
-              base = base === undefined ? plain : `{ ...${base}, ...${plain} }`;
-            }
-          }
-          const mutations: string[] = [];
-          while (i < expr.entries.length) {
-            const entry = expr.entries[i];
-            if (entry.kind !== "DotPathEntry") break;
-            const path = entry.path.map((p) => p.name).join(".");
-            mutations.push(`.${path} = ${this.emitExpression(entry.value)};`);
-            i++;
-          }
-          if (mutations.length) {
-            const draft = this.freshName("draft");
-            const body = mutations
-              .map((text) => `  ${draft}${text}`)
-              .join("\n");
-            base = `${create}(${base ?? "{}"}, (${draft}) => {\n${body}\n})`;
-          }
-        }
-        return base ?? "{}";
-      }
-
-      const DISCRIMINANT_RECORD_KEYS = new Set([
-        "_tag",
-        "type",
-        "kind",
-        "status",
-        "code",
-        "tag",
-        "ok",
-        "state",
-      ]);
-      const entryTexts = expr.entries.map((e) => {
-        if (e.kind === "SpreadEntry")
-          return `...${this.emitExpression(e.argument)}`;
-        if (e.kind === "FieldEntry" || e.kind === "ShorthandEntry") {
-          const keyName = e.key.name;
-          const valueExpr = e.kind === "FieldEntry" ? e.value : e.key;
-          let val: string;
-          if (isTryRecord && keyName === "try") {
-            val = this.emitInTryContext(valueExpr);
-          } else {
-            val = this.emitExpression(valueExpr);
-          }
-          if (
-            this.options.forwardNullProperties?.has(valueExpr.span.start.offset)
-          ) {
-            this.effectImports.add("Option");
-            return `[${JSON.stringify(keyName)}]: Option.getOrNull(${val})`;
-          }
-          if (
-            this.options.forwardOptionalProperties?.has(
-              valueExpr.span.start.offset,
-            )
-          ) {
-            this.needsOptionalProperty = true;
-            return `...$funkscriptOptionalProperty(${JSON.stringify(keyName)}, ${val})`;
-          }
-          if (this.options.markCallArguments)
-            val = `__funkscriptCallArgument(${valueExpr.span.start.offset}, ${val})`;
-          if (
-            (valueExpr.kind === "BooleanLiteral" ||
-              ((valueExpr.kind === "StringLiteral" ||
-                valueExpr.kind === "NumberLiteral") &&
-                DISCRIMINANT_RECORD_KEYS.has(keyName))) &&
-            !this.emitCtx.contextualRecord
-          ) {
-            val = `${val} as const`;
-          }
-          if (e.kind === "ShorthandEntry" && !this.options.markCallArguments) {
-            return this.emitIdentifier(e.key);
-          }
-          // In object literals only a computed key creates an ordinary __proto__ field.
-          if (keyName === "__proto__") return `["__proto__"]: ${val}`;
-          const key = emitPropertyKey(keyName);
-          return `${key === keyName ? this.emitIdentifier(e.key) : key}: ${val}`;
-        }
-        return "";
-      });
-      if (!entryTexts.some((entry) => entry.includes("\n"))) {
-        return `{ ${entryTexts.join(", ")} }`;
-      }
-      const body = entryTexts
-        .map((entry) => `  ${indentContinuation(entry, 2)}`)
-        .join(",\n");
-      return `{\n${body}\n}`;
-    });
+    return emitRecordExpression(
+      {
+        pendingTryRecord: Boolean(this.emitCtx.pendingTryRecord),
+        contextualRecord: Boolean(this.emitCtx.contextualRecord),
+        markCallArguments: this.options.markCallArguments,
+        forwardNullProperties: this.options.forwardNullProperties,
+        forwardOptionalProperties: this.options.forwardOptionalProperties,
+        withClearPendingTryRecord: (fn) =>
+          this.withEmitContext({ pendingTryRecord: false }, fn),
+        requireMutative: () => this.requireMutative(),
+        emitExpression: (expression) => this.emitExpression(expression),
+        emitInTryContext: (expression) => this.emitInTryContext(expression),
+        emitIdentifier: (identifier) => this.emitIdentifier(identifier),
+        freshName: (base) => this.freshName(base),
+        addEffectImport: (name) => this.addEffectImport(name),
+        requireOptionalProperty: () => this.requireOptionalProperty(),
+      },
+      expr,
+    );
   }
 
   public emitNamedEffectFunction(
