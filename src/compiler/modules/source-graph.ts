@@ -1,9 +1,9 @@
-import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Program } from "../../ast/types.js";
 import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
+import { nodeCompilerFileSystem, type CompilerFileSystem } from "../host.js";
 import { resolveFunModule, sourceFileExists } from "./resolution.js";
 
 export interface FunSourceGraphEntry {
@@ -29,6 +29,8 @@ export interface FunSourceGraphOptions {
   strict?: boolean;
   /** Keep historical imports isolated from working-tree FunkScript files. */
   virtualOnly?: boolean;
+  /** Optional injected file system host for reading module sources. */
+  host?: CompilerFileSystem;
 }
 
 function localFunCandidates(
@@ -95,12 +97,16 @@ export function collectFunSourceGraph(
   const seen = new Set<string>();
   const graph: FunSourceGraphEntry[] = [];
 
+  const host = options.host ?? nodeCompilerFileSystem;
   for (let index = 0; index < queue.length; index++) {
     const file = queue[index];
     if (seen.has(file)) continue;
     seen.add(file);
 
-    const source = virtualSources.get(file) ?? fs.readFileSync(file, "utf8");
+    const source = virtualSources.get(file) ?? host.readFile(file);
+    if (source === undefined) {
+      throw new Error(`ENOENT: no such file or directory, open '${file}'`);
+    }
     graph.push({ file, source });
 
     let body: Program["body"];
@@ -132,7 +138,7 @@ export function collectFunSourceGraph(
         .join("");
       const exists = (candidate: string) =>
         virtualSources.has(path.normalize(candidate)) ||
-        (!options.virtualOnly && sourceFileExists(candidate));
+        (!options.virtualOnly && sourceFileExists(candidate, host));
       const target = resolveFunModule(file, specifier, exists);
       if (target) {
         queue.push(target);

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { createVirtualFileSystem } from "../src/compiler/host.js";
+import { collectFunSourceGraph } from "../src/compiler/modules/source-graph.js";
+import { loadProjectConfigForFile } from "../src/compiler/project-config.js";
 
 const SRC = path.resolve(import.meta.dirname, "../src");
 
@@ -68,5 +71,38 @@ describe("architecture boundaries", () => {
 
   it("keeps semantic checker probes independent from code generation", () => {
     expect(violations("type-probes", ["emitter"])).toEqual([]);
+  });
+
+  it("keeps semantic and emitter layers free of node:fs imports and supports virtual CompilerFileSystem", () => {
+    for (const layer of ["semantic", "emitter"]) {
+      for (const file of sourceFiles(path.join(SRC, layer))) {
+        expect(readFileSync(file, "utf8")).not.toMatch(/from\s+["']node:fs/);
+      }
+    }
+
+    const vfs = createVirtualFileSystem(
+      new Map([
+        [
+          "/virtual/funkscript.config.fun",
+          "export config = { rules: { banShadowing: true } }",
+        ],
+        [
+          "/virtual/src/main.fun",
+          'import { helper } from "./helper"\nexport x = helper()',
+        ],
+        ["/virtual/src/helper.fun", "export helper = () => 1"],
+      ]),
+    );
+    const loaded = loadProjectConfigForFile("/virtual/src/main.fun", vfs);
+    expect(loaded.root).toBe("/virtual");
+    expect(loaded.config.banShadowing).toBe(true);
+
+    const graph = collectFunSourceGraph(["/virtual/src/main.fun"], {
+      host: vfs,
+    });
+    expect(graph.map((entry) => entry.file)).toEqual([
+      "/virtual/src/main.fun",
+      "/virtual/src/helper.fun",
+    ]);
   });
 });

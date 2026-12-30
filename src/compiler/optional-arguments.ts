@@ -1,5 +1,5 @@
-import fs from "node:fs";
 import path from "node:path";
+import { nodeCompilerFileSystem, type CompilerFileSystem } from "./host.js";
 import * as ts from "typescript71/ast";
 import {
   SymbolFlags,
@@ -49,6 +49,7 @@ export function resolveOptionalArguments(
   virtualSources?: ReadonlyMap<string, string>,
   getProbeContext?: TypeScriptProbeContext,
   retainedAuxiliarySources?: ReadonlyMap<string, string>,
+  host: CompilerFileSystem = nodeCompilerFileSystem,
 ): {
   arguments: ReadonlySet<number>;
   nullArguments: ReadonlySet<number>;
@@ -133,11 +134,15 @@ export function resolveOptionalArguments(
         const file = resolveFunModule(
           currentFile,
           specifier,
-          (candidate) => known.has(candidate) || sourceFileExists(candidate),
+          (candidate) =>
+            known.has(candidate) || sourceFileExists(candidate, host),
         );
         if (file && !visited.has(file)) {
           visited.add(file);
-          if (!known.has(file)) known.set(file, fs.readFileSync(file, "utf8"));
+          if (!known.has(file)) {
+            const content = host.readFile(file);
+            if (content !== undefined) known.set(file, content);
+          }
           queue.push(file);
         }
       }

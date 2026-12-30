@@ -1,15 +1,12 @@
 import * as path from "node:path";
-import * as fs from "node:fs";
-import { isFileNotFoundError } from "../../errors.js";
+import { nodeCompilerFileSystem, type CompilerFileSystem } from "../host.js";
 import { isFunSourceFile, toVirtualTsPath } from "./source-files.js";
 
-export function sourceFileExists(filename: string): boolean {
-  try {
-    return fs.statSync(filename).isFile();
-  } catch (error) {
-    if (isFileNotFoundError(error)) return false;
-    throw error;
-  }
+export function sourceFileExists(
+  filename: string,
+  host: CompilerFileSystem = nodeCompilerFileSystem,
+): boolean {
+  return host.fileExists(filename);
 }
 
 /** Resolve a local FunkScript source, leaving real JS/TS modules to their host. */

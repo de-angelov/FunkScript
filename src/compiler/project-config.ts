@@ -1,6 +1,6 @@
 import { FORMAT_DEFAULTS, type FormatSettings } from "../formatter/settings.js";
-import * as fs from "node:fs";
 import * as path from "node:path";
+import { nodeCompilerFileSystem, type CompilerFileSystem } from "./host.js";
 import type { Expression, FieldEntry, RecordExpression } from "../ast/types.js";
 import { toErrorMessage } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
@@ -276,15 +276,13 @@ function readDepth(value: Expression): number | ScopedDepth {
 }
 
 /** Read a literal FunkScript record without compiling or executing project code. */
-export function loadProjectConfig(cwd: string): FunkScriptProjectConfig {
+export function loadProjectConfig(
+  cwd: string,
+  host: CompilerFileSystem = nodeCompilerFileSystem,
+): FunkScriptProjectConfig {
   const file = path.resolve(cwd, "funkscript.config.fun");
-  let source: string;
-  try {
-    source = fs.readFileSync(file, "utf8");
-  } catch (error: unknown) {
-    if ((error as { code?: string })?.code === "ENOENT") return {};
-    throw error;
-  }
+  const source = host.readFile(file);
+  if (source === undefined) return {};
   try {
     const ast = new Parser(
       new Lexer(source, file).tokenize(),
@@ -445,14 +443,17 @@ export function effectiveProjectConfig(config: FunkScriptProjectConfig) {
 }
 
 /** Find and load the nearest project policy for a source file. */
-export function loadProjectConfigForFile(filename: string): {
+export function loadProjectConfigForFile(
+  filename: string,
+  host: CompilerFileSystem = nodeCompilerFileSystem,
+): {
   root: string;
   config: FunkScriptProjectConfig;
 } {
   let dir = path.dirname(path.resolve(filename));
   for (;;) {
-    if (fs.existsSync(path.join(dir, "funkscript.config.fun")))
-      return { root: dir, config: loadProjectConfig(dir) };
+    if (host.fileExists(path.join(dir, "funkscript.config.fun")))
+      return { root: dir, config: loadProjectConfig(dir, host) };
     const parent = path.dirname(dir);
     if (parent === dir) return { root: process.cwd(), config: {} };
     dir = parent;

@@ -1,6 +1,6 @@
 import { JS_ERROR_NAMES } from "../../js-error-names.js";
-import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
+import { nodeCompilerFileSystem, type CompilerFileSystem } from "../host.js";
 import * as ts from "typescript71/ast";
 import {
   TypeFlags,
@@ -48,11 +48,15 @@ export class ImportedSchemaError extends FunkScriptError {
     this.suggestedAction = suggestedAction;
   }
 
-  attachDeclaration(declaration: ts.Declaration | undefined): void {
+  attachDeclaration(
+    declaration: ts.Declaration | undefined,
+    host: CompilerFileSystem = nodeCompilerFileSystem,
+  ): void {
     if (this.related || !declaration) return;
     try {
       const source = declaration.getSourceFile();
-      if (!isAbsolute(source.fileName) || !existsSync(source.fileName)) return;
+      if (!isAbsolute(source.fileName) || !host.fileExists(source.fileName))
+        return;
       const name =
         (declaration as ts.Declaration & { name?: ts.Node }).name ??
         declaration;
