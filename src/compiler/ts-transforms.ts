@@ -2,16 +2,13 @@ import * as ts from "typescript71/ast";
 import { API } from "typescript71/sync";
 import { applyEffectFnFlattening } from "./effect-fn-flatten.js";
 import { applyEffectScopeElision } from "./effect-scope.js";
-import { applyJsInteropNullability } from "./js-interop-nullability.js";
 import type { TypeScriptCompilationContext } from "./typescript-context.js";
 
-export type TransformName =
-  "jsInteropNullability" | "effectScopeElision" | "effectFnFlattening";
+export type TransformName = "effectScopeElision" | "effectFnFlattening";
 
 interface TransformInput {
   readonly typescript: string;
   readonly context: TypeScriptCompilationContext;
-  readonly generatedJsInteropName?: string;
 }
 
 interface TypeScriptTransform {
@@ -57,21 +54,6 @@ function parsesWithoutNewSyntaxErrors(source: string): boolean {
   return (result.diagnostics?.length ?? 0) === 0;
 }
 
-const jsInteropNullabilityTransform: TypeScriptTransform = {
-  name: "jsInteropNullability",
-  precondition: (input) => Boolean(input.generatedJsInteropName),
-  apply: (input) =>
-    applyJsInteropNullability(
-      input.typescript,
-      input.context,
-      input.generatedJsInteropName,
-    ),
-  postcondition: (before, after, input) =>
-    !input.generatedJsInteropName ||
-    after === before ||
-    parsesWithoutNewSyntaxErrors(after),
-};
-
 const effectScopeElisionTransform: TypeScriptTransform = {
   name: "effectScopeElision",
   precondition: (input) => input.typescript.includes("Effect.scoped("),
@@ -100,9 +82,8 @@ const effectFnFlatteningTransform: TypeScriptTransform = {
   },
 };
 
-/** Ordered TypeScript lowering and optimization passes. */
+/** Ordered TypeScript optimization passes. */
 export const TYPESCRIPT_TRANSFORMS: readonly TypeScriptTransform[] = [
-  jsInteropNullabilityTransform,
   effectScopeElisionTransform,
   effectFnFlatteningTransform,
 ];
@@ -115,13 +96,12 @@ interface TransformPipelineOptions {
 }
 
 /**
- * Run the ordered TypeScript lowering and optimization passes, enforcing each
+ * Run the ordered TypeScript optimization passes, enforcing each
  * transform's precondition and postcondition.
  */
 export function applyTypeScriptTransforms(
   typescript: string,
   context: TypeScriptCompilationContext,
-  generatedJsInteropName: string | undefined,
   options?: TransformPipelineOptions,
 ): string {
   const optimize = options?.optimize ?? true;
@@ -137,7 +117,6 @@ export function applyTypeScriptTransforms(
     const input: TransformInput = {
       typescript: current,
       context,
-      generatedJsInteropName,
     };
     if (!transform.precondition(input)) continue;
     const next = transform.apply(input);

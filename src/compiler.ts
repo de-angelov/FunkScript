@@ -488,7 +488,6 @@ export const compileString = (
         const emitted = applyTypeScriptTransforms(
           generated.typescript,
           context,
-          undefined,
           {
             optimize: options?.optimize,
             disableTransforms: options?.disableTransforms,

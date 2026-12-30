@@ -86,7 +86,6 @@ export check = (flag: Boolean) => effect {
     const emptyInput = {
       typescript: "export const x = 1;",
       context,
-      generatedJsInteropName: undefined,
     };
 
     for (const transform of TYPESCRIPT_TRANSFORMS) {
