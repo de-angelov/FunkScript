@@ -203,6 +203,7 @@ export class Emitter {
   private esToolkitImports = new Set<string>();
   private needsTsPattern = false;
   private mutativeName?: string;
+  private debugConsole?: string;
   private pipeName?: string;
   private needsReferenceEquality = false;
   private needsJsInterop = false;
@@ -598,6 +599,13 @@ export class Emitter {
     }
     if (this.needsOptionalProperty) {
       header += `import { optionalProperty as $funkscriptOptionalProperty } from "funkscript/record";\n`;
+    }
+    if (this.debugConsole) {
+      // Capture the console outside user functions, where even globalThis may be a parameter.
+      const source = this.isUserBinding("console")
+        ? "globalThis.console"
+        : "console";
+      header += `const ${this.debugConsole} = ${source};\n`;
     }
     header += emitRuntimeHelpers({
       referenceEquality: this.needsReferenceEquality,
@@ -1108,7 +1116,7 @@ export class Emitter {
           );
         if (expr.name === "Void") return "undefined";
         if (expr.name === "dbg" && !this.isUserBinding("dbg")) {
-          return `((__v: any) => { console.log(__v); return __v; })`;
+          return this.emitDbg();
         }
         if (
           EFFECT_BUILTIN_MODULES.has(expr.name) &&
@@ -1321,16 +1329,17 @@ export class Emitter {
   }
 
   private emitDbg(args?: Expression[], isPipeline = false): string {
-    if (!args || args.length === 0) {
-      return isPipeline
-        ? `((__v) => { console.log(__v); return __v; })`
-        : `((__v: any) => { console.log(__v); return __v; })`;
+    const logger = this.generatedReference("console");
+    if (logger !== "console") this.debugConsole = logger;
+    if (!args?.length) {
+      const param = isPipeline ? "__v" : "__v: any";
+      return `((${param}) => { ${logger}.log(__v); return __v; })`;
     }
     const label =
       isPipeline || args.length > 1 ? this.emitExpression(args[0]) : undefined;
     const param = label === undefined ? "__v" : generatedName("__v", [label]);
     const logged = label === undefined ? param : `${label}, ${param}`;
-    const tap = `((${param}) => { console.log(${logged}); return ${param}; })`;
+    const tap = `((${param}) => { ${logger}.log(${logged}); return ${param}; })`;
     if (isPipeline) return tap;
     const value = this.emitExpression(args.length === 1 ? args[0] : args[1]);
     return `${tap}(${value})`;

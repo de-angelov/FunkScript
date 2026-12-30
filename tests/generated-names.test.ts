@@ -121,3 +121,17 @@ export evaluate = (Effect: Number) => value(Effect) |> map((n: Number) => n + 1)
   expect(await Effect.runPromise(parallel(5))).toBe(5);
   expect(await Effect.runPromise(evaluate(6))).toBe(7);
 });
+
+it("logs through the host console with shadowed console and globalThis parameters", async () => {
+  const source = `console1 = 1
+export show = (console: Number, globalThis: Number) => (console + globalThis + console1) |> dbg(console)
+export tap = (console: Number) => console |> dbg
+export direct = (console: Number) => dbg(console)`;
+  await expectNoDiagnostics(source, "dbg-parameter.fun");
+  const logged: unknown[][] = [];
+  const { show, tap, direct } = await execute(source, {
+    scope: { console: { log: (...args: unknown[]) => logged.push(args) } },
+  });
+  expect([show(2, 2), tap(3), direct(4)]).toEqual([5, 3, 4]);
+  expect(logged).toEqual([[2, 5], [3], [4]]);
+});
