@@ -46,7 +46,7 @@ export interface DeclarationEmitterContext {
   emitWhenStatement(stmt: WhenStatement): string;
   requireEffect(): string;
   addEffectImport(name: string): void;
-  recordContracts: Map<string, TypeNode>;
+  recordContracts: ReadonlyMap<string, TypeNode>;
   parameterScopes: Array<Map<string, boolean>>;
   variableTypeScopes: Array<Map<string, TypeNode | undefined>>;
   recordScopes: Array<Map<string, Map<string, RecordFieldInfo> | undefined>>;

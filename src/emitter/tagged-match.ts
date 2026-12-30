@@ -10,7 +10,7 @@ import { collectLocalBindings } from "./local-bindings.js";
 
 interface TaggedMatchContext {
   taggedUnionVariants: ReadonlyMap<string, ReadonlySet<string>>;
-  taggedUnionParameters: ReadonlyMap<string, TypeParameter[]>;
+  taggedUnionParameters: ReadonlyMap<string, ReadonlyArray<TypeParameter>>;
   localBindingScopes: Array<Map<string, { init: Expression; isMut: boolean }>>;
   parameterScopes: Array<Map<string, boolean>>;
   bindings: ReadonlyMap<string, { init: Expression; isMut: boolean }>;
@@ -19,7 +19,10 @@ interface TaggedMatchContext {
   importedTaggedUnionNames: ReadonlySet<string>;
   getTypeNodeForExpression(expression: Expression): TypeNode | undefined;
   emitExpression(expression: Expression): string;
-  emitTypeParameters(params: TypeParameter[], genericArrow: boolean): string;
+  emitTypeParameters(
+    params: ReadonlyArray<TypeParameter>,
+    genericArrow: boolean,
+  ): string;
 }
 
 export function emitTaggedMatch(

@@ -9,6 +9,11 @@ import {
   ProgramFacts,
   type AnalysisOptions,
 } from "../semantic/program-facts.js";
+import type {
+  CheckedProgram,
+  GeneratedCode,
+  ImmutableProgramFacts,
+} from "../semantic/checked-program.js";
 import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
 import { codecMethods } from "../semantic/pipeline-catalog.js";
 import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
@@ -156,6 +161,8 @@ export interface EmitterOptions extends AnalysisOptions {
   importedDataSchemas?: ReadonlySet<string>;
   /** Native JS receiver categories probed before lowering for unannotated names. */
   nativeCategories?: ReadonlyMap<string, ReadonlySet<NativeCategory>>;
+  /** Pre-computed immutable semantic facts supplied by CheckedProgram. */
+  facts?: ImmutableProgramFacts;
   modularEffectImports?: boolean;
   preserveFunImports?: boolean;
 }
@@ -179,7 +186,7 @@ function programContainsJsx(program: Program): boolean {
 }
 
 export class Emitter {
-  private readonly facts: ProgramFacts;
+  private readonly facts: ImmutableProgramFacts;
   private effectImports = new Set<string>();
   public parameterScopes: Array<Map<string, boolean>> = [];
   public variableTypeScopes: Array<Map<string, TypeNode | undefined>> = [];
@@ -189,12 +196,12 @@ export class Emitter {
   public recordScopes: Array<
     Map<string, Map<string, RecordFieldInfo> | undefined>
   > = [];
-  public userEffectBindings: ProgramFacts["userEffectBindings"];
-  public effectModuleBindings: ProgramFacts["effectModuleBindings"];
+  public userEffectBindings: ImmutableProgramFacts["userEffectBindings"];
+  public effectModuleBindings: ImmutableProgramFacts["effectModuleBindings"];
 
-  public readonly adapterSchemaNames: ProgramFacts["adapterSchemaNames"];
+  public readonly adapterSchemaNames: ImmutableProgramFacts["adapterSchemaNames"];
   public needsCallableSchema = false;
-  public userImportBindings: ProgramFacts["userImportBindings"];
+  public userImportBindings: ImmutableProgramFacts["userImportBindings"];
   private esToolkitImports = new Set<string>();
   private needsTsPattern = false;
   private mutativeName?: string;
@@ -209,7 +216,7 @@ export class Emitter {
   private needsOptionalProperty = false;
   public primitiveIdentifiers = new Set<string>();
   private readonly activePlaceholders = new Set<string>();
-  public bindings: ProgramFacts["bindings"];
+  public bindings: ImmutableProgramFacts["bindings"];
 
   private emitCtx: EmitContext = {
     inPipelineStage: false,
@@ -230,13 +237,13 @@ export class Emitter {
   }
   public activeDraftParams = new Set<string>();
 
-  public declaredTypeNames: ProgramFacts["declaredTypeNames"];
+  public declaredTypeNames: ImmutableProgramFacts["declaredTypeNames"];
 
-  public errorCodecs: ProgramFacts["errorCodecs"];
-  public runtimeSchemaNames: ProgramFacts["runtimeSchemaNames"];
-  public declaredErrorUnions: ProgramFacts["declaredErrorUnions"];
-  public genericDataSchemas: ProgramFacts["genericDataSchemas"];
-  public genericSchemaDeclarations: ProgramFacts["genericSchemaDeclarations"];
+  public errorCodecs: ImmutableProgramFacts["errorCodecs"];
+  public runtimeSchemaNames: ImmutableProgramFacts["runtimeSchemaNames"];
+  public declaredErrorUnions: ImmutableProgramFacts["declaredErrorUnions"];
+  public genericDataSchemas: ImmutableProgramFacts["genericDataSchemas"];
+  public genericSchemaDeclarations: ImmutableProgramFacts["genericSchemaDeclarations"];
   public get activeSchemaParameters(): ReadonlySet<string> | undefined {
     return this.emitCtx.activeSchemaParameters;
   }
@@ -245,8 +252,8 @@ export class Emitter {
     return this.withEmitContext({ activeSchemaParameters: names }, fn);
   }
 
-  public readonly unsafeSchemaBinding: ProgramFacts["unsafeSchemaBinding"];
-  public recordContracts: ProgramFacts["recordContracts"];
+  public readonly unsafeSchemaBinding: ImmutableProgramFacts["unsafeSchemaBinding"];
+  public recordContracts: ImmutableProgramFacts["recordContracts"];
 
   public needsCheckedRecordDecoder = false;
   public checkedCallbackKinds = new Set<
@@ -256,18 +263,18 @@ export class Emitter {
     string,
     import("../semantic/record-contracts.js").CheckedDecoderSkip
   >();
-  public identityRecordSchemas: ProgramFacts["identityRecordSchemas"];
+  public identityRecordSchemas: ImmutableProgramFacts["identityRecordSchemas"];
   /** Local record-schema fields, used to lower defaulted component props. */
 
   private jsxSyntaxCache: boolean | undefined;
 
   private readonly serviceParameterTypes = new WeakMap<Parameter, TypeNode>();
   private serviceLayerNameCache: string | undefined;
-  public checkedTaggedSchemas: ProgramFacts["checkedTaggedSchemas"];
-  public taggedUnionNames: ProgramFacts["taggedUnionNames"];
-  public taggedUnionSchemas: ProgramFacts["taggedUnionSchemas"];
-  public recursiveTaggedUnions: ProgramFacts["recursiveTaggedUnions"];
-  public variantFields: ProgramFacts["variantFields"];
+  public checkedTaggedSchemas: ImmutableProgramFacts["checkedTaggedSchemas"];
+  public taggedUnionNames: ImmutableProgramFacts["taggedUnionNames"];
+  public taggedUnionSchemas: ImmutableProgramFacts["taggedUnionSchemas"];
+  public recursiveTaggedUnions: ImmutableProgramFacts["recursiveTaggedUnions"];
+  public variantFields: ImmutableProgramFacts["variantFields"];
 
   public modularEffectImports: boolean;
   public preserveFunImports: boolean;
@@ -453,14 +460,18 @@ export class Emitter {
     private readonly contextProgram?: Program,
     public options: EmitterOptions = {},
   ) {
-    if (program && !contextProgram && !options.importedSchemaKinds)
+    if (
+      program &&
+      !contextProgram &&
+      !options.facts &&
+      !options.importedSchemaKinds
+    )
       this.program = program = resolveSchemaUnions(program).program;
     this.modularEffectImports = options.modularEffectImports ?? false;
     this.preserveFunImports = options.preserveFunImports ?? false;
-    this.facts = new ProgramFacts(
-      (contextProgram ?? program)?.body ?? [],
-      options,
-    );
+    this.facts =
+      options.facts ??
+      new ProgramFacts((contextProgram ?? program)?.body ?? [], options);
     this.adapterSchemaNames = this.facts.adapterSchemaNames;
     this.bindings = this.facts.bindings;
     this.checkedTaggedSchemas = this.facts.checkedTaggedSchemas;
@@ -1899,7 +1910,7 @@ export class Emitter {
   // --- Types ---
 
   public emitTypeParameters(
-    typeParams: TypeParameter[] | undefined,
+    typeParams: ReadonlyArray<TypeParameter> | undefined,
     forArrowExpression = false,
   ): string {
     return emitTypeParameters(this, typeParams, forArrowExpression);
@@ -1938,4 +1949,62 @@ export class Emitter {
   public emitJsxChild(child: JSXChild): string {
     return emitJsxChild(this, child);
   }
+}
+
+export interface EmitCheckedOptions {
+  readonly modularEffectImports?: boolean;
+  readonly preserveFunImports?: boolean;
+}
+
+/** Build EmitterOptions from a validated CheckedProgram without re-analyzing. */
+export function checkedProgramToEmitterOptions(
+  checked: CheckedProgram,
+  options?: EmitCheckedOptions,
+): EmitterOptions {
+  return {
+    facts: checked.facts,
+    pipelineCompanions: checked.pipelines.companions,
+    pipelineStageInputCompanions: checked.pipelines.stageInputCompanions,
+    stageResolutions: checked.pipelines.stageResolutions,
+    directCallResolutions: checked.pipelines.directCallResolutions,
+    constructorCalls: checked.calls.constructorCalls,
+    schemaCodecMembers: checked.calls.schemaCodecMembers,
+    forwardOptionalArguments: checked.calls.forwardOptionalArguments,
+    forwardNullArguments: checked.calls.forwardNullArguments,
+    forwardOptionalProperties: checked.calls.forwardOptionalProperties,
+    forwardNullProperties: checked.calls.forwardNullProperties,
+    importedSchemas: checked.schemas.importedSchemas,
+    importedRecordFunctions: checked.schemas.importedRecordFunctions,
+    importedDataSchemas: checked.schemas.importedDataSchemas,
+    importedSchemaKinds: checked.schemas.importedSchemaKinds,
+    importedRecordContracts: checked.schemas.importedRecordContracts,
+    importedIdentitySchemas: checked.schemas.importedIdentitySchemas,
+    importedGenericDataSchemas: checked.schemas.importedGenericDataSchemas,
+    importedGenericContracts: checked.schemas.importedGenericContracts,
+    importedSchemaFields: checked.schemas.importedSchemaFields,
+    importedNullishSchemas: checked.schemas.importedNullishSchemas,
+    importedTaggedUnionVariants: checked.schemas.importedTaggedUnionVariants,
+    validateImportedGenericSchemas: true,
+    nativeCategories: checked.nativeCategories,
+    modularEffectImports: options?.modularEffectImports,
+    preserveFunImports: options?.preserveFunImports,
+  };
+}
+
+/** Emit TypeScript/TSX purely from a validated CheckedProgram contract. */
+export function emit(
+  checked: CheckedProgram,
+  options?: EmitCheckedOptions,
+): GeneratedCode {
+  const emitter = new Emitter(
+    checked.program,
+    undefined,
+    checkedProgramToEmitterOptions(checked, options),
+  );
+  return {
+    typescript: emitter.emit(),
+    targetExtension: checked.filename.endsWith(".funx") ? ".tsx" : ".ts",
+    generatedJsInteropName: emitter.generatedJsInteropName,
+    checkedDecoderSkips: emitter.checkedDecoderSkips,
+  };
 }

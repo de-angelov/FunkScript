@@ -23,13 +23,35 @@ import {
 } from "./type-probes/native-categories.js";
 import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./compiler/assemblyscript/compilation.js";
-import { Emitter, type EmitterOptions } from "./emitter/emitter.js";
+import {
+  checkedProgramToEmitterOptions,
+  emit,
+  type EmitCheckedOptions,
+  type EmitterOptions,
+} from "./emitter/emitter.js";
+import {
+  createCheckedProgram,
+  freezeProgramFacts,
+  type CheckedProgram,
+  type ParsedProgram,
+} from "./semantic/checked-program.js";
+import { ProgramFacts } from "./semantic/program-facts.js";
 import { FunkScriptError, toErrorMessage } from "./errors.js";
 import { Lexer, type LexerError } from "./lexer/lexer.js";
 import { Parser, type ParseError } from "./parser/parser.js";
 
 export { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 export { TYPE_FEST_DECLARATION } from "./compiler/typescript-intrinsics.js";
+export { emit, type EmitCheckedOptions };
+export type {
+  CallSemantics,
+  CheckedProgram,
+  GeneratedCode,
+  ImmutableProgramFacts,
+  ParsedProgram,
+  PipelineSemantics,
+  SchemaSemantics,
+} from "./semantic/checked-program.js";
 
 export interface CompilerPassTiming {
   schemaFactsMs: number;
@@ -132,6 +154,195 @@ function parseSource(
   });
 }
 
+/** Parse FunkScript source into a ParsedProgram ready for semantic analysis. */
+export const parse = (
+  source: string,
+  filename: string = "<anonymous>",
+  options?: CompileOptions,
+): Effect.Effect<ParsedProgram, CompilerError> =>
+  Effect.map(parseSource(source, filename, options), (ast) => ({
+    ast,
+    source,
+    filename,
+  }));
+
+export type AnalyzeOptions = Pick<
+  CompileOptions,
+  | "sourcePath"
+  | "context"
+  | "virtualSources"
+  | "probeSources"
+  | "optionalArgumentContext"
+  | "passTiming"
+>;
+
+function resolveAnalysisContext(
+  parsed: ParsedProgram,
+  options?: AnalyzeOptions,
+) {
+  const effectivePath = options?.sourcePath ?? parsed.filename;
+  const context =
+    options?.context ?? new TypeScriptCompilationContext(effectivePath);
+  context.setFilename(effectivePath);
+  const probeSources =
+    options?.probeSources ??
+    collectProbeImportSources(
+      effectivePath,
+      parsed.source,
+      options?.virtualSources,
+      parsed.ast,
+    );
+  const auxiliarySources = new Map([
+    ...probeSources.auxiliary,
+    ...context.getAuxiliarySources(),
+  ]);
+  context.setAuxiliarySources(auxiliarySources);
+  return {
+    effectivePath,
+    context,
+    virtualSources: probeSources.virtualSources,
+    auxiliarySources,
+  };
+}
+
+function buildCheckedProgram(
+  parsed: ParsedProgram,
+  options?: AnalyzeOptions,
+): { checked: CheckedProgram; context: TypeScriptCompilationContext } {
+  const { effectivePath, context, virtualSources, auxiliarySources } =
+    resolveAnalysisContext(parsed, options);
+  const passTiming = options?.passTiming;
+
+  const schemaFactsStart = passTiming ? performance.now() : 0;
+  const schemaFacts = collectImportedSchemaFacts(
+    parsed.ast,
+    effectivePath,
+    context,
+    virtualSources,
+  );
+  const resolvedAst = resolveSchemaUnions(
+    parsed.ast,
+    schemaFacts.importedSchemaKinds,
+  ).program;
+  if (passTiming)
+    passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
+
+  const pipelineStart = passTiming ? performance.now() : 0;
+  const {
+    pipelineCompanions,
+    stageResolutions,
+    stageInputCompanions,
+    bareStageResolutions,
+    directCallResolutions,
+    constructorCalls,
+    schemaCodecMembers,
+  } = inferPipelineCompanions(resolvedAst, context, schemaFacts, false);
+  if (passTiming)
+    passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
+
+  const factsInput = {
+    pipelineCompanions,
+    pipelineStageInputCompanions: stageInputCompanions,
+    stageResolutions,
+    directCallResolutions,
+    constructorCalls,
+    schemaCodecMembers,
+    ...schemaFacts,
+  };
+  validateOperators({
+    ast: resolvedAst,
+    source: parsed.source,
+    context,
+    facts: factsInput,
+  });
+
+  const importedSchemas = resolveImportedSchemas(resolvedAst, context);
+  const currentSource = context.getCurrentSource();
+  const nativeCategories =
+    currentSource && needsNativeCategoryProbe(resolvedAst)
+      ? collectNativeCategories(context, currentSource)
+      : undefined;
+
+  const programFacts = freezeProgramFacts(
+    new ProgramFacts(resolvedAst.body, {
+      ...schemaFacts,
+      validateImportedGenericSchemas: true,
+    }),
+  );
+
+  const probeOptions: EmitterOptions = {
+    ...factsInput,
+    facts: programFacts,
+    importedSchemas,
+    validateImportedGenericSchemas: true,
+    nativeCategories,
+  };
+  const optionalArgumentsStart = passTiming ? performance.now() : 0;
+  const optionalResolutions = resolveOptionalArguments(
+    resolvedAst,
+    context,
+    probeOptions,
+    effectivePath,
+    virtualSources,
+    options?.optionalArgumentContext,
+    auxiliarySources,
+  );
+  if (passTiming)
+    passTiming.optionalArgumentsMs +=
+      performance.now() - optionalArgumentsStart;
+
+  const checked = createCheckedProgram({
+    program: resolvedAst,
+    source: parsed.source,
+    filename: parsed.filename,
+    facts: programFacts,
+    pipelines: {
+      companions: pipelineCompanions,
+      stageResolutions,
+      stageInputCompanions,
+      bareStageResolutions,
+      directCallResolutions,
+    },
+    calls: {
+      constructorCalls,
+      schemaCodecMembers,
+      forwardOptionalArguments: optionalResolutions.arguments,
+      forwardNullArguments: optionalResolutions.nullArguments,
+      forwardOptionalProperties: optionalResolutions.properties,
+      forwardNullProperties: optionalResolutions.nullProperties,
+    },
+    schemas: {
+      importedSchemas,
+      importedRecordFunctions: schemaFacts.importedRecordFunctions,
+      importedDataSchemas: schemaFacts.importedDataSchemas,
+      importedSchemaKinds: schemaFacts.importedSchemaKinds,
+      importedRecordContracts: schemaFacts.importedRecordContracts,
+      importedIdentitySchemas: schemaFacts.importedIdentitySchemas,
+      importedGenericDataSchemas: schemaFacts.importedGenericDataSchemas,
+      importedGenericContracts: schemaFacts.importedGenericContracts,
+      importedSchemaFields: schemaFacts.importedSchemaFields,
+      importedNullishSchemas: schemaFacts.importedNullishSchemas,
+      importedTaggedUnionVariants: schemaFacts.importedTaggedUnionVariants,
+    },
+    nativeCategories,
+  });
+
+  return { checked, context };
+}
+
+/**
+ * Run all semantic analysis and TypeScript probe passes on a ParsedProgram
+ * to produce an immutable CheckedProgram contract.
+ */
+export const analyze = (
+  parsed: ParsedProgram,
+  options?: AnalyzeOptions,
+): Effect.Effect<CheckedProgram, CompilerError> =>
+  Effect.try({
+    try: () => buildCheckedProgram(parsed, options).checked,
+    catch: (error) => compilerFailure(parsed.source, error),
+  });
+
 function prepareKernels(ast: Program, filename: string, source: string) {
   const blocks = ast.body.filter((decl) => decl.kind === "AsDeclaration");
   if (!blocks.length) return Effect.void;
@@ -152,61 +363,39 @@ export const compileString = (
   options?: CompileOptions,
 ): Effect.Effect<CompileResult, CompilerError> =>
   Effect.gen(function* () {
-    let ast = yield* parseSource(source, filename, options);
-    yield* prepareKernels(ast, options?.sourcePath ?? filename, source);
+    const initialAst = yield* parseSource(source, filename, options);
+    yield* prepareKernels(initialAst, options?.sourcePath ?? filename, source);
     return yield* Effect.try({
       try: () => {
-        // 3. Emit TypeScript
-        const context =
-          options?.context ??
-          new TypeScriptCompilationContext(options?.sourcePath ?? filename);
-        context.setFilename(options?.sourcePath ?? filename);
-        const probeSources =
-          options?.probeSources ??
-          collectProbeImportSources(
-            options?.sourcePath ?? filename,
-            source,
-            options?.virtualSources,
-            ast,
-          );
-        const auxiliarySources = new Map([
-          ...probeSources.auxiliary,
-          ...context.getAuxiliarySources(),
-        ]);
-        context.setAuxiliarySources(auxiliarySources);
-        const virtualSources = probeSources.virtualSources;
-        const passTiming = options?.passTiming;
-        const schemaFactsStart = passTiming ? performance.now() : 0;
-        const schemaFacts = collectImportedSchemaFacts(
-          ast,
-          options?.sourcePath ?? filename,
-          context,
-          virtualSources,
-        );
-        ast = resolveSchemaUnions(ast, schemaFacts.importedSchemaKinds).program;
-        if (passTiming)
-          passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
-        const pipelineStart = passTiming ? performance.now() : 0;
-        const {
-          pipelineCompanions,
-          stageResolutions,
-          stageInputCompanions,
-          bareStageResolutions,
-          directCallResolutions,
-          constructorCalls,
-          schemaCodecMembers,
-        } = inferPipelineCompanions(
-          ast,
-          context,
-          schemaFacts,
-          options?.pipelineAnalysisOnly,
-        );
-        if (passTiming)
-          passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
+        const parsed: ParsedProgram = { ast: initialAst, source, filename };
         if (options?.pipelineAnalysisOnly) {
+          const { effectivePath, context, virtualSources } =
+            resolveAnalysisContext(parsed, options);
+          const passTiming = options?.passTiming;
+          const schemaFactsStart = passTiming ? performance.now() : 0;
+          const schemaFacts = collectImportedSchemaFacts(
+            parsed.ast,
+            effectivePath,
+            context,
+            virtualSources,
+          );
+          const resolvedAst = resolveSchemaUnions(
+            parsed.ast,
+            schemaFacts.importedSchemaKinds,
+          ).program;
+          if (passTiming)
+            passTiming.schemaFactsMs += performance.now() - schemaFactsStart;
+          const pipelineStart = passTiming ? performance.now() : 0;
+          const {
+            stageResolutions,
+            stageInputCompanions,
+            bareStageResolutions,
+          } = inferPipelineCompanions(resolvedAst, context, schemaFacts, true);
+          if (passTiming)
+            passTiming.pipelineInferenceMs += performance.now() - pipelineStart;
           return {
             source,
-            ast,
+            ast: resolvedAst,
             typescript: "",
             targetExtension: filename.endsWith(".funx") ? ".tsx" : ".ts",
             pipelineStageResolutions: stageResolutions,
@@ -214,56 +403,19 @@ export const compileString = (
             barePipelineStageResolutions: bareStageResolutions,
           };
         }
-        const facts = {
-          pipelineCompanions,
-          pipelineStageInputCompanions: stageInputCompanions,
-          stageResolutions,
-          directCallResolutions,
-          constructorCalls,
-          schemaCodecMembers,
-          ...schemaFacts,
-        };
-        validateOperators({ ast, source, context, facts });
-        const importedSchemas = resolveImportedSchemas(ast, context);
-        const currentSource = context.getCurrentSource();
-        const emitterOptions: EmitterOptions = {
-          ...facts,
-          importedSchemas,
-          validateImportedGenericSchemas: true,
+
+        const { checked, context } = buildCheckedProgram(parsed, options);
+        const emitOptions: EmitCheckedOptions = {
           modularEffectImports: options?.modularEffectImports,
           preserveFunImports: options?.preserveFunImports,
-          nativeCategories:
-            currentSource && needsNativeCategoryProbe(ast)
-              ? collectNativeCategories(context, currentSource)
-              : undefined,
         };
-        const optionalArgumentsStart = passTiming ? performance.now() : 0;
-        const optionalResolutions = resolveOptionalArguments(
-          ast,
-          context,
-          emitterOptions,
-          options?.sourcePath ?? filename,
-          virtualSources,
-          options?.optionalArgumentContext,
-          auxiliarySources,
-        );
-        if (passTiming)
-          passTiming.optionalArgumentsMs +=
-            performance.now() - optionalArgumentsStart;
-        emitterOptions.forwardOptionalArguments = optionalResolutions.arguments;
-        emitterOptions.forwardNullArguments = optionalResolutions.nullArguments;
-        emitterOptions.forwardOptionalProperties =
-          optionalResolutions.properties;
-        emitterOptions.forwardNullProperties =
-          optionalResolutions.nullProperties;
-        const emitter = new Emitter(ast, undefined, emitterOptions);
-        const generated = emitter.emit();
+        const generated = emit(checked, emitOptions);
         const emitted = applyEffectFnFlattening(
           applyEffectScopeElision(
             applyJsInteropNullability(
-              generated,
+              generated.typescript,
               context,
-              emitter.generatedJsInteropName,
+              generated.generatedJsInteropName,
             ),
             context,
           ),
@@ -275,7 +427,7 @@ export const compileString = (
             : `${source}\n`
           : "";
         const typescript = shebang ? shebang + emitted : emitted;
-        const targetExtension = filename.endsWith(".funx") ? ".tsx" : ".ts";
+        const targetExtension = generated.targetExtension;
 
         const map =
           (options?.sourcemap ?? true)
@@ -283,21 +435,21 @@ export const compileString = (
                 source,
                 filename,
                 typescript,
-                ast,
-                emitterOptions,
+                checked.program,
+                checkedProgramToEmitterOptions(checked, emitOptions),
                 options?.outputFile,
               )
             : undefined;
 
         return {
           source,
-          ast,
+          ast: checked.program,
           typescript,
           targetExtension,
-          pipelineStageResolutions: stageResolutions,
-          pipelineStageInputCompanions: stageInputCompanions,
-          barePipelineStageResolutions: bareStageResolutions,
-          checkedDecoderSkips: emitter.checkedDecoderSkips,
+          pipelineStageResolutions: checked.pipelines.stageResolutions,
+          pipelineStageInputCompanions: checked.pipelines.stageInputCompanions,
+          barePipelineStageResolutions: checked.pipelines.bareStageResolutions,
+          checkedDecoderSkips: generated.checkedDecoderSkips,
           map,
           sourcemap: map,
         };

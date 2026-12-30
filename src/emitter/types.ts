@@ -48,10 +48,10 @@ export interface TypeEmitterContext {
   emitBindingTarget(target: BindingTarget | Pattern): string;
   emitTypeNode(node: TypeNode): string;
   emitTypeParameters(
-    typeParams?: TypeParameter[],
+    typeParams?: ReadonlyArray<TypeParameter>,
     forArrowExpression?: boolean,
   ): string;
-  declaredTypeNames: Set<string>;
+  declaredTypeNames: ReadonlySet<string>;
   recordContracts: { has(name: string): boolean };
   isUserBinding(name: string): boolean;
   addEffectImport(name: string): void;
@@ -59,7 +59,7 @@ export interface TypeEmitterContext {
 
 export function emitTypeParameters(
   ctx: TypeEmitterContext,
-  typeParams: TypeParameter[] | undefined,
+  typeParams: ReadonlyArray<TypeParameter> | undefined,
   forArrowExpression = false,
 ): string {
   if (!typeParams || typeParams.length === 0) return "";

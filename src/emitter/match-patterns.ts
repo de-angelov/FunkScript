@@ -33,9 +33,9 @@ export interface MatchEmitterContext {
   recordField(expression: Expression): RecordFieldInfo | undefined;
   recordFields?(name: string): Map<string, RecordFieldInfo> | undefined;
   getRecordTypeNode?(name: string): RecordTypeNode | undefined;
-  getVariantFields?(name: string): string[] | undefined;
+  getVariantFields?(name: string): readonly string[] | undefined;
   isTaggedUnionVariant?(type: string, variant: string): boolean;
-  recordContracts?: Map<string, RecordTypeNode>;
+  recordContracts?: ReadonlyMap<string, RecordTypeNode>;
   getTypeNodeForExpression?(expression: Expression): TypeNode | undefined;
   emitTaggedMatch?(
     expression: Expression | undefined,

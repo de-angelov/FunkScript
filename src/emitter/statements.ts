@@ -31,7 +31,7 @@ export interface StatementEmitterContext {
   emitJsExpression(expr: JsExpression): string;
   emitMemberProperty(expr: MemberExpression): string;
   activeDraftParams: Set<string>;
-  effectModuleBindings: Set<string>;
+  effectModuleBindings: ReadonlySet<string>;
   isImportedNamespace(name: string): boolean;
   isUserBinding(name: string): boolean;
   freshName(name: string): string;
