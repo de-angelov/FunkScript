@@ -209,8 +209,8 @@ interface PipelineResolutionContext {
   isUserBinding(name: string, siteOffset?: number): boolean;
   effectImports: Set<string>;
   esToolkitImports: Set<string>;
-  requireEffect(): string;
-  qualifiedToolkitName(name: string): string;
+  requireEffect(siteOffset?: number): string;
+  qualifiedToolkitName(name: string, siteOffset?: number): string;
 }
 
 function isEsToolkitCompanionMatch(
@@ -545,7 +545,9 @@ export class PipelineResolver {
         )
           this.context.effectImports.add(module);
         const member = moduleMember(
-          module === "Effect" ? this.context.requireEffect() : module,
+          module === "Effect"
+            ? this.context.requireEffect(callee.span.start.offset)
+            : module,
           module === "Schema" && method === "decode"
             ? "decodeUnknownEffect"
             : method,
@@ -592,7 +594,10 @@ export class PipelineResolver {
         ) {
           const callee = {
             ...prop,
-            name: this.context.qualifiedToolkitName(prop.name),
+            name: this.context.qualifiedToolkitName(
+              prop.name,
+              prop.span.start.offset,
+            ),
           };
           if (!stage.args.length) return callee;
           if (math && !this.hasPlaceholder(stage))
@@ -659,7 +664,10 @@ export class PipelineResolver {
       ) {
         return {
           ...property,
-          name: this.context.qualifiedToolkitName(property.name),
+          name: this.context.qualifiedToolkitName(
+            property.name,
+            property.span.start.offset,
+          ),
         };
       }
     }

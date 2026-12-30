@@ -44,7 +44,7 @@ export interface MatchEmitterContext {
     pipelineSource?: Expression,
   ): string | undefined;
   requireTsPattern(): void;
-  requireEffect(): string;
+  requireEffect(siteOffset?: number): string;
   addEffectImport?(name: string): void;
   enterOptionalPayload(
     name: string,

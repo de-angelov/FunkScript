@@ -1656,7 +1656,7 @@ export class Emitter {
         this.facts.taggedUnionVariants.get(type)?.has(variant) ?? false,
       recordContracts: this.recordContracts,
       sourceNames: sourceNames(this.contextProgram ?? this.program),
-      requireEffect: () => this.requireEffect(),
+      requireEffect: (siteOffset) => this.requireEffect(siteOffset),
       addEffectImport: (name) => this.addEffectImport(name),
       getTypeNodeForExpression: (expression) =>
         this.getTypeNodeForExpression(expression),

@@ -51,10 +51,11 @@ export function emitPipelineExpression(
     isLocalName: (name) =>
       ctx.variableTypeScopes.some((scope) => scope.has(name)),
     isUserBinding: (name, siteOffset) => ctx.isUserBinding(name, siteOffset),
-    requireEffect: () => ctx.requireEffect(),
+    requireEffect: (siteOffset) => ctx.requireEffect(siteOffset),
     effectImports: tools.effectImports,
     esToolkitImports: tools.esToolkitImports,
-    qualifiedToolkitName: (name) => ctx.requireQualifiedToolkit(name),
+    qualifiedToolkitName: (name, siteOffset) =>
+      ctx.requireQualifiedToolkit(name, siteOffset),
   });
 
   // Flatten left-nested pipelines: a |> b |> c
@@ -100,7 +101,7 @@ export function emitPipelineExpression(
         ].includes(s.name) &&
         !ctx.isUserBinding(s.name, s.span.start.offset)
       ) {
-        const effect = ctx.requireEffect();
+        const effect = ctx.requireEffect(s.span.start.offset);
         return s.name === "try" || s.name === "tryPromise"
           ? `(__thunk) => ${effect}.${s.name}(__thunk)`
           : `${effect}.${s.name}`;

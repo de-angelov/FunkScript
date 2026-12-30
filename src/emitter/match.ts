@@ -378,7 +378,7 @@ export class MatchEmitter {
       );
     }
 
-    const effect = this.context.requireEffect();
+    const effect = this.context.requireEffect(expr.span.start.offset);
     const handler = (
       tag: "Failure" | "Success",
       key: "onFailure" | "onSuccess",
@@ -689,7 +689,7 @@ ${handler("Success", "onSuccess")}
   }
 
   private emitCatchExpression(expr: MatchExpression): string {
-    const effect = this.context.requireEffect();
+    const effect = this.context.requireEffect(expr.span.start.offset);
     const collectCases = (pattern: Pattern, body: string): string[] => {
       if (pattern.kind === "OrPattern") {
         return pattern.patterns.flatMap((part) => collectCases(part, body));

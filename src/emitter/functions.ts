@@ -397,7 +397,7 @@ export function emitFunctionExpression(
             const defaults = recordDefaults.length
               ? `${recordDefaults.join("\n")}\n`
               : "";
-            return `${typeParams}(${params})${retType} => {\n${defaults}  return ${ctx.requireEffect()}.fn(${JSON.stringify(traceName)})(() => {\n  ${indentContinuation(body, 2)}\n  })();\n}`;
+            return `${typeParams}(${params})${retType} => {\n${defaults}  return ${ctx.requireEffect(expr.span.start.offset)}.fn(${JSON.stringify(traceName)})(() => {\n  ${indentContinuation(body, 2)}\n  })();\n}`;
           }
           let result: string;
           if (expr.body.kind === "BlockStatement" || recordDefaults.length) {
@@ -407,7 +407,7 @@ export function emitFunctionExpression(
             result = `${typeParams}(${params})${retType} => ${ctx.emitArrowExpression(expr.body)}`;
           }
           return traceName
-            ? `${ctx.requireEffect()}.fn(${JSON.stringify(traceName)})(${result})`
+            ? `${ctx.requireEffect(expr.span.start.offset)}.fn(${JSON.stringify(traceName)})(${result})`
             : result;
         } finally {
           tools.localBindingScopes.pop();

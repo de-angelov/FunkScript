@@ -39,7 +39,7 @@ export interface StatementEmitterContext {
   isImportedNamespace(name: string, siteOffset?: number): boolean;
   isUserBinding(name: string, siteOffset?: number): boolean;
   freshName(name: string): string;
-  requireEffect(): string;
+  requireEffect(siteOffset?: number): string;
   addEffectImport(name: string): void;
 }
 
@@ -177,7 +177,7 @@ export function emitEffectBlockExpression(
   ctx: StatementEmitterContext,
   expr: EffectBlockExpression,
 ): string {
-  const effect = ctx.requireEffect();
+  const effect = ctx.requireEffect(expr.span.start.offset);
   const statements = expr.body
     .map((s) => {
       if (s.kind === "EffectBindStatement") {
@@ -233,7 +233,7 @@ export function emitParBlockExpression(
   ctx: StatementEmitterContext,
   expr: ParBlockExpression,
 ): string {
-  const effect = ctx.requireEffect();
+  const effect = ctx.requireEffect(expr.span.start.offset);
   const locals = expr.body.filter((s) => s.kind === "BindingDeclaration");
   if (!locals.length) return emitParallelTasks(ctx, expr, effect);
   // Evaluate local values once per run, in a scope shared by tasks and the result.
