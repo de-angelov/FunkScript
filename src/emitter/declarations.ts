@@ -422,16 +422,15 @@ export function patternHasOptionalField(
 export function emitUnpackedRecordPattern(options: {
   pat: RecordPattern;
   basePath: string;
-  fieldsMap?: Map<string, RecordFieldInfo>;
+  fieldsMap?: Map<string, RecordFieldInfo> | undefined;
   emitBindingTarget: (target: BindingTarget | Pattern) => string;
   addEffectImport: (name: string) => void;
-  exp?: string;
-  keyword?: string;
-  indent?: string;
-  onRecordBinding?: (
-    varName: string,
-    fields: Map<string, RecordFieldInfo>,
-  ) => void;
+  exp?: string | undefined;
+  keyword?: string | undefined;
+  indent?: string | undefined;
+  onRecordBinding?:
+    | ((varName: string, fields: Map<string, RecordFieldInfo>) => void)
+    | undefined;
 }): string[] {
   const {
     pat,

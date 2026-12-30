@@ -26,15 +26,17 @@ export class DiagnosticScheduler {
       diagnostics?: PublishDiagnosticsParams[],
     ) => void,
   ) {}
-  private diagnosticTimer?: ReturnType<typeof setTimeout>;
+  private diagnosticTimer?: ReturnType<typeof setTimeout> | undefined;
   private lastDiagnosticEditAt = Number.NEGATIVE_INFINITY;
   private diagnosticRevision = 0;
-  private diagnosticWorker?: Worker;
+  private diagnosticWorker?: Worker | undefined;
   private diagnosticBusy = false;
-  private queuedDiagnostics?: {
-    revision: number;
-    documents: TextDocumentItem[];
-  };
+  private queuedDiagnostics?:
+    | {
+        revision: number;
+        documents: TextDocumentItem[];
+      }
+    | undefined;
   public schedule(reason: "edit" | "config" | "immediate" = "immediate"): void {
     let delay = reason === "config" ? DIAGNOSTIC_SETTLE_DELAY_MS : 0;
     if (reason === "edit") {

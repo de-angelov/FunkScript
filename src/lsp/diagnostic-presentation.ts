@@ -15,6 +15,7 @@ export function toLspDiagnostic(
   documentVersion?: number,
 ): Diagnostic {
   const details = attachRepairHints(diagnosticFields(item), source);
+  const code = details.code ?? item.code;
   return {
     range: {
       start: {
@@ -35,7 +36,7 @@ export function toLspDiagnostic(
     source: "funkscript",
     // Match CLI JSON: prefer the stable FunkScript diagnostic code over the
     // intermediate enrichment code (e.g. FS_UNHANDLED_ERROR vs UNHANDLED_ERROR).
-    code: details.code ?? item.code,
+    ...(code !== undefined ? { code } : {}),
     message: details.message,
     data: {
       primaryMessage: details.message,

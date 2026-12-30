@@ -12,9 +12,9 @@ export interface DocItem {
   summary: string;
   description: string;
   snippet: string;
-  seeAlso?: string[];
-  aliases?: string[];
-  comparisons?: LanguageComparison[];
+  seeAlso?: string[] | undefined;
+  aliases?: string[] | undefined;
+  comparisons?: LanguageComparison[] | undefined;
 }
 
 export interface LanguageComparison {
@@ -30,9 +30,9 @@ type DocDef = [
   summary: string,
   description: string,
   snippet: string,
-  seeAlso?: string[],
-  aliases?: string[],
-  comparisons?: LanguageComparison[],
+  seeAlso?: string[] | undefined,
+  aliases?: string[] | undefined,
+  comparisons?: LanguageComparison[] | undefined,
 ];
 
 /** Shared language catalogue used by LSP hover and generated reference docs. */

@@ -24,7 +24,7 @@ const POLICY_FLAGS = {
 type Flag = keyof typeof POLICY_FLAGS;
 const flagNames = Object.keys(POLICY_FLAGS) as Flag[];
 export type CliPolicyFlags = Record<(typeof POLICY_FLAGS)[Flag], boolean> & {
-  maxDestructureDepth?: number;
+  maxDestructureDepth?: number | undefined;
 };
 
 export type CliFilePolicyOptions = ReturnType<typeof fileCompileOptions>;
@@ -36,8 +36,10 @@ export const CLI_POLICY_OPTIONS = {
   "max-destructure-depth": { type: "string" },
 } as const;
 
-export type CliPolicyOptionValues = Partial<Record<Flag, boolean>> & {
-  "max-destructure-depth"?: string;
+export type CliPolicyOptionValues = Partial<
+  Record<Flag, boolean | undefined>
+> & {
+  "max-destructure-depth"?: string | undefined;
 };
 
 /** Convert parsed policy option values into normalized policy flags. */

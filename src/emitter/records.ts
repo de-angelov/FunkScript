@@ -21,9 +21,9 @@ const DISCRIMINANT_RECORD_KEYS = new Set([
 export interface RecordEmitterContext {
   pendingTryRecord: boolean;
   contextualRecord: boolean;
-  markCallArguments?: boolean;
-  forwardNullProperties?: ReadonlySet<number>;
-  forwardOptionalProperties?: ReadonlySet<number>;
+  markCallArguments?: boolean | undefined;
+  forwardNullProperties?: ReadonlySet<number> | undefined;
+  forwardOptionalProperties?: ReadonlySet<number> | undefined;
   withClearPendingTryRecord<T>(fn: () => T): T;
   requireMutative(): string;
   emitExpression(expr: Expression): string;

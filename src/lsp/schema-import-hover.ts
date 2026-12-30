@@ -77,9 +77,18 @@ export async function importedFunSchemaHover(
         kind: "markdown",
         value: `\`\`\`funkscript\n${signature}\n\`\`\``,
       },
-      range: link.originSelectionRange,
+      ...(link.originSelectionRange !== undefined
+        ? { range: link.originSelectionRange }
+        : {}),
     };
   }
   const hover = await findHoverAsync(target.text, target.uri, selected, cache);
-  return hover ? { ...hover, range: link.originSelectionRange } : null;
+  return hover
+    ? {
+        ...hover,
+        ...(link.originSelectionRange !== undefined
+          ? { range: link.originSelectionRange }
+          : {}),
+      }
+    : null;
 }

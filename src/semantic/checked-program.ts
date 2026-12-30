@@ -101,8 +101,9 @@ export interface CallSemantics {
   readonly forwardNullArguments: ReadonlySet<number>;
   readonly forwardOptionalProperties: ReadonlySet<number>;
   readonly forwardNullProperties: ReadonlySet<number>;
-  readonly jsInteropNullability?: ReadonlyMap<number, JsInteropNullabilityFlag>;
-  readonly elidedEffectScopeOffsets?: ReadonlySet<number>;
+  readonly jsInteropNullability?:
+    ReadonlyMap<number, JsInteropNullabilityFlag> | undefined;
+  readonly elidedEffectScopeOffsets?: ReadonlySet<number> | undefined;
 }
 
 /** Resolved cross-module schema classifications and field shapes. */
@@ -143,16 +144,17 @@ export interface CheckedProgram {
   readonly pipelines: PipelineSemantics;
   readonly calls: CallSemantics;
   readonly schemas: SchemaSemantics;
-  readonly nativeCategories?: ReadonlyMap<string, ReadonlySet<NativeCategory>>;
+  readonly nativeCategories?:
+    ReadonlyMap<string, ReadonlySet<NativeCategory>> | undefined;
 }
 
 /** Output produced by pure emission from a CheckedProgram. */
 export interface GeneratedCode {
   readonly typescript: string;
   readonly targetExtension: ".ts" | ".tsx";
-  readonly generatedJsInteropName?: string;
+  readonly generatedJsInteropName?: string | undefined;
   readonly checkedDecoderSkips: ReadonlyMap<string, CheckedDecoderSkip>;
-  readonly declarationOutputs?: readonly string[];
+  readonly declarationOutputs?: readonly string[] | undefined;
 }
 
 /** Freeze a ProgramFacts instance and return its immutable contract view. */

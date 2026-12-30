@@ -227,7 +227,9 @@ function resolveRecordMemberEntry(
     ownerProgram: resolved.ownerProgram,
     ownerSource: resolved.ownerSource,
     ownerUri: resolved.ownerUri,
-    originInfo: resolved.originInfo,
+    ...(resolved.originInfo !== undefined
+      ? { originInfo: resolved.originInfo }
+      : {}),
   };
 }
 

@@ -73,20 +73,20 @@ export interface TypeScript7Diagnostic {
   file: string;
   line: number;
   column: number;
-  endLine?: number;
-  endColumn?: number;
+  endLine?: number | undefined;
+  endColumn?: number | undefined;
   code: number | string;
   message: string;
-  category?: DiagnosticCategory;
-  related?: DiagnosticLocation;
+  category?: DiagnosticCategory | undefined;
+  related?: DiagnosticLocation | undefined;
   /** Original source compiler failure, when no generated TypeScript was produced. */
-  compilerDiagnostic?: TypeCheckDiagnostic;
+  compilerDiagnostic?: TypeCheckDiagnostic | undefined;
   presentation: {
     code: number | string;
     diagnosticCode: string;
     message: string;
     explanation: string;
-    suggestedAction?: string;
+    suggestedAction?: string | undefined;
     funCode: FunDiagnosticCode;
     repairHints: DiagnosticRepairHint[];
   };

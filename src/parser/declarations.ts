@@ -408,8 +408,8 @@ export function parseImportSource(
 interface DeclarationHeader {
   start: Position;
   id: UpperIdentifier;
-  typeParams?: TypeParameter[];
-  customTag?: StringLiteral;
+  typeParams?: TypeParameter[] | undefined;
+  customTag?: StringLiteral | undefined;
   hasEquals: boolean;
 }
 

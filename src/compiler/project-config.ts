@@ -25,18 +25,20 @@ export const SCOPED_POLICIES = [...SCOPED_RULES, ...SCOPED_BOUNDARIES] as const;
 export type ScopedPolicy = (typeof SCOPED_POLICIES)[number];
 type ScopedDepth = { limit: number; paths: string[] };
 
-export interface CompilePolicy extends Partial<Record<ScopedPolicy, boolean>> {
+export interface CompilePolicy extends Partial<
+  Record<ScopedPolicy, boolean | undefined>
+> {
   /** Reject inner bindings that reuse an outer value name. Defaults to true. */
-  banShadowing?: boolean;
-  maxDestructureDepth?: number;
+  banShadowing?: boolean | undefined;
+  maxDestructureDepth?: number | undefined;
   /** Zero disables the match depth limit. */
-  maxMatchDepth?: number;
-  allowEffectReturnBind?: boolean;
-  modularEffectImports?: boolean;
+  maxMatchDepth?: number | undefined;
+  allowEffectReturnBind?: boolean | undefined;
+  modularEffectImports?: boolean | undefined;
 }
 
 export interface DepthPaths {
-  maxDestructureDepthPaths?: string[];
+  maxDestructureDepthPaths?: string[] | undefined;
 }
 
 export function fileDestructureDepth(
@@ -53,12 +55,12 @@ export function fileDestructureDepth(
 export interface FunkScriptProjectConfig
   extends
     Omit<CompilePolicy, ScopedPolicy | "maxDestructureDepth">,
-    Partial<Record<ScopedPolicy, boolean | string[]>> {
-  format?: FormatSettings;
-  entry?: string[];
-  maxDestructureDepth?: number | ScopedDepth;
-  effectOnly?: string[];
-  ruleSettings?: RuleSettings;
+    Partial<Record<ScopedPolicy, boolean | string[] | undefined>> {
+  format?: FormatSettings | undefined;
+  entry?: string[] | undefined;
+  maxDestructureDepth?: number | ScopedDepth | undefined;
+  effectOnly?: string[] | undefined;
+  ruleSettings?: RuleSettings | undefined;
 }
 
 const CONFIG_GROUPS = {

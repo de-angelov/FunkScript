@@ -46,10 +46,11 @@ export const printers: Record<string, Printer> = {
       const projectFormat = filename
         ? loadFormatConfigForFile(filename)
         : undefined;
+      const indentSize = projectFormat?.indentSize ?? options?.tabWidth;
       const formatOptions: FormatOptions = {
         ...projectFormat,
-        indentSize: projectFormat?.indentSize ?? options?.tabWidth,
-        filename,
+        ...(indentSize !== undefined ? { indentSize } : {}),
+        ...(filename !== undefined ? { filename } : {}),
       };
       return format(node.text, formatOptions);
     },

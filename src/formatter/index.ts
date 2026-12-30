@@ -1519,7 +1519,7 @@ export function formatWithDetails(
       source,
       filename,
       options?.pipelineStyle ?? FORMAT_DEFAULTS.pipelineStyle,
-      { ast, compile },
+      { ast, ...(compile !== undefined ? { compile } : {}) },
     );
     input = conversion.text;
     skippedStages = conversion.skippedStages;

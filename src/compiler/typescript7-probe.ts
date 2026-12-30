@@ -77,7 +77,7 @@ export function probeCompilerOptions(
 export interface TypeScriptProbeSources {
   getNormalizedFilename(): string;
   getAuxiliarySources(): ReadonlyMap<string, string>;
-  readonly dependencySources?: ReadonlyMap<string, string>;
+  readonly dependencySources?: ReadonlyMap<string, string> | undefined;
 }
 
 export type TypeScriptProbeContext = (

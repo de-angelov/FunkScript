@@ -159,28 +159,31 @@ export interface EmitterOptions extends AnalysisOptions {
   forwardOptionalProperties?: ReadonlySet<number>;
   forwardNullProperties?: ReadonlySet<number>;
   /** Resolved nullability flags for `js ...` expressions keyed by source offset. */
-  jsInteropNullability?: ReadonlyMap<number, JsInteropNullabilityFlag>;
+  jsInteropNullability?:
+    ReadonlyMap<number, JsInteropNullabilityFlag> | undefined;
   /** Effect block offsets whose `Effect.scoped(...)` wrapper can be elided. */
-  elidedEffectScopeOffsets?: ReadonlySet<number>;
+  elidedEffectScopeOffsets?: ReadonlySet<number> | undefined;
   /** Emit `/*@fs-scope:OFFSET*\/` markers during analysis probing. */
-  markEffectScopes?: boolean;
+  markEffectScopes?: boolean | undefined;
   /** Enable/disable emission-time Effect scope elision (defaults to true). */
-  optimize?: boolean;
+  optimize?: boolean | undefined;
   /** Disable `Effect.scoped(...)` elision during emission. */
-  disableEffectScopeElision?: boolean;
+  disableEffectScopeElision?: boolean | undefined;
   /** Pre-resolved Effect schema expressions for imported data types keyed by schema name. */
-  importedSchemas?: ReadonlyMap<string, string>;
+  importedSchemas?: ReadonlyMap<string, string> | undefined;
   /** Direct imported FunkScript functions with verified optional-record parameters. */
-  importedRecordFunctions?: ReadonlyMap<string, ReadonlySet<number>>;
-  importedDataSchemas?: ReadonlySet<string>;
+  importedRecordFunctions?:
+    ReadonlyMap<string, ReadonlySet<number>> | undefined;
+  importedDataSchemas?: ReadonlySet<string> | undefined;
   /** Native JS receiver categories probed before lowering for unannotated names. */
-  nativeCategories?: ReadonlyMap<string, ReadonlySet<NativeCategory>>;
+  nativeCategories?:
+    ReadonlyMap<string, ReadonlySet<NativeCategory>> | undefined;
   /** Pre-computed immutable semantic facts supplied by CheckedProgram. */
-  facts?: ImmutableProgramFacts;
+  facts?: ImmutableProgramFacts | undefined;
   /** Authoritative lexical binding & symbol table supplied by CheckedProgram. */
-  bindingTable?: BindingTable;
-  modularEffectImports?: boolean;
-  preserveFunImports?: boolean;
+  bindingTable?: BindingTable | undefined;
+  modularEffectImports?: boolean | undefined;
+  preserveFunImports?: boolean | undefined;
 }
 
 export { isEffectModule } from "./catalogs.js";
@@ -215,7 +218,7 @@ export class Emitter {
   public userEffectBindings: ImmutableProgramFacts["userEffectBindings"];
   public effectModuleBindings: ImmutableProgramFacts["effectModuleBindings"];
 
-  private readonly bindingTable?: BindingTable;
+  private readonly bindingTable?: BindingTable | undefined;
   public readonly adapterSchemaNames: ImmutableProgramFacts["adapterSchemaNames"];
   public needsCallableSchema = false;
   public userImportBindings: ImmutableProgramFacts["userImportBindings"];
@@ -335,7 +338,9 @@ export class Emitter {
         kind: "RecordTypeField",
         name: field.name,
         typeAnnotation: field.typeAnnotation,
-        defaultValue: field.defaultValue,
+        ...(field.defaultValue !== undefined
+          ? { defaultValue: field.defaultValue }
+          : {}),
         span: field.span,
       })),
       span: inner.span,
@@ -721,7 +726,9 @@ export class Emitter {
       return {
         kind: "FunctionTypeNode",
         params: expr.params,
-        typeParams: expr.typeParams,
+        ...(expr.typeParams !== undefined
+          ? { typeParams: expr.typeParams }
+          : {}),
         returnType: expr.returnType,
         span: expr.span,
       };
@@ -1867,10 +1874,10 @@ export class Emitter {
 }
 
 export interface EmitCheckedOptions {
-  readonly modularEffectImports?: boolean;
-  readonly preserveFunImports?: boolean;
-  readonly optimize?: boolean;
-  readonly disableTransforms?: readonly string[];
+  readonly modularEffectImports?: boolean | undefined;
+  readonly preserveFunImports?: boolean | undefined;
+  readonly optimize?: boolean | undefined;
+  readonly disableTransforms?: readonly string[] | undefined;
 }
 
 /** Build EmitterOptions from a validated CheckedProgram without re-analyzing. */

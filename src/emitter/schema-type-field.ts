@@ -31,7 +31,7 @@ function genericSchemaInfo(
 function requireGenericSchemaArity(
   name: string,
   info: GenericSchemaInfo,
-  typeNode: { typeArgs?: TypeNode[]; span: TypeNode["span"] },
+  typeNode: { typeArgs?: TypeNode[] | undefined; span: TypeNode["span"] },
 ): TypeNode[] {
   const args = typeNode.typeArgs ?? [];
   if (args.length !== info.arity)
@@ -43,10 +43,10 @@ function requireGenericSchemaArity(
 }
 
 export interface SchemaTypeFieldOptions {
-  deferRuntimeReferences?: boolean;
+  deferRuntimeReferences?: boolean | undefined;
   /** The compiler verified every nested argument while resolving an alias or union. */
-  resolvedArguments?: boolean;
-  onUnsupported?: (type: TypeNode) => never;
+  resolvedArguments?: boolean | undefined;
+  onUnsupported?: ((type: TypeNode) => never) | undefined;
 }
 
 export function emitSchemaTypeField(

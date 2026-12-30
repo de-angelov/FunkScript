@@ -414,9 +414,10 @@ export async function compileAndRun(
   });
   const evalRes = evalTypescript(compileRes.typescript, options);
 
+  const sourceMap = compileRes.map?.toString();
   return {
     typescript: compileRes.typescript,
-    sourceMap: compileRes.map?.toString(),
+    ...(sourceMap !== undefined ? { sourceMap } : {}),
     exports: evalRes.exports,
     result: evalRes.result,
   };

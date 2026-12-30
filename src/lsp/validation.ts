@@ -221,7 +221,12 @@ export function validateFunkScript(
             prepared,
           );
       validateOperators(
-        { ast, source, context, facts: pipelineFacts },
+        {
+          ast,
+          source,
+          context,
+          ...(pipelineFacts !== undefined ? { facts: pipelineFacts } : {}),
+        },
         { skipNumeric: hasAssemblyScript },
       );
       resolveImportedSchemas(ast, context);

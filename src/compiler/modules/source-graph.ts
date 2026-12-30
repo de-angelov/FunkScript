@@ -12,25 +12,25 @@ export interface FunSourceGraphEntry {
 }
 
 export interface FunSourceGraphOptions {
-  cwd?: string;
+  cwd?: string | undefined;
   /**
    * In-memory sources keyed by an absolute or cwd-relative path. These take
    * precedence over the filesystem so editor buffers can be checked without
    * writing them to disk.
    */
-  sources?: ReadonlyMap<string, string>;
+  sources?: ReadonlyMap<string, string> | undefined;
   /** Parsed buffers to reuse instead of lexing and parsing them again. */
-  parsedPrograms?: ReadonlyMap<string, Program>;
+  parsedPrograms?: ReadonlyMap<string, Program> | undefined;
   /**
    * Reject explicit missing `.fun`/`.funx` imports and ambiguous local
    * FunkScript candidates. Unresolved `.js` imports are left to TypeScript so
    * path mappings and real JS/TS modules keep working.
    */
-  strict?: boolean;
+  strict?: boolean | undefined;
   /** Keep historical imports isolated from working-tree FunkScript files. */
-  virtualOnly?: boolean;
+  virtualOnly?: boolean | undefined;
   /** Optional injected file system host for reading module sources. */
-  host?: CompilerFileSystem;
+  host?: CompilerFileSystem | undefined;
 }
 
 function localFunCandidates(

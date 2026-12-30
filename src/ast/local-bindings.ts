@@ -5,7 +5,11 @@ import { walkAst } from "./walk.js";
 /** Record lexical value bindings, excluding imports. A local initializer can
  * still reference an outer binding of the same name. */
 export function localBindings(program: Program) {
-  type Binding = { start: number; end: number; initializer?: Expression };
+  type Binding = {
+    start: number;
+    end: number;
+    initializer?: Expression | undefined;
+  };
   const ranges = new Map<string, Binding[]>();
   const declarations = new Set<number>();
   function bind(

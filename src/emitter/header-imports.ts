@@ -3,7 +3,7 @@ import type { Identifier, Program, UpperIdentifier } from "../ast/types.js";
 import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
 
 export interface HeaderImportsContext {
-  program?: Program;
+  program?: Program | undefined;
   bodyParts: string[];
   modularEffectImports: boolean;
   effectImports: ReadonlySet<string>;
@@ -14,14 +14,14 @@ export interface HeaderImportsContext {
   needsCheckedRecordDecoder: boolean;
   checkedCallbackKinds: ReadonlySet<string>;
   needsTsPattern: boolean;
-  mutativeName?: string;
-  jsInteropName?: string;
+  mutativeName?: string | undefined;
+  jsInteropName?: string | undefined;
   needsFromNullishOrElse: boolean;
   needsFromNullishOr: boolean;
   needsOptionTry: boolean;
   needsWithDefault: boolean;
   needsCallableSchema: boolean;
-  debugConsole?: string;
+  debugConsole?: string | undefined;
   needsOptionalProperty: boolean;
   needsReferenceEquality: boolean;
   emitIdentifier(identifier: Identifier | UpperIdentifier): string;

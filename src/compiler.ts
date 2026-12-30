@@ -98,36 +98,38 @@ export interface CompilerPassTiming {
 }
 
 export interface CompileOptions extends CompilePolicy, DepthPaths {
-  sourcemap?: boolean;
+  sourcemap?: boolean | undefined;
   /** Restrict authored source to Effect ecosystem imports and explicit Effect APIs. */
-  effectOnly?: boolean;
+  effectOnly?: boolean | undefined;
   /** Directories governed by the Effect-only policy, relative to policyRoot. */
-  effectOnlyDirectories?: string[];
-  allowEarlyReturnsPaths?: string[];
-  policyRoot?: string;
-  outputFile?: string;
-  context?: TypeScriptCompilationContext;
+  effectOnlyDirectories?: string[] | undefined;
+  allowEarlyReturnsPaths?: string[] | undefined;
+  policyRoot?: string | undefined;
+  outputFile?: string | undefined;
+  context?: TypeScriptCompilationContext | undefined;
   /** In-memory source files, keyed by absolute path, for cross-module analysis. */
-  virtualSources?: ReadonlyMap<string, string>;
+  virtualSources?: ReadonlyMap<string, string> | undefined;
   /** Return compiler pipeline metadata without emitting a TypeScript program. @internal */
-  pipelineAnalysisOnly?: boolean;
+  pipelineAnalysisOnly?: boolean | undefined;
   /** Absolute source path when the displayed filename is project-relative. */
-  sourcePath?: string;
+  sourcePath?: string | undefined;
   /** Preserve direct FunkScript specifiers for runtime loaders. @internal */
-  preserveFunImports?: boolean;
+  preserveFunImports?: boolean | undefined;
   /** Accumulate compiler pass timings for diagnostic benchmarks. @internal */
-  passTiming?: CompilerPassTiming;
+  passTiming?: CompilerPassTiming | undefined;
   /** Reuse already collected imports for editor probes. @internal */
-  probeSources?: {
-    virtualSources: ReadonlyMap<string, string>;
-    auxiliary: ReadonlyMap<string, string>;
-  };
+  probeSources?:
+    | {
+        virtualSources: ReadonlyMap<string, string>;
+        auxiliary: ReadonlyMap<string, string>;
+      }
+    | undefined;
   /** Enable post-emit optimization passes (scope elision, Effect.fn flattening). Defaults to true. */
-  optimize?: boolean;
+  optimize?: boolean | undefined;
   /** Disable specific post-emit transforms for differential verification. @internal */
-  disableTransforms?: readonly TransformName[];
+  disableTransforms?: readonly TransformName[] | undefined;
   /** Supply a retained native project for optional-argument analysis. @internal */
-  optionalArgumentContext?: TypeScriptProbeContext;
+  optionalArgumentContext?: TypeScriptProbeContext | undefined;
 }
 
 export interface CompileResult {
@@ -155,8 +157,8 @@ export interface CompileResult {
     string,
     import("./compiler/record-contracts.js").CheckedDecoderSkip
   >;
-  map?: SourceMap;
-  sourcemap?: SourceMap;
+  map?: SourceMap | undefined;
+  sourcemap?: SourceMap | undefined;
 }
 
 export class CompilerError extends FunkScriptError {

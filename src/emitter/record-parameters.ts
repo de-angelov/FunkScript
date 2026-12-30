@@ -10,8 +10,8 @@ interface ParameterBinding {
   name: string;
   optional: boolean;
   type: TypeNode | undefined;
-  field?: RecordPatternField;
-  fields?: Map<string, RecordFieldInfo>;
+  field?: RecordPatternField | undefined;
+  fields?: Map<string, RecordFieldInfo> | undefined;
 }
 
 /** Propagate optionality through nested records, including rest and array bindings. */

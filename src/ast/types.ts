@@ -37,9 +37,9 @@ export type TopLevelDeclaration =
 
 export interface AsDeclaration extends NodeBase {
   kind: "AsDeclaration";
-  serviceName?: UpperIdentifier;
+  serviceName?: UpperIdentifier | undefined;
   code: string;
-  codeStart?: Position;
+  codeStart?: Position | undefined;
 }
 
 export interface TsEscapeDeclaration extends NodeBase {
@@ -51,8 +51,8 @@ export interface ImportDeclaration extends NodeBase {
   kind: "ImportDeclaration";
   isTypeOnly: boolean;
   isSideEffect: boolean;
-  defaultBinding?: Identifier | UpperIdentifier;
-  namespaceBinding?: Identifier | UpperIdentifier;
+  defaultBinding?: Identifier | UpperIdentifier | undefined;
+  namespaceBinding?: Identifier | UpperIdentifier | undefined;
   specifiers: ImportSpecifier[];
   source: StringLiteral;
 }
@@ -91,16 +91,16 @@ export type BindingTarget =
 export interface BindingDeclaration extends NodeBase {
   kind: "BindingDeclaration";
   isMut: boolean;
-  isJs?: boolean;
+  isJs?: boolean | undefined;
   id: BindingTarget;
-  typeAnnotation?: TypeNode;
+  typeAnnotation?: TypeNode | undefined;
   init: Expression;
 }
 
 export interface SchemaDeclaration extends NodeBase {
   kind: "SchemaDeclaration";
   id: UpperIdentifier;
-  typeParams?: TypeParameter[];
+  typeParams?: TypeParameter[] | undefined;
   body: SchemaBody;
 }
 
@@ -119,10 +119,10 @@ export interface RecordSchema extends NodeBase {
 
 export interface RecordFieldSchema extends DeclaredField {
   kind: "RecordFieldSchema";
-  optional?: boolean;
+  optional?: boolean | undefined;
   /** Inline `|>` refinement stages, e.g. `field: String |> Schema.isMinLength(1)`. */
-  refinement?: Expression;
-  defaultValue?: Expression;
+  refinement?: Expression | undefined;
+  defaultValue?: Expression | undefined;
 }
 
 export interface TaggedUnionSchema extends NodeBase {
@@ -156,7 +156,7 @@ export interface RefinementSchema extends NodeBase {
 export interface TypeSignatureSchema extends NodeBase {
   kind: "TypeSignatureSchema";
   /** Set after resolving the decoder for an alias. */
-  runtimeAlias?: boolean;
+  runtimeAlias?: boolean | undefined;
   signature: TypeNode;
 }
 
@@ -170,9 +170,9 @@ export interface ImportedTsSchema extends NodeBase {
 export interface ErrorDeclaration extends NodeBase {
   kind: "ErrorDeclaration";
   id: UpperIdentifier;
-  typeParams?: TypeParameter[];
+  typeParams?: TypeParameter[] | undefined;
   /** Named runtime record schema, mutually exclusive with inline fields. */
-  payload?: TypeReferenceNode;
+  payload?: TypeReferenceNode | undefined;
   fields: ErrorField[];
 }
 
@@ -194,8 +194,8 @@ export interface ErrorField extends DeclaredField {
 export interface ServiceDeclaration extends NodeBase {
   kind: "ServiceDeclaration";
   id: UpperIdentifier;
-  typeParams?: TypeParameter[];
-  customTag?: StringLiteral;
+  typeParams?: TypeParameter[] | undefined;
+  customTag?: StringLiteral | undefined;
   members: ServiceMember[];
 }
 
@@ -259,7 +259,7 @@ export interface PipelineExpression extends NodeBase {
   kind: "PipelineExpression";
   left: Expression;
   right: Expression;
-  deferred?: boolean;
+  deferred?: boolean | undefined;
 }
 
 export interface BinaryExpression extends NodeBase {
@@ -293,7 +293,7 @@ export interface UnaryExpression extends NodeBase {
 
 export interface CallExpression extends NodeBase {
   kind: "CallExpression";
-  isTailCall?: boolean;
+  isTailCall?: boolean | undefined;
   callee: Expression;
   args: Expression[];
 }
@@ -353,10 +353,10 @@ export interface ArrayExpression extends NodeBase {
 
 export interface FunctionExpression extends NodeBase {
   kind: "FunctionExpression";
-  isTailrec?: boolean;
-  typeParams?: TypeParameter[];
+  isTailrec?: boolean | undefined;
+  typeParams?: TypeParameter[] | undefined;
   params: Parameter[];
-  returnType?: TypeNode;
+  returnType?: TypeNode | undefined;
   body: FunctionBody;
 }
 
@@ -365,7 +365,7 @@ export type FunctionBody = Expression | BlockStatement;
 export interface BlockStatement extends NodeBase {
   kind: "BlockStatement";
   statements: Statement[];
-  finalExpression?: Expression;
+  finalExpression?: Expression | undefined;
 }
 
 export type Statement =
@@ -411,23 +411,23 @@ export interface MutBlockExpression extends NodeBase {
 
 export interface TypedHole extends NodeBase {
   kind: "TypedHole";
-  label?: string;
+  label?: string | undefined;
 }
 
 export interface MatchExpression extends NodeBase {
   kind: "MatchExpression";
   /** A returned match in a checked tailrec function, classified by its branches. */
-  tailrecPosition?: "base" | "recursive";
-  scrutinee?: Expression;
-  isPipeline?: boolean;
-  isCatch?: boolean;
+  tailrecPosition?: "base" | "recursive" | undefined;
+  scrutinee?: Expression | undefined;
+  isPipeline?: boolean | undefined;
+  isCatch?: boolean | undefined;
   arms: MatchArm[];
 }
 
 export interface MatchArm extends NodeBase {
   kind: "MatchArm";
   pattern: Pattern;
-  guard?: Expression;
+  guard?: Expression | undefined;
   body: FunctionBody;
 }
 
@@ -469,8 +469,8 @@ export interface RecordPattern extends NodeBase {
 export interface RecordPatternField extends NodeBase {
   kind: "RecordPatternField";
   key: Identifier;
-  pattern?: Pattern;
-  isRest?: boolean;
+  pattern?: Pattern | undefined;
+  isRest?: boolean | undefined;
 }
 
 export interface ArrayPattern extends NodeBase {
@@ -492,17 +492,17 @@ export interface EffectBlockExpression extends NodeBase {
   kind: "EffectBlockExpression";
   body: EffectStatement[];
   finalExpression: Expression;
-  closingBraceEnd?: Position;
-  hasReturnBind?: boolean;
-  unscoped?: boolean;
+  closingBraceEnd?: Position | undefined;
+  hasReturnBind?: boolean | undefined;
+  unscoped?: boolean | undefined;
 }
 
 export interface ParBlockExpression extends NodeBase {
   kind: "ParBlockExpression";
-  concurrency?: Expression;
+  concurrency?: Expression | undefined;
   body: EffectStatement[];
   finalExpression: Expression;
-  hasExplicitReturn?: boolean;
+  hasExplicitReturn?: boolean | undefined;
 }
 
 export type EffectStatement =
@@ -552,7 +552,7 @@ export interface TemplateLiteral extends NodeBase {
 export interface TaggedTemplateExpression extends NodeBase {
   kind: "TaggedTemplateExpression";
   tag: Expression;
-  typeArguments?: TypeNode[];
+  typeArguments?: TypeNode[] | undefined;
   template: TemplateLiteral;
 }
 
@@ -571,7 +571,7 @@ export interface StringInterpolationPart {
 export interface BooleanLiteral extends NodeBase {
   kind: "BooleanLiteral";
   value: boolean;
-  rawExpr?: Expression;
+  rawExpr?: Expression | undefined;
 }
 
 export interface Identifier extends NodeBase {
@@ -632,32 +632,32 @@ export interface TsEscapeTypeNode extends NodeBase {
 export interface TypeReferenceNode extends NodeBase {
   kind: "TypeReferenceNode";
   name: UpperIdentifier | Identifier;
-  typeArgs?: TypeNode[];
+  typeArgs?: TypeNode[] | undefined;
 }
 
 export interface QualifiedTypeReferenceNode extends NodeBase {
   kind: "QualifiedTypeReferenceNode";
   parts: (UpperIdentifier | Identifier)[];
-  typeArgs?: TypeNode[];
+  typeArgs?: TypeNode[] | undefined;
 }
 
 export interface TypeParameter extends NodeBase {
   kind: "TypeParameter";
   name: UpperIdentifier;
-  constraint?: TypeNode;
+  constraint?: TypeNode | undefined;
 }
 
 export interface Parameter extends NodeBase {
   kind: "Parameter";
   name: BindingTarget;
-  typeAnnotation?: TypeNode;
-  defaultValue?: Expression;
-  isRest?: boolean;
+  typeAnnotation?: TypeNode | undefined;
+  defaultValue?: Expression | undefined;
+  isRest?: boolean | undefined;
 }
 
 export interface FunctionTypeNode extends NodeBase {
   kind: "FunctionTypeNode";
-  typeParams?: TypeParameter[];
+  typeParams?: TypeParameter[] | undefined;
   params: Parameter[];
   returnType: TypeNode;
 }
@@ -665,8 +665,8 @@ export interface FunctionTypeNode extends NodeBase {
 export interface EffectTypeNode extends NodeBase {
   kind: "EffectTypeNode";
   success: TypeNode;
-  error?: TypeNode;
-  requirements?: TypeNode;
+  error?: TypeNode | undefined;
+  requirements?: TypeNode | undefined;
 }
 
 export interface RecordTypeNode extends NodeBase {
@@ -678,8 +678,8 @@ export interface RecordTypeField extends NodeBase {
   kind: "RecordTypeField";
   name: Identifier;
   typeAnnotation: TypeNode;
-  optional?: boolean;
-  defaultValue?: Expression;
+  optional?: boolean | undefined;
+  defaultValue?: Expression | undefined;
 }
 
 export interface ArrayTypeNode extends NodeBase {
@@ -707,7 +707,7 @@ export type JSXAttributeValue =
 export interface JSXNamedAttribute extends NodeBase {
   kind: "JSXAttribute";
   name: Identifier | UpperIdentifier;
-  value?: JSXAttributeValue;
+  value?: JSXAttributeValue | undefined;
 }
 
 export interface JSXSpreadAttribute extends NodeBase {
@@ -725,7 +725,7 @@ export interface JSXExpressionContainer extends NodeBase {
 export interface JSXText extends NodeBase {
   kind: "JSXText";
   value: string;
-  raw?: string;
+  raw?: string | undefined;
 }
 
 export type JSXChild =

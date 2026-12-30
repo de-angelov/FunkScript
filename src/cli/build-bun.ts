@@ -11,19 +11,19 @@ import { funkscriptEsbuildPlugin } from "../plugins/esbuild.js";
 import { collectCliFiles } from "./typecheck.js";
 
 export interface BunExecutableOptions extends PluginCompilePolicyInput {
-  cwd?: string;
+  cwd?: string | undefined;
   /**
    * Bundler engine to use:
    * - "auto": Use native Bun.build if Bun is available, otherwise fall back to esbuild.
    * - "bun": Force native Bun bundler.
    * - "esbuild": Force esbuild-based bundling.
    */
-  engine?: "auto" | "bun" | "esbuild";
+  engine?: "auto" | "bun" | "esbuild" | undefined;
 }
 
 interface BundleOptions extends BunExecutableOptions {
   executable: boolean;
-  runMain?: boolean;
+  runMain?: boolean | undefined;
 }
 
 /** Check if Bun runtime is available (either running under Bun or in PATH). */
@@ -157,7 +157,7 @@ async function buildWithEsbuild(
     target: "esnext",
     packages: "external",
     sourcemap: options.sourcemap ? "linked" : false,
-    banner: options.executable ? { js: "#!/usr/bin/env bun" } : undefined,
+    ...(options.executable ? { banner: { js: "#!/usr/bin/env bun" } } : {}),
     plugins: [
       funkscriptEsbuildPlugin({
         ...options,

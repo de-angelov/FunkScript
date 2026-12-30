@@ -45,7 +45,7 @@ export class TypeScript7CheckSession {
     Observation,
     Map<string, string | undefined>
   >();
-  private api?: API;
+  private api?: API | undefined;
   private readonly projects = new Map<
     ProjectKind,
     { key: string; context: TypeScript7Context }

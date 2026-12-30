@@ -30,18 +30,18 @@ export interface SchemaEmitterContext {
   recursiveTaggedUnions: ReadonlySet<string>;
   genericDataSchemas: ReadonlyMap<string, number>;
   genericSchemaDeclarations: ReadonlyMap<string, SchemaDeclaration>;
-  readonly activeSchemaParameters?: ReadonlySet<string>;
+  readonly activeSchemaParameters?: ReadonlySet<string> | undefined;
   readonly unsafeSchemaBinding: boolean;
   needsCallableSchema: boolean;
   needsCheckedRecordDecoder: boolean;
   checkedCallbackKinds: Set<string>;
-  checkedDecoderSkips?: Map<string, CheckedDecoderSkip>;
+  checkedDecoderSkips?: Map<string, CheckedDecoderSkip> | undefined;
   options: {
-    allowAmbiguousPipeline?: boolean;
-    importedSchemas?: ReadonlyMap<string, string>;
-    importedIdentitySchemas?: ReadonlySet<string>;
-    importedDataSchemas?: ReadonlySet<string>;
-    importedGenericDataSchemas?: ReadonlyMap<string, number>;
+    allowAmbiguousPipeline?: boolean | undefined;
+    importedSchemas?: ReadonlyMap<string, string> | undefined;
+    importedIdentitySchemas?: ReadonlySet<string> | undefined;
+    importedDataSchemas?: ReadonlySet<string> | undefined;
+    importedGenericDataSchemas?: ReadonlyMap<string, number> | undefined;
   };
   withSchemaParameters<T>(names: ReadonlySet<string>, fn: () => T): T;
   isUserBinding(name: string, siteOffset?: number): boolean;

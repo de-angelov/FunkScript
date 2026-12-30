@@ -82,8 +82,12 @@ export function inferPipelineCompanions(
       markPipelineSources: true,
       markCallCallees: true,
       schemaCodecMembers,
-      pipelineCompanions: prevCompanions,
-      stageResolutions: prevStageResolutions,
+      ...(prevCompanions !== undefined
+        ? { pipelineCompanions: prevCompanions }
+        : {}),
+      ...(prevStageResolutions !== undefined
+        ? { stageResolutions: prevStageResolutions }
+        : {}),
       ...schemaFacts,
     }).emit();
 

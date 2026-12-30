@@ -25,26 +25,27 @@ import { isBunRuntime } from "../bun-env.js";
 export class TypeScript7Context {
   private readonly api: API;
   private readonly ownsApi: boolean;
-  private defaultResolver?: ModuleResolver;
-  private resolver?: ModuleResolver;
-  private updateResolutions?: Map<string, StaticModuleResolution | undefined>;
+  private defaultResolver?: ModuleResolver | undefined;
+  private resolver?: ModuleResolver | undefined;
+  private updateResolutions?:
+    Map<string, StaticModuleResolution | undefined> | undefined;
   private readonly fileExists: (file: string) => boolean;
   private readonly cwd: string;
   private readonly options: RawCompilerOptions;
   private readonly dependencySources: ReadonlyMap<string, string>;
-  private snapshot?: Snapshot;
-  private programId?: SyntheticProjectId;
+  private snapshot?: Snapshot | undefined;
+  private programId?: SyntheticProjectId | undefined;
   private files = new Map<string, string>();
   private closed = false;
 
   constructor(
     settings: {
-      cwd?: string;
-      compilerOptions?: RawCompilerOptions;
-      useProjectConfig?: boolean;
-      api?: API;
-      fileExists?: (file: string) => boolean;
-      dependencySources?: ReadonlyMap<string, string>;
+      cwd?: string | undefined;
+      compilerOptions?: RawCompilerOptions | undefined;
+      useProjectConfig?: boolean | undefined;
+      api?: API | undefined;
+      fileExists?: ((file: string) => boolean) | undefined;
+      dependencySources?: ReadonlyMap<string, string> | undefined;
     } = {},
   ) {
     if (isBunRuntime() && !process.env.FUNKSCRIPT_BUN_PRELOADED)

@@ -48,11 +48,11 @@ export interface QueryReport {
 }
 
 export interface QueryOptions {
-  includeModuleExports?: boolean;
-  cwd?: string;
-  symbol?: string;
+  includeModuleExports?: boolean | undefined;
+  cwd?: string | undefined;
+  symbol?: string | undefined;
   /** Override local TypeScript dependencies for a historical snapshot. @internal */
-  auxiliaryTypeScript?: ReadonlyMap<string, string>;
+  auxiliaryTypeScript?: ReadonlyMap<string, string> | undefined;
 }
 
 export interface CompiledVirtualFile {

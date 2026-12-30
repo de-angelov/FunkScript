@@ -16,26 +16,26 @@ import type { AuthoringReport } from "./authoring-report.js";
 import { bindingNames, type BindingName as Name } from "../../ast/bindings.js";
 
 interface Binding {
-  effectImport?: string;
+  effectImport?: string | undefined;
   name: Name;
-  declaration?: BindingDeclaration;
-  used?: boolean;
+  declaration?: BindingDeclaration | undefined;
+  used?: boolean | undefined;
 }
 
 interface Scope {
-  parent?: Scope;
+  parent?: Scope | undefined;
   bindings: Map<string, Binding>;
 }
 
 interface Initializer {
   declaration: BindingDeclaration;
-  parent?: Initializer;
+  parent?: Initializer | undefined;
 }
 
 interface Context {
   scope: Scope;
-  functionBinding?: Binding;
-  initializer?: Initializer;
+  functionBinding?: Binding | undefined;
+  initializer?: Initializer | undefined;
 }
 
 function lookup(scope: Scope, name: string): Binding | undefined {

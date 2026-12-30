@@ -59,11 +59,11 @@ export interface BunPluginOptions extends PluginCompilePolicyInput {
    */
   serverBoundary?: boolean | ServerBoundaryOptions;
   /** Automatically append the Effect / main runner snippet to the entry file. */
-  runMain?: boolean;
+  runMain?: boolean | undefined;
   /** Whether building an executable (also appends the main runner snippet). */
-  executable?: boolean;
+  executable?: boolean | undefined;
   /** Explicit entry file for runMain insertion (defaults to the first compiled module). */
-  entryFile?: string;
+  entryFile?: string | undefined;
 }
 
 type BunLoadResult = {

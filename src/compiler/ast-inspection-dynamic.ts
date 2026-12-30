@@ -61,7 +61,7 @@ export function astName(
 
 export function getMemberNames(
   node: AstInspectNode | null | undefined,
-): { object?: string; property?: string } | null {
+): { object?: string | undefined; property?: string | undefined } | null {
   if (!node || node.kind !== "MemberExpression") return null;
   return {
     object: astName(astChild(node, "object")),

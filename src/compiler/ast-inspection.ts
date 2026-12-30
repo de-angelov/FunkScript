@@ -2,7 +2,7 @@ import type { ASTNode } from "../ast/types.js";
 
 export function getMemberNames(
   node: ASTNode | null | undefined,
-): { object?: string; property?: string } | null {
+): { object?: string | undefined; property?: string | undefined } | null {
   if (!node || node.kind !== "MemberExpression") return null;
   return {
     object:

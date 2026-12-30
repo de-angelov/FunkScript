@@ -6,7 +6,7 @@ import { collectFunSourceGraph } from "../compiler/modules/source-graph.js";
 /** Include local FunkScript modules in the checker's virtual TypeScript program. */
 export const collectCliFiles = (
   entryFiles: string[],
-  options?: { cwd?: string },
+  options?: { cwd?: string | undefined },
 ) =>
   Effect.try({
     try: () =>

@@ -29,10 +29,9 @@ describe("LSP diagnostic codes", () => {
   });
 
   it("falls back to the numeric TypeScript code when no stable code exists", () => {
-    const lsp = toLspDiagnostic(
-      diagnostic({ code: 2322, diagnosticCode: undefined }),
-      "",
-    );
+    const base = diagnostic({ code: 2322 });
+    delete base.diagnosticCode;
+    const lsp = toLspDiagnostic(base, "");
     expect(lsp.code).toBe(2322);
   });
 });

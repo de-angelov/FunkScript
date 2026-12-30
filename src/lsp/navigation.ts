@@ -547,12 +547,15 @@ export function workspaceSymbols(
   return docs.flatMap((doc) =>
     documentSymbols(doc.text, doc.uri, cache)
       .filter((symbol) => symbol.name.toLowerCase().includes(needle))
-      .map((symbol) => ({
-        name: symbol.name,
-        kind: symbol.kind,
-        location: { uri: doc.uri, range: symbol.selectionRange },
-        containerName: doc.uri.split(/[\\/]/).pop(),
-      })),
+      .map((symbol) => {
+        const containerName = doc.uri.split(/[\\/]/).pop();
+        return {
+          name: symbol.name,
+          kind: symbol.kind,
+          location: { uri: doc.uri, range: symbol.selectionRange },
+          ...(containerName !== undefined ? { containerName } : {}),
+        };
+      }),
   );
 }
 

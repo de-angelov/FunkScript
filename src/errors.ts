@@ -5,8 +5,8 @@ import type { Span } from "./ast/types.js";
  * Base error class for all FunkScript compiler, lexer, and parser errors.
  */
 export class FunkScriptError extends Error {
-  public span?: Span;
-  public source?: string;
+  public span?: Span | undefined;
+  public source?: string | undefined;
   public rawMessage: string;
 
   constructor(message: string, span?: Span, source?: string) {

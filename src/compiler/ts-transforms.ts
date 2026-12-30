@@ -105,9 +105,9 @@ export const TYPESCRIPT_TRANSFORMS: readonly TypeScriptTransform[] = [
 
 interface TransformPipelineOptions {
   /** Enable optimization passes (scope elision, Effect.fn flattening). Defaults to true. */
-  readonly optimize?: boolean;
+  readonly optimize?: boolean | undefined;
   /** Optional allowlist/denylist for targeted differential testing. */
-  readonly disableTransforms?: readonly TransformName[];
+  readonly disableTransforms?: readonly TransformName[] | undefined;
 }
 
 function locateDeclarationRanges(

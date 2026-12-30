@@ -19,9 +19,9 @@ import { isFunSourceFile } from "../compiler/modules/source-files.js";
 
 export interface TypeViewOptions {
   /** Project-relative source directories or files. Defaults to ["app"]. */
-  include?: string[];
+  include?: string[] | undefined;
   /** Project-relative generated directory. Defaults to ".funkscript/types". */
-  outDir?: string;
+  outDir?: string | undefined;
 }
 
 /** Resolve relative imports from their real source location before rootDirs overlays. */

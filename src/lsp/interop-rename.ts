@@ -40,7 +40,7 @@ function positionAtOffset(
 
 /** Keep a native process available for fresh rename snapshots. */
 export class InteropRenameSession {
-  private api?: API;
+  private api?: API | undefined;
 
   run<T>(rename: (api: API) => T): T | null {
     try {

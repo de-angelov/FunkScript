@@ -21,8 +21,8 @@ export const STRING_COMPANION_METHODS = new Set([
 
 export interface StageResolution {
   module: string;
-  method?: string;
-  isComparison?: boolean;
+  method?: string | undefined;
+  isComparison?: boolean | undefined;
 }
 
 export type CompanionModule =
@@ -155,9 +155,9 @@ function ambiguousExampleList(
 }
 
 export interface AmbiguousPipelineHints {
-  receiverType?: string;
-  matched?: readonly string[];
-  nullable?: boolean;
+  receiverType?: string | undefined;
+  matched?: readonly string[] | undefined;
+  nullable?: boolean | undefined;
 }
 
 export function ambiguousPipelineStageMessage(
@@ -199,10 +199,12 @@ export class PipelineResolutionError extends Error {
 
 interface PipelineResolutionContext {
   bindings: ReadonlyMap<string, BindingDeclaration>;
-  pipelineCompanions?: ReadonlyMap<number, PipelineCompanionModule> & {
-    readonly stageInputCompanions?: ReadonlyMap<number, string>;
-  };
-  allowAmbiguousPipeline?: boolean;
+  pipelineCompanions?:
+    | (ReadonlyMap<number, PipelineCompanionModule> & {
+        readonly stageInputCompanions?: ReadonlyMap<number, string>;
+      })
+    | undefined;
+  allowAmbiguousPipeline?: boolean | undefined;
   sourceType(source: Expression): TypeNode | undefined;
   isLocalName(name: string): boolean;
   isEffectModule(name: string): boolean;

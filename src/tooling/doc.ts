@@ -9,21 +9,21 @@ import { Parser } from "../parser/parser.js";
 export interface DocField {
   name: string;
   type: string;
-  optional?: boolean;
+  optional?: boolean | undefined;
 }
 
 export interface DocVariant {
   name: string;
-  fields?: DocField[];
+  fields?: DocField[] | undefined;
 }
 
 export interface DocSchema {
   name: string;
   kind: "record" | "tagged-union" | "structural-union" | "contract" | "custom";
-  docComment?: string;
-  typeParams?: string[];
-  fields?: DocField[];
-  variants?: DocVariant[];
+  docComment?: string | undefined;
+  typeParams?: string[] | undefined;
+  fields?: DocField[] | undefined;
+  variants?: DocVariant[] | undefined;
   sourceCode: string;
 }
 
@@ -34,43 +34,43 @@ export interface DocServiceMethod {
 
 export interface DocService {
   name: string;
-  docComment?: string;
+  docComment?: string | undefined;
   methods: DocServiceMethod[];
   sourceCode: string;
 }
 
 export interface DocFunctionParam {
   name: string;
-  type?: string;
+  type?: string | undefined;
 }
 
 export interface DocFunction {
   name: string;
   signature: string;
   params: DocFunctionParam[];
-  returnType?: string;
-  docComment?: string;
-  exampleSnippets?: string[];
+  returnType?: string | undefined;
+  docComment?: string | undefined;
+  exampleSnippets?: string[] | undefined;
   sourceCode: string;
 }
 
 export interface DocError {
   name: string;
-  docComment?: string;
-  fields?: DocField[];
+  docComment?: string | undefined;
+  fields?: DocField[] | undefined;
   sourceCode: string;
 }
 
 export interface DocBinding {
   name: string;
-  docComment?: string;
+  docComment?: string | undefined;
   sourceCode: string;
 }
 
 export interface DocModule {
   filePath: string;
   moduleName: string;
-  docComment?: string;
+  docComment?: string | undefined;
   schemas: DocSchema[];
   services: DocService[];
   functions: DocFunction[];

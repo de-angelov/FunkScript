@@ -31,10 +31,10 @@ export interface StatementEmitterContext {
   emitJsExpression(expr: JsExpression): string;
   emitMemberProperty(expr: MemberExpression): string;
   activeDraftParams: Set<string>;
-  markEffectScopes?: boolean;
-  elidedEffectScopeOffsets?: ReadonlySet<number>;
-  disableEffectScopeElision?: boolean;
-  optimize?: boolean;
+  markEffectScopes?: boolean | undefined;
+  elidedEffectScopeOffsets?: ReadonlySet<number> | undefined;
+  disableEffectScopeElision?: boolean | undefined;
+  optimize?: boolean | undefined;
   isEffectModuleBinding(name: string, siteOffset?: number): boolean;
   isImportedNamespace(name: string, siteOffset?: number): boolean;
   isUserBinding(name: string, siteOffset?: number): boolean;

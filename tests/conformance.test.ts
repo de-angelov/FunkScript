@@ -40,7 +40,7 @@ async function verifyPositiveFixture(
   if (options?.evalExports && options.verifyEval) {
     const { exports: exported } = evalTypescript(result.typescript, {
       exports: options.evalExports,
-      scope: options.scope,
+      ...(options.scope !== undefined ? { scope: options.scope } : {}),
     });
     await options.verifyEval(exported);
   }

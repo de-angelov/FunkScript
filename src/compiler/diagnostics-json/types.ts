@@ -21,23 +21,23 @@ export interface DiagnosticInput {
   file: string;
   line: number;
   column: number;
-  endLine?: number;
-  endColumn?: number;
+  endLine?: number | undefined;
+  endColumn?: number | undefined;
   message: string;
-  code?: number | string;
-  diagnosticCode?: string;
-  category?: DiagnosticCategory;
-  severity?: string;
+  code?: number | string | undefined;
+  diagnosticCode?: string | undefined;
+  category?: DiagnosticCategory | undefined;
+  severity?: string | undefined;
 }
 
 export interface JsonCheckDiagnostic {
   file: string;
   line: number;
   column: number;
-  endLine?: number;
-  endColumn?: number;
+  endLine?: number | undefined;
+  endColumn?: number | undefined;
   category: DiagnosticCategory;
-  code?: number | string;
+  code?: number | string | undefined;
   message: string;
   funCode: FunDiagnosticCode;
   repairHints: DiagnosticRepairHint[];

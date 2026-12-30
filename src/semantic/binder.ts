@@ -72,8 +72,8 @@ export interface BoundSymbol {
 export interface LexicalScope {
   readonly id: ScopeId;
   readonly kind: ScopeKind;
-  readonly parent?: ScopeId;
-  readonly span?: Span;
+  readonly parent?: ScopeId | undefined;
+  readonly span?: Span | undefined;
   readonly valueBindings: ReadonlyMap<string, SymbolId>;
   readonly typeBindings: ReadonlyMap<string, SymbolId>;
 }
@@ -115,8 +115,8 @@ export interface BindingTable {
 interface MutableScope {
   readonly id: ScopeId;
   readonly kind: ScopeKind;
-  readonly parent?: ScopeId;
-  readonly span?: Span;
+  readonly parent?: ScopeId | undefined;
+  readonly span?: Span | undefined;
   readonly valueBindings: Map<string, SymbolId>;
   readonly typeBindings: Map<string, SymbolId>;
   readonly sequentialValueBindings: Map<
@@ -213,11 +213,11 @@ class BinderState {
       kind: SymbolKind;
       namespace: SymbolNamespace;
       span: Span;
-      visibleFromOffset?: number;
-      isTypeOnly?: boolean;
-      isMut?: boolean;
-      importSource?: string;
-      importedName?: string;
+      visibleFromOffset?: number | undefined;
+      isTypeOnly?: boolean | undefined;
+      isMut?: boolean | undefined;
+      importSource?: string | undefined;
+      importedName?: string | undefined;
     },
   ): BoundSymbol {
     const parentLookupNs = input.namespace === "type" ? "type" : "value";

@@ -22,7 +22,7 @@ export class RequestWorkers {
     this.stopCodeActionWorker();
     this.stopRenameWorker();
   }
-  private codeActionWorker?: Worker;
+  private codeActionWorker?: Worker | undefined;
   private codeActionWorkerId = 0;
   private readonly pendingCodeActions = new Map<
     number,
@@ -33,7 +33,7 @@ export class RequestWorkers {
       resolve: (result: CodeAction[]) => void;
     }
   >();
-  private renameWorker?: Worker;
+  private renameWorker?: Worker | undefined;
   private renameWorkerId = 0;
 
   private readonly pendingRenames = new Map<

@@ -4,7 +4,11 @@ import * as path from "node:path";
 export function planBuildOutputs(
   files: readonly string[],
   roots: readonly string[],
-  options: { cwd: string; out?: string; outDir?: string },
+  options: {
+    cwd: string;
+    out?: string | undefined;
+    outDir?: string | undefined;
+  },
 ): Map<string, string> {
   const absoluteFiles = files.map((file) => path.resolve(options.cwd, file));
   const directories = [

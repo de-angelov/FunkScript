@@ -21,25 +21,25 @@ export interface DiagnosticLocation {
   file: string;
   line: number;
   column: number;
-  endLine?: number;
-  endColumn?: number;
+  endLine?: number | undefined;
+  endColumn?: number | undefined;
 }
 
 export interface TypeCheckDiagnostic {
   file: string;
   line: number;
   column: number;
-  endLine?: number;
-  endColumn?: number;
+  endLine?: number | undefined;
+  endColumn?: number | undefined;
   message: string;
   /** Stable FunkScript diagnostic identifier; TypeScript codes remain available in `code`. */
-  diagnosticCode?: string;
-  explanation?: string;
-  suggestedAction?: string;
-  related?: DiagnosticLocation;
+  diagnosticCode?: string | undefined;
+  explanation?: string | undefined;
+  suggestedAction?: string | undefined;
+  related?: DiagnosticLocation | undefined;
   category: DiagnosticCategory;
-  code?: number | string;
-  frame?: string;
+  code?: number | string | undefined;
+  frame?: string | undefined;
   formatted: string;
 }
 
@@ -56,16 +56,18 @@ export interface TypeCheckCache {
     string,
     {
       source: string;
-      dependencyKey?: string;
+      dependencyKey?: string | undefined;
       compiled: {
         typescript: string;
-        map?: SourceMap;
-        ast?: Program;
-        pipelineStageInputCompanions?: ReadonlyMap<number, string>;
-        checkedDecoderSkips?: ReadonlyMap<
-          string,
-          import("./record-contracts.js").CheckedDecoderSkip
-        >;
+        map?: SourceMap | undefined;
+        ast?: Program | undefined;
+        pipelineStageInputCompanions?: ReadonlyMap<number, string> | undefined;
+        checkedDecoderSkips?:
+          | ReadonlyMap<
+              string,
+              import("./record-contracts.js").CheckedDecoderSkip
+            >
+          | undefined;
       };
     }
   >;
@@ -100,18 +102,18 @@ export interface CheckOptions
   extends
     CompilePolicy,
     DepthPaths,
-    Partial<Record<`${ScopedPolicy}Paths`, string[]>> {
-  ruleSettings?: RuleSettings;
-  effectOnly?: string[];
-  compilerOptions?: RawCompilerOptions;
-  cwd?: string;
-  highlightCode?: boolean;
+    Partial<Record<`${ScopedPolicy}Paths`, string[] | undefined>> {
+  ruleSettings?: RuleSettings | undefined;
+  effectOnly?: string[] | undefined;
+  compilerOptions?: RawCompilerOptions | undefined;
+  cwd?: string | undefined;
+  highlightCode?: boolean | undefined;
   /** Expand and reject broken local FunkScript imports before checking. */
-  strictImports?: boolean;
-  cache?: TypeCheckCache;
-  typeScriptSession?: TypeScript7CheckSession;
+  strictImports?: boolean | undefined;
+  cache?: TypeCheckCache | undefined;
+  typeScriptSession?: TypeScript7CheckSession | undefined;
   /** Receives native diagnostic checker timings for an editor session. */
-  onTypeScriptTiming?: (timing: TypeScriptCheckTiming) => void;
+  onTypeScriptTiming?: ((timing: TypeScriptCheckTiming) => void) | undefined;
 }
 
 export const typeCheckVirtualFiles = typeCheckVirtualFiles7;

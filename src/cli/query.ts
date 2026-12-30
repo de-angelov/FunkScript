@@ -16,7 +16,7 @@ const USAGE =
 
 interface ParsedQueryArgs {
   files: string[];
-  symbol?: string;
+  symbol?: string | undefined;
   escapes: boolean;
   json: boolean;
 }

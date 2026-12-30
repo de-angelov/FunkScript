@@ -21,18 +21,17 @@ const VOLATILE_REFRESH_INTERVAL_MS = 15_000;
 
 export interface WatchBuildOptions {
   targets: string[];
-  cwd?: string;
-  outDir?: string;
-  out?: string;
+  cwd?: string | undefined;
+  outDir?: string | undefined;
+  out?: string | undefined;
   flags: Partial<CliPolicyFlags>;
-  audit?: (
-    targets: string[],
-    policy: FunkScriptProjectConfig,
-  ) => Promise<boolean>;
-  onOutput?: (filename: string, content: string) => void;
-  intervalMs?: number;
-  log?: (message: string) => void;
-  error?: (message: string) => void;
+  audit?:
+    | ((targets: string[], policy: FunkScriptProjectConfig) => Promise<boolean>)
+    | undefined;
+  onOutput?: ((filename: string, content: string) => void) | undefined;
+  intervalMs?: number | undefined;
+  log?: ((message: string) => void) | undefined;
+  error?: ((message: string) => void) | undefined;
 }
 
 const sourceRootForFile = (filename: string): string => {

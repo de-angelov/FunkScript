@@ -24,10 +24,10 @@ export const writeFile = (filePath: string, content: string) =>
   });
 
 export interface CompiledOutputOptions {
-  outPath?: string;
+  outPath?: string | undefined;
   source: string;
   typescript: string;
-  map?: { toString(): string };
+  map?: { toString(): string } | undefined;
   sourcemap: boolean;
   bin: boolean;
   verb: "Built" | "Emitted";
@@ -108,7 +108,7 @@ export const findFormatFiles = async (
 ): Promise<string[]> => {
   const pattern = isDirectory ? "**/*.{fun,funx}" : target;
   const matches = await fg.glob(pattern, {
-    cwd: isDirectory ? target : undefined,
+    ...(isDirectory ? { cwd: target } : {}),
     onlyFiles: true,
     dot: false,
     ignore: FORMATTER_IGNORES,

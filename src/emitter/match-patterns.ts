@@ -19,8 +19,8 @@ import {
 
 export type RecordFieldInfo = {
   optional: boolean;
-  defaultBinding?: string;
-  fields?: Map<string, RecordFieldInfo>;
+  defaultBinding?: string | undefined;
+  fields?: Map<string, RecordFieldInfo> | undefined;
 };
 
 export interface MatchEmitterContext {
@@ -383,8 +383,8 @@ export function emitPatternUnpackLines(
   pat: Pattern,
   targetExpr: string,
   options?: {
-    payloadFields?: Map<string, RecordFieldInfo>;
-    nextTemp?: () => string;
+    payloadFields?: Map<string, RecordFieldInfo> | undefined;
+    nextTemp?: (() => string) | undefined;
   },
 ): string[] {
   const nextTemp =

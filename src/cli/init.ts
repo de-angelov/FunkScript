@@ -24,9 +24,9 @@ const SUPPORTED_TEMPLATES: Record<string, TemplateType> = {
 };
 
 export interface InitOptions {
-  cwd?: string;
-  template?: string;
-  force?: boolean;
+  cwd?: string | undefined;
+  template?: string | undefined;
+  force?: boolean | undefined;
 }
 
 export function resolveTemplate(
