@@ -660,23 +660,32 @@ function evalPipelineStage(
       if (fn) return fn.call([leftVal]);
     }
   }
-  if (right.kind === "CallExpression" && right.callee.kind === "Identifier") {
-    const name = right.callee.name;
-    if (!env.has(name)) {
-      const args = right.args.map((arg) => evalExpression(arg, env));
-      if (
-        isRecord(leftVal) &&
-        leftVal._tag &&
-        (name === "map" || name === "getOrElse" || name === "flatMap")
-      ) {
-        const optMod = env.get("Option") as Record<string, CoreFunction>;
-        return optMod[name].call([leftVal, ...args]);
-      }
-      const bare = BARE_COMPANIONS[name];
-      if (bare) {
-        const mod = env.get(bare[0]) as Record<string, CoreFunction>;
-        const stageFn = mod[bare[1]].call(args) as CoreFunction;
-        return stageFn.call([leftVal]);
+  if (right.kind === "CallExpression") {
+    if (right.args.some((arg) => arg.kind === "Placeholder")) {
+      const callee = evalExpression(right.callee, env) as CoreFunction;
+      const args = right.args.map((arg) =>
+        arg.kind === "Placeholder" ? leftVal : evalExpression(arg, env),
+      );
+      return callee.call(args);
+    }
+    if (right.callee.kind === "Identifier") {
+      const name = right.callee.name;
+      if (!env.has(name)) {
+        const args = right.args.map((arg) => evalExpression(arg, env));
+        if (
+          isRecord(leftVal) &&
+          leftVal._tag &&
+          (name === "map" || name === "getOrElse" || name === "flatMap")
+        ) {
+          const optMod = env.get("Option") as Record<string, CoreFunction>;
+          return optMod[name].call([leftVal, ...args]);
+        }
+        const bare = BARE_COMPANIONS[name];
+        if (bare) {
+          const mod = env.get(bare[0]) as Record<string, CoreFunction>;
+          const stageFn = mod[bare[1]].call(args) as CoreFunction;
+          return stageFn.call([leftVal]);
+        }
       }
     }
   }

@@ -141,6 +141,18 @@ export main = effect {
     );
   });
 
+  it("supports pipeline placeholders (_) in reference interpreter", async () => {
+    const source = `
+sub = (a: Number, b: Number): Number => a - b
+
+export calc = (x: Number): Number =>
+  x |> sub(10, _)
+`;
+    const parsed = await Effect.runPromise(parse(source, "placeholder.fun"));
+    const compiledMod = await execute(source);
+    expect(runCoreExport(parsed.ast, "calc", [3])).toBe(compiledMod.calc(3));
+  });
+
   it("matches compiled Effect runtime across fast-check generated programs", async () => {
     const intLit = fc.integer({ min: -10, max: 30 }).map((n) => String(n));
     const exprArb = fc.oneof(
