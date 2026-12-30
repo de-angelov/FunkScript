@@ -93,8 +93,9 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
           arg?.kind !== "TypeReferenceNode" ||
           arg.typeArgs?.length
         ) {
-          throw new Error(
+          throw new FunkScriptError(
             "SchemaInput requires one named schema, for example SchemaInput<User>",
+            node.span,
           );
         }
         if (ctx.recordContracts.has(arg.name.name)) {

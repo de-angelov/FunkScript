@@ -695,7 +695,7 @@ ${handler("Success", "onSuccess")}
         return pattern.patterns.flatMap((part) => collectCases(part, body));
       }
       if (pattern.kind !== "ConstructorPattern") {
-        throw new Error("Invalid catch arm");
+        throw new FunkScriptError("Invalid catch arm", pattern.span);
       }
       const arg = pattern.args[0];
       const binding = arg?.kind === "VariablePattern" ? arg.name.name : "";

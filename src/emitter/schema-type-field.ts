@@ -133,8 +133,9 @@ export function emitSchemaTypeField(
     const shadowed = (name: string) => isEmitterSchemaNameShadowed(ctx, name);
     if (tName === "SchemaInput" && !shadowed(tName)) {
       if (options.onUnsupported) return unsupported();
-      throw new Error(
+      throw new FunkScriptError(
         "SchemaInput is a static input type, not a runtime schema; use the schema itself for validation",
+        typeNode.span,
       );
     }
     const generic = genericSchemaInfo(ctx, tName);

@@ -72,7 +72,7 @@ export function emitGenericDataSchema(
       !(decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias)) ||
     !decl.typeParams?.length
   )
-    throw new Error("Expected a generic data schema");
+    throw new FunkScriptError("Expected a generic data schema", decl.span);
   const parameters = decl.typeParams.map((param) => param.name.name);
   const names = new Set(parameters);
   if (isSchemaBindingShadowed(ctx)) {

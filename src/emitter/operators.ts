@@ -114,16 +114,18 @@ export function emitBinaryExpression(
       return `${markBoolean(expr.left, emitOperand(expr.left, "left", true))} || ${markBoolean(expr.right, emitOperand(expr.right, "right", true))}`;
     case "@=":
       if (ctx.isPrimitive(expr.left) || ctx.isPrimitive(expr.right)) {
-        throw new Error(
+        throw new FunkScriptError(
           `Reference identity operator '@=' cannot be used with primitive values; use '#=' or '#!' for value equality`,
+          expr.span,
         );
       }
       tools.requireReferenceEquality();
       return `referenceEquals(${emitOperand(expr.left, "left", false)}, ${emitOperand(expr.right, "right", false)})`;
     case "@!":
       if (ctx.isPrimitive(expr.left) || ctx.isPrimitive(expr.right)) {
-        throw new Error(
+        throw new FunkScriptError(
           `Reference identity operator '@!' cannot be used with primitive values; use '#=' or '#!' for value equality`,
+          expr.span,
         );
       }
       tools.requireReferenceEquality();
