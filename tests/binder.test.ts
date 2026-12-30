@@ -209,4 +209,32 @@ export run = (Config: Local) => effect {
 
     expect(generated.typescript).toContain("(yield* Config).get()");
   });
+
+  it("keeps par effect bindings invisible to sibling par tasks and visible in final expression", async () => {
+    const source = `
+import { Effect } from "effect"
+
+export run = (a: Number) => par {
+  a <- Effect.succeed(10)
+  b <- Effect.succeed(a + 1)
+  => a + b
+}
+`;
+    const parsed = await Effect.runPromise(
+      parse(source, "par-scope.fun", { banShadowing: false }),
+    );
+    const checked = await Effect.runPromise(analyze(parsed));
+
+    const outerParam = checked.bindings.declarationAt(
+      source.indexOf("a: Number"),
+    );
+    const parBind = checked.bindings.declarationAt(source.indexOf("a <-"));
+    const siblingRef = checked.bindings.resolveAt(source.indexOf("a + 1"));
+    const finalRef = checked.bindings.resolveAt(source.indexOf("=> a + b") + 3);
+
+    expect(outerParam).toBeDefined();
+    expect(parBind).toBeDefined();
+    expect(siblingRef?.id).toBe(outerParam?.id);
+    expect(finalRef?.id).toBe(parBind?.id);
+  });
 });

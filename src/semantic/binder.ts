@@ -821,8 +821,28 @@ function visitParBlock(
 ): void {
   const scope = state.createScope("par", parentScope.id, expr.span);
   if (expr.concurrency) visitExpression(state, scope, expr.concurrency);
+  const deferredBinds: Array<
+    Extract<EffectStatement, { kind: "EffectBindStatement" }>
+  > = [];
   for (const stmt of expr.body) {
-    visitEffectStatement(state, scope, stmt);
+    if (stmt.kind === "BindingDeclaration") {
+      visitEffectStatement(state, scope, stmt);
+    } else if (stmt.kind === "EffectBindStatement") {
+      visitExpression(state, scope, stmt.effect);
+      deferredBinds.push(stmt);
+    } else {
+      visitEffectStatement(state, scope, stmt);
+    }
+  }
+  for (const bind of deferredBinds) {
+    declareBindingTarget(
+      state,
+      scope,
+      bind.id,
+      "effectBind",
+      false,
+      bind.span.end.offset,
+    );
   }
   if (expr.finalExpression) {
     visitExpression(state, scope, expr.finalExpression);
