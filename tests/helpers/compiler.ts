@@ -248,7 +248,7 @@ export function evalTypescript(
     if (ts.isIdentifier(name)) bindings.set(name.text, name.text);
     else
       for (const element of name.elements)
-        if (ts.isBindingElement(element)) collect(element.name);
+        if (ts.isBindingElement(element) && element.name) collect(element.name);
   }
 
   const api = new API();
