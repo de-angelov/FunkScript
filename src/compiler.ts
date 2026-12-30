@@ -41,7 +41,10 @@ import {
   type BoundSymbol,
   type LexicalScope,
   type ScopeId,
+  type ScopeKind,
   type SymbolId,
+  type SymbolKind,
+  type SymbolNamespace,
 } from "./semantic/binder.js";
 import { ProgramFacts } from "./semantic/program-facts.js";
 import { FunkScriptError, toErrorMessage } from "./errors.js";
@@ -52,7 +55,16 @@ export { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 export { TYPE_FEST_DECLARATION } from "./compiler/typescript-intrinsics.js";
 export { emit, type EmitCheckedOptions };
 export { bindProgram };
-export type { BindingTable, BoundSymbol, LexicalScope, ScopeId, SymbolId };
+export type {
+  BindingTable,
+  BoundSymbol,
+  LexicalScope,
+  ScopeId,
+  ScopeKind,
+  SymbolId,
+  SymbolKind,
+  SymbolNamespace,
+};
 export type {
   CallSemantics,
   CheckedProgram,

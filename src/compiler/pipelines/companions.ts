@@ -37,9 +37,31 @@ export interface PipelineCompanionMap extends ReadonlyMap<
   readonly schemaCodecMembers: ReadonlySet<number>;
 }
 
+function snapshotConstraints(
+  result: PipelineCompanionMap,
+  schemaCodecMembers: ReadonlySet<number>,
+): string {
+  const codecs = Array.from(schemaCodecMembers)
+    .sort((a, b) => a - b)
+    .join(",");
+  const companions = Array.from(result.pipelineCompanions.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([offset, mod]) => `${offset}:${mod}`)
+    .join(",");
+  const stages = Array.from(result.stageResolutions.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([offset, res]) => `${offset}:${res.module}.${res.method}`)
+    .join(",");
+  const inputs = Array.from(result.stageInputCompanions.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([offset, comp]) => `${offset}:${comp}`)
+    .join(",");
+  return `${codecs}|${companions}|${stages}|${inputs}`;
+}
+
 /**
  * Finds the source and stage types of every pipeline and direct comparison call
- * using TypeScript's type checker before final emission.
+ * using a fixed-point constraint solver over TypeScript's type checker.
  */
 export function inferPipelineCompanions(
   ast: Program,
@@ -79,9 +101,9 @@ export function inferPipelineCompanions(
   const scopes = analyzePipelineScopes(ast);
   const pipelines = collectPipelines(ast);
   let previous: PipelineCompanionMap | undefined;
-  let previousScore = -1;
+  let previousSnapshot: string | undefined;
   const probe = createTypeScript7Probe(context);
-  const maxPasses = 4;
+  const maxPasses = Math.max(8, pipelines.length + 4);
   try {
     for (let pass = 0; pass < maxPasses; pass++) {
       const marked =
@@ -122,12 +144,14 @@ export function inferPipelineCompanions(
         );
         return result;
       }
-      let score = result.stageResolutions.size;
-      for (const value of result.stageInputCompanions.values()) {
-        if (value !== "Unknown") score++;
+      const snapshot = snapshotConstraints(result, schemaCodecMembers);
+      if (
+        (previousSnapshot !== undefined && snapshot === previousSnapshot) ||
+        lastPass
+      ) {
+        throw diagnostic;
       }
-      if (score <= previousScore || lastPass) throw diagnostic;
-      previousScore = score;
+      previousSnapshot = snapshot;
       previous = result;
     }
     return emptyResult;
