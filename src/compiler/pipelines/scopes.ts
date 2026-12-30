@@ -66,8 +66,7 @@ export function analyzePipelineScopes(
 
   const isShadowed = (offset: number, name: string): boolean => {
     if (bindingTable) {
-      const scopeId = bindingTable.scopeAtOffset(offset);
-      return bindingTable.lookupInScope(scopeId, name, "value") !== undefined;
+      return bindingTable.lookupAtOffset(offset, name, "value") !== undefined;
     }
     return (
       localBindings.has(name) ||

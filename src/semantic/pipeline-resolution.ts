@@ -206,7 +206,7 @@ interface PipelineResolutionContext {
   sourceType(source: Expression): TypeNode | undefined;
   isLocalName(name: string): boolean;
   isEffectModule(name: string): boolean;
-  isUserBinding(name: string): boolean;
+  isUserBinding(name: string, siteOffset?: number): boolean;
   effectImports: Set<string>;
   esToolkitImports: Set<string>;
   requireEffect(): string;
@@ -476,7 +476,9 @@ export class PipelineResolver {
     resolution?: StageResolution,
   ): Expression {
     const name = bareStageName(stage);
-    const userBinding = name !== undefined && this.context.isUserBinding(name);
+    const userBinding =
+      name !== undefined &&
+      this.context.isUserBinding(name, stage.span.start.offset);
     if (!userBinding && stage.kind === "Identifier" && name === "js") {
       throw new PipelineResolutionError(
         "The |> js pipeline alias was removed; use |> runPromise instead.",

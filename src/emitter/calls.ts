@@ -58,7 +58,7 @@ export function emitCallExpression(
   if (codec !== undefined) return codec;
   if (expr.isTailCall) return `new $TailNext(${tailArguments(ctx, expr)})`;
   if (
-    !ctx.isUserBinding("dbg") &&
+    !ctx.isUserBinding("dbg", expr.callee.span.start.offset) &&
     expr.callee.kind === "Identifier" &&
     expr.callee.name === "dbg"
   ) {
@@ -80,7 +80,7 @@ export function emitCallExpression(
     expr.callee.kind === "Identifier" &&
     (expr.callee.name === "fromNullishOr" ||
       expr.callee.name === "fromNullishOrElse") &&
-    !ctx.isUserBinding(expr.callee.name)
+    !ctx.isUserBinding(expr.callee.name, expr.callee.span.start.offset)
   ) {
     return tools.emitFromNullish(expr.callee.name, expr.args);
   }
@@ -224,7 +224,7 @@ export function emitCallExpression(
       expr.callee.kind === "Identifier") &&
     (expr.callee.name === "Map" || expr.callee.name === "WeakMap") &&
     expr.args.length === 1 &&
-    !ctx.isUserBinding(expr.callee.name)
+    !ctx.isUserBinding(expr.callee.name, expr.callee.span.start.offset)
   ) {
     return `new ${expr.callee.name}(${ctx.emitExpression(expr.args[0])} as any)`;
   }
@@ -237,7 +237,7 @@ export function emitCallExpression(
     (expr.callee.kind === "UpperIdentifier" ||
       expr.callee.kind === "Identifier") &&
     AUTO_NEW_CONSTRUCTORS.has(expr.callee.name) &&
-    !ctx.isUserBinding(expr.callee.name)
+    !ctx.isUserBinding(expr.callee.name, expr.callee.span.start.offset)
   ) {
     return `new ${expr.callee.name}(${expr.args.map((a) => ctx.emitExpression(a)).join(", ")})`;
   }
@@ -256,7 +256,7 @@ export function emitCallExpression(
     (expr.callee.kind === "UpperIdentifier" ||
       expr.callee.kind === "Identifier") &&
     expr.callee.name === "Brand" &&
-    !ctx.isUserBinding(expr.callee.name)
+    !ctx.isUserBinding(expr.callee.name, expr.callee.span.start.offset)
   ) {
     tools.effectImports.add("Schema");
     return `Schema.brand(${expr.args.map((a) => ctx.emitExpression(a)).join(", ")})`;
@@ -271,7 +271,7 @@ export function emitCallExpression(
       expr.args.length >= 1
     ) {
       const fnName = expr.callee.name;
-      if (!ctx.isUserBinding(fnName)) {
+      if (!ctx.isUserBinding(fnName, expr.callee.span.start.offset)) {
         const firstArg = ctx.emitExpression(expr.args[0]);
         const restArgs = expr.args.slice(1).map((a) => ctx.emitExpression(a));
         const markedFirstArg = `__funkscriptDirectCall(${expr.span.start.offset}, ${firstArg})`;
@@ -292,7 +292,7 @@ export function emitCallExpression(
 
     if (
       expr.callee.kind === "Identifier" &&
-      !ctx.isUserBinding(expr.callee.name) &&
+      !ctx.isUserBinding(expr.callee.name, expr.callee.span.start.offset) &&
       ES_TOOLKIT_METHODS.has(expr.callee.name)
     ) {
       tools.esToolkitImports.add(expr.callee.name);

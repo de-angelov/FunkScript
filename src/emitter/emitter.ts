@@ -1141,13 +1141,16 @@ export class Emitter {
             expr.span,
           );
         if (expr.name === "Void") return "undefined";
-        if (expr.name === "dbg" && !this.isUserBinding("dbg")) {
+        if (
+          expr.name === "dbg" &&
+          !this.isUserBinding("dbg", expr.span.start.offset)
+        ) {
           return this.emitDbg();
         }
         if (
           EFFECT_BUILTIN_MODULES.has(expr.name) &&
           !NATIVE_CONSTRUCTOR_NAMES.has(expr.name) &&
-          !this.isUserBinding(expr.name)
+          !this.isUserBinding(expr.name, expr.span.start.offset)
         ) {
           this.effectImports.add(expr.name);
         }
@@ -1498,7 +1501,7 @@ export class Emitter {
     if (callee.kind === "Identifier") {
       if (
         !["decode", "decodeSync"].includes(callee.name) ||
-        this.isUserBinding(callee.name)
+        this.isUserBinding(callee.name, callee.span.start.offset)
       )
         return;
     } else if (
@@ -1524,7 +1527,18 @@ export class Emitter {
     );
   }
 
-  public isUserBinding(name: string): boolean {
+  public isUserBinding(name: string, siteOffset?: number): boolean {
+    if (this.options.bindingTable && siteOffset !== undefined) {
+      return (
+        this.options.bindingTable.lookupAtOffset(siteOffset, name, "value") !==
+          undefined ||
+        this.options.bindingTable.lookupAtOffset(siteOffset, name, "type") !==
+          undefined ||
+        this.declaredTypeNames.has(name) ||
+        this.userEffectBindings.has(name) ||
+        this.facts.userEsToolkitBindings.has(name)
+      );
+    }
     return (
       this.bindings.has(name) ||
       this.facts.destructuredBindings.has(name) ||

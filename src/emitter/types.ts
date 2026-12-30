@@ -53,7 +53,7 @@ export interface TypeEmitterContext {
   ): string;
   declaredTypeNames: ReadonlySet<string>;
   recordContracts: { has(name: string): boolean };
-  isUserBinding(name: string): boolean;
+  isUserBinding(name: string, siteOffset?: number): boolean;
   addEffectImport(name: string): void;
 }
 
@@ -151,10 +151,12 @@ export function emitTypeNode(ctx: TypeEmitterContext, node: TypeNode): string {
       else if (name === "Map" && !shadowed(name)) name = "ReadonlyMap";
       else if (name === "Set" && !shadowed(name)) name = "ReadonlySet";
       else if (name === "Record" && !shadowed(name)) {
-        if (!ctx.isUserBinding(name)) ctx.addEffectImport("Record");
+        if (!ctx.isUserBinding(name, node.span.start.offset))
+          ctx.addEffectImport("Record");
         name = "Record.ReadonlyRecord";
       } else if (EFFECT_TYPE_MODULES.has(name) && !shadowed(name)) {
-        if (!ctx.isUserBinding(name)) ctx.addEffectImport(name);
+        if (!ctx.isUserBinding(name, node.span.start.offset))
+          ctx.addEffectImport(name);
         name = `${name}.${name}`;
       }
       if (node.typeArgs && node.typeArgs.length > 0) {

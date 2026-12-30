@@ -50,7 +50,7 @@ export function emitPipelineExpression(
     sourceType: (source) => ctx.getTypeNodeForExpression(source),
     isLocalName: (name) =>
       ctx.variableTypeScopes.some((scope) => scope.has(name)),
-    isUserBinding: (name) => ctx.isUserBinding(name),
+    isUserBinding: (name, siteOffset) => ctx.isUserBinding(name, siteOffset),
     requireEffect: () => ctx.requireEffect(),
     effectImports: tools.effectImports,
     esToolkitImports: tools.esToolkitImports,
@@ -98,7 +98,7 @@ export function emitPipelineExpression(
           "tryPromise",
           "failSync",
         ].includes(s.name) &&
-        !ctx.isUserBinding(s.name)
+        !ctx.isUserBinding(s.name, s.span.start.offset)
       ) {
         const effect = ctx.requireEffect();
         return s.name === "try" || s.name === "tryPromise"
@@ -126,13 +126,13 @@ export function emitPipelineExpression(
         return `(${input}) => ${create}(${input}, ${recipe})`;
       }
 
-      if (!ctx.isUserBinding("fromNullishOr")) {
+      if (!ctx.isUserBinding("fromNullishOr", s.span.start.offset)) {
         if (s.kind === "Identifier" && s.name === "fromNullishOr") {
           return tools.emitFromNullish("fromNullishOr");
         }
       }
 
-      if (!ctx.isUserBinding("fromNullishOrElse")) {
+      if (!ctx.isUserBinding("fromNullishOrElse", s.span.start.offset)) {
         if (
           s.kind === "CallExpression" &&
           s.callee.kind === "Identifier" &&
@@ -142,7 +142,7 @@ export function emitPipelineExpression(
         }
       }
 
-      if (!ctx.isUserBinding("dbg")) {
+      if (!ctx.isUserBinding("dbg", s.span.start.offset)) {
         if (s.kind === "Identifier" && s.name === "dbg") {
           return tools.emitDbg(undefined, true);
         }
@@ -161,7 +161,7 @@ export function emitPipelineExpression(
         s.kind === "CallExpression" &&
         s.callee.kind === "Identifier" &&
         s.callee.name === "test" &&
-        !ctx.isUserBinding("test")
+        !ctx.isUserBinding("test", s.span.start.offset)
       ) {
         if (s.args.length !== 1)
           throw new FunkScriptError(

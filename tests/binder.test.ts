@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vitest";
-import { analyze, bindProgram, parse } from "../src/compiler.js";
+import { analyze, bindProgram, emit, parse } from "../src/compiler.js";
 
 describe("Binder symbol resolution", () => {
   it("tracks lexical scopes and shadowing across functions, blocks, and match arms", async () => {
@@ -105,5 +105,31 @@ export program = (c: Choice) => effect {
     expect(nBind?.kind).toBe("effectBind");
     const nRef = checked.bindings.resolveAt(source.indexOf("=> n") + 3);
     expect(nRef?.id).toBe(nBind?.id);
+  });
+
+  it("respects sequential block declaration order in lookupAtOffset and compilation", async () => {
+    const source = `
+export f = (xs: Array<Number>) =>
+  a = xs |> map((v) => v)
+  map = 99
+  => a.length + map
+`;
+    const parsed = await Effect.runPromise(
+      parse(source, "seq.fun", { banShadowing: false }),
+    );
+    const checked = await Effect.runPromise(analyze(parsed));
+
+    const earlyMapOffset = source.indexOf("map((v)");
+    const lateMapOffset = source.indexOf("+ map") + 2;
+    expect(
+      checked.bindings.lookupAtOffset(earlyMapOffset, "map"),
+    ).toBeUndefined();
+    expect(checked.bindings.lookupAtOffset(lateMapOffset, "map")?.name).toBe(
+      "map",
+    );
+
+    const generated = emit(checked);
+    expect(generated.typescript).toContain("Array.map");
+    expect(generated.typescript).toContain("const map = 99");
   });
 });

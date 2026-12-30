@@ -33,7 +33,7 @@ export interface StatementEmitterContext {
   activeDraftParams: Set<string>;
   effectModuleBindings: ReadonlySet<string>;
   isImportedNamespace(name: string): boolean;
-  isUserBinding(name: string): boolean;
+  isUserBinding(name: string, siteOffset?: number): boolean;
   freshName(name: string): string;
   requireEffect(): string;
   addEffectImport(name: string): void;
@@ -155,7 +155,7 @@ export function emitEffectCall(
       ) {
         if (
           EFFECT_BUILTIN_MODULES.has(obj.name) &&
-          !ctx.isUserBinding(obj.name)
+          !ctx.isUserBinding(obj.name, obj.span.start.offset)
         ) {
           ctx.addEffectImport(obj.name);
         }

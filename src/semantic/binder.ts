@@ -98,6 +98,11 @@ export interface BindingTable {
     name: string,
     namespace?: "value" | "type",
   ): BoundSymbol | undefined;
+  lookupAtOffset(
+    offset: number,
+    name: string,
+    namespace?: "value" | "type",
+  ): BoundSymbol | undefined;
   scopeAtOffset(offset: number): ScopeId;
   isSymbolVisibleAt(
     offset: number,
@@ -114,6 +119,10 @@ interface MutableScope {
   readonly span?: Span;
   readonly valueBindings: Map<string, SymbolId>;
   readonly typeBindings: Map<string, SymbolId>;
+  readonly sequentialValueBindings: Map<
+    string,
+    Array<{ id: SymbolId; visibleFromOffset: number }>
+  >;
 }
 
 class BinderState {
@@ -135,6 +144,7 @@ class BinderState {
       span,
       valueBindings: new Map(),
       typeBindings: new Map(),
+      sequentialValueBindings: new Map(),
     };
     this.scopes.set(id, scope);
     if (span) this.nodeScopes.set(span.start.offset, id);
@@ -160,6 +170,42 @@ class BinderState {
     return undefined;
   }
 
+  lookupAt(
+    scopeId: ScopeId,
+    offset: number,
+    name: string,
+    namespace: "value" | "type",
+  ): SymbolId | undefined {
+    let curr: ScopeId | undefined = scopeId;
+    while (curr !== undefined) {
+      const scope = this.scopes.get(curr);
+      if (!scope) break;
+      if (
+        namespace === "value" &&
+        (scope.kind === "block" ||
+          scope.kind === "effect" ||
+          scope.kind === "par")
+      ) {
+        const entries = scope.sequentialValueBindings.get(name);
+        if (entries) {
+          for (let i = entries.length - 1; i >= 0; i--) {
+            if (entries[i].visibleFromOffset <= offset) {
+              return entries[i].id;
+            }
+          }
+        }
+      } else {
+        const hit =
+          namespace === "type"
+            ? scope.typeBindings.get(name)
+            : scope.valueBindings.get(name);
+        if (hit !== undefined) return hit;
+      }
+      curr = scope.parent;
+    }
+    return undefined;
+  }
+
   declare(
     scope: MutableScope,
     input: {
@@ -167,6 +213,7 @@ class BinderState {
       kind: SymbolKind;
       namespace: SymbolNamespace;
       span: Span;
+      visibleFromOffset?: number;
       isTypeOnly?: boolean;
       isMut?: boolean;
       importSource?: string;
@@ -207,6 +254,12 @@ class BinderState {
     this.declarationsByOffset.set(input.span.start.offset, id);
     if (input.namespace === "value" || input.namespace === "both") {
       scope.valueBindings.set(input.name, id);
+      const list = scope.sequentialValueBindings.get(input.name) ?? [];
+      list.push({
+        id,
+        visibleFromOffset: input.visibleFromOffset ?? input.span.start.offset,
+      });
+      scope.sequentialValueBindings.set(input.name, list);
     }
     if (input.namespace === "type" || input.namespace === "both") {
       scope.typeBindings.set(input.name, id);
@@ -296,8 +349,7 @@ export function bindProgram(program: Program): BindingTable {
       name: string,
       namespace: "value" | "type" = "value",
     ): boolean {
-      const scopeId = state.nodeScopes.get(scopeOffset) ?? moduleScope.id;
-      return state.lookup(scopeId, name, namespace) !== undefined;
+      return this.lookupAtOffset(scopeOffset, name, namespace) !== undefined;
     },
     lookupInScope(
       scopeId: ScopeId,
@@ -305,6 +357,15 @@ export function bindProgram(program: Program): BindingTable {
       namespace: "value" | "type" = "value",
     ): BoundSymbol | undefined {
       const id = state.lookup(scopeId, name, namespace);
+      return id !== undefined ? state.symbols.get(id) : undefined;
+    },
+    lookupAtOffset(
+      offset: number,
+      name: string,
+      namespace: "value" | "type" = "value",
+    ): BoundSymbol | undefined {
+      const scopeId = this.scopeAtOffset(offset);
+      const id = state.lookupAt(scopeId, offset, name, namespace);
       return id !== undefined ? state.symbols.get(id) : undefined;
     },
     scopeAtOffset(offset: number): ScopeId {
@@ -331,8 +392,8 @@ export function bindProgram(program: Program): BindingTable {
     ): boolean {
       const symbol = state.symbols.get(symbolId);
       if (!symbol) return false;
-      const scopeId = this.scopeAtOffset(offset);
-      return state.lookup(scopeId, symbol.name, namespace) === symbolId;
+      const resolved = this.lookupAtOffset(offset, symbol.name, namespace);
+      return resolved?.id === symbolId;
     },
     importedBindingFor(
       source: string,
@@ -446,6 +507,7 @@ function declareBindingTarget(
   target: BindingTarget | Pattern,
   kind: SymbolKind,
   isMut = false,
+  visibleFromOffset?: number,
 ): void {
   for (const nameNode of bindingNames(target, "first")) {
     state.declare(scope, {
@@ -453,6 +515,7 @@ function declareBindingTarget(
       kind,
       namespace: "value",
       span: nameNode.span,
+      visibleFromOffset,
       isMut,
     });
   }
@@ -663,11 +726,25 @@ function visitLocalBinding(
 ): void {
   if (decl.typeAnnotation) visitTypeNode(state, scope, decl.typeAnnotation);
   if (decl.init.kind === "FunctionExpression") {
-    declareBindingTarget(state, scope, decl.id, "binding", decl.isMut);
+    declareBindingTarget(
+      state,
+      scope,
+      decl.id,
+      "binding",
+      decl.isMut,
+      decl.span.start.offset,
+    );
     visitExpression(state, scope, decl.init);
   } else {
     visitExpression(state, scope, decl.init);
-    declareBindingTarget(state, scope, decl.id, "binding", decl.isMut);
+    declareBindingTarget(
+      state,
+      scope,
+      decl.id,
+      "binding",
+      decl.isMut,
+      decl.span.end.offset,
+    );
   }
 }
 
@@ -693,7 +770,14 @@ function visitEffectStatement(
   switch (stmt.kind) {
     case "EffectBindStatement":
       visitExpression(state, scope, stmt.effect);
-      declareBindingTarget(state, scope, stmt.id, "effectBind");
+      declareBindingTarget(
+        state,
+        scope,
+        stmt.id,
+        "effectBind",
+        false,
+        stmt.span.end.offset,
+      );
       break;
     case "EffectDiscardStatement":
       visitExpression(state, scope, stmt.effect);
