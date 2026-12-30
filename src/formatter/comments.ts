@@ -166,10 +166,15 @@ export function extractComments(
   return comments;
 }
 
-import type { ASTNode, Expression, Program } from "../ast/types.js";
+import type { ASTNode, Expression, Program, NodeBase } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 
+interface ListComments {
+  before: Map<number, Comment[]>;
+  after: Map<number, Comment>;
+}
 export class CommentAttachments {
+  readonly lists = new Map<ASTNode, ListComments>();
   readonly leadingComments = new Map<ASTNode, Comment[]>();
   readonly trailingComments = new Map<number, Comment>();
   readonly eofComments: Comment[] = [];
@@ -181,10 +186,27 @@ export class CommentAttachments {
     this.attachComments(source);
   }
   private attachComments(source: string): void {
+    const lists: Array<{
+      owner: ASTNode & NodeBase;
+      items: readonly NodeBase[];
+      start: number;
+    }> = [];
     const regexEnds = new Map<number, number>();
     const standaloneComments: Comment[] = [];
     const rawCodeRanges: Array<{ start: number; end: number }> = [];
     walkAst(this.ast, (node) => {
+      if (node.kind === "ArrayExpression" || node.kind === "CallExpression") {
+        const start =
+          node.kind === "CallExpression"
+            ? node.callee.span.end.line
+            : node.span.start.line;
+        if (start < node.span.end.line)
+          lists.push({
+            owner: node,
+            items: node.kind === "ArrayExpression" ? node.elements : node.args,
+            start,
+          });
+      }
       if (node.kind === "RegexLiteral")
         regexEnds.set(node.span.start.offset, node.span.end.offset);
       if (
@@ -211,6 +233,9 @@ export class CommentAttachments {
       }
     });
 
+    // Prefer the innermost list. A line comment either follows the last
+    // item ending on its line or precedes the next item (possibly the close).
+    lists.reverse();
     for (const c of extractComments(source, regexEnds)) {
       // Comments in raw TypeScript escapes are already preserved verbatim by
       // formatTsEscape; attaching them to surrounding FunkScript nodes duplicates them.
@@ -220,6 +245,31 @@ export class CommentAttachments {
         )
       )
         continue;
+      const list = lists.find(
+        ({ owner, start }) => start <= c.line && c.line < owner.span.end.line,
+      );
+      if (list) {
+        const { owner, items } = list;
+        let next = items.findIndex((item) => item.span.start.line > c.line);
+        if (next < 0) next = items.length;
+        const previous = items[next - 1];
+        // A multiline item handles its own interior comments.
+        if (!previous || previous.span.end.line <= c.line) {
+          const comments = this.lists.get(owner) ?? {
+            before: new Map<number, Comment[]>(),
+            after: new Map<number, Comment>(),
+          };
+          if (c.isTrailing && previous?.span.end.line === c.line)
+            comments.after.set(next - 1, c);
+          else {
+            const before = comments.before.get(next) ?? [];
+            before.push(c);
+            comments.before.set(next, before);
+          }
+          this.lists.set(owner, comments);
+          continue;
+        }
+      }
       if (c.isTrailing) {
         this.trailingComments.set(c.line, c);
       } else {

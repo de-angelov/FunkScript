@@ -153,3 +153,29 @@ it("keeps comments attached to both fields and the entire record", () => {
   const source = "v = {\n  a: 1  // first\n  b: 2  // second\n}  // outer\n";
   expect(assertFormattingIdempotent(source)).toBe(source);
 });
+
+it.each([
+  ["[", "]"],
+  ["f(", ")"],
+])("preserves comments between %s and %s", (open, close) => {
+  const source = `v = ${open}
+  // first item
+  1,  // one
+  2  // two
+  // end
+${close}  // outside
+`;
+  expect(assertFormattingIdempotent(source)).toBe(source);
+  const compact = `v = ${open}1, // one
+2${close}`;
+  expect(assertFormattingIdempotent(compact)).toContain("  1,  // one\n  2");
+});
+it("keeps nested comments when measuring pipeline width", () => {
+  const source =
+    "v = [\n  f(\n    1, // argument\n    2\n  ), // element\n  3\n] |> reverse";
+  const formatted = assertFormattingIdempotent(source);
+  expect(formatted.match(/\/\/ [a-z]+/g)).toEqual([
+    "// argument",
+    "// element",
+  ]);
+});

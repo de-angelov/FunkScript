@@ -85,6 +85,7 @@ export class Formatter {
   private inlinePipelineDepth = 0;
   private leadingComments = new Map<ASTNode, Comment[]>();
   private trailingComments = new Map<number, Comment>();
+  private readonly listComments: CommentAttachments["lists"];
   private eofComments: Comment[] = [];
   private readonly jsxFormatter: JsxFormatter;
 
@@ -97,6 +98,7 @@ export class Formatter {
     this.lineWidth = options?.lineWidth ?? FORMAT_DEFAULTS.lineWidth;
     this.filename = options?.filename;
     const comments = new CommentAttachments(ast, source);
+    this.listComments = comments.lists;
     this.leadingComments = comments.leadingComments;
     this.trailingComments = comments.trailingComments;
     this.eofComments = comments.eofComments;
@@ -734,14 +736,23 @@ export class Formatter {
     itemIndent: string,
     formatItem: (item: T, index: number) => string,
     closingLine?: number,
+    owner?: ASTNode,
   ): string[] {
+    const comments = owner && this.listComments.get(owner);
     const lines: string[] = [];
+    const before = (index: number) => {
+      for (const comment of comments?.before.get(index) ?? [])
+        lines.push(itemIndent + comment.text);
+    };
     for (let i = 0; i < items.length; i++) {
+      before(i);
       const item = items[i];
       const itemSpan = "span" in item ? item.span : undefined;
       const leading = this.formatLeadingComments(item, itemIndent);
-      const trailing =
-        itemSpan && itemSpan.end.line !== closingLine
+      const attached = comments?.after.get(i);
+      const trailing = attached
+        ? "  " + attached.text
+        : itemSpan && itemSpan.end.line !== closingLine
           ? this.getTrailingComment(itemSpan.end.line)
           : "";
       lines.push(`${leading}${itemIndent}${formatItem(item, i)}${trailing}`);
@@ -751,12 +762,14 @@ export class Formatter {
         if (
           nextSpan &&
           itemSpan &&
+          !comments?.before.has(i + 1) &&
           nextSpan.start.line - itemSpan.end.line > 1
         ) {
           lines.push("");
         }
       }
     }
+    before(items.length);
     return lines;
   }
 
@@ -1030,7 +1043,29 @@ export class Formatter {
     }
   }
 
+  private formatCommentedArguments(
+    owner: ArrayExpression | CallExpression,
+    items: Expression[],
+    indent: number,
+  ): string {
+    const inner = indent + this.indentSize;
+    const lines = this.formatCommentedList(
+      items,
+      this.spaces(inner),
+      (item, index) =>
+        this.formatExpression(item, inner) +
+        (index + 1 < items.length ? "," : ""),
+      owner.span.end.line,
+      owner,
+    );
+    return "\n" + lines.join("\n") + "\n" + this.spaces(indent);
+  }
+
   private formatArrayExpression(expr: ArrayExpression, indent = 0): string {
+    if (this.listComments.has(expr))
+      return (
+        "[" + this.formatCommentedArguments(expr, expr.elements, indent) + "]"
+      );
     if (expr.elements.length === 0) return "[]";
 
     const isMultiline =
@@ -1141,6 +1176,13 @@ export class Formatter {
       callee = this.formatExpression(expr.callee, indent);
     }
 
+    if (this.listComments.has(expr))
+      return (
+        callee +
+        "(" +
+        this.formatCommentedArguments(expr, expr.args, indent) +
+        ")"
+      );
     if (expr.args.length === 0) return `${callee}()`;
 
     const lastArg = expr.args[expr.args.length - 1];
