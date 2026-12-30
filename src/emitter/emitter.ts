@@ -410,8 +410,9 @@ export class Emitter {
     return this.isUserBinding(node.name);
   }
 
-  private generatedReference(name: string): string {
-    return this.isUserBinding(name) || this.facts.typeImportBindings.has(name)
+  private generatedReference(name: string, siteOffset?: number): string {
+    return this.isUserBinding(name, siteOffset) ||
+      this.facts.typeImportBindings.has(name)
       ? this.freshName(name)
       : name;
   }
@@ -425,25 +426,25 @@ export class Emitter {
     return local;
   }
 
-  public requireEffect(): string {
+  public requireEffect(siteOffset?: number): string {
     return (
       this.visibleImport("effect", "Effect") ??
       this.visibleImport("effect/Effect", "*") ??
       this.requireGeneratedImport(
         this.effectImports,
         "Effect",
-        this.generatedReference("Effect"),
+        this.generatedReference("Effect", siteOffset),
       )
     );
   }
 
-  public requireQualifiedToolkit(name: string): string {
+  public requireQualifiedToolkit(name: string, siteOffset?: number): string {
     const imported = this.visibleImport(
       "es-toolkit",
       name === "slug" ? "kebabCase" : name,
     );
     if (imported) return imported;
-    const local = this.generatedReference(name);
+    const local = this.generatedReference(name, siteOffset);
     // Keep the canonical slug import key unless another binding forces an alias.
     const exported = name === "slug" && local !== name ? "kebabCase" : name;
     return this.requireGeneratedImport(this.esToolkitImports, exported, local);
@@ -1362,8 +1363,12 @@ export class Emitter {
     return `${tag}${typeArgs}${this.emitTemplateLiteral(expr.template, false)}`;
   }
 
-  private emitDbg(args?: Expression[], isPipeline = false): string {
-    const logger = this.generatedReference("console");
+  private emitDbg(
+    args?: Expression[],
+    isPipeline = false,
+    siteOffset?: number,
+  ): string {
+    const logger = this.generatedReference("console", siteOffset);
     if (logger !== "console") this.debugConsole = logger;
     if (!args?.length) {
       const param = isPipeline ? "__v" : "__v: any";
