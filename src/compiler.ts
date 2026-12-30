@@ -7,9 +7,10 @@ import { validateSourcePolicies } from "./compiler/source-policies.js";
 export { getPatternDepth } from "./compiler/rules/complexity.js";
 import { collectImportedSchemaFacts } from "./compiler/schemas/analysis.js";
 import { resolveImportedSchemas } from "./compiler/schemas/imported-schemas.js";
-import { applyJsInteropNullability } from "./compiler/js-interop-nullability.js";
-import { applyEffectScopeElision } from "./compiler/effect-scope.js";
-import { applyEffectFnFlattening } from "./compiler/effect-fn-flatten.js";
+import {
+  applyTypeScriptTransforms,
+  type TransformName,
+} from "./compiler/ts-transforms.js";
 import { validateOperators } from "./compiler/operator-validation.js";
 import { resolveOptionalArguments } from "./compiler/optional-arguments.js";
 import { inferPipelineCompanions } from "./compiler/pipelines/companions.js";
@@ -54,6 +55,7 @@ import { Parser, type ParseError } from "./parser/parser.js";
 export { TypeScriptCompilationContext } from "./compiler/typescript-context.js";
 export { TYPE_FEST_DECLARATION } from "./compiler/typescript-intrinsics.js";
 export { emit, type EmitCheckedOptions };
+export type { TransformName };
 export { bindProgram };
 export type {
   BindingTable,
@@ -106,6 +108,10 @@ export interface CompileOptions extends CompilePolicy, DepthPaths {
     virtualSources: ReadonlyMap<string, string>;
     auxiliary: ReadonlyMap<string, string>;
   };
+  /** Enable post-emit optimization passes (scope elision, Effect.fn flattening). Defaults to true. */
+  optimize?: boolean;
+  /** Disable specific post-emit transforms for differential verification. @internal */
+  disableTransforms?: readonly TransformName[];
   /** Supply a retained native project for optional-argument analysis. @internal */
   optionalArgumentContext?: TypeScriptProbeContext;
 }
@@ -434,16 +440,14 @@ export const compileString = (
           preserveFunImports: options?.preserveFunImports,
         };
         const generated = emit(checked, emitOptions);
-        const emitted = applyEffectFnFlattening(
-          applyEffectScopeElision(
-            applyJsInteropNullability(
-              generated.typescript,
-              context,
-              generated.generatedJsInteropName,
-            ),
-            context,
-          ),
+        const emitted = applyTypeScriptTransforms(
+          generated.typescript,
           context,
+          generated.generatedJsInteropName,
+          {
+            optimize: options?.optimize,
+            disableTransforms: options?.disableTransforms,
+          },
         );
         const shebang = source.startsWith("#!")
           ? source.includes("\n")
