@@ -95,12 +95,9 @@ import { MatchEmitter, type RecordFieldInfo } from "./match.js";
 import { NATIVE_CONSTRUCTOR_NAMES } from "./catalogs.js";
 
 export { EFFECT_MODULE_NAMES } from "./catalogs.js";
-import {
-  COMPANION_IMPORT_SOURCE,
-  type PipelineCompanionModule,
-} from "../semantic/pipeline-catalog.js";
+import { type PipelineCompanionModule } from "../semantic/pipeline-catalog.js";
 import { type StageResolution } from "../semantic/pipeline-resolution.js";
-import { emitRuntimeHelpers, runtimeHelperImports } from "./runtime-helpers.js";
+import { emitHeaderImports } from "./header-imports.js";
 import { emitSchemaDeclaration, emitSchemaTypeField } from "./schemas.js";
 import type { SchemaTypeFieldOptions } from "./schema-type-field.js";
 import {
@@ -552,144 +549,30 @@ export class Emitter {
       [];
     this.declarationOutputsList = bodyParts;
 
-    // Generate header imports
-    let header = "";
-    const generatedEffectImports = Array.from(this.effectImports).filter(
-      (name) => {
-        const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(name);
-        const localName = asMatch ? asMatch[2] : name;
-        const source = COMPANION_IMPORT_SOURCE[asMatch ? asMatch[1] : name];
-        if (source) return !this.userImportBindings.has(localName);
-        return !this.userEffectBindings.has(localName);
-      },
-    );
-    // Generated imports stay in the header, preserving their module evaluation
-    // order. Compatible user bindings can share that existing import.
-    const mergeNamedImport = (source: string, names: string[]): string[] => {
-      if (this.modularEffectImports) return names;
-      const decl = this.program?.body.find(
-        (item) =>
-          item.kind === "ImportDeclaration" &&
-          (item.source.raw === JSON.stringify(source) ||
-            item.source.raw === `'${source}'`) &&
-          !item.isSideEffect &&
-          !item.isTypeOnly &&
-          !item.defaultBinding &&
-          !item.namespaceBinding &&
-          item.specifiers.length > 0,
-      );
-      if (!decl || decl.kind !== "ImportDeclaration") return names;
-      const index = this.program!.body.indexOf(decl);
-      bodyParts[index] = "";
-      const userNames = decl.specifiers.map((spec) => {
-        const names =
-          spec.imported.name === spec.local.name
-            ? this.emitIdentifier(spec.local)
-            : `${this.emitIdentifier(spec.imported)} as ${this.emitIdentifier(spec.local)}`;
-        return `${spec.isTypeOnly ? "type " : ""}${names}`;
-      });
-      return [...userNames, ...names];
-    };
-    if (generatedEffectImports.length > 0) {
-      if (this.modularEffectImports) {
-        for (const name of generatedEffectImports.sort()) {
-          const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(name);
-          const moduleName = asMatch ? asMatch[1] : name;
-          const localName = asMatch ? asMatch[2] : name;
-          const source = COMPANION_IMPORT_SOURCE[moduleName];
-          if (moduleName === "pipe") {
-            const spec =
-              localName === moduleName ? "pipe" : `pipe as ${localName}`;
-            header += `import { ${spec} } from "effect/Function";\n`;
-          } else if (source) {
-            const spec =
-              localName === moduleName
-                ? moduleName
-                : `${moduleName} as ${localName}`;
-            header += `import { ${spec} } from ${JSON.stringify(source)};\n`;
-          } else {
-            header += `import * as ${localName} from "effect/${moduleName}";\n`;
-          }
-        }
-      } else {
-        const bySource = new Map<string, string[]>();
-        for (const name of generatedEffectImports.sort()) {
-          const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(name);
-          const moduleName = asMatch ? asMatch[1] : name;
-          const source = COMPANION_IMPORT_SOURCE[moduleName] ?? "effect";
-          const list = bySource.get(source) ?? [];
-          list.push(name);
-          bySource.set(source, list);
-        }
-        for (const source of [...bySource.keys()].sort()) {
-          const names = bySource.get(source)!;
-          const combined = mergeNamedImport(source, names);
-          header += `import { ${combined.join(", ")} } from ${JSON.stringify(source)};\n`;
-        }
-      }
-    }
-    const generatedEsToolkitImports = Array.from(this.esToolkitImports)
-      .filter((name) => !this.facts.userEsToolkitBindings.has(name))
-      .map((name) => (name === "slug" ? "kebabCase as slug" : name))
-      .sort((a, b) => a.localeCompare(b));
-    if (generatedEsToolkitImports.length > 0) {
-      const combined = mergeNamedImport(
-        "es-toolkit",
-        generatedEsToolkitImports,
-      );
-      header += `import { ${combined.join(", ")} } from "es-toolkit";\n`;
-    }
-    if (this.needsCheckedRecordDecoder) {
-      const helpers = ["decodeCheckedRecord as $funkscriptDecodeCheckedRecord"];
-      if (this.checkedCallbackKinds.has("sync"))
-        helpers.push("checkedSync as $funkscriptCheckedSync");
-      if (this.checkedCallbackKinds.has("void"))
-        helpers.push("checkedSyncVoid as $funkscriptCheckedSyncVoid");
-      if (this.checkedCallbackKinds.has("promise"))
-        helpers.push("checkedPromise as $funkscriptCheckedPromise");
-      if (this.checkedCallbackKinds.has("effect"))
-        helpers.push(
-          "checkedEffect as $funkscriptCheckedEffect",
-          "type CallbackBoundaryError as $funkscriptCallbackBoundaryError",
-        );
-      header += `import { ${helpers.join(", ")} } from "funkscript/callback";\n`;
-    }
-    if (this.needsTsPattern) {
-      header += `import { match, P } from "ts-pattern";\n`;
-    }
-    if (this.mutativeName) {
-      const spec =
-        this.mutativeName === "create"
-          ? "create"
-          : "create as " + this.mutativeName;
-      header += `import { ${spec} } from "mutative";\n`;
-    }
-    if (this.jsInteropName) {
-      header += `import { jsInterop as ${this.jsInteropName} } from "funkscript/js";\n`;
-    }
-    const runtimeHelpers = runtimeHelperImports({
-      fromNullishOrElse: this.needsFromNullishOrElse,
-      fromNullishOr: this.needsFromNullishOr,
-      optionTry: this.needsOptionTry,
-      withDefault: this.needsWithDefault,
+    const header = emitHeaderImports({
+      program: this.program,
+      bodyParts,
+      modularEffectImports: this.modularEffectImports,
+      effectImports: this.effectImports,
+      esToolkitImports: this.esToolkitImports,
+      userImportBindings: this.userImportBindings,
+      userEffectBindings: this.userEffectBindings,
+      userEsToolkitBindings: this.facts.userEsToolkitBindings,
+      needsCheckedRecordDecoder: this.needsCheckedRecordDecoder,
+      checkedCallbackKinds: this.checkedCallbackKinds,
+      needsTsPattern: this.needsTsPattern,
+      mutativeName: this.mutativeName,
+      jsInteropName: this.jsInteropName,
+      needsFromNullishOrElse: this.needsFromNullishOrElse,
+      needsFromNullishOr: this.needsFromNullishOr,
+      needsOptionTry: this.needsOptionTry,
+      needsWithDefault: this.needsWithDefault,
+      needsCallableSchema: this.needsCallableSchema,
+      debugConsole: this.debugConsole,
+      needsOptionalProperty: this.needsOptionalProperty,
+      needsReferenceEquality: this.needsReferenceEquality,
+      emitIdentifier: (id) => this.emitIdentifier(id),
     });
-    if (this.needsCallableSchema)
-      runtimeHelpers.push("callableSchema as $funkscriptCallableSchema");
-    if (this.debugConsole)
-      runtimeHelpers.push(`hostConsole as ${this.debugConsole}`);
-    if (runtimeHelpers.length > 0) {
-      header += `import { ${runtimeHelpers.join(", ")} } from "funkscript/runtime";\n`;
-    }
-    if (this.needsOptionalProperty) {
-      header += `import { optionalProperty as $funkscriptOptionalProperty } from "funkscript/record";\n`;
-    }
-    header += emitRuntimeHelpers({
-      referenceEquality: this.needsReferenceEquality,
-    });
-
-    if (header.length > 0) {
-      header += "\n";
-    }
 
     return header + bodyParts.join("\n\n").trim() + "\n";
   }
