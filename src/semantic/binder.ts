@@ -98,6 +98,12 @@ export interface BindingTable {
     name: string,
     namespace?: "value" | "type",
   ): BoundSymbol | undefined;
+  scopeAtOffset(offset: number): ScopeId;
+  isSymbolVisibleAt(
+    offset: number,
+    symbolId: SymbolId,
+    namespace?: "value" | "type",
+  ): boolean;
   importedBindingFor(source: string, exported: string): BoundSymbol | undefined;
 }
 
@@ -300,6 +306,33 @@ export function bindProgram(program: Program): BindingTable {
     ): BoundSymbol | undefined {
       const id = state.lookup(scopeId, name, namespace);
       return id !== undefined ? state.symbols.get(id) : undefined;
+    },
+    scopeAtOffset(offset: number): ScopeId {
+      let bestId = moduleScope.id;
+      let bestSpanSize = Number.POSITIVE_INFINITY;
+      for (const scope of state.scopes.values()) {
+        if (!scope.span) continue;
+        const start = scope.span.start.offset;
+        const end = scope.span.end.offset;
+        if (offset >= start && offset <= end) {
+          const size = end - start;
+          if (size <= bestSpanSize) {
+            bestSpanSize = size;
+            bestId = scope.id;
+          }
+        }
+      }
+      return bestId;
+    },
+    isSymbolVisibleAt(
+      offset: number,
+      symbolId: SymbolId,
+      namespace: "value" | "type" = "value",
+    ): boolean {
+      const symbol = state.symbols.get(symbolId);
+      if (!symbol) return false;
+      const scopeId = this.scopeAtOffset(offset);
+      return state.lookup(scopeId, symbol.name, namespace) === symbolId;
     },
     importedBindingFor(
       source: string,

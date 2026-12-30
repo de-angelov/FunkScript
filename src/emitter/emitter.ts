@@ -13,6 +13,7 @@ import type {
   CheckedProgram,
   GeneratedCode,
   ImmutableProgramFacts,
+  JsInteropNullabilityFlag,
 } from "../semantic/checked-program.js";
 import type { BindingTable, BoundSymbol } from "../semantic/binder.js";
 import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
@@ -155,6 +156,8 @@ export interface EmitterOptions extends AnalysisOptions {
   forwardNullArguments?: ReadonlySet<number>;
   forwardOptionalProperties?: ReadonlySet<number>;
   forwardNullProperties?: ReadonlySet<number>;
+  /** Resolved nullability flags for `js ...` expressions keyed by source offset. */
+  jsInteropNullability?: ReadonlyMap<number, JsInteropNullabilityFlag>;
   /** Pre-resolved Effect schema expressions for imported data types keyed by schema name. */
   importedSchemas?: ReadonlyMap<string, string>;
   /** Direct imported FunkScript functions with verified optional-record parameters. */
@@ -212,6 +215,7 @@ export class Emitter {
   private pipeName?: string;
   private needsReferenceEquality = false;
   private jsInteropName?: string;
+  public readonly jsInteropOffsets: number[] = [];
   private needsFromNullishOrElse = false;
   private needsFromNullishOr = false;
   private needsOptionTry = false;
@@ -337,6 +341,28 @@ export class Emitter {
     exported: string,
     site?: Expression,
   ): string | undefined {
+    if (this.options.bindingTable) {
+      const imported = this.options.bindingTable.importedBindingFor(
+        source,
+        exported,
+      );
+      if (
+        !imported ||
+        imported.isTypeOnly ||
+        this.hasLocalBinding(imported.name)
+      )
+        return undefined;
+      if (
+        site &&
+        !this.options.bindingTable.isSymbolVisibleAt(
+          site.span.start.offset,
+          imported.id,
+        )
+      ) {
+        return undefined;
+      }
+      return imported.name;
+    }
     const local = this.facts.importedValues.get(source)?.get(exported);
     if (!local || this.hasLocalBinding(local)) return;
     if (site && this.program) {
@@ -1202,18 +1228,19 @@ export class Emitter {
 
   public emitJsExpression(expr: JsExpression): string {
     const adapter = (this.jsInteropName ??= this.freshName("__funkscriptJs"));
-    // compiler.ts replaces this provisional flag with the nullability inferred
-    // from the native TypeScript return type.
+    this.jsInteropOffsets.push(expr.span.start.offset);
+    const flag =
+      this.options.jsInteropNullability?.get(expr.span.start.offset) ?? "false";
     const inner = this.emitInTryContext(expr.expression);
     if (
       expr.expression.kind === "FunctionExpression" &&
       expr.expression.params.length === 0
     ) {
-      return `${adapter}(${inner}, false)`;
+      return `${adapter}(${inner}, ${flag})`;
     }
     const wrapped =
       expr.expression.kind === "RecordExpression" ? `(${inner})` : inner;
-    return `${adapter}(() => ${wrapped}, false)`;
+    return `${adapter}(() => ${wrapped}, ${flag})`;
   }
 
   private emitPropertyAccess(expr: MemberExpression | IndexExpression): string {
@@ -1993,6 +2020,7 @@ export function checkedProgramToEmitterOptions(
     forwardNullArguments: checked.calls.forwardNullArguments,
     forwardOptionalProperties: checked.calls.forwardOptionalProperties,
     forwardNullProperties: checked.calls.forwardNullProperties,
+    jsInteropNullability: checked.calls.jsInteropNullability,
     importedSchemas: checked.schemas.importedSchemas,
     importedRecordFunctions: checked.schemas.importedRecordFunctions,
     importedDataSchemas: checked.schemas.importedDataSchemas,

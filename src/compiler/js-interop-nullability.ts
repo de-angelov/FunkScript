@@ -44,28 +44,23 @@ export function jsInteropReference(
   };
 }
 
-/**
- * Resolves the awaited TypeScript type of each generated js interop call. The
- * emitter deliberately keeps its interface small: it always emits the same
- * adapter and this pass supplies the one runtime fact that TypeScript erases —
- * whether the resolved native value can be null or undefined.
- */
-export function applyJsInteropNullability(
+export type JsInteropNullabilityFlag = "true" | "false" | '"unknown"';
+
+interface JsInteropReplacement {
+  start: number;
+  end: number;
+  value: JsInteropNullabilityFlag;
+}
+
+function collectJsInteropReplacements(
   typescript: string,
   context: TypeScriptCompilationContext,
-  generatedAlias: string | undefined,
-): string {
-  // Calls through an authored import already have an explicit nullability flag.
-  if (!generatedAlias) return typescript;
-
+  generatedAlias: string,
+): JsInteropReplacement[] {
   return (
     withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
       const isInterop = jsInteropReference(sourceFile, checker, generatedAlias);
-      const replacements: Array<{
-        start: number;
-        end: number;
-        value: "true" | "false" | '"unknown"';
-      }> = [];
+      const replacements: JsInteropReplacement[] = [];
 
       const includesNullish = (type: Type): boolean => {
         if (type.isUnionType()) return type.getTypes().some(includesNullish);
@@ -90,7 +85,7 @@ export function applyJsInteropNullability(
               ?.getReturnType() ?? checker.getTypeAtLocation(arrow.body);
           const awaited = checker.getAwaitedType(returnType);
           const targetType = awaited ?? returnType;
-          const flag =
+          const flag: JsInteropNullabilityFlag =
             !targetType || isUntrusted(targetType)
               ? '"unknown"'
               : includesNullish(targetType)
@@ -105,16 +100,57 @@ export function applyJsInteropNullability(
         node.forEachChild(visit);
       };
       visit(sourceFile);
-
-      for (const replacement of replacements.sort(
-        (a, b) => b.start - a.start,
-      )) {
-        typescript =
-          typescript.slice(0, replacement.start) +
-          replacement.value +
-          typescript.slice(replacement.end);
-      }
-      return typescript;
-    }) ?? typescript
+      return replacements;
+    }) ?? []
   );
+}
+
+/**
+ * Resolve nullability flags keyed by source JsExpression offset during analysis.
+ */
+export function resolveJsInteropNullabilityFlags(
+  typescript: string,
+  context: TypeScriptCompilationContext,
+  generatedAlias: string | undefined,
+  jsOffsets: readonly number[],
+): ReadonlyMap<number, JsInteropNullabilityFlag> {
+  const result = new Map<number, JsInteropNullabilityFlag>();
+  if (!generatedAlias || jsOffsets.length === 0) return result;
+  const replacements = collectJsInteropReplacements(
+    typescript,
+    context,
+    generatedAlias,
+  );
+  for (let i = 0; i < replacements.length && i < jsOffsets.length; i++) {
+    result.set(jsOffsets[i], replacements[i].value);
+  }
+  return result;
+}
+
+/**
+ * Resolves the awaited TypeScript type of each generated js interop call. The
+ * emitter deliberately keeps its interface small: it always emits the same
+ * adapter and this pass supplies the one runtime fact that TypeScript erases —
+ * whether the resolved native value can be null or undefined.
+ */
+export function applyJsInteropNullability(
+  typescript: string,
+  context: TypeScriptCompilationContext,
+  generatedAlias: string | undefined,
+): string {
+  // Calls through an authored import already have an explicit nullability flag.
+  if (!generatedAlias) return typescript;
+
+  const replacements = collectJsInteropReplacements(
+    typescript,
+    context,
+    generatedAlias,
+  );
+  for (const replacement of replacements.sort((a, b) => b.start - a.start)) {
+    typescript =
+      typescript.slice(0, replacement.start) +
+      replacement.value +
+      typescript.slice(replacement.end);
+  }
+  return typescript;
 }

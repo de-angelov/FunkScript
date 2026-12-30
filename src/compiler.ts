@@ -7,6 +7,8 @@ import { validateSourcePolicies } from "./compiler/source-policies.js";
 export { getPatternDepth } from "./compiler/rules/complexity.js";
 import { collectImportedSchemaFacts } from "./compiler/schemas/analysis.js";
 import { resolveImportedSchemas } from "./compiler/schemas/imported-schemas.js";
+import { walkAst } from "./ast/walk.js";
+import { resolveJsInteropNullabilityFlags } from "./compiler/js-interop-nullability.js";
 import {
   applyTypeScriptTransforms,
   type TransformName,
@@ -27,6 +29,7 @@ import { prepareAssemblyScript } from "./compiler/assemblyscript/compilation.js"
 import {
   checkedProgramToEmitterOptions,
   emit,
+  Emitter,
   type EmitCheckedOptions,
   type EmitterOptions,
 } from "./emitter/emitter.js";
@@ -320,6 +323,35 @@ function buildCheckedProgram(
     passTiming.optionalArgumentsMs +=
       performance.now() - optionalArgumentsStart;
 
+  let hasJsExpression = false;
+  walkAst(resolvedAst, (node) => {
+    if (node.kind === "JsExpression") hasJsExpression = true;
+  });
+  let jsInteropNullability:
+    | ReadonlyMap<
+        number,
+        import("./semantic/checked-program.js").JsInteropNullabilityFlag
+      >
+    | undefined;
+  if (hasJsExpression) {
+    const jsProbeEmitter = new Emitter(resolvedAst, undefined, {
+      ...probeOptions,
+      forwardOptionalArguments: optionalResolutions.arguments,
+      forwardNullArguments: optionalResolutions.nullArguments,
+      forwardOptionalProperties: optionalResolutions.properties,
+      forwardNullProperties: optionalResolutions.nullProperties,
+    });
+    const jsProbeTs = jsProbeEmitter.emit();
+    if (jsProbeEmitter.generatedJsInteropName) {
+      jsInteropNullability = resolveJsInteropNullabilityFlags(
+        jsProbeTs,
+        context,
+        jsProbeEmitter.generatedJsInteropName,
+        jsProbeEmitter.jsInteropOffsets,
+      );
+    }
+  }
+
   const checked = createCheckedProgram({
     program: resolvedAst,
     source: parsed.source,
@@ -340,6 +372,7 @@ function buildCheckedProgram(
       forwardNullArguments: optionalResolutions.nullArguments,
       forwardOptionalProperties: optionalResolutions.properties,
       forwardNullProperties: optionalResolutions.nullProperties,
+      jsInteropNullability,
     },
     schemas: {
       importedSchemas,
@@ -443,7 +476,7 @@ export const compileString = (
         const emitted = applyTypeScriptTransforms(
           generated.typescript,
           context,
-          generated.generatedJsInteropName,
+          undefined,
           {
             optimize: options?.optimize,
             disableTransforms: options?.disableTransforms,

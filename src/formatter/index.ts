@@ -1153,6 +1153,9 @@ export class Formatter {
     if (expr.kind === "PipelineExpression") {
       return `(${this.formatPipelineExpression(expr, indent)})`;
     }
+    if (expr.kind === "MatchExpression") {
+      return `(${this.formatMatchExpression(expr, indent)})`;
+    }
     return this.formatExpression(expr, indent);
   }
 
@@ -1161,7 +1164,8 @@ export class Formatter {
     let arg: string;
     if (
       expr.argument.kind === "BinaryExpression" ||
-      expr.argument.kind === "PipelineExpression"
+      expr.argument.kind === "PipelineExpression" ||
+      expr.argument.kind === "MatchExpression"
     ) {
       arg = `(${this.formatExpression(expr.argument, indent)})`;
     } else {

@@ -91,6 +91,8 @@ export interface PipelineSemantics {
   readonly directCallResolutions: ReadonlyMap<number, StageResolution>;
 }
 
+export type JsInteropNullabilityFlag = "true" | "false" | '"unknown"';
+
 /** Resolved call-site and record-forwarding decisions. */
 export interface CallSemantics {
   readonly constructorCalls: ReadonlySet<number>;
@@ -99,6 +101,7 @@ export interface CallSemantics {
   readonly forwardNullArguments: ReadonlySet<number>;
   readonly forwardOptionalProperties: ReadonlySet<number>;
   readonly forwardNullProperties: ReadonlySet<number>;
+  readonly jsInteropNullability?: ReadonlyMap<number, JsInteropNullabilityFlag>;
 }
 
 /** Resolved cross-module schema classifications and field shapes. */

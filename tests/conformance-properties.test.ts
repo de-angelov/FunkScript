@@ -60,11 +60,29 @@ const arrayPipelineProgramArb = fc
 `,
   );
 
+const simpleNum = fc.oneof(
+  intLit,
+  fc.tuple(intLit, intLit).map(([a, b]) => `(${a} + ${b})`),
+  fc.tuple(intLit, intLit).map(([a, b]) => `(${a} - ${b})`),
+  fc.tuple(intLit, intLit).map(([a, b]) => `(${a} * ${b})`),
+  fc
+    .tuple(intLit, intLit, intLit, intLit)
+    .map(
+      ([a, b, t, f]) => `(match (${a} < ${b}) | true => ${t} | false => ${f})`,
+    ),
+);
+
+const simpleBool = fc.oneof(
+  fc.constantFrom("true", "false"),
+  fc.tuple(simpleNum, simpleNum).map(([a, b]) => `(${a} < ${b})`),
+  fc.tuple(simpleNum, simpleNum).map(([a, b]) => `(${a} #= ${b})`),
+);
+
 const richProgramArb = fc
   .tuple(
-    numExpr,
+    simpleNum,
     intLit,
-    boolExpr,
+    simpleBool,
     fc.integer({ min: 1, max: 20 }),
     fc.integer({ min: 1, max: 10 }),
   )
@@ -165,20 +183,9 @@ export flag: Boolean = ${b}
     );
   }, 20000);
 
-  it("keeps formatter idempotent on generated arithmetic and boolean programs", () => {
-    const simpleNum = fc.oneof(
-      intLit,
-      fc.tuple(intLit, intLit).map(([a, b]) => `(${a} + ${b})`),
-      fc.tuple(intLit, intLit).map(([a, b]) => `(${a} - ${b})`),
-      fc.tuple(intLit, intLit).map(([a, b]) => `(${a} * ${b})`),
-    );
-    const simpleBool = fc.oneof(
-      fc.constantFrom("true", "false"),
-      fc.tuple(simpleNum, simpleNum).map(([a, b]) => `(${a} < ${b})`),
-      fc.tuple(simpleNum, simpleNum).map(([a, b]) => `(${a} #= ${b})`),
-    );
+  it("keeps formatter idempotent on generated programs including nested match", () => {
     fc.assert(
-      fc.property(simpleNum, simpleBool, (n, b) => {
+      fc.property(numExpr, boolExpr, (n, b) => {
         const source = `export value = ${n}\nexport flag = ${b}\n`;
         const once = format(source);
         const twice = format(once);
@@ -187,6 +194,51 @@ export flag: Boolean = ${b}
       { numRuns: 25 },
     );
   });
+
+  it("type-checks and executes generated tailrec and service layer programs", async () => {
+    const tailrecServiceArb = fc
+      .tuple(fc.integer({ min: 0, max: 30 }), fc.integer({ min: 1, max: 10 }))
+      .map(
+        ([n, step]) => `import { Effect } from "effect"
+
+export service Counter = {
+  step: () => Effect<Number>
+}
+
+export CounterLive = Counter {
+  step: () => Effect.succeed(${step})
+}
+
+tailrec sumSteps = (rem: Number, inc: Number, acc: Number): Number =>
+  match rem <= 0
+    | true => acc
+    | false => sumSteps(rem - 1, inc, acc + inc)
+
+export main = effect {
+  inc <- Counter.step()
+  => sumSteps(${n}, inc, 0)
+}
+  |> provide(CounterLive)
+`,
+      );
+
+    await fc.assert(
+      fc.asyncProperty(tailrecServiceArb, async (source) => {
+        const check = await Effect.runPromise(
+          typeCheckSource(source, "service-tailrec.fun"),
+        );
+        expect(check.success).toBe(true);
+        expect(check.errorCount).toBe(0);
+
+        const optMod = await execute(source, { optimize: true });
+        const unoptMod = await execute(source, { optimize: false });
+        const optVal = await Effect.runPromise(optMod.main);
+        const unoptVal = await Effect.runPromise(unoptMod.main);
+        expect(optVal).toBe(unoptVal);
+      }),
+      { numRuns: 5 },
+    );
+  }, 20000);
 
   it("type-checks and preserves runtime behavior across schemas, mut, catch, and effect optimizations", async () => {
     await fc.assert(

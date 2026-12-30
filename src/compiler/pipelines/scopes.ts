@@ -1,3 +1,4 @@
+import type { BindingTable } from "../../semantic/binder.js";
 import { collectBindingNames } from "../../ast/bindings.js";
 import {
   type BindingTarget,
@@ -21,7 +22,10 @@ function addBindingNames(
   for (const name of collectBindingNames(target)) names.add(name);
 }
 
-export function analyzePipelineScopes(ast: Program) {
+export function analyzePipelineScopes(
+  ast: Program,
+  bindingTable?: BindingTable,
+) {
   const schemaNames = new Set<string>();
   const localBindings = new Set<string>();
 
@@ -60,9 +64,16 @@ export function analyzePipelineScopes(ast: Program) {
   const pipelineScopeBindings = new Map<number, Set<string>>();
   let nextScopeId = 1;
 
-  const isShadowed = (offset: number, name: string): boolean =>
-    localBindings.has(name) ||
-    Boolean(pipelineScopeBindings.get(offset)?.has(name));
+  const isShadowed = (offset: number, name: string): boolean => {
+    if (bindingTable) {
+      const scopeId = bindingTable.scopeAtOffset(offset);
+      return bindingTable.lookupInScope(scopeId, name, "value") !== undefined;
+    }
+    return (
+      localBindings.has(name) ||
+      Boolean(pipelineScopeBindings.get(offset)?.has(name))
+    );
+  };
 
   function scopeBindings(
     node:

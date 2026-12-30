@@ -1,3 +1,4 @@
+import { bindProgram } from "../../semantic/binder.js";
 import { inferStages } from "./stages.js";
 import { collectPipelines } from "./collection.js";
 import { analyzePipelineScopes } from "./scopes.js";
@@ -98,7 +99,8 @@ export function inferPipelineCompanions(
     return emptyResult;
   }
 
-  const scopes = analyzePipelineScopes(ast);
+  const bindingTable = bindProgram(ast);
+  const scopes = analyzePipelineScopes(ast, bindingTable);
   const pipelines = collectPipelines(ast);
   let previous: PipelineCompanionMap | undefined;
   let previousSnapshot: string | undefined;

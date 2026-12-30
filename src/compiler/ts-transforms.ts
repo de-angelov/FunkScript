@@ -1,3 +1,5 @@
+import * as ts from "typescript71/ast";
+import { API } from "typescript71/sync";
 import { applyEffectFnFlattening } from "./effect-fn-flatten.js";
 import { applyEffectScopeElision } from "./effect-scope.js";
 import { applyJsInteropNullability } from "./js-interop-nullability.js";
@@ -18,8 +20,45 @@ interface TypeScriptTransform {
   precondition(input: TransformInput): boolean;
   /** Apply the structured AST-backed transformation. */
   apply(input: TransformInput): string;
-  /** Verify structural/semantic invariants after the transformation. */
+  /** Verify AST and semantic invariants after the transformation. */
   postcondition(before: string, after: string, input: TransformInput): boolean;
+}
+
+function countEffectMemberCalls(source: string, method: string): number {
+  const api = new API();
+  const retained = api.createSourceFile("transform-check.tsx", source);
+  try {
+    let count = 0;
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === "Effect" &&
+        node.expression.name.text === method
+      ) {
+        count++;
+      }
+      node.forEachChild(visit);
+    };
+    visit(retained.sourceFile);
+    return count;
+  } finally {
+    retained.dispose();
+  }
+}
+
+function parsesWithoutNewSyntaxErrors(source: string): boolean {
+  const api = new API();
+  const retained = api.createSourceFile("transform-check.tsx", source);
+  try {
+    const sf = retained.sourceFile as ts.SourceFile & {
+      parseDiagnostics?: readonly unknown[];
+    };
+    return (sf.parseDiagnostics?.length ?? 0) === 0;
+  } finally {
+    retained.dispose();
+  }
 }
 
 const jsInteropNullabilityTransform: TypeScriptTransform = {
@@ -31,25 +70,38 @@ const jsInteropNullabilityTransform: TypeScriptTransform = {
       input.context,
       input.generatedJsInteropName,
     ),
-  postcondition: (_before, after, input) =>
-    !input.generatedJsInteropName || after.length > 0,
+  postcondition: (before, after, input) =>
+    !input.generatedJsInteropName ||
+    after === before ||
+    parsesWithoutNewSyntaxErrors(after),
 };
 
 const effectScopeElisionTransform: TypeScriptTransform = {
   name: "effectScopeElision",
   precondition: (input) => input.typescript.includes("Effect.scoped("),
   apply: (input) => applyEffectScopeElision(input.typescript, input.context),
-  postcondition: (before, after) =>
-    after.split("Effect.scoped(").length <=
-    before.split("Effect.scoped(").length,
+  postcondition: (before, after) => {
+    if (after === before) return true;
+    return (
+      parsesWithoutNewSyntaxErrors(after) &&
+      countEffectMemberCalls(after, "scoped") <
+        countEffectMemberCalls(before, "scoped")
+    );
+  },
 };
 
 const effectFnFlatteningTransform: TypeScriptTransform = {
   name: "effectFnFlattening",
   precondition: (input) => input.typescript.includes("Effect.fn("),
   apply: (input) => applyEffectFnFlattening(input.typescript, input.context),
-  postcondition: (before, after) =>
-    after.split("Effect.fn(").length === before.split("Effect.fn(").length,
+  postcondition: (before, after) => {
+    if (after === before) return true;
+    return (
+      parsesWithoutNewSyntaxErrors(after) &&
+      countEffectMemberCalls(after, "fn") ===
+        countEffectMemberCalls(before, "fn")
+    );
+  },
 };
 
 /** Ordered TypeScript lowering and optimization passes. */
