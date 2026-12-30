@@ -26,7 +26,9 @@ import {
   optionTry,
   withDefault,
 } from "../../src/interop/runtime.js";
-import ts from "typescript";
+import MagicString from "magic-string";
+import * as ts from "typescript71/ast";
+import { API, JsxEmit, ModuleKind, ScriptTarget } from "typescript71/sync";
 import {
   compileString,
   CompilerError,
@@ -249,127 +251,115 @@ export function evalTypescript(
         if (ts.isBindingElement(element)) collect(element.name);
   }
 
-  const prepare: ts.TransformerFactory<ts.SourceFile> =
-    ({ factory }) =>
-    (file) => {
-      const statements: ts.Statement[] = [];
-      for (const node of file.statements) {
-        if (ts.isImportDeclaration(node)) {
-          const named = node.importClause?.namedBindings;
-          if (named && ts.isNamedImports(named)) {
-            for (const item of named.elements)
-              if (item.propertyName)
-                bindImport(item.name.text, item.propertyName.text);
-          } else if (
-            named &&
-            ts.isStringLiteral(node.moduleSpecifier) &&
-            node.moduleSpecifier.text.startsWith("effect/")
-          ) {
-            bindImport(named.name.text, node.moduleSpecifier.text.slice(7));
-          }
-          continue;
-        }
-        if (ts.isExportDeclaration(node)) {
-          if (node.exportClause && ts.isNamedExports(node.exportClause)) {
-            for (const item of node.exportClause.elements)
-              bindings.set(
-                item.name.text,
-                (item.propertyName ?? item.name).text,
-              );
-          }
-          continue;
-        }
-        // A default declaration without a name cannot stand alone once
-        // the export modifier is removed. Bind it as a function/class expression.
-        let defaultValue: ts.Expression | undefined;
-        if (ts.isExportAssignment(node)) defaultValue = node.expression;
-        else if (ts.isFunctionDeclaration(node) && !node.name && node.body) {
-          defaultValue = factory.createFunctionExpression(
-            ts
-              .getModifiers(node)
-              ?.filter((m) => m.kind === ts.SyntaxKind.AsyncKeyword),
-            node.asteriskToken,
-            undefined,
-            node.typeParameters,
-            node.parameters,
-            node.type,
-            node.body,
-          );
-        } else if (ts.isClassDeclaration(node) && !node.name) {
-          defaultValue = factory.createClassExpression(
-            undefined,
-            undefined,
-            node.typeParameters,
-            node.heritageClauses,
-            node.members,
-          );
-        }
-        if (defaultValue) {
-          let defaultName = "defaultExport";
-          while (typescript.includes(defaultName)) defaultName += "_";
-          statements.push(
-            factory.createVariableStatement(
-              undefined,
-              factory.createVariableDeclarationList(
-                [
-                  factory.createVariableDeclaration(
-                    defaultName,
-                    undefined,
-                    undefined,
-                    defaultValue,
-                  ),
-                ],
-                ts.NodeFlags.Const,
-              ),
-            ),
-          );
-          bindings.set("default", defaultName);
-          continue;
-        }
-        if (
-          (ts.isVariableStatement(node) ||
-            ts.isFunctionDeclaration(node) ||
-            ts.isClassDeclaration(node)) &&
-          node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
-        ) {
-          if (ts.isVariableStatement(node)) {
-            for (const decl of node.declarationList.declarations)
-              collect(decl.name);
-          } else if (node.name) {
-            bindings.set(
-              node.modifiers.some(
-                (m) => m.kind === ts.SyntaxKind.DefaultKeyword,
-              )
-                ? "default"
-                : node.name.text,
-              node.name.text,
-            );
-          }
-          statements.push(
-            factory.replaceModifiers(
-              node,
-              ts
-                .getModifiers(node)
-                ?.filter(
-                  (m) =>
-                    m.kind !== ts.SyntaxKind.ExportKeyword &&
-                    m.kind !== ts.SyntaxKind.DefaultKeyword,
-                ),
-            ),
-          );
-        } else statements.push(node);
-      }
-      return factory.updateSourceFile(file, statements);
-    };
-  const { outputText: jsCleaned } = ts.transpileModule(typescript, {
+  const api = new API();
+  const transpiled = api.transpileModule(typescript, {
     fileName: options?.jsx ? "fixture.tsx" : "fixture.ts",
     compilerOptions: {
-      jsx: options?.jsx ? ts.JsxEmit.ReactJSX : undefined,
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
+      jsx: options?.jsx ? JsxEmit.ReactJSX : undefined,
+      module: ModuleKind.ESNext,
+      target: ScriptTarget.ES2022,
     },
-    transformers: { after: [prepare] },
   });
+  const jsText = transpiled.outputText;
+  const retained = api.createSourceFile("fixture.mjs", jsText);
+  let jsCleaned: string;
+  try {
+    const file = retained.sourceFile;
+    const s = new MagicString(jsText);
+    for (const node of file.statements) {
+      if (ts.isImportDeclaration(node)) {
+        const named = node.importClause?.namedBindings;
+        if (named && ts.isNamedImports(named)) {
+          for (const item of named.elements)
+            if (item.propertyName)
+              bindImport(item.name.text, item.propertyName.text);
+        } else if (
+          named &&
+          ts.isStringLiteral(node.moduleSpecifier) &&
+          node.moduleSpecifier.text.startsWith("effect/")
+        ) {
+          bindImport(named.name.text, node.moduleSpecifier.text.slice(7));
+        }
+        s.remove(node.getStart(file), node.getEnd());
+        continue;
+      }
+      if (ts.isExportDeclaration(node)) {
+        if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+          for (const item of node.exportClause.elements)
+            bindings.set(item.name.text, (item.propertyName ?? item.name).text);
+        }
+        s.remove(node.getStart(file), node.getEnd());
+        continue;
+      }
+      if (ts.isExportAssignment(node)) {
+        let defaultName = "defaultExport";
+        while (typescript.includes(defaultName)) defaultName += "_";
+        const exprText = jsText.slice(
+          node.expression.getStart(file),
+          node.expression.getEnd(),
+        );
+        s.overwrite(
+          node.getStart(file),
+          node.getEnd(),
+          `const ${defaultName} = ${exprText};`,
+        );
+        bindings.set("default", defaultName);
+        continue;
+      }
+      if (
+        (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+        !node.name &&
+        node.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)
+      ) {
+        let defaultName = "defaultExport";
+        while (typescript.includes(defaultName)) defaultName += "_";
+        const exportMod = node.modifiers.find(
+          (m) => m.kind === ts.SyntaxKind.ExportKeyword,
+        );
+        const defaultMod = node.modifiers.find(
+          (m) => m.kind === ts.SyntaxKind.DefaultKeyword,
+        );
+        if (exportMod && defaultMod) {
+          s.overwrite(
+            exportMod.getStart(file),
+            defaultMod.getEnd(),
+            `const ${defaultName} =`,
+          );
+          bindings.set("default", defaultName);
+        }
+        continue;
+      }
+      if (
+        (ts.isVariableStatement(node) ||
+          ts.isFunctionDeclaration(node) ||
+          ts.isClassDeclaration(node)) &&
+        node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+      ) {
+        if (ts.isVariableStatement(node)) {
+          for (const decl of node.declarationList.declarations)
+            collect(decl.name);
+        } else if (node.name) {
+          bindings.set(
+            node.modifiers.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)
+              ? "default"
+              : node.name.text,
+            node.name.text,
+          );
+        }
+        for (const mod of node.modifiers) {
+          if (
+            mod.kind === ts.SyntaxKind.ExportKeyword ||
+            mod.kind === ts.SyntaxKind.DefaultKeyword
+          ) {
+            s.remove(mod.getStart(file), mod.getEnd());
+          }
+        }
+      }
+    }
+    jsCleaned = s.toString();
+  } finally {
+    retained.dispose();
+  }
 
   const scopeKeys = Object.keys(scope);
   const scopeValues = Object.values(scope);

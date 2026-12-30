@@ -17,7 +17,7 @@ import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import ts from "typescript";
+import { API } from "typescript71/sync";
 
 describe("named compile-time record contracts", () => {
   const declaration =
@@ -662,7 +662,7 @@ export decode = (input: Handler) => HandlerDecodeChecked(input)`;
         "dir",
       );
       const compiled = await compile("export " + declaration, "props.fun");
-      const emitted = ts.transpileDeclaration(compiled.typescript, {
+      const emitted = new API().transpileDeclaration(compiled.typescript, {
         compilerOptions: { declaration: true, emitDeclarationOnly: true },
       });
       expect(emitted.outputText).toContain("$funkscriptRecordContract");
@@ -726,7 +726,7 @@ export renderTable = (props: { columns: Array<{ width: Option<Number> }>, title:
       const contractSource =
         'export schema ComplexProps = { title: Option<String>, columns: Array<{ width: Option<Number> }>, branch: { kind: "a", opt: Option<String> } | { kind: "b" }, onSelect: (row: Option<{ id: Option<String> }>) => Void }';
       const compiled = await compile(contractSource, "complex.fun");
-      const emitted = ts.transpileDeclaration(compiled.typescript, {
+      const emitted = new API().transpileDeclaration(compiled.typescript, {
         compilerOptions: { declaration: true, emitDeclarationOnly: true },
       });
       expect(emitted.outputText).toContain("$funkscriptRecordContract");

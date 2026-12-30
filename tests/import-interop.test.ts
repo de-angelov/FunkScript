@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import ts from "typescript";
+import { API, ModuleKind } from "typescript71/sync";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -37,13 +37,12 @@ describe("static ESM imports", () => {
         compileString(formatted, "test.fun"),
       );
       expect(compiled.typescript).toContain(`${source};`);
-      const parsed = ts.createSourceFile(
-        "test.ts",
-        compiled.typescript,
-        ts.ScriptTarget.Latest,
-        true,
-      );
-      expect((parsed as any).parseDiagnostics).toEqual([]);
+      const api = new API();
+      const checked = api.transpileModule(compiled.typescript, {
+        fileName: "test.ts",
+        reportDiagnostics: true,
+      });
+      expect(checked.diagnostics ?? []).toEqual([]);
     },
   );
 
@@ -51,9 +50,9 @@ describe("static ESM imports", () => {
     const source =
       'import "./first.js"\nimport "./second.js"\nexport value = 1';
     const compiled = await Effect.runPromise(compileString(source, "test.fun"));
-    const js = ts.transpileModule(compiled.typescript, {
+    const js = new API().transpileModule(compiled.typescript, {
       compilerOptions: {
-        module: ts.ModuleKind.ESNext,
+        module: ModuleKind.ESNext,
         verbatimModuleSyntax: true,
       },
     }).outputText;

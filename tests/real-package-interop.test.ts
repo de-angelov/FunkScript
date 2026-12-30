@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import ts from "typescript";
+import { JsxEmit } from "typescript71/sync";
 import { compile, typeCheck } from "./helpers/index.js";
 
 describe("real package interop", () => {
   const options = {
     compilerOptions: {
       rootDir: process.cwd(),
-      jsx: ts.JsxEmit.ReactJSX,
+      jsx: JsxEmit.ReactJSX,
       types: ["react"],
       lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
     },

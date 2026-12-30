@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { Effect, Option, Schema } from "effect";
-import ts from "typescript";
 import path from "node:path";
 import {
   compileString,

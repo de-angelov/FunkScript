@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { JsInteropError } from "funkscript/js";
-import ts from "typescript";
+import { API, ModuleKind, ScriptTarget } from "typescript71/sync";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,10 +24,10 @@ export run = effect {
         );
         expect(result.typescript).toContain('from "funkscript/js"');
         expect(result.typescript).not.toContain("class JsInteropError");
-        const js = ts.transpileModule(result.typescript, {
+        const js = new API().transpileModule(result.typescript, {
           compilerOptions: {
-            module: ts.ModuleKind.ESNext,
-            target: ts.ScriptTarget.ES2022,
+            module: ModuleKind.ESNext,
+            target: ScriptTarget.ES2022,
           },
         }).outputText;
         const file = path.join(dir, `${name}.mjs`);
