@@ -12,6 +12,7 @@ export const sidebar = [
       { label: "Configuration", slug: "reference/configuration" },
       { label: "CLI", slug: "reference/cli" },
       { label: "Package entry points", slug: "reference/api" },
+      { label: "Official helpers", slug: "guides/helpers" },
       { label: "Diagnostics", slug: "reference/diagnostics" },
       { label: "Feature map", slug: "reference/features" },
       { label: "Example programs", slug: "reference/examples" },
