@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { existsSync } from "node:fs";
 import { dirname, relative, resolve, sep as pathSeparator } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,12 +44,14 @@ export class InteropRenameSession {
   private api?: API | undefined;
 
   run<T>(rename: (api: API) => T): T | null {
-    try {
-      return rename((this.api ??= new API()));
-    } catch {
-      this.dispose();
-      return null;
-    }
+    return Effect.runSync(
+      Effect.try(() => rename((this.api ??= new API()))).pipe(
+        Effect.catch(() => {
+          this.dispose();
+          return Effect.succeed(null);
+        }),
+      ),
+    );
   }
 
   dispose(): void {
@@ -81,39 +84,52 @@ function followsRenamedBinding(
   return false;
 }
 
+function tryFilePathFromUri(uri: string): string | undefined {
+  return Effect.runSync(
+    Effect.try({
+      try: () => resolve(fileURLToPath(uri)),
+      catch: (error) => error,
+    }).pipe(
+      Effect.catchIf(isExpectedUriError, () => Effect.succeed(undefined)),
+    ),
+  );
+}
+
 /** Collect exported bindings; the FunkScript rename has already resolved aliases. */
 function exportsOf(
   doc: Doc,
   cache: ParsedDocumentCache,
 ): Exported[] | undefined {
-  try {
-    const ast = cache.get(doc).ast;
-    if (!ast) return undefined;
-    const result: Exported[] = [];
-    const add = (id: {
-      name: string;
-      span: { start: { line: number; column: number } };
-    }) =>
-      result.push({
-        name: id.name,
-        line: id.span.start.line - 1,
-        character: id.span.start.column - 1,
-      });
-    for (const item of ast.body) {
-      if (
-        item.kind === "ExportDeclaration" &&
-        "id" in item.declaration &&
-        "name" in item.declaration.id
-      )
-        add(item.declaration.id);
-      if (item.kind === "ExportFromDeclaration")
-        for (const spec of item.specifiers) add(spec.local);
-    }
-    return result;
-  } catch (error) {
-    if (!isExpectedSyntaxError(error)) throw error;
-    return undefined;
+  const ast = Effect.runSync(
+    Effect.try({
+      try: () => cache.get(doc).ast,
+      catch: (error) => error,
+    }).pipe(
+      Effect.catchIf(isExpectedSyntaxError, () => Effect.succeed(undefined)),
+    ),
+  );
+  if (!ast) return undefined;
+  const result: Exported[] = [];
+  const add = (id: {
+    name: string;
+    span: { start: { line: number; column: number } };
+  }) =>
+    result.push({
+      name: id.name,
+      line: id.span.start.line - 1,
+      character: id.span.start.column - 1,
+    });
+  for (const item of ast.body) {
+    if (
+      item.kind === "ExportDeclaration" &&
+      "id" in item.declaration &&
+      "name" in item.declaration.id
+    )
+      add(item.declaration.id);
+    if (item.kind === "ExportFromDeclaration")
+      for (const spec of item.specifiers) add(spec.local);
   }
+  return result;
 }
 
 /** Resolve TypeScript references using declaration stubs, without writing generated files. */
@@ -135,14 +151,8 @@ function buildFunStubs(
   const targets: TargetStub[] = [];
   for (const doc of fun) {
     if (!doc.uri.startsWith("file:")) continue;
-    let file: string;
-    try {
-      file = resolve(fileURLToPath(doc.uri));
-    } catch (error) {
-      if (!isExpectedUriError(error)) throw error;
-      continue;
-    }
-    if (!isFunSourceFile(file)) continue;
+    const file = tryFilePathFromUri(doc.uri);
+    if (!file || !isFunSourceFile(file)) continue;
     const exported = exportsOf(doc, cache);
     if (!exported) {
       if (doc.text.includes(oldName)) return null;
@@ -293,14 +303,10 @@ export function renameInterop(
 
   const originalPaths = new Map<string, string>();
   for (const doc of interop) {
-    try {
-      const file = resolve(fileURLToPath(doc.uri));
-      texts.set(file, doc.text);
-      originalPaths.set(file, doc.uri);
-    } catch (error) {
-      if (!isExpectedUriError(error)) throw error;
-      return null;
-    }
+    const file = tryFilePathFromUri(doc.uri);
+    if (!file) return null;
+    texts.set(file, doc.text);
+    originalPaths.set(file, doc.uri);
   }
 
   return session.run((api) => {
@@ -314,27 +320,42 @@ export function renameInterop(
       jsx: config?.options.jsx ?? JsxEmit.Preserve,
       allowArbitraryExtensions: true,
     };
-    const defaultResolver = api.createModuleResolver(compilerOptions);
-    try {
-      const resolver = createInteropResolver(
-        api,
-        compilerOptions,
-        roots,
-        stubs,
-        defaultResolver,
-      );
-      try {
-        const snapshot = api.createSnapshot({
-          fileSystem: createFileSystemLayer([...texts]),
-          createPrograms: [
-            {
-              rootFiles: [...texts.keys()],
-              compilerOptions,
-              options: { moduleResolver: resolver },
-            },
-          ],
-        });
-        try {
+
+    return Effect.runSync(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const defaultResolver = yield* Effect.acquireRelease(
+            Effect.sync(() => api.createModuleResolver(compilerOptions)),
+            (r) => Effect.sync(() => r.dispose()),
+          );
+          const resolver = yield* Effect.acquireRelease(
+            Effect.sync(() =>
+              createInteropResolver(
+                api,
+                compilerOptions,
+                roots,
+                stubs,
+                defaultResolver,
+              ),
+            ),
+            (r) => Effect.sync(() => r.dispose()),
+          );
+          const snapshot = yield* Effect.acquireRelease(
+            Effect.sync(() =>
+              api.createSnapshot({
+                fileSystem: createFileSystemLayer([...texts]),
+                createPrograms: [
+                  {
+                    rootFiles: [...texts.keys()],
+                    compilerOptions,
+                    options: { moduleResolver: resolver },
+                  },
+                ],
+              }),
+            ),
+            (s) => Effect.sync(() => s.dispose()),
+          );
+
           const program = snapshot.operation.createdPrograms[0];
           const project = snapshot.getProject(program.id);
           if (!project) return null;
@@ -477,14 +498,8 @@ export function renameInterop(
             }
           }
           return { ...edit, changes: { ...edit.changes, ...additions } };
-        } finally {
-          snapshot.dispose();
-        }
-      } finally {
-        resolver.dispose();
-      }
-    } finally {
-      defaultResolver.dispose();
-    }
+        }),
+      ),
+    );
   });
 }
