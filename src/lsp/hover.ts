@@ -4,12 +4,14 @@ import {
   MarkupKind,
   type Hover,
   type Position,
+  type Range,
 } from "vscode-languageserver/node";
 import type {
   BindingDeclaration,
   FieldEntry,
   Parameter,
   Program,
+  SchemaDeclaration,
   TopLevelDeclaration,
 } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
@@ -318,7 +320,22 @@ function isLocalValueName(program: Program, name: string): boolean {
   return found;
 }
 
-export function symbolHoverFromResult(
+export function markdownHover(value: string, range: Range): Hover {
+  return { contents: { kind: MarkupKind.Markdown, value }, range };
+}
+
+function findTopLevelSchema(
+  ast: Program,
+  predicate: (decl: SchemaDeclaration) => boolean,
+): SchemaDeclaration | undefined {
+  for (const entry of ast.body) {
+    const decl = entry.kind === "ExportDeclaration" ? entry.declaration : entry;
+    if (decl.kind === "SchemaDeclaration" && predicate(decl)) return decl;
+  }
+  return undefined;
+}
+
+function symbolHoverFromResult(
   source: string,
   token: Token,
   context: TypeScriptCompilationContext,
@@ -326,16 +343,12 @@ export function symbolHoverFromResult(
   companion?: string,
 ): Hover | null {
   try {
-    const schemaDeclaration = result.ast.body.flatMap((entry) => {
-      const decl =
-        entry.kind === "ExportDeclaration" ? entry.declaration : entry;
-      return decl.kind === "SchemaDeclaration" &&
-        decl.body.kind !== "ImportedTsSchema" &&
-        decl.id.span.start.offset === token.span.start.offset
-        ? [decl]
-        : [];
-    });
-    const decl = schemaDeclaration[0];
+    const decl = findTopLevelSchema(
+      result.ast,
+      (d) =>
+        d.body.kind !== "ImportedTsSchema" &&
+        d.id.span.start.offset === token.span.start.offset,
+    );
     if (decl) {
       if (
         decl.body.kind !== "RecordSchema" ||
@@ -346,18 +359,10 @@ export function symbolHoverFromResult(
           decl.id.span.start.offset,
           decl.body.span.end.offset,
         );
-        return {
-          contents: {
-            kind: MarkupKind.Markdown,
-            value: formatSchemaHover(
-              `schema ${signature}`,
-              decl,
-              result.ast,
-              null,
-            ),
-          },
-          range: spanToRange(token.span),
-        };
+        return markdownHover(
+          formatSchemaHover(`schema ${signature}`, decl, result.ast, null),
+          spanToRange(token.span),
+        );
       }
     }
     const native = hoverSymbolTypeScript7(
@@ -375,29 +380,23 @@ export function symbolHoverFromResult(
     if (native.needsSchemaFallback) {
       const target = definitionAtToken(result.ast, token)?.targetIdentifierNode
         .span.start;
-      const declaration = result.ast.body.flatMap((entry) => {
-        const decl =
-          entry.kind === "ExportDeclaration" ? entry.declaration : entry;
-        return decl.kind === "SchemaDeclaration" &&
-          target &&
-          decl.id.span.start.line === target.line &&
-          decl.id.span.start.column === target.column
-          ? [decl]
-          : [];
-      });
-      const decl = declaration[0];
-      if (decl) {
+      const fallbackDecl = target
+        ? findTopLevelSchema(
+            result.ast,
+            (d) =>
+              d.id.span.start.line === target.line &&
+              d.id.span.start.column === target.column,
+          )
+        : undefined;
+      if (fallbackDecl) {
         const signature = source.slice(
-          decl.id.span.start.offset,
-          decl.body.span.end.offset,
+          fallbackDecl.id.span.start.offset,
+          fallbackDecl.body.span.end.offset,
         );
-        return {
-          contents: {
-            kind: MarkupKind.Markdown,
-            value: `\`\`\`funkscript\nschema ${signature}\n\`\`\``,
-          },
-          range: spanToRange(token.span),
-        };
+        return markdownHover(
+          `\`\`\`funkscript\nschema ${signature}\n\`\`\``,
+          spanToRange(token.span),
+        );
       }
     }
     // A failed native module/type lookup is not a user-visible `any` type.
