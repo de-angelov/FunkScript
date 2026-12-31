@@ -4,7 +4,11 @@ import { FunkScriptError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
 import { nodeCompilerFileSystem, type CompilerFileSystem } from "../host.js";
-import { resolveFunModule, sourceFileExists } from "./resolution.js";
+import {
+  resolveFunModule,
+  resolveFunModuleCandidates,
+  sourceFileExists,
+} from "./resolution.js";
 
 export interface FunSourceGraphEntry {
   file: string;
@@ -31,49 +35,6 @@ export interface FunSourceGraphOptions {
   virtualOnly?: boolean | undefined;
   /** Optional injected file system host for reading module sources. */
   host?: CompilerFileSystem | undefined;
-}
-
-function localFunCandidates(
-  importer: string,
-  specifier: string,
-  exists: (filename: string) => boolean,
-): string[] {
-  if (!specifier.startsWith(".")) return [];
-  const requested = path.resolve(path.dirname(importer), specifier);
-  if (/\.funx?$/.test(requested)) return exists(requested) ? [requested] : [];
-  if (/\.(?:ts|tsx)$/.test(requested)) return [];
-  if (/\.[^/\\.]+$/.test(requested) && !/\.jsx?$/.test(requested)) return [];
-  const stem = requested.replace(/\.jsx?$/, "");
-  const regular = [
-    requested,
-    `${stem}.ts`,
-    `${stem}.tsx`,
-    `${stem}.jsx`,
-    `${stem}.mjs`,
-    `${stem}.cjs`,
-    `${stem}.d.ts`,
-    `${stem}.d.mts`,
-    `${stem}.d.cts`,
-  ];
-  if (!/\.[^/\\.]+$/.test(requested)) {
-    regular.push(
-      path.join(requested, "index.ts"),
-      path.join(requested, "index.tsx"),
-      path.join(requested, "index.jsx"),
-      path.join(requested, "index.mjs"),
-      path.join(requested, "index.cjs"),
-      path.join(requested, "index.d.ts"),
-      path.join(requested, "index.d.mts"),
-      path.join(requested, "index.d.cts"),
-    );
-  }
-  if (regular.some(exists)) return [];
-  return [
-    `${stem}.fun`,
-    `${stem}.funx`,
-    path.join(requested, "index.fun"),
-    path.join(requested, "index.funx"),
-  ].filter(exists);
 }
 
 /**
@@ -145,7 +106,7 @@ export function collectFunSourceGraph(
         continue;
       }
       if (!options.strict || !specifier.startsWith(".")) continue;
-      const candidates = localFunCandidates(file, specifier, exists);
+      const candidates = resolveFunModuleCandidates(file, specifier, exists);
       if (candidates.length > 1) {
         throw new FunkScriptError(
           `Ambiguous local import '${specifier}': ${candidates
