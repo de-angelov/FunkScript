@@ -1,3 +1,12 @@
+import type {
+  ASTNode,
+  Expression,
+  Program,
+  NodeBase,
+  ParBlockExpression,
+} from "../ast/types.js";
+import { walkAst } from "../ast/walk.js";
+
 export interface Comment {
   text: string;
   line: number;
@@ -165,15 +174,6 @@ export function extractComments(
 
   return comments;
 }
-
-import type {
-  ASTNode,
-  Expression,
-  Program,
-  NodeBase,
-  ParBlockExpression,
-} from "../ast/types.js";
-import { walkAst } from "../ast/walk.js";
 
 export function parItems(expr: ParBlockExpression) {
   return expr.hasExplicitReturn

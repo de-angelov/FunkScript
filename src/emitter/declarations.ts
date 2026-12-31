@@ -617,10 +617,50 @@ function getRecordFieldInfoForBinding(
     );
     if (resolved.fields) return resolved.fields;
   }
-  if (decl.init.kind === "RecordExpression") {
-    return extractRecordFieldsForBinding(ctx, decl);
+  if (decl.init.kind === "RecordExpression" && !decl.isMut) {
+    return extractRecordLiteralFields(ctx, decl.init);
   }
   return undefined;
+}
+
+function extractRecordLiteralFields(
+  ctx: DeclarationEmitterContext,
+  expr: Extract<Expression, { kind: "RecordExpression" }>,
+): Map<string, RecordFieldInfo> | undefined {
+  const fields = new Map<string, RecordFieldInfo>();
+  let hasTracked = false;
+  for (const prop of expr.entries) {
+    if (prop.kind === "SpreadEntry") {
+      if (prop.argument.kind === "Identifier") {
+        const spreadFields = ctx.recordFields(prop.argument.name);
+        if (spreadFields) {
+          for (const [key, info] of spreadFields) {
+            if (info.optional) hasTracked = true;
+            fields.set(key, {
+              optional: info.optional,
+              defaultBinding: undefined,
+              fields: info.fields,
+            });
+          }
+        }
+      }
+    } else if (prop.kind === "FieldEntry" || prop.kind === "ShorthandEntry") {
+      const keyName = prop.key.name;
+      if (keyName) {
+        const isOpt =
+          prop.kind === "FieldEntry"
+            ? ctx.isOptionalValue(prop.value)
+            : ctx.isOptionalValue(prop.key);
+        if (isOpt) hasTracked = true;
+        fields.set(keyName, {
+          optional: isOpt,
+          defaultBinding: undefined,
+          fields: undefined,
+        });
+      }
+    }
+  }
+  return hasTracked ? fields : undefined;
 }
 
 function extractRecordFieldsForBinding(
@@ -636,40 +676,7 @@ function extractRecordFieldsForBinding(
     return ctx.recordFields(decl.init.name);
   }
   if (decl.init.kind === "RecordExpression") {
-    const fields = new Map<string, RecordFieldInfo>();
-    let hasTracked = false;
-    for (const prop of decl.init.entries) {
-      if (prop.kind === "SpreadEntry") {
-        if (prop.argument.kind === "Identifier") {
-          const spreadFields = ctx.recordFields(prop.argument.name);
-          if (spreadFields) {
-            for (const [key, info] of spreadFields) {
-              if (info.optional) hasTracked = true;
-              fields.set(key, {
-                optional: info.optional,
-                defaultBinding: undefined,
-                fields: info.fields,
-              });
-            }
-          }
-        }
-      } else if (prop.kind === "FieldEntry" || prop.kind === "ShorthandEntry") {
-        const keyName = prop.key.name;
-        if (keyName) {
-          const isOpt =
-            prop.kind === "FieldEntry"
-              ? ctx.isOptionalValue(prop.value)
-              : ctx.isOptionalValue(prop.key);
-          if (isOpt) hasTracked = true;
-          fields.set(keyName, {
-            optional: isOpt,
-            defaultBinding: undefined,
-            fields: undefined,
-          });
-        }
-      }
-    }
-    if (hasTracked) return fields;
+    return extractRecordLiteralFields(ctx, decl.init);
   }
   return undefined;
 }
