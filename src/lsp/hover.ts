@@ -993,6 +993,23 @@ function isPropertyKeyAt(line: string, end: number): boolean {
   return line[index] === ":";
 }
 
+const SORTED_HOVER_OPERATORS = [
+  "???",
+  "|>>",
+  "|>",
+  "<-",
+  "=>",
+  "#=",
+  "#!",
+  "@=",
+  "@!",
+  "<=",
+  ">=",
+  "<",
+  ">",
+  ...Object.keys(BANNED_SYMBOLS),
+].sort((a, b) => b.length - a.length);
+
 function findHoverInLineText(
   currentLine: string,
   lineIndex: number,
@@ -1012,24 +1029,7 @@ function findHoverInLineText(
     suppressBanned || isInCommentOrStringAt(currentLine, charIndex);
 
   // 1. Check multi-character operators first (e.g. `???`, `|>`, `<-`, `=>`, and banned symbols)
-  const bannedOps = Object.keys(BANNED_SYMBOLS);
-  const operators = [
-    "???",
-    "|>>",
-    "|>",
-    "<-",
-    "=>",
-    "#=",
-    "#!",
-    "@=",
-    "@!",
-    "<=",
-    ">=",
-    "<",
-    ">",
-    ...bannedOps,
-  ].sort((a, b) => b.length - a.length);
-  for (const op of operators) {
+  for (const op of SORTED_HOVER_OPERATORS) {
     let searchIdx = 0;
     while (searchIdx < currentLine.length) {
       const idx = currentLine.indexOf(op, searchIdx);

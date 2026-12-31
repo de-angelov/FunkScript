@@ -203,8 +203,6 @@ export class Lexer {
         throw new LexerError(BANNED_SYMBOLS["||"]!, this.currentSpan(2));
       }
 
-      // Equality operators must precede comments: '#' starts a comment unless
-      // it is immediately followed by '=' or '!'.
       if (this.matchAhead("#=")) {
         this.emitToken(TokenType.VALUE_EQ, "#=", 2);
         continue;
