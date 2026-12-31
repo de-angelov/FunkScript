@@ -39,6 +39,72 @@ function isRecordArm(pattern: Pattern): pattern is RecordArm {
   );
 }
 
+function isBooleanLiteralPattern(
+  p: Pattern,
+): p is LiteralPattern & { literal: BooleanLiteral } {
+  return p.kind === "LiteralPattern" && p.literal.kind === "BooleanLiteral";
+}
+
+function isExhaustiveBooleanArms(
+  arms: readonly MatchArm[],
+  hasWildcard: boolean,
+): boolean {
+  if (hasWildcard) return false;
+  const lastArm = arms[arms.length - 1];
+  if (!lastArm || lastArm.guard || !isBooleanLiteralPattern(lastArm.pattern)) {
+    return false;
+  }
+  const oppositeBoolValue = !lastArm.pattern.literal.value;
+  return arms
+    .slice(0, -1)
+    .some(
+      (a) =>
+        !a.guard &&
+        isBooleanLiteralPattern(a.pattern) &&
+        a.pattern.literal.value === oppositeBoolValue,
+    );
+}
+
+function matchTypeName(type: TypeNode | undefined): string | undefined {
+  if (type?.kind === "EffectTypeNode") return "Effect";
+  if (type?.kind === "TypeReferenceNode") return type.name.name;
+  if (type?.kind === "QualifiedTypeReferenceNode") {
+    return type.parts[type.parts.length - 1]?.name;
+  }
+  return undefined;
+}
+
+function extractOptionalPayloadTarget(pat: Pattern): {
+  payloadName?: string;
+  recordPattern?: RecordPattern;
+} {
+  const firstArg =
+    pat.kind === "ConstructorPattern" &&
+    pat.constructorName.name === "Some" &&
+    pat.args.length === 1
+      ? pat.args[0]
+      : undefined;
+  if (firstArg?.kind === "VariablePattern") {
+    return { payloadName: firstArg.name.name };
+  }
+  if (firstArg?.kind === "RecordPattern") {
+    return { recordPattern: firstArg };
+  }
+  if (
+    firstArg ||
+    pat.kind === "WildcardPattern" ||
+    (pat.kind === "ConstructorPattern" &&
+      pat.constructorName.name === "None" &&
+      pat.args.length === 0)
+  ) {
+    return {};
+  }
+  throw new FunkScriptError(
+    "Match an optional record with Some(name), Some({...}), None, or _",
+    pat.span,
+  );
+}
+
 /** Renders match expressions and their patterns using the enclosing emitter's scope. */
 export class MatchEmitter {
   constructor(private readonly context: MatchEmitterContext) {}
@@ -82,16 +148,8 @@ export class MatchEmitter {
       expr.scrutinee && !expr.isPipeline
         ? this.context.getTypeNodeForExpression?.(expr.scrutinee)
         : pipelineScrutineeType;
-    const typeName = (type: TypeNode | undefined): string | undefined => {
-      if (type?.kind === "EffectTypeNode") return "Effect";
-      if (type?.kind === "TypeReferenceNode") return type.name.name;
-      if (type?.kind === "QualifiedTypeReferenceNode") {
-        return type.parts[type.parts.length - 1]?.name;
-      }
-      return undefined;
-    };
     if (
-      typeName(scrutineeType) === "Effect" ||
+      matchTypeName(scrutineeType) === "Effect" ||
       pipelineScrutineeCompanion === "Effect"
     ) {
       return this.emitEffectMatch(expr);
@@ -102,26 +160,8 @@ export class MatchEmitter {
     ) {
       return this.emitJSNullishMatch(expr.scrutinee, expr.arms);
     }
-    for (const { pattern } of expr.arms) {
-      if (pattern.kind !== "ConstructorPattern") continue;
-      const name = pattern.constructorName.name;
-      if (name !== "None") continue;
-      const [arg] = pattern.args;
-      if (
-        arg?.kind !== "ConstructorPattern" ||
-        !["Null", "Undefined"].includes(arg.constructorName.name)
-      )
-        continue;
-      if (
-        scrutineeType?.kind === "TypeReferenceNode" &&
-        this.context.isTaggedUnionVariant?.(scrutineeType.name.name, name)
-      )
-        continue;
-      throw new FunkScriptError(
-        `${name}(Null) and ${name}(Undefined) require a statically known JSNullish<T> scrutinee; add a JSNullish annotation before matching`,
-        expr.span,
-      );
-    }
+    this.validateNullishArmPatterns(expr, scrutineeType);
+
     // Scrutinee match or pipeline match => ts-pattern
     this.context.requireTsPattern();
     const isPipe = Boolean(expr.isPipeline);
@@ -139,197 +179,179 @@ export class MatchEmitter {
     const hasWildcard = expr.arms.some(
       (a) => a.pattern.kind === "WildcardPattern" && !a.guard,
     );
-    const lastArm = expr.arms[expr.arms.length - 1];
-    const isBooleanLiteralPattern = (
-      p: Pattern,
-    ): p is LiteralPattern & { literal: BooleanLiteral } =>
-      p.kind === "LiteralPattern" && p.literal.kind === "BooleanLiteral";
-    const lastArmIsUnguardedBool = Boolean(
-      lastArm && !lastArm.guard && isBooleanLiteralPattern(lastArm.pattern),
+    const isExhaustiveBooleanMatch = isExhaustiveBooleanArms(
+      expr.arms,
+      hasWildcard,
     );
-    const oppositeBoolValue =
-      lastArmIsUnguardedBool &&
-      lastArm &&
-      isBooleanLiteralPattern(lastArm.pattern)
-        ? !lastArm.pattern.literal.value
-        : undefined;
-    const hasOppositeUnguarded =
-      oppositeBoolValue !== undefined &&
-      expr.arms
-        .slice(0, -1)
-        .some(
-          (a) =>
-            !a.guard &&
-            isBooleanLiteralPattern(a.pattern) &&
-            a.pattern.literal.value === oppositeBoolValue,
-        );
-    const isExhaustiveBooleanMatch =
-      !hasWildcard && lastArmIsUnguardedBool && hasOppositeUnguarded;
 
     for (let i = 0; i < expr.arms.length; i++) {
       const arm = expr.arms[i];
       if (!arm) continue;
-      const isLastArm = i === expr.arms.length - 1;
-      let payloadName: string | undefined;
-      let recordPattern: RecordPattern | undefined;
-      if (payloadFields) {
-        const pat = arm.pattern;
-        const firstArg =
-          pat.kind === "ConstructorPattern" &&
-          pat.constructorName.name === "Some" &&
-          pat.args.length === 1
-            ? pat.args[0]
-            : undefined;
-        if (firstArg?.kind === "VariablePattern") {
-          payloadName = firstArg.name.name;
-        } else if (firstArg?.kind === "RecordPattern") {
-          recordPattern = firstArg;
-        } else if (firstArg) {
-          // Allowed: Some(...) with any pattern
-        } else if (!(
-          pat.kind === "WildcardPattern" ||
-          (pat.kind === "ConstructorPattern" &&
-            pat.constructorName.name === "None" &&
-            pat.args.length === 0)
-        )) {
-          throw new FunkScriptError(
-            "Match an optional record with Some(name), Some({...}), None, or _",
-            pat.span,
-          );
-        }
-      }
-      let payloadType: TypeNode | undefined;
-      if (expr.scrutinee && this.context.getTypeNodeForExpression) {
-        const scrutineeType = this.context.getTypeNodeForExpression(
-          expr.scrutinee,
-        );
-        if (
-          scrutineeType?.kind === "TypeReferenceNode" &&
-          scrutineeType.name.name === "Option" &&
-          scrutineeType.typeArgs?.length === 1
-        ) {
-          payloadType = scrutineeType.typeArgs[0];
-        } else {
-          payloadType = scrutineeType;
-        }
-      }
-      if (payloadName && payloadFields) {
-        this.context.enterOptionalPayload(
-          payloadName,
-          payloadFields,
-          arm,
-          payloadType,
-        );
-      } else if (recordPattern && payloadFields) {
-        this.context.enterOptionalRecordPattern?.(
-          recordPattern,
-          payloadFields,
-          arm,
-          payloadType,
-        );
-      }
-      try {
-        if (
-          (arm.pattern.kind === "WildcardPattern" && !arm.guard) ||
-          (isExhaustiveBooleanMatch && isLastArm)
-        ) {
-          const body = this.emitArmHandler(
-            arm.body,
-            arm.pattern,
-            expr.scrutinee,
-            payloadFields,
-          );
-          code += `\n  .otherwise(${body})`;
-        } else {
-          const pat = matchPattern(this.context, arm.pattern);
-          const body = this.emitArmHandler(
-            arm.body,
-            arm.pattern,
-            expr.scrutinee,
-            payloadFields,
-          );
-          if (arm.guard) {
-            let guardFn: string;
-            if (isRecordArm(arm.pattern)) {
-              guardFn = this.emitRecordCallback(
-                arm.pattern,
-                expr.scrutinee,
-                arm.guard,
-                "guard",
-              );
-            } else {
-              const vars = collectBindingNames(arm.pattern);
-              if (vars.length > 0) {
-                const someArg =
-                  arm.pattern.kind === "ConstructorPattern" &&
-                  arm.pattern.constructorName.name === "Some" &&
-                  arm.pattern.args.length === 1
-                    ? arm.pattern.args[0]
-                    : undefined;
-                const some =
-                  someArg !== undefined &&
-                  (someArg.kind === "VariablePattern" ||
-                    (someArg.kind === "ArrayPattern" &&
-                      isSimpleBindingPattern(someArg)));
-                const someRecord =
-                  someArg?.kind === "RecordPattern" &&
-                  (isSimpleBindingPattern(someArg) ||
-                    patternHasOptionalField(someArg, payloadFields));
-                let unpack: string;
-                if (someRecord) {
-                  unpack = emitSomeRecordUnpack(
-                    this.context,
-                    someArg,
-                    payloadFields,
-                  );
-                } else if (arm.pattern.kind === "VariablePattern") {
-                  unpack = `const ${vars[0]} = $matched;`;
-                } else if (some) {
-                  const target = this.context.emitBindingTarget(someArg);
-                  unpack = `const { value: ${target} } = $matched;`;
-                } else if (
-                  arm.pattern.kind === "ConstructorPattern" &&
-                  JS_ERROR_NAMES.has(arm.pattern.constructorName.name)
-                ) {
-                  unpack = `const { ${vars.join(", ")} } = $matched;`;
-                } else {
-                  unpack = emitPatternUnpackLines(
-                    this.context,
-                    arm.pattern,
-                    "$matched",
-                    {
-                      payloadFields,
-                    },
-                  ).join("\n    ");
-                }
-                guardFn = `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(arm.guard), 4)};\n  }`;
-              } else {
-                guardFn = `() => ${this.context.emitExpression(arm.guard)}`;
-              }
-            }
-            code += `\n  .with(${pat}, ${guardFn}, ${indentContinuation(body, 2)})`;
-          } else {
-            code += `\n  .with(${pat}, ${indentContinuation(body, 2)})`;
-          }
-        }
-      } finally {
-        if (payloadName && payloadFields) {
-          this.context.leaveOptionalPayload();
-        } else if (recordPattern && payloadFields) {
-          this.context.leaveOptionalRecordPattern?.();
-        }
-      }
+      code += this.emitTsPatternArm(
+        arm,
+        i === expr.arms.length - 1,
+        expr,
+        payloadFields,
+        isExhaustiveBooleanMatch,
+      );
     }
 
     if (!hasWildcard && !isExhaustiveBooleanMatch) {
       code += `\n  .exhaustive()`;
     }
+    return isPipe ? `${code})` : code;
+  }
 
-    if (isPipe) {
-      code += `)`;
+  private validateNullishArmPatterns(
+    expr: MatchExpression,
+    scrutineeType: TypeNode | undefined,
+  ): void {
+    for (const { pattern } of expr.arms) {
+      if (pattern.kind !== "ConstructorPattern") continue;
+      const name = pattern.constructorName.name;
+      if (name !== "None") continue;
+      const [arg] = pattern.args;
+      if (
+        arg?.kind !== "ConstructorPattern" ||
+        !["Null", "Undefined"].includes(arg.constructorName.name)
+      ) {
+        continue;
+      }
+      if (
+        scrutineeType?.kind === "TypeReferenceNode" &&
+        this.context.isTaggedUnionVariant?.(scrutineeType.name.name, name)
+      ) {
+        continue;
+      }
+      throw new FunkScriptError(
+        `${name}(Null) and ${name}(Undefined) require a statically known JSNullish<T> scrutinee; add a JSNullish annotation before matching`,
+        expr.span,
+      );
+    }
+  }
+
+  private resolveOptionalPayloadType(
+    scrutinee: Expression | undefined,
+  ): TypeNode | undefined {
+    if (!scrutinee || !this.context.getTypeNodeForExpression) return undefined;
+    const scrutineeType = this.context.getTypeNodeForExpression(scrutinee);
+    if (
+      scrutineeType?.kind === "TypeReferenceNode" &&
+      scrutineeType.name.name === "Option" &&
+      scrutineeType.typeArgs?.length === 1
+    ) {
+      return scrutineeType.typeArgs[0];
+    }
+    return scrutineeType;
+  }
+
+  private emitArmGuardFn(
+    arm: MatchArm,
+    guard: Expression,
+    scrutinee: Expression | undefined,
+    payloadFields: Map<string, RecordFieldInfo> | undefined,
+  ): string {
+    if (isRecordArm(arm.pattern)) {
+      return this.emitRecordCallback(arm.pattern, scrutinee, guard, "guard");
+    }
+    const vars = collectBindingNames(arm.pattern);
+    if (vars.length === 0) {
+      return `() => ${this.context.emitExpression(guard)}`;
+    }
+    const someArg =
+      arm.pattern.kind === "ConstructorPattern" &&
+      arm.pattern.constructorName.name === "Some" &&
+      arm.pattern.args.length === 1
+        ? arm.pattern.args[0]
+        : undefined;
+    const isSimpleSome =
+      someArg !== undefined &&
+      (someArg.kind === "VariablePattern" ||
+        (someArg.kind === "ArrayPattern" && isSimpleBindingPattern(someArg)));
+    const isSomeRecord =
+      someArg?.kind === "RecordPattern" &&
+      (isSimpleBindingPattern(someArg) ||
+        patternHasOptionalField(someArg, payloadFields));
+
+    let unpack: string;
+    if (isSomeRecord) {
+      unpack = emitSomeRecordUnpack(this.context, someArg, payloadFields);
+    } else if (arm.pattern.kind === "VariablePattern") {
+      unpack = `const ${vars[0]} = $matched;`;
+    } else if (isSimpleSome) {
+      const target = this.context.emitBindingTarget(someArg);
+      unpack = `const { value: ${target} } = $matched;`;
+    } else if (
+      arm.pattern.kind === "ConstructorPattern" &&
+      JS_ERROR_NAMES.has(arm.pattern.constructorName.name)
+    ) {
+      unpack = `const { ${vars.join(", ")} } = $matched;`;
+    } else {
+      unpack = emitPatternUnpackLines(this.context, arm.pattern, "$matched", {
+        payloadFields,
+      }).join("\n    ");
+    }
+    return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(guard), 4)};\n  }`;
+  }
+
+  private emitTsPatternArm(
+    arm: MatchArm,
+    isLastArm: boolean,
+    expr: MatchExpression,
+    payloadFields: Map<string, RecordFieldInfo> | undefined,
+    isExhaustiveBooleanMatch: boolean,
+  ): string {
+    const { payloadName, recordPattern } = payloadFields
+      ? extractOptionalPayloadTarget(arm.pattern)
+      : {};
+    const payloadType = this.resolveOptionalPayloadType(expr.scrutinee);
+    if (payloadName && payloadFields) {
+      this.context.enterOptionalPayload(
+        payloadName,
+        payloadFields,
+        arm,
+        payloadType,
+      );
+    } else if (recordPattern && payloadFields) {
+      this.context.enterOptionalRecordPattern?.(
+        recordPattern,
+        payloadFields,
+        arm,
+        payloadType,
+      );
     }
 
-    return code;
+    try {
+      const body = this.emitArmHandler(
+        arm.body,
+        arm.pattern,
+        expr.scrutinee,
+        payloadFields,
+      );
+      if (
+        (arm.pattern.kind === "WildcardPattern" && !arm.guard) ||
+        (isExhaustiveBooleanMatch && isLastArm)
+      ) {
+        return `\n  .otherwise(${body})`;
+      }
+      const pat = matchPattern(this.context, arm.pattern);
+      if (arm.guard) {
+        const guardFn = this.emitArmGuardFn(
+          arm,
+          arm.guard,
+          expr.scrutinee,
+          payloadFields,
+        );
+        return `\n  .with(${pat}, ${guardFn}, ${indentContinuation(body, 2)})`;
+      }
+      return `\n  .with(${pat}, ${indentContinuation(body, 2)})`;
+    } finally {
+      if (payloadName && payloadFields) {
+        this.context.leaveOptionalPayload();
+      } else if (recordPattern && payloadFields) {
+        this.context.leaveOptionalRecordPattern?.();
+      }
+    }
   }
 
   private emitEffectMatch(expr: MatchExpression): string {
