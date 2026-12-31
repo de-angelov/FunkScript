@@ -84,7 +84,27 @@ export function findShadowing(program: Program): ShadowingFinding[] {
       node.kind === "MatchArm" ||
       node.kind === "MutBlockExpression"
     ) {
-      scope = { parent: inherited, bindings: new Map() };
+      let effectiveParent = inherited;
+      if (
+        node.kind === "ParBlockExpression" &&
+        parent &&
+        ((parent.kind === "EffectBindStatement" && parent.effect === node) ||
+          (parent.kind === "BindingDeclaration" && parent.init === node))
+      ) {
+        const ownTargets = bindingNames(parent.id);
+        const filtered = new Map(inherited.bindings);
+        for (const target of ownTargets) {
+          if (
+            filtered.get(target.name)?.span.start.offset ===
+            target.span.start.offset
+          )
+            filtered.delete(target.name);
+        }
+        effectiveParent = inherited.parent
+          ? { parent: inherited.parent, bindings: filtered }
+          : { bindings: filtered };
+      }
+      scope = { parent: effectiveParent, bindings: new Map() };
       if (node.kind === "MatchArm")
         declare(scope, bindingNames(node.pattern), findings, true);
       else if (node.kind === "MutBlockExpression")

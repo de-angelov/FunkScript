@@ -176,4 +176,38 @@ export read = (value: Number): Number => value`,
       }),
     );
   });
+
+  it("allows destructuring par(n) outputs with the same branch binding names", async () => {
+    const source = `import { Effect } from "effect"
+
+export load = () =>
+  effect {
+    { article, comments } <- par (2) {
+      article <- Effect.succeed("post")
+      comments <- Effect.succeed(["c1"])
+    }
+    => { article, comments }
+  }`;
+    await expect(compile(source, "par-destructure.fun")).resolves.toMatchObject(
+      { typescript: expect.any(String) },
+    );
+  });
+
+  it("still rejects par(n) destructuring when a branch name shadows an enclosing binding", async () => {
+    const source = `import { Effect } from "effect"
+
+article = "outer"
+export load = () =>
+  effect {
+    { article, comments } <- par (2) {
+      article <- Effect.succeed("post")
+      comments <- Effect.succeed(["c1"])
+    }
+    => { article, comments }
+  }`;
+    const failure = await compileFailure(source, "par-outer-shadow.fun");
+    expect(failure.message).toContain(
+      "Binding 'article' shadows an outer binding",
+    );
+  });
 });
