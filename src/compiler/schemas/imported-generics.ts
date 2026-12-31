@@ -1,17 +1,17 @@
-import { schemaTypeSupport } from "./type-support.js";
+import { schemaTypeSupport } from "../../semantic/type-support.js";
 import type {
   Program,
   SchemaDeclaration,
   TypeNode,
   TypeReferenceNode,
 } from "../../ast/types.js";
-import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
+import { genericSchemaParametersAreSupported } from "../../semantic/generic-parameters.js";
 import {
   builtinContainerArity,
   collectProgramShadowedSchemaNames,
   isGenericSchemaPrimitive,
   schemaNameShadowing,
-} from "./schema-type-names.js";
+} from "../../semantic/schema-type-names.js";
 import { runtimeSchemaBinding, type SchemaModules } from "./schema-modules.js";
 import type { createDataResolver } from "./imported-data.js";
 

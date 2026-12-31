@@ -200,8 +200,8 @@ const pages = [
           `](${GITHUB}/examples/tailrec.fun)`,
         )
         .replaceAll(
-          "](../src/compiler/pipelines/catalog.ts)",
-          `](${GITHUB}/src/compiler/pipelines/catalog.ts)`,
+          "](../src/semantic/pipeline-catalog.ts)",
+          `](${GITHUB}/src/semantic/pipeline-catalog.ts)`,
         ),
   },
   {

@@ -1,4 +1,7 @@
-import { resolveSchemaUnions, type SchemaKind } from "./runtime-unions.js";
+import {
+  resolveSchemaUnions,
+  type SchemaKind,
+} from "../../semantic/runtime-unions.js";
 import type {
   ErrorDeclaration,
   ExportFromDeclaration,
@@ -7,7 +10,7 @@ import type {
   Program,
   SchemaDeclaration,
 } from "../../ast/types.js";
-import { isEffectCompanionImport } from "./schema-type-names.js";
+import { isEffectCompanionImport } from "../../semantic/schema-type-names.js";
 import { schemaSource } from "./schema-source.js";
 
 /** Source reads, parsed modules and cycle guards live for one analysis. */

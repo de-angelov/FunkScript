@@ -350,7 +350,7 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 
 **Change pipeline companion resolution**
 
-- `src/compiler/pipelines/catalog.ts` for catalog lists.
+- `src/semantic/pipeline-catalog.ts` for catalog lists.
 - `src/compiler/pipelines/companions.ts` for type inference.
 - Tests: `tests/pipeline-catalog.test.ts`, `tests/conformance-pipeline.test.ts`.
 
@@ -404,7 +404,7 @@ Example-app build tests (`tests/example-apps-build.test.ts`) compile everything 
 | Type checker         | `src/compiler/check.ts`                                                   |
 | TS context           | `src/compiler/typescript-context.ts`                                      |
 | Emitter              | `src/emitter/emitter.ts`                                                  |
-| Pipeline catalog     | `src/compiler/pipelines/catalog.ts`                                       |
+| Pipeline catalog     | `src/semantic/pipeline-catalog.ts`                                        |
 | Imports helper       | `src/emitter/imports.ts`                                                  |
 | Formatter            | `src/formatter/index.ts`                                                  |
 | Prettier plugin      | `src/formatter/prettier.ts`                                               |

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ProgramFacts } from "../src/compiler/analysis/program-facts.js";
+import { ProgramFacts } from "../src/semantic/program-facts.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
 

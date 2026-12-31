@@ -335,7 +335,7 @@ it("never imports a member name", () => {
 
 it("routes HTTP companions to effect/http and reuses an existing import", async () => {
   const { COMPANION_IMPORT_SOURCE } =
-    await import("../src/compiler/pipelines/catalog.js");
+    await import("../src/semantic/pipeline-catalog.js");
   const http = await import("effect/http");
   const uri = "file:///http.fun";
   for (const [name, source] of Object.entries(COMPANION_IMPORT_SOURCE)) {

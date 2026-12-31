@@ -1,5 +1,8 @@
 import * as ts from "typescript71/ast";
-import { tupleClassName, parseTupleElementTypeList } from "./types.js";
+import {
+  tupleClassName,
+  parseTupleElementTypeList,
+} from "../../assemblyscript/types.js";
 export function transformKernelSource(
   code: string,
   source: ts.SourceFile,

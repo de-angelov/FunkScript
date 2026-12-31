@@ -159,7 +159,7 @@ isSame = (a: Number, b: Number) => a #= b
 FunkScript pipelines (`value |> stage(...)`) allow bare stage names to resolve to companion module methods based on the inferred type of the receiver expression:
 
 1. **Type Inference Pass:** In `inferPipelineCompanions`, the compiler analyzes the pipeline input expression within the TypeScript compilation context.
-2. **Proven Receivers:** If the receiver expression has a proven type corresponding to an Effect or `effect/http` companion module (`Array`, `Option`, `Result`, `Effect`, `Stream`, `Chunk`, `Layer`, `Schedule`, `Schema`, `Record`, `String`, `DateTime`, `Config`, `Cause`, `Exit`, `Redacted`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HashMap`, `HashSet`, `HttpClient`, `HttpClientRequest`, `HttpClientResponse`, `HttpServerResponse`, `Headers`, `Cookies`, `UrlParams`), bare operations in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts) are automatically dispatched to that companion module.
+2. **Proven Receivers:** If the receiver expression has a proven type corresponding to an Effect or `effect/http` companion module (`Array`, `Option`, `Result`, `Effect`, `Stream`, `Chunk`, `Layer`, `Schedule`, `Schema`, `Record`, `String`, `DateTime`, `Config`, `Cause`, `Exit`, `Redacted`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HashMap`, `HashSet`, `HttpClient`, `HttpClientRequest`, `HttpClientResponse`, `HttpServerResponse`, `Headers`, `Cookies`, `UrlParams`), bare operations in [`PIPELINE_COMPANION_CATALOG`](../src/semantic/pipeline-catalog.ts) are automatically dispatched to that companion module.
 3. **Domain-Scoped `Number`, `Duration`, `Struct`, and `es-toolkit` Resolution:** Non-catalog helpers follow the same strict proven-receiver rule and never fall back unconditionally when the receiver is unproven (`any`, `unknown`, or a mixed union):
    - **`Number` (`between`, `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThan`, `isGreaterThanOrEqualTo`, `increment`, `decrement`):** Comparison stages require a proven `Number` or `DateTime` receiver (so `between` and `is*` comparisons never silently default to `Number` or `DateTime` when unproven or given `Number | DateTime`); `increment` and `decrement` require a proven `Number` receiver.
    - **`Duration` (`seconds`, `millis`, `minutes`, `hours`, `days`):** Resolve to `Duration.<unit>` only on a proven `Number` receiver (`2 |> seconds`); unproven or non-numeric receivers require explicit `Duration.<unit>` qualification or a typed receiver.
@@ -186,7 +186,7 @@ FunkScript strictly rejects priority fallback, default companion weighting, and 
 
 ### Ambiguity Diagnostics Contract
 
-When a bare stage matches multiple candidate modules in [`PIPELINE_COMPANION_CATALOG`](../src/compiler/pipelines/catalog.ts) and the receiver cannot be proven to a single companion, the compiler throws a `PipelineResolutionError`:
+When a bare stage matches multiple candidate modules in [`PIPELINE_COMPANION_CATALOG`](../src/semantic/pipeline-catalog.ts) and the receiver cannot be proven to a single companion, the compiler throws a `PipelineResolutionError`:
 
 ```
 <name> is ambiguous for this pipeline; the receiver type does not prove a companion. Type or decode the receiver, or write a qualified stage such as <Module1>.<name>(...), <Module2>.<name>(...), or <Module3>.<name>(...).

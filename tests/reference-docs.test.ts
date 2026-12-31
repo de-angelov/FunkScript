@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { generateReferenceDocs } from "../scripts/generate-reference-docs.mjs";
 import { syncSiteReferenceDocs } from "../scripts/sync-site-reference-docs.mjs";
 import { KEYWORDS } from "../src/lexer/tokens.js";
-import { PIPELINE_COMPANION_CATALOG } from "../src/compiler/pipelines/catalog.js";
+import { PIPELINE_COMPANION_CATALOG } from "../src/semantic/pipeline-catalog.js";
 import { DIAGNOSTIC_CATALOG } from "../src/compiler/diagnostic-catalog.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";

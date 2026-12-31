@@ -5,7 +5,10 @@ import type {
   RecordTypeNode,
   TypeNode,
 } from "../../ast/types.js";
-import { isRecordContract, recordContractType } from "../record-contracts.js";
+import {
+  isRecordContract,
+  recordContractType,
+} from "../../semantic/record-contracts.js";
 import type { SchemaModules } from "./schema-modules.js";
 
 /** A direct contract must be declared in the imported module. */

@@ -21,7 +21,7 @@ interface CheckSource {
   ast: Program;
   checkedDecoderSkips: ReadonlyMap<
     string,
-    import("./record-contracts.js").CheckedDecoderSkip
+    import("../semantic/record-contracts.js").CheckedDecoderSkip
   >;
 }
 

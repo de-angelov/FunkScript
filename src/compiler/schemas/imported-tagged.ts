@@ -6,11 +6,11 @@ import type {
   SchemaDeclaration,
   TypeParameter,
 } from "../../ast/types.js";
-import { findRecursiveTaggedUnions } from "../schemas/recursive-unions.js";
+import { findRecursiveTaggedUnions } from "../../semantic/recursive-unions.js";
 import {
   declaredErrorUnionMembers,
   localErrorDeclarations,
-} from "./error-unions.js";
+} from "../../semantic/error-unions.js";
 import type { SchemaModules } from "./schema-modules.js";
 
 /** Variant providers can export a variant name instead of its parent schema. */

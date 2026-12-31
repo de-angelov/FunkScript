@@ -1,11 +1,11 @@
-import { schemaTypeSupport } from "./type-support.js";
+import { schemaTypeSupport } from "../../semantic/type-support.js";
 import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import {
   builtinContainerArity,
   collectProgramShadowedSchemaNames,
   isGenericSchemaPrimitive,
   schemaNameShadowing,
-} from "./schema-type-names.js";
+} from "../../semantic/schema-type-names.js";
 import { runtimeSchemaBinding, type SchemaModules } from "./schema-modules.js";
 
 export const isIdentityRecord = (

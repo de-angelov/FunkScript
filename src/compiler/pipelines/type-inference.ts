@@ -1,6 +1,6 @@
 import type * as ts from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
-import { PIPELINE_COMPANION_CATALOG } from "./catalog.js";
+import { PIPELINE_COMPANION_CATALOG } from "../../semantic/pipeline-catalog.js";
 
 export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
   const isSchemaType = (type: Type): boolean => {

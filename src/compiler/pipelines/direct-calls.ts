@@ -1,8 +1,8 @@
 import * as ts from "typescript71/ast";
 import { SymbolFlags, TypeFlags, type Checker } from "typescript71/sync";
 import { type Program } from "../../ast/types.js";
-import { COMPARISON_METHOD_MAP } from "./resolution.js";
-import { type StageResolution } from "./resolution.js";
+import { COMPARISON_METHOD_MAP } from "../../semantic/pipeline-resolution.js";
+import { type StageResolution } from "../../semantic/pipeline-resolution.js";
 import { FunkScriptError } from "../../errors.js";
 import { collectDirectCalls } from "./collection.js";
 import { classifyTypes } from "./type-inference.js";

@@ -17,7 +17,7 @@ import type {
   Program,
 } from "../ast/types.js";
 import { isExpectedSyntaxError } from "../errors.js";
-import { COMPANION_IMPORT_SOURCE } from "../compiler/pipelines/catalog.js";
+import { COMPANION_IMPORT_SOURCE } from "../semantic/pipeline-catalog.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
 import { extractComments } from "../formatter/comments.js";
 import {

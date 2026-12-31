@@ -8,7 +8,7 @@ import type { TypeNode } from "../ast/types.js";
 import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
-} from "../compiler/pipelines/catalog.js";
+} from "../semantic/pipeline-catalog.js";
 import {
   COMMON_JSX_PROPS,
   INTRINSIC_JSX_TAGS,

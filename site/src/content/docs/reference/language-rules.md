@@ -1375,7 +1375,7 @@ const topActive = pipe(
 
 #### Companion module registry
 
-Representative core companions (the full [`PIPELINE_COMPANION_CATALOG`](https://github.com/de-angelov/FunkScript/blob/main/src/compiler/pipelines/catalog.ts) covers 29 `effect` and `effect/http` modules, including `Config`, `Cause`, `Exit`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HttpClientRequest`, `HttpServerResponse`, `Headers`, `Cookies`, and `UrlParams`):
+Representative core companions (the full [`PIPELINE_COMPANION_CATALOG`](https://github.com/de-angelov/FunkScript/blob/main/src/semantic/pipeline-catalog.ts) covers 29 `effect` and `effect/http` modules, including `Config`, `Cause`, `Exit`, `Deferred`, `Queue`, `PubSub`, `Fiber`, `HttpClientRequest`, `HttpServerResponse`, `Headers`, `Cookies`, and `UrlParams`):
 
 | Piped type                      | Companion module            | Examples of auto-resolved functions                                    |
 | ------------------------------- | --------------------------- | ---------------------------------------------------------------------- |

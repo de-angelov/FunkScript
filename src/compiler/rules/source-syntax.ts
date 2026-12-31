@@ -1,7 +1,7 @@
 import type { Program, MemberExpression } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
 import { FunkScriptError } from "../../errors.js";
-import { PIPELINE_COMPANION_CATALOG } from "../pipelines/catalog.js";
+import { PIPELINE_COMPANION_CATALOG } from "../../semantic/pipeline-catalog.js";
 /** Reject reserved names and banned legacy or unsafe types. */
 export function validateNoBannedTypes(ast: Program): void {
   walkAst(ast, (node) => {

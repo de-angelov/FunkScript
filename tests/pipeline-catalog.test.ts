@@ -11,7 +11,7 @@ import {
   EFFECT_PIPELINE_CATALOG_VERSION,
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
-} from "../src/compiler/pipelines/catalog.js";
+} from "../src/semantic/pipeline-catalog.js";
 
 describe("pipeline companion catalog", () => {
   it("is locked to, and valid for, the installed Effect declaration surface", async () => {

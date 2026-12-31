@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { binaryCache } from "../src/compiler/assemblyscript/cache.js";
+import { binaryCache } from "../src/assemblyscript/cache.js";
 
 it("isolates identical kernels by compiler identity and settings", () => {
   const compiler = {

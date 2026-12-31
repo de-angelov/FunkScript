@@ -65,7 +65,7 @@ export interface TypeCheckCache {
         checkedDecoderSkips?:
           | ReadonlyMap<
               string,
-              import("./record-contracts.js").CheckedDecoderSkip
+              import("../semantic/record-contracts.js").CheckedDecoderSkip
             >
           | undefined;
       };

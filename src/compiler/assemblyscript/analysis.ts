@@ -9,7 +9,7 @@ import {
   parseTupleElementTypeList,
   tupleClassName,
   TYPED_ARRAY_TYPES,
-} from "./types.js";
+} from "../../assemblyscript/types.js";
 import { transformKernelSource } from "./transform.js";
 let kernelParser: API | undefined;
 function parseKernel(code: string) {

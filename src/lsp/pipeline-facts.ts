@@ -1,5 +1,5 @@
 import { collectImportedSchemaFacts } from "../compiler/schemas/analysis.js";
-import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
+import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Program } from "../ast/types.js";

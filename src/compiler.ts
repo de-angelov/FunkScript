@@ -1,4 +1,4 @@
-import { resolveSchemaUnions } from "./compiler/schemas/runtime-unions.js";
+import { resolveSchemaUnions } from "./semantic/runtime-unions.js";
 import * as Effect from "effect/Effect";
 import type { SourceMap } from "magic-string";
 export type { SourceMap };
@@ -155,7 +155,7 @@ export interface CompileResult {
    */
   checkedDecoderSkips?: ReadonlyMap<
     string,
-    import("./compiler/record-contracts.js").CheckedDecoderSkip
+    import("./semantic/record-contracts.js").CheckedDecoderSkip
   >;
   map?: SourceMap | undefined;
   sourcemap?: SourceMap | undefined;

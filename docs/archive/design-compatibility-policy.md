@@ -11,7 +11,7 @@ This document surveys compatibility policy options for FunkScript. As the langua
 ### Boundary and Scope
 
 - **In Scope:**
-  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](../../src/compiler/pipelines/catalog.ts#L50-L60) and [syntax.md](../../docs/syntax.md#L663-L667).
+  - Auditing current Effect compatibility aliases in [pipeline-catalog.ts](../../src/semantic/pipeline-catalog.ts#L50-L60) and [syntax.md](../../docs/syntax.md#L663-L667).
   - Auditing historical and documented breaking syntax changes in [syntax.md](../../docs/syntax.md#L533-L560) and [tooling.md](../../docs/tooling.md#L1-L60).
   - Auditing ambiguous pipeline diagnostics in [emitter.ts](../../src/emitter/emitter.ts#L748-L764) and [pipeline-companions.ts](../../src/compiler/pipelines/companions.ts#L8-L75).
   - Presenting concrete, actionable policy options across alias removal, breaking syntax, and newly ambiguous operations.
@@ -31,7 +31,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
 ### 1. Current Effect Compatibility Aliases
 
 - **Compiler Pipeline Catalog:**
-  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../../src/compiler/pipelines/catalog.ts#L50-L54), FunkScript retains historical spellings where Effect v4 introduced renames:
+  In [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../../src/semantic/pipeline-catalog.ts#L50-L54), FunkScript retains historical spellings where Effect v4 introduced renames:
   ```ts
   export const EFFECT_PIPELINE_COMPATIBILITY_ALIASES: Readonly<
     Record<string, string>
@@ -39,7 +39,7 @@ An audit of the current compiler, documentation, and test suite identifies the t
     catchAll: "catch",
   };
   ```
-  In [`pipelineCompanionCandidates`](../../src/compiler/pipelines/catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](../../src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
+  In [`pipelineCompanionCandidates`](../../src/semantic/pipeline-catalog.ts#L55-L60), candidates include operations matching the catalog or aliased within `Effect`. In [`EFFECT_V4_MEMBER_RENAMES`](../../src/emitter/emitter.ts#L102-L105), `catchAll` is mapped to `catch` and `fork` to `forkChild`.
 - **Authoritative Syntax Contract:**
   Section 4.2 of [syntax.md](../../docs/syntax.md#L663-L667) explicitly defines the status of these aliases:
   > _"Effect companion names follow the installed Effect API. Existing Effect pipeline compatibility aliases are retained explicitly in the compiler's catalog; they are exceptions for compatibility, not a general naming convention for new operations."_
@@ -92,7 +92,7 @@ When upstream Effect renames or deprecates an API (as occurred with `catchAll` -
 
 ### Option 1A: Upstream Lockstep (Zero Retention)
 
-Under this policy, FunkScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../../src/compiler/pipelines/catalog.ts#L50-L54).
+Under this policy, FunkScript treats upstream Effect exports as the sole source of truth. When the installed Effect dependency is upgraded, deprecated aliases are removed immediately from [`EFFECT_PIPELINE_COMPATIBILITY_ALIASES`](../../src/semantic/pipeline-catalog.ts#L50-L54).
 
 - **Workflow:**
   1. Upgrade `effect` in `package.json`.
@@ -222,7 +222,7 @@ Allow repositories to specify a language edition (e.g. `"edition": "2026"`) or f
 
 ## Area 3: Newly Ambiguous Pipeline Operations Policy Options
 
-FunkScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](../../src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](../../src/compiler/pipelines/catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](../../src/emitter/emitter.ts#L748-L764).
+FunkScript's pipeline companion resolution relies on type inference via [`inferPipelineCompanions`](../../src/compiler/pipelines/companions.ts#L8-L75). When a pipeline receiver is untyped (`any`, `unknown`) or a union across modules, and the bare operation name belongs to multiple companion modules in [`PIPELINE_COMPANION_CATALOG`](../../src/semantic/pipeline-catalog.ts#L10-L48), the emitter throws [`PipelineResolutionError`](../../src/emitter/emitter.ts#L748-L764).
 
 Crucially, **expanding the catalog** (for example, adding `Stream`, `Schedule`, or `Layer` operations, or upstream Effect adding new methods) can turn previously unambiguous bare calls into ambiguous compile errors.
 
@@ -256,11 +256,11 @@ Maintain the existing core language invariant: **ambiguous pipeline operations a
 
 ### Option 3B: Catalog Expansion Gating and Collision Impact Audits
 
-Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](../../src/compiler/pipelines/catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
+Under this policy, additions to [`PIPELINE_COMPANION_CATALOG`](../../src/semantic/pipeline-catalog.ts#L10-L48) are formally audited for naming collisions against all existing candidate modules before inclusion.
 
 - **Workflow:**
   1. Maintain an automated test checking cross-module method name overlap in the catalog.
-  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](../../src/compiler/pipelines/catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
+  2. If adding a new companion module (such as promoting `Stream` from [`DEFERRED_PIPELINE_COMPANION_MODULES`](../../src/semantic/pipeline-catalog.ts#L62-L64)) introduces overlapping names (e.g. `filter`, `take`), that addition is classified as a **breaking change** and held for a scheduled breaking release.
   3. Release notes explicitly list newly ambiguous operations and migration paths.
 - **Tradeoffs:**
   - _Advantages:_ Protects developers from sudden compile failures on routine compiler upgrades; maintains rigorous oversight of the companion catalog.

@@ -1,5 +1,5 @@
-import { type SchemaKind } from "./runtime-unions.js";
-import { collectNullishSchemas } from "./nullish-projection.js";
+import { type SchemaKind } from "../../semantic/runtime-unions.js";
+import { collectNullishSchemas } from "../../semantic/nullish-projection.js";
 import * as path from "node:path";
 import type {
   Program,
@@ -7,7 +7,7 @@ import type {
   RecordTypeNode,
   TypeNode,
 } from "../../ast/types.js";
-import { isRecordContract } from "../record-contracts.js";
+import { isRecordContract } from "../../semantic/record-contracts.js";
 import {
   directContract,
   recordFunctionResolver,

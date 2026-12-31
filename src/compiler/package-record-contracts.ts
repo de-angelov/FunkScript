@@ -16,7 +16,7 @@ import { walkAst } from "../ast/walk.js";
 import { renderImport } from "../emitter/imports.js";
 import { createProbeTypes } from "./probe-types.js";
 import { FunkScriptError } from "../errors.js";
-import { RECORD_CONTRACT_BRAND } from "./record-contracts.js";
+import { RECORD_CONTRACT_BRAND } from "../semantic/record-contracts.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 

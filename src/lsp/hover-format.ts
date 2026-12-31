@@ -1,4 +1,4 @@
-import { resolveSchemaUnions } from "../compiler/schemas/runtime-unions.js";
+import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
 import { FunkScriptError } from "../errors.js";
 import type {
   BindingDeclaration,

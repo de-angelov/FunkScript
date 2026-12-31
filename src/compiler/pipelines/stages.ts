@@ -18,7 +18,7 @@ import {
   ES_TOOLKIT_STRING_METHODS,
   ES_TOOLKIT_TIMING_DATA_LAST,
   PipelineResolutionError,
-} from "./resolution.js";
+} from "../../semantic/pipeline-resolution.js";
 import {
   isPipelineRunner,
   DURATION_COMPANION_METHODS,
@@ -26,13 +26,13 @@ import {
   STRING_COMPANION_METHODS,
   STRUCT_COMPANION_METHODS,
   ambiguousPipelineStageMessage,
-} from "./resolution.js";
+} from "../../semantic/pipeline-resolution.js";
 import {
   type PipelineCompanionModule,
   codecMethods,
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
-} from "./catalog.js";
+} from "../../semantic/pipeline-catalog.js";
 import type { indexProbe } from "./probe-source.js";
 import type { createResult } from "./companions.js";
 export function inferStages(

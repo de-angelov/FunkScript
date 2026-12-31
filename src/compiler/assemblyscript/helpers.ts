@@ -1,5 +1,8 @@
 import type { KernelAnalysis } from "./analysis.js";
-import { assemblyScriptValueType, safeArrayElemName } from "./types.js";
+import {
+  assemblyScriptValueType,
+  safeArrayElemName,
+} from "../../assemblyscript/types.js";
 
 /** Generate the allocation and accessor functions needed by the JS wrapper. */
 export function kernelSource({

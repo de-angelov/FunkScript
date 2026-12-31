@@ -2,7 +2,7 @@ import type { AsDeclaration } from "../../ast/types.js";
 import { FunkScriptError } from "../../errors.js";
 import { loadAssemblyScriptCompiler } from "./loader.js";
 import { analyzeKernel } from "./analysis.js";
-import { binaryCache, rememberKernel } from "./cache.js";
+import { binaryCache, rememberKernel } from "../../assemblyscript/cache.js";
 import { kernelSource } from "./helpers.js";
 
 export async function prepareAssemblyScript(

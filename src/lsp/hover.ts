@@ -14,7 +14,7 @@ import type {
 } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
 import { compileString, type CompileResult } from "../compiler.js";
-import { pipelineCompanionCandidates } from "../compiler/pipelines/catalog.js";
+import { pipelineCompanionCandidates } from "../semantic/pipeline-catalog.js";
 import { resolveImportedSchemas } from "../compiler/schemas/imported-schemas.js";
 import { TypeScriptCompilationContext } from "../compiler/typescript-context.js";
 import { Emitter } from "../emitter/emitter.js";

@@ -1,7 +1,7 @@
 import { bindProgram, type BindingTable } from "../../semantic/binder.js";
 import { type PipelineExpression, type Program } from "../../ast/types.js";
-import { type CompanionModule } from "./resolution.js";
-import { PIPELINE_COMPANION_CATALOG } from "./catalog.js";
+import { type CompanionModule } from "../../semantic/pipeline-resolution.js";
+import { PIPELINE_COMPANION_CATALOG } from "../../semantic/pipeline-catalog.js";
 import { isAstNode } from "../../ast/walk.js";
 
 export function analyzePipelineScopes(
