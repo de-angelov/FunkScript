@@ -6,7 +6,7 @@ import { toCheckerSource, indexProbe } from "./probe-source.js";
 import { resolveDirectCalls } from "./direct-calls.js";
 import type { collectImportedSchemaFacts } from "../schemas/analysis.js";
 import { type Program } from "../../ast/types.js";
-import { Emitter } from "../../emitter/emitter.js";
+import { createElaboratedEmitter } from "../elaborate.js";
 import { type StageResolution } from "../../semantic/pipeline-resolution.js";
 import { type PipelineCompanionModule } from "../../semantic/pipeline-catalog.js";
 import type { TypeScriptCompilationContext } from "../typescript-context.js";
@@ -75,7 +75,7 @@ export function inferPipelineCompanions(
     prevCompanions?: PipelineCompanionMap,
     prevStageResolutions?: ReadonlyMap<number, StageResolution>,
   ): string =>
-    new Emitter(ast, undefined, {
+    createElaboratedEmitter(ast, undefined, {
       // Resolve Effect subpaths from real import declarations before rendering.
       modularEffectImports: true,
       allowAmbiguousPipeline: true,

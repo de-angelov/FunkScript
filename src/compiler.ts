@@ -29,10 +29,10 @@ import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./compiler/assemblyscript/compilation.js";
 import {
   emit,
-  Emitter,
   type EmitCheckedOptions,
   type EmitterOptions,
 } from "./emitter/emitter.js";
+import { createElaboratedEmitter } from "./compiler/elaborate.js";
 import {
   createCheckedProgram,
   freezeProgramFacts,
@@ -352,7 +352,7 @@ function buildCheckedProgram(
     | undefined;
   let elidedEffectScopeOffsets: ReadonlySet<number> | undefined;
   if (hasJsExpression || hasScopedEffectBlock) {
-    const probeEmitter = new Emitter(resolvedAst, undefined, {
+    const probeEmitter = createElaboratedEmitter(resolvedAst, undefined, {
       ...probeOptions,
       bindingTable: bindings,
       markEffectScopes: hasScopedEffectBlock,

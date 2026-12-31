@@ -5,22 +5,14 @@ import { emitFunctionExpression } from "./functions.js";
 import { emitCallExpression } from "./calls.js";
 import { emitPipelineExpression } from "./pipelines.js";
 import { emitBinaryExpression, emitUnaryExpression } from "./operators.js";
-import {
-  ProgramFacts,
-  type AnalysisOptions,
-} from "../semantic/program-facts.js";
+import { type AnalysisOptions } from "../semantic/program-facts.js";
 import type {
   CheckedProgram,
   GeneratedCode,
   ImmutableProgramFacts,
   JsInteropNullabilityFlag,
 } from "../semantic/checked-program.js";
-import {
-  bindProgram,
-  type BindingTable,
-  type BoundSymbol,
-} from "../semantic/binder.js";
-import { resolveSchemaUnions } from "../semantic/runtime-unions.js";
+import type { BindingTable, BoundSymbol } from "../semantic/binder.js";
 import { codecMethods } from "../semantic/pipeline-catalog.js";
 import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
 import type { NativeCategory } from "../semantic/native-categories.js";
@@ -203,6 +195,45 @@ function programContainsJsx(program: Program): boolean {
   });
   return found;
 }
+
+const EMPTY_PROGRAM_FACTS: ImmutableProgramFacts =
+  Object.freeze<ImmutableProgramFacts>({
+    adapterSchemaNames: new Set(),
+    bindings: new Map(),
+    checkedTaggedSchemas: new Map(),
+    declaredErrorUnions: new Map(),
+    declaredTypeNames: new Set(),
+    decodedJsParameters: new WeakSet(),
+    destructuredBindings: new Set(),
+    effectModuleBindings: new Set(),
+    errorCodecs: new Map(),
+    genericDataSchemas: new Map(),
+    genericSchemaDeclarations: new Map(),
+    identityRecordSchemas: new Set(),
+    importedTaggedFactories: new Map(),
+    importedTaggedUnionNames: new Set(),
+    moduleNamespaceBindings: new Set(),
+    nullishSchemaFields: new Map(),
+    recordContracts: new Map(),
+    recursiveTaggedUnions: new Set(),
+    runtimeSchemaNames: new Set(),
+    schemaRecordFields: new Map(),
+    services: new Map(),
+    staticSchemas: new Set(),
+    taggedUnionNames: new Set(),
+    taggedUnionParameters: new Map(),
+    taggedUnionSchemas: new Map(),
+    taggedUnionVariants: new Map(),
+    typeSignatureSchemas: new Map(),
+    unsafeSchemaBinding: false,
+    importedValues: new Map(),
+    typeImportBindings: new Set(),
+    userEffectBindings: new Set(),
+    userEsToolkitBindings: new Set(),
+    userImportBindings: new Set(),
+    variantFields: new Map(),
+    unwrapTypeAlias: (type: TypeNode | undefined) => type,
+  });
 
 export class Emitter {
   private readonly facts: ImmutableProgramFacts;
@@ -520,22 +551,10 @@ export class Emitter {
     private readonly contextProgram?: Program,
     public options: EmitterOptions = {},
   ) {
-    if (
-      program &&
-      !contextProgram &&
-      !options.facts &&
-      !options.importedSchemaKinds
-    )
-      this.program = program = resolveSchemaUnions(program).program;
     this.modularEffectImports = options.modularEffectImports ?? false;
     this.preserveFunImports = options.preserveFunImports ?? false;
-    const bindingSource = contextProgram ?? program;
-    this.bindingTable =
-      options.bindingTable ??
-      (bindingSource ? bindProgram(bindingSource) : undefined);
-    this.facts =
-      options.facts ??
-      new ProgramFacts((contextProgram ?? program)?.body ?? [], options);
+    this.bindingTable = options.bindingTable;
+    this.facts = options.facts ?? EMPTY_PROGRAM_FACTS;
     this.adapterSchemaNames = this.facts.adapterSchemaNames;
     this.bindings = this.facts.bindings;
     this.checkedTaggedSchemas = this.facts.checkedTaggedSchemas;

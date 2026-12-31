@@ -2,7 +2,7 @@ import { spanAtOffset } from "./source-position.js";
 import * as ts from "typescript71/ast";
 import { TypeFlags, type Checker, type Type } from "typescript71/sync";
 import type { Span } from "../ast/types.js";
-import { Emitter } from "../emitter/emitter.js";
+import { createElaboratedEmitter } from "./elaborate.js";
 import type { OperatorValidation } from "./operator-validation.js";
 import { withTypeScript7Probe } from "./typescript7-probe.js";
 import { ASYNC_STRING_INTERPOLATION_GUIDANCE } from "./syntax-guidance.js";
@@ -119,7 +119,7 @@ export function validateStringConversions({
   context,
   facts,
 }: OperatorValidation): void {
-  const marked = new Emitter(ast, undefined, {
+  const marked = createElaboratedEmitter(ast, undefined, {
     ...facts,
     allowAmbiguousPipeline: true,
     markStringConversions: true,

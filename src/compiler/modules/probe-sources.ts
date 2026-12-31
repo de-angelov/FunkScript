@@ -2,7 +2,7 @@ import { dirname, resolve } from "node:path";
 import { collectFunSourceGraph } from "./source-graph.js";
 import { funSourceToTypeScriptFile } from "./source-files.js";
 import type { Program } from "../../ast/types.js";
-import { Emitter } from "../../emitter/emitter.js";
+import { createElaboratedEmitter } from "../elaborate.js";
 import { FunkScriptError, isFileNotFoundError } from "../../errors.js";
 import { Lexer } from "../../lexer/lexer.js";
 import { Parser } from "../../parser/parser.js";
@@ -54,7 +54,7 @@ export function collectProbeImportSources(
       ).parse();
       auxiliary.set(
         virtualFile,
-        new Emitter(ast, undefined, {
+        createElaboratedEmitter(ast, undefined, {
           allowAmbiguousPipeline: true,
         }).emit(),
       );

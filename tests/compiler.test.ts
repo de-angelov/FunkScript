@@ -9,7 +9,7 @@ import {
 } from "../src/compiler.js";
 import { Lexer } from "../src/lexer/lexer.js";
 import { Parser } from "../src/parser/parser.js";
-import { Emitter } from "../src/emitter/emitter.js";
+import { createElaboratedEmitter } from "../src/compiler/elaborate.js";
 import {
   typeCheckSource,
   typeCheckVirtualFiles,
@@ -2006,7 +2006,7 @@ export { server: { host: boundHost }, tags: [head], ignored: _ }: Config = rawCo
       ]);
 
       const program = new Parser(new Lexer(code).tokenize()).parse();
-      const emitted = new Emitter(program, program, {
+      const emitted = createElaboratedEmitter(program, program, {
         importedRecordContracts,
       }).emit();
       expect(emitted).not.toContain("const { host");

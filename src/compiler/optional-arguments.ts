@@ -9,7 +9,8 @@ import {
 } from "typescript71/sync";
 import type { Expression, Program, Span } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
-import { Emitter, type EmitterOptions } from "../emitter/emitter.js";
+import type { EmitterOptions } from "../emitter/emitter.js";
+import { createElaboratedEmitter } from "./elaborate.js";
 import { FunkScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
@@ -84,7 +85,7 @@ export function resolveOptionalArguments(
   // mixed probes so the checker sees the same generic and contextual types.
   if (!candidates.size) return noForwarding;
   const currentSource = context.getCurrentSource();
-  const marked = new Emitter(ast, undefined, {
+  const marked = createElaboratedEmitter(ast, undefined, {
     ...options,
     preserveFunImports: false,
     markCallArguments: true,
@@ -152,7 +153,7 @@ export function resolveOptionalArguments(
       try {
         auxiliary.set(
           file.replace(/\.funx?$/, file.endsWith(".funx") ? ".tsx" : ".ts"),
-          new Emitter(imported, undefined, {
+          createElaboratedEmitter(imported, undefined, {
             allowAmbiguousPipeline: true,
           }).emit(),
         );
