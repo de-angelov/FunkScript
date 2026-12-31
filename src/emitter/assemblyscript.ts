@@ -32,6 +32,141 @@ const SCALAR_INVALID_EXPR: Record<string, (valExpr: string) => string> = {
   f64: (v) => `!Number.isFinite(${v})`,
 };
 
+type AsClasses = NonNullable<ReturnType<typeof preparedKernel>>["classes"];
+
+interface AsEmitCtx {
+  readonly prefix: string;
+  readonly classes: AsClasses;
+}
+
+function toTsType(ctx: AsEmitCtx, t: string): string {
+  const desc = describeAsType(t, ctx.classes);
+  switch (desc.kind) {
+    case "void":
+      return "void";
+    case "bool":
+      return "boolean";
+    case "string":
+      return "string";
+    case "typedArray":
+      return desc.jsType;
+    case "scalar":
+      return desc.isBigInt ? "bigint" : "number";
+    case "array":
+      return `readonly ${toTsType(ctx, desc.elemType)}[]`;
+    case "tuple":
+      return `readonly [${desc.elemTypes.map((e) => toTsType(ctx, e)).join(", ")}]`;
+    default:
+      return t;
+  }
+}
+
+function toTsParamType(ctx: AsEmitCtx, t: string): string {
+  const base = toTsType(ctx, t);
+  return isHandleEligibleDesc(describeAsType(t, ctx.classes))
+    ? `${base} | ${ctx.prefix}WasmHandle<${base}>`
+    : base;
+}
+
+function emitReadValue(
+  ctx: AsEmitCtx,
+  rawExpr: string,
+  type: string,
+  castScalar = false,
+): string {
+  const desc = describeAsType(type, ctx.classes);
+  switch (desc.kind) {
+    case "bool":
+      return `Boolean(${rawExpr})`;
+    case "string":
+      return `${ctx.prefix}ReadString(exports, ${rawExpr})`;
+    case "typedArray":
+      return `${ctx.prefix}Read(exports, ${rawExpr}, ${desc.jsType})`;
+    case "struct":
+    case "tuple":
+      return `${ctx.prefix}Read_${desc.className}(exports, ${rawExpr})`;
+    case "array":
+      return `${ctx.prefix}Read_Array_${desc.safeElem}(exports, ${rawExpr})`;
+    case "scalar": {
+      const normalize = SCALAR_READ_NORMALIZE[desc.type];
+      return normalize ? normalize(rawExpr, castScalar) : rawExpr;
+    }
+    default:
+      return rawExpr;
+  }
+}
+
+function emitAllocValue(
+  ctx: AsEmitCtx,
+  targetVar: string,
+  valExpr: string,
+  type: string,
+  slot: number,
+): string {
+  const desc = describeAsType(type, ctx.classes);
+  switch (desc.kind) {
+    case "bool":
+      return `  const ${targetVar} = ${valExpr} ? 1 : 0;`;
+    case "string":
+      return `  const ${targetVar} = ${ctx.prefix}AllocString(exports, ${valExpr});`;
+    case "typedArray":
+      return `  const __h${slot} = ${ctx.prefix}Alloc(exports, ${valExpr}, ${desc.jsType});\n  const ${targetVar} = __h${slot}.viewPtr;`;
+    case "struct":
+    case "tuple":
+      return `  const ${targetVar} = ${ctx.prefix}Alloc_${desc.className}(exports, ${valExpr});`;
+    case "array":
+      return `  const ${targetVar} = ${ctx.prefix}Alloc_Array_${desc.safeElem}(exports, ${valExpr});`;
+    default:
+      return `  const ${targetVar} = ${valExpr};`;
+  }
+}
+
+function generateValidation(
+  ctx: AsEmitCtx,
+  valExpr: string,
+  type: string,
+  fnName: string,
+  paramName: string,
+): string {
+  const desc = describeAsType(type, ctx.classes);
+  const failInput = (expected: string) =>
+    `return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(expected)}, value: ${valExpr} });`;
+  const handlePrefix = isHandleEligibleDesc(desc)
+    ? `if (typeof ${valExpr} === "object" && ${valExpr} !== null && (((${valExpr} as any)._tag === "WasmHandle") || (${valExpr} as any) instanceof ${ctx.prefix}WasmHandle)) {} else `
+    : "";
+  switch (desc.kind) {
+    case "bool":
+      return `if (typeof ${valExpr} !== "boolean") ${failInput("boolean")}`;
+    case "typedArray":
+      return `${handlePrefix}if (!(${valExpr} instanceof ${desc.jsType})) ${failInput(desc.jsType)}`;
+    case "string":
+      return `${handlePrefix}if (typeof ${valExpr} !== "string") ${failInput("string")}`;
+    case "struct":
+      return `${handlePrefix}if (typeof ${valExpr} !== "object" || ${valExpr} === null) ${failInput(desc.className)}`;
+    case "array":
+      return `${handlePrefix}if (!Array.isArray(${valExpr})) ${failInput("Array")}`;
+    case "tuple": {
+      const head = `${handlePrefix}if (!Array.isArray(${valExpr}) || ${valExpr}.length !== ${desc.elemTypes.length}) ${failInput(type)}`;
+      const checks = desc.elemTypes
+        .map((te, idx) =>
+          generateValidation(
+            ctx,
+            `${valExpr}[${idx}]`,
+            te,
+            fnName,
+            `${paramName}[${idx}]`,
+          ),
+        )
+        .join(" ");
+      return `${head} ${checks}`;
+    }
+    default: {
+      const invalidFn = SCALAR_INVALID_EXPR[type] ?? SCALAR_INVALID_EXPR.f64!;
+      return `if (${invalidFn(valExpr)}) ${failInput(type)}`;
+    }
+  }
+}
+
 export function emitAssemblyScript(decl: AsDeclaration): string {
   const prepared = preparedKernel(decl);
   if (!prepared)
@@ -48,6 +183,7 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
     kernelUsesHeapOrSimd,
   } = prepared;
   const prefix = `__funWasm${decl.span.start.offset}`;
+  const ctx: AsEmitCtx = { prefix, classes };
   const lines = [
     `let ${prefix}Instance: Record<string, unknown> | undefined;`,
     `const ${prefix}Get = (): Record<string, unknown> => {`,
@@ -103,102 +239,20 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
     `};`,
   ];
 
-  const toTsType = (t: string): string => {
-    const desc = describeAsType(t, classes);
-    switch (desc.kind) {
-      case "void":
-        return "void";
-      case "bool":
-        return "boolean";
-      case "string":
-        return "string";
-      case "typedArray":
-        return desc.jsType;
-      case "scalar":
-        return desc.isBigInt ? "bigint" : "number";
-      case "array":
-        return `readonly ${toTsType(desc.elemType)}[]`;
-      case "tuple":
-        return `readonly [${desc.elemTypes.map(toTsType).join(", ")}]`;
-      default:
-        return t;
-    }
-  };
-
-  const isHandleEligible = (t: string): boolean =>
-    isHandleEligibleDesc(describeAsType(t, classes));
-
-  const toTsParamType = (t: string): string => {
-    const base = toTsType(t);
-    return isHandleEligible(t)
-      ? `${base} | ${prefix}WasmHandle<${base}>`
-      : base;
-  };
-
-  const emitReadValue = (
-    rawExpr: string,
-    type: string,
-    castScalar = false,
-  ): string => {
-    const desc = describeAsType(type, classes);
-    switch (desc.kind) {
-      case "bool":
-        return `Boolean(${rawExpr})`;
-      case "string":
-        return `${prefix}ReadString(exports, ${rawExpr})`;
-      case "typedArray":
-        return `${prefix}Read(exports, ${rawExpr}, ${desc.jsType})`;
-      case "struct":
-      case "tuple":
-        return `${prefix}Read_${desc.className}(exports, ${rawExpr})`;
-      case "array":
-        return `${prefix}Read_Array_${desc.safeElem}(exports, ${rawExpr})`;
-      case "scalar": {
-        const normalize = SCALAR_READ_NORMALIZE[desc.type];
-        return normalize ? normalize(rawExpr, castScalar) : rawExpr;
-      }
-      default:
-        return rawExpr;
-    }
-  };
-
-  const emitAllocValue = (
-    targetVar: string,
-    valExpr: string,
-    type: string,
-    slot: number,
-  ): string => {
-    const desc = describeAsType(type, classes);
-    switch (desc.kind) {
-      case "bool":
-        return `  const ${targetVar} = ${valExpr} ? 1 : 0;`;
-      case "string":
-        return `  const ${targetVar} = ${prefix}AllocString(exports, ${valExpr});`;
-      case "typedArray":
-        return `  const __h${slot} = ${prefix}Alloc(exports, ${valExpr}, ${desc.jsType});\n  const ${targetVar} = __h${slot}.viewPtr;`;
-      case "struct":
-      case "tuple":
-        return `  const ${targetVar} = ${prefix}Alloc_${desc.className}(exports, ${valExpr});`;
-      case "array":
-        return `  const ${targetVar} = ${prefix}Alloc_Array_${desc.safeElem}(exports, ${valExpr});`;
-      default:
-        return `  const ${targetVar} = ${valExpr};`;
-    }
-  };
-
   for (const [clsName, elemTypes] of allTuples) {
+    const tsTuple = elemTypes.map((t) => toTsType(ctx, t)).join(", ");
     lines.push(
-      `function ${prefix}Read_${clsName}(exports: Record<string, unknown>, ptr: number): readonly [${elemTypes.map(toTsType).join(", ")}] {`,
+      `function ${prefix}Read_${clsName}(exports: Record<string, unknown>, ptr: number): readonly [${tsTuple}] {`,
       `  return [`,
       ...elemTypes.map((t, fi) => {
         const getter = `(exports.__fs_get_${clsName}_${fi} as (p: number) => any)(ptr)`;
-        return `    ${emitReadValue(getter, t)},`;
+        return `    ${emitReadValue(ctx, getter, t)},`;
       }),
       `  ] as const;`,
       `}`,
-      `function ${prefix}Alloc_${clsName}(exports: Record<string, unknown>, tup: readonly [${elemTypes.map(toTsType).join(", ")}]): number {`,
+      `function ${prefix}Alloc_${clsName}(exports: Record<string, unknown>, tup: readonly [${tsTuple}]): number {`,
       ...elemTypes.map((t, fi) =>
-        emitAllocValue(`__f${fi}`, `tup[${fi}]`, t, fi),
+        emitAllocValue(ctx, `__f${fi}`, `tup[${fi}]`, t, fi),
       ),
       `  return (exports.__fs_make_${clsName} as (...args: any[]) => number)(${elemTypes.map((_, fi) => `__f${fi}`).join(", ")});`,
       `}`,
@@ -208,8 +262,8 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
   for (const elem of arrayElemTypes) {
     const safeElem = safeArrayElemName(elem);
     const elemDesc = describeAsType(elem, classes);
-    const tsElem = toTsType(elem);
-    const elemReadExpr = emitReadValue("raw", elem);
+    const tsElem = toTsType(ctx, elem);
+    const elemReadExpr = emitReadValue(ctx, "raw", elem);
 
     const needsTempAlloc =
       elemDesc.kind === "string" ||
@@ -256,80 +310,38 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
   for (const cls of classes.values()) {
     lines.push(
       `export type ${cls.name} = {`,
-      ...cls.fields.map((f) => `  readonly ${f.name}: ${toTsType(f.type)};`),
+      ...cls.fields.map(
+        (f) => `  readonly ${f.name}: ${toTsType(ctx, f.type)};`,
+      ),
       `};`,
       `function ${prefix}Read_${cls.name}(exports: Record<string, unknown>, ptr: number): ${cls.name} {`,
       `  return {`,
       ...cls.fields.map((f) => {
         const getter = `(exports.__fs_get_${cls.name}_${f.name} as (p: number) => any)(ptr)`;
-        return `    ${f.name}: ${emitReadValue(getter, f.type)},`;
+        return `    ${f.name}: ${emitReadValue(ctx, getter, f.type)},`;
       }),
       `  };`,
       `}`,
       `function ${prefix}Alloc_${cls.name}(exports: Record<string, unknown>, obj: ${cls.name}): number {`,
       ...cls.fields.map((f, fi) =>
-        emitAllocValue(`__f${fi}`, `obj.${f.name}`, f.type, fi),
+        emitAllocValue(ctx, `__f${fi}`, `obj.${f.name}`, f.type, fi),
       ),
       `  return (exports.__fs_make_${cls.name} as (...args: any[]) => number)(${cls.fields.map((_, fi) => `__f${fi}`).join(", ")});`,
       `}`,
     );
   }
 
-  const generateValidation = (
-    valExpr: string,
-    type: string,
-    fnName: string,
-    paramName: string,
-  ): string => {
-    const desc = describeAsType(type, classes);
-    const failInput = (expected: string) =>
-      `return Effect.fail({ _tag: "WasmInputError" as const, function: ${JSON.stringify(fnName)}, parameter: ${JSON.stringify(paramName)}, expected: ${JSON.stringify(expected)}, value: ${valExpr} });`;
-    const handlePrefix = isHandleEligibleDesc(desc)
-      ? `if (typeof ${valExpr} === "object" && ${valExpr} !== null && (((${valExpr} as any)._tag === "WasmHandle") || (${valExpr} as any) instanceof ${prefix}WasmHandle)) {} else `
-      : "";
-    switch (desc.kind) {
-      case "bool":
-        return `if (typeof ${valExpr} !== "boolean") ${failInput("boolean")}`;
-      case "typedArray":
-        return `${handlePrefix}if (!(${valExpr} instanceof ${desc.jsType})) ${failInput(desc.jsType)}`;
-      case "string":
-        return `${handlePrefix}if (typeof ${valExpr} !== "string") ${failInput("string")}`;
-      case "struct":
-        return `${handlePrefix}if (typeof ${valExpr} !== "object" || ${valExpr} === null) ${failInput(desc.className)}`;
-      case "array":
-        return `${handlePrefix}if (!Array.isArray(${valExpr})) ${failInput("Array")}`;
-      case "tuple": {
-        const head = `${handlePrefix}if (!Array.isArray(${valExpr}) || ${valExpr}.length !== ${desc.elemTypes.length}) ${failInput(type)}`;
-        const checks = desc.elemTypes
-          .map((te, idx) =>
-            generateValidation(
-              `${valExpr}[${idx}]`,
-              te,
-              fnName,
-              `${paramName}[${idx}]`,
-            ),
-          )
-          .join(" ");
-        return `${head} ${checks}`;
-      }
-      default: {
-        const invalidFn = SCALAR_INVALID_EXPR[type] ?? SCALAR_INVALID_EXPR.f64!;
-        return `if (${invalidFn(valExpr)}) ${failInput(type)}`;
-      }
-    }
-  };
-
   for (const fn of signatures) {
     const resultDesc = describeAsType(fn.result, classes);
     const isHandleResult = isHandleEligibleDesc(resultDesc);
     const isBooleanResult = resultDesc.kind === "bool";
-    const tsReturnType = toTsType(fn.result);
+    const tsReturnType = toTsType(ctx, fn.result);
     const rawReturnType = isHandleResult
       ? `${prefix}WasmHandle<${tsReturnType}>`
       : tsReturnType;
 
     const args = fn.params
-      .map((p, i) => `arg${i}: ${toTsParamType(p.type)}`)
+      .map((p, i) => `arg${i}: ${toTsParamType(ctx, p.type)}`)
       .join(", ");
     const passedArgs = fn.params.map((_, i) => `arg${i}`).join(", ");
 
@@ -353,7 +365,7 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
 
     const validations = fn.params
       .map((param, i) =>
-        generateValidation(`arg${i}`, param.type, fn.name, param.name),
+        generateValidation(ctx, `arg${i}`, param.type, fn.name, param.name),
       )
       .join(" ");
 
@@ -362,7 +374,7 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
     let rawBody: string;
 
     const readExpr =
-      fn.result === "void" ? "" : emitReadValue("__res", fn.result, true);
+      fn.result === "void" ? "" : emitReadValue(ctx, "__res", fn.result, true);
 
     if (!hasBuffers) {
       const passed = fn.params
@@ -375,7 +387,7 @@ export function emitAssemblyScript(decl: AsDeclaration): string {
       const convertCallResult = (callExpr: string): string =>
         fn.result === "void"
           ? `${callExpr};`
-          : emitReadValue(callExpr, fn.result, true);
+          : emitReadValue(ctx, callExpr, fn.result, true);
       const raw = convertCallResult(call);
       const effectRaw = convertCallResult(effectCall);
       syncBody = fn.result === "void" ? raw : `return ${raw};`;
