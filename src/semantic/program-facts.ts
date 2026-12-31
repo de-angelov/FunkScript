@@ -25,6 +25,13 @@ import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
 import type { SchemaKind } from "./runtime-unions.js";
 import { collectModuleBindings } from "./module-bindings.js";
 import { validateErrorPayloads } from "./error-payloads.js";
+type ImportedTaggedUnionVariants = ReadonlySet<string> & {
+  recursiveSchema?: boolean;
+  returnedVariant?: string;
+  variantFields?: ReadonlyMap<string, readonly string[]>;
+  typeParameters?: TypeParameter[];
+};
+
 export interface AnalysisOptions {
   /** Early checker probes can have incomplete imported field tables. */
   allowAmbiguousPipeline?: boolean;
@@ -42,7 +49,10 @@ export interface AnalysisOptions {
   importedSchemaKinds?: ReadonlyMap<string, SchemaKind>;
   importedSchemaFields?: ReadonlyMap<string, ReadonlyArray<RecordFieldSchema>>;
   importedNullishSchemas?: ReadonlyMap<string, ReadonlyMap<string, TypeNode>>;
-  importedTaggedUnionVariants?: ReadonlyMap<string, ReadonlySet<string>>;
+  importedTaggedUnionVariants?: ReadonlyMap<
+    string,
+    ImportedTaggedUnionVariants
+  >;
 }
 
 /** Module-level facts. Expression scopes and output state belong to each emitter. */
@@ -121,28 +131,21 @@ export class ProgramFacts {
     for (const [name, fields] of options.importedSchemaFields ?? [])
       this.schemaRecordFields.set(name, [...fields]);
     for (const [name, variants] of options.importedTaggedUnionVariants ?? []) {
-      if ("recursiveSchema" in variants && variants.recursiveSchema)
-        this.recursiveTaggedUnions.add(name);
-      const metadata = variants as ReadonlySet<string> & {
-        returnedVariant?: string;
-        variantFields?: ReadonlyMap<string, readonly string[]>;
-        typeParameters?: TypeParameter[];
-      };
-      if (metadata.variantFields) {
-        for (const [variantName, fields] of metadata.variantFields) {
+      if (variants.recursiveSchema) this.recursiveTaggedUnions.add(name);
+      if (variants.variantFields) {
+        for (const [variantName, fields] of variants.variantFields) {
           if (!this.variantFields.has(variantName))
             this.variantFields.set(variantName, [...fields]);
         }
       }
-      const returnedVariant = metadata.returnedVariant;
-      if (returnedVariant) {
-        this.importedTaggedFactories.set(name, returnedVariant);
+      if (variants.returnedVariant) {
+        this.importedTaggedFactories.set(name, variants.returnedVariant);
         continue;
       }
       this.taggedUnionVariants.set(name, new Set(variants));
       this.importedTaggedUnionNames.add(name);
-      if (metadata.typeParameters)
-        this.taggedUnionParameters.set(name, metadata.typeParameters);
+      if (variants.typeParameters)
+        this.taggedUnionParameters.set(name, variants.typeParameters);
     }
   }
   private collectRecordTypes(
@@ -218,12 +221,13 @@ export class ProgramFacts {
 
     return { staticTypeNames, unverifiedTypeImports };
   }
+  private readonly isSchemaShadowed = (name: string): boolean =>
+    isEmitterSchemaNameShadowed(this, name);
+
   private collectIdentityRecords(allItems: readonly TopLevelDeclaration[]) {
     // Conservative whitelist: only local, non-transforming record codecs are used
     // for generated Effect callback adapters. Optional/defaulted fields can change
     // their encoded representation and are deliberately excluded.
-    const schemaNameShadowed = (name: string): boolean =>
-      isEmitterSchemaNameShadowed(this, name);
     const identityType = (type: TypeNode): boolean => {
       if (type.kind === "LiteralTypeNode") return true;
       if (type.kind === "UnionTypeNode") return type.types.every(identityType);
@@ -232,7 +236,7 @@ export class ProgramFacts {
       return (
         type.kind === "TypeReferenceNode" &&
         !type.typeArgs?.length &&
-        (isGenericSchemaPrimitive(type.name.name, schemaNameShadowed) ||
+        (isGenericSchemaPrimitive(type.name.name, this.isSchemaShadowed) ||
           this.identityRecordSchemas.has(type.name.name))
       );
     };
@@ -261,12 +265,39 @@ export class ProgramFacts {
       }
     }
   }
+  private isIdentityTaggedSchema(
+    decl: SchemaDeclaration,
+    importedIdentitySchemas: ReadonlySet<string> | undefined,
+  ): decl is SchemaDeclaration & { body: TaggedUnionSchema } {
+    if (
+      decl.body.kind !== "TaggedUnionSchema" ||
+      this.declaredErrorUnions.has(decl.id.name) ||
+      decl.typeParams?.length ||
+      decl.body.variants.length === 0
+    ) {
+      return false;
+    }
+    return decl.body.variants.every((variant) =>
+      variant.fields.every(
+        (field) =>
+          field.name.name !== "_tag" &&
+          field.typeAnnotation.kind === "TypeReferenceNode" &&
+          !field.typeAnnotation.typeArgs?.length &&
+          (isGenericSchemaPrimitive(
+            field.typeAnnotation.name.name,
+            this.isSchemaShadowed,
+          ) ||
+            this.identityRecordSchemas.has(field.typeAnnotation.name.name) ||
+            importedIdentitySchemas?.has(field.typeAnnotation.name.name) ===
+              true),
+      ),
+    );
+  }
+
   private collectTaggedUnions(
     allItems: readonly TopLevelDeclaration[],
     options: AnalysisOptions,
   ) {
-    const schemaNameShadowed = (name: string) =>
-      isEmitterSchemaNameShadowed(this, name);
     const localErrors = localErrorDeclarations(allItems, (name) =>
       options.importedSchemaFields?.get(name),
     );
@@ -305,28 +336,7 @@ export class ProgramFacts {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
         decl.kind === "SchemaDeclaration" &&
-        decl.body.kind === "TaggedUnionSchema" &&
-        !this.declaredErrorUnions.has(decl.id.name) &&
-        !decl.typeParams?.length &&
-        decl.body.variants.length > 0 &&
-        decl.body.variants.every((variant) =>
-          variant.fields.every(
-            (field) =>
-              field.name.name !== "_tag" &&
-              field.typeAnnotation.kind === "TypeReferenceNode" &&
-              !field.typeAnnotation.typeArgs?.length &&
-              (isGenericSchemaPrimitive(
-                field.typeAnnotation.name.name,
-                schemaNameShadowed,
-              ) ||
-                this.identityRecordSchemas.has(
-                  field.typeAnnotation.name.name,
-                ) ||
-                options.importedIdentitySchemas?.has(
-                  field.typeAnnotation.name.name,
-                ) === true),
-          ),
-        )
+        this.isIdentityTaggedSchema(decl, options.importedIdentitySchemas)
       ) {
         this.checkedTaggedSchemas.set(decl.id.name, decl.body);
       }
