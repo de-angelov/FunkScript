@@ -3,6 +3,25 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.6.3
+
+- Add expression-backed runtime schemas (`export schema AppRoute = Route.union({ ... })`,
+  verified against `Schema.Top`) and member-access runtime schemas (`AppRoute.Home`) so
+  library-constructed Effect schemas compose natively inside FunkScript records and tagged unions.
+- Add inline anonymous schema expressions (`schema { ... }`, `schema A | B`, `schema Array<T>`)
+  for Effect HTTP, SQL, and UI boundaries.
+- Emit runtime `Schema.TaggedUnion` + `Schema.suspend` codecs for monomorphic recursive and
+  mutually recursive tagged unions, and `Effect.isEffect` partial runtime codecs for
+  `Effect<A, E, R>` fields in records and tagged unions.
+- Support record-payload constructor patterns (`Article({ params })`,
+  `Article({ params: { slug } })`) and fix `OrPattern` destructuring on external Effect
+  tagged unions.
+- Flag raw `Schema.Struct`, `Schema.Union`, `Schema.TaggedStruct`, and `Schema.TaggedUnion`
+  calls under `funkscript check --idiomatic`.
+- Report actionable `FS_UNHANDLED_NULLISH` diagnostics when matching raw `T | null | undefined`
+  values with `Some`/`None` patterns, and generalize `banShadowing` exclusions to piped `par`
+  destructuring binds.
+
 ## 0.6.2
 
 - [View the published package](https://www.npmjs.com/package/funkscript/v/0.6.2).

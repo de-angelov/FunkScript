@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.3
+
 - Add expression-backed runtime schemas (`export schema AppRoute = Route.union({ ... })`,
   verified against `Schema.Top`) and member-access runtime schemas (`AppRoute.Home`) so
   library-constructed Effect schemas compose natively inside FunkScript records and tagged unions.

@@ -2,7 +2,7 @@
 
 # Package entry points
 
-Package: `funkscript` 0.6.2.
+Package: `funkscript` 0.6.3.
 
 See the [public API guide](../public-api.md) for supported usage and stability guarantees.
 
