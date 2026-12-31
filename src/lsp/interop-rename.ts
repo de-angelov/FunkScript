@@ -117,21 +117,22 @@ function exportsOf(
 }
 
 /** Resolve TypeScript references using declaration stubs, without writing generated files. */
-export function renameInterop(
+type TargetStub = { file: string; name: string };
+type FunStubResult = {
+  texts: Map<string, string>;
+  stubs: Map<string, string>;
+  targets: TargetStub[];
+};
+
+function buildFunStubs(
   fun: Doc[],
-  interop: Doc[],
   edit: WorkspaceEdit,
   oldName: string,
-  newName: string,
-  roots: string[],
-  session: InteropRenameSession,
   cache: ParsedDocumentCache,
-): WorkspaceEdit | null {
-  if (!interop.length) return edit;
+): FunStubResult | null {
   const texts = new Map<string, string>();
   const stubs = new Map<string, string>();
-  const targets: Array<{ file: string; name: string }> = [];
-  const originalPaths = new Map<string, string>();
+  const targets: TargetStub[] = [];
   for (const doc of fun) {
     if (!doc.uri.startsWith("file:")) continue;
     let file: string;
@@ -160,13 +161,137 @@ export function renameInterop(
             change.range.start.line === symbol.line &&
             change.range.start.character === symbol.character,
         )
-      )
+      ) {
         targets.push({ file: stub, name: symbol.name });
+      }
     }
     texts.set(stub, content);
     stubs.set(file, stub);
   }
-  if (!targets.length) return edit;
+  return { texts, stubs, targets };
+}
+
+function findSingleRootTsConfig(roots: string[]): string | undefined {
+  if (roots.length !== 1) return undefined;
+  const root = roots[0] ?? process.cwd();
+  for (let directory = root; ; directory = dirname(directory)) {
+    const candidate = resolve(directory, "tsconfig.json");
+    if (existsSync(candidate)) return candidate;
+    if (dirname(directory) === directory) return undefined;
+  }
+}
+
+function createInteropResolver(
+  api: API,
+  compilerOptions: Record<string, unknown>,
+  roots: string[],
+  stubs: ReadonlyMap<string, string>,
+  defaultResolver: ReturnType<API["createModuleResolver"]>,
+) {
+  return api.createModuleResolver(compilerOptions, {
+    resolveModuleName: (name, directory, mode, options) => {
+      const normal = defaultResolver.resolveModuleName(
+        name,
+        directory,
+        mode,
+        options,
+      ).resolvedModule;
+      if (normal) {
+        for (const root of roots) {
+          const view = resolve(root, ".funkscript/types");
+          const child = relative(view, normal.resolvedFileName);
+          if (
+            !child ||
+            child === ".." ||
+            child.startsWith(`..${pathSeparator}`)
+          )
+            continue;
+          const source = resolve(
+            root,
+            child
+              .replace(/\.d\.(funx?)\.ts$/, ".$1")
+              .replace(/\.tsx$/, ".funx")
+              .replace(/\.ts$/, ".fun"),
+          );
+          const stub = stubs.get(source);
+          if (stub) return { resolvedFileName: stub };
+        }
+        return {
+          resolvedFileName: normal.resolvedFileName,
+          packageId: normal.packageId,
+        };
+      }
+      if (!name.startsWith(".")) return undefined;
+      const base = resolve(directory, name);
+      const stem = base.replace(/\.(?:js|jsx)$/, "");
+      const candidates = moduleDocumentCandidates(base, stem);
+      const matches = [...new Set(candidates)].filter((file) =>
+        stubs.has(file),
+      );
+      return matches.length === 1 && matches[0] !== undefined
+        ? { resolvedFileName: stubs.get(matches[0])! }
+        : undefined;
+    },
+  });
+}
+
+function computeInteropReplacement(
+  node: ts.Node,
+  isRenamedSymbol: boolean,
+  oldName: string,
+  newName: string,
+): string {
+  if (oldName === newName) return newName;
+  if (ts.isBindingElement(node.parent) && !node.parent.propertyName) {
+    return `${newName}: ${oldName}`;
+  }
+  if (ts.isShorthandPropertyAssignment(node.parent)) {
+    return isRenamedSymbol
+      ? `${newName}: ${oldName}`
+      : `${oldName}: ${newName}`;
+  }
+  if (ts.isExportSpecifier(node.parent) && !node.parent.propertyName) {
+    return `${newName} as ${oldName}`;
+  }
+  return newName;
+}
+
+function hasIdentifierCollision(
+  text: string | undefined,
+  newName: string,
+): boolean {
+  const scanner = ts.createScanner(true, ts.LanguageVariant.Standard, text);
+  for (
+    let token = scanner.scan();
+    token !== ts.SyntaxKind.EndOfFile;
+    token = scanner.scan()
+  ) {
+    if (
+      token === ts.SyntaxKind.Identifier &&
+      scanner.getTokenValue() === newName
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function renameInterop(
+  fun: Doc[],
+  interop: Doc[],
+  edit: WorkspaceEdit,
+  oldName: string,
+  newName: string,
+  roots: string[],
+  session: InteropRenameSession,
+  cache: ParsedDocumentCache,
+): WorkspaceEdit | null {
+  if (!interop.length) return edit;
+  const built = buildFunStubs(fun, edit, oldName, cache);
+  if (!built || !built.targets.length) return built ? edit : null;
+  const { texts, stubs, targets } = built;
+
+  const originalPaths = new Map<string, string>();
   for (const doc of interop) {
     try {
       const file = resolve(fileURLToPath(doc.uri));
@@ -177,19 +302,9 @@ export function renameInterop(
       return null;
     }
   }
+
   return session.run((api) => {
-    const root = roots[0] ?? process.cwd();
-    let configPath: string | undefined;
-    if (roots.length === 1) {
-      for (let directory = root; ; directory = dirname(directory)) {
-        const candidate = resolve(directory, "tsconfig.json");
-        if (existsSync(candidate)) {
-          configPath = candidate;
-          break;
-        }
-        if (dirname(directory) === directory) break;
-      }
-    }
+    const configPath = findSingleRootTsConfig(roots);
     const config = configPath ? api.parseConfigFile(configPath) : undefined;
     if (config?.errors.length) return null;
     const compilerOptions = {
@@ -201,51 +316,13 @@ export function renameInterop(
     };
     const defaultResolver = api.createModuleResolver(compilerOptions);
     try {
-      const resolver = api.createModuleResolver(compilerOptions, {
-        resolveModuleName: (name, directory, mode, options) => {
-          const normal = defaultResolver.resolveModuleName(
-            name,
-            directory,
-            mode,
-            options,
-          ).resolvedModule;
-          if (normal) {
-            for (const root of roots) {
-              const view = resolve(root, ".funkscript/types");
-              const child = relative(view, normal.resolvedFileName);
-              if (
-                !child ||
-                child === ".." ||
-                child.startsWith(`..${pathSeparator}`)
-              )
-                continue;
-              const source = resolve(
-                root,
-                child
-                  .replace(/\.d\.(funx?)\.ts$/, ".$1")
-                  .replace(/\.tsx$/, ".funx")
-                  .replace(/\.ts$/, ".fun"),
-              );
-              const stub = stubs.get(source);
-              if (stub) return { resolvedFileName: stub };
-            }
-            return {
-              resolvedFileName: normal.resolvedFileName,
-              packageId: normal.packageId,
-            };
-          }
-          if (!name.startsWith(".")) return undefined;
-          const base = resolve(directory, name);
-          const stem = base.replace(/\.(?:js|jsx)$/, "");
-          const candidates = moduleDocumentCandidates(base, stem);
-          const matches = [...new Set(candidates)].filter((file) =>
-            stubs.has(file),
-          );
-          return matches.length === 1 && matches[0] !== undefined
-            ? { resolvedFileName: stubs.get(matches[0])! }
-            : undefined;
-        },
-      });
+      const resolver = createInteropResolver(
+        api,
+        compilerOptions,
+        roots,
+        stubs,
+        defaultResolver,
+      );
       try {
         const snapshot = api.createSnapshot({
           fileSystem: createFileSystemLayer([...texts]),
@@ -359,24 +436,12 @@ export function renameInterop(
                 const quoted = ts.isStringLiteral(node);
                 const start = node.getStart() + Number(quoted);
                 const end = node.end - Number(quoted);
-                let replacement = newName;
-                if (oldName !== newName) {
-                  if (
-                    ts.isBindingElement(node.parent) &&
-                    !node.parent.propertyName
-                  ) {
-                    replacement = `${newName}: ${oldName}`;
-                  } else if (ts.isShorthandPropertyAssignment(node.parent)) {
-                    replacement = renamed.has(symbol.id)
-                      ? `${newName}: ${oldName}`
-                      : `${oldName}: ${newName}`;
-                  } else if (
-                    ts.isExportSpecifier(node.parent) &&
-                    !node.parent.propertyName
-                  ) {
-                    replacement = `${newName} as ${oldName}`;
-                  }
-                }
+                const replacement = computeInteropReplacement(
+                  node,
+                  renamed.has(symbol.id),
+                  oldName,
+                  newName,
+                );
                 const key = `${uri}:${start}:${end}`;
                 const previous = used.get(key);
                 if (previous !== undefined) {
@@ -399,24 +464,18 @@ export function renameInterop(
               }
             }
           }
-          if (oldName !== newName)
+          if (oldName !== newName) {
             for (const uri of Object.keys(additions)) {
-              const scanner = ts.createScanner(
-                true,
-                ts.LanguageVariant.Standard,
-                texts.get(resolve(fileURLToPath(uri))),
-              );
-              for (
-                let token = scanner.scan();
-                token !== ts.SyntaxKind.EndOfFile;
-                token = scanner.scan()
-              )
-                if (
-                  token === ts.SyntaxKind.Identifier &&
-                  scanner.getTokenValue() === newName
+              if (
+                hasIdentifierCollision(
+                  texts.get(resolve(fileURLToPath(uri))),
+                  newName,
                 )
-                  return null;
+              ) {
+                return null;
+              }
             }
+          }
           return { ...edit, changes: { ...edit.changes, ...additions } };
         } finally {
           snapshot.dispose();
