@@ -137,7 +137,7 @@ test("homepage carousel pairs compare TypeScript and FunkScript listings", () =>
     lang,
     length: code.replace(/^\s*\/\/.*$/gm, "").replace(/\s/g, "").length,
   }));
-  assert.equal(blocks.length, 14);
+  assert.equal(blocks.length, 8);
   for (let i = 0; i < blocks.length; i += 2) {
     assert.equal(blocks[i].lang, "ts");
     assert.equal(blocks[i + 1].lang, "funkscript");

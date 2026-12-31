@@ -24,13 +24,13 @@ hero:
 
 ## Up to 50% less code
 
-Seven examples. Hover to pause, or pick one below.
+Four examples. Hover to pause, or pick one below.
 
 <div class="funk-carousel" aria-label="TypeScript with Effect compared with FunkScript">
 
 <div class="funk-slide">
 
-<p class="funk-slide-title"><strong>Define data once.</strong> One <code>schema</code> gives you the type, the decoder and the brand.</p>
+<p class="funk-slide-title"><strong>Schemas, exhaustive match, and typed recovery.</strong> One <code>schema</code> gives you the type and decoder; <code>match</code> and <code>catch</code> handle every case and failure by name.</p>
 
 <div class="homepage-comparison">
 
@@ -39,13 +39,22 @@ export const Email = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)),
   Schema.brand("Email"),
 );
-export type Email = typeof Email.Type;
-
 export const Audience = Schema.TaggedUnion({
   Team: { id: Schema.String },
   Direct: { emails: Schema.Array(Email) },
 });
-export type Audience = typeof Audience.Type;
+
+export const resolveAudience = (audience: typeof Audience.Type) =>
+  Match.value(audience).pipe(
+    Match.tags({
+      Team: ({ id }) =>
+        teamEmails(id).pipe(
+          Effect.catchTag("DirectoryUnavailable", () => cachedEmails(id)),
+        ),
+      Direct: ({ emails }) => Effect.succeed(emails),
+    }),
+    Match.exhaustive,
+  );
 ```
 
 ```funkscript title="FunkScript"
@@ -56,6 +65,13 @@ export schema Email = String
 export schema Audience =
   | Team(id: String)
   | Direct(emails: Array<Email>)
+
+export resolveAudience = (audience: Audience) =>
+  match audience
+    | Team(id) =>
+        teamEmails(id)
+        |> catch | DirectoryUnavailable => cachedEmails(id)
+    | Direct(emails) => Effect.succeed(emails)
 ```
 
 </div>
@@ -64,38 +80,7 @@ export schema Audience =
 
 <div class="funk-slide">
 
-<p class="funk-slide-title"><strong>Match and recover by name.</strong> A missing variant is a compile error. Only the named failure is caught.</p>
-
-<div class="homepage-comparison">
-
-```ts title="TypeScript + Effect"
-const raw = yield* Match.value(audience).pipe(
-  Match.tags({
-    Team: ({ id }) =>
-      teamEmails(id).pipe(
-        Effect.catchTag("DirectoryUnavailable", () => cachedEmails(id)),
-      ),
-    Direct: ({ emails }) => Effect.succeed(emails),
-  }),
-  Match.exhaustive,
-);
-```
-
-```funkscript title="FunkScript"
-raw <- match audience
-  | Team(id) =>
-      teamEmails(id)
-      |> catch | DirectoryUnavailable => cachedEmails(id)
-  | Direct(emails) => Effect.succeed(emails)
-```
-
-</div>
-
-</div>
-
-<div class="funk-slide">
-
-<p class="funk-slide-title"><strong>Pipes and deferred pipes.</strong> <code>|&gt;</code> passes a value forward. <code>|&gt;&gt;</code> wraps everything before it in a thunk, so <code>try</code> and <code>sync</code> need no arrow function.</p>
+<p class="funk-slide-title"><strong>Pipes, deferred pipes, and immutable updates.</strong> <code>|&gt;</code> chains transforms, <code>|&gt;&gt;</code> wraps a thunk for <code>try</code>, and <code>mut</code> edits a draft without spreads.</p>
 
 <div class="homepage-comparison">
 
@@ -111,80 +96,8 @@ const config = pipe(
   Effect.try(() => readFile(path)),
   Effect.orDie,
 );
-```
 
-```funkscript title="FunkScript"
-emails =
-  raw
-  |> map((email) => email |> trim)
-  |> filter((email) => email #! "")
-  |> dedupe
-
-config =
-  readFile(path)
-  |>> try
-  |> orDie
-```
-
-</div>
-
-</div>
-
-<div class="funk-slide">
-
-<p class="funk-slide-title"><strong>Services without class boilerplate.</strong> Declare the contract, write the implementation, provide it.</p>
-
-<div class="homepage-comparison">
-
-```ts title="TypeScript + Effect"
-export class Greeter extends Context.Service<Greeter, {
-  readonly greet: (name: string) => Effect.Effect<string>;
-}>()("app/Greeter") {}
-
-export const GreeterLive = Layer.succeed(Greeter, {
-  greet: (name) => Effect.succeed(`Hello, ${name}!`),
-});
-
-export const main = pipe(
-  Effect.gen(function* () {
-    const message = yield* (yield* Greeter).greet("Ada");
-    yield* Console.log(message);
-    return message;
-  }),
-  Effect.provide(GreeterLive),
-);
-```
-
-```funkscript title="FunkScript"
-export service Greeter = {
-  greet: (name: String) => Effect<String>
-}
-
-export GreeterLive = Greeter {
-  greet: (name) => Effect.succeed("Hello, {name}!")
-}
-
-export main =
-  effect {
-    message <- Greeter.greet("Ada")
-    _ <- Console.log(message)
-    => message
-  }
-  |> provide(GreeterLive)
-```
-
-</div>
-
-</div>
-
-<div class="funk-slide">
-
-<p class="funk-slide-title"><strong>Update nested data without spreads.</strong> Edit a draft. The original value stays intact.</p>
-
-<div class="homepage-comparison">
-
-```ts title="TypeScript"
-export const promote = (state: State): State => ({
+const promote = (state: State): State => ({
   ...state,
   user: {
     ...state.user,
@@ -195,7 +108,15 @@ export const promote = (state: State): State => ({
 ```
 
 ```funkscript title="FunkScript"
-export promote = (state: State) =>
+emails =
+  raw
+  |> map((email) => email |> trim)
+  |> filter((email) => email #! "")
+  |> dedupe
+
+config = readFile(path) |>> try |> orDie
+
+promote = (state: State) =>
   state
   |> mut (d) =>
     d.user.profile.role = "admin"
@@ -208,23 +129,43 @@ export promote = (state: State) =>
 
 <div class="funk-slide">
 
-<p class="funk-slide-title"><strong>Sequential, then parallel.</strong> <code>&lt;-</code> waits for a result. <code>par (2)</code> runs the next reads together, two at a time.</p>
+<p class="funk-slide-title"><strong>Services, <code>effect</code>, and bounded concurrency.</strong> Declare a service without class boilerplate, wait with <code>&lt;-</code>, and fan out with <code>par (2)</code>.</p>
 
 <div class="homepage-comparison">
 
 ```ts title="TypeScript + Effect"
+export class Greeter extends Context.Service<Greeter, {
+  readonly greet: (name: string) => Effect.Effect<string>;
+}>()("app/Greeter") {}
+
+export const GreeterLive = Layer.succeed(Greeter, {
+  greet: (name) => Effect.succeed(`Hello, ${name}!`),
+});
+
 export const loadPage = (id: string) =>
-  Effect.gen(function* () {
-    const user = yield* fetchUser(id);
-    const page = yield* Effect.all(
-      { posts: fetchPosts(user.id), friends: fetchFriends(user.id) },
-      { concurrency: 2 },
-    );
-    return { user, posts: page.posts, friends: page.friends };
-  });
+  pipe(
+    Effect.gen(function* () {
+      const user = yield* fetchUser(id);
+      const page = yield* Effect.all(
+        { posts: fetchPosts(user.id), friends: fetchFriends(user.id) },
+        { concurrency: 2 },
+      );
+      const greeting = yield* (yield* Greeter).greet(user.name);
+      return { user, greeting, posts: page.posts, friends: page.friends };
+    }),
+    Effect.provide(GreeterLive),
+  );
 ```
 
 ```funkscript title="FunkScript"
+export service Greeter = {
+  greet: (name: String) => Effect<String>
+}
+
+export GreeterLive = Greeter {
+  greet: (name) => Effect.succeed("Hello, {name}!")
+}
+
 export loadPage = (id: String) =>
   effect {
     user <- fetchUser(id)
@@ -232,8 +173,10 @@ export loadPage = (id: String) =>
       posts <- fetchPosts(user.id)
       friends <- fetchFriends(user.id)
     }
-    => { user, posts: page.posts, friends: page.friends }
+    greeting <- Greeter.greet(user.name)
+    => { user, greeting, posts: page.posts, friends: page.friends }
   }
+  |> provide(GreeterLive)
 ```
 
 </div>
@@ -272,7 +215,7 @@ export js getPublicGreeting = (name: String) =>
 
 </div>
 
-<div class="funk-dots not-content"><button type="button" aria-label="Show example 1"></button><button type="button" aria-label="Show example 2"></button><button type="button" aria-label="Show example 3"></button><button type="button" aria-label="Show example 4"></button><button type="button" aria-label="Show example 5"></button><button type="button" aria-label="Show example 6"></button><button type="button" aria-label="Show example 7"></button></div>
+<div class="funk-dots not-content"><button type="button" aria-label="Show example 1"></button><button type="button" aria-label="Show example 2"></button><button type="button" aria-label="Show example 3"></button><button type="button" aria-label="Show example 4"></button></div>
 
 </div>
 
