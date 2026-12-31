@@ -681,16 +681,13 @@ function extractRecordFieldsForBinding(
   return undefined;
 }
 
-export function emitBindingDeclaration(
+function trackBindingScopes(
   ctx: DeclarationEmitterContext,
   decl: BindingDeclaration,
-  isExport = false,
-): string {
+  idName: string | undefined,
+  fieldsInfo: Map<string, RecordFieldInfo> | undefined,
+): void {
   const scope = ctx.parameterScopes.at(-1);
-  const idName =
-    decl.id.kind === "Identifier" || decl.id.kind === "UpperIdentifier"
-      ? decl.id.name
-      : undefined;
   if (idName) {
     if (scope) scope.set(idName, ctx.isOptionalValue(decl.init));
     const aliasedFields = extractRecordFieldsForBinding(ctx, decl);
@@ -706,11 +703,6 @@ export function emitBindingDeclaration(
     }
   }
 
-  const fieldsInfo =
-    decl.id.kind === "RecordPattern"
-      ? getRecordFieldInfoForBinding(ctx, decl)
-      : undefined;
-
   if (decl.id.kind === "RecordPattern" && fieldsInfo) {
     for (const f of decl.id.fields) {
       if (f.isRest) continue;
@@ -719,8 +711,7 @@ export function emitBindingDeclaration(
           ? f.pattern.name.name
           : f.key.name;
       const info = fieldsInfo.get(f.key.name);
-      const isOpt = Boolean(info?.optional);
-      if (scope) scope.set(varName, isOpt);
+      if (scope) scope.set(varName, Boolean(info?.optional));
       if (info?.fields) {
         ctx.recordScopes.at(-1)?.set(varName, info.fields);
       }
@@ -735,6 +726,310 @@ export function emitBindingDeclaration(
         : ctx.getTypeNodeForExpression?.(decl.init));
     ctx.trackBindingType(decl.id, inferred, Boolean(decl.typeAnnotation));
   }
+}
+
+function emitOptionalRecordBinding(
+  ctx: DeclarationEmitterContext,
+  decl: BindingDeclaration & { id: RecordPattern },
+  fieldsInfo: Map<string, RecordFieldInfo>,
+  exp: string,
+  keyword: string,
+  typeAnn: string,
+): string {
+  ctx.addEffectImport("Option");
+  const boundNames = collectBindingNames(decl.id);
+  const canUseDirectInit =
+    decl.init.kind === "Identifier" &&
+    !boundNames.includes(decl.init.name) &&
+    !decl.typeAnnotation &&
+    !decl.isJs;
+  const initExpr = decl.isJs
+    ? `${ctx.requireEffect(decl.span.start.offset)}.runPromise(${ctx.emitExpression(decl.init)})`
+    : ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));
+  const sourceRef = canUseDirectInit
+    ? (decl.init as Identifier).name
+    : `$funkscriptDestructure${syntheticDestructureId++}`;
+  const initStatement = canUseDirectInit
+    ? ""
+    : `const ${sourceRef}${typeAnn} = ${initExpr};\n`;
+
+  const lines = emitUnpackedRecordPattern({
+    pat: decl.id,
+    basePath: sourceRef,
+    fieldsMap: fieldsInfo,
+    emitBindingTarget: (target) => ctx.emitBindingTarget(target),
+    addEffectImport: (name) => ctx.addEffectImport(name),
+    exp,
+    keyword,
+  });
+
+  return `${initStatement}${lines.join("\n")}`;
+}
+
+function emitJsParamValidations(
+  ctx: DeclarationEmitterContext,
+  params: FunctionExpression["params"],
+): string {
+  return params
+    .flatMap((p, index) => {
+      if (p.name.kind === "Identifier") {
+        if (!p.typeAnnotation) return [];
+        const paramName = p.name.name;
+        return [
+          `  ${paramName} = ${emitParamSchemaDecode(ctx, p.typeAnnotation, paramName)};`,
+        ];
+      }
+      if (p.name.kind !== "RecordPattern") return [];
+      const rawParam = `$funkscriptParam${index}`;
+      if (!p.typeAnnotation) {
+        return [`  const ${ctx.emitBindingTarget(p.name)} = ${rawParam};`];
+      }
+      const decodedVar = `$funkscriptDecoded${index}`;
+      const decodeStmt = `  const ${decodedVar} = ${emitParamSchemaDecode(ctx, p.typeAnnotation, rawParam)};`;
+      const { fields: recFields } = resolveRecordFieldsForType(
+        ctx,
+        p.typeAnnotation,
+      );
+      return patternHasOptionalField(p.name, recFields)
+        ? [decodeStmt]
+        : [
+            decodeStmt,
+            `  const ${ctx.emitBindingTarget(p.name)} = ${decodedVar};`,
+          ];
+    })
+    .join("\n");
+}
+
+function emitJsOptionalParamBindings(
+  ctx: DeclarationEmitterContext,
+  params: FunctionExpression["params"],
+): string[] {
+  return params.flatMap((p, index) => {
+    if (p.name.kind !== "RecordPattern") return [];
+    const { fields: recFields } = resolveRecordFieldsForType(
+      ctx,
+      p.typeAnnotation,
+    );
+    if (!patternHasOptionalField(p.name, recFields)) return [];
+    ctx.addEffectImport("Option");
+    const sourceRef = p.typeAnnotation
+      ? `$funkscriptDecoded${index}`
+      : `$funkscriptParam${index}`;
+    return emitUnpackedRecordPattern({
+      pat: p.name,
+      basePath: sourceRef,
+      fieldsMap: recFields,
+      emitBindingTarget: (target) => ctx.emitBindingTarget(target),
+      addEffectImport: (name) => ctx.addEffectImport(name),
+      indent: "  ",
+    });
+  });
+}
+
+function collectJsFunctionParamScopes(
+  ctx: DeclarationEmitterContext,
+  params: FunctionExpression["params"],
+): {
+  paramScopeEntries: [string, boolean][];
+  varTypeEntries: [string, TypeNode | undefined][];
+  recordDefaults: string[];
+  recordScope: Map<string, Map<string, RecordFieldInfo> | undefined>;
+} {
+  const paramScopeEntries: [string, boolean][] = [];
+  const varTypeEntries: [string, TypeNode | undefined][] = [];
+  const recordDefaults: string[] = [];
+  const recordScope = new Map<
+    string,
+    Map<string, RecordFieldInfo> | undefined
+  >();
+
+  for (const p of params) {
+    if (p.name.kind === "Identifier") {
+      const paramName = p.name.name;
+      paramScopeEntries.push([paramName, false]);
+      if (p.typeAnnotation?.kind === "RecordTypeNode") {
+        const mapped = new Map<string, RecordFieldInfo>();
+        for (const field of p.typeAnnotation.fields) {
+          const binding = field.defaultValue
+            ? `${paramName}$${field.name.name}`
+            : undefined;
+          if (field.defaultValue) {
+            ctx.requireWithDefault();
+            recordDefaults.push(
+              `  const ${binding} = withDefault(${paramName}.${field.name.name}, ${ctx.emitExpression(field.defaultValue)});`,
+            );
+          }
+          const children =
+            field.typeAnnotation?.kind === "RecordTypeNode"
+              ? extractRecordFields(field.typeAnnotation)
+              : undefined;
+          mapped.set(field.name.name, {
+            optional: Boolean(field.optional),
+            defaultBinding: binding,
+            fields: children,
+          });
+        }
+        recordScope.set(paramName, mapped);
+      } else if (
+        p.typeAnnotation?.kind === "TypeReferenceNode" &&
+        ctx.recordContracts.has(p.typeAnnotation.name.name)
+      ) {
+        const contract = ctx.recordContracts.get(p.typeAnnotation.name.name)!;
+        if (contract?.kind === "RecordTypeNode") {
+          recordScope.set(paramName, extractRecordFields(contract));
+        }
+      }
+    } else if (p.name.kind === "RecordPattern") {
+      const { recordType: recType, fields: recFields } =
+        resolveRecordFieldsForType(ctx, p.typeAnnotation);
+      if (patternHasOptionalField(p.name, recFields)) {
+        const bindings = recordParameterBindings(
+          p.name,
+          recFields,
+          recType,
+          (parent, key) => {
+            const record =
+              parent?.kind === "TypeReferenceNode"
+                ? lookupRecordType(ctx, parent.name.name)
+                : parent;
+            return record?.kind === "RecordTypeNode"
+              ? record.fields.find((field) => field.name.name === key)
+                  ?.typeAnnotation
+              : undefined;
+          },
+        );
+        for (const binding of bindings) {
+          const target = binding.field?.pattern;
+          const name =
+            target && target.kind !== "VariablePattern"
+              ? ctx.emitBindingTarget(target)
+              : binding.name;
+          paramScopeEntries.push([name, binding.optional]);
+          if (!binding.optional && binding.fields) {
+            recordScope.set(name, binding.fields);
+          }
+          // JS entry points infer untyped scalar fields from the decoded value.
+          if (!binding.field || binding.type) {
+            varTypeEntries.push([name, binding.type]);
+          }
+        }
+        continue;
+      }
+    }
+    for (const n of collectBindingNames(p.name)) {
+      varTypeEntries.push([n, p.typeAnnotation]);
+    }
+  }
+
+  return { paramScopeEntries, varTypeEntries, recordDefaults, recordScope };
+}
+
+function emitJsFunctionBinding(
+  ctx: DeclarationEmitterContext,
+  fn: FunctionExpression,
+  exp: string,
+  keyword: string,
+  target: string,
+): string {
+  const validations = emitJsParamValidations(ctx, fn.params);
+  const optionalBindings = emitJsOptionalParamBindings(ctx, fn.params);
+  if (validations || optionalBindings.length > 0) {
+    ctx.addEffectImport("Schema");
+  }
+  const prevPrimitiveIdentifiers = new Set(ctx.primitiveIdentifiers);
+  for (const p of fn.params) {
+    const isPrim = isPrimitiveType(p.typeAnnotation);
+    for (const n of collectBindingNames(p.name)) {
+      if (isPrim) {
+        ctx.primitiveIdentifiers.add(n);
+      } else {
+        ctx.primitiveIdentifiers.delete(n);
+      }
+    }
+  }
+  const params = fn.params
+    .map((p, index) => {
+      const rest = p.isRest ? "..." : "";
+      const name =
+        p.name.kind === "RecordPattern"
+          ? `$funkscriptParam${index}`
+          : ctx.emitBindingTarget(p.name);
+      const t = p.typeAnnotation
+        ? `: ${ctx.emitTypeNode(p.typeAnnotation)}`
+        : "";
+      const def = p.defaultValue
+        ? ` = ${ctx.emitExpression(p.defaultValue)}`
+        : "";
+      return `${rest}${name}${t}${def}`;
+    })
+    .join(", ");
+
+  const { paramScopeEntries, varTypeEntries, recordDefaults, recordScope } =
+    collectJsFunctionParamScopes(ctx, fn.params);
+  ctx.parameterScopes.push(new Map(paramScopeEntries));
+  ctx.variableTypeScopes.push(new Map(varTypeEntries));
+  ctx.recordScopes.push(recordScope);
+
+  const headerStatements = [validations, ...recordDefaults, ...optionalBindings]
+    .filter(Boolean)
+    .join("\n");
+  const prefix = headerStatements ? `${headerStatements}\n` : "";
+
+  try {
+    if (fn.body.kind === "BlockStatement") {
+      const retExpr = fn.body.finalExpression
+        ? ctx.emitExpression(fn.body.finalExpression)
+        : "undefined";
+      if (fn.body.statements.length === 0) {
+        return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${ctx.requireEffect(fn.span.start.offset)}.runPromise(${retExpr});\n};`;
+      }
+      const stmts = fn.body.statements
+        .map((s) => "    " + ctx.emitStatement(s))
+        .join("\n");
+      const effectRef = ctx.requireEffect(fn.span.start.offset);
+      return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${effectRef}.runPromise(${effectRef}.gen(function* () {\n${stmts}\n    return ${retExpr};\n  }));\n};`;
+    }
+    return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${ctx.requireEffect(fn.span.start.offset)}.runPromise(${ctx.emitExpression(fn.body)});\n};`;
+  } finally {
+    ctx.primitiveIdentifiers = prevPrimitiveIdentifiers;
+    ctx.recordScopes.pop();
+    ctx.parameterScopes.pop();
+    ctx.variableTypeScopes.pop();
+  }
+}
+
+function isNamedEffectFunction(fn: FunctionExpression): boolean {
+  const fnBody = fn.body;
+  const finalExpr =
+    fnBody.kind === "BlockStatement" ? fnBody.finalExpression : fnBody;
+  const returnsEffectCall =
+    finalExpr?.kind === "CallExpression" &&
+    finalExpr.callee.kind === "MemberExpression" &&
+    finalExpr.callee.object.kind === "UpperIdentifier" &&
+    finalExpr.callee.object.name === "Effect";
+  return (
+    fn.returnType?.kind === "EffectTypeNode" ||
+    fn.body.kind === "EffectBlockExpression" ||
+    (fn.body.kind === "BlockStatement" &&
+      fn.body.finalExpression?.kind === "EffectBlockExpression") ||
+    returnsEffectCall
+  );
+}
+
+export function emitBindingDeclaration(
+  ctx: DeclarationEmitterContext,
+  decl: BindingDeclaration,
+  isExport = false,
+): string {
+  const idName =
+    decl.id.kind === "Identifier" || decl.id.kind === "UpperIdentifier"
+      ? decl.id.name
+      : undefined;
+  const fieldsInfo =
+    decl.id.kind === "RecordPattern"
+      ? getRecordFieldInfoForBinding(ctx, decl)
+      : undefined;
+  trackBindingScopes(ctx, decl, idName, fieldsInfo);
 
   const bindingNames = collectBindingNames(decl.id);
   const exp = isExport && bindingNames.length > 0 ? "export " : "";
@@ -748,283 +1043,30 @@ export function emitBindingDeclaration(
     fieldsInfo &&
     patternHasOptionalField(decl.id, fieldsInfo)
   ) {
-    ctx.addEffectImport("Option");
-    const boundNames = collectBindingNames(decl.id);
-    const canUseDirectInit =
-      decl.init.kind === "Identifier" &&
-      !boundNames.includes(decl.init.name) &&
-      !decl.typeAnnotation &&
-      !decl.isJs;
-    let sourceRef = "";
-    let initStatement = "";
-    const initExpr = decl.isJs
-      ? `${ctx.requireEffect(decl.span.start.offset)}.runPromise(${ctx.emitExpression(decl.init)})`
-      : ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));
-
-    if (canUseDirectInit) {
-      sourceRef = (decl.init as Identifier).name;
-    } else {
-      sourceRef = `$funkscriptDestructure${syntheticDestructureId++}`;
-      initStatement = `const ${sourceRef}${typeAnn} = ${initExpr};\n`;
-    }
-
-    const lines = emitUnpackedRecordPattern({
-      pat: decl.id,
-      basePath: sourceRef,
-      fieldsMap: fieldsInfo,
-      emitBindingTarget: (target) => ctx.emitBindingTarget(target),
-      addEffectImport: (name) => ctx.addEffectImport(name),
+    return emitOptionalRecordBinding(
+      ctx,
+      decl as BindingDeclaration & { id: RecordPattern },
+      fieldsInfo,
       exp,
       keyword,
-    });
-
-    return `${initStatement}${lines.join("\n")}`;
+      typeAnn,
+    );
   }
 
   const target = ctx.emitBindingTarget(decl.id);
-
   if (decl.isJs) {
     if (decl.init.kind === "FunctionExpression") {
-      const fn = decl.init;
-      const validations = fn.params
-        .flatMap((p, index) => {
-          if (p.name.kind === "Identifier") {
-            if (!p.typeAnnotation) return [];
-            const paramName = p.name.name;
-            return [
-              `  ${paramName} = ${emitParamSchemaDecode(ctx, p.typeAnnotation, paramName)};`,
-            ];
-          }
-          if (p.name.kind === "RecordPattern") {
-            const rawParam = `$funkscriptParam${index}`;
-            if (!p.typeAnnotation) {
-              return [
-                `  const ${ctx.emitBindingTarget(p.name)} = ${rawParam};`,
-              ];
-            }
-            const typeAnn = p.typeAnnotation;
-            const decodedVar = `$funkscriptDecoded${index}`;
-            const decodeStmt = `  const ${decodedVar} = ${emitParamSchemaDecode(ctx, typeAnn, rawParam)};`;
-            const { fields: recFields } = resolveRecordFieldsForType(
-              ctx,
-              typeAnn,
-            );
-            if (patternHasOptionalField(p.name, recFields)) {
-              return [decodeStmt];
-            }
-            return [
-              decodeStmt,
-              `  const ${ctx.emitBindingTarget(p.name)} = ${decodedVar};`,
-            ];
-          }
-          return [];
-        })
-        .join("\n");
-      const optionalBindings = fn.params.flatMap((p, index) => {
-        if (p.name.kind === "RecordPattern") {
-          const { fields: recFields } = resolveRecordFieldsForType(
-            ctx,
-            p.typeAnnotation,
-          );
-          if (patternHasOptionalField(p.name, recFields)) {
-            ctx.addEffectImport("Option");
-            const sourceRef = p.typeAnnotation
-              ? `$funkscriptDecoded${index}`
-              : `$funkscriptParam${index}`;
-            return emitUnpackedRecordPattern({
-              pat: p.name,
-              basePath: sourceRef,
-              fieldsMap: recFields,
-              emitBindingTarget: (target) => ctx.emitBindingTarget(target),
-              addEffectImport: (name) => ctx.addEffectImport(name),
-              indent: "  ",
-            });
-          }
-        }
-        return [];
-      });
-      if (validations || optionalBindings.length > 0)
-        ctx.addEffectImport("Schema");
-      const prevPrimitiveIdentifiers = new Set(ctx.primitiveIdentifiers);
-      for (const p of fn.params) {
-        const isPrim = isPrimitiveType(p.typeAnnotation);
-        for (const n of collectBindingNames(p.name)) {
-          if (isPrim) {
-            ctx.primitiveIdentifiers.add(n);
-          } else {
-            ctx.primitiveIdentifiers.delete(n);
-          }
-        }
-      }
-      const params = fn.params
-        .map((p, index) => {
-          const rest = p.isRest ? "..." : "";
-          let name = ctx.emitBindingTarget(p.name);
-          if (p.name.kind === "RecordPattern") {
-            name = `$funkscriptParam${index}`;
-          }
-          const t = p.typeAnnotation
-            ? `: ${ctx.emitTypeNode(p.typeAnnotation)}`
-            : "";
-          const def = p.defaultValue
-            ? ` = ${ctx.emitExpression(p.defaultValue)}`
-            : "";
-          return `${rest}${name}${t}${def}`;
-        })
-        .join(", ");
-      const paramScopeEntries: [string, boolean][] = [];
-      const varTypeEntries: [string, TypeNode | undefined][] = [];
-      const recordDefaults: string[] = [];
-      const recordScope = new Map<
-        string,
-        Map<string, RecordFieldInfo> | undefined
-      >();
-      for (let paramIndex = 0; paramIndex < fn.params.length; paramIndex++) {
-        const p = fn.params[paramIndex];
-        if (!p) continue;
-        if (p.name.kind === "Identifier") {
-          const paramName = p.name.name;
-          paramScopeEntries.push([paramName, false]);
-          if (p.typeAnnotation?.kind === "RecordTypeNode") {
-            const mapped = new Map<string, RecordFieldInfo>();
-            p.typeAnnotation.fields.forEach((field) => {
-              const binding = field.defaultValue
-                ? `${paramName}$${field.name.name}`
-                : undefined;
-              if (field.defaultValue) {
-                ctx.requireWithDefault();
-                recordDefaults.push(
-                  `  const ${binding} = withDefault(${paramName}.${field.name.name}, ${ctx.emitExpression(field.defaultValue)});`,
-                );
-              }
-              const children =
-                field.typeAnnotation?.kind === "RecordTypeNode"
-                  ? extractRecordFields(field.typeAnnotation)
-                  : undefined;
-              mapped.set(field.name.name, {
-                optional: Boolean(field.optional),
-                defaultBinding: binding,
-                fields: children,
-              });
-            });
-            recordScope.set(p.name.name, mapped);
-          } else if (
-            p.typeAnnotation?.kind === "TypeReferenceNode" &&
-            ctx.recordContracts.has(p.typeAnnotation.name.name)
-          ) {
-            const contract = ctx.recordContracts.get(
-              p.typeAnnotation.name.name,
-            )!;
-            if (contract?.kind === "RecordTypeNode") {
-              recordScope.set(p.name.name, extractRecordFields(contract));
-            }
-          }
-        } else if (p.name.kind === "RecordPattern") {
-          const { recordType: recType, fields: recFields } =
-            resolveRecordFieldsForType(ctx, p.typeAnnotation);
-          if (patternHasOptionalField(p.name, recFields)) {
-            const bindings = recordParameterBindings(
-              p.name,
-              recFields,
-              recType,
-              (parent, key) => {
-                const record =
-                  parent?.kind === "TypeReferenceNode"
-                    ? lookupRecordType(ctx, parent.name.name)
-                    : parent;
-                return record?.kind === "RecordTypeNode"
-                  ? record.fields.find((field) => field.name.name === key)
-                      ?.typeAnnotation
-                  : undefined;
-              },
-            );
-            for (const binding of bindings) {
-              const target = binding.field?.pattern;
-              const name =
-                target && target.kind !== "VariablePattern"
-                  ? ctx.emitBindingTarget(target)
-                  : binding.name;
-              paramScopeEntries.push([name, binding.optional]);
-              if (!binding.optional && binding.fields)
-                recordScope.set(name, binding.fields);
-              // JS entry points infer untyped scalar fields from the decoded value.
-              if (!binding.field || binding.type)
-                varTypeEntries.push([name, binding.type]);
-            }
-            continue;
-          }
-        }
-        for (const n of collectBindingNames(p.name)) {
-          varTypeEntries.push([n, p.typeAnnotation]);
-        }
-      }
-      ctx.parameterScopes.push(new Map(paramScopeEntries));
-      ctx.variableTypeScopes.push(new Map(varTypeEntries));
-      ctx.recordScopes.push(recordScope);
-      const headerStatements = [
-        validations,
-        ...recordDefaults,
-        ...optionalBindings,
-      ]
-        .filter(Boolean)
-        .join("\n");
-      const prefix = headerStatements ? `${headerStatements}\n` : "";
-      try {
-        if (fn.body.kind === "BlockStatement") {
-          const retExpr = fn.body.finalExpression
-            ? ctx.emitExpression(fn.body.finalExpression)
-            : "undefined";
-          if (fn.body.statements.length === 0) {
-            return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${ctx.requireEffect(fn.span.start.offset)}.runPromise(${retExpr});\n};`;
-          }
-          const stmts = fn.body.statements
-            .map((s) => "    " + ctx.emitStatement(s))
-            .join("\n");
-          const effectRef = ctx.requireEffect(fn.span.start.offset);
-          return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${effectRef}.runPromise(${effectRef}.gen(function* () {\n${stmts}\n    return ${retExpr};\n  }));\n};`;
-        }
-        return `${exp}${keyword} ${target} = async (${params}) => {\n${prefix}  return ${ctx.requireEffect(fn.span.start.offset)}.runPromise(${ctx.emitExpression(fn.body)});\n};`;
-      } finally {
-        ctx.primitiveIdentifiers = prevPrimitiveIdentifiers;
-        ctx.recordScopes.pop();
-        ctx.parameterScopes.pop();
-        ctx.variableTypeScopes.pop();
-      }
+      return emitJsFunctionBinding(ctx, decl.init, exp, keyword, target);
     }
     return `${exp}${keyword} ${target}${typeAnn} = ${ctx.requireEffect(decl.span.start.offset)}.runPromise(${ctx.emitExpression(decl.init)});`;
   }
 
-  const bindingName =
-    decl.id.kind === "Identifier" || decl.id.kind === "UpperIdentifier"
-      ? decl.id.name
-      : undefined;
-  const fnBody =
-    decl.init.kind === "FunctionExpression" ? decl.init.body : undefined;
-  const finalExpr =
-    fnBody?.kind === "BlockStatement" ? fnBody.finalExpression : fnBody;
-  const returnsEffectCall =
-    finalExpr?.kind === "CallExpression" &&
-    finalExpr.callee.kind === "MemberExpression" &&
-    finalExpr.callee.object.kind === "UpperIdentifier" &&
-    finalExpr.callee.object.name === "Effect";
-  const isEffectFunction =
-    bindingName !== undefined &&
+  const initExpr =
+    idName !== undefined &&
     decl.init.kind === "FunctionExpression" &&
-    (decl.init.returnType?.kind === "EffectTypeNode" ||
-      decl.init.body.kind === "EffectBlockExpression" ||
-      (decl.init.body.kind === "BlockStatement" &&
-        decl.init.body.finalExpression?.kind === "EffectBlockExpression") ||
-      returnsEffectCall);
-  let initExpr: string;
-  if (
-    isEffectFunction &&
-    decl.init.kind === "FunctionExpression" &&
-    bindingName
-  ) {
-    initExpr = ctx.emitNamedEffectFunction(decl.init, bindingName);
-  } else {
-    initExpr = ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));
-  }
+    isNamedEffectFunction(decl.init)
+      ? ctx.emitNamedEffectFunction(decl.init, idName)
+      : ctx.emitBindingValue(decl.init, Boolean(decl.typeAnnotation));
   return `${exp}${keyword} ${target}${typeAnn} = ${initExpr};`;
 }
 
