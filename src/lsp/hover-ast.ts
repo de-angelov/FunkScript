@@ -942,38 +942,79 @@ function findJsxAttributeInList(
   return null;
 }
 
+function firstJsxAttrHit<T>(
+  items: readonly T[],
+  visit: (item: T) => JsxAttrHit | null,
+): JsxAttrHit | null {
+  for (const item of items) {
+    const hit = visit(item);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function findJsxAttributeInBody(
+  body: Expression | BlockStatement,
+  posLine: number,
+  posCol: number,
+): JsxAttrHit | null {
+  return body.kind === "BlockStatement"
+    ? findJsxAttributeInBlock(body, posLine, posCol)
+    : findJsxAttributeInExpr(body, posLine, posCol);
+}
+
+function findJsxAttributeInEffectStatement(
+  stmt: Extract<Expression, { kind: "EffectBlockExpression" }>["body"][number],
+  posLine: number,
+  posCol: number,
+): JsxAttrHit | null {
+  switch (stmt.kind) {
+    case "EffectBindStatement":
+    case "EffectDiscardStatement":
+      return findJsxAttributeInExpr(stmt.effect, posLine, posCol);
+    case "EffectControlFlowStatement":
+      return findJsxAttributeInExpr(stmt.statement, posLine, posCol);
+    case "BindingDeclaration":
+      return findJsxAttributeInExpr(stmt.init, posLine, posCol);
+    case "AssignmentStatement":
+      return findJsxAttributeInExpr(stmt.value, posLine, posCol);
+    case "WhenStatement":
+      return (
+        findJsxAttributeInExpr(stmt.condition, posLine, posCol) ??
+        findJsxAttributeInBody(stmt.consequent, posLine, posCol)
+      );
+    default:
+      return null;
+  }
+}
+
 function findJsxAttributeInExpr(
   expr: Expression,
   posLine: number,
   posCol: number,
 ): JsxAttrHit | null {
   switch (expr.kind) {
-    case "JSXElement": {
-      const inAttrs = findJsxAttributeInList(
-        expr.openingElement.name,
-        expr.openingElement.attributes,
-        posLine,
-        posCol,
+    case "JSXElement":
+      return (
+        findJsxAttributeInList(
+          expr.openingElement.name,
+          expr.openingElement.attributes,
+          posLine,
+          posCol,
+        ) ??
+        firstJsxAttrHit(expr.children, (child) => {
+          if (
+            child.kind === "JSXElement" ||
+            child.kind === "JSXSelfClosingElement"
+          ) {
+            return findJsxAttributeInExpr(child, posLine, posCol);
+          }
+          if (child.kind === "JSXExpressionContainer") {
+            return findJsxAttributeInExpr(child.expression, posLine, posCol);
+          }
+          return null;
+        })
       );
-      if (inAttrs) return inAttrs;
-      for (const child of expr.children) {
-        if (
-          child.kind === "JSXElement" ||
-          child.kind === "JSXSelfClosingElement"
-        ) {
-          const nested = findJsxAttributeInExpr(child, posLine, posCol);
-          if (nested) return nested;
-        } else if (child.kind === "JSXExpressionContainer") {
-          const nested = findJsxAttributeInExpr(
-            child.expression,
-            posLine,
-            posCol,
-          );
-          if (nested) return nested;
-        }
-      }
-      return null;
-    }
     case "JSXSelfClosingElement":
       return findJsxAttributeInList(
         expr.name,
@@ -983,9 +1024,7 @@ function findJsxAttributeInExpr(
       );
     case "FunctionExpression":
     case "MutBlockExpression":
-      return expr.body.kind === "BlockStatement"
-        ? findJsxAttributeInBlock(expr.body, posLine, posCol)
-        : findJsxAttributeInExpr(expr.body, posLine, posCol);
+      return findJsxAttributeInBody(expr.body, posLine, posCol);
     case "PipelineExpression":
     case "BinaryExpression":
       return (
@@ -994,15 +1033,13 @@ function findJsxAttributeInExpr(
       );
     case "UnaryExpression":
       return findJsxAttributeInExpr(expr.argument, posLine, posCol);
-    case "CallExpression": {
-      const inCallee = findJsxAttributeInExpr(expr.callee, posLine, posCol);
-      if (inCallee) return inCallee;
-      for (const arg of expr.args) {
-        const inArg = findJsxAttributeInExpr(arg, posLine, posCol);
-        if (inArg) return inArg;
-      }
-      return null;
-    }
+    case "CallExpression":
+      return (
+        findJsxAttributeInExpr(expr.callee, posLine, posCol) ??
+        firstJsxAttrHit(expr.args, (arg) =>
+          findJsxAttributeInExpr(arg, posLine, posCol),
+        )
+      );
     case "MemberExpression":
       return findJsxAttributeInExpr(expr.object, posLine, posCol);
     case "IndexExpression":
@@ -1010,95 +1047,46 @@ function findJsxAttributeInExpr(
         findJsxAttributeInExpr(expr.object, posLine, posCol) ??
         findJsxAttributeInExpr(expr.index, posLine, posCol)
       );
-    case "RecordExpression": {
-      for (const entry of expr.entries) {
-        if (entry.kind === "ShorthandEntry") continue;
-        const inner =
-          entry.kind === "SpreadEntry" ? entry.argument : entry.value;
-        const found = findJsxAttributeInExpr(inner, posLine, posCol);
-        if (found) return found;
-      }
-      return null;
-    }
-    case "ArrayExpression": {
-      for (const el of expr.elements) {
-        const found = findJsxAttributeInExpr(el, posLine, posCol);
-        if (found) return found;
-      }
-      return null;
-    }
-    case "MatchExpression": {
-      const inSubj = expr.scrutinee
-        ? findJsxAttributeInExpr(expr.scrutinee, posLine, posCol)
-        : null;
-      if (inSubj) return inSubj;
-      for (const arm of expr.arms) {
-        if (arm.guard) {
-          const inGuard = findJsxAttributeInExpr(arm.guard, posLine, posCol);
-          if (inGuard) return inGuard;
-        }
-        const inBody =
-          arm.body.kind === "BlockStatement"
-            ? findJsxAttributeInBlock(arm.body, posLine, posCol)
-            : findJsxAttributeInExpr(arm.body, posLine, posCol);
-        if (inBody) return inBody;
-      }
-      return null;
-    }
-    case "EffectBlockExpression": {
-      for (const stmt of expr.body) {
-        if (
-          stmt.kind === "EffectBindStatement" ||
-          stmt.kind === "EffectDiscardStatement"
-        ) {
-          const found = findJsxAttributeInExpr(stmt.effect, posLine, posCol);
-          if (found) return found;
-        } else if (stmt.kind === "EffectControlFlowStatement") {
-          const found = findJsxAttributeInExpr(stmt.statement, posLine, posCol);
-          if (found) return found;
-        } else if (stmt.kind === "BindingDeclaration") {
-          const found = findJsxAttributeInExpr(stmt.init, posLine, posCol);
-          if (found) return found;
-        } else if (stmt.kind === "AssignmentStatement") {
-          const found = findJsxAttributeInExpr(stmt.value, posLine, posCol);
-          if (found) return found;
-        } else if (stmt.kind === "WhenStatement") {
-          const inCond = findJsxAttributeInExpr(
-            stmt.condition,
-            posLine,
-            posCol,
-          );
-          if (inCond) return inCond;
-          const inCons = stmt.isEarlyReturn
-            ? findJsxAttributeInExpr(
-                stmt.consequent as Expression,
-                posLine,
-                posCol,
-              )
-            : findJsxAttributeInBlock(
-                stmt.consequent as BlockStatement,
-                posLine,
-                posCol,
-              );
-          if (inCons) return inCons;
-        }
-      }
-      return findJsxAttributeInExpr(expr.finalExpression, posLine, posCol);
-    }
+    case "RecordExpression":
+      return firstJsxAttrHit(expr.entries, (entry) =>
+        entry.kind === "ShorthandEntry"
+          ? null
+          : findJsxAttributeInExpr(
+              entry.kind === "SpreadEntry" ? entry.argument : entry.value,
+              posLine,
+              posCol,
+            ),
+      );
+    case "ArrayExpression":
+      return firstJsxAttrHit(expr.elements, (el) =>
+        findJsxAttributeInExpr(el, posLine, posCol),
+      );
+    case "MatchExpression":
+      return (
+        (expr.scrutinee
+          ? findJsxAttributeInExpr(expr.scrutinee, posLine, posCol)
+          : null) ??
+        firstJsxAttrHit(
+          expr.arms,
+          (arm) =>
+            (arm.guard
+              ? findJsxAttributeInExpr(arm.guard, posLine, posCol)
+              : null) ?? findJsxAttributeInBody(arm.body, posLine, posCol),
+        )
+      );
+    case "EffectBlockExpression":
+      return (
+        firstJsxAttrHit(expr.body, (stmt) =>
+          findJsxAttributeInEffectStatement(stmt, posLine, posCol),
+        ) ?? findJsxAttributeInExpr(expr.finalExpression, posLine, posCol)
+      );
     case "StringLiteral":
-    case "TemplateLiteral": {
-      for (const part of expr.parts) {
-        if (part.kind === "StringInterpolationPart") {
-          const found = findJsxAttributeInExpr(
-            part.expression,
-            posLine,
-            posCol,
-          );
-          if (found) return found;
-        }
-      }
-      return null;
-    }
+    case "TemplateLiteral":
+      return firstJsxAttrHit(expr.parts, (part) =>
+        part.kind === "StringInterpolationPart"
+          ? findJsxAttributeInExpr(part.expression, posLine, posCol)
+          : null,
+      );
     default:
       return null;
   }
