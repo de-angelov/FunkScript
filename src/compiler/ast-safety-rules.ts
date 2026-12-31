@@ -14,6 +14,34 @@ import type { RuleDiagnostic } from "./rules/diagnostic.js";
 import { INPLACE_MUTATING_METHODS } from "./typescript7-mutation-receivers.js";
 import { throwingAccessorResolver } from "./throwing-accessors.js";
 
+const PURE_DATA_CONSTRUCTORS = new Map<string, ReadonlySet<string>>([
+  ["Option", new Set(["some", "none"])],
+  ["Chunk", new Set(["empty", "make"])],
+  ["HashMap", new Set(["empty", "make"])],
+  ["HashSet", new Set(["empty", "make"])],
+]);
+
+function isEffectMethod(
+  target: AstInspectNode | null,
+  method: string,
+): boolean {
+  const member = getMemberNames(target);
+  return (
+    (member?.object === "Effect" && member.property === method) ||
+    (target?.kind === "Identifier" && astName(target) === method)
+  );
+}
+
+function isPureDataConstructor(expr: AstInspectNode | null): boolean {
+  if (!expr || expr.kind !== "CallExpression") return false;
+  const member = getMemberNames(astChild(expr, "callee"));
+  return Boolean(
+    member?.object &&
+    member.property &&
+    PURE_DATA_CONSTRUCTORS.get(member.object)?.has(member.property),
+  );
+}
+
 /** Source-level checks with optional type information for mutation receivers. */
 export function createAstSafetyRule(
   ast: Program,
@@ -524,68 +552,32 @@ export function createAstSafetyRule(
         );
       }
 
-      // §1.13: Detached fibers
-      if (node.kind === "CallExpression") {
-        const c = astChild(node, "callee");
-        const cMember = getMemberNames(c);
-        if (
-          (cMember?.object === "Effect" && cMember.property === "forkDetach") ||
-          (c?.kind === "Identifier" && astName(c) === "forkDetach")
-        ) {
-          addAstDiag(
-            c?.span || node.span,
-            "DETACHED_FIBER",
-            "`Effect.forkDetach` creates a detached fiber nobody owns. It keeps running after its caller is interrupted. Use 'Effect.forkScoped' (tied to Scope) or 'Effect.forkChild' (tied to parent fiber) to ensure structured concurrency.",
-            "error",
-            "Detached fibers leak beyond the lifetime of the caller with no owner.",
-            "Use `Effect.forkScoped` (tied to Scope) or `Effect.forkChild` (tied to parent fiber), or long-lived background work in `Layer.effectDiscard(Effect.forkScoped(...))`.",
-          );
-        }
-      } else if (node.kind === "PipelineExpression") {
-        const r = astChild(node, "right");
-        const rMember = getMemberNames(r);
-        if (
-          (rMember?.object === "Effect" && rMember.property === "forkDetach") ||
-          (r?.kind === "Identifier" && astName(r) === "forkDetach")
-        ) {
-          addAstDiag(
-            r?.span || node.span,
-            "DETACHED_FIBER",
-            "`Effect.forkDetach` creates a detached fiber nobody owns. It keeps running after its caller is interrupted. Use 'Effect.forkScoped' (tied to Scope) or 'Effect.forkChild' (tied to parent fiber) to ensure structured concurrency.",
-            "error",
-            "Detached fibers leak beyond the lifetime of the caller with no owner.",
-            "Use `Effect.forkScoped` (tied to Scope) or `Effect.forkChild` (tied to parent fiber), or long-lived background work in `Layer.effectDiscard(Effect.forkScoped(...))`.",
-          );
-        } else if (r?.kind === "CallExpression") {
-          const c = astChild(r, "callee");
-          const cMember = getMemberNames(c);
-          if (
-            (cMember?.object === "Effect" &&
-              cMember.property === "forkDetach") ||
-            (c?.kind === "Identifier" && astName(c) === "forkDetach")
-          ) {
-            addAstDiag(
-              c?.span || r.span,
-              "DETACHED_FIBER",
-              "`Effect.forkDetach` creates a detached fiber nobody owns. It keeps running after its caller is interrupted. Use 'Effect.forkScoped' (tied to Scope) or 'Effect.forkChild' (tied to parent fiber) to ensure structured concurrency.",
-              "error",
-              "Detached fibers leak beyond the lifetime of the caller with no owner.",
-              "Use `Effect.forkScoped` (tied to Scope) or `Effect.forkChild` (tied to parent fiber), or long-lived background work in `Layer.effectDiscard(Effect.forkScoped(...))`.",
-            );
-          }
-        }
+      // §1.13: Detached fibers (CallExpression visitor handles `x |> Effect.forkDetach()`)
+      const detachedTarget =
+        node.kind === "CallExpression"
+          ? astChild(node, "callee")
+          : node.kind === "PipelineExpression"
+            ? (() => {
+                const right = astChild(node, "right");
+                return right?.kind !== "CallExpression" ? right : null;
+              })()
+            : null;
+      if (isEffectMethod(detachedTarget, "forkDetach")) {
+        addAstDiag(
+          detachedTarget?.span || node.span,
+          "DETACHED_FIBER",
+          "`Effect.forkDetach` creates a detached fiber nobody owns. It keeps running after its caller is interrupted. Use 'Effect.forkScoped' (tied to Scope) or 'Effect.forkChild' (tied to parent fiber) to ensure structured concurrency.",
+          "error",
+          "Detached fibers leak beyond the lifetime of the caller with no owner.",
+          "Use `Effect.forkScoped` (tied to Scope) or `Effect.forkChild` (tied to parent fiber), or long-lived background work in `Layer.effectDiscard(Effect.forkScoped(...))`.",
+        );
       }
 
       // § Pit of Success: Untyped literal error in Effect.fail
       if (node.kind === "CallExpression") {
         const callee = astChild(node, "callee");
-        const calleeMember = getMemberNames(callee);
-        const isFail =
-          (calleeMember?.object === "Effect" &&
-            calleeMember.property === "fail") ||
-          (callee?.kind === "Identifier" && astName(callee) === "fail");
         const args = astChildren(node, "args");
-        if (isFail && args.length > 0) {
+        if (isEffectMethod(callee, "fail") && args.length > 0) {
           const arg = args[0];
           if (
             arg &&
@@ -650,26 +642,6 @@ export function createAstSafetyRule(
     }
 
     // § Pit of Success: Eager evaluation in Effect.succeed
-    const isPureDataConstructor = (expr: unknown): boolean => {
-      if (!expr || typeof expr !== "object") return false;
-      const e = expr as Record<string, unknown>;
-      if (e.kind !== "CallExpression") return false;
-      const c = e.callee as Record<string, unknown> | undefined;
-      if (c?.kind === "MemberExpression") {
-        const obj = (c.object as { name?: string } | undefined)?.name;
-        const prop = (c.property as { name?: string } | undefined)?.name;
-        if (obj === "Option" && (prop === "some" || prop === "none"))
-          return true;
-        if (obj === "Chunk" && (prop === "empty" || prop === "make"))
-          return true;
-        if (obj === "HashMap" && (prop === "empty" || prop === "make"))
-          return true;
-        if (obj === "HashSet" && (prop === "empty" || prop === "make"))
-          return true;
-      }
-      return false;
-    };
-
     let succeedCallee: AstInspectNode | null = null;
     let succeedValue: AstInspectNode | null = null;
     if (node.kind === "CallExpression") {
@@ -679,14 +651,8 @@ export function createAstSafetyRule(
       succeedCallee = astChild(node, "right");
       succeedValue = astChild(node, "left");
     }
-    const succeedMember = getMemberNames(succeedCallee);
-    const isSucceed =
-      (succeedMember?.object === "Effect" &&
-        succeedMember.property === "succeed") ||
-      (succeedCallee?.kind === "Identifier" &&
-        astName(succeedCallee) === "succeed");
     if (
-      isSucceed &&
+      isEffectMethod(succeedCallee, "succeed") &&
       succeedValue &&
       ((succeedValue.kind === "CallExpression" &&
         !isPureDataConstructor(succeedValue)) ||
