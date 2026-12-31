@@ -252,7 +252,7 @@ export loadPage = (id: String) =>
 
 ### [Guardrails on by default](./reference/diagnostics/)
 
-No `any` leaking in from untyped values. `Effect.run*` is only allowed in entry modules. Detached fibers and unbounded concurrency are flagged.
+No `any` leaking in from untyped values, and `Effect.run*` stays in entry modules. Enforce architectural rules in [funkscript.config.json](./reference/configuration/) — ban `ts { }`, `globalThis`, early returns, or typed holes across your codebase.
 
 </section>
 
