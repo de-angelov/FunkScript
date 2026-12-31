@@ -42,6 +42,204 @@ export function buildPrimitiveTypeHints(
   ];
 }
 
+type BannedSyntaxRule = {
+  matchesMessage: (msg: string) => boolean;
+  buildEdit: (
+    diagnostic: DiagnosticInput,
+    lineText: string,
+    startIdx: number,
+    rest: string,
+  ) => SuggestedEdit | undefined;
+};
+
+function lineEdit(
+  diagnostic: DiagnosticInput,
+  startColumn: number,
+  length: number,
+  replacement: string,
+  description: string,
+): SuggestedEdit {
+  return {
+    file: diagnostic.file,
+    startLine: diagnostic.line,
+    startColumn,
+    endLine: diagnostic.line,
+    endColumn: startColumn + length,
+    replacement,
+    description,
+  };
+}
+
+function prefixRule(
+  matchesMessage: (msg: string) => boolean,
+  prefix: string,
+  replacement: string,
+  description: string,
+): BannedSyntaxRule {
+  return {
+    matchesMessage,
+    buildEdit: (diagnostic, _lineText, _startIdx, rest) =>
+      rest.startsWith(prefix)
+        ? lineEdit(
+            diagnostic,
+            diagnostic.column,
+            prefix.length,
+            replacement,
+            description,
+          )
+        : undefined,
+  };
+}
+
+function operatorSearchRule(
+  messagePrefix: string,
+  op: string,
+  replacement: string,
+  description: string,
+): BannedSyntaxRule {
+  return {
+    matchesMessage: (msg) => msg.startsWith(messagePrefix),
+    buildEdit: (diagnostic, lineText, startIdx) => {
+      const fromCursor = lineText.indexOf(op, startIdx);
+      const opIdx = fromCursor !== -1 ? fromCursor : lineText.indexOf(op);
+      return opIdx !== -1
+        ? lineEdit(diagnostic, opIdx + 1, op.length, replacement, description)
+        : undefined;
+    },
+  };
+}
+
+const BANNED_SYNTAX_RULES: readonly BannedSyntaxRule[] = [
+  {
+    matchesMessage: (msg) =>
+      msg === BANNED_KEYWORDS.let || msg === BANNED_KEYWORDS.const,
+    buildEdit: (diagnostic, _lineText, _startIdx, rest) => {
+      const m = /^(let|const)\s+/.exec(rest);
+      return m
+        ? lineEdit(
+            diagnostic,
+            diagnostic.column,
+            m[0].length,
+            "",
+            `Remove '${m[1]}' (FunkScript bindings are immutable by default)`,
+          )
+        : undefined;
+    },
+  },
+  {
+    matchesMessage: (msg) => msg === BANNED_KEYWORDS.var,
+    buildEdit: (diagnostic, _lineText, _startIdx, rest) =>
+      /^var\b/.test(rest)
+        ? lineEdit(
+            diagnostic,
+            diagnostic.column,
+            3,
+            "mut",
+            "Replace 'var' with 'mut'",
+          )
+        : undefined,
+  },
+  {
+    matchesMessage: (msg) => msg === BANNED_KEYWORDS.return,
+    buildEdit: (diagnostic, _lineText, _startIdx, rest) =>
+      /^return\b/.test(rest)
+        ? lineEdit(
+            diagnostic,
+            diagnostic.column,
+            6,
+            "=>",
+            "Replace 'return' with '=>'",
+          )
+        : undefined,
+  },
+  {
+    matchesMessage: (msg) => msg === BANNED_KEYWORDS.type,
+    buildEdit: (diagnostic, _lineText, _startIdx, rest) =>
+      /^type\b/.test(rest)
+        ? lineEdit(
+            diagnostic,
+            diagnostic.column,
+            4,
+            "schema",
+            "Replace 'type' with 'schema'",
+          )
+        : undefined,
+  },
+  prefixRule(
+    (msg) => msg === BANNED_SYMBOLS["&&"],
+    "&&",
+    "and",
+    "Replace '&&' with 'and'",
+  ),
+  prefixRule(
+    (msg) => msg === BANNED_SYMBOLS["||"],
+    "||",
+    "or",
+    "Replace '||' with 'or'",
+  ),
+  {
+    matchesMessage: (msg) => msg === BANNED_SYMBOLS["!"],
+    buildEdit: (diagnostic, _lineText, _startIdx, rest) =>
+      rest.startsWith("!") && !rest.startsWith("!=")
+        ? lineEdit(
+            diagnostic,
+            diagnostic.column,
+            1,
+            rest.startsWith("! ") ? "not" : "not ",
+            "Replace '!' with 'not'",
+          )
+        : undefined,
+  },
+  prefixRule(
+    (msg) => msg === BANNED_SYMBOLS["==="],
+    "===",
+    "@=",
+    "Replace '===' with '@='",
+  ),
+  prefixRule(
+    (msg) => msg === BANNED_SYMBOLS["!=="],
+    "!==",
+    "@!",
+    "Replace '!==' with '@!'",
+  ),
+  prefixRule(
+    (msg) => msg === BANNED_SYMBOLS["=="],
+    "==",
+    "#=",
+    "Replace '==' with '#=' (value equality)",
+  ),
+  prefixRule(
+    (msg) => msg === BANNED_SYMBOLS["!="],
+    "!=",
+    "#!",
+    "Replace '!=' with '#!' (value inequality)",
+  ),
+  prefixRule(
+    (msg) => msg === BANNED_SYMBOLS[";"],
+    ";",
+    "",
+    "Remove semicolon (FunkScript uses newlines)",
+  ),
+  prefixRule(
+    (msg) => msg.startsWith("Tabs are not allowed"),
+    "\t",
+    "  ",
+    "Replace tab with 2 spaces",
+  ),
+  operatorSearchRule(
+    "Reference identity operator '@='",
+    "@=",
+    "#=",
+    "Replace '@=' with '#=' for value equality",
+  ),
+  operatorSearchRule(
+    "Reference identity operator '@!'",
+    "@!",
+    "#!",
+    "Replace '@!' with '#!' for value inequality",
+  ),
+];
+
 export function buildBannedSyntaxHints(
   diagnostic: DiagnosticInput,
   coreMsg: string,
@@ -53,188 +251,11 @@ export function buildBannedSyntaxHints(
   const edits: SuggestedEdit[] = [];
 
   if (lineText) {
-    if (coreMsg === BANNED_KEYWORDS.let || coreMsg === BANNED_KEYWORDS.const) {
-      const m = /^(let|const)\s+/.exec(rest);
-      if (m) {
-        edits.push({
-          file: diagnostic.file,
-          startLine: diagnostic.line,
-          startColumn: diagnostic.column,
-          endLine: diagnostic.line,
-          endColumn: diagnostic.column + m[0].length,
-          replacement: "",
-          description: `Remove '${m[1]}' (FunkScript bindings are immutable by default)`,
-        });
-      }
-    } else if (coreMsg === BANNED_KEYWORDS.var) {
-      const m = /^var\b/.exec(rest);
-      if (m) {
-        edits.push({
-          file: diagnostic.file,
-          startLine: diagnostic.line,
-          startColumn: diagnostic.column,
-          endLine: diagnostic.line,
-          endColumn: diagnostic.column + 3,
-          replacement: "mut",
-          description: "Replace 'var' with 'mut'",
-        });
-      }
-    } else if (coreMsg === BANNED_KEYWORDS.return) {
-      const m = /^return\b/.exec(rest);
-      if (m) {
-        edits.push({
-          file: diagnostic.file,
-          startLine: diagnostic.line,
-          startColumn: diagnostic.column,
-          endLine: diagnostic.line,
-          endColumn: diagnostic.column + 6,
-          replacement: "=>",
-          description: "Replace 'return' with '=>'",
-        });
-      }
-    } else if (coreMsg === BANNED_KEYWORDS.type) {
-      const m = /^type\b/.exec(rest);
-      if (m) {
-        edits.push({
-          file: diagnostic.file,
-          startLine: diagnostic.line,
-          startColumn: diagnostic.column,
-          endLine: diagnostic.line,
-          endColumn: diagnostic.column + 4,
-          replacement: "schema",
-          description: "Replace 'type' with 'schema'",
-        });
-      }
-    } else if (coreMsg === BANNED_SYMBOLS["&&"] && rest.startsWith("&&")) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 2,
-        replacement: "and",
-        description: "Replace '&&' with 'and'",
-      });
-    } else if (coreMsg === BANNED_SYMBOLS["||"] && rest.startsWith("||")) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 2,
-        replacement: "or",
-        description: "Replace '||' with 'or'",
-      });
-    } else if (
-      coreMsg === BANNED_SYMBOLS["!"] &&
-      rest.startsWith("!") &&
-      !rest.startsWith("!=")
-    ) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 1,
-        replacement: rest.startsWith("! ") ? "not" : "not ",
-        description: "Replace '!' with 'not'",
-      });
-    } else if (coreMsg === BANNED_SYMBOLS["==="] && rest.startsWith("===")) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 3,
-        replacement: "@=",
-        description: "Replace '===' with '@='",
-      });
-    } else if (coreMsg === BANNED_SYMBOLS["!=="] && rest.startsWith("!==")) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 3,
-        replacement: "@!",
-        description: "Replace '!==' with '@!'",
-      });
-    } else if (coreMsg === BANNED_SYMBOLS["=="] && rest.startsWith("==")) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 2,
-        replacement: "#=",
-        description: "Replace '==' with '#=' (value equality)",
-      });
-    } else if (coreMsg === BANNED_SYMBOLS["!="] && rest.startsWith("!=")) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 2,
-        replacement: "#!",
-        description: "Replace '!=' with '#!' (value inequality)",
-      });
-    } else if (coreMsg === BANNED_SYMBOLS[";"] && rest.startsWith(";")) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 1,
-        replacement: "",
-        description: "Remove semicolon (FunkScript uses newlines)",
-      });
-    } else if (
-      coreMsg.startsWith("Tabs are not allowed") &&
-      rest.startsWith("\t")
-    ) {
-      edits.push({
-        file: diagnostic.file,
-        startLine: diagnostic.line,
-        startColumn: diagnostic.column,
-        endLine: diagnostic.line,
-        endColumn: diagnostic.column + 1,
-        replacement: "  ",
-        description: "Replace tab with 2 spaces",
-      });
-    } else if (coreMsg.startsWith("Reference identity operator '@='")) {
-      const opIdx =
-        lineText.indexOf("@=", startIdx) !== -1
-          ? lineText.indexOf("@=", startIdx)
-          : lineText.indexOf("@=");
-      if (opIdx !== -1) {
-        edits.push({
-          file: diagnostic.file,
-          startLine: diagnostic.line,
-          startColumn: opIdx + 1,
-          endLine: diagnostic.line,
-          endColumn: opIdx + 3,
-          replacement: "#=",
-          description: "Replace '@=' with '#=' for value equality",
-        });
-      }
-    } else if (coreMsg.startsWith("Reference identity operator '@!'")) {
-      const opIdx =
-        lineText.indexOf("@!", startIdx) !== -1
-          ? lineText.indexOf("@!", startIdx)
-          : lineText.indexOf("@!");
-      if (opIdx !== -1) {
-        edits.push({
-          file: diagnostic.file,
-          startLine: diagnostic.line,
-          startColumn: opIdx + 1,
-          endLine: diagnostic.line,
-          endColumn: opIdx + 3,
-          replacement: "#!",
-          description: "Replace '@!' with '#!' for value inequality",
-        });
-      }
-    }
+    const rule = BANNED_SYNTAX_RULES.find((entry) =>
+      entry.matchesMessage(coreMsg),
+    );
+    const edit = rule?.buildEdit(diagnostic, lineText, startIdx, rest);
+    if (edit) edits.push(edit);
   }
 
   return [
