@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <title>FunkScript</title>
+  <defs>
+    <linearGradient id="f-sun" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fecd2b"/>
+      <stop offset="0.52" stop-color="#fe9037"/>
+      <stop offset="1" stop-color="#f55574"/>
+    </linearGradient>
+
+    <radialGradient id="f-core" cx="38%" cy="32%" r="72%">
+      <stop offset="0" stop-color="#371754"/>
+      <stop offset="1" stop-color="#220c36"/>
+    </radialGradient>
+
+    <!-- Teal 3-face bevels (matching hero-logo.svg) -->
+    <linearGradient id="f-t-top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7be8e0"/><stop offset="1" stop-color="#56cfc8"/>
+    </linearGradient>
+    <linearGradient id="f-t-ul" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#5bd2ca"/><stop offset="1" stop-color="#3cb7bf"/>
+    </linearGradient>
+    <linearGradient id="f-t-ll" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38aeb8"/><stop offset="1" stop-color="#298d9e"/>
+    </linearGradient>
+
+    <!-- Purple 3-face bevels (matching hero-logo.svg) -->
+    <linearGradient id="f-p-ur" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a656e2"/><stop offset="1" stop-color="#8b3dc6"/>
+    </linearGradient>
+    <linearGradient id="f-p-lr" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#8537be"/><stop offset="1" stop-color="#6b24a0"/>
+    </linearGradient>
+    <linearGradient id="f-p-bot" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b1c8c"/><stop offset="1" stop-color="#6e27a4"/>
+    </linearGradient>
+
+    <clipPath id="f-hex-clip">
+      <path d="M58.75 32.97Q60.50 36.00 58.75 39.03L48.00 57.65Q46.25 60.68 42.75 60.68L21.25 60.68Q17.75 60.68 16.00 57.65L5.25 39.03Q3.50 36.00 5.25 32.97L16.00 14.35Q17.75 11.32 21.25 11.32L42.75 11.32Q46.25 11.32 48.00 14.35Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Sunset crown peeking cleanly above the hex badge -->
+  <path fill="url(#f-sun)" d="M16.5 9.2 C22.5 1.8 41.5 1.8 47.5 9.2 Z"/>
+
+  <!-- 6-Face Precision-Faceted Hexagonal Frame (3 Teal + 3 Purple, BL <-> TR vertex split) -->
+  <g clip-path="url(#f-hex-clip)">
+    <polygon points="0,0 52.78,0 15.83,64 0,64" fill="#46bec4"/>
+    <polygon points="52.78,0 64,0 64,64 15.83,64" fill="#772eb0"/>
+    <path fill="url(#f-t-top)" d="M16.00 8.29L48.00 8.29L41.00 20.41L23.00 20.41Z"/>
+    <path fill="url(#f-t-ul)"  d="M0.00 36.00L16.00 8.29L23.00 20.41L14.00 36.00Z"/>
+    <path fill="url(#f-t-ll)"  d="M16.00 63.71L0.00 36.00L14.00 36.00L23.00 51.59Z"/>
+    <path fill="url(#f-p-ur)"  d="M48.00 8.29L64.00 36.00L50.00 36.00L41.00 20.41Z"/>
+    <path fill="url(#f-p-lr)"  d="M64.00 36.00L48.00 63.71L41.00 51.59L50.00 36.00Z"/>
+    <path fill="url(#f-p-bot)" d="M48.00 63.71L16.00 63.71L23.00 51.59L41.00 51.59Z"/>
+  </g>
+
+  <!-- Deep Plum Core + Subtle Inner Rim Bevel & Warm Cream Pipe |> Glyph -->
+  <path fill="url(#f-core)" d="M51.75 33.83Q53.00 36.00 51.75 38.17L43.75 52.02Q42.50 54.19 40.00 54.19L24.00 54.19Q21.50 54.19 20.25 52.02L12.25 38.17Q11.00 36.00 12.25 33.83L20.25 19.98Q21.50 17.81 24.00 17.81L40.00 17.81Q42.50 17.81 43.75 19.98Z"/>
+  <path fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="0.5" stroke-linejoin="round" d="M51.75 33.83Q53.00 36.00 51.75 38.17L43.75 52.02Q42.50 54.19 40.00 54.19L24.00 54.19Q21.50 54.19 20.25 52.02L12.25 38.17Q11.00 36.00 12.25 33.83L20.25 19.98Q21.50 17.81 24.00 17.81L40.00 17.81Q42.50 17.81 43.75 19.98Z"/>
+  <g fill="#fdf7f0">
+    <path d="M21.40 26.90Q21.40 25.80 22.50 25.80L25.10 25.80Q26.20 25.80 26.20 26.90L26.20 45.10Q26.20 46.20 25.10 46.20L22.50 46.20Q21.40 46.20 21.40 45.10Z"/>
+    <path d="M29.60 26.80Q29.60 25.80 30.43 26.36L43.47 35.11Q44.80 36.00 43.47 36.89L30.43 45.64Q29.60 46.20 29.60 45.20L29.60 41.22Q29.60 40.42 30.26 39.97L36.19 36.00L30.26 32.03Q29.60 31.58 29.60 30.78Z"/>
+  </g>
+</svg>

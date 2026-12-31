@@ -1,46 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="728" viewBox="306 38 920 728">
-  <title>FunkScript chameleon</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>FunkScript</title>
   <defs>
-    <linearGradient id="tail" x1="0" y1="1" x2="1" y2="0">
-      <stop stop-color="#35adc0"/><stop offset="1" stop-color="#60c9bf"/>
+    <linearGradient id="f-sun" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fecd2b"/>
+      <stop offset="0.52" stop-color="#fe9037"/>
+      <stop offset="1" stop-color="#f55574"/>
     </linearGradient>
-    <linearGradient id="body" x1="0" y1="1" x2="1" y2="0">
-      <stop stop-color="#7932ad"/><stop offset="1" stop-color="#883bbe"/>
+
+    <radialGradient id="f-core" cx="38%" cy="32%" r="72%">
+      <stop offset="0" stop-color="#371754"/>
+      <stop offset="1" stop-color="#220c36"/>
+    </radialGradient>
+
+    <!-- Teal 3-face bevels (matching hero-logo.svg) -->
+    <linearGradient id="f-t-top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7be8e0"/><stop offset="1" stop-color="#56cfc8"/>
     </linearGradient>
-    <linearGradient id="face" x1="0" y1="0" x2=".8" y2="1">
-      <stop stop-color="#7c34b3"/><stop offset="1" stop-color="#9746c9"/>
+    <linearGradient id="f-t-ul" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#5bd2ca"/><stop offset="1" stop-color="#3cb7bf"/>
     </linearGradient>
-    <linearGradient id="sky" x2="0" y2="1">
-      <stop stop-color="#f55870"/><stop offset=".57" stop-color="#f54f77"/>
-      <stop offset=".58" stop-color="#ed3985"/><stop offset="1" stop-color="#ef4088"/>
+    <linearGradient id="f-t-ll" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38aeb8"/><stop offset="1" stop-color="#298d9e"/>
     </linearGradient>
+
+    <!-- Purple 3-face bevels (matching hero-logo.svg) -->
+    <linearGradient id="f-p-ur" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a656e2"/><stop offset="1" stop-color="#8b3dc6"/>
+    </linearGradient>
+    <linearGradient id="f-p-lr" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#8537be"/><stop offset="1" stop-color="#6b24a0"/>
+    </linearGradient>
+    <linearGradient id="f-p-bot" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b1c8c"/><stop offset="1" stop-color="#6e27a4"/>
+    </linearGradient>
+
+    <clipPath id="f-hex-clip">
+      <path d="M58.75 32.97Q60.50 36.00 58.75 39.03L48.00 57.65Q46.25 60.68 42.75 60.68L21.25 60.68Q17.75 60.68 16.00 57.65L5.25 39.03Q3.50 36.00 5.25 32.97L16.00 14.35Q17.75 11.32 21.25 11.32L42.75 11.32Q46.25 11.32 48.00 14.35Z"/>
+    </clipPath>
   </defs>
 
-  <!-- Sunset -->
-  <path fill="#ffce28" d="M453 191C610 -4 915 -4 1072 191Z"/>
-  <path fill="#ff9237" d="M441 205H1082Q1113 247 1132 295H1007L850 238L861 295H387Q409 245 441 205Z"/>
-  <path fill="#fb6e65" d="M381 309H864L869 336L736 370L751 387H357Q365 346 381 309ZM1039 309H1137Q1147 339 1153 371H1126Z"/>
-  <path fill="url(#sky)" d="M354 401H764L796 438Q706 459 632 530L569 438H428L354 524Q344 465 354 401Z"/>
+  <!-- Sunset crown peeking cleanly above the hex badge -->
+  <path fill="url(#f-sun)" d="M16.5 9.2 C22.5 1.8 41.5 1.8 47.5 9.2 Z"/>
 
-  <!-- Folded tail -->
-  <path fill="#401e50" d="M364 605L419 482H575L609 532L534 651Q532 654 529 654H420Z"/>
-  <path fill="#7e36b2" d="M541 493H582L609 532L602 544Z"/>
-  <path fill="url(#tail)" d="M348 664L313 606Q312 603 314 601L435 459Q437 457 440 457H555Q558 457 560 460L582 493H427Q423 493 422 496L373 603Z"/>
-  <path fill="#fff9f1" d="M464 511H492Q495 511 496 514L532 603H546L533 626H515L492 567L455 626H429L483 544L478 531H457Z"/>
+  <!-- 6-Face Precision-Faceted Hexagonal Frame (3 Teal + 3 Purple, BL <-> TR vertex split) -->
+  <g clip-path="url(#f-hex-clip)">
+    <polygon points="0,0 52.78,0 15.83,64 0,64" fill="#46bec4"/>
+    <polygon points="52.78,0 64,0 64,64 15.83,64" fill="#772eb0"/>
+    <path fill="url(#f-t-top)" d="M16.00 8.29L48.00 8.29L41.00 20.41L23.00 20.41Z"/>
+    <path fill="url(#f-t-ul)"  d="M0.00 36.00L16.00 8.29L23.00 20.41L14.00 36.00Z"/>
+    <path fill="url(#f-t-ll)"  d="M16.00 63.71L0.00 36.00L14.00 36.00L23.00 51.59Z"/>
+    <path fill="url(#f-p-ur)"  d="M48.00 8.29L64.00 36.00L50.00 36.00L41.00 20.41Z"/>
+    <path fill="url(#f-p-lr)"  d="M64.00 36.00L48.00 63.71L41.00 51.59L50.00 36.00Z"/>
+    <path fill="url(#f-p-bot)" d="M48.00 63.71L16.00 63.71L23.00 51.59L41.00 51.59Z"/>
+  </g>
 
-  <!-- Body and feet -->
-  <path fill="url(#body)" d="M348 664L373 603L451 679H545L624 560Q704 479 792 458L882 515L846 469Q844 466 848 464L918 425L965 560L915 667L956 720H999Q1004 720 1007 724L1031 756Q1034 760 1029 760H907Q902 760 899 756L850 690Q846 684 849 678L881 605L818 678L749 688L784 628Q787 623 784 619L773 604H670L614 698L570 756Q567 760 562 760H407Q403 760 401 757Z"/>
-  <path fill="#60cbc3" d="M643 542Q664 522 686 507L755 599ZM715 488Q741 474 768 465L824 581Z"/>
-  <path fill="#9042c7" d="M611 754L683 631Q686 626 692 626H749Q756 626 752 632L701 720H752Q758 720 761 724L785 756Q788 760 783 760H615Q608 760 611 754Z"/>
-
-  <!-- Crest and face -->
-  <path fill="url(#tail)" d="M771 381Q769 378 773 377L892 348L903 398L835 455Z"/>
-  <path fill="#7f35b2" d="M834 452L897 400L873 268Q872 263 876 265L1024 320L1101 374Q1104 376 1102 379H914L904 389L906 400L836 456Z"/>
-  <path fill="url(#face)" d="M898 436L918 425L942 487Q944 492 950 492H1067Q1071 492 1074 487L1101 438Q1103 434 1109 436L1191 507Q1194 510 1191 514L1153 565Q1151 567 1147 567L957 586L912 501Z"/>
-  <path fill="#401e50" d="M1030 514Q1027 509 1040 509L1055 519Q1058 521 1064 521H1186L1178 531H1060Q1054 531 1049 528Z"/>
-  <ellipse fill="#401e50" cx="1146" cy="494" rx="8.5" ry="6.5" transform="rotate(39 1146 494)"/>
-
-  <!-- Sunglasses -->
-  <path fill="#401e50" d="M922 389L1217 387Q1222 387 1220 392L1185 472Q1183 476 1179 476H1171L1113 425H1095L1066 475Q1064 479 1059 479H957Q952 479 950 474L918 396Q916 390 922 389Z"/>
-  <path fill="#fff9f1" d="M1005 405H1025L997 461H976Z"/>
+  <!-- Deep Plum Core + Subtle Inner Rim Bevel & Warm Cream Pipe |> Glyph -->
+  <path fill="url(#f-core)" d="M51.75 33.83Q53.00 36.00 51.75 38.17L43.75 52.02Q42.50 54.19 40.00 54.19L24.00 54.19Q21.50 54.19 20.25 52.02L12.25 38.17Q11.00 36.00 12.25 33.83L20.25 19.98Q21.50 17.81 24.00 17.81L40.00 17.81Q42.50 17.81 43.75 19.98Z"/>
+  <path fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="0.5" stroke-linejoin="round" d="M51.75 33.83Q53.00 36.00 51.75 38.17L43.75 52.02Q42.50 54.19 40.00 54.19L24.00 54.19Q21.50 54.19 20.25 52.02L12.25 38.17Q11.00 36.00 12.25 33.83L20.25 19.98Q21.50 17.81 24.00 17.81L40.00 17.81Q42.50 17.81 43.75 19.98Z"/>
+  <g fill="#fdf7f0">
+    <path d="M21.40 26.90Q21.40 25.80 22.50 25.80L25.10 25.80Q26.20 25.80 26.20 26.90L26.20 45.10Q26.20 46.20 25.10 46.20L22.50 46.20Q21.40 46.20 21.40 45.10Z"/>
+    <path d="M29.60 26.80Q29.60 25.80 30.43 26.36L43.47 35.11Q44.80 36.00 43.47 36.89L30.43 45.64Q29.60 46.20 29.60 45.20L29.60 41.22Q29.60 40.42 30.26 39.97L36.19 36.00L30.26 32.03Q29.60 31.58 29.60 30.78Z"/>
+  </g>
 </svg>

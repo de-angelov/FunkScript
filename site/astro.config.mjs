@@ -34,8 +34,8 @@ export default defineConfig({
           ? "FunkScript (main)"
           : "FunkScript Preview",
       logo: {
-        src: "./src/assets/mascotv2.svg",
-        alt: "FunkScript mascot: a purple chameleon in sunglasses under a sunset",
+        src: "./src/assets/logo-mark.svg",
+        alt: "FunkScript pipe mark",
       },
       customCss: ["./src/styles/mascot.css"],
       expressiveCode: {

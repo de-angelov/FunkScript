@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="548" viewBox="0 0 640 548">
+  <title>FunkScript</title>
+  <defs>
+    <clipPath id="sun-clip">
+      <circle cx="320.0" cy="286.0" r="268.0"/>
+    </clipPath>
+    <clipPath id="hex-out">
+      <path d="M515.25 332.84Q524.00 348.00 515.25 363.16L430.75 509.51Q422.00 524.67 404.50 524.67L235.50 524.67Q218.00 524.67 209.25 509.51L124.75 363.16Q116.00 348.00 124.75 332.84L209.25 186.49Q218.00 171.33 235.50 171.33L404.50 171.33Q422.00 171.33 430.75 186.49Z"/>
+    </clipPath>
+
+    <!-- Exact 14px concentric hexagonal knockout separating sunset from gem -->
+    <mask id="sun-knockout" maskUnits="userSpaceOnUse">
+      <rect width="640" height="550" fill="#fff"/>
+      <path fill="#000" d="M528.17 327.22Q540.17 348.00 528.17 368.78L442.08 517.88Q430.08 538.67 406.08 538.67L233.92 538.67Q209.92 538.67 197.92 517.88L111.83 368.78Q99.83 348.00 111.83 327.22L197.92 178.12Q209.92 157.33 233.92 157.33L406.08 157.33Q430.08 157.33 442.08 178.12Z"/>
+    </mask>
+
+    <!-- Deep plum core with subtle radial depth -->
+    <radialGradient id="core-bg" cx="38%" cy="32%" r="72%">
+      <stop offset="0" stop-color="#371754"/>
+      <stop offset="1" stop-color="#220c36"/>
+    </radialGradient>
+
+    <!-- Teal 3-face precision bevels -->
+    <linearGradient id="t-top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7be8e0"/><stop offset="1" stop-color="#56cfc8"/>
+    </linearGradient>
+    <linearGradient id="t-ul" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#5bd2ca"/><stop offset="1" stop-color="#3cb7bf"/>
+    </linearGradient>
+    <linearGradient id="t-ll" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38aeb8"/><stop offset="1" stop-color="#298d9e"/>
+    </linearGradient>
+
+    <!-- Purple 3-face precision bevels -->
+    <linearGradient id="p-ur" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a656e2"/><stop offset="1" stop-color="#8b3dc6"/>
+    </linearGradient>
+    <linearGradient id="p-lr" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#8537be"/><stop offset="1" stop-color="#6b24a0"/>
+    </linearGradient>
+    <linearGradient id="p-bot" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b1c8c"/><stop offset="1" stop-color="#6e27a4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Synthwave 5-Band Retro Sunset (Slit 2 locked to hex top, Band 5 flush with hex midline!) -->
+  <g id="sunset" clip-path="url(#sun-clip)" mask="url(#sun-knockout)">
+    <rect x="0" y="18"  width="640" height="82" fill="#fecd2b"/>
+    <rect x="0" y="112" width="640" height="48" fill="#fe9037"/>
+    <rect x="0" y="172" width="640" height="50" fill="#fd7063"/>
+    <rect x="0" y="234" width="640" height="50" fill="#f55574"/>
+    <rect x="0" y="296" width="640" height="52" fill="#eb438a"/>
+  </g>
+
+  <!-- 2. 6-Face Precision-Faceted Hexagonal Frame (3 Teal + 3 Purple, BL <-> TR vertex split) -->
+  <g id="hex-frame" clip-path="url(#hex-out)">
+    <polygon points="0,120 451.6,120 197.6,560 0,560"   fill="#46bec4"/>
+    <polygon points="451.6,120 640,120 640,560 197.6,560" fill="#772eb0"/>
+    <path fill="url(#t-top)" d="M206.00 150.55L434.00 150.55L385.00 235.42L255.00 235.42Z"/>
+    <path fill="url(#t-ul)"  d="M92.00 348.00L206.00 150.55L255.00 235.42L190.00 348.00Z"/>
+    <path fill="url(#t-ll)"  d="M206.00 545.45L92.00 348.00L190.00 348.00L255.00 460.58Z"/>
+    <path fill="url(#p-ur)"  d="M434.00 150.55L548.00 348.00L450.00 348.00L385.00 235.42Z"/>
+    <path fill="url(#p-lr)"  d="M548.00 348.00L434.00 545.45L385.00 460.58L450.00 348.00Z"/>
+    <path fill="url(#p-bot)" d="M434.00 545.45L206.00 545.45L255.00 460.58L385.00 460.58Z"/>
+  </g>
+
+  <!-- 3. Deep Plum Core + Subtle Inner Rim Bevel -->
+  <g id="core">
+    <path fill="url(#core-bg)" d="M464.00 337.61Q470.00 348.00 464.00 358.39L401.00 467.51Q395.00 477.90 383.00 477.90L257.00 477.90Q245.00 477.90 239.00 467.51L176.00 358.39Q170.00 348.00 176.00 337.61L239.00 228.49Q245.00 218.10 257.00 218.10L383.00 218.10Q395.00 218.10 401.00 228.49Z"/>
+    <path fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="3.5" stroke-linejoin="round" d="M464.00 337.61Q470.00 348.00 464.00 358.39L401.00 467.51Q395.00 477.90 383.00 477.90L257.00 477.90Q245.00 477.90 239.00 467.51L176.00 358.39Q170.00 348.00 176.00 337.61L239.00 228.49Q245.00 218.10 257.00 218.10L383.00 218.10Q395.00 218.10 401.00 228.49Z"/>
+  </g>
+
+  <!-- 4. Crisp Warm Cream |> Pipe (matching small nav/favicon mark) -->
+  <g id="pipe" fill="#fdf7f0">
+    <path d="M243.57 283.36Q243.57 275.14 251.79 275.14L270.36 275.14Q278.57 275.14 278.57 283.36L278.57 412.64Q278.57 420.86 270.36 420.86L251.79 420.86Q243.57 420.86 243.57 412.64Z"/>
+    <path d="M303.57 282.29Q303.57 275.14 309.50 279.12L403.25 342.03Q412.14 348.00 403.25 353.97L309.50 416.88Q303.57 420.86 303.57 413.71L303.57 384.42Q303.57 378.71 308.32 375.52L349.33 348.00L308.32 320.48Q303.57 317.29 303.57 311.58Z"/>
+  </g>
+</svg>

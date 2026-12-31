@@ -8,8 +8,8 @@ hero:
     <strong class="funk-promise">Functional programming for TypeScript.</strong>
     FunkScript is a functional language built on <a href="https://effect.website/">Effect</a>, a TypeScript library for reliable apps. It compiles to plain TypeScript. Import any npm package, call your existing TypeScript code, and ship with Vite, Bun or Node.
   image:
-    file: ../../assets/mascotv2.svg
-    alt: FunkScript's purple chameleon
+    file: ../../assets/hero-logo.svg
+    alt: FunkScript hexagonal pipe logo with retro sunset
   actions:
     - text: Get started
       link: ./guides/overview/

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/de-angelov/FunkScript/main/site/src/assets/mascotv2.svg" alt="FunkScript's purple chameleon mascot wearing sunglasses" width="280">
+  <img src="https://raw.githubusercontent.com/de-angelov/FunkScript/main/site/src/assets/hero-logo.svg" alt="FunkScript hexagonal pipe logo with retro sunset" width="240">
 </p>
 
 <h1 align="center">FunkScript</h1>
