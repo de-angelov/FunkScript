@@ -1,9 +1,9 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import type * as SchemaAST from "effect/SchemaAST";
-import * as SchemaIssue from "effect/SchemaIssue";
+import type * as SchemaIssue from "effect/SchemaIssue";
 import { z } from "zod";
+import { externalIssuesToEffectIssue, formatEffectIssues } from "./issues.js";
 import { attachObjectFields, type ObjectProjection } from "./object-fields.js";
 import { wrapCallableEffectSchema } from "./callable-schema.js";
 
@@ -22,45 +22,11 @@ export interface ZodEffectSchema<Output, Input = unknown> extends Schema.Codec<
   readonly "~standard"?: z.ZodTypeAny["~standard"];
 }
 
-function convertZodErrorToIssue(
-  ast: SchemaAST.AST,
-  error: z.ZodError,
-  input: unknown,
-  options: SchemaAST.ParseOptions | undefined,
-): SchemaIssue.Issue {
-  if (error.issues.length === 0) {
-    return new SchemaIssue.InvalidType(ast, input, options);
-  }
-
-  const issues: SchemaIssue.Issue[] = error.issues.map((iss) => {
-    const leaf = new SchemaIssue.InvalidValue(
-      { message: iss.message },
-      input,
-      options,
-    );
-    if (iss.path && iss.path.length > 0) {
-      return new SchemaIssue.Pointer(iss.path, leaf);
-    }
-    return leaf;
-  });
-
-  if (issues.length === 1 && issues[0]) {
-    return issues[0];
-  }
-
-  return new SchemaIssue.Composite(
-    ast,
-    issues as unknown as readonly [SchemaIssue.Issue, ...SchemaIssue.Issue[]],
-    input,
-    options,
-  );
-}
-
 function forwardEffectIssuesToZod(
   issue: SchemaIssue.Issue,
   ctx: z.RefinementCtx,
 ): void {
-  const formatted = SchemaIssue.makeFormatterStandardSchemaV1()(issue);
+  const formatted = formatEffectIssues(issue);
   for (const item of formatted.issues) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -116,7 +82,7 @@ export function fromZod<T extends z.ZodTypeAny>(
           return Effect.succeed(parsed.data);
         }
         return Effect.fail(
-          convertZodErrorToIssue(ast, parsed.error, input, options),
+          externalIssuesToEffectIssue(ast, parsed.error.issues, input, options),
         );
       } catch (err: unknown) {
         if (!isZodAsyncError(err)) {
@@ -125,13 +91,16 @@ export function fromZod<T extends z.ZodTypeAny>(
         return Effect.tryPromise({
           try: () => zodSchema.safeParseAsync(input),
           catch: (asyncErr) =>
-            new SchemaIssue.InvalidValue(
-              {
-                message:
-                  asyncErr instanceof Error
-                    ? asyncErr.message
-                    : String(asyncErr),
-              },
+            externalIssuesToEffectIssue(
+              ast,
+              [
+                {
+                  message:
+                    asyncErr instanceof Error
+                      ? asyncErr.message
+                      : String(asyncErr),
+                },
+              ],
               input,
               options,
             ),
@@ -141,7 +110,12 @@ export function fromZod<T extends z.ZodTypeAny>(
               return Effect.succeed(parsed.data);
             }
             return Effect.fail(
-              convertZodErrorToIssue(ast, parsed.error, input, options),
+              externalIssuesToEffectIssue(
+                ast,
+                parsed.error.issues,
+                input,
+                options,
+              ),
             );
           }),
         );

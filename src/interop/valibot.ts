@@ -1,20 +1,17 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import type * as SchemaAST from "effect/SchemaAST";
-import * as SchemaIssue from "effect/SchemaIssue";
 import * as v from "valibot";
+import { externalIssuesToEffectIssue, formatEffectIssues } from "./issues.js";
 import { attachObjectFields, type ObjectProjection } from "./object-fields.js";
 import { wrapCallableEffectSchema } from "./callable-schema.js";
-
-const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
 function forwardResult<A>(
   result: Result.Result<A, Schema.SchemaError>,
   context: v.RawTransformContext<unknown>,
 ): A {
   if (Result.isSuccess(result)) return result.success;
-  for (const issue of formatIssues(result.failure.issue).issues) {
+  for (const issue of formatEffectIssues(result.failure.issue).issues) {
     let input = context.dataset.value;
     const path: v.IssuePathItem[] = [];
     for (const segment of issue.path ?? []) {
@@ -97,41 +94,6 @@ export function toValibot(
   );
 }
 
-function toEffectIssue(
-  issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]],
-  ast: SchemaAST.Declaration,
-  input: unknown,
-  options: SchemaAST.ParseOptions,
-): SchemaIssue.Issue {
-  function convert(issue: v.BaseIssue<unknown>): SchemaIssue.Issue {
-    const leaf = new SchemaIssue.InvalidValue(
-      { message: issue.message },
-      issue.input,
-      options,
-    );
-    if (!issue.path?.length) return leaf;
-    return new SchemaIssue.Pointer(
-      issue.path.map(({ key }) =>
-        typeof key === "string" ||
-        typeof key === "number" ||
-        typeof key === "symbol"
-          ? key
-          : String(key),
-      ),
-      leaf,
-    );
-  }
-  const [first, ...rest] = issues;
-  return rest.length
-    ? new SchemaIssue.Composite(
-        ast,
-        [convert(first), ...rest.map(convert)],
-        input,
-        options,
-      )
-    : convert(first);
-}
-
 type ValibotSchema = v.GenericSchema | v.GenericSchemaAsync;
 type Wrapped<T extends ValibotSchema> = Schema.Codec<
   v.InferOutput<T>,
@@ -155,7 +117,28 @@ export function fromValibot(
       const finish = (result: v.SafeParseResult<ValibotSchema>) =>
         result.success
           ? Effect.succeed(result.output)
-          : Effect.fail(toEffectIssue(result.issues, ast, input, options));
+          : Effect.fail(
+              externalIssuesToEffectIssue(
+                ast,
+                result.issues.map((issue) => ({
+                  message: issue.message,
+                  input: issue.input,
+                  ...(issue.path?.length
+                    ? {
+                        path: issue.path.map(({ key }) =>
+                          typeof key === "string" ||
+                          typeof key === "number" ||
+                          typeof key === "symbol"
+                            ? key
+                            : String(key),
+                        ),
+                      }
+                    : {}),
+                })),
+                input,
+                options,
+              ),
+            );
       const config = { abortEarly: options.errors !== "all" };
       if (schema.async) {
         return Effect.flatMap(
