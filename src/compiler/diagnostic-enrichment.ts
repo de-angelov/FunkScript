@@ -181,6 +181,23 @@ export function enrichTypeScriptDiagnostic(
           : "Add arms for the missing variants or use a wildcard '| _ => ...'.";
     message = `Pattern match is not exhaustive.${details} In FunkScript, all variants must be handled or guarded with a fallback '| _ =>'.`;
   }
+  const nullishPatternMatch =
+    typeScriptCode === 2769
+      ? message.match(
+          /'_tag' does not exist in type 'PatternMatcher<(.+)>'\./,
+        )?.[1]
+      : undefined;
+  if (
+    nullishPatternMatch &&
+    /\b(?:undefined|null)\b/.test(nullishPatternMatch)
+  ) {
+    code = "UNHANDLED_NULLISH";
+    message = `Cannot match raw nullish value '${nullishPatternMatch}' with Option/tagged patterns directly.`;
+    explanation =
+      "External TypeScript or Effect values typed as 'T | null | undefined' are not Effect Options until lifted or annotated as JSNullish<T>.";
+    suggestedAction =
+      "Wrap the scrutinee with 'Option.fromNullishOr(...)' (or 'fromNullishOrElse(..., fallback)'), or annotate it as 'JSNullish<T>' before matching.";
+  }
   return {
     code,
     message,

@@ -102,4 +102,29 @@ export read = (p: Patch) =>
       /Cannot resolve .Account. to a runtime schema/,
     );
   });
+
+  it("reports an actionable UNHANDLED_NULLISH diagnostic when matching a raw optional value with Some/None", async () => {
+    const result = await check({
+      "tests/raw-nullish-match.fun": `import { Schema } from "effect"
+
+export schema Opt = Schema.Struct({
+  page: Schema.optional(Schema.Number)
+})
+
+export read = (o: Opt): Number =>
+  match o.page
+    | Some(n) => n
+    | None => 1`,
+    });
+    expect(result.success).toBe(false);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        diagnosticCode: "FS_UNHANDLED_NULLISH",
+        message:
+          "Cannot match raw nullish value 'number | undefined' with Option/tagged patterns directly.",
+        suggestedAction:
+          "Wrap the scrutinee with 'Option.fromNullishOr(...)' (or 'fromNullishOrElse(..., fallback)'), or annotate it as 'JSNullish<T>' before matching.",
+      }),
+    );
+  });
 });
