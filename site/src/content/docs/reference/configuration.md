@@ -63,6 +63,20 @@ inside audited directories. Project-wide rules such as `noTs`, `noGlobalThis`,
 `barePipelines`, `maxDestructureDepth`, and `effectOnly` are configured in
 `funkscript.config.fun` and applied by `check`, `build`, `run`, the LSP, and the plugins.
 
+### Architectural boundaries
+
+Use `boundaries` and `rules` in `funkscript.config.fun` to enforce team conventions across folders (`true` for the whole project, or an array of directory prefixes):
+
+| Setting | Group | Purpose |
+| --- | --- | --- |
+| `noTs` | `boundaries` | Disallow `ts { }`, `as { }`, and `js` interop escapes |
+| `noGlobalThis` | `boundaries` | Disallow `globalThis` access in FunkScript modules |
+| `effectOnly` | `boundaries` | Require explicit `effect` / `Effect` boundaries in listed folders |
+| `barePipelines` | `rules` | Enforce bare pipeline stages instead of redundant qualifiers |
+| `allowEarlyReturns` | `rules` | Allow or disallow early `return` statements |
+| `allowHoles` | `rules` | Restrict typed holes (`???`) to draft folders |
+| `maxMatchDepth` / `maxDestructureDepth` | `rules` | Cap nesting depth for `match` and destructuring |
+
 ### Formatting
 
 Set formatter options under `format`:

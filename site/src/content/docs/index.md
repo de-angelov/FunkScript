@@ -24,7 +24,7 @@ hero:
 
 ## Up to 50% less code
 
-Six examples. Hover to pause, or pick one below.
+Seven examples. Hover to pause, or pick one below.
 
 <div class="funk-carousel" aria-label="TypeScript with Effect compared with FunkScript">
 
@@ -240,7 +240,39 @@ export loadPage = (id: String) =>
 
 </div>
 
-<div class="funk-dots not-content"><button type="button" aria-label="Show example 1"></button><button type="button" aria-label="Show example 2"></button><button type="button" aria-label="Show example 3"></button><button type="button" aria-label="Show example 4"></button><button type="button" aria-label="Show example 5"></button><button type="button" aria-label="Show example 6"></button></div>
+<div class="funk-slide">
+
+<p class="funk-slide-title"><strong>Clean JS interop in both directions.</strong> Call raw JS with <code>js</code>, or expose an Effect as a native <code>Promise</code> with <code>export js</code>.</p>
+
+<div class="homepage-comparison">
+
+```ts title="TypeScript + Effect"
+export const fetchGreeting = (name: string) =>
+  Effect.tryPromise({
+    try: () => legacyGreeting(name),
+    catch: (cause) => new JsInteropError({ cause }),
+  });
+
+export const getPublicGreeting = (name: string): Promise<string> =>
+  Effect.runPromise(fetchGreeting(name));
+```
+
+```funkscript title="FunkScript"
+export fetchGreeting = (name: String) =>
+  effect {
+    greeting <- js legacyGreeting(name)
+    => greeting
+  }
+
+export js getPublicGreeting = (name: String) =>
+  fetchGreeting(name)
+```
+
+</div>
+
+</div>
+
+<div class="funk-dots not-content"><button type="button" aria-label="Show example 1"></button><button type="button" aria-label="Show example 2"></button><button type="button" aria-label="Show example 3"></button><button type="button" aria-label="Show example 4"></button><button type="button" aria-label="Show example 5"></button><button type="button" aria-label="Show example 6"></button><button type="button" aria-label="Show example 7"></button></div>
 
 </div>
 
@@ -252,7 +284,7 @@ export loadPage = (id: String) =>
 
 ### [Guardrails on by default](./reference/diagnostics/)
 
-No `any` leaking in from untyped values, and `Effect.run*` stays in entry modules. Enforce architectural rules in [funkscript.config.json](./reference/configuration/) — ban `ts { }`, `globalThis`, early returns, or typed holes across your codebase.
+No `any` leaking in from untyped values, and `Effect.run*` stays in entry modules. Enforce architectural rules in [funkscript.config.fun](./reference/configuration/) — ban `ts { }`, `globalThis`, early returns, or typed holes across your codebase.
 
 </section>
 

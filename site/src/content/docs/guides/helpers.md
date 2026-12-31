@@ -137,4 +137,4 @@ Re-exports `describe`, `it`, `test`, `expect`, `assert`, `beforeAll`, `beforeEac
 `bun:test` globals).
 
 **When to use:** In all `.fun` test files so tests remain explicit, type-checked,
-and compatible with `noGlobalThis: true` in `funkscript.config.json`.
+and compatible with `noGlobalThis: true` in `funkscript.config.fun`.
