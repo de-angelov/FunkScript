@@ -1549,6 +1549,7 @@ match value
 
 Features:
 - Exhaustive structural pattern matching on tagged variants, literals, records, and arrays (via `ts-pattern`).
+- External Effect tagged unions (`Route.union`, `Data.TaggedEnum`, etc.) match with unit tags (`Settings`) and record-payload constructors (`Article({ params })`, `Article({ params: { slug } })`).
 - Compile-time exhaustiveness checking when the wildcard `_` arm is omitted.
 - Subjectless boolean branching (`match | condition => expr | _ => default`).
 - Pattern guards via `when` and or-patterns via `| A | B =>`.

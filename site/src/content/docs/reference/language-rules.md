@@ -1879,6 +1879,7 @@ types.
 | literal             | `42`, `"ok"`, `true`               | exact literal match                                                            |
 | nullary constructor | `None`, `Red`, `Boom`              | matches `{ _tag: "None" }`                                                     |
 | constructor         | `Circle(r)`                        | matches `_tag` and binds positional fields by declaration order                |
+| external tagged     | `Article({ params })`              | matches external Effect `_tag` and destructures payload fields by name         |
 | nested constructor  | `Circle(10)`, `Some({ id, name })` | lowers nested literal/record sub-patterns into the `.with(...)` pattern object |
 | or-pattern          | `Admin \| Owner`, `"Sat" \| "Sun"` | matches if any alternative matches (`.with(p1, p2, handler)`)                  |
 | record              | `{ kind: "click", x, y }`          | structural object match                                                        |
@@ -1899,6 +1900,12 @@ Constructor pattern lowering rules:
   first argument of `.with(...)` (for example `.with({ _tag: "Circle", radius: 10 }, ...)`
   and `.with({ _tag: "Some", value: { id: "1" } }, ({ value: { id, name } }) => ...)`), so
   `ts-pattern` narrows and tests every nested condition.
+- For external Effect tagged unions (`Route.union`, `Data.TaggedEnum`, `HttpClientError`,
+  etc.) whose variants are not declared in FunkScript, nullary tags (`Settings`) match
+  `{ _tag: "Settings" }`, and a single record-pattern argument (`Article({ params })`,
+  `Article({ params: { slug } })`, or `Article({ params: { slug: "welcome" } })`) matches
+  `{ _tag: "Article", ... }` and destructures the tagged object's fields directly—working
+  with `when` guards and or-patterns (`Article({ params: { slug } }) | EditArticle({ params: { slug } })`).
 
 Built-in Effect patterns:
 
@@ -2068,13 +2075,24 @@ FunkScript 0.3 rejects the old spellings. Update the source before formatting.
 In FunkScript, a single `schema` keyword handles all data, tagged-union, and type alias
 declarations:
 
-1. **Data-shape `schema` declarations** (records, primitives, refinements) → Effect `Schema` +
-   static TypeScript `type`.
-2. **Tagged-union `schema` declarations** (`| Variant(...)` arms) → `Data.TaggedEnum` +
-   positional constructors + Effect `Schema.Union` + static TypeScript `type`.
-3. **Compile-time `schema` aliases and contracts** (functions `=>`, `Effect<...>`, and callback-bearing records) → pure
+1. **Data-shape `schema` declarations** (records, primitives, refinements, and records/unions
+   with `Effect<A, E, R>` fields guarded via `Effect.isEffect`) → Effect `Schema` + static
    TypeScript `type`.
-4. **Imported TypeScript schemas** (`Name = fromTs(Type)`) → compile-time derived
+2. **Tagged-union `schema` declarations** (`| Variant(...)` arms, including monomorphic
+   recursive and mutually recursive tagged unions via `Schema.suspend`) → `Data.TaggedEnum` +
+   positional constructors + Effect `Schema.TaggedUnion` + static TypeScript `type`.
+3. **Expression-backed & member-access runtime `schema` declarations**
+   (`export schema AppRoute = Route.union({ ... })`, `export schema HomeRoute = AppRoute.Home`)
+   → binds the runtime Effect Schema value (verified against `Schema.Top`) + derives
+   `typeof Name.Type` so downstream schemas recognize it as a runtime codec.
+4. **Inline anonymous `schema` expressions** (`schema { route: AppRoute }`,
+   `schema { username: String = "" }`, `schema String | Number`, `schema Array<PositiveId>`) →
+   inline `Schema.Struct` / `Schema.Union` / field schema expressions for Effect API
+   boundaries (HTTP, SQL, Effect UI) without raw `Schema.Struct` calls.
+5. **Compile-time `schema` aliases and contracts** (standalone `=>` / `Effect<...>` aliases,
+   external generic types such as `Component.Update<...>`, recursive generic unions, and
+   callback-bearing records with generated checked-callback decoders) → pure TypeScript `type`.
+6. **Imported TypeScript schemas** (`Name = fromTs(Type)`) → compile-time derived
    Effect `Schema` and static TypeScript `type`.
 
 Use `decodeSync(User, raw)` for synchronous validation or `raw |> decode(User)`

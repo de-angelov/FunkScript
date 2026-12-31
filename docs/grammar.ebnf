@@ -65,8 +65,10 @@ identifier_or_upper  = identifier | upper_identifier ;
 schema_declaration   = "schema", upper_identifier, [ type_params ], "=", schema_body, NEWLINE ;
 schema_body          = record_schema
                      | tagged_union_schema
+                     | expression_schema
                      | refinement_schema
                      | type_signature_schema ;
+expression_schema    = [ NEWLINE, INDENT ], expression, [ DEDENT ] ; (* call-rooted runtime Effect Schema expression *)
 
 record_schema        = "{", [ NEWLINE, INDENT ], record_schema_fields, [ DEDENT ] "}" ;
 record_schema_fields = record_field, { ( "," | NEWLINE ), record_field }, [ "," | NEWLINE ] ;
@@ -181,7 +183,10 @@ atomic_expr          = literal
                      | function_expr
                      | match_expr
                      | effect_block
+                     | schema_expr
                      | "(", expression, ")" ;
+
+schema_expr          = "schema", ( record_schema | type_annotation ) ;
 
 literal              = number_literal | string_literal | boolean_literal ;
 
