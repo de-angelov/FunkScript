@@ -24,7 +24,7 @@ hero:
 
 ## Up to 50% less code
 
-Five examples. Hover to pause, or pick one below.
+Four examples. Hover to pause, or pick one below.
 
 <div class="funk-carousel" aria-label="TypeScript with Effect compared with FunkScript">
 
@@ -185,17 +185,24 @@ export loadPage = (id: String) =>
 
 <div class="funk-slide">
 
-<p class="funk-slide-title"><strong>Adopt incrementally with Zod &amp; JS.</strong> Reuse a Zod validator with <code>fromZod</code>, call legacy JS with <code>js</code>, and expose a native <code>Promise</code> with <code>export js</code>.</p>
+<p class="funk-slide-title"><strong>Safe boundaries and value equality.</strong> Reuse Zod with <code>fromZod</code>, index safely with <code>prev[0]</code>, compare by value with <code>#=</code>, and wrap JS with <code>js</code> / <code>export js</code>.</p>
 
 <div class="homepage-comparison">
 
 ```ts title="TypeScript + Effect"
 const Customer = fromZod(CustomerZod);
 
-export const syncCustomer = (raw: unknown): Promise<string> =>
+export const syncCustomer = (
+  raw: unknown,
+  prev: Customer[],
+): Promise<string> =>
   Effect.runPromise(
     Effect.gen(function* () {
       const customer = yield* Schema.decodeUnknownEffect(Customer)(raw);
+      const first = prev[0];
+      if (first !== undefined && isEqual(first, customer)) {
+        return customer.email;
+      }
       return yield* Effect.tryPromise({
         try: () => legacyCrmSave(customer.email),
         catch: (cause) => new JsInteropError({ cause }),
@@ -207,10 +214,12 @@ export const syncCustomer = (raw: unknown): Promise<string> =>
 ```funkscript title="FunkScript"
 Customer = fromZod(CustomerZod)
 
-export js syncCustomer = (raw: Unknown) =>
+export js syncCustomer = (raw: Unknown, prev: Array<Customer>) =>
   effect {
     customer <- raw |> decode(Customer)
-    id <- js legacyCrmSave(customer.email)
+    id <- match prev[0] #= Some(customer)
+      | true => Effect.succeed(customer.email)
+      | false => js legacyCrmSave(customer.email)
     => id
   }
 ```
@@ -219,39 +228,7 @@ export js syncCustomer = (raw: Unknown) =>
 
 </div>
 
-<div class="funk-slide">
-
-<p class="funk-slide-title"><strong>Structural equality and safe indexing.</strong> <code>#=</code> compares records and options by value; <code>users[0]</code> returns <code>Option&lt;User&gt;</code> instead of <code>undefined</code>.</p>
-
-<div class="homepage-comparison">
-
-```ts title="TypeScript"
-export const sameLead = (prev: User[], next: User[]): boolean => {
-  const a = prev[0];
-  const b = next[0];
-  if (a === undefined || b === undefined) return a === b;
-  return isEqual(a, b);
-};
-
-export const leadName = (users: User[]): string =>
-  users[0] !== undefined ? users[0].name : "Anonymous";
-```
-
-```funkscript title="FunkScript"
-export sameLead = (prev: Array<User>, next: Array<User>) =>
-  prev[0] #= next[0]
-
-export leadName = (users: Array<User>) =>
-  match users[0]
-    | Some(user) => user.name
-    | None => "Anonymous"
-```
-
-</div>
-
-</div>
-
-<div class="funk-dots not-content"><button type="button" aria-label="Show example 1"></button><button type="button" aria-label="Show example 2"></button><button type="button" aria-label="Show example 3"></button><button type="button" aria-label="Show example 4"></button><button type="button" aria-label="Show example 5"></button></div>
+<div class="funk-dots not-content"><button type="button" aria-label="Show example 1"></button><button type="button" aria-label="Show example 2"></button><button type="button" aria-label="Show example 3"></button><button type="button" aria-label="Show example 4"></button></div>
 
 </div>
 

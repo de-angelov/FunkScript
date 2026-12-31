@@ -148,7 +148,7 @@
    Auto-rotation is CSS only. carousel.js adds manual switching. */
 .funk-carousel {
   --funk-slide-seconds: 7s;
-  --funk-slides: 5;
+  --funk-slides: 4;
   display: grid;
   gap: 0.75rem;
   margin-block: 1rem;
@@ -175,9 +175,6 @@
 }
 .funk-carousel > .funk-slide:nth-of-type(4) {
   animation-delay: calc(var(--funk-slide-seconds) * (3 - var(--funk-slides)));
-}
-.funk-carousel > .funk-slide:nth-of-type(5) {
-  animation-delay: calc(var(--funk-slide-seconds) * (4 - var(--funk-slides)));
 }
 
 .funk-carousel .funk-slide-title {
@@ -232,31 +229,28 @@
 .funk-dots button:nth-child(4) {
   animation-delay: calc(var(--funk-slide-seconds) * (3 - var(--funk-slides)));
 }
-.funk-dots button:nth-child(5) {
-  animation-delay: calc(var(--funk-slide-seconds) * (4 - var(--funk-slides)));
-}
 
 .funk-dots button:focus-visible {
   outline: 2px solid var(--sl-color-text-accent);
   outline-offset: 2px;
 }
 
-/* Slide window is 1/5 of the cycle (20%). */
+/* Slide window is 1/4 of the cycle (25%). */
 @keyframes funk-slide-cycle {
   0% {
     opacity: 0;
     visibility: visible;
   }
   2%,
-  18% {
+  23% {
     opacity: 1;
     visibility: visible;
   }
-  20% {
+  25% {
     opacity: 0;
     visibility: visible;
   }
-  20.01%,
+  25.01%,
   100% {
     opacity: 0;
     visibility: hidden;
@@ -265,10 +259,10 @@
 
 @keyframes funk-dot-cycle {
   0%,
-  19.99% {
+  24.99% {
     background: var(--sl-color-text-accent);
   }
-  20%,
+  25%,
   100% {
     background: var(--sl-color-gray-4);
   }
