@@ -116,6 +116,7 @@ export function findFoldingRanges(
       case "ServiceDeclaration":
       case "EffectBlockExpression":
       case "ParBlockExpression":
+      case "SchemaExpression":
         add(toFoldingRange(node.span, source, FoldingRangeKind.Region));
         break;
       default:

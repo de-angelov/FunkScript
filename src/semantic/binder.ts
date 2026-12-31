@@ -985,6 +985,19 @@ function visitExpression(
     case "ParBlockExpression":
       visitParBlock(state, scope, expr);
       break;
+    case "SchemaExpression":
+      if (expr.body.kind === "RecordSchema") {
+        for (const field of expr.body.fields) {
+          if (field.typeAnnotation)
+            visitTypeNode(state, scope, field.typeAnnotation);
+          if (field.refinement) visitExpression(state, scope, field.refinement);
+          if (field.defaultValue)
+            visitExpression(state, scope, field.defaultValue);
+        }
+      } else {
+        visitTypeNode(state, scope, expr.body);
+      }
+      break;
     case "MutBlockExpression":
       visitMutBlock(state, scope, expr);
       break;

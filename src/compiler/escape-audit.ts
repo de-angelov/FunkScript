@@ -670,6 +670,21 @@ class EscapeAuditVisitor {
         }
         this.visitExpression(expr.finalExpression, declaration);
         return;
+      case "SchemaExpression":
+        if (expr.body.kind === "RecordSchema") {
+          for (const field of expr.body.fields) {
+            this.visitTypeNode(field.typeAnnotation, declaration);
+            if (field.refinement) {
+              this.visitExpression(field.refinement, declaration);
+            }
+            if (field.defaultValue) {
+              this.visitExpression(field.defaultValue, declaration);
+            }
+          }
+        } else {
+          this.visitTypeNode(expr.body, declaration);
+        }
+        return;
       case "JSXSelfClosingElement":
         if (expr.name.kind === "MemberExpression") {
           this.visitExpression(expr.name, declaration);

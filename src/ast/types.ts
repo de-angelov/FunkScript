@@ -238,6 +238,7 @@ export type Expression =
   | MatchExpression
   | EffectBlockExpression
   | ParBlockExpression
+  | SchemaExpression
   | JSXElement
   | JSXSelfClosingElement
   | JsExpression
@@ -249,6 +250,11 @@ export type Expression =
 export interface SpreadElement extends NodeBase {
   kind: "SpreadElement";
   argument: Expression;
+}
+
+export interface SchemaExpression extends NodeBase {
+  kind: "SchemaExpression";
+  body: RecordSchema | TypeNode;
 }
 
 export interface JsExpression extends NodeBase {

@@ -35,8 +35,9 @@ const ALLOWED_POLYFILL_IDENTIFIERS = new Set(["React"]);
 
 const RAW_SCHEMA_CONSTRUCTOR_HINTS: Readonly<Record<string, string>> = {
   Struct:
-    "Declare a FunkScript record schema ('schema Name = { ... }') instead.",
-  Union: "Declare a FunkScript union schema ('schema Name = A | B') instead.",
+    "Declare a FunkScript record schema ('schema Name = { ... }') or an inline 'schema { ... }' expression instead.",
+  Union:
+    "Declare a FunkScript union schema ('schema Name = A | B') or an inline 'schema A | B' expression instead.",
   TaggedStruct:
     "Declare a FunkScript tagged union schema ('schema Name = | Case(...)') instead.",
   TaggedUnion:

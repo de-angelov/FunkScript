@@ -1,5 +1,7 @@
 import type {
+  RecordSchema,
   SchemaDeclaration,
+  SchemaExpression,
   TypeNode,
   TypeParameter,
 } from "../ast/types.js";
@@ -31,6 +33,46 @@ import {
 
 export type { SchemaEmitterContext } from "./schema-context.js";
 export { emitSchemaTypeField } from "./schema-type-field.js";
+
+function emitRecordSchemaStruct(
+  ctx: SchemaEmitterContext,
+  record: RecordSchema,
+): string {
+  ctx.addEffectImport("Schema");
+  if (record.fields.length === 0) return "Schema.Struct({})";
+  const schemaFields = record.fields
+    .map((f) => {
+      const fieldKey =
+        emitPropertyKey(f.name.name) === f.name.name
+          ? ctx.emitBindingTarget(f.name)
+          : emitPropertyKey(f.name.name);
+      const optionInner =
+        !f.optional && !f.defaultValue
+          ? extractOptionInnerType(f.typeAnnotation)
+          : undefined;
+      if (optionInner) {
+        const innerSchema = emitSchemaTypeField(ctx, optionInner);
+        return `  ${fieldKey}: Schema.OptionFromOptionalNullOr(${innerSchema}, { onNoneEncoding: "omit" })`;
+      }
+      const schema = emitRecordFieldSchema(ctx, f);
+      if (!f.defaultValue) return `  ${fieldKey}: ${schema}`;
+      ctx.addEffectImport("Effect");
+      return `  ${fieldKey}: ${schema}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(f.defaultValue)})))`;
+    })
+    .join(",\n");
+  return `Schema.Struct({\n${schemaFields}\n})`;
+}
+
+export function emitSchemaExpression(
+  ctx: SchemaEmitterContext,
+  expr: SchemaExpression,
+): string {
+  ctx.addEffectImport("Schema");
+  if (expr.body.kind === "RecordSchema") {
+    return emitRecordSchemaStruct(ctx, expr.body);
+  }
+  return emitSchemaTypeField(ctx, expr.body);
+}
 
 export function emitSchemaDeclaration(
   ctx: SchemaEmitterContext,
@@ -71,28 +113,7 @@ export function emitSchemaDeclaration(
         return contract + emitCheckedRecordDecoder(ctx, decl, exp);
       }
       if (decl.typeParams?.length) return emitGenericDataSchema(ctx, decl, exp);
-      ctx.addEffectImport("Schema");
-      const schemaFields = decl.body.fields
-        .map((f) => {
-          const fieldKey =
-            emitPropertyKey(f.name.name) === f.name.name
-              ? ctx.emitBindingTarget(f.name)
-              : emitPropertyKey(f.name.name);
-          const optionInner =
-            !f.optional && !f.defaultValue
-              ? extractOptionInnerType(f.typeAnnotation)
-              : undefined;
-          if (optionInner) {
-            const innerSchema = emitSchemaTypeField(ctx, optionInner);
-            return `  ${fieldKey}: Schema.OptionFromOptionalNullOr(${innerSchema}, { onNoneEncoding: "omit" })`;
-          }
-          const schema = emitRecordFieldSchema(ctx, f);
-          if (!f.defaultValue) return `  ${fieldKey}: ${schema}`;
-          ctx.addEffectImport("Effect");
-          return `  ${fieldKey}: ${schema}.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ${ctx.emitExpression(f.defaultValue)})))`;
-        })
-        .join(",\n");
-      return `${exp}const ${ctx.emitBindingTarget(decl.id)} = Schema.Struct({\n${schemaFields}\n});\n${exp}type ${name} = typeof ${name}.Type;`;
+      return `${exp}const ${ctx.emitBindingTarget(decl.id)} = ${emitRecordSchemaStruct(ctx, decl.body)};\n${exp}type ${name} = typeof ${name}.Type;`;
     }
     case "TaggedUnionSchema": {
       ctx.addEffectImport("Data");

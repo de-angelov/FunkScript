@@ -39,6 +39,7 @@ import {
   formatBindingDeclarationCode,
   formatBindingTargetCode,
   formatFunctionSignatureCode,
+  formatSchemaExpressionCode,
   formatTopLevelDeclarationCode,
   formatTypeParametersCode,
   isMultiLineTopLevelDeclaration,
@@ -581,6 +582,8 @@ export class Formatter {
         return this.formatEffectBlock(expr, indent);
       case "ParBlockExpression":
         return formatParBlockCode(this, expr, indent);
+      case "SchemaExpression":
+        return formatSchemaExpressionCode(this, expr, indent);
       case "TypedHole":
         return expr.label
           ? `??? "${this.escapeStringPart(expr.label)}"`

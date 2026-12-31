@@ -252,6 +252,25 @@ export function parsePrimary(ctx: Parser): Expression {
     return ctx.parseParBlock();
   }
 
+  // 10c. Inline Anonymous Schema Expression: schema { ... } / schema Type
+  if (ctx.match(TokenType.SCHEMA)) {
+    const start = ctx.previous().span.start;
+    if (ctx.check(TokenType.LBRACE)) {
+      const record = ctx.parseRecordSchema();
+      return {
+        kind: "SchemaExpression",
+        body: record,
+        span: { start, end: record.span.end },
+      };
+    }
+    const typeNode = ctx.parseTypeNode();
+    return {
+      kind: "SchemaExpression",
+      body: typeNode,
+      span: { start, end: typeNode.span.end },
+    };
+  }
+
   // 11. JS Expression or bare 'js' pipeline stage
   if (ctx.match(TokenType.JS)) {
     const start = ctx.previous().span.start;

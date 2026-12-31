@@ -166,6 +166,7 @@
     "ReturnStatement",
     "SchemaBody",
     "SchemaDeclaration",
+    "SchemaExpression",
     "SchemaSemantics",
     "ScopeId",
     "ScopeKind",

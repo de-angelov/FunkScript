@@ -16,6 +16,7 @@ import type {
   RecordSchema,
   SchemaBody,
   SchemaDeclaration,
+  SchemaExpression,
   ServiceDeclaration,
   Statement,
   TaggedUnionSchema,
@@ -223,6 +224,17 @@ export function formatTypeParametersCode(
         : param.name.name,
     )
     .join(", ")}>`;
+}
+
+export function formatSchemaExpressionCode(
+  host: FormatterDeclarationHost,
+  expr: SchemaExpression,
+  indent = 0,
+): string {
+  if (expr.body.kind === "RecordSchema") {
+    return `schema ${formatRecordSchemaCode(host, expr.body, indent)}`;
+  }
+  return `schema ${host.formatType(expr.body, indent)}`;
 }
 
 function formatSchemaDeclarationCode(

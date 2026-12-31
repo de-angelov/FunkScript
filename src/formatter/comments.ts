@@ -359,6 +359,8 @@ export class CommentAttachments {
         return [node.init];
       case "SchemaDeclaration":
         return this.getNodeChildren(node.body);
+      case "SchemaExpression":
+        return [node.body];
       case "RecordSchema":
         return node.fields;
       case "TaggedUnionSchema":

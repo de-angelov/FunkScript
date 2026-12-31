@@ -11,6 +11,7 @@ import { emitCallExpression } from "./calls.js";
 import type { ExpressionTools } from "./context.js";
 import type { Emitter } from "./emitter.js";
 import { emitFunctionExpression } from "./functions.js";
+import { emitSchemaExpression } from "./schemas.js";
 import { emitBinaryExpression, emitUnaryExpression } from "./operators.js";
 import { emitPipelineExpression } from "./pipelines.js";
 
@@ -188,6 +189,8 @@ export function emitExpressionNode(
       return ctx.emitEffectBlockExpression(expr);
     case "ParBlockExpression":
       return ctx.emitParBlockExpression(expr);
+    case "SchemaExpression":
+      return emitSchemaExpression(ctx, expr);
     case "JSXElement":
       return ctx.emitJsxElement(expr);
     case "JSXSelfClosingElement":

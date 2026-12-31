@@ -1,9 +1,11 @@
 import {
   Scope,
   definePatternInScope,
+  isPositionInSpan,
   moduleScope,
   MemberIndex,
 } from "./definition-scope.js";
+export { isPositionInSpan };
 import type {
   Statement,
   EffectStatement,
@@ -15,27 +17,11 @@ import type {
   NodeBase,
   Pattern,
   Program,
-  Span,
+  RecordFieldSchema,
   TopLevelDeclaration,
   TypeNode,
 } from "../ast/types.js";
 import { declarationFields } from "../ast/fields.js";
-export function isPositionInSpan(
-  posLine: number,
-  posCol: number,
-  span: Span,
-): boolean {
-  if (posLine < span.start.line || posLine > span.end.line) {
-    return false;
-  }
-  if (posLine === span.start.line && posCol < span.start.column) {
-    return false;
-  }
-  if (posLine === span.end.line && posCol > span.end.column) {
-    return false;
-  }
-  return true;
-}
 
 export interface DefinitionMatch {
   originNode: NodeBase;
@@ -133,20 +119,7 @@ export class DefinitionFinder {
         }
 
         if (decl.body.kind === "RecordSchema") {
-          for (const field of decl.body.fields) {
-            if (this.isCursorIn(field.name)) {
-              this.found = {
-                originNode: field.name,
-                declarationNode: field,
-                targetIdentifierNode: field.name,
-              };
-              return;
-            }
-            this.visitTypeNode(field.typeAnnotation, schemaScope);
-            if (field.defaultValue) {
-              this.visitExpression(field.defaultValue, schemaScope);
-            }
-          }
+          this.visitRecordSchemaFields(decl.body.fields, schemaScope);
         } else if (decl.body.kind === "TaggedUnionSchema") {
           for (const variant of decl.body.variants) {
             if (this.isCursorIn(variant.name)) {
@@ -490,6 +463,11 @@ export class DefinitionFinder {
         this.visitStatements(expr.body, expr.finalExpression, scope);
         break;
       }
+      case "SchemaExpression":
+        if (expr.body.kind === "RecordSchema")
+          this.visitRecordSchemaFields(expr.body.fields, scope);
+        else this.visitTypeNode(expr.body, scope);
+        break;
 
       case "JSXElement": {
         this.visitJsxTagName(expr.openingElement.name, scope);
@@ -601,6 +579,25 @@ export class DefinitionFinder {
 
   private visitBlockStatement(block: BlockStatement, scope: Scope): void {
     this.visitStatements(block.statements, block.finalExpression, scope);
+  }
+
+  private visitRecordSchemaFields(
+    fields: readonly RecordFieldSchema[],
+    scope: Scope,
+  ): void {
+    for (const field of fields) {
+      if (this.isCursorIn(field.name)) {
+        this.found = {
+          originNode: field.name,
+          declarationNode: field,
+          targetIdentifierNode: field.name,
+        };
+        return;
+      }
+      this.visitTypeNode(field.typeAnnotation, scope);
+      if (field.refinement) this.visitExpression(field.refinement, scope);
+      if (field.defaultValue) this.visitExpression(field.defaultValue, scope);
+    }
   }
 
   private visitStatements(

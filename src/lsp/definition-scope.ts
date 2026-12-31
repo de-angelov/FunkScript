@@ -6,9 +6,21 @@ import type {
   NodeBase,
   Pattern,
   Program,
+  Span,
 } from "../ast/types.js";
 import { bindingNames } from "../ast/bindings.js";
 import { declarationFields } from "../ast/fields.js";
+
+export function isPositionInSpan(
+  posLine: number,
+  posCol: number,
+  span: Span,
+): boolean {
+  if (posLine < span.start.line || posLine > span.end.line) return false;
+  if (posLine === span.start.line && posCol < span.start.column) return false;
+  if (posLine === span.end.line && posCol > span.end.column) return false;
+  return true;
+}
 
 export interface SymbolDefinition {
   name: string;

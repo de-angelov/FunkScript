@@ -65,8 +65,8 @@ Use `pick`, `omit` and `map(optionalKey)` directly in a `schema` pipeline.
 Pass field names as an array. List public fields explicitly with `pick`.
 Field validators carry over. Reapply any checks on the whole record.
 For library-constructed Effect schemas (such as `Route.union({ ... })`), bind them with
-`export schema AppRoute = Route.union({ ... })` instead of duplicating raw `Schema.Struct`
-or `Schema.Union` definitions.
+`export schema AppRoute = Route.union({ ... })`, and use inline `schema { ... }` expressions
+for one-off boundary schemas instead of raw `Schema.Struct` or `Schema.Union` calls.
 
 ```funkscript
 export schema Account = {

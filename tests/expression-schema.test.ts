@@ -267,4 +267,79 @@ export schema JobEvent =
     });
     expect(() => decodeEvent({ _tag: "Started", task: "nope" })).toThrow();
   });
+
+  it("supports inline anonymous schema { ... } and schema Type expressions", async () => {
+    const source = `import { Schema } from "effect"
+
+export schema PositiveId = Int |> Schema.check(Schema.isGreaterThan(0))
+
+export decodePayload = (raw: Unknown) =>
+  Schema.decodeUnknownSync(schema {
+    id: PositiveId
+    name: String = "anon"
+    note: Option<String>
+  })(raw)
+
+export decodeUnion = (raw: Unknown) =>
+  Schema.decodeUnknownSync(schema String | Number)(raw)
+
+export decodeIds = (raw: Unknown) =>
+  Schema.decodeUnknownSync(schema Array<PositiveId>)(raw)
+
+export decodeEmpty = (raw: Unknown) =>
+  Schema.decodeUnknownSync(schema {})(raw)
+
+export decodeAnnotated = (raw: Unknown) =>
+  Schema.decodeUnknownSync(
+    schema { tag: String } |> Schema.annotate({ identifier: "Tagged" })
+  )(raw)
+`;
+    const checked = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        { "tests/virtual-inline-schema/inline.fun": source },
+        { compilerOptions: { rootDir: "." } },
+      ),
+    );
+    expect(checked.diagnostics).toEqual([]);
+
+    const mod = await execute(source);
+    expect(mod.decodePayload({ id: 7 })).toMatchObject({
+      id: 7,
+      name: "anon",
+    });
+    expect(() => mod.decodePayload({ id: 0 })).toThrow();
+    expect(mod.decodeUnion("hi")).toBe("hi");
+    expect(mod.decodeUnion(42)).toBe(42);
+    expect(() => mod.decodeUnion(true)).toThrow();
+    expect(mod.decodeIds([1, 2])).toEqual([1, 2]);
+    expect(() => mod.decodeIds([1, -1])).toThrow();
+    expect(mod.decodeEmpty({})).toEqual({});
+    expect(mod.decodeAnnotated({ tag: "news" })).toEqual({ tag: "news" });
+  });
+
+  it("rejects function fields inside inline anonymous schema expressions", async () => {
+    const source = `export bad = schema { onClick: () => Void }\n`;
+    await expect(
+      Effect.runPromise(compileString(source, "tests/bad-inline-schema.fun")),
+    ).rejects.toThrow("Runtime schema fields cannot validate function types");
+  });
+
+  it("formats inline anonymous schema expressions idempotently", () => {
+    const source = `import { Schema } from "effect"
+
+export decodePayload = (raw: Unknown) =>
+  Schema.decodeUnknownSync(schema {
+    // User name
+    name: String = ""
+    tags: Array<String>
+  })(raw)
+
+export decodeUnion = (raw: Unknown) => Schema.decodeUnknownSync(schema String | Number)(raw)
+`;
+    const once = format(source);
+    expect(once).toContain("schema {");
+    expect(once).toContain("// User name");
+    expect(once).toContain("schema String | Number");
+    expect(format(once)).toBe(once);
+  });
 });

@@ -1860,7 +1860,7 @@ See also: `Effect.retry`, `Effect.repeat`, `Duration`.
 
 ## `schema`
 
-Unified declaration for record shapes, tagged unions, refinements, runtime schema expressions, and type signatures.
+Unified declaration and inline expression for record shapes, tagged unions, refinements, runtime schema expressions, and type signatures.
 
 ```funkscript
 schema Name = { field: Type, optional: Option<Type> }
@@ -1868,9 +1868,11 @@ schema Name = { field: Type, optional: Option<Type> }
 schema Name = | CaseA | CaseB(v: Type)
 # or runtime schema expression:
 schema Name = Route.union({ ... })
+# or inline anonymous schema:
+schema { field: Type }
 ```
 
-Declares data models backed by Effect Schema and `Data.TaggedEnum`.
+Declares data models backed by Effect Schema and `Data.TaggedEnum`, or creates inline anonymous runtime schemas (`schema { ... }`, `schema A | B`, `schema Array<T>`) in expression position.
 
 Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter; field defaults are applied during decoding. A monomorphic tagged union (including recursive and mutually recursive tagged unions via `Schema.suspend`) produces a `Schema.TaggedUnion` companion. Use `decodeSync(Name, input)` for synchronous decoding. A non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter; recursive and constrained generic tagged unions remain type-only at runtime. A call expression body such as `schema AppRoute = Route.union({ ... })` binds the runtime Effect Schema value (verified against `Schema.Top`) while deriving `typeof Name.Type` so downstream schemas can reference it as a runtime decoder. Records and tagged unions with `Effect<A, E, R>` fields validate data fields fully and guard Effect fields with `Effect.isEffect`. A record containing a function callback is a compile-time contract with generated checked-callback decoders where supported.
 

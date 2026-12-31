@@ -178,7 +178,7 @@ module in TypeScript merely because the framework's examples are TypeScript.
 - Effect UI in FunkScript:
   - Use `step` (not `$`) for the update/step parameter; `$` is not a valid
     identifier in FunkScript.
-  - Define the model, props, and message schemas with FunkScript `schema` declarations (records and tagged unions), not raw `Schema.Struct`, `Schema.Union`, or `Schema.TaggedStruct` duplicates. Use tagged-union constructors directly (`ClickedIncrement`, `ClickedSet(value)`), not `Message.ClickedIncrement()`; imported `UiSchema` constructors are called as functions when they come from TS.
+  - Define the model, props, and message schemas with FunkScript `schema` declarations (or inline `schema { route: AppRoute }` expressions for one-off boundary schemas), not raw `Schema.Struct`, `Schema.Union`, or `Schema.TaggedStruct` duplicates. Use tagged-union constructors directly (`ClickedIncrement`, `ClickedSet(value)`), not `Message.ClickedIncrement()`; imported `UiSchema` constructors are called as functions when they come from TS.
   - For library-constructed Effect schemas (such as `effect/ui`'s `Route.union(...)`), declare them with an expression-backed schema (`export schema AppRoute = Route.union({ ... })`) instead of a separate `export AppRoute = ...` plus `export schema AppRoute = typeof AppRoute["Type"]`. That preserves the library value's methods while registering `AppRoute` as a runtime schema for downstream FunkScript records and tagged unions.
   - Put `update` in a named function for typing; do not fight parser
     indentation by inlining a multi-arm `match` inside an object literal.
@@ -282,6 +282,7 @@ See `docs/syntax.md` §5.1 (pipelines), §10 (services and layers), and §11 (mo
 | Pipeline       | `xs \|> map((x) => x * 2)`                                  | bare companion stages; keep constructors qualified                 |
 | Schema / Union | `export schema User = { id: UserId }`                       | Tagged union: `\| Ok(v: Number) \| Err(msg: String)`               |
 | Runtime Schema | `export schema AppRoute = Route.union({ ... })`             | Bind a library-constructed Effect Schema and derive its type       |
+| Inline Schema  | `schema { id: String }` / `schema String \| Number`         | Anonymous runtime schema expression for Effect API boundaries      |
 | TS Schema      | `Name = fromTs(ImportedTsType)`                             | Wrap external TS types cleanly                                     |
 | Error          | `export error NotFound = { id: UserId }`                    | Recoverable error in Effect `E` channel                            |
 | Service / DI   | `export service Repo = { ... }` + `Repo { effect { ... } }` | Provide with `\|> provide(RepoLive)`; avoids manual `Layer.effect` |
