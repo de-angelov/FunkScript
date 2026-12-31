@@ -239,6 +239,51 @@ export area = (s: Shape) =>
       expect(area({ _tag: "Dot" })).toBe(0);
     });
 
+    it("matches external Effect tagged unions with constructor and record-payload patterns", async () => {
+      const source = `import { Schema } from "effect"
+
+export schema AppRoute = Schema.TaggedUnion({
+  Settings: {}
+  Article: { params: Schema.Struct({ slug: Schema.String }) }
+  EditArticle: { params: Schema.Struct({ slug: Schema.String }) }
+  Tag: { params: Schema.Struct({ tag: Schema.String }), page: Schema.Number }
+})
+
+export describe = (route: AppRoute): String =>
+  match route
+    | Settings => "settings"
+    | Article({ params: { slug: "welcome" } }) => "welcome"
+    | Article({ params }) when params.slug #= "about" => "about-guard"
+    | Article({ params: { slug } }) | EditArticle({ params: { slug } }) => "slug:{slug}"
+    | Tag({ params, page }) => "tag:{params.tag}:{page}"
+`;
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "external-tagged-match.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+      const res = await Effect.runPromise(
+        compileString(source, "external-tagged-match.fun"),
+      );
+      expect(res.typescript).not.toContain("Object.values");
+      const { describe } = evaluateTsExports(res.typescript);
+      expect(describe({ _tag: "Settings" })).toBe("settings");
+      expect(describe({ _tag: "Article", params: { slug: "welcome" } })).toBe(
+        "welcome",
+      );
+      expect(describe({ _tag: "Article", params: { slug: "about" } })).toBe(
+        "about-guard",
+      );
+      expect(describe({ _tag: "Article", params: { slug: "post-1" } })).toBe(
+        "slug:post-1",
+      );
+      expect(
+        describe({ _tag: "EditArticle", params: { slug: "post-2" } }),
+      ).toBe("slug:post-2");
+      expect(
+        describe({ _tag: "Tag", params: { tag: "effect" }, page: 3 }),
+      ).toBe("tag:effect:3");
+    });
+
     it("preserves guards and property reads when binding multiple variant fields", async () => {
       const source = `schema Shape =
   | Rectangle(width: Number, height: Number)

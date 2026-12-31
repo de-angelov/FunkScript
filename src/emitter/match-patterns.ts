@@ -149,6 +149,20 @@ export function matchPattern(
       if (filteringFields.length > 0) {
         return `{ _tag: "${pat.constructorName.name}", ${filteringFields.join(", ")} }`;
       }
+    } else if (
+      !fieldNames &&
+      pat.args.length === 1 &&
+      pat.args[0]?.kind === "RecordPattern"
+    ) {
+      const filteringFields = pat.args[0].fields.filter(
+        (f) => !f.isRest && isFilteringPattern(f.pattern),
+      );
+      if (filteringFields.length > 0) {
+        const fieldsStr = filteringFields
+          .map((f) => `${f.key.name}: ${matchPattern(context, f.pattern!)}`)
+          .join(", ");
+        return `{ _tag: "${pat.constructorName.name}", ${fieldsStr} }`;
+      }
     }
     // Tagged union positional pattern matches fields
     return `{ _tag: "${pat.constructorName.name}" }`;
@@ -461,7 +475,7 @@ export function emitPatternUnpackLines(
       })
       .join("\n    ");
     return [
-      `const { ${uniqueVars.join(", ")} } = match(${targetExpr})\n    ${branches}\n    .otherwise(() => ({}));`,
+      `const { ${uniqueVars.join(", ")} } = match(${targetExpr})\n    ${branches}\n    .otherwise((): never => { throw new Error("Unreachable OrPattern branch"); });`,
     ];
   }
 
@@ -547,6 +561,19 @@ export function emitPatternUnpackLines(
         ];
       }
       return nestedLines;
+    }
+
+    if (
+      !fieldNames &&
+      pat.args.length === 1 &&
+      pat.args[0]?.kind === "RecordPattern"
+    ) {
+      return emitRecordPatternUnpack(
+        context,
+        pat.args[0],
+        targetExpr,
+        nextTemp,
+      );
     }
 
     const fieldsVar = nextTemp();
