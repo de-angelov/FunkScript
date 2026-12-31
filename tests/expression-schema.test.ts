@@ -175,10 +175,10 @@ export decodeMessage = (raw: Unknown) => Schema.decodeUnknownSync(AppMessage)(ra
     expect(result.diagnostics).toEqual([]);
   });
 
-  it("allows local value bindings as the base of a refinement schema pipeline", async () => {
+  it("allows local expression-backed schemas as the base of a refinement schema pipeline", async () => {
     const source = `import { Schema } from "effect"
 
-BaseCodec = Schema.String
+schema BaseCodec = Schema.Literals(["a", "b"])
 export schema Derived = BaseCodec |> Schema.annotate({ identifier: "Derived" })
 export decodeDerived = (raw: Unknown): Derived => Schema.decodeUnknownSync(Derived)(raw)
 `;

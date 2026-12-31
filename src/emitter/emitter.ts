@@ -719,10 +719,6 @@ export class Emitter {
     return isImportedBinding(this, name, siteOffset);
   }
 
-  public hasLocalValueBinding(name: string): boolean {
-    return this.bindings.has(name);
-  }
-
   public get markEffectScopes(): boolean | undefined {
     return this.options.markEffectScopes;
   }

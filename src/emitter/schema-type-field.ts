@@ -217,13 +217,6 @@ export function emitSchemaTypeField(
         );
       return tName;
     }
-    if (
-      !typeNode.typeArgs?.length &&
-      ctx.hasLocalValueBinding(tName) &&
-      !ctx.recordContracts.has(tName)
-    ) {
-      return runtimeReference(tName);
-    }
     if (ctx.recordContracts.has(tName)) {
       const contract = ctx.recordContracts.get(tName)!;
       return emitSchemaTypeField(ctx, contract, options);
