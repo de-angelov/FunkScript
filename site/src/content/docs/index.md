@@ -13,7 +13,8 @@ hero:
   actions:
     - text: Get started
       link: ./guides/overview/
-      icon: right-arrow
+      attrs:
+        class: funk-pipe-action
     - text: Playground
       link: ./playground/
       variant: secondary

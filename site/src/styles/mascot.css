@@ -118,6 +118,36 @@
   text-wrap: balance;
 }
 
+.hero .actions a.funk-pipe-action::after {
+  content: "";
+  display: inline-block;
+  width: 0.92em;
+  height: 0.78em;
+  flex-shrink: 0;
+  background-color: currentColor;
+  transition: transform 150ms ease;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20.4'%3E%3Cpath d='M0.3 1.1Q0.3 0 1.4 0H4Q5.1 0 5.1 1.1V19.3Q5.1 20.4 4 20.4H1.4Q0.3 20.4 0.3 19.3Z'/%3E%3Cpath d='M8.5 1Q8.5 0 9.33 0.56L22.37 9.31Q23.7 10.2 22.37 11.09L9.33 19.84Q8.5 20.4 8.5 19.4V15.42Q8.5 14.62 9.16 14.17L15.09 10.2L9.16 6.23Q8.5 5.78 8.5 4.98Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20.4'%3E%3Cpath d='M0.3 1.1Q0.3 0 1.4 0H4Q5.1 0 5.1 1.1V19.3Q5.1 20.4 4 20.4H1.4Q0.3 20.4 0.3 19.3Z'/%3E%3Cpath d='M8.5 1Q8.5 0 9.33 0.56L22.37 9.31Q23.7 10.2 22.37 11.09L9.33 19.84Q8.5 20.4 8.5 19.4V15.42Q8.5 14.62 9.16 14.17L15.09 10.2L9.16 6.23Q8.5 5.78 8.5 4.98Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.hero .actions a.funk-pipe-action:hover::after,
+.hero .actions a.funk-pipe-action:focus-visible::after {
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero .actions a.funk-pipe-action::after {
+    transition: none;
+  }
+
+  .hero .actions a.funk-pipe-action:hover::after,
+  .hero .actions a.funk-pipe-action:focus-visible::after {
+    transform: none;
+  }
+}
+
 .sl-markdown-content .funk-features {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
