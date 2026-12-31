@@ -185,30 +185,34 @@ export loadPage = (id: String) =>
 
 <div class="funk-slide">
 
-<p class="funk-slide-title"><strong>Clean JS interop in both directions.</strong> Call raw JS with <code>js</code>, or expose an Effect as a native <code>Promise</code> with <code>export js</code>.</p>
+<p class="funk-slide-title"><strong>Adopt incrementally with Zod &amp; JS.</strong> Reuse a Zod validator with <code>fromZod</code>, call legacy JS with <code>js</code>, and expose a native <code>Promise</code> with <code>export js</code>.</p>
 
 <div class="homepage-comparison">
 
 ```ts title="TypeScript + Effect"
-export const fetchGreeting = (name: string) =>
-  Effect.tryPromise({
-    try: () => legacyGreeting(name),
-    catch: (cause) => new JsInteropError({ cause }),
-  });
+const Customer = fromZod(CustomerZod);
 
-export const getPublicGreeting = (name: string): Promise<string> =>
-  Effect.runPromise(fetchGreeting(name));
+export const syncCustomer = (raw: unknown): Promise<string> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const customer = yield* Schema.decodeUnknownEffect(Customer)(raw);
+      return yield* Effect.tryPromise({
+        try: () => legacyCrmSave(customer.email),
+        catch: (cause) => new JsInteropError({ cause }),
+      });
+    }),
+  );
 ```
 
 ```funkscript title="FunkScript"
-export fetchGreeting = (name: String) =>
-  effect {
-    greeting <- js legacyGreeting(name)
-    => greeting
-  }
+Customer = fromZod(CustomerZod)
 
-export js getPublicGreeting = (name: String) =>
-  fetchGreeting(name)
+export js syncCustomer = (raw: Unknown) =>
+  effect {
+    customer <- raw |> decode(Customer)
+    id <- js legacyCrmSave(customer.email)
+    => id
+  }
 ```
 
 </div>
