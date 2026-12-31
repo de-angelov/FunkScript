@@ -1,9 +1,8 @@
 import { unrollPipeline } from "./collection.js";
 import type { analyzePipelineScopes } from "./scopes.js";
-import { classifyTypes } from "./type-inference.js";
+import { classifyTypes, resolveCompanionMember } from "./type-inference.js";
 import * as ts from "typescript71/ast";
 import {
-  SymbolFlags,
   TypeFlags,
   type Checker,
   type Symbol as TypeScriptSymbol,
@@ -62,14 +61,6 @@ export function inferStages(
   } = classifyTypes(checker, sourceFile);
   let pendingDiagnostic: PipelineResolutionError | undefined;
 
-  function companionProperty(sym: TypeScriptSymbol, fnName: string) {
-    const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
-    return (
-      checker.getPropertyOfType(symType, fnName) ??
-      sym.getExports().get(ts.escapeLeadingUnderscores(fnName))
-    );
-  }
-
   function stageReturnType(prop: TypeScriptSymbol) {
     const type = checker.getTypeOfSymbolAtLocation(prop, sourceFile);
     const resultType = type.getCallSignatures()[0]?.getReturnType();
@@ -81,17 +72,13 @@ export function inferStages(
     moduleName: string,
     methodName: string,
   ): { type: Type; companion: string | undefined } | undefined {
-    const sym =
-      checker.resolveName(
-        moduleName,
-        SymbolFlags.Value | SymbolFlags.Namespace,
-        sourceFile,
-        false,
-      ) ?? checker.resolveName(moduleName, SymbolFlags.Type, sourceFile, false);
-    if (!sym) return undefined;
-    const declPath = sym.declarations[0]?.path ?? "";
-    if (/lib\.[^/\\]+\.d\.ts$/.test(declPath)) return undefined;
-    const prop = companionProperty(sym, methodName);
+    const prop = resolveCompanionMember(
+      checker,
+      sourceFile,
+      moduleName,
+      methodName,
+      { allowTypeSymbol: true, ignoreLib: true },
+    );
     if (!prop) return undefined;
     const ret = stageReturnType(prop);
     if (!ret) return undefined;
@@ -823,33 +810,24 @@ export function inferStages(
 
         // 5. Custom Abstractions (e.g. HttpClient, HttpResponse)
         if (currentCompanion) {
-          const sym =
-            checker.resolveName(
-              currentCompanion,
-              SymbolFlags.Value | SymbolFlags.Namespace,
-              sourceFile,
-              false,
-            ) ??
-            checker.resolveName(
-              currentCompanion,
-              SymbolFlags.Type,
-              sourceFile,
-              false,
-            );
-          if (sym) {
-            const prop = companionProperty(sym, fnName);
-            if (prop) {
-              stageResolutions.set(stage.span.start.offset, {
-                module: currentCompanion,
-                method: fnName,
-              });
-              const ret = stageReturnType(prop);
-              if (ret) {
-                currentType = ret;
-                currentCompanion = companionForType(ret);
-              }
-              continue;
+          const prop = resolveCompanionMember(
+            checker,
+            sourceFile,
+            currentCompanion,
+            fnName,
+            { allowTypeSymbol: true },
+          );
+          if (prop) {
+            stageResolutions.set(stage.span.start.offset, {
+              module: currentCompanion,
+              method: fnName,
+            });
+            const ret = stageReturnType(prop);
+            if (ret) {
+              currentType = ret;
+              currentCompanion = companionForType(ret);
             }
+            continue;
           }
           if (!isShadowed(stage.span.start.offset, fnName)) {
             if (tolerateUnresolvedStages) {

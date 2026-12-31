@@ -1,11 +1,11 @@
-import * as ts from "typescript71/ast";
-import { SymbolFlags, TypeFlags, type Checker } from "typescript71/sync";
+import type * as ts from "typescript71/ast";
+import { TypeFlags, type Checker } from "typescript71/sync";
 import { type Program } from "../../ast/types.js";
 import { COMPARISON_METHOD_MAP } from "../../semantic/pipeline-resolution.js";
 import { type StageResolution } from "../../semantic/pipeline-resolution.js";
 import { FunkScriptError } from "../../errors.js";
 import { collectDirectCalls } from "./collection.js";
-import { classifyTypes } from "./type-inference.js";
+import { classifyTypes, resolveCompanionMember } from "./type-inference.js";
 
 export function resolveDirectCalls(
   ast: Program,
@@ -59,23 +59,12 @@ export function resolveDirectCalls(
 
     const comp = companionForType(argType);
     if (comp) {
-      const sym = checker.resolveName(
-        comp,
-        SymbolFlags.Value | SymbolFlags.Namespace,
-        sourceFile,
-        false,
-      );
-      if (sym) {
-        const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
-        const prop =
-          checker.getPropertyOfType(symType, name) ??
-          sym.getExports().get(ts.escapeLeadingUnderscores(name));
-        if (prop) {
-          directCallResolutions.set(call.span.start.offset, {
-            module: comp,
-            method: name,
-          });
-        }
+      const prop = resolveCompanionMember(checker, sourceFile, comp, name);
+      if (prop) {
+        directCallResolutions.set(call.span.start.offset, {
+          module: comp,
+          method: name,
+        });
       }
     }
   }

@@ -1,6 +1,41 @@
-import type * as ts from "typescript71/ast";
-import { TypeFlags, type Checker, type Type } from "typescript71/sync";
+import * as ts from "typescript71/ast";
+import {
+  SymbolFlags,
+  TypeFlags,
+  type Checker,
+  type Symbol as TypeScriptSymbol,
+  type Type,
+} from "typescript71/sync";
 import { PIPELINE_COMPANION_CATALOG } from "../../semantic/pipeline-catalog.js";
+
+export function resolveCompanionMember(
+  checker: Checker,
+  sourceFile: ts.SourceFile,
+  moduleName: string,
+  memberName: string,
+  options?: { allowTypeSymbol?: boolean; ignoreLib?: boolean },
+): TypeScriptSymbol | undefined {
+  const sym =
+    checker.resolveName(
+      moduleName,
+      SymbolFlags.Value | SymbolFlags.Namespace,
+      sourceFile,
+      false,
+    ) ??
+    (options?.allowTypeSymbol
+      ? checker.resolveName(moduleName, SymbolFlags.Type, sourceFile, false)
+      : undefined);
+  if (!sym) return undefined;
+  if (options?.ignoreLib) {
+    const declPath = sym.declarations[0]?.path ?? "";
+    if (/lib\.[^/\\]+\.d\.ts$/.test(declPath)) return undefined;
+  }
+  const symType = checker.getTypeOfSymbolAtLocation(sym, sourceFile);
+  return (
+    checker.getPropertyOfType(symType, memberName) ??
+    sym.getExports().get(ts.escapeLeadingUnderscores(memberName))
+  );
+}
 
 export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
   const isSchemaType = (type: Type): boolean => {
