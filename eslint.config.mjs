@@ -36,6 +36,10 @@ export default tseslint.config(
       "no-useless-escape": "error",
       "no-case-declarations": "off",
       eqeqeq: ["error", "always"],
+      "max-lines": [
+        "error",
+        { max: 800, skipBlankLines: true, skipComments: true },
+      ],
 
       // Effect rules
       "@effect/no-import-from-barrel-package": [
@@ -82,6 +86,33 @@ export default tseslint.config(
     files: ["src/parser/parser.ts"],
     rules: {
       "no-empty": "off",
+    },
+  },
+  // Grandfathered large files pending further decomposition
+  {
+    files: [
+      "src/compiler/escape-audit.ts",
+      "src/compiler/pipelines/stages.ts",
+      "src/emitter/declarations.ts",
+      "src/emitter/emitter.ts",
+      "src/emitter/match.ts",
+      "src/formatter/index.ts",
+      "src/lexer/lexer.ts",
+      "src/lsp/definition-visitor.ts",
+      "src/lsp/docs.ts",
+      "src/lsp/hover-ast.ts",
+      "src/lsp/hover.ts",
+      "src/lsp/server.ts",
+      "src/parser/declarations.ts",
+      "src/parser/parser.ts",
+      "src/semantic/binder.ts",
+      "src/semantic/interpreter.ts",
+      "src/semantic/pipeline-catalog.ts",
+      "src/semantic/pipeline-resolution.ts",
+      "src/tooling/doc.ts",
+    ],
+    rules: {
+      "max-lines": "off",
     },
   },
 );
