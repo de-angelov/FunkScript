@@ -456,34 +456,18 @@ export function findHoverInAst(
   )
     return null;
 
-  if (declNode.kind === "ExportDeclaration") {
-    return {
-      contents: {
-        kind: MarkupKind.Markdown,
-        value: formatTopLevelDeclarationHover(
-          declNode.declaration,
-          declNode,
-          source,
-          undefined,
-          program,
-        ),
-      },
-      range,
-    };
-  }
-
   if (
-    declNode.kind === "SchemaDeclaration" ||
-    declNode.kind === "ErrorDeclaration" ||
-    declNode.kind === "ServiceDeclaration" ||
-    declNode.kind === "BindingDeclaration"
+    declaration.kind === "SchemaDeclaration" ||
+    declaration.kind === "ErrorDeclaration" ||
+    declaration.kind === "ServiceDeclaration" ||
+    declaration.kind === "BindingDeclaration"
   ) {
     return {
       contents: {
         kind: MarkupKind.Markdown,
         value: formatTopLevelDeclarationHover(
-          declNode,
-          declNode,
+          declaration,
+          declNode.kind === "ExportDeclaration" ? declNode : declaration,
           source,
           undefined,
           program,

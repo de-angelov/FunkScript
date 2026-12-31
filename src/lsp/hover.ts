@@ -508,16 +508,8 @@ export function symbolHoverFromResult(
     });
     const firstDecl = declarations[0];
     if (declarations.length === 1 && firstDecl) {
-      const before = source.slice(0, firstDecl.span.start.offset);
-      const comment = before.match(
-        /(?:^|\n)((?:[ \t]*\/\/\/[^\n]*\n)+)[ \t]*$/,
-      );
-      if (comment?.[1])
-        docs = comment[1]
-          .split("\n")
-          .map((line) => line.replace(/^\s*\/\/\/ ?/, ""))
-          .join("\n")
-          .trim();
+      docs =
+        extractLeadingDocComment(source, firstDecl.span.start.line) ?? docs;
     }
     const tags = native.tags;
     const details = [docs, tags].filter(Boolean).join("\n\n");
