@@ -89,7 +89,7 @@ function isSupportedUnionType(
     case "LiteralTypeNode":
       return true;
     case "EffectTypeNode":
-      return !params.size;
+      return allowOpaqueValueImport && !params.size;
     case "ParenthesizedTypeNode":
       return isSupportedUnionType(
         type.typeNode,
