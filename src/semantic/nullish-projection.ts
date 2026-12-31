@@ -1,6 +1,9 @@
 import { walkAst } from "../ast/walk.js";
 import { isSchemaAdapter } from "./adapter.js";
-import { isRecordContract } from "./record-contracts.js";
+import {
+  classifyModuleSchemas,
+  type ModuleSchemaClassification,
+} from "./schema-classification.js";
 import { hasModuleBinding } from "../ast/bindings.js";
 import { isJSNullishType, nullishRefinementType } from "../ast/fields.js";
 import type {
@@ -165,8 +168,25 @@ export function collectNullishSchemas(
     item: ImportDeclaration | ExportFromDeclaration,
     from: string,
   ) => string | undefined = () => undefined,
+  classificationAt?: (file: string) => ModuleSchemaClassification | undefined,
 ): void {
   let requested: RecordTypeNode["fields"] | undefined;
+  const localClassifications = new Map<string, ModuleSchemaClassification>();
+  const classificationOf = (
+    file: string,
+    program: { readonly body: readonly TopLevelDeclaration[] },
+  ): ModuleSchemaClassification => {
+    if (file !== filename) {
+      const resolved = classificationAt?.(file);
+      if (resolved) return resolved;
+    }
+    let cached = localClassifications.get(file);
+    if (!cached) {
+      cached = classifyModuleSchemas(program);
+      localClassifications.set(file, cached);
+    }
+    return cached;
+  };
   // A schema's decoded nullish fields retain the raw JS representation. Keep
   // this metadata separate from record contracts: schemas still require their
   // own decoding and must not acquire record-forwarding semantics.
@@ -287,7 +307,10 @@ export function collectNullishSchemas(
       nullishRecords.set(key, alias);
       return alias;
     }
-    if (decl.body.kind !== "RecordSchema" || isRecordContract(decl.body))
+    if (
+      decl.body.kind !== "RecordSchema" ||
+      classificationOf(file, program).recordContracts.has(decl.id.name)
+    )
       return undefined;
     // Keep only field paths. Optional record metadata would cause the
     // destructuring emitter to wrap raw JavaScript fields in Option.

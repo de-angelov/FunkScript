@@ -7,7 +7,6 @@ import type {
   RecordTypeNode,
   TypeNode,
 } from "../../ast/types.js";
-import { isRecordContract } from "../../semantic/record-contracts.js";
 import {
   directContract,
   recordFunctionResolver,
@@ -23,7 +22,8 @@ export function resolveImportedFacts(
   virtualSources?: ReadonlyMap<string, string>,
 ) {
   const modules = createSchemaModules(virtualSources);
-  const { targetOf, programAt, exportedKind, schemaExport } = modules;
+  const { targetOf, programAt, classificationAt, exportedKind, schemaExport } =
+    modules;
   const { resolveDataLocal, resolveDataExport } = createDataResolver(modules);
   const resolveGenericExport = genericExportResolver(modules, resolveDataLocal);
   const resolveTaggedUnionExport = taggedExportResolver(modules);
@@ -44,6 +44,7 @@ export function resolveImportedFacts(
     filename,
     programAt,
     targetOf,
+    classificationAt,
   );
   for (const item of ast.body) {
     if (item.kind !== "ImportDeclaration") continue;
@@ -60,7 +61,11 @@ export function resolveImportedFacts(
       const contract =
         kind === "runtime"
           ? undefined
-          : directContract(imported, spec.imported.name);
+          : directContract(
+              imported,
+              spec.imported.name,
+              classificationAt(target),
+            );
       if (contract) importedRecordContracts.set(spec.local.name, contract);
       if (!item.isTypeOnly && !spec.isTypeOnly) {
         const value = schemaExport(target, spec.imported.name, "value");
@@ -104,15 +109,15 @@ export function resolveImportedFacts(
           importedTaggedUnionVariants.set(localName, taggedVariants);
         }
       }
-      const recordSchema = schemaExport(
-        target,
-        spec.imported.name,
-        "type",
-      )?.declaration;
+      const resolvedRecord = schemaExport(target, spec.imported.name, "type");
+      const recordSchema = resolvedRecord?.declaration;
       if (
+        resolvedRecord &&
         recordSchema?.body.kind === "RecordSchema" &&
         recordSchema.typeParams?.length &&
-        isRecordContract(recordSchema.body)
+        classificationAt(resolvedRecord.file)?.directGenericContracts.has(
+          recordSchema.id.name,
+        )
       )
         importedGenericContracts.add(spec.local.name);
       if (

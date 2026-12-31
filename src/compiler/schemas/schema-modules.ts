@@ -2,6 +2,10 @@ import {
   resolveSchemaUnions,
   type SchemaKind,
 } from "../../semantic/runtime-unions.js";
+import {
+  classifyModuleSchemas,
+  type ModuleSchemaClassification,
+} from "../../semantic/schema-classification.js";
 import type {
   ErrorDeclaration,
   ExportFromDeclaration,
@@ -61,6 +65,7 @@ export function createSchemaModules(
     return candidates;
   };
   const schemaKinds = new Map<string, ReadonlyMap<string, SchemaKind>>();
+  const classifications = new Map<string, ModuleSchemaClassification>();
   const exportedKind = (
     file: string,
     name: string,
@@ -103,23 +108,50 @@ export function createSchemaModules(
       // Break cyclic module traversals before resolving imported members.
       programs.set(file, undefined);
       const imports = new Map<string, SchemaKind>();
+      const importedGenericContracts = new Set<string>();
       for (const entry of program.body) {
-        if (entry.kind !== "ImportDeclaration" || entry.isTypeOnly) continue;
+        if (entry.kind !== "ImportDeclaration") continue;
         const target = targetOf(entry, file);
         if (!target) continue;
         for (const spec of entry.specifiers) {
-          if (spec.isTypeOnly || !/^[A-Z]/.test(spec.local.name)) continue;
-          if (isEffectCompanionImport(entry, spec)) continue;
+          const isTypeOnly = entry.isTypeOnly || spec.isTypeOnly;
+          if (!/^[A-Z]/.test(spec.local.name)) continue;
+          if (!isTypeOnly && isEffectCompanionImport(entry, spec)) continue;
           const kind = exportedKind(target, spec.imported.name);
-          if (kind !== undefined) imports.set(spec.local.name, kind);
+          if (!isTypeOnly && kind !== undefined)
+            imports.set(spec.local.name, kind);
+          if (kind === "static" || isTypeOnly) {
+            const resolved = schemaExport(target, spec.imported.name, "type");
+            if (
+              resolved &&
+              classifications
+                .get(resolved.file)
+                ?.directGenericContracts.has(resolved.declaration.id.name)
+            ) {
+              importedGenericContracts.add(spec.local.name);
+            }
+          }
         }
       }
       const result = resolveSchemaUnions(program, imports);
       program = result.program;
       schemaKinds.set(file, result.kinds);
+      classifications.set(
+        file,
+        classifyModuleSchemas(program, {
+          importedSchemaKinds: imports,
+          importedGenericContracts,
+        }),
+      );
     }
     programs.set(file, program);
     return program;
+  };
+  const classificationAt = (
+    file: string,
+  ): ModuleSchemaClassification | undefined => {
+    programAt(file);
+    return classifications.get(file);
   };
 
   // Record types can cross type-only re-exports. Runtime codecs cannot.
@@ -161,7 +193,7 @@ export function createSchemaModules(
     }
   }
 
-  return { targetOf, programAt, exportedKind, schemaExport };
+  return { targetOf, programAt, classificationAt, exportedKind, schemaExport };
 }
 
 export type SchemaModules = ReturnType<typeof createSchemaModules>;

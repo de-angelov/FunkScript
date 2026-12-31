@@ -1,8 +1,7 @@
 import * as path from "node:path";
 import type { Program, SchemaDeclaration, TypeNode } from "../../ast/types.js";
 import { walkAst } from "../../ast/walk.js";
-import { findRecursiveTaggedUnions } from "../../semantic/recursive-unions.js";
-import { isRecordContract } from "../../semantic/record-contracts.js";
+import { classifyModuleSchemas } from "../../semantic/schema-classification.js";
 import { genericSchemaParametersAreSupported } from "../../semantic/generic-parameters.js";
 import {
   createModuleIndex,
@@ -22,32 +21,26 @@ const BUILTIN_SCHEMA_TYPES = new Set([
   "Duration",
 ]);
 
-const DATA_SCHEMA_BODIES = new Set([
-  "RecordSchema",
-  "RefinementSchema",
-  "TaggedUnionSchema",
-  "StructuralUnionSchema",
-  "ImportedTsSchema",
-  "ExpressionSchema",
-]);
-
 function dataSchemas(
   ast: Program | undefined,
   exportedOnly = false,
 ): Map<string, SchemaDeclaration> {
   const declarations = ast?.body ?? [];
-  const recursive = findRecursiveTaggedUnions(declarations);
+  const classification = classifyModuleSchemas(declarations);
   const schemas = new Map<string, SchemaDeclaration>();
   for (const item of declarations) {
     if (exportedOnly && item.kind !== "ExportDeclaration") continue;
     const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+    if (decl.kind !== "SchemaDeclaration") continue;
+    const isRuntime =
+      classification.runtimeSchemas.has(decl.id.name) ||
+      (decl.body.kind === "TaggedUnionSchema" &&
+        !classification.staticTypeNames.has(decl.id.name));
     if (
-      decl.kind !== "SchemaDeclaration" ||
-      !DATA_SCHEMA_BODIES.has(decl.body.kind) ||
-      (decl.typeParams?.length && recursive.has(decl.id.name))
+      !isRuntime ||
+      (decl.typeParams?.length &&
+        classification.recursiveTaggedUnions.has(decl.id.name))
     )
-      continue;
-    if (decl.body.kind === "RecordSchema" && isRecordContract(decl.body))
       continue;
     if (decl.typeParams?.length && !genericSchemaParametersAreSupported(decl))
       continue;

@@ -15,14 +15,13 @@ import {
   type TypeNode,
   type TypeParameter,
 } from "../ast/types.js";
-import { isRecordContract, recordContractType } from "./record-contracts.js";
 import {
   declaredErrorUnionMembers,
   localErrorDeclarations,
 } from "./error-unions.js";
-import { findRecursiveTaggedUnions } from "./recursive-unions.js";
 import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
 import type { SchemaKind } from "./runtime-unions.js";
+import { classifyModuleSchemas } from "./schema-classification.js";
 import { collectModuleBindings } from "./module-bindings.js";
 import { validateErrorPayloads } from "./error-payloads.js";
 type ImportedTaggedUnionVariants = ReadonlySet<string> & {
@@ -102,13 +101,10 @@ export class ProgramFacts {
   ) {
     this.loadImports(options);
     collectModuleBindings(this, allItems, options);
-    const { staticTypeNames, unverifiedTypeImports } = this.collectRecordTypes(
-      allItems,
-      options,
-    );
+    this.collectRecordTypes(allItems);
     this.collectIdentityRecords(allItems);
     const localErrors = this.collectTaggedUnions(allItems, options);
-    this.classifySchemas(allItems, staticTypeNames, unverifiedTypeImports);
+    const staticTypeNames = this.classifySchemas(allItems, options);
     validateErrorPayloads(
       this,
       allItems,
@@ -148,36 +144,13 @@ export class ProgramFacts {
         this.taggedUnionParameters.set(name, variants.typeParameters);
     }
   }
-  private collectRecordTypes(
-    allItems: readonly TopLevelDeclaration[],
-    options: AnalysisOptions,
-  ) {
-    const staticTypeNames = new Set<string>();
-    const unverifiedTypeImports = new Set<string>();
-    const addTypeImport = (name: string) => {
-      staticTypeNames.add(name);
-      if (!options.importedGenericContracts?.has(name))
-        unverifiedTypeImports.add(name);
-    };
-    // A static import can also be a failed factory lookup. Only verified
-    // generic contracts should turn the enclosing record into a contract.
-    for (const name of this.staticSchemas) addTypeImport(name);
-    for (const [name] of this.recordContracts) staticTypeNames.add(name);
+  private collectRecordTypes(allItems: readonly TopLevelDeclaration[]) {
     for (const item of allItems) {
-      if (item.kind === "ImportDeclaration") {
-        for (const spec of item.specifiers)
-          if (item.isTypeOnly || spec.isTypeOnly)
-            addTypeImport(spec.local.name);
-        if (item.isTypeOnly && item.defaultBinding)
-          addTypeImport(item.defaultBinding.name);
-        continue;
-      }
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
         decl.kind === "SchemaDeclaration" &&
         decl.body.kind === "TypeSignatureSchema"
       ) {
-        if (!decl.body.runtimeAlias) staticTypeNames.add(decl.id.name);
         if (!decl.typeParams?.length) {
           this.typeSignatureSchemas.set(decl.id.name, decl.body.signature);
         }
@@ -218,8 +191,6 @@ export class ProgramFacts {
         if (fields.size) this.nullishSchemaFields.set(decl.id.name, fields);
       }
     }
-
-    return { staticTypeNames, unverifiedTypeImports };
   }
   private readonly isSchemaShadowed = (name: string): boolean =>
     isEmitterSchemaNameShadowed(this, name);
@@ -346,85 +317,28 @@ export class ProgramFacts {
   }
   private classifySchemas(
     allItems: readonly TopLevelDeclaration[],
-    staticTypeNames: Set<string>,
-    unverifiedTypeImports: Set<string>,
-  ) {
-    const knownRuntimeSchemas = new Set(this.runtimeSchemaNames);
+    options: AnalysisOptions,
+  ): ReadonlySet<string> {
+    const classification = classifyModuleSchemas(allItems, {
+      importedSchemaKinds: options.importedSchemaKinds,
+      importedRecordContracts: options.importedRecordContracts,
+      importedGenericContracts: options.importedGenericContracts,
+      importedRuntimeSchemas: this.runtimeSchemaNames,
+    });
+    for (const name of classification.recursiveTaggedUnions)
+      this.recursiveTaggedUnions.add(name);
+    for (const [name, contract] of classification.recordContracts)
+      this.recordContracts.set(name, contract);
+    for (const name of classification.runtimeSchemas)
+      this.runtimeSchemaNames.add(name);
+
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
       if (
         decl.kind === "SchemaDeclaration" &&
-        !decl.typeParams?.length &&
-        !staticTypeNames.has(decl.id.name) &&
-        (decl.body.kind === "ExpressionSchema" ||
-          decl.body.kind === "RefinementSchema" ||
-          decl.body.kind === "ImportedTsSchema" ||
-          decl.body.kind === "StructuralUnionSchema" ||
-          (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias))
-      ) {
-        knownRuntimeSchemas.add(decl.id.name);
-      }
-    }
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const item of allItems) {
-        const decl =
-          item.kind === "ExportDeclaration" ? item.declaration : item;
-        if (
-          decl.kind === "SchemaDeclaration" &&
-          (decl.body.kind === "RecordSchema" ||
-            decl.body.kind === "TaggedUnionSchema") &&
-          !staticTypeNames.has(decl.id.name)
-        ) {
-          const visibleStatics = new Set(staticTypeNames);
-          for (const param of decl.typeParams ?? [])
-            visibleStatics.delete(param.name.name);
-          if (
-            isRecordContract(
-              decl.body,
-              visibleStatics,
-              unverifiedTypeImports,
-              knownRuntimeSchemas,
-            )
-          ) {
-            staticTypeNames.add(decl.id.name);
-            changed = true;
-          }
-        }
-      }
-    }
-
-    for (const name of findRecursiveTaggedUnions(allItems))
-      this.recursiveTaggedUnions.add(name);
-
-    for (const item of allItems) {
-      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-      if (decl.kind === "SchemaDeclaration") {
-        if (decl.body.kind === "RecordSchema") {
-          this.schemaRecordFields.set(decl.id.name, decl.body.fields);
-        }
-        if (
-          decl.body.kind === "RecordSchema" &&
-          staticTypeNames.has(decl.id.name)
-        ) {
-          this.recordContracts.set(decl.id.name, recordContractType(decl.body));
-        } else if (
-          (decl.body.kind === "RecordSchema" &&
-            !staticTypeNames.has(decl.id.name)) ||
-          (decl.body.kind === "TypeSignatureSchema" &&
-            decl.body.runtimeAlias) ||
-          decl.body.kind === "StructuralUnionSchema" ||
-          (decl.body.kind === "TaggedUnionSchema" &&
-            !staticTypeNames.has(decl.id.name) &&
-            !decl.typeParams?.length) ||
-          decl.body.kind === "RefinementSchema" ||
-          decl.body.kind === "ImportedTsSchema" ||
-          decl.body.kind === "ExpressionSchema"
-        ) {
-          this.runtimeSchemaNames.add(decl.id.name);
-        }
-      }
+        decl.body.kind === "RecordSchema"
+      )
+        this.schemaRecordFields.set(decl.id.name, decl.body.fields);
     }
     for (const item of allItems) {
       const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
@@ -443,7 +357,7 @@ export class ProgramFacts {
         this.genericSchemaDeclarations.set(decl.id.name, decl);
       } else if (
         decl.body.kind === "TaggedUnionSchema" &&
-        !staticTypeNames.has(decl.id.name) &&
+        !classification.staticTypeNames.has(decl.id.name) &&
         this.canEmitGenericTaggedUnion(decl)
       ) {
         this.genericDataSchemas.set(decl.id.name, decl.typeParams.length);
@@ -459,6 +373,7 @@ export class ProgramFacts {
       )
         this.staticSchemas.add(decl.id.name);
     }
+    return classification.staticTypeNames;
   }
   public unwrapTypeAlias(
     type: TypeNode | undefined,

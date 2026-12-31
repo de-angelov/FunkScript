@@ -2,11 +2,9 @@ import type {
   BindingDeclaration,
   ExportFromDeclaration,
   ImportSpecifier,
-  Program,
   SchemaDeclaration,
   TypeParameter,
 } from "../../ast/types.js";
-import { findRecursiveTaggedUnions } from "../../semantic/recursive-unions.js";
 import {
   declaredErrorUnionMembers,
   localErrorDeclarations,
@@ -17,9 +15,9 @@ import type { SchemaModules } from "./schema-modules.js";
 export function taggedExportResolver({
   targetOf,
   programAt,
+  classificationAt,
   schemaExport,
 }: SchemaModules) {
-  const recursiveTaggedUnions = new WeakMap<Program, Set<string>>();
   const resolveTaggedUnionExport = (
     file: string,
     name: string,
@@ -151,11 +149,7 @@ export function taggedExportResolver({
       candidate.declaration,
       localErrors,
     );
-    let recursive = recursiveTaggedUnions.get(program);
-    if (!recursive) {
-      recursive = findRecursiveTaggedUnions(program.body);
-      recursiveTaggedUnions.set(program, recursive);
-    }
+    const recursive = classificationAt(file)?.recursiveTaggedUnions;
     return Object.assign(
       new Set(
         candidate.declaration.body.variants.map((variant) => variant.name.name),
@@ -171,7 +165,8 @@ export function taggedExportResolver({
           ]),
         ),
         recursiveSchema:
-          name === candidate.declaration.id.name && recursive.has(name),
+          name === candidate.declaration.id.name &&
+          recursive?.has(name) === true,
       },
     );
   };
