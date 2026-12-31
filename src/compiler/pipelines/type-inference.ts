@@ -55,8 +55,6 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
     if (seen.has(type)) return undefined;
     seen.add(type);
 
-    if (isSchemaType(type)) return "Schema";
-
     if (
       type.flags &
       (TypeFlags.Any |
@@ -68,6 +66,8 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
     ) {
       return undefined;
     }
+
+    if (isSchemaType(type)) return "Schema";
     if (type.flags & TypeFlags.TypeParameter) {
       const constraint = checker.getBaseConstraintOfType(type);
       return constraint ? companionForType(constraint, seen) : undefined;
@@ -102,20 +102,7 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
         : undefined;
     }
     if (type.isIntersectionType()) {
-      const members = type.getTypes();
-      if (
-        members.some((member) => Boolean(member.flags & TypeFlags.StringLike))
-      )
-        return "String";
-      if (
-        members.some((member) => Boolean(member.flags & TypeFlags.NumberLike))
-      )
-        return "Number";
-      if (
-        members.some((member) => Boolean(member.flags & TypeFlags.BooleanLike))
-      )
-        return "Boolean";
-      for (const member of members) {
+      for (const member of type.getTypes()) {
         const memberCompanion = companionForType(member, seen);
         if (isKnownCompanion(memberCompanion)) return memberCompanion;
       }
