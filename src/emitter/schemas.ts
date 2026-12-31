@@ -202,7 +202,10 @@ export function emitSchemaDeclaration(
           decl.body.variants,
           "  ",
         );
-        runtimeSchema = `\n${exp}const ${name} = Schema.TaggedUnion({\n${schemaVariants}\n});`;
+        const typeAnnot = ctx.recursiveTaggedUnions.has(name)
+          ? `: Schema.Codec<${name}, unknown>`
+          : "";
+        runtimeSchema = `\n${exp}const ${name}${typeAnnot} = Schema.TaggedUnion({\n${schemaVariants}\n});`;
       } else if (hasTypeParams && ctx.genericDataSchemas.has(name)) {
         ctx.addEffectImport("Schema");
         ctx.addEffectImport("SchemaAST as $funkscriptSchemaAST");
@@ -302,8 +305,14 @@ export function emitSchemaDeclaration(
       return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;`;
     }
     case "ExpressionSchema": {
-      const value = ctx.emitExpression(decl.body.expression);
-      return `${exp}const ${name} = ${value};\n${exp}type ${name} = typeof ${name}.Type;`;
+      ctx.addEffectImport("Schema");
+      const raw = ctx.emitExpression(decl.body.expression);
+      const expr =
+        decl.body.expression.kind === "CallExpression" ||
+        decl.body.expression.kind === "PipelineExpression"
+          ? raw
+          : `(${raw})`;
+      return `${exp}const ${name} = ${expr} satisfies Schema.Top;\n${exp}type ${name} = typeof ${name}.Type;`;
     }
   }
 }

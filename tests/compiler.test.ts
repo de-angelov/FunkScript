@@ -512,23 +512,45 @@ export schema Drawing = { shape: Shape }
     ).toThrow();
   });
 
-  it("keeps mutually recursive tagged unions type-only at runtime", async () => {
+  it("emits runtime suspended codecs for mutually recursive tagged unions", async () => {
     const source = `
 export schema A =
   | ToB(value: B)
+  | DoneA
 
 export schema B =
   | ToA(value: A)
+  | DoneB
 `.trim();
 
     const res = await compile(source);
     expect(res.typescript).toContain("export type A = Data.TaggedEnum<{");
-    expect(res.typescript).not.toContain("Schema.TaggedUnion");
+    expect(res.typescript).toContain(
+      "export const A: Schema.Codec<A, unknown> = Schema.TaggedUnion({",
+    );
+    expect(res.typescript).toContain(
+      "Schema.suspend((): Schema.Codec<B, unknown> => B)",
+    );
 
     const checked = await Effect.runPromise(
       typeCheckSource(source, "mutually-recursive-tagged.fun"),
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
+
+    const mod = await execute(source);
+    const decodeA = Schema.decodeUnknownSync(mod.A);
+    expect(
+      decodeA({
+        _tag: "ToB",
+        value: { _tag: "ToA", value: { _tag: "DoneA" } },
+      }),
+    ).toEqual({
+      _tag: "ToB",
+      value: { _tag: "ToA", value: { _tag: "DoneA" } },
+    });
+    expect(() =>
+      decodeA({ _tag: "ToB", value: { _tag: "Invalid" } }),
+    ).toThrow();
   });
 
   it("defers forward references in tagged-union variant fields", async () => {
@@ -560,7 +582,7 @@ export schema Country = { code: String, likes: Number }
     });
   });
 
-  it("keeps recursive tagged unions type-only at runtime", async () => {
+  it("emits runtime suspended codecs for recursive tagged unions", async () => {
     const source = `
 export schema Json =
   | Arr(items: Array<Json>)
@@ -569,13 +591,32 @@ export schema Json =
 
     const res = await compile(source);
     expect(res.typescript).toContain("export type Json = Data.TaggedEnum<{");
-    expect(res.typescript).not.toContain("Schema.TaggedUnion");
-    expect(res.typescript).not.toContain("JsonFromUnknown");
+    expect(res.typescript).toContain(
+      "export const Json: Schema.Codec<Json, unknown> = Schema.TaggedUnion({",
+    );
+    expect(res.typescript).toContain(
+      "Schema.suspend((): Schema.Codec<Json, unknown> => Json)",
+    );
 
     const checked = await Effect.runPromise(
       typeCheckSource(source, "recursive-tagged.fun"),
     );
     expect(checked.success, checked.formattedOutput).toBe(true);
+
+    const mod = await execute(source);
+    const decodeJson = Schema.decodeUnknownSync(mod.Json);
+    expect(
+      decodeJson({
+        _tag: "Arr",
+        items: [{ _tag: "Null" }, { _tag: "Arr", items: [] }],
+      }),
+    ).toEqual({
+      _tag: "Arr",
+      items: [{ _tag: "Null" }, { _tag: "Arr", items: [] }],
+    });
+    expect(() =>
+      decodeJson({ _tag: "Arr", items: [{ _tag: "Bad" }] }),
+    ).toThrow();
   });
 
   it("preserves the specific tagged variant returned by constructors", async () => {

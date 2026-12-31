@@ -417,8 +417,7 @@ export class ProgramFacts {
           decl.body.kind === "StructuralUnionSchema" ||
           (decl.body.kind === "TaggedUnionSchema" &&
             !staticTypeNames.has(decl.id.name) &&
-            !decl.typeParams?.length &&
-            !this.recursiveTaggedUnions.has(decl.id.name)) ||
+            !decl.typeParams?.length) ||
           decl.body.kind === "RefinementSchema" ||
           decl.body.kind === "ImportedTsSchema" ||
           decl.body.kind === "ExpressionSchema"

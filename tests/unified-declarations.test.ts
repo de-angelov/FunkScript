@@ -209,16 +209,27 @@ service S = {
     expect(checked.success, checked.formattedOutput).toBe(true);
   });
 
-  it("rejects recursive tagged unions as generic error constraints", async () => {
+  it("allows monomorphic recursive tagged unions and rejects generic recursive tagged unions as generic error constraints", async () => {
     const tree = "export schema Tree = | Branch(tree: Tree) | Leaf";
+    const monomorphic = await compile(
+      `${tree}\nexport error Failed<T extends Tree> = { value: T }`,
+    );
+    expect(monomorphic.typescript).toContain(
+      "export const Tree: Schema.Codec<Tree, unknown> = Schema.TaggedUnion({",
+    );
+
+    const genericTree =
+      "export schema Tree<A> = | Branch(tree: Tree<A>) | Leaf(value: A)";
     await expect(
-      compile(`${tree}\nexport error Failed<T extends Tree> = { value: T }`),
+      compile(
+        `${genericTree}\nexport error Failed<T extends Tree<String>> = { value: T }`,
+      ),
     ).rejects.toThrow(/not a runtime schema-backed type/);
     const sources = {
-      "src/tree.fun": tree,
+      "src/tree.fun": genericTree,
       "src/barrel.fun": 'export { Tree as Alias } from "./tree.fun"',
       "src/main.fun": `import { Alias } from "./barrel.fun"
-export error Failed<T extends Alias> = { value: T }`,
+export error Failed<T extends Alias<String>> = { value: T }`,
     };
     const virtualSources = new Map(
       Object.entries(sources).map(([file, source]) => [

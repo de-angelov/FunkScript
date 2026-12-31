@@ -44,7 +44,7 @@ function dataSchemas(
     if (
       decl.kind !== "SchemaDeclaration" ||
       !DATA_SCHEMA_BODIES.has(decl.body.kind) ||
-      recursive.has(decl.id.name)
+      (decl.typeParams?.length && recursive.has(decl.id.name))
     )
       continue;
     if (decl.body.kind === "RecordSchema" && isRecordContract(decl.body))

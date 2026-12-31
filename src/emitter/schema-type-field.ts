@@ -95,13 +95,16 @@ export function emitSchemaTypeField(
   ctx.addEffectImport("Schema");
   if (typeNode.kind === "LiteralTypeNode")
     return `Schema.Literal(${JSON.stringify(typeNode.value)})`;
-  if (
-    typeNode.kind === "FunctionTypeNode" ||
-    typeNode.kind === "EffectTypeNode"
-  ) {
+  if (typeNode.kind === "EffectTypeNode") {
+    ctx.addEffectImport("Effect");
+    ctx.addEffectImport("Schema");
+    const effectType = ctx.emitTypeNode(typeNode);
+    return `Schema.declare((u): u is ${effectType} => Effect.isEffect(u))`;
+  }
+  if (typeNode.kind === "FunctionTypeNode") {
     if (options.onUnsupported) return unsupported();
     throw new FunkScriptError(
-      "Runtime schema fields cannot validate function or Effect types; use a separate type or an explicit schema",
+      "Runtime schema fields cannot validate function types; use a separate type or a checked callback boundary",
       typeNode.span,
     );
   }
@@ -136,7 +139,11 @@ export function emitSchemaTypeField(
   }
   if (typeNode.kind === "TypeReferenceNode") {
     const tName = typeNode.name.name;
-    if (options.onUnsupported && ctx.recursiveTaggedUnions.has(tName))
+    if (
+      options.onUnsupported &&
+      ctx.recursiveTaggedUnions.has(tName) &&
+      !ctx.runtimeSchemaNames.has(tName)
+    )
       return unsupported();
     if (ctx.activeSchemaParameters?.has(tName)) return tName;
     const shadowed = (name: string) => isEmitterSchemaNameShadowed(ctx, name);
@@ -166,7 +173,15 @@ export function emitSchemaTypeField(
     const errorCodec = ctx.errorCodecs.get(tName);
     if (errorCodec && !typeNode.typeArgs?.length)
       return runtimeReference(errorCodec);
-    if (ctx.runtimeSchemaNames.has(tName)) return runtimeReference(tName);
+    if (ctx.runtimeSchemaNames.has(tName)) {
+      if (
+        options.deferRuntimeReferences &&
+        ctx.recursiveTaggedUnions.has(tName)
+      ) {
+        return `Schema.suspend((): Schema.Codec<${tName}, unknown> => ${tName})`;
+      }
+      return runtimeReference(tName);
+    }
     if (ctx.options.importedSchemas?.has(tName))
       return ctx.options.importedSchemas.get(tName)!;
     const builtinAvailable = !shadowed(tName);

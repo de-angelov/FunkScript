@@ -88,6 +88,8 @@ function isSupportedUnionType(
   switch (type.kind) {
     case "LiteralTypeNode":
       return true;
+    case "EffectTypeNode":
+      return !params.size;
     case "ParenthesizedTypeNode":
       return isSupportedUnionType(
         type.typeNode,
@@ -318,12 +320,17 @@ function resolveSchemaDeclarationKind(
   }
   if (ctx.visiting.has(name)) {
     const path = [...ctx.visiting];
+    let allMonomorphicTagged = true;
     for (const member of path.slice(path.indexOf(name))) {
-      if (ctx.declarations.get(member)?.typeParams?.length) {
+      const memberDecl = ctx.declarations.get(member);
+      if (memberDecl?.typeParams?.length) {
         ctx.invalidStructural.add(member);
+        allMonomorphicTagged = false;
+      } else if (memberDecl?.body.kind !== "TaggedUnionSchema") {
+        allMonomorphicTagged = false;
       }
     }
-    return "static";
+    return allMonomorphicTagged ? "runtime" : "static";
   }
 
   ctx.visiting.add(name);
@@ -331,7 +338,7 @@ function resolveSchemaDeclarationKind(
   const { body } = decl;
   let kind: SchemaKind = params.size || "runtime";
   if (
-    ctx.recursive.has(name) ||
+    (params.size && ctx.recursive.has(name)) ||
     (params.size && !genericSchemaParametersAreSupported(decl))
   ) {
     kind = "static";

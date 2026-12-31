@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { compileString } from "../src/compiler.js";
 import { typeCheckVirtualFiles } from "../src/compiler/check.js";
 import { format } from "../src/formatter/index.js";
+import { execute } from "./helpers/index.js";
 
 describe("expression-backed runtime schemas", () => {
   it("emits a runtime binding and derived Type for call expressions", async () => {
@@ -16,7 +17,7 @@ export schema Annotated =
       compileString(source, "tests/expression-schema-emit.fun"),
     );
     expect(typescript).toContain(
-      'export const Status = Schema.Literals(["open", "closed"]);',
+      'export const Status = Schema.Literals(["open", "closed"]) satisfies Schema.Top;',
     );
     expect(typescript).toContain("export type Status = typeof Status.Type;");
     expect(typescript).toContain("export const Annotated =");
@@ -73,9 +74,11 @@ export makeChange = (route: AppRoute): AppMessage => ChangedRoute(route)
     expect(result.diagnostics).toEqual([]);
   });
 
-  it("rejects non-schema expressions via TypeScript checking", async () => {
+  it("rejects non-schema expressions via Schema.Top check even when a Type property exists", async () => {
     const source = `makeNumber = () => 42
 export schema NotASchema = makeNumber()
+makeFake = () => ({ Type: 123 })
+export schema FakeSchema = makeFake()
 `;
     const result = await Effect.runPromise(
       typeCheckVirtualFiles(
@@ -83,7 +86,7 @@ export schema NotASchema = makeNumber()
         { compilerOptions: { rootDir: "." } },
       ),
     );
-    expect(result.diagnostics.length).toBeGreaterThan(0);
+    expect(result.diagnostics.length).toBeGreaterThanOrEqual(2);
   });
 
   it("rejects type parameters on expression-backed schemas", async () => {
@@ -225,5 +228,43 @@ export decodeImportedBox = (raw: Unknown): ImportedBox => Schema.decodeUnknownSy
       ),
     );
     expect(result.diagnostics).toEqual([]);
+  });
+
+  it("emits partial runtime codecs with Effect.isEffect for Effect-bearing records and tagged unions", async () => {
+    const source = `import { Effect } from "effect"
+
+export schema Task = {
+  id: String
+  run: Effect<Number>
+}
+
+export schema JobEvent =
+  | Started(task: Effect<Number>)
+  | Finished
+`;
+    const checked = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        { "tests/virtual-effect-schema/tasks.fun": source },
+        { compilerOptions: { rootDir: "." } },
+      ),
+    );
+    expect(checked.diagnostics).toEqual([]);
+
+    const mod = await execute(source);
+    const decodeTask = Schema.decodeUnknownSync(mod.Task);
+    const okEffect = Effect.succeed(42);
+    expect(decodeTask({ id: "t1", run: okEffect })).toEqual({
+      id: "t1",
+      run: okEffect,
+    });
+    expect(() => decodeTask({ id: "t1", run: 42 })).toThrow();
+    expect(() => decodeTask({ id: 123, run: okEffect })).toThrow();
+
+    const decodeEvent = Schema.decodeUnknownSync(mod.JobEvent);
+    expect(decodeEvent({ _tag: "Started", task: okEffect })).toEqual({
+      _tag: "Started",
+      task: okEffect,
+    });
+    expect(() => decodeEvent({ _tag: "Started", task: "nope" })).toThrow();
   });
 });

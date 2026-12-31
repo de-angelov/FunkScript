@@ -37,7 +37,6 @@ export function isRecordContract(
   const isStatic = (type: TypeNode): boolean => {
     if (
       type.kind === "FunctionTypeNode" ||
-      type.kind === "EffectTypeNode" ||
       (type.kind === "QualifiedTypeReferenceNode" &&
         !isEffectSchemaValue(type) &&
         !(
