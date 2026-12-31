@@ -30,39 +30,77 @@ type DoctorCheck = {
 
 type TypeScriptPackage = { version: string; manifest: string };
 
-async function resolveTypeScriptPackage(
+function readJson<T>(filePath: string) {
+  return Effect.tryPromise({
+    try: () => fs.readFile(filePath, "utf8"),
+    catch: (error) => error,
+  }).pipe(
+    Effect.flatMap((text) =>
+      Effect.try({
+        try: () => JSON.parse(text) as T,
+        catch: (error) => error,
+      }),
+    ),
+  );
+}
+
+const readOptionalText = (filePath: string) =>
+  Effect.tryPromise({
+    try: () => fs.readFile(filePath, "utf8"),
+    catch: (error) => error,
+  }).pipe(Effect.catchIf(isFileNotFoundError, () => Effect.succeed(undefined)));
+
+const resolveOptionalModule = (require: NodeJS.Require, id: string) =>
+  Effect.try({
+    try: () => require.resolve(id),
+    catch: (error) => error,
+  }).pipe(
+    Effect.catchIf(isModuleNotFoundError, () => Effect.succeed(undefined)),
+  );
+
+function isExpectedToolchainError(error: unknown): boolean {
+  return (
+    isModuleNotFoundError(error) ||
+    isFileNotFoundError(error) ||
+    error instanceof SyntaxError ||
+    (error instanceof Error &&
+      "code" in error &&
+      ["ERR_PACKAGE_PATH_NOT_EXPORTED", "EACCES", "EPERM"].includes(
+        String(error.code),
+      ))
+  );
+}
+
+function resolveTypeScriptPackage(
   require: NodeJS.Require,
   name: string,
-): Promise<TypeScriptPackage | undefined> {
-  try {
-    const manifest = require.resolve(`${name}/package.json`);
-    const parsed: unknown = JSON.parse(await fs.readFile(manifest, "utf8"));
+): Effect.Effect<TypeScriptPackage | undefined, unknown> {
+  // Resolution, invalid manifests, and unreadable installs should be visible
+  // in the report rather than making doctor itself crash.
+  return Effect.gen(function* () {
+    const manifest = yield* Effect.try({
+      try: () => require.resolve(`${name}/package.json`),
+      catch: (error) => error,
+    });
+    const parsed = yield* readJson<unknown>(manifest);
     if (
       !parsed ||
       typeof parsed !== "object" ||
       typeof (parsed as Record<string, unknown>).version !== "string"
-    )
+    ) {
       return undefined;
+    }
+    const realManifest = yield* Effect.tryPromise({
+      try: () => fs.realpath(manifest),
+      catch: (error) => error,
+    });
     return {
       version: (parsed as { version: string }).version,
-      manifest: await fs.realpath(manifest),
+      manifest: realManifest,
     };
-  } catch (error) {
-    // Resolution, invalid manifests, and unreadable installs should be visible
-    // in the report rather than making doctor itself crash.
-    if (
-      isModuleNotFoundError(error) ||
-      isFileNotFoundError(error) ||
-      error instanceof SyntaxError ||
-      (error instanceof Error &&
-        "code" in error &&
-        ["ERR_PACKAGE_PATH_NOT_EXPORTED", "EACCES", "EPERM"].includes(
-          String(error.code),
-        ))
-    )
-      return undefined;
-    throw error;
-  }
+  }).pipe(
+    Effect.catchIf(isExpectedToolchainError, () => Effect.succeed(undefined)),
+  );
 }
 
 /** Report the toolchains resolved by the running compiler and the project. */
@@ -72,10 +110,15 @@ export async function inspectTypeScriptToolchains(
 ): Promise<DoctorCheck[]> {
   const compilerRequire = createRequire(compilerEntry);
   const projectRequire = createRequire(path.join(projectRoot, "package.json"));
-  const [native, project] = await Promise.all([
-    resolveTypeScriptPackage(compilerRequire, "typescript71"),
-    resolveTypeScriptPackage(projectRequire, "typescript"),
-  ]);
+  const [native, project] = await Effect.runPromise(
+    Effect.all(
+      [
+        resolveTypeScriptPackage(compilerRequire, "typescript71"),
+        resolveTypeScriptPackage(projectRequire, "typescript"),
+      ],
+      { concurrency: "unbounded" },
+    ),
+  );
   const checks: DoctorCheck[] = [
     native
       ? {
@@ -108,135 +151,128 @@ export async function inspectTypeScriptToolchains(
   return checks;
 }
 
-async function packageDetailsFromEntry(
+const packageDetailsFromEntry = (
   entry: string,
-): Promise<{ version: string; root: string } | undefined> {
-  let realEntry: string;
-  try {
-    realEntry = await fs.realpath(entry);
-  } catch {
-    return undefined;
-  }
-  let directory = path.dirname(realEntry);
-  for (;;) {
-    try {
-      const pkg = JSON.parse(
-        await fs.readFile(path.join(directory, "package.json"), "utf8"),
-      ) as { name?: unknown; version?: unknown };
-      if (pkg.name === "funkscript" && typeof pkg.version === "string")
-        return { version: pkg.version, root: directory };
-    } catch {
+): Effect.Effect<{ version: string; root: string } | undefined> =>
+  Effect.gen(function* () {
+    const realEntry = yield* Effect.tryPromise(() => fs.realpath(entry)).pipe(
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (!realEntry) return undefined;
+
+    let directory = path.dirname(realEntry);
+    for (;;) {
       // Continue through parents when there is no readable package manifest.
+      const pkg = yield* readJson<{ name?: unknown; version?: unknown }>(
+        path.join(directory, "package.json"),
+      ).pipe(Effect.orElseSucceed(() => undefined));
+      if (pkg?.name === "funkscript" && typeof pkg.version === "string") {
+        return { version: pkg.version, root: directory };
+      }
+      const parent = path.dirname(directory);
+      if (parent === directory) return undefined;
+      directory = parent;
     }
-    const parent = path.dirname(directory);
-    if (parent === directory) return undefined;
-    directory = parent;
-  }
-}
+  });
 
 /** Inspect installed/configured versions without starting an arbitrary executable. */
-export async function inspectCompilerVersions(
+export function inspectCompilerVersions(
   root: string,
   runningVersion: string,
   runningEntry?: string,
 ): Promise<DoctorCheck[]> {
-  const checks: DoctorCheck[] = [
-    {
-      name: "Running compiler",
-      status: "pass",
-      message: `FunkScript ${runningVersion}`,
-    },
-  ];
-  let installed: { version: string; root: string } | undefined;
-  let entry: string | undefined;
-  try {
-    entry = createRequire(path.join(root, "package.json")).resolve(
-      "funkscript",
-    );
-    installed = await packageDetailsFromEntry(entry);
-  } catch (error) {
-    if (!isModuleNotFoundError(error)) throw error;
-  }
-  const running = runningEntry
-    ? await packageDetailsFromEntry(runningEntry)
-    : undefined;
-  const differentRunningInstall = !!(
-    running &&
-    installed &&
-    running.root !== installed.root
-  );
-  checks.push(
-    installed
-      ? {
-          name: "Project compiler",
-          status:
-            installed.version === runningVersion && !differentRunningInstall
-              ? "pass"
-              : "warning",
-          message: `Project resolves FunkScript ${installed.version} at ${entry}; running compiler is ${runningVersion}${differentRunningInstall ? " from a different installation" : ""}`,
-        }
-      : {
-          name: "Project compiler",
-          status: "warning",
-          message:
-            "No project FunkScript installation found; commands may use a global compiler.",
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const checks: DoctorCheck[] = [
+        {
+          name: "Running compiler",
+          status: "pass",
+          message: `FunkScript ${runningVersion}`,
         },
-  );
+      ];
+      const entry = yield* resolveOptionalModule(
+        createRequire(path.join(root, "package.json")),
+        "funkscript",
+      );
+      const installed = entry
+        ? yield* packageDetailsFromEntry(entry)
+        : undefined;
+      const running = runningEntry
+        ? yield* packageDetailsFromEntry(runningEntry)
+        : undefined;
+      const differentRunningInstall = !!(
+        running &&
+        installed &&
+        running.root !== installed.root
+      );
+      checks.push(
+        installed
+          ? {
+              name: "Project compiler",
+              status:
+                installed.version === runningVersion && !differentRunningInstall
+                  ? "pass"
+                  : "warning",
+              message: `Project resolves FunkScript ${installed.version} at ${entry}; running compiler is ${runningVersion}${differentRunningInstall ? " from a different installation" : ""}`,
+            }
+          : {
+              name: "Project compiler",
+              status: "warning",
+              message:
+                "No project FunkScript installation found; commands may use a global compiler.",
+            },
+      );
 
-  const settingsPath = path.join(root, ".vscode", "settings.json");
-  let settingsText: string | undefined;
-  try {
-    settingsText = await fs.readFile(settingsPath, "utf8");
-  } catch (error) {
-    if (!isFileNotFoundError(error)) throw error;
-  }
-  if (settingsText !== undefined) {
-    const api = new API();
-    let parsed: ReturnType<API["readConfigFile"]>;
-    try {
-      parsed = api.readConfigFile(settingsPath);
-    } finally {
-      api.close();
-    }
-    if (parsed.error) {
-      checks.push({
-        name: "VS Code server setting",
-        status: "warning",
-        message:
-          "Cannot parse .vscode/settings.json; check the FunkScript server setting in VS Code.",
-      });
-    } else {
-      const settings: unknown = parsed.config;
-      const configured =
-        typeof settings === "object" && settings !== null
-          ? (settings as Record<string, unknown>)["funkscript.serverPath"]
-          : undefined;
-      if (typeof configured === "string" && configured.trim()) {
-        const missingPath =
-          path.isAbsolute(configured) && !existsSync(configured);
-        const configuredPackage =
-          path.isAbsolute(configured) && !missingPath
-            ? await packageDetailsFromEntry(configured)
-            : undefined;
-        const differentConfiguredInstall = !!(
-          configuredPackage &&
-          installed &&
-          configuredPackage.root !== installed.root
+      const settingsPath = path.join(root, ".vscode", "settings.json");
+      const settingsText = yield* readOptionalText(settingsPath);
+      if (settingsText !== undefined) {
+        const parsed = yield* Effect.acquireUseRelease(
+          Effect.sync(() => new API()),
+          (api) => Effect.sync(() => api.readConfigFile(settingsPath)),
+          (api) => Effect.sync(() => api.close()),
         );
-        checks.push({
-          name: "VS Code server setting",
-          status:
-            !configuredPackage ||
-            (installed && configuredPackage.version !== installed.version) ||
-            differentConfiguredInstall
-              ? "warning"
-              : "pass",
-          message: `Workspace config specifies ${configured}${configuredPackage ? ` (FunkScript ${configuredPackage.version}${differentConfiguredInstall ? ", different installation from the project" : ""})` : missingPath ? " (file not found)" : " (version not determined)"}; check the VS Code status bar for the running server.`,
-        });
+        if (parsed.error) {
+          checks.push({
+            name: "VS Code server setting",
+            status: "warning",
+            message:
+              "Cannot parse .vscode/settings.json; check the FunkScript server setting in VS Code.",
+          });
+        } else {
+          const settings: unknown = parsed.config;
+          const configured =
+            typeof settings === "object" && settings !== null
+              ? (settings as Record<string, unknown>)["funkscript.serverPath"]
+              : undefined;
+          if (typeof configured === "string" && configured.trim()) {
+            const missingPath =
+              path.isAbsolute(configured) && !existsSync(configured);
+            const configuredPackage =
+              path.isAbsolute(configured) && !missingPath
+                ? yield* packageDetailsFromEntry(configured)
+                : undefined;
+            const differentConfiguredInstall = !!(
+              configuredPackage &&
+              installed &&
+              configuredPackage.root !== installed.root
+            );
+            checks.push({
+              name: "VS Code server setting",
+              status:
+                !configuredPackage ||
+                (installed &&
+                  configuredPackage.version !== installed.version) ||
+                differentConfiguredInstall
+                  ? "warning"
+                  : "pass",
+              message: `Workspace config specifies ${configured}${configuredPackage ? ` (FunkScript ${configuredPackage.version}${differentConfiguredInstall ? ", different installation from the project" : ""})` : missingPath ? " (file not found)" : " (version not determined)"}; check the VS Code status bar for the running server.`,
+            });
+          }
+        }
       }
-    }
-  }
-  return checks;
+      return checks;
+    }),
+  );
 }
 
 export const doctorCommand = (args: string[]) =>
@@ -264,21 +300,23 @@ export const doctorCommand = (args: string[]) =>
       add("Bun config", "pass", "Found bunfig.toml");
     }
 
-    let packageJson: Record<string, unknown> | undefined;
-    const packageText = yield* Effect.promise(() =>
-      fs.readFile("package.json", "utf8").catch(() => undefined),
+    const packageJson = yield* readJson<Record<string, unknown>>(
+      "package.json",
+    ).pipe(
+      Effect.tap(() =>
+        Effect.sync(() =>
+          add("package.json", "pass", "Found and parsed package.json"),
+        ),
+      ),
+      Effect.catch((error) => {
+        add(
+          "package.json",
+          "fail",
+          `Cannot read package.json: ${toErrorMessage(error)}`,
+        );
+        return Effect.succeed(undefined);
+      }),
     );
-    try {
-      if (packageText === undefined) throw new Error("file not found");
-      packageJson = JSON.parse(packageText) as Record<string, unknown>;
-      add("package.json", "pass", "Found and parsed package.json");
-    } catch (error: unknown) {
-      add(
-        "package.json",
-        "fail",
-        `Cannot read package.json: ${toErrorMessage(error)}`,
-      );
-    }
     if (packageJson) {
       add(
         "ES modules",
@@ -289,13 +327,14 @@ export const doctorCommand = (args: string[]) =>
       );
       const require = createRequire(path.resolve("package.json"));
       for (const dependency of ["effect", "typescript"]) {
-        try {
-          const resolved = require.resolve(dependency);
-          add(dependency, "pass", `Resolved ${resolved}`);
-        } catch (error) {
-          if (!isModuleNotFoundError(error)) throw error;
-          add(dependency, "fail", `Install ${dependency} in this project`);
-        }
+        const resolved = yield* resolveOptionalModule(require, dependency);
+        add(
+          dependency,
+          resolved ? "pass" : "fail",
+          resolved
+            ? `Resolved ${resolved}`
+            : `Install ${dependency} in this project`,
+        );
       }
     }
 
@@ -315,18 +354,23 @@ export const doctorCommand = (args: string[]) =>
       )),
     );
 
-    try {
-      loadProjectConfig(process.cwd());
-      add(
-        "FunkScript config",
-        "pass",
-        existsSync(path.resolve("funkscript.config.fun"))
-          ? "funkscript.config.fun is valid"
-          : "No funkscript.config.fun; defaults are active",
-      );
-    } catch (error: unknown) {
-      add("FunkScript config", "fail", toErrorMessage(error));
-    }
+    yield* Effect.try({
+      try: () => loadProjectConfig(process.cwd()),
+      catch: (error) => error,
+    }).pipe(
+      Effect.match({
+        onSuccess: () =>
+          add(
+            "FunkScript config",
+            "pass",
+            existsSync(path.resolve("funkscript.config.fun"))
+              ? "funkscript.config.fun is valid"
+              : "No funkscript.config.fun; defaults are active",
+          ),
+        onFailure: (error) =>
+          add("FunkScript config", "fail", toErrorMessage(error)),
+      }),
+    );
 
     const hasSrc = yield* Effect.tryPromise({
       try: async () => (await fs.stat("src")).isDirectory(),
@@ -370,37 +414,36 @@ export const doctorCommand = (args: string[]) =>
       DEFAULT_TYPE_VIEW_DIR,
       TYPE_VIEW_MANIFEST,
     );
-    const manifestText = yield* Effect.promise(() =>
-      fs.readFile(manifestPath, "utf8").catch(() => undefined),
+    yield* readJson<unknown>(manifestPath).pipe(
+      Effect.match({
+        onSuccess: (manifest) => {
+          const sourcePaths = typeViewManifestSources(manifest);
+          const stale = sourcePaths.filter(
+            (source): source is string =>
+              typeof source === "string" &&
+              isFunSourceFile(source) &&
+              !existsSync(path.resolve(source)),
+          );
+          add(
+            "Generated type view",
+            stale.length ? "warning" : "pass",
+            stale.length
+              ? `Stale entries in ${manifestPath}: ${stale.join(", ")}`
+              : "Generated type view manifest is current",
+          );
+        },
+        onFailure: (error) => {
+          const missing = isFileNotFoundError(error);
+          add(
+            "Generated type view",
+            missing ? "pass" : "warning",
+            missing
+              ? "No generated type view"
+              : `Cannot read type view manifest: ${toErrorMessage(error)}`,
+          );
+        },
+      }),
     );
-    try {
-      if (manifestText === undefined)
-        throw Object.assign(new Error("file not found"), { code: "ENOENT" });
-      const manifest: unknown = JSON.parse(manifestText);
-      const sourcePaths = typeViewManifestSources(manifest);
-      const stale = sourcePaths.filter(
-        (source): source is string =>
-          typeof source === "string" &&
-          isFunSourceFile(source) &&
-          !existsSync(path.resolve(source)),
-      );
-      add(
-        "Generated type view",
-        stale.length ? "warning" : "pass",
-        stale.length
-          ? `Stale entries in ${manifestPath}: ${stale.join(", ")}`
-          : "Generated type view manifest is current",
-      );
-    } catch (error: unknown) {
-      const errCode = (error as { code?: string })?.code;
-      add(
-        "Generated type view",
-        errCode === "ENOENT" ? "pass" : "warning",
-        errCode === "ENOENT"
-          ? "No generated type view"
-          : `Cannot read type view manifest: ${toErrorMessage(error)}`,
-      );
-    }
 
     const healthy = checks.every((check) => check.status !== "fail");
     if (!healthy) process.exitCode = 1;
