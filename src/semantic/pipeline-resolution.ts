@@ -246,6 +246,23 @@ function isKnownCompanionModule(name: string): name is CompanionModule {
 }
 
 /** Resolves pipeline stages and records the imports required by their lowering. */
+function wrapStructMethodArgs(
+  args: readonly Expression[],
+  fallbackSpan: Expression["span"],
+): [Expression] {
+  const first = args[0];
+  const last = args[args.length - 1];
+  const span =
+    args.length > 0 && first && last
+      ? { start: first.span.start, end: last.span.end }
+      : fallbackSpan;
+  return [{ kind: "ArrayExpression", elements: [...args], span }];
+}
+
+function isSingleArrayArg(args: readonly Expression[]): boolean {
+  return args.length === 1 && args[0]?.kind === "ArrayExpression";
+}
+
 export class PipelineResolver {
   constructor(private readonly context: PipelineResolutionContext) {}
 
@@ -559,18 +576,13 @@ export class PipelineResolver {
           if (
             module === "Struct" &&
             STRUCT_COMPANION_METHODS.has(method) &&
-            name
+            name &&
+            !isSingleArrayArg(stage.args)
           ) {
             return {
               ...stage,
               callee: member,
-              args: [
-                {
-                  kind: "ArrayExpression",
-                  elements: stage.args,
-                  span: stage.span,
-                },
-              ],
+              args: wrapStructMethodArgs(stage.args, stage.span),
             };
           }
           return { ...stage, callee: member };
@@ -625,28 +637,11 @@ export class PipelineResolver {
           if (
             companion === "Struct" &&
             STRUCT_COMPANION_METHODS.has(prop.name) &&
-            !(
-              stage.args.length === 1 &&
-              stage.args[0]?.kind === "ArrayExpression"
-            )
+            !isSingleArrayArg(stage.args)
           ) {
             return {
               ...stage,
-              args: [
-                {
-                  kind: "ArrayExpression",
-                  elements: stage.args,
-                  span:
-                    stage.args.length > 0 &&
-                    stage.args[0] &&
-                    stage.args[stage.args.length - 1]
-                      ? {
-                          start: stage.args[0].span.start,
-                          end: stage.args[stage.args.length - 1]!.span.end,
-                        }
-                      : stage.span,
-                },
-              ],
+              args: wrapStructMethodArgs(stage.args, stage.span),
             };
           }
         }
@@ -709,17 +704,8 @@ export class PipelineResolver {
         name === "decode" ||
         preferredCompanion === "Schema",
     );
-    if (
-      preferredCompanion &&
-      (candidates as readonly string[]).includes(preferredCompanion)
-    ) {
-      return preferredCompanion;
-    }
-    if (candidates.length === 1) return candidates[0];
-    // The caller turns an ambiguous core companion into a source diagnostic.
-    // Keeping the sentinel local avoids silently reintroducing priority order.
-    if (candidates.length > 1) return undefined;
-    return undefined;
+    // Ambiguous candidates return undefined so the caller reports a diagnostic.
+    return candidates.length === 1 ? candidates[0] : undefined;
   }
 
   private isCompanionOperation(
