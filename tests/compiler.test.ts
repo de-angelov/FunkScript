@@ -305,6 +305,28 @@ export layer = Layer.empty |> fresh
     expect(checked.success, checked.formattedOutput).toBe(true);
   });
 
+  it("keeps Schema companion resolution for primitive and container schema sources", async () => {
+    const schemas = [
+      "Schema.String",
+      "Schema.Number",
+      "Schema.Boolean",
+      "Schema.BigInt",
+      "Schema.Array(Schema.String)",
+      "Schema.Struct({ a: Schema.String })",
+      "Schema.Union([Schema.String, Schema.Number])",
+    ];
+    for (const schema of schemas) {
+      const result = await Effect.runPromise(
+        compileString(
+          `export Named = ${schema} |> annotate({ title: "Name" })`,
+        ),
+      );
+      expect(result.typescript, schema).toContain(
+        `Schema.annotate({ title: "Name" })`,
+      );
+    }
+  });
+
   it("auto-resolves Effect operations, including names shared with Array, in Effect pipelines", async () => {
     const code = `
 export transformed =

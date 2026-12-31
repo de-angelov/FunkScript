@@ -55,6 +55,8 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
     if (seen.has(type)) return undefined;
     seen.add(type);
 
+    if (isSchemaType(type)) return "Schema";
+
     if (
       type.flags &
       (TypeFlags.Any |
@@ -132,7 +134,6 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
     ) {
       return qualifiedModule;
     }
-    if (/^Schema(?:<|$)/.test(printed) || isSchemaType(type)) return "Schema";
     if (
       checker.isArrayType(type) ||
       checker.isTupleType(type) ||
