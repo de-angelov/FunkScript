@@ -77,6 +77,27 @@ export function inferStages(
     return resultType?.getCallSignatures()[0]?.getReturnType() ?? resultType;
   }
 
+  function resolveModuleReturnCompanion(
+    moduleName: string,
+    methodName: string,
+  ): { type: Type; companion: string | undefined } | undefined {
+    const sym =
+      checker.resolveName(
+        moduleName,
+        SymbolFlags.Value | SymbolFlags.Namespace,
+        sourceFile,
+        false,
+      ) ?? checker.resolveName(moduleName, SymbolFlags.Type, sourceFile, false);
+    if (!sym) return undefined;
+    const declPath = sym.declarations[0]?.path ?? "";
+    if (/lib\.[^/\\]+\.d\.ts$/.test(declPath)) return undefined;
+    const prop = companionProperty(sym, methodName);
+    if (!prop) return undefined;
+    const ret = stageReturnType(prop);
+    if (!ret) return undefined;
+    return { type: ret, companion: companionForType(ret) };
+  }
+
   // 1. Process pipelines stage-by-stage
   for (const pipeline of pipelines) {
     const stages = unrollPipeline(pipeline);
@@ -309,20 +330,11 @@ export function inferStages(
               method: fnName,
             });
           }
-          const sym = checker.resolveName(
-            explicitModule,
-            SymbolFlags.Value | SymbolFlags.Namespace,
-            sourceFile,
-            false,
-          );
-          if (sym && fnName) {
-            const prop = companionProperty(sym, fnName);
-            if (prop) {
-              const ret = stageReturnType(prop);
-              if (ret) {
-                currentType = ret;
-                currentCompanion = companionForType(ret);
-              }
+          if (fnName) {
+            const next = resolveModuleReturnCompanion(explicitModule, fnName);
+            if (next) {
+              currentType = next.type;
+              currentCompanion = next.companion;
             }
           }
           continue;
@@ -337,12 +349,25 @@ export function inferStages(
           fnName === "js" ||
           isPipelineRunner(fnName) ||
           codecMethods.has(fnName)
-        )
+        ) {
+          if (fnName === "decodeJson" || fnName === "encodeJson") {
+            currentCompanion = "Effect";
+          } else {
+            currentCompanion = undefined;
+          }
+          currentType = checker.getAnyType();
           continue;
+        }
 
         // User scope wins: local bindings and explicit imports take precedence
         // over type-directed companion dispatch.
         if (isShadowed(stage.span.start.offset, fnName)) continue;
+
+        if (fnName === "fromNullishOr" || fnName === "fromNullishOrElse") {
+          currentCompanion = "Option";
+          currentType = checker.getAnyType();
+          continue;
+        }
 
         // 0. Universal 'dbg' stage: inspects value in place without altering companion or type
         if (fnName === "dbg") continue;
@@ -447,8 +472,27 @@ export function inferStages(
           });
           if (fnName === "lines" || fnName === "split") {
             currentCompanion = "Array";
-          } else if (fnName === "match" || fnName === "search") {
+          } else if (
+            fnName === "match" ||
+            fnName === "search" ||
+            fnName === "charCodeAt" ||
+            fnName === "codePointAt" ||
+            fnName === "indexOf" ||
+            fnName === "lastIndexOf"
+          ) {
             currentCompanion = "Option";
+          } else if (fnName === "length") {
+            currentCompanion = "Number";
+            currentType = checker.getNumberType();
+          } else if (
+            fnName === "isEmpty" ||
+            fnName === "isNonEmpty" ||
+            fnName === "includes" ||
+            fnName === "startsWith" ||
+            fnName === "endsWith"
+          ) {
+            currentCompanion = "Boolean";
+            currentType = checker.getBooleanType();
           } else if (fnName === "matchAll") {
             currentCompanion = undefined;
           } else {
@@ -540,6 +584,9 @@ export function inferStages(
               } else if (fnName === "join") {
                 currentCompanion = "String";
                 currentType = checker.getStringType();
+              } else if (fnName === "groupBy") {
+                currentCompanion = "Record";
+                currentType = checker.getAnyType();
               } else if (
                 fnName === "some" ||
                 fnName === "every" ||
@@ -594,6 +641,9 @@ export function inferStages(
               if (fnName === "getSuccess" || fnName === "getFailure") {
                 currentCompanion = "Option";
                 currentType = checker.getAnyType();
+              } else if (fnName === "isSuccess" || fnName === "isFailure") {
+                currentCompanion = "Boolean";
+                currentType = checker.getBooleanType();
               } else if (
                 fnName === "getOrElse" ||
                 fnName === "getOrNull" ||
@@ -624,7 +674,14 @@ export function inferStages(
               } else if (fnName === "size") {
                 currentCompanion = "Number";
                 currentType = checker.getNumberType();
-              } else if (fnName === "containsWith") {
+              } else if (
+                fnName === "isEmpty" ||
+                fnName === "isNonEmpty" ||
+                fnName === "some" ||
+                fnName === "every" ||
+                fnName === "contains" ||
+                fnName === "containsWith"
+              ) {
                 currentCompanion = "Boolean";
                 currentType = checker.getBooleanType();
               } else if (
@@ -632,10 +689,34 @@ export function inferStages(
                 fnName === "lastNonEmpty" ||
                 fnName === "headUnsafe" ||
                 fnName === "lastUnsafe" ||
-                fnName === "getUnsafe"
+                fnName === "getUnsafe" ||
+                fnName === "reduce" ||
+                fnName === "reduceRight" ||
+                fnName === "match"
               ) {
                 currentCompanion = undefined;
                 currentType = checker.getAnyType();
+              }
+            } else if (currentCompanion === "Stream") {
+              const next = resolveModuleReturnCompanion("Stream", method);
+              if (next) {
+                currentType = next.type;
+                currentCompanion = next.companion;
+              } else if (
+                fnName.startsWith("run") ||
+                fnName === "toReadableStream"
+              ) {
+                currentCompanion = "Effect";
+                currentType = checker.getAnyType();
+              }
+            } else {
+              const next = resolveModuleReturnCompanion(
+                currentCompanion,
+                method,
+              );
+              if (next) {
+                currentType = next.type;
+                currentCompanion = next.companion;
               }
             }
             continue;

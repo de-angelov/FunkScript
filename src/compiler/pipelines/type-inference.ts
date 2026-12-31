@@ -32,7 +32,44 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
     return /DateTime(?:\.d)?\.ts$/.test(fileName);
   };
 
-  const companionForType = (type: Type): string | undefined => {
+  const KNOWN_COMPANION_MODULES = new Set([
+    "Number",
+    "String",
+    "Boolean",
+    "DateTime",
+    "Duration",
+    "Struct",
+    "Function",
+  ]);
+
+  const isKnownCompanion = (name: string | undefined): name is string =>
+    Boolean(
+      name &&
+      (name in PIPELINE_COMPANION_CATALOG || KNOWN_COMPANION_MODULES.has(name)),
+    );
+
+  const companionForType = (
+    type: Type,
+    seen = new Set<Type>(),
+  ): string | undefined => {
+    if (seen.has(type)) return undefined;
+    seen.add(type);
+
+    if (
+      type.flags &
+      (TypeFlags.Any |
+        TypeFlags.Unknown |
+        TypeFlags.Never |
+        TypeFlags.Void |
+        TypeFlags.Undefined |
+        TypeFlags.Null)
+    ) {
+      return undefined;
+    }
+    if (type.flags & TypeFlags.TypeParameter) {
+      const constraint = checker.getBaseConstraintOfType(type);
+      return constraint ? companionForType(constraint, seen) : undefined;
+    }
     if (type.getAliasSymbol()?.name === "Option") return "Option";
     if (type.getAliasSymbol()?.name === "Result") return "Result";
     if (type.getAliasSymbol()?.name === "Effect") return "Effect";
@@ -54,7 +91,9 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
         )
           return "Result";
       }
-      const members = type.getTypes().map(companionForType);
+      const members = type
+        .getTypes()
+        .map((member) => companionForType(member, seen));
       const first = members[0];
       return first && members.every((member) => member === first)
         ? first
@@ -74,23 +113,30 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
         members.some((member) => Boolean(member.flags & TypeFlags.BooleanLike))
       )
         return "Boolean";
+      for (const member of members) {
+        const memberCompanion = companionForType(member, seen);
+        if (isKnownCompanion(memberCompanion)) return memberCompanion;
+      }
     }
     const printed = checker.typeToString(type);
-    if (/^Option(?:<|$)/.test(printed)) return "Option";
-    if (/^Result(?:<|$)/.test(printed)) return "Result";
-    if (/^Chunk(?:<|$)/.test(printed)) return "Chunk";
-    // Effect v4 APIs may print the aliased type as `Effect.Effect<...>`
-    // when the namespace import is preserved by the probe.
-    if (/^(?:Effect\.)?Effect(?:<|$)/.test(printed)) return "Effect";
-    if (/^Schedule(?:<|$)/.test(printed)) return "Schedule";
-    if (/^Layer(?:<|$)/.test(printed)) return "Layer";
-    if (/^Stream(?:<|$)/.test(printed)) return "Stream";
+    // Effect v4 APIs may print aliased or namespace-qualified types as
+    // `Effect.Effect<...>`, `Option.Option<...>`, `Stream.Stream<...>`, etc.
+    const qualifiedMatch = /^(?:([A-Za-z0-9_]+)\.)?([A-Za-z0-9_]+)(?:<|$)/.exec(
+      printed,
+    );
+    const qualifiedModule = qualifiedMatch?.[2];
+    if (
+      qualifiedModule &&
+      qualifiedModule in PIPELINE_COMPANION_CATALOG &&
+      (!qualifiedMatch[1] || qualifiedMatch[1] === qualifiedModule)
+    ) {
+      return qualifiedModule;
+    }
     if (/^Schema(?:<|$)/.test(printed) || isSchemaType(type)) return "Schema";
-    if (type.flags & (TypeFlags.Any | TypeFlags.Unknown)) return undefined;
     if (
       checker.isArrayType(type) ||
       checker.isTupleType(type) ||
-      /^(?:Readonly)?Array(?:<|$)/.test(printed)
+      /^(?:Array\.)?(?:NonEmpty)?(?:Readonly)?Array(?:<|$)/.test(printed)
     )
       return "Array";
     if (type.flags & TypeFlags.NumberLike) return "Number";
@@ -107,7 +153,7 @@ export function classifyTypes(checker: Checker, sourceFile: ts.SourceFile) {
     const declFile = symbol?.declarations[0]?.path;
     if (declFile) {
       const effectMatch =
-        /[/\\]effect[/\\]dist[/\\](?:http[/\\])?([A-Za-z0-9_]+)\.d\.ts$/.exec(
+        /[/\\]effect[/\\]dist[/\\](?:(?:esm|cjs)[/\\])?(?:http[/\\])?([A-Za-z0-9_]+)\.d\.ts$/.exec(
           declFile,
         );
       if (effectMatch?.[1] && effectMatch[1] in PIPELINE_COMPANION_CATALOG) {
