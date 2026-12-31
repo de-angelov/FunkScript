@@ -68,7 +68,13 @@ export function emitHeaderImports(ctx: HeaderImportsContext): string {
           : `${ctx.emitIdentifier(spec.imported)} as ${ctx.emitIdentifier(spec.local)}`;
       return `${spec.isTypeOnly ? "type " : ""}${specName}`;
     });
-    return [...userNames, ...names];
+    const seen = new Set(userNames.map((name) => name.replace(/^type /, "")));
+    const uniqueNames = names.filter((name) => {
+      if (seen.has(name)) return false;
+      seen.add(name);
+      return true;
+    });
+    return [...userNames, ...uniqueNames];
   };
   if (generatedEffectImports.length > 0) {
     if (ctx.modularEffectImports) {
