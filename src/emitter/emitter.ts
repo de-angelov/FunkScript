@@ -1,10 +1,10 @@
 import { localBindings } from "../ast/local-bindings.js";
-import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type { EmitContext, ExpressionTools } from "./context.js";
+import {
+  emitExpressionNode,
+  emitStringLiteral as emitStringLiteralNode,
+} from "./expressions.js";
 import { emitFunctionExpression } from "./functions.js";
-import { emitCallExpression } from "./calls.js";
-import { emitPipelineExpression } from "./pipelines.js";
-import { emitBinaryExpression, emitUnaryExpression } from "./operators.js";
 import { type AnalysisOptions } from "../semantic/program-facts.js";
 import type {
   CheckedProgram,
@@ -57,15 +57,13 @@ import {
   type ServiceDeclaration,
   type Statement,
   type StringLiteral,
-  type TaggedTemplateExpression,
-  type TemplateLiteral,
   type TopLevelDeclaration,
   type TypeNode,
   type TypeParameter,
   type UpperIdentifier,
   type WhenStatement,
 } from "../ast/types.js";
-import { FunkScriptError, StaticSchemaError } from "../errors.js";
+import { FunkScriptError } from "../errors.js";
 import {
   collectBindingNames,
   emitBindingDeclaration,
@@ -84,7 +82,6 @@ import {
   emitJsxText,
 } from "./jsx.js";
 import { MatchEmitter, type RecordFieldInfo } from "./match.js";
-import { NATIVE_CONSTRUCTOR_NAMES } from "./catalogs.js";
 
 export { EFFECT_MODULE_NAMES } from "./catalogs.js";
 import { type PipelineCompanionModule } from "../semantic/pipeline-catalog.js";
@@ -236,11 +233,11 @@ const EMPTY_PROGRAM_FACTS: ImmutableProgramFacts =
   });
 
 export class Emitter {
-  private readonly facts: ImmutableProgramFacts;
-  private effectImports = new Set<string>();
+  public readonly facts: ImmutableProgramFacts;
+  public effectImports = new Set<string>();
   public parameterScopes: Array<Map<string, boolean>> = [];
   public variableTypeScopes: Array<Map<string, TypeNode | undefined>> = [];
-  private localBindingScopes: Array<
+  public localBindingScopes: Array<
     Map<string, { init: Expression; isMut: boolean }>
   > = [];
   public recordScopes: Array<
@@ -508,7 +505,7 @@ export class Emitter {
   }
 
   /** Use `Layer` unless a user binding or import already owns that name. */
-  private serviceLayerName(): string {
+  public serviceLayerName(): string {
     if (this.serviceLayerNameCache) return this.serviceLayerNameCache;
     const conflicted =
       this.bindings.has("Layer") || isEmitterSchemaNameShadowed(this, "Layer");
@@ -977,7 +974,7 @@ export class Emitter {
       : this.emitExpression(expr);
   }
 
-  private emitIdentifier(identifier: Identifier | UpperIdentifier): string {
+  public emitIdentifier(identifier: Identifier | UpperIdentifier): string {
     return (
       this.options.markIdentifier?.(
         identifier.name,
@@ -1033,129 +1030,7 @@ export class Emitter {
   // --- Expressions ---
 
   public emitExpression(expr: Expression): string {
-    switch (expr.kind) {
-      case "NumberLiteral":
-        return expr.raw;
-      case "StringLiteral":
-        return this.emitStringLiteral(expr);
-      case "TemplateLiteral":
-        return this.emitTemplateLiteral(expr);
-      case "TaggedTemplateExpression":
-        return this.emitTaggedTemplateExpression(expr);
-      case "RegexLiteral": {
-        // TypeScript rejects the v flag on literals at our ES2022 target.
-        // Keep Unicode set semantics on runtimes that support them.
-        const end = expr.raw.lastIndexOf("/");
-        const flags = expr.raw.slice(end + 1);
-        if (flags.includes("v")) {
-          const pattern = expr.raw.slice(1, end);
-          return `new globalThis.RegExp(${JSON.stringify(pattern)}, ${JSON.stringify(flags)})`;
-        }
-        return expr.raw;
-      }
-      case "BooleanLiteral":
-        return expr.value ? "true" : "false";
-      case "Identifier":
-      case "UpperIdentifier":
-        if (
-          this.facts.staticSchemas.has(expr.name) &&
-          !this.recordContracts.has(expr.name) &&
-          !this.bindings.has(expr.name) &&
-          !this.parameterScopes.some((scope) => scope.has(expr.name)) &&
-          !this.localBindingScopes.some((scope) => scope.has(expr.name))
-        )
-          throw new StaticSchemaError(
-            `'${expr.name}' is a type-only declaration with no runtime schema. Use a schema with a decoder to validate data.`,
-            expr.span,
-          );
-        if (this.recordContracts.has(expr.name))
-          throw new StaticSchemaError(
-            `${expr.name} is a compile-time record contract, not a runtime schema. Validate data separately and use an explicit checked callback boundary for foreign functions.`,
-            expr.span,
-          );
-        if (expr.name === "Void") return "undefined";
-        if (
-          expr.name === "dbg" &&
-          !this.isUserBinding("dbg", expr.span.start.offset)
-        ) {
-          return this.emitDbg();
-        }
-        if (
-          EFFECT_BUILTIN_MODULES.has(expr.name) &&
-          !NATIVE_CONSTRUCTOR_NAMES.has(expr.name) &&
-          !this.isUserBinding(expr.name, expr.span.start.offset)
-        ) {
-          this.effectImports.add(expr.name);
-        }
-        if (!this.emitCtx.suppressRecordDefaults) {
-          const fields = this.recordFields(expr.name);
-          if (fields) {
-            const defaults = [...fields.entries()].filter(
-              ([_, info]) => info.defaultBinding,
-            );
-            if (defaults.length > 0) {
-              return `({ ...${this.emitIdentifier(expr)}, ${defaults.map(([key, info]) => `${key}: ${info.defaultBinding}`).join(", ")} })`;
-            }
-          }
-        }
-        return this.emitIdentifier(expr);
-      case "Placeholder":
-        return this.emitCtx.currentPlaceholderParam ?? "__placeholder";
-      case "TypedHole":
-        return `(() => { throw new Error("Typed hole reached: ${expr.label || "???"}"); })()`;
-      case "PipelineExpression":
-        return emitPipelineExpression(this, this.expressionTools, expr);
-      case "BinaryExpression":
-        return emitBinaryExpression(this, this.expressionTools, expr);
-      case "UnaryExpression":
-        return emitUnaryExpression(this, expr);
-      case "CallExpression":
-        return emitCallExpression(this, this.expressionTools, expr);
-      case "ServiceLayerExpression": {
-        if (expr.service.kind === "UpperIdentifier") {
-          const service = this.facts.services.get(expr.service.name);
-          const record =
-            expr.implementation.kind === "EffectBlockExpression"
-              ? expr.implementation.finalExpression
-              : expr.implementation;
-          if (service && record.kind === "RecordExpression")
-            this.trackServiceParameters(service, record);
-        }
-        const layer = this.serviceLayerName();
-        const method =
-          expr.implementation.kind === "RecordExpression"
-            ? "succeed"
-            : "effect";
-        return `${layer}.${method}(${this.emitExpression(expr.service)}, ${this.emitExpression(expr.implementation)})`;
-      }
-      case "MemberExpression":
-      case "IndexExpression":
-        return this.emitPropertyAccess(expr);
-      case "RecordExpression":
-        return this.emitRecordExpression(expr);
-      case "ArrayExpression":
-        return `[${expr.elements.map((e) => this.emitExpression(e)).join(", ")}]`;
-      case "FunctionExpression":
-        return emitFunctionExpression(this, this.expressionTools, expr);
-      case "MutBlockExpression":
-        return `${this.requireMutative()}(${this.emitMutativeRecipe(expr)})`;
-      case "MatchExpression":
-        return this.emitMatchExpression(expr);
-      case "EffectBlockExpression":
-        return this.emitEffectBlockExpression(expr);
-      case "ParBlockExpression":
-        return this.emitParBlockExpression(expr);
-      case "JSXElement":
-        return this.emitJsxElement(expr);
-      case "JSXSelfClosingElement":
-        return this.emitJsxSelfClosingElement(expr);
-      case "JsExpression":
-        return this.emitJsExpression(expr);
-      case "TsEscapeExpression":
-        return expr.code;
-      case "SpreadElement":
-        return `...${this.emitExpression(expr.argument)}`;
-    }
+    return emitExpressionNode(this, this.expressionTools, expr);
   }
 
   private declarationOutputsList: string[] = [];
@@ -1185,7 +1060,7 @@ export class Emitter {
     return `${adapter}(() => ${wrapped}, ${flag})`;
   }
 
-  private emitPropertyAccess(expr: MemberExpression | IndexExpression): string {
+  public emitPropertyAccess(expr: MemberExpression | IndexExpression): string {
     const codec =
       expr.kind === "MemberExpression" &&
       expr.property.name !== "decodeSync" &&
@@ -1247,62 +1122,11 @@ export class Emitter {
     return emitMutativeRecipe(this, expr);
   }
 
-  private emitInterpolatedExpression(expr: Expression): string {
-    const emitted = this.emitExpression(expr);
-    return this.options.markStringConversions
-      ? `__funkscriptStringOperand(${expr.span.start.offset}, "interpolation", ${emitted})`
-      : emitted;
-  }
-
   public emitStringLiteral(lit: StringLiteral): string {
-    const firstPart = lit.parts[0];
-    if (lit.parts.length === 1 && firstPart?.kind === "StringRawPart") {
-      return JSON.stringify(firstPart.value);
-    }
-    const template = lit.parts
-      .map((p) => {
-        if (p.kind === "StringRawPart")
-          return p.value
-            .replace(/\\/g, "\\\\")
-            .replace(/`/g, "\\`")
-            .replace(/\${/g, "\\${")
-            .replace(/\r/g, "\\r");
-        return `\${${this.emitInterpolatedExpression(p.expression)}}`;
-      })
-      .join("");
-    return `\`${template}\``;
+    return emitStringLiteralNode(this, lit);
   }
 
-  private emitTemplateLiteral(
-    lit: TemplateLiteral,
-    markStrings = true,
-  ): string {
-    const template = lit.parts
-      .map((p) => {
-        if (p.kind === "StringRawPart")
-          return p.value.replace(/`/g, "\\`").replace(/\${/g, "\\${");
-        const expression = markStrings
-          ? this.emitInterpolatedExpression(p.expression)
-          : this.emitExpression(p.expression);
-        return `\${${expression}}`;
-      })
-      .join("");
-    return `\`${template}\``;
-  }
-
-  private emitTaggedTemplateExpression(expr: TaggedTemplateExpression): string {
-    const tag = this.emitExpression(expr.tag);
-    let typeArgs = "";
-    if (expr.typeArguments && expr.typeArguments.length > 0) {
-      typeArgs =
-        "<" +
-        expr.typeArguments.map((t) => this.emitTypeNode(t)).join(", ") +
-        ">";
-    }
-    return `${tag}${typeArgs}${this.emitTemplateLiteral(expr.template, false)}`;
-  }
-
-  private emitDbg(
+  public emitDbg(
     args?: Expression[],
     isPipeline = false,
     siteOffset?: number,
@@ -1564,7 +1388,7 @@ export class Emitter {
 
   // Match lowering needs the contextual type before TypeScript sees the
   // layer. Key by the parameter node so nested callbacks keep their own scope.
-  private trackServiceParameters(
+  public trackServiceParameters(
     service: ServiceDeclaration,
     record: RecordExpression,
   ): void {
@@ -1593,7 +1417,7 @@ export class Emitter {
     }
   }
 
-  private emitRecordExpression(expr: RecordExpression): string {
+  public emitRecordExpression(expr: RecordExpression): string {
     return emitRecordExpression(
       {
         pendingTryRecord: Boolean(this.emitCtx.pendingTryRecord),
@@ -1669,7 +1493,7 @@ export class Emitter {
     return emitWhenStatement(this, stmt, insideEffect);
   }
 
-  private emitMatchExpression(
+  public emitMatchExpression(
     expr: MatchExpression,
     pipelineScrutineeType?: TypeNode,
     pipelineSource?: Expression,
