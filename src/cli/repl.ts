@@ -145,13 +145,13 @@ function wrapExpression(expr: string): string {
  */
 const replDeclarations = new WeakMap<vm.Context, Map<string, string>>();
 
-export async function compileReplCode(
+export function compileReplCode(
   input: string,
   declarations = new Map<string, string>(),
 ): Promise<{ jsCode: string; isExpression: boolean }> {
   const trimmed = input.trim();
   if (!trimmed) {
-    return { jsCode: "", isExpression: false };
+    return Promise.resolve({ jsCode: "", isExpression: false });
   }
 
   const isLikelyDecl =
@@ -163,175 +163,163 @@ export async function compileReplCode(
   const compileReplSource = (source: string) =>
     compileString(source, replFile, { sourcemap: false, ...policyOptions });
 
-  let compiled: CompileResult;
-  let checkedSource = trimmed;
-  let tsCode = "";
-  let isExpression = false;
-
-  if (isLikelyDecl) {
-    try {
-      const res = await Effect.runPromise(compileReplSource(trimmed));
-      compiled = res;
-      tsCode = res.typescript;
-      isExpression = false;
-    } catch (declErr: unknown) {
-      try {
-        const res = await Effect.runPromise(
-          compileReplSource(wrapExpression(trimmed)),
-        );
-        compiled = res;
-        tsCode = res.typescript;
-        isExpression = true;
-      } catch (error) {
-        if (!(error instanceof FunkScriptError)) throw error;
-        throw declErr;
-      }
-    }
-  } else {
-    try {
-      const res = await Effect.runPromise(
-        compileReplSource(wrapExpression(trimmed)),
-      );
-      compiled = res;
-      tsCode = res.typescript;
-      isExpression = true;
-    } catch (exprErr: unknown) {
-      try {
-        const res = await Effect.runPromise(compileReplSource(trimmed));
-        compiled = res;
-        tsCode = res.typescript;
-        isExpression = false;
-      } catch (error) {
-        if (!(error instanceof FunkScriptError)) throw error;
-        throw exprErr;
-      }
-    }
-  }
-
-  checkedSource = isExpression ? wrapExpression(trimmed) : trimmed;
-  const nextDeclarations = new Map(declarations);
-  for (const [index, node] of compiled!.ast.body.entries()) {
-    const declaration =
-      node.kind === "ExportDeclaration" ? node.declaration : node;
-    const snippet = checkedSource.slice(
-      node.span.start.offset,
-      compiled!.ast.body[index + 1]?.span.start.offset,
+  const primaryIsExpression = !isLikelyDecl;
+  const sourceFor = (expr: boolean) =>
+    expr ? wrapExpression(trimmed) : trimmed;
+  const tryCompile = (expr: boolean) =>
+    compileReplSource(sourceFor(expr)).pipe(
+      Effect.map((res: CompileResult) => ({ res, isExpression: expr })),
     );
-    const key =
-      "id" in declaration && "name" in declaration.id
-        ? declaration.id.name
-        : snippet;
-    nextDeclarations.set(key, snippet);
-  }
-  // These modules are provided by setupReplContext. Ambient globals avoid
-  // duplicate imports when the emitter also injects an Effect helper.
-  const globals = `ts { declare global { ${[
-    "Effect",
-    "Console",
-    "Option",
-    "Result",
-    "Duration",
-    "pipe",
-  ]
-    .map((name) => `const ${name}: typeof import('effect').${name};`)
-    .join(" ")} } export {}; }`;
-  const result = await Effect.runPromise(
-    typeCheckSource(
-      [globals, ...nextDeclarations.values()].join("\n"),
-      replFile,
-      {
-        noGlobalThis: policyOptions.noGlobalThis,
-        barePipelines: policyOptions.barePipelines,
-        maxDestructureDepth: policyOptions.maxDestructureDepth,
-        maxMatchDepth: policyOptions.maxMatchDepth,
-        allowHoles: policyOptions.allowHoles,
-        allowEarlyReturns: policyOptions.allowEarlyReturns,
-        allowEffectReturnBind: policyOptions.allowEffectReturnBind,
-        cwd: projectRoot,
-      },
-    ),
+
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const { res: compiled, isExpression } = yield* tryCompile(
+        primaryIsExpression,
+      ).pipe(
+        Effect.catch((primaryErr) =>
+          tryCompile(!primaryIsExpression).pipe(
+            Effect.catchIf(
+              (fallbackErr) => fallbackErr instanceof FunkScriptError,
+              () => Effect.fail(primaryErr),
+            ),
+          ),
+        ),
+      );
+
+      const checkedSource = sourceFor(isExpression);
+      const tsCode = compiled.typescript;
+      const nextDeclarations = new Map(declarations);
+      for (const [index, node] of compiled.ast.body.entries()) {
+        const declaration =
+          node.kind === "ExportDeclaration" ? node.declaration : node;
+        const snippet = checkedSource.slice(
+          node.span.start.offset,
+          compiled.ast.body[index + 1]?.span.start.offset,
+        );
+        const key =
+          "id" in declaration && "name" in declaration.id
+            ? declaration.id.name
+            : snippet;
+        nextDeclarations.set(key, snippet);
+      }
+      // These modules are provided by setupReplContext. Ambient globals avoid
+      // duplicate imports when the emitter also injects an Effect helper.
+      const globals = `ts { declare global { ${[
+        "Effect",
+        "Console",
+        "Option",
+        "Result",
+        "Duration",
+        "pipe",
+      ]
+        .map((name) => `const ${name}: typeof import('effect').${name};`)
+        .join(" ")} } export {}; }`;
+      const result = yield* typeCheckSource(
+        [globals, ...nextDeclarations.values()].join("\n"),
+        replFile,
+        {
+          noGlobalThis: policyOptions.noGlobalThis,
+          barePipelines: policyOptions.barePipelines,
+          maxDestructureDepth: policyOptions.maxDestructureDepth,
+          maxMatchDepth: policyOptions.maxMatchDepth,
+          allowHoles: policyOptions.allowHoles,
+          allowEarlyReturns: policyOptions.allowEarlyReturns,
+          allowEffectReturnBind: policyOptions.allowEffectReturnBind,
+          cwd: projectRoot,
+        },
+      );
+      if (!result.success) {
+        return yield* Effect.fail(new Error(result.formattedOutput));
+      }
+
+      if (!isExpression) {
+        declarations.clear();
+        for (const [key, source] of nextDeclarations) {
+          declarations.set(key, source);
+        }
+      }
+
+      const transformed = transformSync(tsCode, {
+        loader: "ts",
+        format: "cjs",
+      });
+      let jsCode = transformed.code.replace(
+        /\b(const|let)\s+([a-zA-Z0-9_$]+)/g,
+        "var $2",
+      );
+      if (isExpression) {
+        jsCode += "\n;__repl_res;";
+      }
+
+      return { jsCode, isExpression };
+    }),
   );
-  if (!result.success) throw new Error(result.formattedOutput);
+}
 
-  if (!isExpression) {
-    declarations.clear();
-    for (const [key, source] of nextDeclarations) declarations.set(key, source);
-  }
-
-  const transformed = transformSync(tsCode, { loader: "ts", format: "cjs" });
-  let jsCode = transformed.code.replace(
-    /\b(const|let)\s+([a-zA-Z0-9_$]+)/g,
-    "var $2",
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null &&
+    value !== undefined &&
+    typeof (value as { then?: unknown }).then === "function"
   );
-  if (isExpression) {
-    jsCode += "\n;__repl_res;";
-  }
-
-  return { jsCode, isExpression };
 }
 
 /**
  * Evaluates a line or block of FunkScript code in a given VM context,
  * auto-awaiting Effect and Promise values.
  */
-export async function evaluateReplLine(
+export function evaluateReplLine(
   input: string,
   context: vm.Context,
 ): Promise<unknown> {
   const trimmed = input.trim();
   if (!trimmed) {
-    return undefined;
+    return Promise.resolve(undefined);
   }
 
-  let compiled: { jsCode: string; isExpression: boolean };
-  let pendingDeclarations: Map<string, string>;
-  try {
-    const declarations = new Map(replDeclarations.get(context));
-    compiled = await compileReplCode(trimmed, declarations);
-    // Keep types only after evaluation succeeds.
-    pendingDeclarations = declarations;
-  } catch (err: unknown) {
-    const rawMsg = extractErrorMessage(err);
-    const msg = adjustErrorLocation(rawMsg);
-    const error = new Error(msg);
-    (error as Error & { raw?: unknown }).raw = err;
-    throw error;
-  }
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const pendingDeclarations = new Map(replDeclarations.get(context));
+      // Keep types only after evaluation succeeds.
+      const compiled = yield* Effect.tryPromise({
+        try: () => compileReplCode(trimmed, pendingDeclarations),
+        catch: (err) => {
+          const msg = adjustErrorLocation(extractErrorMessage(err));
+          return Object.assign(new Error(msg), { raw: err });
+        },
+      });
 
-  if (!compiled.jsCode) {
-    return undefined;
-  }
+      if (!compiled.jsCode) {
+        return undefined;
+      }
 
-  let value: unknown = vm.runInContext(compiled.jsCode, context);
-  if (Effect.isEffect(value)) {
-    value = await Effect.runPromise(
-      value as Effect.Effect<unknown, unknown, never>,
-    );
-  } else if (
-    ((v: unknown): v is PromiseLike<unknown> =>
-      v !== null &&
-      v !== undefined &&
-      typeof (v as { then?: unknown }).then === "function")(value)
-  ) {
-    value = await value;
-  }
+      const rawValue: unknown = vm.runInContext(compiled.jsCode, context);
+      const value = Effect.isEffect(rawValue)
+        ? yield* rawValue as Effect.Effect<unknown, unknown, never>
+        : isPromiseLike(rawValue)
+          ? yield* Effect.promise(() => Promise.resolve(rawValue))
+          : rawValue;
 
-  replDeclarations.set(context, pendingDeclarations!);
-  return compiled.isExpression ? value : undefined;
+      replDeclarations.set(context, pendingDeclarations);
+      return compiled.isExpression ? value : undefined;
+    }),
+  );
 }
 
 /**
  * Sets up the standard FunkScript environment in a VM context.
  */
 export function setupReplContext(context: vm.Context): void {
-  try {
-    context.require = createRequire(
-      path.resolve(process.cwd(), "package.json"),
-    );
-  } catch (error) {
-    if (!isFileNotFoundError(error)) throw error;
-    context.require = createRequire(import.meta.url);
-  }
+  context.require = Effect.runSync(
+    Effect.try({
+      try: () => createRequire(path.resolve(process.cwd(), "package.json")),
+      catch: (error) => error,
+    }).pipe(
+      Effect.catchIf(isFileNotFoundError, () =>
+        Effect.sync(() => createRequire(import.meta.url)),
+      ),
+    ),
+  );
 
   context.Effect = Effect;
   context.Console = Console;
@@ -360,22 +348,28 @@ export function createReplEvaluator(): repl.REPLEval {
       return callback(null, undefined);
     }
 
-    const evaluation = pendingEvaluations.then(async () => {
-      try {
-        const result = await evaluateReplLine(cmd, context);
-        callback(null, result);
-      } catch (err: unknown) {
-        const raw = (err as { raw?: unknown })?.raw;
-        if (isRecoverable(raw || err)) {
-          return callback(
-            new Recoverable(
-              err instanceof Error ? err : new Error(String(err)),
-            ),
-          );
-        }
-        callback(err instanceof Error ? err : new Error(String(err)));
-      }
-    });
+    const evaluation = pendingEvaluations.then(() =>
+      Effect.runPromise(
+        Effect.tryPromise({
+          try: () => evaluateReplLine(cmd, context),
+          catch: (error) => error,
+        }).pipe(
+          Effect.match({
+            onSuccess: (result) => callback(null, result),
+            onFailure: (err) => {
+              const raw = (err as { raw?: unknown })?.raw;
+              const normalized =
+                err instanceof Error ? err : new Error(String(err));
+              callback(
+                isRecoverable(raw || err)
+                  ? new Recoverable(normalized)
+                  : normalized,
+              );
+            },
+          }),
+        ),
+      ),
+    );
     pendingEvaluations = evaluation.then(
       () => undefined,
       () => undefined,
