@@ -105,6 +105,88 @@ function extractOptionalPayloadTarget(pat: Pattern): {
   );
 }
 
+type NullishPatternMatch = {
+  condition: string;
+  binding?: string;
+  caseKind: "success" | "null" | "undefined" | "failure" | "all";
+};
+
+function classifyNullishPattern(
+  pat: Pattern,
+  value: string,
+): NullishPatternMatch {
+  if (pat.kind === "WildcardPattern" || pat.kind === "VariablePattern") {
+    return {
+      condition: "true",
+      caseKind: "all",
+      ...(pat.kind === "VariablePattern" ? { binding: pat.name.name } : {}),
+    };
+  }
+  if (pat.kind !== "ConstructorPattern") {
+    throw new FunkScriptError(
+      "Match JSNullish using Some(value), None, None(Null), None(Undefined), or '_'",
+      pat.span,
+    );
+  }
+  const name = pat.constructorName.name;
+  if (name === "Some") {
+    const arg = pat.args[0];
+    if (
+      pat.args.length !== 1 ||
+      !arg ||
+      (arg.kind !== "VariablePattern" && arg.kind !== "WildcardPattern")
+    ) {
+      throw new FunkScriptError(
+        `JSNullish ${name} expects one variable or '_' pattern`,
+        pat.span,
+      );
+    }
+    return {
+      condition: `(${value} !== null && ${value} !== undefined)`,
+      caseKind: "success",
+      ...(arg.kind === "VariablePattern" ? { binding: arg.name.name } : {}),
+    };
+  }
+  if (name !== "None") {
+    throw new FunkScriptError(
+      "Match JSNullish using Some(value), None, None(Null), None(Undefined), or '_'",
+      pat.span,
+    );
+  }
+  if (pat.args.length === 0) {
+    return {
+      condition: `(${value} === null || ${value} === undefined)`,
+      caseKind: "failure",
+    };
+  }
+  const arg = pat.args[0];
+  if (pat.args.length !== 1 || !arg) {
+    throw new FunkScriptError(
+      `JSNullish ${name} expects Null, Undefined, a variable, or '_'`,
+      pat.span,
+    );
+  }
+  if (arg.kind === "ConstructorPattern" && arg.args.length === 0) {
+    if (arg.constructorName.name === "Null") {
+      return { condition: `(${value} === null)`, caseKind: "null" };
+    }
+    if (arg.constructorName.name === "Undefined") {
+      return { condition: `(${value} === undefined)`, caseKind: "undefined" };
+    }
+  }
+  if (arg.kind === "VariablePattern" || arg.kind === "WildcardPattern") {
+    return {
+      condition: `(${value} === null || ${value} === undefined)`,
+      caseKind: "failure",
+      ...(arg.kind === "VariablePattern" ? { binding: arg.name.name } : {}),
+    };
+  }
+  throw new FunkScriptError(
+    `JSNullish ${name} expects Null, Undefined, a variable, or '_'`,
+    pat.span,
+  );
+}
+
 /** Renders match expressions and their patterns using the enclosing emitter's scope. */
 export class MatchEmitter {
   constructor(private readonly context: MatchEmitterContext) {}
@@ -751,83 +833,12 @@ ${handler("Success", "onSuccess")}
     let terminated = false;
 
     for (const arm of arms) {
-      const pat = arm.pattern;
-      let condition: string;
-      let binding: string | undefined;
-      let caseKind: "success" | "null" | "undefined" | "failure" | "all";
-      if (pat.kind === "WildcardPattern" || pat.kind === "VariablePattern") {
-        condition = "true";
-        caseKind = "all";
-        if (pat.kind === "VariablePattern") binding = pat.name.name;
-      } else if (
-        pat.kind === "ConstructorPattern" &&
-        pat.constructorName.name === "Some"
-      ) {
-        const arg = pat.args[0];
-        if (
-          pat.args.length !== 1 ||
-          !arg ||
-          (arg.kind !== "VariablePattern" && arg.kind !== "WildcardPattern")
-        ) {
-          throw new FunkScriptError(
-            `JSNullish ${pat.constructorName.name} expects one variable or '_' pattern`,
-            pat.span,
-          );
-        }
-        condition = `(${value} !== null && ${value} !== undefined)`;
-        caseKind = "success";
-        if (arg.kind === "VariablePattern") binding = arg.name.name;
-      } else if (
-        pat.kind === "ConstructorPattern" &&
-        pat.constructorName.name === "None" &&
-        pat.args.length === 0
-      ) {
-        condition = `(${value} === null || ${value} === undefined)`;
-        caseKind = "failure";
-      } else if (
-        pat.kind === "ConstructorPattern" &&
-        pat.constructorName.name === "None"
-      ) {
-        const arg = pat.args[0];
-        if (pat.args.length !== 1 || !arg) {
-          throw new FunkScriptError(
-            `JSNullish ${pat.constructorName.name} expects Null, Undefined, a variable, or '_'`,
-            pat.span,
-          );
-        }
-        if (
-          arg.kind === "ConstructorPattern" &&
-          arg.args.length === 0 &&
-          arg.constructorName.name === "Null"
-        ) {
-          condition = `(${value} === null)`;
-          caseKind = "null";
-        } else if (
-          arg.kind === "ConstructorPattern" &&
-          arg.args.length === 0 &&
-          arg.constructorName.name === "Undefined"
-        ) {
-          condition = `(${value} === undefined)`;
-          caseKind = "undefined";
-        } else if (
-          arg.kind === "VariablePattern" ||
-          arg.kind === "WildcardPattern"
-        ) {
-          condition = `(${value} === null || ${value} === undefined)`;
-          caseKind = "failure";
-          if (arg.kind === "VariablePattern") binding = arg.name.name;
-        } else {
-          throw new FunkScriptError(
-            `JSNullish ${pat.constructorName.name} expects Null, Undefined, a variable, or '_'`,
-            pat.span,
-          );
-        }
-      } else {
-        throw new FunkScriptError(
-          "Match JSNullish using Some(value), None, None(Null), None(Undefined), or '_'",
-          pat.span,
-        );
-      }
+      const {
+        condition: baseCondition,
+        binding,
+        caseKind,
+      } = classifyNullishPattern(arm.pattern, value);
+      let condition = baseCondition;
 
       if (arm.guard) {
         const guard = this.context.emitExpression(arm.guard);
