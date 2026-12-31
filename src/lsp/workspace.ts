@@ -3,7 +3,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { TextDocumentItem } from "vscode-languageserver/node";
 import { isFunSourceFile } from "../compiler/modules/source-files.js";
-import { isFileNotFoundError } from "../errors.js";
+import { isExpectedUriError, isFileNotFoundError } from "../errors.js";
 
 function isInteropSourceFile(path: string): boolean {
   return /\.[cm]?[jt]sx?$/.test(path);
@@ -129,4 +129,26 @@ export function workspaceSnapshot(
     fun: all.filter((doc) => isFunSourceFile(doc.uri)),
     interop: all.filter((doc) => isInteropSourceFile(doc.uri)),
   };
+}
+
+export function isUriInWorkspaceRoots(
+  uri: string,
+  workspaceRoots: readonly string[],
+): boolean {
+  if (!uri.startsWith("file:")) return false;
+  let path: string;
+  try {
+    path = fileURLToPath(uri);
+  } catch (error) {
+    if (!isExpectedUriError(error)) throw error;
+    return false;
+  }
+  return workspaceRoots.some((root) => {
+    const child = relative(root, path);
+    return (
+      child !== ".." &&
+      !child.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) &&
+      !isAbsolute(child)
+    );
+  });
 }

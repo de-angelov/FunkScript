@@ -766,33 +766,13 @@ export class DefinitionFinder {
         break;
       case "QualifiedTypeReferenceNode": {
         const root = typeNode.parts[0];
-        if (root && this.isCursorIn(root)) {
-          const sym = scope.lookup(root.name);
-          if (sym) {
-            this.found = {
-              originNode: root,
-              declarationNode: sym.declarationNode,
-              targetIdentifierNode: sym.identifierNode,
-            };
-            return;
-          }
-        }
+        if (root && this.matchScopedIdentifier(root, scope)) return;
         for (const arg of typeNode.typeArgs ?? [])
           this.visitTypeNode(arg, scope);
         break;
       }
       case "TypeReferenceNode": {
-        if (this.isCursorIn(typeNode.name)) {
-          const sym = scope.lookup(typeNode.name.name);
-          if (sym) {
-            this.found = {
-              originNode: typeNode.name,
-              declarationNode: sym.declarationNode,
-              targetIdentifierNode: sym.identifierNode,
-            };
-            return;
-          }
-        }
+        if (this.matchScopedIdentifier(typeNode.name, scope)) return;
         if (typeNode.typeArgs) {
           for (const arg of typeNode.typeArgs) {
             this.visitTypeNode(arg, scope);
@@ -857,5 +837,20 @@ export class DefinitionFinder {
         break;
       }
     }
+  }
+
+  private matchScopedIdentifier(
+    node: NodeBase & { name: string },
+    scope: Scope,
+  ): boolean {
+    if (!this.isCursorIn(node)) return false;
+    const sym = scope.lookup(node.name);
+    if (!sym) return false;
+    this.found = {
+      originNode: node,
+      declarationNode: sym.declarationNode,
+      targetIdentifierNode: sym.identifierNode,
+    };
+    return true;
   }
 }

@@ -4,9 +4,9 @@ import { ConfigWatcher } from "./config-watcher.js";
 import { RequestWorkers } from "./worker-manager.js";
 import { DiagnosticScheduler } from "./diagnostic-scheduler.js";
 import { LspProtocol, NormalizingMessageReader } from "./protocol.js";
-import { workspaceSnapshot } from "./workspace.js";
+import { isUriInWorkspaceRoots, workspaceSnapshot } from "./workspace.js";
 import { EventEmitter } from "node:events";
-import { isAbsolute, relative, resolve } from "node:path";
+import { resolve } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { isExpectedSyntaxError, isExpectedUriError } from "../errors.js";
@@ -675,7 +675,8 @@ export class FunkScriptLspServer extends EventEmitter {
     const entry = this.store.resolveDocument(params);
     if (!entry) return null;
     const { uri, doc } = entry;
-    if (this.isInitialized && !this.inWorkspace(uri)) return null;
+    if (this.isInitialized && !isUriInWorkspaceRoots(uri, this.workspaceRoots))
+      return null;
     const snapshot = this.workspaceSnapshot();
     if (this.isInitialized && (!this.workspaceRoots.length || !snapshot))
       return null;
@@ -708,7 +709,9 @@ export class FunkScriptLspServer extends EventEmitter {
     if (
       this.isInitialized &&
       edit?.changes &&
-      Object.keys(edit.changes).some((target) => !this.inWorkspace(target))
+      Object.keys(edit.changes).some(
+        (target) => !isUriInWorkspaceRoots(target, this.workspaceRoots),
+      )
     )
       return null;
     if (edit?.changes)
@@ -762,29 +765,12 @@ export class FunkScriptLspServer extends EventEmitter {
     if (
       this.isInitialized &&
       edit?.changes &&
-      Object.keys(edit.changes).some((target) => !this.inWorkspace(target))
+      Object.keys(edit.changes).some(
+        (target) => !isUriInWorkspaceRoots(target, this.workspaceRoots),
+      )
     )
       return null;
     return edit;
-  }
-
-  private inWorkspace(uri: string): boolean {
-    if (!uri.startsWith("file:")) return false;
-    let path: string;
-    try {
-      path = fileURLToPath(uri);
-    } catch (error) {
-      if (!isExpectedUriError(error)) throw error;
-      return false;
-    }
-    return this.workspaceRoots.some((root) => {
-      const child = relative(root, path);
-      return (
-        child !== ".." &&
-        !child.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) &&
-        !isAbsolute(child)
-      );
-    });
   }
 
   private workspaceSnapshot(allowIncomplete = false) {

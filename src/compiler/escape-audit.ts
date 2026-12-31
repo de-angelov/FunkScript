@@ -22,82 +22,26 @@ import type {
 import { declarationFields } from "../ast/fields.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
+import {
+  emptyCounts,
+  incrementCounts,
+  mergeCounts,
+  type EscapeAuditCounts,
+  type EscapeAuditFileReport,
+  type EscapeAuditReport,
+  type EscapeHatchFinding,
+  type EscapeHatchKind,
+} from "./escape-audit-types.js";
 
-export type EscapeHatchKind =
-  "raw-ts" | "js-interop" | "wildcard-match" | "typed-hole";
-
-export interface EscapeHatchFinding {
-  kind: EscapeHatchKind;
-  file: string;
-  line: number;
-  column: number;
-  declaration?: string;
-  snippet: string;
-}
-
-export interface EscapeAuditCounts {
-  rawTs: number;
-  jsInterop: number;
-  wildcardMatch: number;
-  typedHole: number;
-  total: number;
-}
-
-export interface EscapeAuditFileReport {
-  file: string;
-  counts: EscapeAuditCounts;
-  findings: EscapeHatchFinding[];
-}
-
-export interface EscapeAuditReport {
-  schemaVersion: 1;
-  counts: EscapeAuditCounts;
-  files: EscapeAuditFileReport[];
-}
+export type {
+  EscapeAuditCounts,
+  EscapeAuditFileReport,
+  EscapeAuditReport,
+  EscapeHatchFinding,
+  EscapeHatchKind,
+};
 
 const MAX_SNIPPET_LENGTH = 120;
-
-function emptyCounts(): EscapeAuditCounts {
-  return {
-    rawTs: 0,
-    jsInterop: 0,
-    wildcardMatch: 0,
-    typedHole: 0,
-    total: 0,
-  };
-}
-
-function incrementCounts(
-  counts: EscapeAuditCounts,
-  kind: EscapeHatchKind,
-): void {
-  counts.total += 1;
-  switch (kind) {
-    case "raw-ts":
-      counts.rawTs += 1;
-      break;
-    case "js-interop":
-      counts.jsInterop += 1;
-      break;
-    case "wildcard-match":
-      counts.wildcardMatch += 1;
-      break;
-    case "typed-hole":
-      counts.typedHole += 1;
-      break;
-  }
-}
-
-function mergeCounts(
-  target: EscapeAuditCounts,
-  addition: EscapeAuditCounts,
-): void {
-  target.rawTs += addition.rawTs;
-  target.jsInterop += addition.jsInterop;
-  target.wildcardMatch += addition.wildcardMatch;
-  target.typedHole += addition.typedHole;
-  target.total += addition.total;
-}
 
 function truncateSnippet(text: string): string {
   const normalized = text.trim();
