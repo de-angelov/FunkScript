@@ -17,6 +17,11 @@ const searchFocusScript = readFileSync(
   "utf8",
 );
 
+const carouselScript = readFileSync(
+  new URL("./src/scripts/carousel.js", import.meta.url),
+  "utf8",
+);
+
 export default defineConfig({
   site: "https://denisangelov.xyz",
   base: "/FunkScript",
@@ -52,6 +57,10 @@ export default defineConfig({
         {
           tag: "script",
           content: searchFocusScript,
+        },
+        {
+          tag: "script",
+          content: carouselScript,
         },
       ],
       sidebar,

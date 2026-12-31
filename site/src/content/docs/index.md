@@ -1,30 +1,30 @@
 ---
 title: FunkScript
-description: Build full-stack applications with FunkScript, a functional language built on Effect that compiles to readable TypeScript. Explore runtime schemas, typed errors and parallel workflows.
+description: FunkScript is a functional language for TypeScript projects. Built on Effect, it compiles to plain TypeScript and works with your npm packages and existing TypeScript code.
 template: splash
 hero:
   title: FunkScript
   tagline: |
-    <strong class="funk-promise">Functional programming, made practical.</strong>
-    Build full-stack apps with Effect. Define your data once, handle failures by name, and run independent tasks in parallel. FunkScript compiles to readable TypeScript.
+    <strong class="funk-promise">Functional programming for TypeScript.</strong>
+    FunkScript is a functional language built on <a href="https://effect.website/">Effect</a>, a TypeScript library for reliable apps. It compiles to plain TypeScript. Import any npm package, call your existing TypeScript code, and ship with Vite, Bun or Node.
   image:
     file: ../../assets/mascotv2.svg
     alt: FunkScript's purple chameleon
   actions:
     - text: Get started
-      link: ./docs/#get-started
+      link: ./guides/overview/
       icon: right-arrow
     - text: Playground
       link: ./playground/
       variant: secondary
-    - text: RealWorld demo
-      link: ./guides/applications/#realworld-conduit
+    - text: Documentation
+      link: ./docs/
       variant: secondary
 ---
 
-## Up to 48% less code
+## Up to 50% less code
 
-Four slices of the digest example. Hover to pause.
+Six examples. Hover to pause, or pick one below.
 
 <div class="funk-carousel" aria-label="TypeScript with Effect compared with FunkScript">
 
@@ -95,7 +95,7 @@ raw <- match audience
 
 <div class="funk-slide">
 
-<p class="funk-slide-title"><strong>Pipelines that follow the data.</strong> No module prefixes. The input type picks each operation.</p>
+<p class="funk-slide-title"><strong>Pipes and deferred pipes.</strong> <code>|&gt;</code> passes a value forward. <code>|&gt;&gt;</code> wraps everything before it in a thunk, so <code>try</code> and <code>sync</code> need no arrow function.</p>
 
 <div class="homepage-comparison">
 
@@ -106,6 +106,11 @@ const emails = pipe(
   Array.filter((email) => email !== ""),
   Array.dedupe,
 );
+
+const config = pipe(
+  Effect.try(() => readFile(path)),
+  Effect.orDie,
+);
 ```
 
 ```funkscript title="FunkScript"
@@ -114,6 +119,11 @@ emails =
   |> map((email) => email |> trim)
   |> filter((email) => email #! "")
   |> dedupe
+
+config =
+  readFile(path)
+  |>> try
+  |> orDie
 ```
 
 </div>
@@ -122,167 +132,127 @@ emails =
 
 <div class="funk-slide">
 
-<p class="funk-slide-title"><strong>Validate at the boundary.</strong> Decode untrusted input, then continue the pipeline.</p>
+<p class="funk-slide-title"><strong>Services without class boilerplate.</strong> Declare the contract, write the implementation, provide it.</p>
 
 <div class="homepage-comparison">
 
 ```ts title="TypeScript + Effect"
-export const deliverFromUnknown = (input: unknown) =>
-  Schema.decodeUnknownEffect(Audience)(input).pipe(
-    Effect.flatMap(deliverDigest),
-  );
-```
+export class Greeter extends Context.Service<Greeter, {
+  readonly greet: (name: string) => Effect.Effect<string>;
+}>()("app/Greeter") {}
 
-```funkscript title="FunkScript"
-export deliverFromUnknown = (input: Unknown) =>
-  input
-  |> decode(Audience)
-  |> flatMap(deliverDigest)
-```
-
-</div>
-
-</div>
-
-<div class="funk-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-
-</div>
-
-## One email digest, 34% less code
-
-Take an audience from JSON, resolve its email addresses, and send a digest.
-An audience can be a team or a list of addresses. Both versions use the same
-Effect functions to look up team members, read the cache, and send the digest.
-
-<small>In this example, FunkScript uses 626 characters and TypeScript with Effect uses 953, excluding whitespace and comments in both.</small>
-
-<div class="homepage-comparison">
-
-```ts title="TypeScript + Effect"
-import { Array, Effect, Match, Schema, pipe } from "effect";
-import { teamEmails, cachedEmails, sendDigest } from "./mail.js";
-
-export const Email = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)),
-  Schema.brand("Email"),
-);
-export type Email = typeof Email.Type;
-
-export const Audience = Schema.TaggedUnion({
-  Team: { id: Schema.String },
-  Direct: { emails: Schema.Array(Email) },
+export const GreeterLive = Layer.succeed(Greeter, {
+  greet: (name) => Effect.succeed(`Hello, ${name}!`),
 });
-export type Audience = typeof Audience.Type;
 
-export const deliverDigest = (audience: Audience) =>
+export const main = pipe(
   Effect.gen(function* () {
-    const raw = yield* Match.value(audience).pipe(
-      Match.tags({
-        Team: ({ id }) =>
-          teamEmails(id).pipe(
-            Effect.catchTag("DirectoryUnavailable", () => cachedEmails(id)),
-          ),
-        Direct: ({ emails }) => Effect.succeed(emails),
-      }),
-      Match.exhaustive,
-    );
-
-    const emails = pipe(
-      raw,
-      Array.map((email) => email.trim()),
-      Array.filter((email) => email !== ""),
-      Array.dedupe,
-    );
-
-    return yield* sendDigest(emails);
-  });
-
-// Validate the request before sending.
-export const deliverFromUnknown = (input: unknown) =>
-  Schema.decodeUnknownEffect(Audience)(input).pipe(
-    Effect.flatMap(deliverDigest),
-  );
+    const message = yield* (yield* Greeter).greet("Ada");
+    yield* Console.log(message);
+    return message;
+  }),
+  Effect.provide(GreeterLive),
+);
 ```
 
 ```funkscript title="FunkScript"
-import { Effect } from "effect"
-import { teamEmails, cachedEmails, sendDigest, DirectoryUnavailable } from "./mail.js"
+export service Greeter = {
+  greet: (name: String) => Effect<String>
+}
 
-export schema Email = String
-  |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
-  |> brand("Email")
+export GreeterLive = Greeter {
+  greet: (name) => Effect.succeed("Hello, {name}!")
+}
 
-export schema Audience =
-  | Team(id: String)
-  | Direct(emails: Array<Email>)
-
-export deliverDigest = (audience: Audience) =>
+export main =
   effect {
-    raw <- match audience
-      | Team(id) =>
-          teamEmails(id)
-          |> catch | DirectoryUnavailable => cachedEmails(id)
-      | Direct(emails) => Effect.succeed(emails)
-
-    emails =
-      raw
-      |> map((email) => email |> trim)
-      |> filter((email) => email #! "")
-      |> dedupe
-
-    => delivery <- sendDigest(emails)
+    message <- Greeter.greet("Ada")
+    _ <- Console.log(message)
+    => message
   }
-
-// Validate the request before sending.
-export deliverFromUnknown = (input: Unknown) =>
-  input
-  |> decode(Audience)
-  |> flatMap(deliverDigest)
+  |> provide(GreeterLive)
 ```
 
 </div>
 
-## What FunkScript gives you
+</div>
+
+<div class="funk-slide">
+
+<p class="funk-slide-title"><strong>Update nested data without spreads.</strong> Edit a draft. The original value stays intact.</p>
+
+<div class="homepage-comparison">
+
+```ts title="TypeScript"
+export const promote = (state: State): State => ({
+  ...state,
+  user: {
+    ...state.user,
+    profile: { ...state.user.profile, role: "admin" },
+  },
+  visits: state.visits + 1,
+});
+```
+
+```funkscript title="FunkScript"
+export promote = (state: State) =>
+  state
+  |> mut (d) =>
+    d.user.profile.role = "admin"
+    d.visits = d.visits + 1
+```
+
+</div>
+
+</div>
+
+<div class="funk-slide">
+
+<p class="funk-slide-title"><strong>Sequential, then parallel.</strong> <code>&lt;-</code> waits for a result. <code>par (2)</code> runs the next reads together, two at a time.</p>
+
+<div class="homepage-comparison">
+
+```ts title="TypeScript + Effect"
+export const loadPage = (id: string) =>
+  Effect.gen(function* () {
+    const user = yield* fetchUser(id);
+    const page = yield* Effect.all(
+      { posts: fetchPosts(user.id), friends: fetchFriends(user.id) },
+      { concurrency: 2 },
+    );
+    return { user, posts: page.posts, friends: page.friends };
+  });
+```
+
+```funkscript title="FunkScript"
+export loadPage = (id: String) =>
+  effect {
+    user <- fetchUser(id)
+    page <- par (2) {
+      posts <- fetchPosts(user.id)
+      friends <- fetchFriends(user.id)
+    }
+    => { user, posts: page.posts, friends: page.friends }
+  }
+```
+
+</div>
+
+</div>
+
+<div class="funk-dots not-content"><button type="button" aria-label="Show example 1"></button><button type="button" aria-label="Show example 2"></button><button type="button" aria-label="Show example 3"></button><button type="button" aria-label="Show example 4"></button><button type="button" aria-label="Show example 5"></button><button type="button" aria-label="Show example 6"></button></div>
+
+</div>
+
+## Beyond the syntax
 
 <div class="funk-features">
 
 <section>
 
-### [One schema for types and validation](./docs/#schemas-and-validation)
+### [Guardrails on by default](./reference/diagnostics/)
 
-Declare `Email` once. You get a TypeScript type and a decoder that rejects invalid addresses before the digest runs.
-
-</section>
-
-<section>
-
-### [Pipelines that follow the data](./docs/#pipelines-and-bare-resolution)
-
-Write `emails |> map((email) => email |> trim) |> dedupe`. FunkScript uses the input type to resolve each operation.
-
-</section>
-
-<section>
-
-### [Recovery for specific failures](./docs/#pattern-matching)
-
-Use cached addresses when the directory is unavailable. Other failures stay visible. Add a new audience variant and the compiler points out the missing match arm.
-
-</section>
-
-<section>
-
-### [Parallel work with explicit limits](./docs/#parallel-work)
-
-Load an article and its comments together with `par (2)`. Use `<-` when the next operation needs the previous result.
-
-</section>
-
-<section>
-
-### [Immutable updates](./docs/#records-arrays-and-updates)
-
-Return `{ ...user, name }` to rename a user. For nested edits, change a draft with `mut` and keep the original value intact.
+No `any` leaking in from untyped values. `Effect.run*` is only allowed in entry modules. Detached fibers and unbounded concurrency are flagged.
 
 </section>
 
@@ -294,6 +264,38 @@ Leave a typed hole with `???` to ask what belongs there. Agents can inspect the 
 
 </section>
 
+<section>
+
+### [Zod, Valibot and TypeScript types](./guides/interop-zod/)
+
+Bring existing validators in with `fromZod` and `fromValibot`, import TypeScript types with `fromTs`, or drop to a `ts { }` block at an explicit boundary.
+
+</section>
+
+<section>
+
+### [JSX in `.funx` files](./guides/syntax/)
+
+Write typed components in FunkScript. The compiler emits TSX, with React and Solid starters from `funkscript init`.
+
+</section>
+
+<section>
+
+### [WebAssembly kernels](./guides/tooling/)
+
+Put hot loops in an `as { }` AssemblyScript block. They compile to WebAssembly with typed Effect wrappers.
+
+</section>
+
+<section>
+
+### [Editor and tooling](./guides/tooling/)
+
+Language server with hover and quick fixes, a formatter, a Prettier plugin, a VS Code extension and the in-browser Playground.
+
+</section>
+
 </div>
 
 ## Try it in the Playground
@@ -301,7 +303,7 @@ Leave a typed hole with `???` to ask what belongs there. Agents can inspect the 
 Open the [Playground](./playground/?example=schema-validation) to run a refined
 schema, see the validation error and inspect the generated TypeScript. The full
 handbook — setup, language, schemas, effects, tooling and reference links — is
-in [Documentation](./docs/), and [Get started](./docs/#get-started) takes you
+in [Documentation](./docs/), and [Get started](./guides/overview/) takes you
 straight to the first project.
 
 ## Explore a full-stack app
@@ -310,3 +312,6 @@ straight to the first project.
 FunkScript fits together across an application. Publish an article on the
 server-rendered site, comment on it in the Effect UI app, and trace both
 requests through the same backend.
+
+See [all application guides](./guides/applications/), or browse the full
+[Documentation](./docs/).

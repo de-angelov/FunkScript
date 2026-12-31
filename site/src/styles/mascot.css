@@ -144,9 +144,11 @@
   text-decoration: underline;
 }
 
-/* Rotating TypeScript + Effect vs FunkScript carousel (CSS only). */
+/* Rotating TypeScript + Effect vs FunkScript carousel.
+   Auto-rotation is CSS only. carousel.js adds manual switching. */
 .funk-carousel {
   --funk-slide-seconds: 7s;
+  --funk-slides: 6;
   display: grid;
   gap: 0.75rem;
   margin-block: 1rem;
@@ -157,8 +159,8 @@
   min-width: 0;
   opacity: 0;
   visibility: hidden;
-  animation: funk-slide-cycle calc(var(--funk-slide-seconds) * 4) linear
-    infinite;
+  animation: funk-slide-cycle
+    calc(var(--funk-slide-seconds) * var(--funk-slides)) linear infinite;
 }
 
 /* Negative delays start slide 1 immediately and queue the rest. */
@@ -166,13 +168,19 @@
   animation-delay: 0s;
 }
 .funk-carousel > .funk-slide:nth-of-type(2) {
-  animation-delay: calc(var(--funk-slide-seconds) * -3);
+  animation-delay: calc(var(--funk-slide-seconds) * (1 - var(--funk-slides)));
 }
 .funk-carousel > .funk-slide:nth-of-type(3) {
-  animation-delay: calc(var(--funk-slide-seconds) * -2);
+  animation-delay: calc(var(--funk-slide-seconds) * (2 - var(--funk-slides)));
 }
 .funk-carousel > .funk-slide:nth-of-type(4) {
-  animation-delay: calc(var(--funk-slide-seconds) * -1);
+  animation-delay: calc(var(--funk-slide-seconds) * (3 - var(--funk-slides)));
+}
+.funk-carousel > .funk-slide:nth-of-type(5) {
+  animation-delay: calc(var(--funk-slide-seconds) * (4 - var(--funk-slides)));
+}
+.funk-carousel > .funk-slide:nth-of-type(6) {
+  animation-delay: calc(var(--funk-slide-seconds) * (5 - var(--funk-slides)));
 }
 
 .funk-carousel .funk-slide-title {
@@ -191,8 +199,8 @@
 
 .funk-carousel:hover > .funk-slide,
 .funk-carousel:focus-within > .funk-slide,
-.funk-carousel:hover .funk-dots span,
-.funk-carousel:focus-within .funk-dots span {
+.funk-carousel:hover .funk-dots button,
+.funk-carousel:focus-within .funk-dots button {
   animation-play-state: paused;
 }
 
@@ -202,42 +210,59 @@
   gap: 0.5rem;
 }
 
-.funk-dots span {
-  width: 0.6rem;
-  height: 0.6rem;
+.funk-dots button {
+  margin: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
+  cursor: pointer;
   background: var(--sl-color-gray-4);
-  animation: funk-dot-cycle calc(var(--funk-slide-seconds) * 4) linear infinite;
+  animation: funk-dot-cycle calc(var(--funk-slide-seconds) * var(--funk-slides))
+    linear infinite;
 }
 
-.funk-dots span:nth-child(1) {
+.funk-dots button:nth-child(1) {
   animation-delay: 0s;
 }
-.funk-dots span:nth-child(2) {
-  animation-delay: calc(var(--funk-slide-seconds) * -3);
+.funk-dots button:nth-child(2) {
+  animation-delay: calc(var(--funk-slide-seconds) * (1 - var(--funk-slides)));
 }
-.funk-dots span:nth-child(3) {
-  animation-delay: calc(var(--funk-slide-seconds) * -2);
+.funk-dots button:nth-child(3) {
+  animation-delay: calc(var(--funk-slide-seconds) * (2 - var(--funk-slides)));
 }
-.funk-dots span:nth-child(4) {
-  animation-delay: calc(var(--funk-slide-seconds) * -1);
+.funk-dots button:nth-child(4) {
+  animation-delay: calc(var(--funk-slide-seconds) * (3 - var(--funk-slides)));
+}
+.funk-dots button:nth-child(5) {
+  animation-delay: calc(var(--funk-slide-seconds) * (4 - var(--funk-slides)));
+}
+.funk-dots button:nth-child(6) {
+  animation-delay: calc(var(--funk-slide-seconds) * (5 - var(--funk-slides)));
 }
 
+.funk-dots button:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
+}
+
+/* Slide window is 1/6 of the cycle (16.67%). */
 @keyframes funk-slide-cycle {
   0% {
     opacity: 0;
     visibility: visible;
   }
-  3%,
-  23% {
+  2%,
+  14.5% {
     opacity: 1;
     visibility: visible;
   }
-  25% {
+  16.67% {
     opacity: 0;
     visibility: visible;
   }
-  25.01%,
+  16.68%,
   100% {
     opacity: 0;
     visibility: hidden;
@@ -246,13 +271,28 @@
 
 @keyframes funk-dot-cycle {
   0%,
-  25% {
+  16.67% {
     background: var(--sl-color-text-accent);
   }
-  25.01%,
+  16.68%,
   100% {
     background: var(--sl-color-gray-4);
   }
+}
+
+/* Manual mode: a visitor picked a slide, so stop auto-rotation. */
+.funk-carousel.is-manual > .funk-slide,
+.funk-carousel.is-manual .funk-dots button {
+  animation: none;
+}
+
+.funk-carousel.is-manual > .funk-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.funk-carousel.is-manual .funk-dots button.is-active {
+  background: var(--sl-color-text-accent);
 }
 
 /* No motion: show every slide stacked. */

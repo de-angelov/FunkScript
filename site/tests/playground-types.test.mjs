@@ -126,20 +126,21 @@ test("homepage example links select existing presets", () => {
     );
 });
 
-test("homepage size comparison matches the two digest listings", () => {
+test("homepage carousel pairs compare TypeScript and FunkScript listings", () => {
   const page = readFileSync(
     new URL("../src/content/docs/index.md", import.meta.url),
     "utf8",
   );
-  const sizes = [
-    ...page.matchAll(/^```(?:ts|funkscript) title=[^\n]*\n([\s\S]*?)^```/gm),
-  ].map(
-    ([, code]) => code.replace(/^\s*\/\/.*$/gm, "").replace(/\s/g, "").length,
-  );
-  assert.equal(sizes.length, 2);
-  const [ts, fun] = sizes;
-  assert.ok(page.includes(`${Math.round(100 * (1 - fun / ts))}% less code`));
-  assert.ok(
-    page.includes(`${fun} characters and TypeScript with Effect uses ${ts}`),
-  );
+  const blocks = [
+    ...page.matchAll(/^```(ts|funkscript) title=[^\n]*\n([\s\S]*?)^```/gm),
+  ].map(([, lang, code]) => ({
+    lang,
+    length: code.replace(/^\s*\/\/.*$/gm, "").replace(/\s/g, "").length,
+  }));
+  assert.equal(blocks.length, 12);
+  for (let i = 0; i < blocks.length; i += 2) {
+    assert.equal(blocks[i].lang, "ts");
+    assert.equal(blocks[i + 1].lang, "funkscript");
+    assert.ok(blocks[i + 1].length < blocks[i].length);
+  }
 });
