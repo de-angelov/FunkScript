@@ -7,6 +7,7 @@ import type {
   RecordEntry,
   TypeNode,
 } from "../ast/types.js";
+import { walkAst } from "../ast/walk.js";
 import {
   codecMethods,
   PIPELINE_COMPANION_CATALOG,
@@ -215,23 +216,40 @@ interface PipelineResolutionContext {
   qualifiedToolkitName(name: string, siteOffset?: number): string;
 }
 
+export const ES_TOOLKIT_RECEIVER_RULES = [
+  {
+    methods: ES_TOOLKIT_STRING_METHODS,
+    inputCompanion: "String",
+    outputCompanion: "String",
+    qualifier: "String",
+  },
+  {
+    methods: ES_TOOLKIT_MATH_DATA_LAST,
+    inputCompanion: "Number",
+    outputCompanion: "Number",
+    qualifier: "Math",
+  },
+  {
+    methods: ES_TOOLKIT_MATH_COLLECTION,
+    inputCompanion: "Array",
+    outputCompanion: "Number",
+    qualifier: "Math",
+  },
+  {
+    methods: ES_TOOLKIT_TIMING_DATA_LAST,
+    inputCompanion: "Function",
+    outputCompanion: undefined,
+    qualifier: "Stream",
+  },
+] as const;
+
 function isEsToolkitCompanionMatch(
   name: string,
   stageCompanion?: CompanionModule,
 ): boolean {
-  if (ES_TOOLKIT_STRING_METHODS.has(name)) {
-    return stageCompanion === "String";
-  }
-  if (ES_TOOLKIT_MATH_DATA_LAST.has(name)) {
-    return stageCompanion === "Number";
-  }
-  if (ES_TOOLKIT_MATH_COLLECTION.has(name)) {
-    return stageCompanion === "Array";
-  }
-  if (ES_TOOLKIT_TIMING_DATA_LAST.has(name)) {
-    return stageCompanion === "Function";
-  }
-  return false;
+  return ES_TOOLKIT_RECEIVER_RULES.some(
+    (rule) => rule.methods.has(name) && stageCompanion === rule.inputCompanion,
+  );
 }
 
 function isKnownCompanionModule(name: string): name is CompanionModule {
@@ -360,66 +378,26 @@ export class PipelineResolver {
   }
 
   public hasPlaceholder(expr: Expression): boolean {
-    switch (expr.kind) {
-      case "Placeholder":
-        return true;
-      case "BinaryExpression":
-        return (
-          this.hasPlaceholder(expr.left) || this.hasPlaceholder(expr.right)
-        );
-      case "UnaryExpression":
-        return this.hasPlaceholder(expr.argument);
-      case "CallExpression":
-        return (
-          this.hasPlaceholder(expr.callee) ||
-          expr.args.some((a) => this.hasPlaceholder(a))
-        );
-      case "ServiceLayerExpression":
-        return (
-          expr.implementation.kind === "RecordExpression" &&
-          this.hasPlaceholder(expr.implementation)
-        );
-      case "MemberExpression":
-        return this.hasPlaceholder(expr.object);
-      case "IndexExpression":
-        return (
-          this.hasPlaceholder(expr.object) || this.hasPlaceholder(expr.index)
-        );
-      case "RecordExpression":
-        return expr.entries.some((e) => {
-          if (e.kind === "SpreadEntry") return this.hasPlaceholder(e.argument);
-          if (e.kind === "FieldEntry") return this.hasPlaceholder(e.value);
-          if (e.kind === "DotPathEntry") return this.hasPlaceholder(e.value);
-          return false;
-        });
-      case "ArrayExpression":
-        return expr.elements.some((e) => this.hasPlaceholder(e));
-      case "PipelineExpression":
-        return (
-          this.hasPlaceholder(expr.left) || this.hasPlaceholder(expr.right)
-        );
-      case "JsExpression":
-        return this.hasPlaceholder(expr.expression);
-      case "SpreadElement":
-        return this.hasPlaceholder(expr.argument);
-      case "TemplateLiteral":
-        return expr.parts.some(
-          (p) =>
-            p.kind === "StringInterpolationPart" &&
-            this.hasPlaceholder(p.expression),
-        );
-      case "TaggedTemplateExpression":
-        return (
-          this.hasPlaceholder(expr.tag) ||
-          expr.template.parts.some(
-            (p) =>
-              p.kind === "StringInterpolationPart" &&
-              this.hasPlaceholder(p.expression),
-          )
-        );
-      default:
+    let found = false;
+    walkAst(expr, (node) => {
+      if (found) return false;
+      if (node.kind === "Placeholder") {
+        found = true;
         return false;
-    }
+      }
+      if (
+        node.kind === "FunctionExpression" ||
+        node.kind === "MatchExpression" ||
+        node.kind === "EffectBlockExpression" ||
+        node.kind === "ParBlockExpression" ||
+        node.kind === "MutBlockExpression" ||
+        node.kind === "JSXElement" ||
+        node.kind === "JSXSelfClosingElement"
+      ) {
+        return false;
+      }
+    });
+    return found;
   }
 
   private lowerRetry(

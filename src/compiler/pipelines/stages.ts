@@ -14,8 +14,8 @@ import {
   ES_TOOLKIT_MATH_COLLECTION,
   ES_TOOLKIT_MATH_DATA_LAST,
   ES_TOOLKIT_METHODS,
+  ES_TOOLKIT_RECEIVER_RULES,
   ES_TOOLKIT_STRING_METHODS,
-  ES_TOOLKIT_TIMING_DATA_LAST,
   PipelineResolutionError,
 } from "../../semantic/pipeline-resolution.js";
 import {
@@ -715,39 +715,41 @@ export function inferStages(
           ES_TOOLKIT_METHODS.has(fnName) &&
           !isShadowed(stage.span.start.offset, fnName)
         ) {
-          if (ES_TOOLKIT_STRING_METHODS.has(fnName)) {
-            if (
-              currentCompanion === "String" ||
-              Boolean(currentType.flags & TypeFlags.StringLike)
-            ) {
-              stageInputCompanions.set(stage.span.start.offset, "String");
-              currentCompanion = "String";
-              currentType = checker.getStringType();
-              continue;
-            }
-            if (tolerateUnresolvedStages) {
-              currentCompanion = undefined;
-              continue;
-            }
-            const typeStr = checker.typeToString(currentType);
-            throw new PipelineResolutionError(
-              `${fnName} requires a proven String receiver type (received ${typeStr}); write String.${fnName}(...) explicitly or type the receiver.`,
-              stage.span,
-            );
-          }
-          if (ES_TOOLKIT_MATH_DATA_LAST.has(fnName)) {
-            if (
-              currentCompanion === "Number" ||
-              Boolean(currentType.flags & TypeFlags.NumberLike)
-            ) {
-              stageInputCompanions.set(stage.span.start.offset, "Number");
-              if (fnName === "inRange") {
-                currentCompanion = "Boolean";
-                currentType = checker.getBooleanType();
-              } else {
-                currentCompanion = "Number";
-                currentType = checker.getNumberType();
-              }
+          const rule = ES_TOOLKIT_RECEIVER_RULES.find((r) =>
+            r.methods.has(fnName),
+          );
+          if (rule) {
+            const matched =
+              rule.inputCompanion === "String"
+                ? currentCompanion === "String" ||
+                  Boolean(currentType.flags & TypeFlags.StringLike)
+                : rule.inputCompanion === "Number"
+                  ? currentCompanion === "Number" ||
+                    Boolean(currentType.flags & TypeFlags.NumberLike)
+                  : rule.inputCompanion === "Array"
+                    ? currentCompanion === "Array" ||
+                      checker.isArrayType(currentType) ||
+                      checker.isTupleType(currentType) ||
+                      /^(?:Readonly)?Array(?:<|$)/.test(
+                        checker.typeToString(currentType),
+                      )
+                    : isFunctionType(currentType);
+            if (matched) {
+              stageInputCompanions.set(
+                stage.span.start.offset,
+                rule.inputCompanion,
+              );
+              const outCompanion =
+                fnName === "inRange" ? "Boolean" : rule.outputCompanion;
+              currentCompanion = outCompanion;
+              currentType =
+                outCompanion === "String"
+                  ? checker.getStringType()
+                  : outCompanion === "Number"
+                    ? checker.getNumberType()
+                    : outCompanion === "Boolean"
+                      ? checker.getBooleanType()
+                      : checker.getAnyType();
               continue;
             }
             if (tolerateUnresolvedStages) {
@@ -760,49 +762,15 @@ export function inferStages(
                 stage.span,
               );
             }
-            const typeStr = checker.typeToString(currentType);
-            throw new PipelineResolutionError(
-              `${fnName} requires a proven Number receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
-              stage.span,
-            );
-          }
-          if (ES_TOOLKIT_MATH_COLLECTION.has(fnName)) {
-            if (
-              currentCompanion === "Array" ||
-              checker.isArrayType(currentType) ||
-              checker.isTupleType(currentType) ||
-              /^(?:Readonly)?Array(?:<|$)/.test(
-                checker.typeToString(currentType),
-              )
-            ) {
-              stageInputCompanions.set(stage.span.start.offset, "Array");
-              currentCompanion = "Number";
-              currentType = checker.getNumberType();
-              continue;
-            }
-            if (tolerateUnresolvedStages) {
-              currentCompanion = undefined;
-              continue;
+            if (rule.inputCompanion === "Function") {
+              throw new PipelineResolutionError(
+                `${fnName} is ambiguous for this pipeline; write Stream.${fnName}(...) or type the receiver as a function`,
+                stage.span,
+              );
             }
             const typeStr = checker.typeToString(currentType);
             throw new PipelineResolutionError(
-              `${fnName} requires a proven Array receiver type (received ${typeStr}); write Math.${fnName}(...) explicitly or type the receiver.`,
-              stage.span,
-            );
-          }
-          if (ES_TOOLKIT_TIMING_DATA_LAST.has(fnName)) {
-            if (isFunctionType(currentType)) {
-              stageInputCompanions.set(stage.span.start.offset, "Function");
-              currentCompanion = undefined;
-              currentType = checker.getAnyType();
-              continue;
-            }
-            if (tolerateUnresolvedStages) {
-              currentCompanion = undefined;
-              continue;
-            }
-            throw new PipelineResolutionError(
-              `${fnName} is ambiguous for this pipeline; write Stream.${fnName}(...) or type the receiver as a function`,
+              `${fnName} requires a proven ${rule.inputCompanion} receiver type (received ${typeStr}); write ${rule.qualifier}.${fnName}(...) explicitly or type the receiver.`,
               stage.span,
             );
           }
