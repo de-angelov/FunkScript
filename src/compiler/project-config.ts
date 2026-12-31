@@ -277,6 +277,127 @@ function readDepth(value: Expression): number | ScopedDepth {
   return { limit, paths };
 }
 
+function readBooleanSetting(name: string, value: Expression): boolean {
+  if (value.kind !== "BooleanLiteral") {
+    throw new Error(`${name} must be a boolean`);
+  }
+  return value.value;
+}
+
+function readFormatConfig(
+  value: Expression,
+): NonNullable<FunkScriptProjectConfig["format"]> {
+  if (value.kind !== "RecordExpression") {
+    throw new Error("format must be a literal record");
+  }
+  const format: NonNullable<FunkScriptProjectConfig["format"]> = {};
+  for (const field of value.entries) {
+    if (
+      field.kind !== "FieldEntry" ||
+      !Object.hasOwn(FORMAT_DEFAULTS, field.key.name)
+    ) {
+      throw new Error(
+        "format accepts only indentSize, lineWidth, and pipelineStyle",
+      );
+    }
+    if (field.key.name === "pipelineStyle") {
+      if (
+        field.value.kind !== "StringLiteral" ||
+        field.value.parts.some((part) => part.kind !== "StringRawPart")
+      ) {
+        throw new Error("format.pipelineStyle must be 'bare' or 'qualified'");
+      }
+      const style = field.value.parts
+        .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
+        .join("");
+      if (style !== "bare" && style !== "qualified") {
+        throw new Error("format.pipelineStyle must be 'bare' or 'qualified'");
+      }
+      if (format.pipelineStyle !== undefined) {
+        throw new Error("duplicate format field 'pipelineStyle'");
+      }
+      format.pipelineStyle = style;
+      continue;
+    }
+    const key = field.key.name as "indentSize" | "lineWidth";
+    if (format[key] !== undefined) {
+      throw new Error(`duplicate format field '${key}'`);
+    }
+    const { min, max } = FORMAT_BOUNDS[key];
+    if (
+      field.value.kind !== "NumberLiteral" ||
+      !Number.isInteger(field.value.value) ||
+      field.value.value < min ||
+      field.value.value > max
+    ) {
+      throw new Error(`${key} must be an integer between ${min} and ${max}`);
+    }
+    format[key] = field.value.value;
+  }
+  return format;
+}
+
+function applyConfigEntry(
+  config: FunkScriptProjectConfig,
+  name: string,
+  value: Expression,
+): void {
+  if (name === "strict") {
+    (config.ruleSettings ??= {}).strict = readBooleanSetting(
+      "rules.strict",
+      value,
+    );
+    return;
+  }
+  if (isRuleName(name)) {
+    readRuleSetting((config.ruleSettings ??= {}), name, value);
+    return;
+  }
+  if (
+    name === "allowEffectReturnBind" ||
+    name === "banShadowing" ||
+    name === "modularEffectImports"
+  ) {
+    config[name] = readBooleanSetting(name, value);
+    return;
+  }
+  if (name === "maxMatchDepth") {
+    if (
+      value.kind !== "NumberLiteral" ||
+      !Number.isInteger(value.value) ||
+      value.value < 0
+    ) {
+      throw new Error("maxMatchDepth must be a non-negative integer");
+    }
+    config.maxMatchDepth = value.value;
+    return;
+  }
+  if (name === "maxDestructureDepth") {
+    config.maxDestructureDepth = readDepth(value);
+    return;
+  }
+  if (name === "format") {
+    config.format = readFormatConfig(value);
+    return;
+  }
+  if (name === "entry" || name === "effectOnly") {
+    config[name] = readPaths(name, value);
+    return;
+  }
+  if (isScopedPolicy(name)) {
+    if (value.kind === "BooleanLiteral") {
+      config[name] = value.value;
+      return;
+    }
+    if (value.kind === "ArrayExpression") {
+      config[name] = readPaths(name, value);
+      return;
+    }
+    throw new Error(`${name} must be a boolean or an array of paths`);
+  }
+  throw new Error(`unknown config field ${name}`);
+}
+
 /** Read a literal FunkScript record without compiling or executing project code. */
 export function loadProjectConfig(
   cwd: string,
@@ -304,93 +425,7 @@ export function loadProjectConfig(
     }
     const config: FunkScriptProjectConfig = {};
     for (const entry of configFields(binding.init)) {
-      const name = entry.key.name;
-      if (name === "strict") {
-        if (entry.value.kind !== "BooleanLiteral")
-          throw new Error("rules.strict must be a boolean");
-        (config.ruleSettings ??= {}).strict = entry.value.value;
-      } else if (isRuleName(name)) {
-        readRuleSetting((config.ruleSettings ??= {}), name, entry.value);
-      } else if (name === "allowEffectReturnBind") {
-        if (entry.value.kind !== "BooleanLiteral")
-          throw new Error("allowEffectReturnBind must be a boolean");
-        config.allowEffectReturnBind = entry.value.value;
-      } else if (name === "banShadowing") {
-        if (entry.value.kind !== "BooleanLiteral")
-          throw new Error("banShadowing must be a boolean");
-        config.banShadowing = entry.value.value;
-      } else if (name === "maxMatchDepth") {
-        if (
-          entry.value.kind !== "NumberLiteral" ||
-          !Number.isInteger(entry.value.value) ||
-          entry.value.value < 0
-        ) {
-          throw new Error("maxMatchDepth must be a non-negative integer");
-        }
-        config.maxMatchDepth = entry.value.value;
-      } else if (name === "maxDestructureDepth") {
-        config.maxDestructureDepth = readDepth(entry.value);
-      } else if (name === "format") {
-        if (entry.value.kind !== "RecordExpression")
-          throw new Error("format must be a literal record");
-        const format: NonNullable<FunkScriptProjectConfig["format"]> = {};
-        for (const field of entry.value.entries) {
-          if (
-            field.kind !== "FieldEntry" ||
-            !Object.hasOwn(FORMAT_DEFAULTS, field.key.name)
-          )
-            throw new Error(
-              "format accepts only indentSize, lineWidth, and pipelineStyle",
-            );
-          if (field.key.name === "pipelineStyle") {
-            if (
-              field.value.kind !== "StringLiteral" ||
-              field.value.parts.some((part) => part.kind !== "StringRawPart")
-            )
-              throw new Error(
-                "format.pipelineStyle must be 'bare' or 'qualified'",
-              );
-            const value = field.value.parts
-              .map((part) => (part.kind === "StringRawPart" ? part.value : ""))
-              .join("");
-            if (value !== "bare" && value !== "qualified")
-              throw new Error(
-                "format.pipelineStyle must be 'bare' or 'qualified'",
-              );
-            if (format.pipelineStyle !== undefined)
-              throw new Error("duplicate format field 'pipelineStyle'");
-            format.pipelineStyle = value;
-            continue;
-          }
-          const key = field.key.name as "indentSize" | "lineWidth";
-          if (format[key] !== undefined)
-            throw new Error(`duplicate format field '${key}'`);
-          const { min, max } = FORMAT_BOUNDS[key];
-          if (
-            field.value.kind !== "NumberLiteral" ||
-            !Number.isInteger(field.value.value) ||
-            field.value.value < min ||
-            field.value.value > max
-          )
-            throw new Error(
-              `${key} must be an integer between ${min} and ${max}`,
-            );
-          format[key] = field.value.value;
-        }
-        config.format = format;
-      } else if (name === "entry" || name === "effectOnly") {
-        config[name] = readPaths(name, entry.value);
-      } else if (name === "modularEffectImports") {
-        if (entry.value.kind !== "BooleanLiteral")
-          throw new Error(name + " must be a boolean");
-        config[name] = entry.value.value;
-      } else if (isScopedPolicy(name)) {
-        if (entry.value.kind === "BooleanLiteral")
-          config[name] = entry.value.value;
-        else if (entry.value.kind === "ArrayExpression")
-          config[name] = readPaths(name, entry.value);
-        else throw new Error(name + " must be a boolean or an array of paths");
-      } else throw new Error("unknown config field " + name);
+      applyConfigEntry(config, entry.key.name, entry.value);
     }
     return config;
   } catch (error: unknown) {
