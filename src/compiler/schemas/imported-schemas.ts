@@ -92,6 +92,34 @@ function extractOptionInnerType(
   return undefined;
 }
 
+function convertOptionSchema(
+  type: Type | undefined,
+  members: readonly Type[],
+  checker: Checker,
+  contextNode: ts.Node,
+  span: Span,
+  path: string[],
+  visited: Set<Type>,
+  recursion: Recursion,
+): string {
+  const innerOpt = extractOptionInnerType(type, members, checker, contextNode);
+  if (!innerOpt) {
+    throw new ImportedSchemaError(
+      `Could not determine inner type for Option at '${formatPath(path) || "root"}'.`,
+      span,
+    );
+  }
+  return `Schema.Option(${convertType(
+    innerOpt,
+    checker,
+    contextNode,
+    span,
+    path,
+    visited,
+    recursion,
+  )})`;
+}
+
 function convertUnionMembers(
   types: readonly Type[],
   checker: Checker,
@@ -140,31 +168,17 @@ function convertUnionMembers(
       `Empty union at '${formatPath(path)}'.`,
       span,
     );
-  } else if (
-    filteredNonNullish.length > 0 &&
-    filteredNonNullish.every((t) => isOptionMember(t, checker))
-  ) {
-    const innerOpt = extractOptionInnerType(
+  } else if (filteredNonNullish.every((t) => isOptionMember(t, checker))) {
+    inner = convertOptionSchema(
       undefined,
       filteredNonNullish,
-      checker,
-      contextNode,
-    );
-    if (!innerOpt) {
-      throw new ImportedSchemaError(
-        `Could not determine inner type for Option at '${formatPath(path) || "root"}'.`,
-        span,
-      );
-    }
-    inner = `Schema.Option(${convertType(
-      innerOpt,
       checker,
       contextNode,
       span,
       path,
       visited,
       recursion,
-    )})`;
+    );
   } else if (filteredNonNullish.length === 1 && filteredNonNullish[0]) {
     inner = convertType(
       filteredNonNullish[0],
@@ -267,7 +281,7 @@ function convertType(
     );
   }
 
-  if (type.getSymbol() && UNSUPPORTED_BUILTINS.has(type.getSymbol()!.name)) {
+  if (symbol && UNSUPPORTED_BUILTINS.has(symbol.name)) {
     const target = path.length > 1 ? ` in '${formatPath(path)}'` : "";
     throw new ImportedSchemaError(
       `Type '${type.getSymbol()!.name}'${target} is not supported for schema derivation.`,
@@ -355,15 +369,8 @@ function convertType(
   }
 
   // 4. Arrays
-  if (checker.isArrayType(type) || type.getSymbol()?.name === "ReadonlyArray") {
-    let elemType: Type | undefined;
-    if (checker.isArrayType(type)) {
-      elemType = checker.getTypeArguments(type as TypeReference)[0];
-    } else {
-      elemType = (checker.getTypeArguments(type as TypeReference) ||
-        (type as Type & { typeArguments?: readonly Type[] })
-          .typeArguments)?.[0];
-    }
+  if (checker.isArrayType(type) || symbol?.name === "ReadonlyArray") {
+    const elemType = checker.getTypeArguments(type as TypeReference)[0];
     if (!elemType) {
       throw new ImportedSchemaError(
         `Could not determine element type for array '${formatPath(path)}'.`,
@@ -385,28 +392,17 @@ function convertType(
 
   // 4b. Option<T> (~effect/Option)
   if (isOptionType(type, checker)) {
-    const innerOpt = extractOptionInnerType(
+    const nextVisited = new Set(visited).add(type);
+    return convertOptionSchema(
       type,
       type.isUnionType() ? type.getTypes() : [type],
-      checker,
-      contextNode,
-    );
-    if (!innerOpt) {
-      throw new ImportedSchemaError(
-        `Could not determine inner type for Option at '${formatPath(path) || "root"}'.`,
-        span,
-      );
-    }
-    const nextVisited = new Set(visited).add(type);
-    return `Schema.Option(${convertType(
-      innerOpt,
       checker,
       contextNode,
       span,
       path,
       nextVisited,
       recursion,
-    )})`;
+    );
   }
 
   // 5. Unions
