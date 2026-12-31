@@ -385,6 +385,14 @@ function parseEffectBind(
   };
 }
 
+function skipBraceLayout(ctx: StatementParserContext, enabled = true): void {
+  ctx.skipNewlines();
+  if (!enabled) return;
+  while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
+    /* skip */
+  }
+}
+
 export function parseEffectBlock(
   ctx: StatementParserContext,
 ): EffectBlockExpression {
@@ -412,10 +420,7 @@ export function parseEffectBlock(
 
     const atEnd = () => ctx.check(TokenType.RBRACE);
     while (!atEnd() && !ctx.isAtEnd()) {
-      ctx.skipNewlines();
-      while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
-        /* skip */
-      }
+      skipBraceLayout(ctx);
       if (atEnd()) break;
 
       if (ctx.match(TokenType.ARROW)) {
@@ -437,10 +442,7 @@ export function parseEffectBlock(
         } else {
           finalExpression = parseIndentedRhs(ctx);
         }
-        ctx.skipNewlines();
-        while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
-          /* skip */
-        }
+        skipBraceLayout(ctx);
         if (!atEnd() && !ctx.isAtEnd()) {
           throw new ParseError(
             "Effect block return must be the final statement",
@@ -470,10 +472,7 @@ export function parseEffectBlock(
       } else {
         // Expression - must be the final line or control flow
         const expr = ctx.parseExpression();
-        ctx.skipNewlines();
-        while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
-          /* skip */
-        }
+        skipBraceLayout(ctx);
         if (atEnd()) {
           throw new ParseError(EFFECT_RETURN_DIAGNOSTIC, expr.span);
         } else {
@@ -539,23 +538,13 @@ export function parseParBlock(ctx: StatementParserContext): ParBlockExpression {
     const atEnd = () =>
       braced ? ctx.check(TokenType.RBRACE) : ctx.check(TokenType.DEDENT);
     while (!atEnd() && !ctx.isAtEnd()) {
-      ctx.skipNewlines();
-      if (braced) {
-        while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
-          /* skip */
-        }
-      }
+      skipBraceLayout(ctx, braced);
       if (atEnd()) break;
 
       if (ctx.match(TokenType.ARROW)) {
         finalExpression = ctx.parseExpression();
         hasExplicitReturn = true;
-        ctx.skipNewlines();
-        if (braced) {
-          while (ctx.match(TokenType.INDENT) || ctx.match(TokenType.DEDENT)) {
-            /* skip */
-          }
-        }
+        skipBraceLayout(ctx, braced);
         if (!atEnd()) {
           throw new ParseError(
             "Par block return must be the final statement",
