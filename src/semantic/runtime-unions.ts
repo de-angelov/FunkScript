@@ -1,5 +1,5 @@
 import type { Program, SchemaDeclaration, TypeNode } from "../ast/types.js";
-import { isEffectSchemaValue, isRecordContract } from "./record-contracts.js";
+import { isEffectSchemaValue } from "./record-contracts.js";
 import { genericSchemaParametersAreSupported } from "./generic-parameters.js";
 import { findRecursiveTaggedUnions } from "./recursive-unions.js";
 import {
@@ -17,6 +17,7 @@ interface UnionResolutionContext {
   errors: Set<string>;
   kinds: Map<string, SchemaKind>;
   known: Set<string>;
+  valueImports: Set<string>;
   recursive: Set<string>;
   resolved: Map<string, SchemaDeclaration>;
   visiting: Set<string>;
@@ -37,6 +38,7 @@ function collectUnionContext(
   const errors = new Set<string>();
   const kinds = new Map(imports);
   const known = new Set(imports.keys());
+  const valueImports = new Set<string>();
 
   for (const item of program.body) {
     const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
@@ -46,6 +48,7 @@ function collectUnionContext(
         if (decl.isTypeOnly || spec.isTypeOnly)
           kinds.set(spec.local.name, "static");
         else if (isEffectCompanionImport(decl, spec)) continue;
+        else valueImports.add(spec.local.name);
         known.add(spec.local.name);
       }
     }
@@ -67,6 +70,7 @@ function collectUnionContext(
     errors,
     kinds,
     known,
+    valueImports,
     recursive: findRecursiveTaggedUnions(program.body),
     resolved: new Map(),
     visiting: new Set(),
@@ -79,24 +83,56 @@ function isSupportedUnionType(
   schemaName: string,
   params: ReadonlySet<string>,
   ctx: UnionResolutionContext,
+  allowOpaqueValueImport = false,
 ): boolean {
   switch (type.kind) {
     case "LiteralTypeNode":
       return true;
     case "ParenthesizedTypeNode":
-      return isSupportedUnionType(type.typeNode, schemaName, params, ctx);
+      return isSupportedUnionType(
+        type.typeNode,
+        schemaName,
+        params,
+        ctx,
+        allowOpaqueValueImport,
+      );
     case "ArrayTypeNode":
-      return isSupportedUnionType(type.elementType, schemaName, params, ctx);
+      return isSupportedUnionType(
+        type.elementType,
+        schemaName,
+        params,
+        ctx,
+        allowOpaqueValueImport,
+      );
     case "UnionTypeNode":
       return type.types.every((t) =>
-        isSupportedUnionType(t, schemaName, params, ctx),
+        isSupportedUnionType(
+          t,
+          schemaName,
+          params,
+          ctx,
+          allowOpaqueValueImport,
+        ),
       );
     case "RecordTypeNode":
       return type.fields.every((f) =>
-        isSupportedUnionType(f.typeAnnotation, schemaName, params, ctx),
+        isSupportedUnionType(
+          f.typeAnnotation,
+          schemaName,
+          params,
+          ctx,
+          allowOpaqueValueImport,
+        ),
       );
-    case "QualifiedTypeReferenceNode":
-      return !params.size && isEffectSchemaValue(type);
+    case "QualifiedTypeReferenceNode": {
+      if (params.size || type.typeArgs?.length) return false;
+      if (isEffectSchemaValue(type)) return true;
+      const root = type.parts[0]?.name;
+      return (
+        root !== undefined &&
+        resolveSchemaDeclarationKind(root, ctx) === "runtime"
+      );
+    }
     case "TypeReferenceNode": {
       const key = type.name.name;
       const args = type.typeArgs ?? [];
@@ -118,17 +154,38 @@ function isSupportedUnionType(
         return (
           args.length === containerArity &&
           args.every((arg) =>
-            isSupportedUnionType(arg, schemaName, params, ctx),
+            isSupportedUnionType(
+              arg,
+              schemaName,
+              params,
+              ctx,
+              allowOpaqueValueImport,
+            ),
           )
         );
       }
       const kind = resolveSchemaDeclarationKind(key, ctx);
-      if (kind === undefined) ctx.invalidStructural.add(schemaName);
+      if (kind === undefined) {
+        if (
+          allowOpaqueValueImport &&
+          !args.length &&
+          ctx.valueImports.has(key)
+        ) {
+          return true;
+        }
+        ctx.invalidStructural.add(schemaName);
+      }
       if (typeof kind === "number") {
         return (
           args.length === kind &&
           args.every((arg) =>
-            isSupportedUnionType(arg, schemaName, params, ctx),
+            isSupportedUnionType(
+              arg,
+              schemaName,
+              params,
+              ctx,
+              allowOpaqueValueImport,
+            ),
           )
         );
       }
@@ -305,9 +362,8 @@ function resolveSchemaDeclarationKind(
         ? body.fields
         : body.variants.flatMap((v) => v.fields);
     if (
-      isRecordContract(body) ||
       fields.some(
-        (f) => !isSupportedUnionType(f.typeAnnotation, name, params, ctx),
+        (f) => !isSupportedUnionType(f.typeAnnotation, name, params, ctx, true),
       )
     ) {
       kind = "static";

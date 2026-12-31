@@ -349,6 +349,22 @@ export class ProgramFacts {
     staticTypeNames: Set<string>,
     unverifiedTypeImports: Set<string>,
   ) {
+    const knownRuntimeSchemas = new Set(this.runtimeSchemaNames);
+    for (const item of allItems) {
+      const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+      if (
+        decl.kind === "SchemaDeclaration" &&
+        !decl.typeParams?.length &&
+        !staticTypeNames.has(decl.id.name) &&
+        (decl.body.kind === "ExpressionSchema" ||
+          decl.body.kind === "RefinementSchema" ||
+          decl.body.kind === "ImportedTsSchema" ||
+          decl.body.kind === "StructuralUnionSchema" ||
+          (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias))
+      ) {
+        knownRuntimeSchemas.add(decl.id.name);
+      }
+    }
     let changed = true;
     while (changed) {
       changed = false;
@@ -365,7 +381,12 @@ export class ProgramFacts {
           for (const param of decl.typeParams ?? [])
             visibleStatics.delete(param.name.name);
           if (
-            isRecordContract(decl.body, visibleStatics, unverifiedTypeImports)
+            isRecordContract(
+              decl.body,
+              visibleStatics,
+              unverifiedTypeImports,
+              knownRuntimeSchemas,
+            )
           ) {
             staticTypeNames.add(decl.id.name);
             changed = true;

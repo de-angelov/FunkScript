@@ -22,10 +22,12 @@ page = (body: String) =>
 
 html = (body: String) => HttpServerResponse.text(body, { contentType: "text/html; charset=utf-8" })
 
-formFields = HttpServerRequest.schemaBodyUrlParams(Schema.Struct({
-  username: Schema.String |> withDecodingDefault(Effect.succeed(""))
-  password: Schema.String |> withDecodingDefault(Effect.succeed(""))
-}))
+schema FormFields = {
+  username: String = ""
+  password: String = ""
+}
+
+formFields = HttpServerRequest.schemaBodyUrlParams(FormFields)
 
 readCredentials =
   effect {

@@ -1,6 +1,6 @@
 // Effect HTTP REST example. The Node adapter requires Node 22.19+; the project
 // itself continues to support Node 20 for compiler and non-HTTP examples.
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { createServer } from "node:http"
@@ -8,6 +8,10 @@ import process from "node:process"
 
 export schema CreateItemRequest = {
   name: String
+}
+
+schema CreateItemPayload = {
+  body: CreateItemRequest
 }
 
 export schema ItemResponse = {
@@ -22,7 +26,7 @@ export schema ApiError = {
 
 getItems = HttpRouter.add("GET", "/items", HttpServerResponse.json([]))
 
-createItem = HttpRouter.schemaJson(Schema.Struct({ body: Schema.Struct({ name: Schema.String }) }))
+createItem = HttpRouter.schemaJson(CreateItemPayload)
 
 createItemResponse = Effect.flatMap(createItem, (request) => HttpServerResponse.json({ id: 1, name: request.body.name }, { status: 201 }))
 

@@ -57,7 +57,10 @@ export function resolveImportedFacts(
           spec.local.name,
           item.isTypeOnly || spec.isTypeOnly ? "static" : kind,
         );
-      const contract = directContract(imported, spec.imported.name);
+      const contract =
+        kind === "runtime"
+          ? undefined
+          : directContract(imported, spec.imported.name);
       if (contract) importedRecordContracts.set(spec.local.name, contract);
       if (!item.isTypeOnly && !spec.isTypeOnly) {
         const value = schemaExport(target, spec.imported.name, "value");

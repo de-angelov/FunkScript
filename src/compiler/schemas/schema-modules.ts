@@ -72,6 +72,18 @@ export function createSchemaModules(
     const program = programAt(file);
     if (!program) return;
     const candidates = exportCandidates(program, name);
+    if (candidates.length === 2) {
+      const hasBinding = candidates.some((c) => c.kind === "other");
+      const schemaCandidate = candidates.find((c) => c.kind === "schema");
+      if (
+        hasBinding &&
+        schemaCandidate &&
+        schemaCandidate.declaration.body.kind === "TypeSignatureSchema"
+      ) {
+        return "runtime";
+      }
+      return;
+    }
     if (candidates.length !== 1) return;
     const candidate = candidates[0];
     if (!candidate || candidate.kind === "other") return;

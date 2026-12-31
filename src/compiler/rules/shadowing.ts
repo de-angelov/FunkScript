@@ -73,7 +73,22 @@ export function findShadowing(program: Program): ShadowingFinding[] {
   walkAst(program, (node, parent) => {
     const inherited = (parent && scopes.get(parent)) ?? root;
     let scope = inherited;
-    if (node.kind === "FunctionExpression") {
+    if (node.kind === "EffectBindStatement") {
+      // The bound target names are not yet in scope while evaluating the RHS effect
+      // (including direct or piped `par (n) { ... }` blocks).
+      const ownTargets = bindingNames(node.id);
+      const filtered = new Map(inherited.bindings);
+      for (const target of ownTargets) {
+        if (
+          filtered.get(target.name)?.span.start.offset ===
+          target.span.start.offset
+        )
+          filtered.delete(target.name);
+      }
+      scope = inherited.parent
+        ? { parent: inherited.parent, bindings: filtered }
+        : { bindings: filtered };
+    } else if (node.kind === "FunctionExpression") {
       scope = { parent: inherited, bindings: new Map() };
       for (const param of node.params)
         declare(scope, bindingNames(param.name), findings, true);
@@ -87,9 +102,8 @@ export function findShadowing(program: Program): ShadowingFinding[] {
       let effectiveParent = inherited;
       if (
         node.kind === "ParBlockExpression" &&
-        parent &&
-        ((parent.kind === "EffectBindStatement" && parent.effect === node) ||
-          (parent.kind === "BindingDeclaration" && parent.init === node))
+        parent?.kind === "BindingDeclaration" &&
+        parent.init === node
       ) {
         const ownTargets = bindingNames(parent.id);
         const filtered = new Map(inherited.bindings);

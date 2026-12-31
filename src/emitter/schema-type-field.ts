@@ -73,6 +73,15 @@ export function emitSchemaTypeField(
     ctx.addEffectImport("Schema");
     return typeNode.parts.map((part) => part.name).join(".");
   }
+  // Members of runtime schemas such as `AppRoute.Home` are runtime codecs too.
+  if (
+    typeNode.kind === "QualifiedTypeReferenceNode" &&
+    !typeNode.typeArgs?.length &&
+    typeNode.parts[0] &&
+    ctx.runtimeSchemaNames.has(typeNode.parts[0].name)
+  ) {
+    return runtimeReference(typeNode.parts.map((part) => part.name).join("."));
+  }
   if (
     typeNode.kind === "QualifiedTypeReferenceNode" ||
     typeNode.kind === "TypeQueryNode" ||
@@ -207,6 +216,13 @@ export function emitSchemaTypeField(
           typeNode.span,
         );
       return tName;
+    }
+    if (
+      !typeNode.typeArgs?.length &&
+      ctx.hasLocalValueBinding(tName) &&
+      !ctx.recordContracts.has(tName)
+    ) {
+      return runtimeReference(tName);
     }
     if (ctx.recordContracts.has(tName)) {
       const contract = ctx.recordContracts.get(tName)!;

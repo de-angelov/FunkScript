@@ -171,9 +171,9 @@ export const DIAGNOSTIC_CATALOG = [
     funCode: "FUN_TYPE_ERROR",
     summary: "The source does not follow the requested idiomatic style.",
     explanation:
-      "The `check --idiomatic` audit found TypeScript-style code inside a `ts { }` block.",
+      "The `check --idiomatic` audit found non-ambient TypeScript code inside a `ts { }` block or raw `Schema.Struct`/`Schema.Union`/`Schema.TaggedStruct`/`Schema.TaggedUnion` constructors where native FunkScript `schema` syntax applies.",
     suggestedAction:
-      "Use native FunkScript declarations and expressions where possible.",
+      "Use native FunkScript `schema` declarations and expressions instead of raw Effect schema constructors or non-ambient `ts { }` blocks.",
   },
   {
     code: "FS_IMPORTED_SCHEMA",

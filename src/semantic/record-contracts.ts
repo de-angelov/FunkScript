@@ -32,13 +32,19 @@ export function isRecordContract(
   schema: RecordSchema | TaggedUnionSchema,
   staticTypeNames?: ReadonlySet<string>,
   unverifiedTypeImports?: ReadonlySet<string>,
+  runtimeSchemaNames?: ReadonlySet<string>,
 ): boolean {
   const isStatic = (type: TypeNode): boolean => {
     if (
       type.kind === "FunctionTypeNode" ||
       type.kind === "EffectTypeNode" ||
       (type.kind === "QualifiedTypeReferenceNode" &&
-        !isEffectSchemaValue(type)) ||
+        !isEffectSchemaValue(type) &&
+        !(
+          !type.typeArgs?.length &&
+          type.parts[0] !== undefined &&
+          runtimeSchemaNames?.has(type.parts[0].name) === true
+        )) ||
       type.kind === "TypeQueryNode" ||
       type.kind === "IndexedAccessTypeNode"
     )

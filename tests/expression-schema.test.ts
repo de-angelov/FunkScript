@@ -135,4 +135,95 @@ export schema AppRoute = Schema.TaggedUnion({
     expect(once).toContain("// Home route");
     expect(format(once)).toBe(once);
   });
+
+  it("classifies dual value+type exports consistently across modules", async () => {
+    const routes = `import { Schema } from "effect"
+
+export AppRoute = Schema.TaggedUnion({
+  Home: {}
+  Article: { slug: Schema.String }
+})
+
+export schema AppRoute = typeof AppRoute["Type"]
+`;
+    const model = `import { AppRoute } from "./routes.fun"
+
+export schema AppProps = {
+  route: AppRoute
+}
+
+export schema AppMessage =
+  | ChangedRoute(route: AppRoute)
+  | Ignored
+`;
+    const app = `import { Schema } from "effect"
+import { AppMessage, AppProps } from "./model.fun"
+
+export decodeProps = (raw: Unknown) => Schema.decodeUnknownSync(AppProps)(raw)
+export decodeMessage = (raw: Unknown) => Schema.decodeUnknownSync(AppMessage)(raw)
+`;
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          "tests/virtual-dual-schema/routes.fun": routes,
+          "tests/virtual-dual-schema/model.fun": model,
+          "tests/virtual-dual-schema/app.fun": app,
+        },
+        { compilerOptions: { rootDir: "." } },
+      ),
+    );
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it("allows local value bindings as the base of a refinement schema pipeline", async () => {
+    const source = `import { Schema } from "effect"
+
+BaseCodec = Schema.String
+export schema Derived = BaseCodec |> Schema.annotate({ identifier: "Derived" })
+export decodeDerived = (raw: Unknown): Derived => Schema.decodeUnknownSync(Derived)(raw)
+`;
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        { "tests/virtual-local-base/local.fun": source },
+        { compilerOptions: { rootDir: "." } },
+      ),
+    );
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it("supports member-access schemas rooted in a runtime schema", async () => {
+    const routes = `import { Schema } from "effect"
+
+export schema AppRoute = Schema.TaggedUnion({
+  Home: {}
+  Article: { slug: Schema.String }
+})
+
+export schema HomeRoute = AppRoute.cases.Home
+export schema LocalBox = {
+  home: AppRoute.cases.Home
+}
+`;
+    const consumer = `import { Schema } from "effect"
+import { AppRoute, HomeRoute, LocalBox } from "./routes.fun"
+
+export schema ImportedBox = {
+  home: AppRoute.cases.Home
+}
+
+export decodeHome = (raw: Unknown): HomeRoute => Schema.decodeUnknownSync(HomeRoute)(raw)
+export decodeLocalBox = (raw: Unknown): LocalBox => Schema.decodeUnknownSync(LocalBox)(raw)
+export decodeImportedBox = (raw: Unknown): ImportedBox => Schema.decodeUnknownSync(ImportedBox)(raw)
+`;
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          "tests/virtual-member-schema/routes.fun": routes,
+          "tests/virtual-member-schema/consumer.fun": consumer,
+        },
+        { compilerOptions: { rootDir: "." } },
+      ),
+    );
+    expect(result.diagnostics).toEqual([]);
+  });
 });

@@ -233,5 +233,44 @@ export value = 1
         await fs.rm(tmpDir, { recursive: true, force: true });
       }
     }, 30_000);
+
+    it("flags raw Schema.Struct, Schema.Union, Schema.TaggedStruct, and Schema.TaggedUnion calls", () => {
+      const code = `import { Schema } from "effect"
+
+export A = Schema.Struct({ name: Schema.String })
+export B = Schema.Union([Schema.String, Schema.Number])
+export C = Schema.TaggedStruct("Ping", { id: Schema.Number })
+export D = Schema.TaggedUnion({ Ok: {}, Err: { message: Schema.String } })
+`;
+      const res = auditIdiomaticFunkScript(code, "raw-schemas.fun");
+      expect(res.success).toBe(false);
+      expect(res.diagnostics).toHaveLength(4);
+      expect(
+        res.diagnostics.every(
+          (d) => d.kind === "raw-effect-schema-constructor",
+        ),
+      ).toBe(true);
+    });
+
+    it("allows native FunkScript schemas and shadowed Schema bindings", () => {
+      const nativeCode = `import { Schema } from "effect"
+
+export schema User = {
+  name: String |> Schema.check(Schema.isMinLength(1))
+}
+
+export schema AppRoute = Route.union({ Home: Route.make("/") })
+`;
+      expect(auditIdiomaticFunkScript(nativeCode, "native.fun").success).toBe(
+        true,
+      );
+
+      const shadowedCode = `import { Schema } from "./custom-schema.fun"
+export X = Schema.Struct({ ok: true })
+`;
+      expect(
+        auditIdiomaticFunkScript(shadowedCode, "shadowed.fun").success,
+      ).toBe(true);
+    });
   });
 });

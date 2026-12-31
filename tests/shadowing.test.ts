@@ -193,6 +193,22 @@ export load = () =>
     );
   });
 
+  it("allows destructuring piped par(n) outputs with the same branch binding names", async () => {
+    const source = `import { Effect } from "effect"
+
+export load = () =>
+  effect {
+    { article, comments } <- par (2) {
+      article <- Effect.succeed("post")
+      comments <- Effect.succeed(["c1"])
+    } |> Effect.tap((_) => Effect.void)
+    => { article, comments }
+  }`;
+    await expect(
+      compile(source, "par-piped-destructure.fun"),
+    ).resolves.toMatchObject({ typescript: expect.any(String) });
+  });
+
   it("still rejects par(n) destructuring when a branch name shadows an enclosing binding", async () => {
     const source = `import { Effect } from "effect"
 

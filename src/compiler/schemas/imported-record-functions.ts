@@ -11,6 +11,25 @@ import {
 } from "../../semantic/record-contracts.js";
 import type { SchemaModules } from "./schema-modules.js";
 
+function localRuntimeSchemaNames(program: Program): Set<string> {
+  const names = new Set<string>();
+  for (const item of program.body) {
+    const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
+    if (
+      decl.kind === "SchemaDeclaration" &&
+      !decl.typeParams?.length &&
+      (decl.body.kind === "ExpressionSchema" ||
+        decl.body.kind === "RefinementSchema" ||
+        decl.body.kind === "ImportedTsSchema" ||
+        decl.body.kind === "StructuralUnionSchema" ||
+        (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias))
+    ) {
+      names.add(decl.id.name);
+    }
+  }
+  return names;
+}
+
 /** A direct contract must be declared in the imported module. */
 export function directContract(program: Program | undefined, name: string) {
   const entry = program?.body.find(
@@ -20,10 +39,16 @@ export function directContract(program: Program | undefined, name: string) {
       part.declaration.id.name === name,
   );
   if (
+    program &&
     entry?.kind === "ExportDeclaration" &&
     entry.declaration.kind === "SchemaDeclaration" &&
     entry.declaration.body.kind === "RecordSchema" &&
-    isRecordContract(entry.declaration.body)
+    isRecordContract(
+      entry.declaration.body,
+      undefined,
+      undefined,
+      localRuntimeSchemaNames(program),
+    )
   )
     return recordContractType(entry.declaration.body);
 }
@@ -42,6 +67,7 @@ export function recordFunctionResolver({ targetOf, programAt }: SchemaModules) {
     file: string,
     name: string,
   ): RecordTypeNode | undefined => {
+    const runtimeNames = localRuntimeSchemaNames(program);
     for (const item of program.body) {
       const declaration =
         item.kind === "ExportDeclaration" ? item.declaration : item;
@@ -49,7 +75,7 @@ export function recordFunctionResolver({ targetOf, programAt }: SchemaModules) {
         declaration.kind === "SchemaDeclaration" &&
         declaration.id.name === name &&
         declaration.body.kind === "RecordSchema" &&
-        isRecordContract(declaration.body)
+        isRecordContract(declaration.body, undefined, undefined, runtimeNames)
       )
         return recordContractType(declaration.body);
     }

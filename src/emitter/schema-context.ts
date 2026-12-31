@@ -46,6 +46,7 @@ export interface SchemaEmitterContext {
   withSchemaParameters<T>(names: ReadonlySet<string>, fn: () => T): T;
   isUserBinding(name: string, siteOffset?: number): boolean;
   isImportedBinding(name: string, siteOffset?: number): boolean;
+  hasLocalValueBinding(name: string): boolean;
   addEffectImport(name: string): void;
   requirePipe(expr: Expression): string;
   emitExpression(expr: Expression): string;
