@@ -5,25 +5,64 @@ import {
   emitStringLiteral as emitStringLiteralNode,
 } from "./expressions.js";
 import { emitFunctionExpression } from "./functions.js";
-import { type AnalysisOptions } from "../semantic/program-facts.js";
+import {
+  checkedProgramToEmitterOptions,
+  EMPTY_PROGRAM_FACTS,
+  programContainsJsx,
+  type EmitCheckedOptions,
+  type EmitterOptions,
+} from "./emitter-options.js";
+import {
+  requireEffectCode,
+  requireGeneratedImportCode,
+  requireQualifiedToolkitCode,
+  resolveServiceLayerName,
+  visibleImportCode,
+} from "./import-helpers.js";
+import {
+  getTypeNodeForExpression,
+  getTypeNodeForIdentifier,
+  isOptionalValue,
+  isPrimitiveExpr,
+  isRecordTypeNode,
+  isTargetNativeCategory,
+  lookupRecordField,
+  lookupRecordFields,
+  resolveFieldType,
+  trackBindingType,
+  trackEffectBinding,
+} from "./type-tracking.js";
+import { emitMatchWithContext } from "./match-context.js";
+import {
+  checkRepeatedDecode,
+  emitCodecCall,
+  emitMemberProperty,
+  emitPropertyAccess,
+} from "./codec-property.js";
+import {
+  isEffectModuleBinding,
+  isImportedBinding,
+  isImportedNamespace,
+  isUserBinding,
+} from "./scope-queries.js";
+import {
+  emitBindingTargetCode,
+  emitDbgCode,
+  emitFunctionBodyCode,
+  emitRecordExpressionWithHost,
+  trackServiceParametersCode,
+} from "./emitter-helpers.js";
 import type {
   CheckedProgram,
   GeneratedCode,
   ImmutableProgramFacts,
-  JsInteropNullabilityFlag,
 } from "../semantic/checked-program.js";
 import type { BindingTable, BoundSymbol } from "../semantic/binder.js";
-import { codecMethods } from "../semantic/pipeline-catalog.js";
-import { isEmitterSchemaNameShadowed } from "../semantic/schema-type-names.js";
-import type { NativeCategory } from "../semantic/native-categories.js";
-import { emitTaggedMatch } from "./tagged-match.js";
 import {
   temporaryNames,
   collectLocalBindings,
   sourceNames,
 } from "./local-bindings.js";
-import { walkAst } from "../ast/walk.js";
-import { indentContinuation } from "./indent.js";
 import {
   type BindingDeclaration,
   type BindingTarget,
@@ -51,8 +90,6 @@ import {
   type Pattern,
   type Program,
   type RecordExpression,
-  type RecordPattern,
-  type RecordTypeField,
   type SchemaDeclaration,
   type ServiceDeclaration,
   type Statement,
@@ -63,7 +100,6 @@ import {
   type UpperIdentifier,
   type WhenStatement,
 } from "../ast/types.js";
-import { FunkScriptError } from "../errors.js";
 import {
   collectBindingNames,
   emitBindingDeclaration,
@@ -81,11 +117,11 @@ import {
   emitJsxTagName,
   emitJsxText,
 } from "./jsx.js";
-import { MatchEmitter, type RecordFieldInfo } from "./match.js";
+import { type RecordFieldInfo } from "./match.js";
 
 export { EFFECT_MODULE_NAMES } from "./catalogs.js";
-import { type PipelineCompanionModule } from "../semantic/pipeline-catalog.js";
-import { type StageResolution } from "../semantic/pipeline-resolution.js";
+export type { EmitCheckedOptions, EmitterOptions } from "./emitter-options.js";
+export { checkedProgramToEmitterOptions } from "./emitter-options.js";
 import { emitHeaderImports } from "./header-imports.js";
 import { emitSchemaDeclaration, emitSchemaTypeField } from "./schemas.js";
 import type { SchemaTypeFieldOptions } from "./schema-type-field.js";
@@ -99,7 +135,6 @@ import {
   emitStatement,
   emitWhenStatement,
 } from "./statements.js";
-import { emitRecordExpression } from "./records.js";
 import { emitTypeNode, emitTypeParameters } from "./types.js";
 export {
   COMPARISON_METHOD_MAP,
@@ -114,123 +149,7 @@ export {
 
 export type { StageResolution } from "../semantic/pipeline-resolution.js";
 
-export interface EmitterOptions extends AnalysisOptions {
-  /** TypeScript-directed companion facts keyed by the pipeline source offset. */
-  pipelineCompanions?: ReadonlyMap<number, PipelineCompanionModule>;
-  /** Inferred input companion for each pipeline stage offset. */
-  pipelineStageInputCompanions?: ReadonlyMap<number, string>;
-  /** Stage resolutions keyed by pipeline stage offset. */
-  stageResolutions?: ReadonlyMap<number, StageResolution>;
-  /** Direct call resolutions keyed by call expression offset. */
-  directCallResolutions?: ReadonlyMap<number, StageResolution>;
-  /** Wrap pipeline sources so the checker can locate their exact inferred type. */
-  markPipelineSources?: boolean;
-  /** Guard addition when executing in the browser without the project type checker. */
-  guardAddition?: boolean;
-  /** Annotate emitted identifiers for tools that map positions back to FunkScript. */
-  markIdentifier?: (name: string, offset: number) => string;
-  /** Mark native comparisons and additions for the compiler's operand checks. */
-  markNumericComparisonOperands?: boolean;
-  /** Wrap logical `and`/`or` operands so the checker can enforce boolean-only use. */
-  markBooleanOperands?: boolean;
-  /** Wrap string interpolation and `+` operands so the checker can reject unsafe coercions. */
-  markStringConversions?: boolean;
-  /** Wrap call callees so the checker can detect construct-only JS/TS classes. */
-  markCallCallees?: boolean;
-  /** Call offsets resolved as `new Callee(...)` via TypeScript construct signatures. */
-  constructorCalls?: ReadonlySet<number>;
-  /** Property offsets whose receiver was verified as a schema by the checker. */
-  schemaCodecMembers?: ReadonlySet<number>;
-  /** Preserve source locations of ordinary call arguments during checker analysis. */
-  markCallArguments?: boolean;
-  forwardOptionalArguments?: ReadonlySet<number>;
-  forwardNullArguments?: ReadonlySet<number>;
-  forwardOptionalProperties?: ReadonlySet<number>;
-  forwardNullProperties?: ReadonlySet<number>;
-  /** Resolved nullability flags for `js ...` expressions keyed by source offset. */
-  jsInteropNullability?:
-    ReadonlyMap<number, JsInteropNullabilityFlag> | undefined;
-  /** Effect block offsets whose `Effect.scoped(...)` wrapper can be elided. */
-  elidedEffectScopeOffsets?: ReadonlySet<number> | undefined;
-  /** Emit `/*@fs-scope:OFFSET*\/` markers during analysis probing. */
-  markEffectScopes?: boolean | undefined;
-  /** Enable/disable emission-time Effect scope elision (defaults to true). */
-  optimize?: boolean | undefined;
-  /** Disable `Effect.scoped(...)` elision during emission. */
-  disableEffectScopeElision?: boolean | undefined;
-  /** Pre-resolved Effect schema expressions for imported data types keyed by schema name. */
-  importedSchemas?: ReadonlyMap<string, string> | undefined;
-  /** Direct imported FunkScript functions with verified optional-record parameters. */
-  importedRecordFunctions?:
-    ReadonlyMap<string, ReadonlySet<number>> | undefined;
-  importedDataSchemas?: ReadonlySet<string> | undefined;
-  /** Native JS receiver categories probed before lowering for unannotated names. */
-  nativeCategories?:
-    ReadonlyMap<string, ReadonlySet<NativeCategory>> | undefined;
-  /** Pre-computed immutable semantic facts supplied by CheckedProgram. */
-  facts?: ImmutableProgramFacts | undefined;
-  /** Authoritative lexical binding & symbol table supplied by CheckedProgram. */
-  bindingTable?: BindingTable | undefined;
-  modularEffectImports?: boolean | undefined;
-  preserveFunImports?: boolean | undefined;
-}
-
 export { isEffectModule } from "./catalogs.js";
-
-function programContainsJsx(program: Program): boolean {
-  let found = false;
-  walkAst(program, (node) => {
-    if (found) return false;
-    if (
-      node.kind === "JSXElement" ||
-      node.kind === "JSXSelfClosingElement" ||
-      node.kind === "JSXExpressionContainer"
-    ) {
-      found = true;
-      return false;
-    }
-  });
-  return found;
-}
-
-const EMPTY_PROGRAM_FACTS: ImmutableProgramFacts =
-  Object.freeze<ImmutableProgramFacts>({
-    adapterSchemaNames: new Set(),
-    bindings: new Map(),
-    checkedTaggedSchemas: new Map(),
-    declaredErrorUnions: new Map(),
-    declaredTypeNames: new Set(),
-    decodedJsParameters: new WeakSet(),
-    destructuredBindings: new Set(),
-    effectModuleBindings: new Set(),
-    errorCodecs: new Map(),
-    genericDataSchemas: new Map(),
-    genericSchemaDeclarations: new Map(),
-    identityRecordSchemas: new Set(),
-    importedTaggedFactories: new Map(),
-    importedTaggedUnionNames: new Set(),
-    moduleNamespaceBindings: new Set(),
-    nullishSchemaFields: new Map(),
-    recordContracts: new Map(),
-    recursiveTaggedUnions: new Set(),
-    runtimeSchemaNames: new Set(),
-    schemaRecordFields: new Map(),
-    services: new Map(),
-    staticSchemas: new Set(),
-    taggedUnionNames: new Set(),
-    taggedUnionParameters: new Map(),
-    taggedUnionSchemas: new Map(),
-    taggedUnionVariants: new Map(),
-    typeSignatureSchemas: new Map(),
-    unsafeSchemaBinding: false,
-    importedValues: new Map(),
-    typeImportBindings: new Set(),
-    userEffectBindings: new Set(),
-    userEsToolkitBindings: new Set(),
-    userImportBindings: new Set(),
-    variantFields: new Map(),
-    unwrapTypeAlias: (type: TypeNode | undefined) => type,
-  });
 
 export class Emitter {
   public readonly facts: ImmutableProgramFacts;
@@ -246,11 +165,11 @@ export class Emitter {
   public userEffectBindings: ImmutableProgramFacts["userEffectBindings"];
   public effectModuleBindings: ImmutableProgramFacts["effectModuleBindings"];
 
-  private readonly bindingTable?: BindingTable | undefined;
+  public readonly bindingTable?: BindingTable | undefined;
   public readonly adapterSchemaNames: ImmutableProgramFacts["adapterSchemaNames"];
   public needsCallableSchema = false;
   public userImportBindings: ImmutableProgramFacts["userImportBindings"];
-  private esToolkitImports = new Set<string>();
+  public esToolkitImports = new Set<string>();
   private needsTsPattern = false;
   private mutativeName?: string;
   private debugConsole?: string;
@@ -267,7 +186,7 @@ export class Emitter {
   private readonly activePlaceholders = new Set<string>();
   public bindings: ImmutableProgramFacts["bindings"];
 
-  private emitCtx: EmitContext = {
+  public emitCtx: EmitContext = {
     inPipelineStage: false,
     currentPlaceholderParam: null,
     inTryContext: false,
@@ -275,7 +194,7 @@ export class Emitter {
     pendingTryRecord: false,
   };
 
-  private withEmitContext<T>(patch: Partial<EmitContext>, fn: () => T): T {
+  public withEmitContext<T>(patch: Partial<EmitContext>, fn: () => T): T {
     const prev = this.emitCtx;
     this.emitCtx = { ...prev, ...patch };
     try {
@@ -317,7 +236,7 @@ export class Emitter {
 
   private jsxSyntaxCache: boolean | undefined;
 
-  private readonly serviceParameterTypes = new WeakMap<Parameter, TypeNode>();
+  public readonly serviceParameterTypes = new WeakMap<Parameter, TypeNode>();
   private serviceLayerNameCache: string | undefined;
   public checkedTaggedSchemas: ImmutableProgramFacts["checkedTaggedSchemas"];
   public taggedUnionNames: ImmutableProgramFacts["taggedUnionNames"];
@@ -380,43 +299,34 @@ export class Emitter {
   }
 
   private importLocals?: ReturnType<typeof localBindings>;
-  private visibleImport(
-    source: string,
-    exported: string,
-    site?: Expression,
-  ): string | undefined {
-    if (this.bindingTable) {
-      const imported = this.bindingTable.importedBindingFor(source, exported);
-      if (!imported || imported.isTypeOnly) return undefined;
-      if (site) {
-        if (
-          !this.bindingTable.isSymbolVisibleAt(
-            site.span.start.offset,
-            imported.id,
-          )
-        ) {
-          return undefined;
-        }
-      } else if (this.hasLocalBinding(imported.name)) {
-        return undefined;
-      }
-      return imported.name;
-    }
-    const local = this.facts.importedValues.get(source)?.get(exported);
-    if (!local || this.hasLocalBinding(local)) return;
-    if (site && this.program) {
-      this.importLocals ??= localBindings(this.contextProgram ?? this.program);
-      if (this.importLocals(local, site.span.start.offset)) return;
-    }
-    return local;
+  public get sourceProgram(): Program | undefined {
+    return this.contextProgram ?? this.program;
+  }
+
+  public markNeedsTsPattern(): void {
+    this.needsTsPattern = true;
+  }
+
+  public markNeedsFromNullishOr(): void {
+    this.needsFromNullishOr = true;
+  }
+
+  public markDebugConsole(logger: string): void {
+    this.debugConsole = logger;
+  }
+
+  public isLocalAt(name: string, offset: number): boolean {
+    if (!this.program) return false;
+    this.importLocals ??= localBindings(this.contextProgram ?? this.program);
+    return Boolean(this.importLocals(name, offset));
   }
 
   public requirePipe(expr: Expression): string {
     const imported =
-      this.visibleImport("effect", "pipe", expr) ??
-      this.visibleImport("effect/Function", "pipe", expr);
+      visibleImportCode(this, "effect", "pipe", expr) ??
+      visibleImportCode(this, "effect/Function", "pipe", expr);
     if (imported) return imported;
-    return (this.pipeName ??= this.requireGeneratedImport(
+    return (this.pipeName ??= requireGeneratedImportCode(
       this.effectImports,
       "pipe",
       this.freshName("pipe"),
@@ -449,7 +359,7 @@ export class Emitter {
     return this.isUserBinding(node.name, node.span.start.offset);
   }
 
-  private generatedReference(name: string, siteOffset?: number): string {
+  public generatedReference(name: string, siteOffset?: number): string {
     if (this.bindingTable && siteOffset !== undefined) {
       return this.isUserBinding(name, siteOffset) ? this.freshName(name) : name;
     }
@@ -459,37 +369,12 @@ export class Emitter {
       : name;
   }
 
-  private requireGeneratedImport(
-    imports: Set<string>,
-    exported: string,
-    local: string,
-  ): string {
-    imports.add(exported === local ? exported : exported + " as " + local);
-    return local;
-  }
-
   public requireEffect(siteOffset?: number): string {
-    return (
-      this.visibleImport("effect", "Effect") ??
-      this.visibleImport("effect/Effect", "*") ??
-      this.requireGeneratedImport(
-        this.effectImports,
-        "Effect",
-        this.generatedReference("Effect", siteOffset),
-      )
-    );
+    return requireEffectCode(this, siteOffset);
   }
 
   public requireQualifiedToolkit(name: string, siteOffset?: number): string {
-    const imported = this.visibleImport(
-      "es-toolkit",
-      name === "slug" ? "kebabCase" : name,
-    );
-    if (imported) return imported;
-    const local = this.generatedReference(name, siteOffset);
-    // Keep the canonical slug import key unless another binding forces an alias.
-    const exported = name === "slug" && local !== name ? "kebabCase" : name;
-    return this.requireGeneratedImport(this.esToolkitImports, exported, local);
+    return requireQualifiedToolkitCode(this, name, siteOffset);
   }
 
   public requireMutative(): string {
@@ -506,15 +391,7 @@ export class Emitter {
 
   /** Use `Layer` unless a user binding or import already owns that name. */
   public serviceLayerName(): string {
-    if (this.serviceLayerNameCache) return this.serviceLayerNameCache;
-    const conflicted =
-      this.bindings.has("Layer") || isEmitterSchemaNameShadowed(this, "Layer");
-    const name = conflicted ? "$funkscriptServiceLayer" : "Layer";
-    this.serviceLayerNameCache = name;
-    this.addEffectImport(
-      conflicted ? "Layer as $funkscriptServiceLayer" : "Layer",
-    );
-    return name;
+    return (this.serviceLayerNameCache ??= resolveServiceLayerName(this));
   }
 
   private readonly expressionTools: ExpressionTools = {
@@ -647,159 +524,34 @@ export class Emitter {
   }
 
   public isPrimitive(expr: Expression): boolean {
-    if (
-      expr.kind === "NumberLiteral" ||
-      expr.kind === "StringLiteral" ||
-      expr.kind === "BooleanLiteral"
-    ) {
-      return true;
-    }
-    if (expr.kind === "UnaryExpression") {
-      return true;
-    }
-    if (expr.kind === "BinaryExpression") {
-      return true;
-    }
-    if (
-      expr.kind === "Identifier" &&
-      this.primitiveIdentifiers.has(expr.name)
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  private isOptionalParameter(name: string): boolean {
-    return (
-      [...this.parameterScopes]
-        .reverse()
-        .find((scope) => scope.has(name))
-        ?.get(name) ?? false
-    );
+    return isPrimitiveExpr(this, expr);
   }
 
   public recordFields(name: string): Map<string, RecordFieldInfo> | undefined {
-    for (let i = this.recordScopes.length - 1; i >= 0; i--) {
-      const scope = this.recordScopes[i];
-      if (scope?.has(name)) return scope.get(name);
-    }
-    return undefined;
+    return lookupRecordFields(this, name);
   }
 
   public recordField(expr: Expression): RecordFieldInfo | undefined {
-    if (
-      expr.kind === "IndexExpression" &&
-      expr.index.kind === "StringLiteral"
-    ) {
-      const propName = expr.index.parts
-        .map((p) => ("value" in p ? String(p.value) : ""))
-        .join("");
-      const fields =
-        expr.object.kind === "Identifier"
-          ? this.recordFields(expr.object.name)
-          : this.recordField(expr.object)?.fields;
-      return fields?.get(propName);
-    }
-    if (expr.kind !== "MemberExpression") return undefined;
-    const fields =
-      expr.object.kind === "Identifier"
-        ? this.recordFields(expr.object.name)
-        : this.recordField(expr.object)?.fields;
-    return fields?.get(expr.property.name);
+    return lookupRecordField(this, expr);
   }
 
   public getTypeNodeForIdentifier(name: string): TypeNode | undefined {
-    for (let i = this.variableTypeScopes.length - 1; i >= 0; i--) {
-      const scope = this.variableTypeScopes[i];
-      if (scope?.has(name)) {
-        return scope.get(name);
-      }
-    }
-    return this.bindings.get(name)?.typeAnnotation;
+    return getTypeNodeForIdentifier(this, name);
   }
 
   public getTypeNodeForExpression(expr: Expression): TypeNode | undefined {
-    return this.facts.unwrapTypeAlias(
-      this.resolveExpressionTypeNode(expr, new Set()),
-    );
-  }
-
-  private resolveExpressionTypeNode(
-    expr: Expression,
-    visited: Set<string>,
-  ): TypeNode | undefined {
-    if (expr.kind === "Identifier") {
-      for (let i = this.variableTypeScopes.length - 1; i >= 0; i--) {
-        const scope = this.variableTypeScopes[i];
-        if (scope?.has(expr.name)) return scope.get(expr.name);
-      }
-      if (visited.has(expr.name)) return undefined;
-      const binding = this.bindings.get(expr.name);
-      if (!binding) return undefined;
-      if (binding.typeAnnotation) return binding.typeAnnotation;
-      visited.add(expr.name);
-      return this.resolveExpressionTypeNode(binding.init, visited);
-    }
-    if (expr.kind === "FunctionExpression" && expr.returnType) {
-      return {
-        kind: "FunctionTypeNode",
-        params: expr.params,
-        ...(expr.typeParams !== undefined
-          ? { typeParams: expr.typeParams }
-          : {}),
-        returnType: expr.returnType,
-        span: expr.span,
-      };
-    }
-    if (expr.kind === "CallExpression") {
-      const callee = this.resolveExpressionTypeNode(expr.callee, visited);
-      if (callee?.kind === "FunctionTypeNode") return callee.returnType;
-    }
-    if (expr.kind === "MemberExpression") {
-      return this.fieldType(
-        this.resolveExpressionTypeNode(expr.object, visited),
-        expr.property.name,
-      );
-    }
-    return undefined;
+    return getTypeNodeForExpression(this, expr);
   }
 
   private fieldType(
     object: TypeNode | undefined,
     key: string,
   ): TypeNode | undefined {
-    let record = this.facts.unwrapTypeAlias(object);
-    if (record?.kind === "TypeReferenceNode") {
-      const name = record.name.name;
-      const known = this.facts.nullishSchemaFields.get(name)?.get(key);
-      if (known) return known;
-      // Only resolve local names in this module. Imported field paths are
-      // resolved in the module that owns the schema.
-      if (this.declaredTypeNames.has(name)) {
-        const field = this.facts.schemaRecordFields
-          .get(name)
-          ?.find((f) => f.name.name === key);
-        const child = this.facts.unwrapTypeAlias(field?.typeAnnotation);
-        if (this.isRecordType(child)) return child;
-      }
-      record =
-        name === "Option" && record.typeArgs?.length === 1
-          ? record.typeArgs[0]
-          : this.recordContracts.get(name);
-    }
-    if (record?.kind === "RecordTypeNode")
-      return record.fields.find((f) => f.name.name === key)?.typeAnnotation;
-    return undefined;
+    return resolveFieldType(this, object, key);
   }
 
   private isRecordType(type: TypeNode | undefined): boolean {
-    return (
-      type?.kind === "RecordTypeNode" ||
-      (type?.kind === "TypeReferenceNode" &&
-        (this.facts.nullishSchemaFields.has(type.name.name) ||
-          this.facts.schemaRecordFields.has(type.name.name) ||
-          this.recordContracts.has(type.name.name)))
-    );
+    return isRecordTypeNode(this, type);
   }
 
   // Retain only facts used for raw nullish matches and their record paths.
@@ -809,52 +561,11 @@ export class Emitter {
     type: TypeNode | undefined,
     explicit = false,
   ): void {
-    const scope = this.variableTypeScopes.at(-1);
-    if (!scope) return;
-    if (target.kind === "RecordPattern") {
-      for (const field of target.fields) {
-        this.trackBindingType(
-          field.pattern ?? field.key,
-          field.isRest ? undefined : this.fieldType(type, field.key.name),
-        );
-      }
-      return;
-    }
-    const resolved = this.facts.unwrapTypeAlias(type);
-    const result =
-      resolved?.kind === "FunctionTypeNode" ? resolved.returnType : resolved;
-    const retain =
-      explicit ||
-      this.isRecordType(resolved) ||
-      (result?.kind === "TypeReferenceNode" &&
-        result.name.name === "JSNullish");
-    for (const name of this.collectBindingNames(target))
-      scope.set(
-        name,
-        retain && target.kind !== "ArrayPattern" ? type : undefined,
-      );
+    trackBindingType(this, target, type, explicit);
   }
 
   public trackEffectBinding(target: BindingTarget, effect: Expression): void {
-    const type = this.getTypeNodeForExpression(effect);
-    let success = type?.kind === "EffectTypeNode" ? type.success : undefined;
-    if (
-      effect.kind === "CallExpression" &&
-      effect.callee.kind === "MemberExpression" &&
-      effect.callee.object.kind === "UpperIdentifier" &&
-      effect.callee.object.name === "Effect" &&
-      (!this.isUserBinding("Effect", effect.callee.object.span.start.offset) ||
-        this.isEffectModuleBinding(
-          "Effect",
-          effect.callee.object.span.start.offset,
-        )) &&
-      effect.callee.property.name === "succeed" &&
-      effect.args.length === 1 &&
-      effect.args[0] !== undefined
-    ) {
-      success = this.getTypeNodeForExpression(effect.args[0]);
-    }
-    this.trackBindingType(target, success);
+    trackEffectBinding(this, target, effect);
   }
 
   private isTargetNativeCategory(
@@ -863,100 +574,11 @@ export class Emitter {
     prop: string,
     visitedBindings: Set<string> = new Set(),
   ): boolean {
-    if (category === "array" && expr.kind === "ArrayExpression") return true;
-    if (
-      category === "string" &&
-      (expr.kind === "StringLiteral" || expr.kind === "TemplateLiteral")
-    )
-      return true;
-    if (expr.kind === "CallExpression") {
-      const callee = expr.callee;
-      if (callee.kind === "Identifier" || callee.kind === "UpperIdentifier") {
-        if (category === "array" && callee.name === "Array") return true;
-        if (
-          category === "collection" &&
-          (callee.name === "Map" ||
-            callee.name === "Set" ||
-            callee.name === "WeakMap" ||
-            callee.name === "WeakSet")
-        )
-          return true;
-        if (category === "date" && callee.name === "Date") return true;
-      }
-    }
-
-    const typeNode = this.getTypeNodeForExpression(expr);
-    if (typeNode) {
-      if (typeNode.kind === "ArrayTypeNode") {
-        return category === "array";
-      }
-      if (typeNode.kind === "TypeReferenceNode") {
-        const typeName = typeNode.name.name;
-        if (typeName === "Array" || typeName === "ReadonlyArray") {
-          return category === "array";
-        }
-        if (typeName === "String" || typeName === "string") {
-          return category === "string";
-        }
-        if (
-          typeName === "Map" ||
-          typeName === "Set" ||
-          typeName === "WeakMap" ||
-          typeName === "WeakSet"
-        ) {
-          return category === "collection";
-        }
-        if (typeName === "Date") {
-          return category === "date";
-        }
-        // Any other type reference (URLSearchParams, Headers, FormData, Request, Response, URL, Observable, QueryBuilder, Parser, Store, etc.)
-        // is NOT a native JavaScript type replaced by Effect.
-        return false;
-      }
-      if (
-        typeNode.kind === "RecordTypeNode" ||
-        typeNode.kind === "FunctionTypeNode"
-      ) {
-        return false;
-      }
-    }
-
-    if (expr.kind === "Identifier") {
-      const name = expr.name;
-      // Check if initialized from a binding
-      const binding = this.bindings.get(name);
-      if (binding) {
-        if (!visitedBindings.has(name)) {
-          visitedBindings.add(name);
-          if (
-            this.isTargetNativeCategory(
-              binding.init,
-              category,
-              prop,
-              visitedBindings,
-            )
-          ) {
-            return true;
-          }
-        }
-      }
-    }
-
-    // Pre-probed native categories for unannotated identifiers, ts escapes, and external imports.
-    if (expr.kind === "Identifier") {
-      const categories = this.options.nativeCategories?.get(expr.name);
-      if (categories) return categories.has(category as NativeCategory);
-    }
-
-    return false;
+    return isTargetNativeCategory(this, expr, category, prop, visitedBindings);
   }
 
   public isOptionalValue(expr: Expression): boolean {
-    if (expr.kind === "Identifier") return this.isOptionalParameter(expr.name);
-    if (expr.kind === "MemberExpression")
-      return this.recordField(expr)?.optional ?? false;
-    if (expr.kind === "IndexExpression") return true;
-    return false;
+    return isOptionalValue(this, expr);
   }
 
   public emitBindingDeclaration(
@@ -984,43 +606,7 @@ export class Emitter {
   }
 
   public emitBindingTarget(target: BindingTarget | Pattern): string {
-    if (target.kind === "Identifier" || target.kind === "UpperIdentifier") {
-      return this.emitIdentifier(target);
-    }
-    if (target.kind === "VariablePattern") {
-      return this.emitIdentifier(target.name);
-    }
-    if (target.kind === "WildcardPattern" || target.kind === "LiteralPattern") {
-      return "";
-    }
-    if (target.kind === "RestPattern") {
-      const arg = this.emitBindingTarget(target.argument);
-      return arg ? `...${arg}` : "";
-    }
-    if (target.kind === "RecordPattern") {
-      const fields = target.fields.map((f) => {
-        if (f.isRest) {
-          return `...${this.emitIdentifier(f.key)}`;
-        }
-        if (
-          !f.pattern ||
-          (f.pattern.kind === "VariablePattern" &&
-            f.pattern.name.name === f.key.name)
-        ) {
-          return this.emitIdentifier(f.key);
-        }
-        return `${this.emitIdentifier(f.key)}: ${this.emitBindingTarget(f.pattern)}`;
-      });
-      return `{ ${fields.join(", ")} }`;
-    }
-    if (target.kind === "ArrayPattern") {
-      const elements = target.elements.map((el) => this.emitBindingTarget(el));
-      while (elements.length > 0 && elements[elements.length - 1] === "") {
-        elements.pop();
-      }
-      return `[${elements.join(", ")}]`;
-    }
-    return "_";
+    return emitBindingTargetCode((id) => this.emitIdentifier(id), target);
   }
 
   public collectBindingNames(target: BindingTarget | Pattern): string[] {
@@ -1061,61 +647,11 @@ export class Emitter {
   }
 
   public emitPropertyAccess(expr: MemberExpression | IndexExpression): string {
-    const codec =
-      expr.kind === "MemberExpression" &&
-      expr.property.name !== "decodeSync" &&
-      codecMethods.has(expr.property.name);
-    if (codec && this.isSchemaReceiver(expr))
-      return this.emitCodec(expr.property.name, expr.object);
-    const field = this.recordField(expr);
-    if (field?.defaultBinding) return field.defaultBinding;
-    const object = this.withEmitContext({ suppressRecordDefaults: true }, () =>
-      this.emitExpression(expr.object),
-    );
-    let receiver =
-      expr.object.kind === "BinaryExpression" ||
-      expr.object.kind === "UnaryExpression"
-        ? `(${object})`
-        : object;
-    if (codec && this.options.markCallCallees)
-      receiver = `__funkscriptCodecReceiver(${expr.property.span.start.offset}, ${receiver})`;
-    const raw =
-      expr.kind === "MemberExpression"
-        ? `${receiver}.${this.emitMemberProperty(expr)}`
-        : `${receiver}[${this.emitExpression(expr.index)}]`;
-    if (field?.optional) {
-      this.effectImports.add("Option");
-      return `Option.fromNullishOr(${raw})`;
-    }
-    if (
-      expr.kind === "IndexExpression" &&
-      expr.index.kind !== "StringLiteral"
-    ) {
-      this.needsFromNullishOr = true;
-      return `fromNullishOr(${raw})`;
-    }
-    return raw;
+    return emitPropertyAccess(this, expr);
   }
 
   public emitMemberProperty(expr: MemberExpression): string {
-    if (
-      expr.object.kind === "UpperIdentifier" &&
-      expr.object.name === "Effect"
-    ) {
-      const replacement =
-        expr.property.name === "catchAll"
-          ? "catch"
-          : expr.property.name === "fork"
-            ? "forkChild"
-            : undefined;
-      if (replacement) {
-        throw new FunkScriptError(
-          `Effect.${expr.property.name} was removed; use Effect.${replacement} instead.`,
-          expr.span,
-        );
-      }
-    }
-    return this.emitIdentifier(expr.property);
+    return emitMemberProperty(this, expr);
   }
 
   public emitMutativeRecipe(expr: MutBlockExpression): string {
@@ -1131,22 +667,7 @@ export class Emitter {
     isPipeline = false,
     siteOffset?: number,
   ): string {
-    const logger = this.generatedReference("console", siteOffset);
-    if (logger !== "console") this.debugConsole = logger;
-    if (!args?.length) {
-      const param = isPipeline ? "__v" : "__v: any";
-      return `((${param}) => { ${logger}.log(__v); return __v; })`;
-    }
-    const firstArg = args[0]!;
-    const label =
-      isPipeline || args.length > 1 ? this.emitExpression(firstArg) : undefined;
-    const param = label === undefined ? "__v" : this.freshName("__v");
-    const logged = label === undefined ? param : `${label}, ${param}`;
-    const tap = `((${param}) => { ${logger}.log(${logged}); return ${param}; })`;
-    if (isPipeline) return tap;
-    const valueExpr = args.length === 1 ? firstArg : args[1]!;
-    const value = this.emitExpression(valueExpr);
-    return `${tap}(${value})`;
+    return emitDbgCode(this, args, isPipeline, siteOffset);
   }
 
   private emitFromNullish(
@@ -1175,169 +696,27 @@ export class Emitter {
     }
   }
 
-  private isSchemaReceiver(member: MemberExpression): boolean {
-    if (this.options.schemaCodecMembers?.has(member.property.span.start.offset))
-      return true;
-    const receiver = member.object;
-    // Keep built-in Schema.String etc. available in the checker-free playground.
-    const root =
-      receiver.kind === "MemberExpression" ? receiver.object : receiver;
-    if (root.kind !== "UpperIdentifier" && root.kind !== "Identifier")
-      return false;
-    const name = root.name;
-    if (
-      this.parameterScopes.some((scope) => scope.has(name)) ||
-      this.localBindingScopes.some((scope) => scope.has(name))
-    )
-      return false;
-    if (receiver.kind === "MemberExpression")
-      return (
-        name === "Schema" &&
-        !this.unsafeSchemaBinding &&
-        !this.bindings.has(name) &&
-        !this.declaredTypeNames.has(name) &&
-        /^[A-Z]/.test(receiver.property.name)
-      );
-    return (
-      this.runtimeSchemaNames.has(name) ||
-      this.options.importedDataSchemas?.has(name) === true
-    );
-  }
-
-  private emitCodec(
-    name: string,
-    schema: Expression,
-    input?: Expression,
-  ): string {
-    this.effectImports.add("Schema");
-    const target = this.emitExpression(schema);
-    const codec =
-      name === "decodeSync" ? target : `Schema.fromJsonString(${target})`;
-    const fn = `Schema.${codecMethods.get(name)}(${codec})`;
-    return input ? `${fn}(${this.emitExpression(input)})` : fn;
-  }
-
   private emitCodecCall(
     expr: CallExpression,
     piped: boolean,
   ): string | undefined {
-    const { callee, args } = expr;
-    const member = callee.kind === "MemberExpression";
-    if (!member && callee.kind !== "Identifier") return;
-    const name = member ? callee.property.name : callee.name;
-    if (
-      !codecMethods.has(name) ||
-      (member
-        ? name === "decodeSync" || !this.isSchemaReceiver(callee)
-        : this.isUserBinding(name, callee.span.start.offset))
-    )
-      return;
-
-    // Normalize schema.method(input) and method(schema, input) before checking arity.
-    const schema = member ? callee.object : args[0];
-    const inputs = member ? args : args.slice(1);
-    if (!schema || inputs.length > (piped ? 0 : 1)) {
-      const expected = piped
-        ? "its input from the pipeline"
-        : member
-          ? "at most one input"
-          : "a schema and optionally an input";
-      throw new FunkScriptError(`${name} expects ${expected}.`, expr.span);
-    }
-    const firstInput = inputs[0];
-    if (name === "decodeSync" && firstInput)
-      this.checkRepeatedDecode(firstInput, { ...expr, args: [schema] });
-    return this.emitCodec(name, schema, firstInput);
+    return emitCodecCall(this, expr, piped);
   }
 
   private checkRepeatedDecode(input: Expression, stage: Expression): void {
-    if (input.kind !== "Identifier") return;
-    const type = this.getTypeNodeForIdentifier(input.name);
-    if (
-      type?.kind !== "TypeReferenceNode" ||
-      type.typeArgs?.length ||
-      !this.facts.decodedJsParameters.has(type) ||
-      this.recordContracts.has(type.name.name)
-    )
-      return;
-    const name = type.name.name;
-    if (
-      stage.kind !== "CallExpression" ||
-      stage.args.length !== 1 ||
-      stage.args[0]?.kind !== "UpperIdentifier" ||
-      stage.args[0].name !== name
-    )
-      return;
-    const callee = stage.callee;
-    if (callee.kind === "Identifier") {
-      if (
-        !["decode", "decodeSync"].includes(callee.name) ||
-        this.isUserBinding(callee.name, callee.span.start.offset)
-      )
-        return;
-    } else if (
-      callee.kind !== "MemberExpression" ||
-      callee.object.kind !== "UpperIdentifier" ||
-      callee.object.name !== "Schema" ||
-      this.unsafeSchemaBinding ||
-      !["decodeUnknownEffect", "decodeUnknownSync"].includes(
-        callee.property.name,
-      )
-    )
-      return;
-    throw new FunkScriptError(
-      `The js parameter '${input.name}' is already decoded as ${name}. Use '${input.name}' directly or annotate it as Unknown to decode explicitly.`,
-      stage.span,
-    );
-  }
-
-  private hasLocalBinding(name: string): boolean {
-    return (
-      this.variableTypeScopes.some((scope) => scope.has(name)) ||
-      this.parameterScopes.some((scope) => scope.has(name))
-    );
+    checkRepeatedDecode(this, input, stage);
   }
 
   public isUserBinding(name: string, siteOffset?: number): boolean {
-    if (this.bindingTable && siteOffset !== undefined) {
-      return (
-        this.bindingTable.lookupAtOffset(siteOffset, name, "value") !==
-          undefined ||
-        this.bindingTable.lookupAtOffset(siteOffset, name, "type") !== undefined
-      );
-    }
-    return (
-      this.bindings.has(name) ||
-      this.facts.destructuredBindings.has(name) ||
-      this.hasLocalBinding(name) ||
-      this.userImportBindings.has(name) ||
-      this.userEffectBindings.has(name) ||
-      this.facts.userEsToolkitBindings.has(name) ||
-      this.declaredTypeNames.has(name)
-    );
+    return isUserBinding(this, name, siteOffset);
   }
 
   public isImportedNamespace(name: string, siteOffset?: number): boolean {
-    if (this.bindingTable && siteOffset !== undefined) {
-      const sym = this.bindingTable.lookupAtOffset(siteOffset, name, "value");
-      return (
-        sym?.kind === "import" && sym.importedName === "*" && !sym.isTypeOnly
-      );
-    }
-    return (
-      this.facts.moduleNamespaceBindings.has(name) &&
-      !this.bindings.has(name) &&
-      !this.parameterScopes.some((scope) => scope.has(name)) &&
-      !this.localBindingScopes.some((scope) => scope.has(name))
-    );
+    return isImportedNamespace(this, name, siteOffset);
   }
 
   public isImportedBinding(name: string, siteOffset?: number): boolean {
-    if (this.bindingTable && siteOffset !== undefined) {
-      const sym = this.bindingTable.lookupAtOffset(siteOffset, name, "value");
-      return sym?.kind === "import" && !sym.isTypeOnly;
-    }
-    return this.userImportBindings.has(name);
+    return isImportedBinding(this, name, siteOffset);
   }
 
   public get markEffectScopes(): boolean | undefined {
@@ -1354,19 +733,10 @@ export class Emitter {
   }
 
   public isEffectModuleBinding(name: string, siteOffset?: number): boolean {
-    if (this.bindingTable && siteOffset !== undefined) {
-      const sym = this.bindingTable.lookupAtOffset(siteOffset, name, "value");
-      return (
-        sym?.kind === "import" &&
-        !sym.isTypeOnly &&
-        (sym.importSource === "effect" ||
-          sym.importSource?.startsWith("effect/") === true)
-      );
-    }
-    return this.effectModuleBindings.has(name);
+    return isEffectModuleBinding(this, name, siteOffset);
   }
 
-  private emitInTryContext(arg: Expression): string {
+  public emitInTryContext(arg: Expression): string {
     if (arg.kind === "FunctionExpression") {
       return this.withEmitContext({ pendingTryThunk: true }, () =>
         this.emitExpression(arg),
@@ -1386,57 +756,15 @@ export class Emitter {
     return this.emitInTryContext(arg);
   }
 
-  // Match lowering needs the contextual type before TypeScript sees the
-  // layer. Key by the parameter node so nested callbacks keep their own scope.
   public trackServiceParameters(
     service: ServiceDeclaration,
     record: RecordExpression,
   ): void {
-    for (const entry of record.entries) {
-      if (
-        entry.kind !== "FieldEntry" ||
-        entry.value.kind !== "FunctionExpression"
-      )
-        continue;
-      const member = service.members.find(
-        (m) => m.name.name === entry.key.name,
-      );
-      if (!member) continue;
-      entry.value.params.forEach((param, index) => {
-        if (
-          param.typeAnnotation ||
-          param.isRest ||
-          (param.name.kind !== "Identifier" &&
-            param.name.kind !== "RecordPattern")
-        )
-          return;
-        const expected = member.typeAnnotation.params[index];
-        if (expected?.typeAnnotation && !expected.isRest)
-          this.serviceParameterTypes.set(param, expected.typeAnnotation);
-      });
-    }
+    trackServiceParametersCode(this.serviceParameterTypes, service, record);
   }
 
   public emitRecordExpression(expr: RecordExpression): string {
-    return emitRecordExpression(
-      {
-        pendingTryRecord: Boolean(this.emitCtx.pendingTryRecord),
-        contextualRecord: Boolean(this.emitCtx.contextualRecord),
-        markCallArguments: this.options.markCallArguments,
-        forwardNullProperties: this.options.forwardNullProperties,
-        forwardOptionalProperties: this.options.forwardOptionalProperties,
-        withClearPendingTryRecord: (fn) =>
-          this.withEmitContext({ pendingTryRecord: false }, fn),
-        requireMutative: () => this.requireMutative(),
-        emitExpression: (expression) => this.emitExpression(expression),
-        emitInTryContext: (expression) => this.emitInTryContext(expression),
-        emitIdentifier: (identifier) => this.emitIdentifier(identifier),
-        freshName: (base) => this.freshName(base),
-        addEffectImport: (name) => this.addEffectImport(name),
-        requireOptionalProperty: () => this.requireOptionalProperty(),
-      },
-      expr,
-    );
+    return emitRecordExpressionWithHost(this, expr);
   }
 
   public emitNamedEffectFunction(
@@ -1447,34 +775,7 @@ export class Emitter {
   }
 
   public emitFunctionBody(body: FunctionBody): string {
-    if (body.kind === "BlockStatement") {
-      const stmts = body.statements
-        .map((s) => indentContinuation(`  ${this.emitStatement(s)}`, 2))
-        .join("\n");
-      const isUnit =
-        body.finalExpression &&
-        (body.finalExpression.kind === "Identifier" ||
-          body.finalExpression.kind === "UpperIdentifier") &&
-        body.finalExpression.name === "Void";
-      const ret = isUnit
-        ? "  return;"
-        : body.finalExpression
-          ? `  return ${this.indentReturnedExpression(body.finalExpression)};`
-          : "";
-      if (stmts && ret) return `${stmts}\n${ret}`;
-      if (stmts) return stmts;
-      if (ret) return ret;
-      return "";
-    }
-    const isUnit =
-      (body.kind === "Identifier" || body.kind === "UpperIdentifier") &&
-      body.name === "Void";
-    if (isUnit) return "  return;";
-    return `  return ${this.indentReturnedExpression(body)};`;
-  }
-
-  private indentReturnedExpression(expr: Expression): string {
-    return indentContinuation(this.emitExpression(expr), 2);
+    return emitFunctionBodyCode(this, body);
   }
 
   public emitArrowExpression(expr: Expression): string {
@@ -1499,147 +800,8 @@ export class Emitter {
     pipelineSource?: Expression,
     pipelineScrutineeCompanion?: string,
   ): string {
-    return new MatchEmitter({
-      emitExpression: (expression) => this.emitExpression(expression),
-      emitFunctionBody: (body) => this.emitFunctionBody(body),
-      emitArrowExpression: (expression) => this.emitArrowExpression(expression),
-      emitBindingTarget: (target) => this.emitBindingTarget(target),
-      emitStringLiteral: (literal) => this.emitStringLiteral(literal),
-      recordField: (expression) => this.recordField(expression),
-      recordFields: (name) => this.recordFields(name),
-      getRecordTypeNode: (name) => this.getRecordTypeNode(name),
-      getVariantFields: (name) => this.variantFields.get(name),
-      isTaggedUnionVariant: (type, variant) =>
-        this.facts.taggedUnionVariants.get(type)?.has(variant) ?? false,
-      recordContracts: this.recordContracts,
-      sourceNames: sourceNames(this.contextProgram ?? this.program),
-      requireEffect: (siteOffset) => this.requireEffect(siteOffset),
-      addEffectImport: (name) => this.addEffectImport(name),
-      getTypeNodeForExpression: (expression) =>
-        this.getTypeNodeForExpression(expression),
-      emitTaggedMatch: (expression, arms, inputType, source) =>
-        emitTaggedMatch(
-          {
-            taggedUnionVariants: this.facts.taggedUnionVariants,
-            taggedUnionParameters: this.facts.taggedUnionParameters,
-            localBindingScopes: this.localBindingScopes,
-            importedTaggedUnionNames: this.facts.importedTaggedUnionNames,
-            getTypeNodeForExpression: (value) =>
-              this.getTypeNodeForExpression(value),
-            parameterScopes: this.parameterScopes,
-            bindings: this.bindings,
-            importedTaggedFactories: this.facts.importedTaggedFactories,
-            collectBindingNames: (target) => this.collectBindingNames(target),
-            emitExpression: (value) => this.emitExpression(value),
-            emitTypeParameters: (params, arrow) =>
-              this.emitTypeParameters(params, arrow),
-          },
-          expression,
-          arms,
-          inputType,
-          source,
-        ),
-      requireTsPattern: () => {
-        this.needsTsPattern = true;
-      },
-      enterOptionalPayload: (name, fields, _arm, payloadType) => {
-        this.recordScopes.push(new Map([[name, fields]]));
-        this.parameterScopes.push(new Map([[name, false]]));
-        this.variableTypeScopes.push(new Map([[name, payloadType]]));
-      },
-      leaveOptionalPayload: () => {
-        this.variableTypeScopes.pop();
-        this.parameterScopes.pop();
-        this.recordScopes.pop();
-      },
-      enterOptionalRecordPattern: (pattern, fields, _arm, payloadType) => {
-        const recordScope = new Map<string, Map<string, RecordFieldInfo>>();
-        const paramScope = new Map<string, boolean>();
-        const varTypeScope = new Map<string, TypeNode | undefined>();
-
-        let typeFields: RecordTypeField[] | undefined;
-        if (payloadType?.kind === "RecordTypeNode") {
-          typeFields = payloadType.fields;
-        } else if (payloadType?.kind === "TypeReferenceNode") {
-          const contract =
-            this.getRecordTypeNode(payloadType.name.name) ??
-            this.recordContracts.get(payloadType.name.name);
-          if (contract?.kind === "RecordTypeNode") {
-            typeFields = contract.fields;
-          }
-        }
-
-        const registerRecordPatternFields = (
-          pat: RecordPattern,
-          fieldsMap?: Map<string, RecordFieldInfo>,
-          recordTypeFields?: RecordTypeField[],
-        ) => {
-          for (const f of pat.fields) {
-            if (f.isRest) {
-              paramScope.set(f.key.name, false);
-              continue;
-            }
-            if (f.pattern?.kind === "WildcardPattern") continue;
-            const info = fieldsMap?.get(f.key.name);
-            const isOpt = info?.optional === true;
-            const fieldTypeNode = recordTypeFields?.find(
-              (tf) => tf.name.name === f.key.name,
-            )?.typeAnnotation;
-
-            if (f.pattern?.kind === "RecordPattern") {
-              let subTypeFields: RecordTypeField[] | undefined;
-              if (fieldTypeNode?.kind === "RecordTypeNode") {
-                subTypeFields = fieldTypeNode.fields;
-              } else if (fieldTypeNode?.kind === "TypeReferenceNode") {
-                const contract =
-                  this.getRecordTypeNode(fieldTypeNode.name.name) ??
-                  this.recordContracts.get(fieldTypeNode.name.name);
-                if (contract?.kind === "RecordTypeNode") {
-                  subTypeFields = contract.fields;
-                }
-              }
-              registerRecordPatternFields(
-                f.pattern,
-                info?.fields,
-                subTypeFields,
-              );
-            } else {
-              const varName =
-                f.pattern?.kind === "VariablePattern"
-                  ? f.pattern.name.name
-                  : f.key.name;
-              paramScope.set(varName, isOpt);
-              if (info?.fields) {
-                recordScope.set(varName, info.fields);
-              }
-              if (fieldTypeNode) {
-                if (isOpt) {
-                  varTypeScope.set(varName, {
-                    kind: "TypeReferenceNode",
-                    name: { kind: "Identifier", name: "Option", span: f.span },
-                    typeArgs: [fieldTypeNode],
-                    span: f.span,
-                  });
-                } else {
-                  varTypeScope.set(varName, fieldTypeNode);
-                }
-              }
-            }
-          }
-        };
-
-        registerRecordPatternFields(pattern, fields, typeFields);
-
-        this.recordScopes.push(recordScope);
-        this.parameterScopes.push(paramScope);
-        this.variableTypeScopes.push(varTypeScope);
-      },
-      leaveOptionalRecordPattern: () => {
-        this.variableTypeScopes.pop();
-        this.parameterScopes.pop();
-        this.recordScopes.pop();
-      },
-    }).emitMatchExpression(
+    return emitMatchWithContext(
+      this,
       expr,
       pipelineScrutineeType,
       pipelineSource,
@@ -1721,54 +883,6 @@ export class Emitter {
   public emitJsxChild(child: JSXChild): string {
     return emitJsxChild(this, child);
   }
-}
-
-export interface EmitCheckedOptions {
-  readonly modularEffectImports?: boolean | undefined;
-  readonly preserveFunImports?: boolean | undefined;
-  readonly optimize?: boolean | undefined;
-  readonly disableTransforms?: readonly string[] | undefined;
-}
-
-/** Build EmitterOptions from a validated CheckedProgram without re-analyzing. */
-export function checkedProgramToEmitterOptions(
-  checked: CheckedProgram,
-  options?: EmitCheckedOptions,
-): EmitterOptions {
-  return {
-    facts: checked.facts,
-    bindingTable: checked.bindings,
-    pipelineCompanions: checked.pipelines.companions,
-    pipelineStageInputCompanions: checked.pipelines.stageInputCompanions,
-    stageResolutions: checked.pipelines.stageResolutions,
-    directCallResolutions: checked.pipelines.directCallResolutions,
-    constructorCalls: checked.calls.constructorCalls,
-    schemaCodecMembers: checked.calls.schemaCodecMembers,
-    forwardOptionalArguments: checked.calls.forwardOptionalArguments,
-    forwardNullArguments: checked.calls.forwardNullArguments,
-    forwardOptionalProperties: checked.calls.forwardOptionalProperties,
-    forwardNullProperties: checked.calls.forwardNullProperties,
-    jsInteropNullability: checked.calls.jsInteropNullability,
-    elidedEffectScopeOffsets: checked.calls.elidedEffectScopeOffsets,
-    optimize: options?.optimize,
-    disableEffectScopeElision:
-      options?.disableTransforms?.includes("effectScopeElision") ?? false,
-    importedSchemas: checked.schemas.importedSchemas,
-    importedRecordFunctions: checked.schemas.importedRecordFunctions,
-    importedDataSchemas: checked.schemas.importedDataSchemas,
-    importedSchemaKinds: checked.schemas.importedSchemaKinds,
-    importedRecordContracts: checked.schemas.importedRecordContracts,
-    importedIdentitySchemas: checked.schemas.importedIdentitySchemas,
-    importedGenericDataSchemas: checked.schemas.importedGenericDataSchemas,
-    importedGenericContracts: checked.schemas.importedGenericContracts,
-    importedSchemaFields: checked.schemas.importedSchemaFields,
-    importedNullishSchemas: checked.schemas.importedNullishSchemas,
-    importedTaggedUnionVariants: checked.schemas.importedTaggedUnionVariants,
-    validateImportedGenericSchemas: true,
-    nativeCategories: checked.nativeCategories,
-    modularEffectImports: options?.modularEffectImports,
-    preserveFunImports: options?.preserveFunImports,
-  };
 }
 
 /** Emit TypeScript/TSX purely from a validated CheckedProgram contract. */

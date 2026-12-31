@@ -93,7 +93,6 @@ export default tseslint.config(
     files: [
       "src/compiler/pipelines/stages.ts",
       "src/emitter/declarations.ts",
-      "src/emitter/emitter.ts",
       "src/emitter/match.ts",
       "src/formatter/index.ts",
       "src/lexer/lexer.ts",
