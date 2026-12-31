@@ -143,3 +143,128 @@
 .funk-features h3 a:hover {
   text-decoration: underline;
 }
+
+/* Rotating TypeScript + Effect vs FunkScript carousel (CSS only). */
+.funk-carousel {
+  --funk-slide-seconds: 7s;
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.funk-carousel > .funk-slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  animation: funk-slide-cycle calc(var(--funk-slide-seconds) * 4) linear
+    infinite;
+}
+
+/* Negative delays start slide 1 immediately and queue the rest. */
+.funk-carousel > .funk-slide:nth-of-type(1) {
+  animation-delay: 0s;
+}
+.funk-carousel > .funk-slide:nth-of-type(2) {
+  animation-delay: calc(var(--funk-slide-seconds) * -3);
+}
+.funk-carousel > .funk-slide:nth-of-type(3) {
+  animation-delay: calc(var(--funk-slide-seconds) * -2);
+}
+.funk-carousel > .funk-slide:nth-of-type(4) {
+  animation-delay: calc(var(--funk-slide-seconds) * -1);
+}
+
+.funk-carousel .funk-slide-title {
+  margin: 0 0 0.75rem;
+}
+
+.funk-carousel .homepage-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.funk-carousel .homepage-comparison > .expressive-code {
+  margin-block: 0;
+}
+
+.funk-carousel:hover > .funk-slide,
+.funk-carousel:focus-within > .funk-slide,
+.funk-carousel:hover .funk-dots span,
+.funk-carousel:focus-within .funk-dots span {
+  animation-play-state: paused;
+}
+
+.funk-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.funk-dots span {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--sl-color-gray-4);
+  animation: funk-dot-cycle calc(var(--funk-slide-seconds) * 4) linear infinite;
+}
+
+.funk-dots span:nth-child(1) {
+  animation-delay: 0s;
+}
+.funk-dots span:nth-child(2) {
+  animation-delay: calc(var(--funk-slide-seconds) * -3);
+}
+.funk-dots span:nth-child(3) {
+  animation-delay: calc(var(--funk-slide-seconds) * -2);
+}
+.funk-dots span:nth-child(4) {
+  animation-delay: calc(var(--funk-slide-seconds) * -1);
+}
+
+@keyframes funk-slide-cycle {
+  0% {
+    opacity: 0;
+    visibility: visible;
+  }
+  3%,
+  23% {
+    opacity: 1;
+    visibility: visible;
+  }
+  25% {
+    opacity: 0;
+    visibility: visible;
+  }
+  25.01%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes funk-dot-cycle {
+  0%,
+  25% {
+    background: var(--sl-color-text-accent);
+  }
+  25.01%,
+  100% {
+    background: var(--sl-color-gray-4);
+  }
+}
+
+/* No motion: show every slide stacked. */
+@media (prefers-reduced-motion: reduce) {
+  .funk-carousel > .funk-slide {
+    grid-area: auto;
+    opacity: 1;
+    visibility: visible;
+    animation: none;
+  }
+
+  .funk-dots {
+    display: none;
+  }
+}

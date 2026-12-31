@@ -22,6 +22,132 @@ hero:
       variant: secondary
 ---
 
+## Up to 48% less code
+
+Four slices of the digest example. Hover to pause.
+
+<div class="funk-carousel" aria-label="TypeScript with Effect compared with FunkScript">
+
+<div class="funk-slide">
+
+<p class="funk-slide-title"><strong>Define data once.</strong> One <code>schema</code> gives you the type, the decoder and the brand.</p>
+
+<div class="homepage-comparison">
+
+```ts title="TypeScript + Effect"
+export const Email = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)),
+  Schema.brand("Email"),
+);
+export type Email = typeof Email.Type;
+
+export const Audience = Schema.TaggedUnion({
+  Team: { id: Schema.String },
+  Direct: { emails: Schema.Array(Email) },
+});
+export type Audience = typeof Audience.Type;
+```
+
+```funkscript title="FunkScript"
+export schema Email = String
+  |> check(isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
+  |> brand("Email")
+
+export schema Audience =
+  | Team(id: String)
+  | Direct(emails: Array<Email>)
+```
+
+</div>
+
+</div>
+
+<div class="funk-slide">
+
+<p class="funk-slide-title"><strong>Match and recover by name.</strong> A missing variant is a compile error. Only the named failure is caught.</p>
+
+<div class="homepage-comparison">
+
+```ts title="TypeScript + Effect"
+const raw = yield* Match.value(audience).pipe(
+  Match.tags({
+    Team: ({ id }) =>
+      teamEmails(id).pipe(
+        Effect.catchTag("DirectoryUnavailable", () => cachedEmails(id)),
+      ),
+    Direct: ({ emails }) => Effect.succeed(emails),
+  }),
+  Match.exhaustive,
+);
+```
+
+```funkscript title="FunkScript"
+raw <- match audience
+  | Team(id) =>
+      teamEmails(id)
+      |> catch | DirectoryUnavailable => cachedEmails(id)
+  | Direct(emails) => Effect.succeed(emails)
+```
+
+</div>
+
+</div>
+
+<div class="funk-slide">
+
+<p class="funk-slide-title"><strong>Pipelines that follow the data.</strong> No module prefixes. The input type picks each operation.</p>
+
+<div class="homepage-comparison">
+
+```ts title="TypeScript + Effect"
+const emails = pipe(
+  raw,
+  Array.map((email) => email.trim()),
+  Array.filter((email) => email !== ""),
+  Array.dedupe,
+);
+```
+
+```funkscript title="FunkScript"
+emails =
+  raw
+  |> map((email) => email |> trim)
+  |> filter((email) => email #! "")
+  |> dedupe
+```
+
+</div>
+
+</div>
+
+<div class="funk-slide">
+
+<p class="funk-slide-title"><strong>Validate at the boundary.</strong> Decode untrusted input, then continue the pipeline.</p>
+
+<div class="homepage-comparison">
+
+```ts title="TypeScript + Effect"
+export const deliverFromUnknown = (input: unknown) =>
+  Schema.decodeUnknownEffect(Audience)(input).pipe(
+    Effect.flatMap(deliverDigest),
+  );
+```
+
+```funkscript title="FunkScript"
+export deliverFromUnknown = (input: Unknown) =>
+  input
+  |> decode(Audience)
+  |> flatMap(deliverDigest)
+```
+
+</div>
+
+</div>
+
+<div class="funk-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+</div>
+
 ## One email digest, 34% less code
 
 Take an audience from JSON, resolve its email addresses, and send a digest.
