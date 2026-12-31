@@ -260,6 +260,28 @@ function scanBraceMembers(
   return members;
 }
 
+function findBodyStartAfterEquals(
+  tokens: readonly Token[],
+  startIndex: number,
+): number | null {
+  let cursor = startIndex;
+  while (cursor < tokens.length) {
+    const cur = tokens[cursor];
+    if (
+      !cur ||
+      cur.type === TokenType.EQ ||
+      cur.type === TokenType.NEWLINE ||
+      cur.type === TokenType.EOF
+    ) {
+      break;
+    }
+    cursor++;
+  }
+  return tokens[cursor]?.type === TokenType.EQ
+    ? skipLayoutTokens(tokens, cursor + 1)
+    : null;
+}
+
 function findDeclarationBodyStart(
   tokens: readonly Token[],
   keyword: TokenType,
@@ -274,21 +296,8 @@ function findDeclarationBodyStart(
     ) {
       continue;
     }
-    let cursor = i + 2;
-    while (cursor < tokens.length) {
-      const cur = tokens[cursor];
-      if (
-        !cur ||
-        cur.type === TokenType.EQ ||
-        cur.type === TokenType.NEWLINE ||
-        cur.type === TokenType.EOF
-      ) {
-        break;
-      }
-      cursor++;
-    }
-    if (tokens[cursor]?.type !== TokenType.EQ) continue;
-    return skipLayoutTokens(tokens, cursor + 1);
+    const bodyStart = findBodyStartAfterEquals(tokens, i + 2);
+    if (bodyStart !== null) return bodyStart;
   }
   return null;
 }
@@ -301,40 +310,28 @@ function findBindingBodyStart(
     const tok = tokens[i];
     if (!tok || !isIdentifierToken(tok) || tok.value !== name) continue;
     if (!isBindingNamePosition(tokens, i)) continue;
-    let cursor = i + 1;
-    while (cursor < tokens.length) {
-      const cur = tokens[cursor];
-      if (
-        !cur ||
-        cur.type === TokenType.EQ ||
-        cur.type === TokenType.NEWLINE ||
-        cur.type === TokenType.EOF
-      ) {
-        break;
-      }
-      cursor++;
-    }
-    if (tokens[cursor]?.type !== TokenType.EQ) continue;
-    return skipLayoutTokens(tokens, cursor + 1);
+    const bodyStart = findBodyStartAfterEquals(tokens, i + 1);
+    if (bodyStart !== null) return bodyStart;
   }
   return null;
+}
+
+function bracedHeaderPattern(prefix: string, name: string): RegExp {
+  return new RegExp(
+    `(?:^|\\n)[^\\S\\n]*(?:export[^\\S\\n]+)?${prefix}${escapeRegExp(name)}(?![\\p{ID_Continue}$])[^\\n]*?=\\s*\\{`,
+    "u",
+  );
 }
 
 function declarationHeaderPattern(
   keyword: "schema" | "service",
   name: string,
 ): RegExp {
-  return new RegExp(
-    `(?:^|\\n)[^\\S\\n]*(?:export[^\\S\\n]+)?${keyword}[^\\S\\n]+${escapeRegExp(name)}(?![\\p{ID_Continue}$])[^\\n]*?=\\s*\\{`,
-    "u",
-  );
+  return bracedHeaderPattern(`${keyword}[^\\S\\n]+`, name);
 }
 
 function bindingHeaderPattern(name: string): RegExp {
-  return new RegExp(
-    `(?:^|\\n)[^\\S\\n]*(?:export[^\\S\\n]+)?(?:mut[^\\S\\n]+)?${escapeRegExp(name)}(?![\\p{ID_Continue}$])[^\\n]*?=\\s*\\{`,
-    "u",
-  );
+  return bracedHeaderPattern("(?:mut[^\\S\\n]+)?", name);
 }
 
 function scanBracedDeclarationFallback(
