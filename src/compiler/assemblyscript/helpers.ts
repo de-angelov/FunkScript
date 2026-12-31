@@ -4,6 +4,17 @@ import {
   safeArrayElemName,
 } from "../../assemblyscript/types.js";
 
+function emitConstructorHelper(
+  typeName: string,
+  fields: readonly { name: string; type: string }[],
+): string {
+  const ctorParams = fields
+    .map((f) => `${f.name}: ${assemblyScriptValueType(f.type)}`)
+    .join(", ");
+  const ctorBody = fields.map((f) => `o.${f.name} = ${f.name};`).join(" ");
+  return `export function __fs_make_${typeName}(${ctorParams}): ${typeName} { const o = changetype<${typeName}>(__new(offsetof<${typeName}>(), idof<${typeName}>())); ${ctorBody} return o; }\n`;
+}
+
 /** Generate the allocation and accessor functions needed by the JS wrapper. */
 export function kernelSource({
   transformed,
@@ -30,11 +41,10 @@ export function kernelSource({
     }
     compileSource += `class ${clsName} {\n${fieldsDef}${opDef}\n}\n`;
 
-    const ctorParams = elemTypes
-      .map((t, fi) => `_${fi}: ${assemblyScriptValueType(t)}`)
-      .join(", ");
-    const ctorBody = elemTypes.map((_, fi) => `o._${fi} = _${fi};`).join(" ");
-    compileSource += `export function __fs_make_${clsName}(${ctorParams}): ${clsName} { const o = changetype<${clsName}>(__new(offsetof<${clsName}>(), idof<${clsName}>())); ${ctorBody} return o; }\n`;
+    compileSource += emitConstructorHelper(
+      clsName,
+      elemTypes.map((type, fi) => ({ name: `_${fi}`, type })),
+    );
 
     for (let fi = 0; fi < elemTypes.length; fi++) {
       const t = elemTypes[fi];
@@ -49,16 +59,7 @@ export function kernelSource({
       const asFieldType = assemblyScriptValueType(field.type);
       compileSource += `export function __fs_get_${cls.name}_${field.name}(obj: ${cls.name}): ${asFieldType} { return obj.${field.name}; }\n`;
     }
-    const ctorParams = cls.fields
-      .map((f) => {
-        const asType = assemblyScriptValueType(f.type);
-        return `${f.name}: ${asType}`;
-      })
-      .join(", ");
-    const ctorBody = cls.fields
-      .map((f) => `o.${f.name} = ${f.name};`)
-      .join(" ");
-    compileSource += `export function __fs_make_${cls.name}(${ctorParams}): ${cls.name} { const o = changetype<${cls.name}>(__new(offsetof<${cls.name}>(), idof<${cls.name}>())); ${ctorBody} return o; }\n`;
+    compileSource += emitConstructorHelper(cls.name, cls.fields);
   }
 
   for (const elem of arrayElemTypes) {
