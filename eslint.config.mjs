@@ -94,7 +94,6 @@ export default tseslint.config(
       "src/compiler/pipelines/stages.ts",
       "src/emitter/declarations.ts",
       "src/emitter/match.ts",
-      "src/formatter/index.ts",
       "src/lexer/lexer.ts",
       "src/lsp/docs.ts",
       "src/lsp/hover-ast.ts",
