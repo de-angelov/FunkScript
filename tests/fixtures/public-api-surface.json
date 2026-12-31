@@ -71,6 +71,7 @@
     "ExportDefaultDeclaration",
     "ExportFromDeclaration",
     "Expression",
+    "ExpressionSchema",
     "ExpressionStatement",
     "FUNCTION_RETURN_DIAGNOSTIC",
     "FieldEntry",
