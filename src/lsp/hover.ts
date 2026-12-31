@@ -605,6 +605,63 @@ function isWordChar(ch: string | undefined): boolean {
   return ch !== undefined && /[\p{ID_Continue}$]/u.test(ch);
 }
 
+function scanWordStart(line: string, index: number): number {
+  let start = index;
+  while (start > 0 && isWordChar(line[start - 1])) {
+    start--;
+  }
+  return start;
+}
+
+function scanWordEnd(line: string, index: number): number {
+  let end = index;
+  while (end < line.length && isWordChar(line[end])) {
+    end++;
+  }
+  return end;
+}
+
+function lineRange(line: number, startChar: number, endChar: number): Range {
+  return {
+    start: { line, character: startChar },
+    end: { line, character: endChar },
+  };
+}
+
+function optionalMarkdownHover(
+  doc: string | null | undefined,
+  range: Range,
+): Hover | null {
+  return doc ? markdownHover(doc, range) : null;
+}
+
+function resolveQualifiedHover(
+  prefix: string,
+  member: string,
+  range: Range,
+): Hover | null {
+  return optionalMarkdownHover(
+    getHoverDocumentation(`${prefix}.${member}`),
+    range,
+  );
+}
+
+function resolvePrefixHover(
+  prefix: string,
+  member: string,
+  prefixRange: Range,
+  qualifiedRange: Range,
+  lookupSymbol: () => Hover | null,
+): Hover | null {
+  const doc = getHoverDocumentation(`${prefix}.${member}`);
+  const ownDoc = getHoverDocumentation(prefix);
+  if (ownDoc && doc) return markdownHover(ownDoc, prefixRange);
+  if (doc) return markdownHover(doc, qualifiedRange);
+  const typed = lookupSymbol();
+  if (typed) return typed;
+  return optionalMarkdownHover(ownDoc, prefixRange);
+}
+
 function findHoverInTokens(
   tokens: Token[],
   posLine: number,
@@ -697,20 +754,15 @@ function findHoverInTokens(
       );
       if (memberHover) return memberHover;
     }
-    const qualified = `${prefix}.${token.value}`;
-    const doc = getHoverDocumentation(qualified);
-    if (doc) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: doc,
-        },
-        range: spanToRange({
-          start: prefixTokenA.span.start,
-          end: token.span.end,
-        }),
-      };
-    }
+    const qualifiedHover = resolveQualifiedHover(
+      prefix,
+      token.value,
+      spanToRange({
+        start: prefixTokenA.span.start,
+        end: token.span.end,
+      }),
+    );
+    if (qualifiedHover) return qualifiedHover;
   }
 
   // Case B: cursor is directly on the DOT between prefix and member (e.g. `.` in `Effect.succeed`)
@@ -725,20 +777,15 @@ function findHoverInTokens(
     (nextTokenB.type === TokenType.UPPER_IDENTIFIER ||
       nextTokenB.type === TokenType.IDENTIFIER)
   ) {
-    const qualified = `${prevTokenB.value}.${nextTokenB.value}`;
-    const doc = getHoverDocumentation(qualified);
-    if (doc) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: doc,
-        },
-        range: spanToRange({
-          start: prevTokenB.span.start,
-          end: nextTokenB.span.end,
-        }),
-      };
-    }
+    const qualifiedHover = resolveQualifiedHover(
+      prevTokenB.value,
+      nextTokenB.value,
+      spanToRange({
+        start: prevTokenB.span.start,
+        end: nextTokenB.span.end,
+      }),
+    );
+    if (qualifiedHover) return qualifiedHover;
   }
 
   // Case C: cursor is on prefix followed by DOT and member (e.g. `Effect` in `Effect.succeed`)
@@ -750,47 +797,17 @@ function findHoverInTokens(
     (memberTokenC.type === TokenType.UPPER_IDENTIFIER ||
       memberTokenC.type === TokenType.IDENTIFIER)
   ) {
-    const qualified = `${token.value}.${memberTokenC.value}`;
-    const doc = getHoverDocumentation(qualified);
-
-    // If the token itself has documentation (like `Effect` or `Layer`), prioritize the token's own doc
-    // when the qualified access is also a known catalog entry; otherwise prefer user symbol hover.
-    const ownDoc = getHoverDocumentation(token.value);
-    if (ownDoc && doc) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: ownDoc,
-        },
-        range: spanToRange(token.span),
-      };
-    }
-
-    if (doc) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: doc,
-        },
-        range: spanToRange({
-          start: token.span.start,
-          end: memberTokenC.span.end,
-        }),
-      };
-    }
-
-    const typed = lookupSymbol();
-    if (typed) return typed;
-
-    if (ownDoc) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: ownDoc,
-        },
-        range: spanToRange(token.span),
-      };
-    }
+    const prefixHover = resolvePrefixHover(
+      token.value,
+      memberTokenC.value,
+      spanToRange(token.span),
+      spanToRange({
+        start: token.span.start,
+        end: memberTokenC.span.end,
+      }),
+      lookupSymbol,
+    );
+    if (prefixHover) return prefixHover;
   }
 
   // A bare stage can be legal only when the source proves its companion. Give
@@ -864,16 +881,11 @@ function findHoverInTokens(
   // A member name without its prefix (e.g. `map` in `values.map`) must not
   // inherit unrelated catalog docs.
   if (!isMemberAccess) {
-    const doc = getHoverDocumentation(token.value);
-    if (doc) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: doc,
-        },
-        range: spanToRange(token.span),
-      };
-    }
+    const standalone = optionalMarkdownHover(
+      getHoverDocumentation(token.value),
+      spanToRange(token.span),
+    );
+    if (standalone) return standalone;
   }
 
   return null;
@@ -1059,46 +1071,23 @@ function findHoverInLineText(
 
   // 2. Check if cursor is on a dot between two words (e.g. `Effect.succeed`)
   if (charIndex < currentLine.length && currentLine[charIndex] === ".") {
-    let prefixStart = charIndex;
-    while (prefixStart > 0 && isWordChar(currentLine[prefixStart - 1])) {
-      prefixStart--;
-    }
-    let suffixEnd = charIndex + 1;
-    while (
-      suffixEnd < currentLine.length &&
-      isWordChar(currentLine[suffixEnd])
-    ) {
-      suffixEnd++;
-    }
+    const prefixStart = scanWordStart(currentLine, charIndex);
+    const suffixEnd = scanWordEnd(currentLine, charIndex + 1);
     const prefix = currentLine.slice(prefixStart, charIndex);
     const suffix = currentLine.slice(charIndex + 1, suffixEnd);
     if (prefix.length > 0 && suffix.length > 0) {
-      const qualified = `${prefix}.${suffix}`;
-      const doc = getHoverDocumentation(qualified);
-      if (doc) {
-        return {
-          contents: {
-            kind: MarkupKind.Markdown,
-            value: doc,
-          },
-          range: {
-            start: { line: lineIndex, character: prefixStart },
-            end: { line: lineIndex, character: suffixEnd },
-          },
-        };
-      }
+      const hover = resolveQualifiedHover(
+        prefix,
+        suffix,
+        lineRange(lineIndex, prefixStart, suffixEnd),
+      );
+      if (hover) return hover;
     }
   }
 
   // 3. Find word boundaries at cursor
-  let start = charIndex;
-  while (start > 0 && isWordChar(currentLine[start - 1])) {
-    start--;
-  }
-  let end = charIndex;
-  while (end < currentLine.length && isWordChar(currentLine[end])) {
-    end++;
-  }
+  let start = scanWordStart(currentLine, charIndex);
+  let end = scanWordEnd(currentLine, charIndex);
 
   // If charIndex was right after a word boundary
   if (
@@ -1107,10 +1096,7 @@ function findHoverInLineText(
     isWordChar(currentLine[charIndex - 1])
   ) {
     end = charIndex;
-    start = charIndex - 1;
-    while (start > 0 && isWordChar(currentLine[start - 1])) {
-      start--;
-    }
+    start = scanWordStart(currentLine, charIndex - 1);
   }
 
   if (start < end) {
@@ -1125,86 +1111,47 @@ function findHoverInLineText(
       !isPropertyKeyAt(currentLine, end) &&
       Object.hasOwn(BANNED_KEYWORDS, word)
     ) {
-      return {
-        contents: {
-          kind: MarkupKind.Markdown,
-          value: `**Disallowed in FunkScript**: ${BANNED_KEYWORDS[word]}`,
-        },
-        range: {
-          start: { line: lineIndex, character: start },
-          end: { line: lineIndex, character: end },
-        },
-      };
+      return markdownHover(
+        `**Disallowed in FunkScript**: ${BANNED_KEYWORDS[word]}`,
+        lineRange(lineIndex, start, end),
+      );
     }
 
     // Check if preceded by a dot: `Prefix.Word`
     if (isMemberWord) {
-      let prefixStart = start - 1;
-      while (prefixStart > 0 && isWordChar(currentLine[prefixStart - 1])) {
-        prefixStart--;
-      }
+      const prefixStart = scanWordStart(currentLine, start - 1);
       const prefix = currentLine.slice(prefixStart, start - 1);
       if (prefix.length > 0) {
-        const qualified = `${prefix}.${word}`;
-        const doc = getHoverDocumentation(qualified);
-        if (doc) {
-          return {
-            contents: {
-              kind: MarkupKind.Markdown,
-              value: doc,
-            },
-            range: {
-              start: { line: lineIndex, character: prefixStart },
-              end: { line: lineIndex, character: end },
-            },
-          };
-        }
+        const hover = resolveQualifiedHover(
+          prefix,
+          word,
+          lineRange(lineIndex, prefixStart, end),
+        );
+        if (hover) return hover;
       }
     }
 
     // Check if the word itself has hover docs. A member name without its
     // prefix (e.g. `map` in `values.map`) must not inherit unrelated docs.
     if (!isMemberWord) {
-      const ownDoc = getHoverDocumentation(word);
-      if (ownDoc) {
-        return {
-          contents: {
-            kind: MarkupKind.Markdown,
-            value: ownDoc,
-          },
-          range: {
-            start: { line: lineIndex, character: start },
-            end: { line: lineIndex, character: end },
-          },
-        };
-      }
+      const own = optionalMarkdownHover(
+        getHoverDocumentation(word),
+        lineRange(lineIndex, start, end),
+      );
+      if (own) return own;
     }
 
     // Check if followed by a dot: `Word.Suffix`
     if (end < currentLine.length && currentLine[end] === ".") {
-      let suffixEnd = end + 1;
-      while (
-        suffixEnd < currentLine.length &&
-        isWordChar(currentLine[suffixEnd])
-      ) {
-        suffixEnd++;
-      }
+      const suffixEnd = scanWordEnd(currentLine, end + 1);
       const suffix = currentLine.slice(end + 1, suffixEnd);
       if (suffix.length > 0) {
-        const qualified = `${word}.${suffix}`;
-        const doc = getHoverDocumentation(qualified);
-        if (doc) {
-          return {
-            contents: {
-              kind: MarkupKind.Markdown,
-              value: doc,
-            },
-            range: {
-              start: { line: lineIndex, character: start },
-              end: { line: lineIndex, character: suffixEnd },
-            },
-          };
-        }
+        const hover = resolveQualifiedHover(
+          word,
+          suffix,
+          lineRange(lineIndex, start, suffixEnd),
+        );
+        if (hover) return hover;
       }
     }
   }
