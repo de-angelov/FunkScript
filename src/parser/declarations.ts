@@ -517,6 +517,58 @@ function isFromTs(ctx: DeclarationParserContext): boolean {
   return ctx.check(TokenType.IDENTIFIER) && ctx.peek().value === "fromTs";
 }
 
+function isSchemaExpressionStart(ctx: DeclarationParserContext): boolean {
+  let offset = 0;
+  if (ctx.peekAhead(offset).type === TokenType.INDENT) offset++;
+  const first = ctx.peekAhead(offset);
+  if (
+    first.type !== TokenType.IDENTIFIER &&
+    first.type !== TokenType.UPPER_IDENTIFIER
+  ) {
+    return false;
+  }
+  if (first.type === TokenType.IDENTIFIER && first.value === "typeof") {
+    return false;
+  }
+  offset++;
+  while (ctx.peekAhead(offset).type === TokenType.DOT) {
+    const member = ctx.peekAhead(offset + 1);
+    if (
+      member.type === TokenType.EOF ||
+      member.type === TokenType.NEWLINE ||
+      member.type === TokenType.DEDENT ||
+      member.type === TokenType.INDENT
+    ) {
+      return false;
+    }
+    offset += 2;
+  }
+  if (ctx.peekAhead(offset).type === TokenType.LT) {
+    let depth = 0;
+    while (true) {
+      const token = ctx.peekAhead(offset);
+      if (
+        token.type === TokenType.EOF ||
+        token.type === TokenType.NEWLINE ||
+        token.type === TokenType.DEDENT ||
+        token.type === TokenType.RBRACE
+      ) {
+        return false;
+      }
+      if (token.type === TokenType.LT) depth++;
+      else if (token.type === TokenType.GT) {
+        depth--;
+        if (depth === 0) {
+          offset++;
+          break;
+        }
+      }
+      offset++;
+    }
+  }
+  return ctx.peekAhead(offset).type === TokenType.LPAREN;
+}
+
 export function parseSchemaBody(ctx: DeclarationParserContext): SchemaBody {
   ctx.skipNewlines();
 
@@ -559,7 +611,27 @@ export function parseSchemaBody(ctx: DeclarationParserContext): SchemaBody {
     return parseRecordSchema(ctx);
   }
 
-  // 3. Function / Effect type alias or Refinement
+  // 3. Runtime schema expression: Route.union({ ... }), fromZod(...), etc.
+  if (isSchemaExpressionStart(ctx)) {
+    const indented = ctx.match(TokenType.INDENT);
+    const expression = ctx.parseExpression();
+    if (indented) {
+      ctx.skipNewlines();
+      if (!ctx.isAtEnd()) {
+        ctx.consume(
+          TokenType.DEDENT,
+          "Expected unindent after schema expression",
+        );
+      }
+    }
+    return {
+      kind: "ExpressionSchema",
+      expression,
+      span: expression.span,
+    };
+  }
+
+  // 4. Function / Effect type alias or Refinement
   const typeNode = ctx.parseTypeNode();
   if (ctx.match(TokenType.PIPE)) {
     const refinement = ctx.parseExpression();

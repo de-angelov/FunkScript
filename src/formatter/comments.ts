@@ -365,6 +365,8 @@ export class CommentAttachments {
         return node.variants;
       case "ImportedTsSchema":
         return [node.typeNode];
+      case "ExpressionSchema":
+        return [node.expression];
       case "ServiceDeclaration":
         return node.members;
       case "ErrorDeclaration":

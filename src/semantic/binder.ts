@@ -617,6 +617,9 @@ function visitSchemaDeclaration(
     case "TypeSignatureSchema":
       visitTypeNode(state, scope, body.signature);
       break;
+    case "ExpressionSchema":
+      visitExpression(state, scope, body.expression);
+      break;
     default:
       break;
   }

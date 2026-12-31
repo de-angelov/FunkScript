@@ -110,7 +110,8 @@ export type SchemaBody =
   | StructuralUnionSchema
   | RefinementSchema
   | TypeSignatureSchema
-  | ImportedTsSchema;
+  | ImportedTsSchema
+  | ExpressionSchema;
 
 export interface RecordSchema extends NodeBase {
   kind: "RecordSchema";
@@ -165,6 +166,11 @@ export interface ImportedTsSchema extends NodeBase {
   /** Local adapter name for a declaration written as User = fromTs(UserType). */
   adapterName: string;
   typeNode: TypeNode;
+}
+
+export interface ExpressionSchema extends NodeBase {
+  kind: "ExpressionSchema";
+  expression: Expression;
 }
 
 export interface ErrorDeclaration extends NodeBase {

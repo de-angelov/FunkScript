@@ -1860,17 +1860,19 @@ See also: `Effect.retry`, `Effect.repeat`, `Duration`.
 
 ## `schema`
 
-Unified declaration for record shapes, tagged unions, refinements, and type signatures.
+Unified declaration for record shapes, tagged unions, refinements, runtime schema expressions, and type signatures.
 
 ```funkscript
 schema Name = { field: Type, optional: Option<Type> }
 # or tagged union:
 schema Name = | CaseA | CaseB(v: Type)
+# or runtime schema expression:
+schema Name = Route.union({ ... })
 ```
 
 Declares data models backed by Effect Schema and `Data.TaggedEnum`.
 
-Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter; field defaults are applied during decoding. A monomorphic tagged union produces a `Schema.TaggedUnion` companion. Use `decodeSync(Name, input)` for synchronous decoding. A non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter. Recursive and constrained tagged unions are type-only at runtime. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
+Data schema fields declared with `Option<T>` decode missing, null, or undefined input to a real Effect `Option`; encoding `None` omits the field. Decoding is explicit. `SchemaInput<Name>` describes the encoded JavaScript input type without decoding it. A generic data record produces a schema factory: pass one runtime schema per type parameter; field defaults are applied during decoding. A monomorphic tagged union produces a `Schema.TaggedUnion` companion. Use `decodeSync(Name, input)` for synchronous decoding. A non-recursive, unconstrained generic tagged union produces a schema factory that accepts one schema per type parameter. Recursive and constrained tagged unions are type-only at runtime. A call expression body such as `schema AppRoute = Route.union({ ... })` binds the runtime Effect Schema value while deriving `typeof Name.Type` so downstream schemas can reference it as a runtime decoder. A record containing a function or Effect type is instead a compile-time contract with no runtime decoder.
 
 ### Syntax-checked example
 

@@ -45,6 +45,7 @@ export function createDataResolver({ targetOf, schemaExport }: SchemaModules) {
   ): boolean => {
     if (decl.body.kind === "TypeSignatureSchema" && decl.body.runtimeAlias)
       return !decl.typeParams?.length;
+    if (decl.body.kind === "ExpressionSchema") return !decl.typeParams?.length;
     if (
       (decl.body.kind !== "RecordSchema" &&
         decl.body.kind !== "StructuralUnionSchema" &&

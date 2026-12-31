@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import { Effect } from "effect";
+import { compileString } from "../src/compiler.js";
+import { typeCheckVirtualFiles } from "../src/compiler/check.js";
+import { format } from "../src/formatter/index.js";
+
+describe("expression-backed runtime schemas", () => {
+  it("emits a runtime binding and derived Type for call expressions", async () => {
+    const source = `import { Schema } from "effect"
+
+export schema Status = Schema.Literals(["open", "closed"])
+export schema Annotated =
+  Schema.Literals(["a", "b"]) |> Schema.annotate({ identifier: "Annotated" })
+`;
+    const { typescript } = await Effect.runPromise(
+      compileString(source, "tests/expression-schema-emit.fun"),
+    );
+    expect(typescript).toContain(
+      'export const Status = Schema.Literals(["open", "closed"]);',
+    );
+    expect(typescript).toContain("export type Status = typeof Status.Type;");
+    expect(typescript).toContain("export const Annotated =");
+    expect(typescript).toContain(
+      "export type Annotated = typeof Annotated.Type;",
+    );
+  });
+
+  it("propagates runtime schema status across modules without FS_TYPE_ONLY_SCHEMA", async () => {
+    const routes = `import { Schema } from "effect"
+
+export schema AppRoute = Schema.TaggedUnion({
+  Home: {}
+  Article: { slug: Schema.String }
+})
+`;
+    const model = `import { AppRoute } from "./routes.fun"
+
+export schema Box<A> = {
+  value: A
+}
+
+export schema AppProps = {
+  route: AppRoute
+}
+
+export schema AppMessage =
+  | ChangedRoute(route: AppRoute)
+  | Ignored
+
+export schema RouteBox = Box<AppRoute>
+`;
+    const app = `import { Schema } from "effect"
+import { AppRoute } from "./routes.fun"
+import { AppMessage, AppProps, ChangedRoute, RouteBox } from "./model.fun"
+
+export decodeProps = (raw: Unknown) => Schema.decodeUnknownSync(AppProps)(raw)
+export decodeMessage = (raw: Unknown) => Schema.decodeUnknownSync(AppMessage)(raw)
+export decodeBox = (raw: Unknown) => Schema.decodeUnknownSync(RouteBox)(raw)
+export homeSchema = AppRoute.cases.Home
+export makeChange = (route: AppRoute): AppMessage => ChangedRoute(route)
+`;
+
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        {
+          "tests/virtual-expr-schema/routes.fun": routes,
+          "tests/virtual-expr-schema/model.fun": model,
+          "tests/virtual-expr-schema/app.fun": app,
+        },
+        { compilerOptions: { rootDir: "." } },
+      ),
+    );
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it("rejects non-schema expressions via TypeScript checking", async () => {
+    const source = `makeNumber = () => 42
+export schema NotASchema = makeNumber()
+`;
+    const result = await Effect.runPromise(
+      typeCheckVirtualFiles(
+        { "tests/virtual-expr-schema/bad.fun": source },
+        { compilerOptions: { rootDir: "." } },
+      ),
+    );
+    expect(result.diagnostics.length).toBeGreaterThan(0);
+  });
+
+  it("rejects type parameters on expression-backed schemas", async () => {
+    const source = `import { Schema } from "effect"
+export schema Bad<T> = Schema.Literals(["a"])
+`;
+    await expect(
+      Effect.runPromise(compileString(source, "tests/bad-generic-expr.fun")),
+    ).rejects.toThrow("Generic runtime schemas are not supported yet");
+  });
+
+  it("keeps type aliases, refinements, and legacy fromTs errors working", async () => {
+    const source = `import { Schema } from "effect"
+
+export schema PositiveId = Int |> Schema.check(Schema.isGreaterThan(0))
+export schema Wrapper = Array<String>
+`;
+    const { typescript } = await Effect.runPromise(
+      compileString(source, "tests/non-expr-schemas.fun"),
+    );
+    expect(typescript).toContain("export const PositiveId = Schema.Int");
+    expect(typescript).toContain(
+      "export const Wrapper = Schema.Array(Schema.String);",
+    );
+
+    await expect(
+      Effect.runPromise(
+        compileString(
+          `export schema Legacy = fromTs(String)\n`,
+          "tests/legacy-fromts.fun",
+        ),
+      ),
+    ).rejects.toThrow("Legacy `schema Name = fromTs<Type>` syntax was removed");
+  });
+
+  it("formats inline and multiline expression schemas idempotently", () => {
+    const source = `import { Schema } from "effect"
+
+export schema Status = Schema.Literals(["open", "closed"])
+
+export schema AppRoute = Schema.TaggedUnion({
+  // Home route
+  Home: {}
+  Article: { slug: Schema.String }
+})
+`;
+    const once = format(source);
+    expect(once).toContain("export schema Status = Schema.Literals(");
+    expect(once).toContain("// Home route");
+    expect(format(once)).toBe(once);
+  });
+});

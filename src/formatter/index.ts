@@ -41,6 +41,7 @@ import {
   formatFunctionSignatureCode,
   formatTopLevelDeclarationCode,
   formatTypeParametersCode,
+  isMultiLineTopLevelDeclaration,
 } from "./declarations.js";
 import {
   formatArrowBodyCode,
@@ -190,16 +191,8 @@ export class Formatter {
     for (const [index, decl] of this.ast.body.entries()) {
       const leading = this.formatLeadingComments(decl, "");
       const formatted = formatTopLevelDeclarationCode(this, decl);
-      const inner = decl.kind === "ExportDeclaration" ? decl.declaration : decl;
       // Use rendered lines so expanding a declaration does not require a second pass.
-      const multi =
-        inner.kind === "ServiceDeclaration" ||
-        (inner.kind === "SchemaDeclaration" &&
-          inner.body.kind !== "TypeSignatureSchema" &&
-          inner.body.kind !== "ImportedTsSchema") ||
-        ((inner.kind === "BindingDeclaration" ||
-          inner.kind === "ExportDefaultDeclaration") &&
-          formatted.includes("\n"));
+      const multi = isMultiLineTopLevelDeclaration(decl, formatted);
       if (index > 0) {
         const prevDecl = this.ast.body[index - 1];
         const blank = prevDecl

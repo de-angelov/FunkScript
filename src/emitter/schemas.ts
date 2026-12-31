@@ -301,5 +301,9 @@ export function emitSchemaDeclaration(
       ctx.needsCallableSchema = true;
       return `${exp}const ${name} = $funkscriptCallableSchema(${schemaExpr});\n${exp}type ${name} = typeof ${name}.Type;`;
     }
+    case "ExpressionSchema": {
+      const value = ctx.emitExpression(decl.body.expression);
+      return `${exp}const ${name} = ${value};\n${exp}type ${name} = typeof ${name}.Type;`;
+    }
   }
 }

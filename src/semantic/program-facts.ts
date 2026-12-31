@@ -399,7 +399,8 @@ export class ProgramFacts {
             !decl.typeParams?.length &&
             !this.recursiveTaggedUnions.has(decl.id.name)) ||
           decl.body.kind === "RefinementSchema" ||
-          decl.body.kind === "ImportedTsSchema"
+          decl.body.kind === "ImportedTsSchema" ||
+          decl.body.kind === "ExpressionSchema"
         ) {
           this.runtimeSchemaNames.add(decl.id.name);
         }

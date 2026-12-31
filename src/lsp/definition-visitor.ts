@@ -176,6 +176,8 @@ export class DefinitionFinder {
           this.visitTypeNode(decl.body.signature, schemaScope);
         } else if (decl.body.kind === "ImportedTsSchema") {
           this.visitTypeNode(decl.body.typeNode, schemaScope);
+        } else if (decl.body.kind === "ExpressionSchema") {
+          this.visitExpression(decl.body.expression, schemaScope);
         }
         break;
       }

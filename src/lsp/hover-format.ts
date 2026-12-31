@@ -387,6 +387,8 @@ function schemaHoverSummary(
       return `**Compile-time contract** \`${decl.id.name}\`\n\nThis declaration provides a type only. It does not validate data or callbacks at runtime.`;
     case "ImportedTsSchema":
       return `**TypeScript-derived schema** \`${decl.id.name}\`\n\nThis declaration derives its runtime schema from TypeScript type information.`;
+    case "ExpressionSchema":
+      return `**Runtime schema** \`${decl.id.name}\`\n\nThis declaration binds an Effect Schema value and derives its decoded type.`;
     case "RecordSchema":
       break;
     default:

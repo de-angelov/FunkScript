@@ -55,6 +55,23 @@ export interface FormatterDeclarationHost {
   formatArrowBody(sig: string, body: Expression, indent: number): string;
 }
 
+export function isMultiLineTopLevelDeclaration(
+  decl: TopLevelDeclaration,
+  formatted: string,
+): boolean {
+  const inner = decl.kind === "ExportDeclaration" ? decl.declaration : decl;
+  return (
+    inner.kind === "ServiceDeclaration" ||
+    (inner.kind === "SchemaDeclaration" &&
+      inner.body.kind !== "TypeSignatureSchema" &&
+      inner.body.kind !== "ImportedTsSchema" &&
+      (inner.body.kind !== "ExpressionSchema" || formatted.includes("\n"))) ||
+    ((inner.kind === "BindingDeclaration" ||
+      inner.kind === "ExportDefaultDeclaration") &&
+      formatted.includes("\n"))
+  );
+}
+
 export function formatTopLevelDeclarationCode(
   host: FormatterDeclarationHost,
   decl: TopLevelDeclaration,
@@ -217,7 +234,12 @@ function formatSchemaDeclarationCode(
     return `${decl.id.name} = ${decl.body.adapterName}(${host.formatType(decl.body.typeNode, indent)})`;
   }
   const typeParams = formatTypeParametersCode(host, decl.typeParams);
-  const body = formatSchemaBodyCode(host, decl.body, indent);
+  const body = formatSchemaBodyCode(
+    host,
+    decl.body,
+    indent,
+    decl.span.start.line,
+  );
   const sep = body.startsWith("\n") ? " =" : " = ";
   return `schema ${decl.id.name}${typeParams}${sep}${body}`;
 }
@@ -226,6 +248,7 @@ function formatSchemaBodyCode(
   host: FormatterDeclarationHost,
   body: Exclude<SchemaBody, { kind: "ImportedTsSchema" }>,
   indent = 0,
+  declStartLine?: number,
 ): string {
   switch (body.kind) {
     case "RecordSchema":
@@ -246,6 +269,19 @@ function formatSchemaBodyCode(
       return `${host.formatType(body.baseType)} |> ${host.formatExpression(body.refinement, indent)}`;
     case "TypeSignatureSchema":
       return host.formatType(body.signature);
+    case "ExpressionSchema": {
+      const expanded = host.tryFormatExpandedPipeline(body.expression, indent);
+      if (expanded !== null) {
+        return `\n${host.spaces(indent + host.indentStep)}${expanded}`;
+      }
+      if (
+        declStartLine !== undefined &&
+        body.expression.span.start.line > declStartLine
+      ) {
+        return `\n${host.spaces(indent + host.indentStep)}${host.formatExpression(body.expression, indent + host.indentStep)}`;
+      }
+      return host.formatExpression(body.expression, indent);
+    }
   }
 }
 

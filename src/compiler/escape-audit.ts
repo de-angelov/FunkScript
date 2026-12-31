@@ -241,6 +241,9 @@ class EscapeAuditVisitor {
       case "ImportedTsSchema":
         this.visitTypeNode(body.typeNode, declaration);
         return;
+      case "ExpressionSchema":
+        this.visitExpression(body.expression, declaration);
+        return;
     }
   }
 
