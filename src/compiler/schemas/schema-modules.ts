@@ -13,6 +13,7 @@ import type {
   ImportSpecifier,
   Program,
   SchemaDeclaration,
+  ServiceDeclaration,
 } from "../../ast/types.js";
 import { isEffectCompanionImport } from "../../semantic/schema-type-names.js";
 import { schemaSource } from "./schema-source.js";
@@ -26,6 +27,7 @@ export function createSchemaModules(
   type ExportCandidate =
     | { kind: "schema"; declaration: SchemaDeclaration }
     | { kind: "error"; declaration: ErrorDeclaration }
+    | { kind: "service"; declaration: ServiceDeclaration }
     | {
         kind: "reexport";
         declaration: ExportFromDeclaration;
@@ -50,6 +52,11 @@ export function createSchemaModules(
           declaration.id.name === name
         )
           candidates.push({ kind: "error", declaration });
+        else if (
+          declaration.kind === "ServiceDeclaration" &&
+          declaration.id.name === name
+        )
+          candidates.push({ kind: "service", declaration });
         else if (
           declaration.kind === "BindingDeclaration" &&
           "name" in declaration.id &&
@@ -91,7 +98,12 @@ export function createSchemaModules(
     }
     if (candidates.length !== 1) return;
     const candidate = candidates[0];
-    if (!candidate || candidate.kind === "other") return;
+    if (
+      !candidate ||
+      candidate.kind === "other" ||
+      candidate.kind === "service"
+    )
+      return;
     if (candidate.kind === "schema" || candidate.kind === "error")
       return schemaKinds.get(file)?.get(name);
     if (candidate.declaration.isTypeOnly || candidate.spec.isTypeOnly)
@@ -193,7 +205,39 @@ export function createSchemaModules(
     }
   }
 
-  return { targetOf, programAt, classificationAt, exportedKind, schemaExport };
+  function serviceExport(
+    file: string,
+    name: string,
+  ): ServiceDeclaration | undefined {
+    const visited = new Set<string>();
+    while (true) {
+      const key = `${file}\0${name}`;
+      if (visited.has(key)) return;
+      visited.add(key);
+      const program = programAt(file);
+      if (!program) return;
+      const candidates = exportCandidates(program, name);
+      if (candidates.length !== 1) return;
+      const candidate = candidates[0];
+      if (!candidate) return;
+      if (candidate.kind === "service") return candidate.declaration;
+      if (candidate.kind !== "reexport") return;
+      if (candidate.declaration.isTypeOnly || candidate.spec.isTypeOnly) return;
+      const target = targetOf(candidate.declaration, file);
+      if (!target) return;
+      file = target;
+      name = candidate.spec.imported.name;
+    }
+  }
+
+  return {
+    targetOf,
+    programAt,
+    classificationAt,
+    exportedKind,
+    schemaExport,
+    serviceExport,
+  };
 }
 
 export type SchemaModules = ReturnType<typeof createSchemaModules>;

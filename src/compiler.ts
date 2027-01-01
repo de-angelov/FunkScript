@@ -425,6 +425,7 @@ function buildCheckedProgram(
       importedSchemaFields: schemaFacts.importedSchemaFields,
       importedNullishSchemas: schemaFacts.importedNullishSchemas,
       importedTaggedUnionVariants: schemaFacts.importedTaggedUnionVariants,
+      importedServices: schemaFacts.importedServices,
     },
     nativeCategories,
   });

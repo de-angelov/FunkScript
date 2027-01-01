@@ -158,6 +158,118 @@ export main = effect {
     });
   });
 
+  it("rewrites direct service calls inside match arms, pipelines, and standalone expressions", async () => {
+    const source = `import { Effect, Option } from "effect"
+export error Forbidden = { resource: String }
+export service Auth = {
+  logout: (token: String) => Effect<String>
+}
+export service Articles = {
+  get: (slug: String) => Effect<{ title: String, author: String }>
+}
+authLive = Auth {
+  logout: (token) => Effect.succeed("logged-out:{token}")
+}
+articlesLive = Articles {
+  get: (slug) => Effect.succeed({ title: "Title {slug}", author: "ada" })
+}
+export logoutMaybe = (token: Option<String>) =>
+  effect {
+    => out <- match token
+      | Some(value) => Auth.logout(value)
+      | None => Effect.succeed("guest")
+  }
+  |> provide(authLive)
+export ownedTitle = (slug: String, viewer: String) =>
+  effect {
+    article <- Articles.get(slug)
+    |> filterOrFail((item) => item.author #= viewer, () => Forbidden({ resource: "article" }))
+    => article.title
+  }
+  |> provide(articlesLive)
+export directPipeline = (slug: String) =>
+  Articles.get(slug)
+  |> map((article) => article.title)
+  |> provide(articlesLive)`;
+    const checked = await typeCheck(source, "service-accessor-sugar.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+    const { logoutMaybe, ownedTitle, directPipeline } = await execute(source, {
+      scope: { $funkscriptServiceLayer: Layer },
+    });
+    await expect(
+      Effect.runPromise(logoutMaybe({ _tag: "Some", value: "tok" })),
+    ).resolves.toBe("logged-out:tok");
+    await expect(
+      Effect.runPromise(logoutMaybe({ _tag: "None" })),
+    ).resolves.toBe("guest");
+    await expect(Effect.runPromise(ownedTitle("hello", "ada"))).resolves.toBe(
+      "Title hello",
+    );
+    await expect(
+      Effect.runPromise(Effect.flip(ownedTitle("hello", "bob"))),
+    ).resolves.toMatchObject({ _tag: "Forbidden", resource: "article" });
+    await expect(Effect.runPromise(directPipeline("world"))).resolves.toBe(
+      "Title world",
+    );
+  });
+
+  it("rewrites imported and aliased service calls inside match arms and pipelines", async () => {
+    const files = {
+      "auth-svc.fun": `export service Auth = {
+  logout: (token: String) => Effect<Void>
+}
+export service Articles = {
+  get: (slug: String) => Effect<{ slug: String, author: String }>
+}`,
+      "web-handler.fun": `import { Effect } from "effect"
+import { Auth, Articles as Arts } from "./auth-svc.fun"
+export error Forbidden = { resource: String }
+export logout = (token: Option<String>) =>
+  effect {
+    _ <- match token
+      | Some(value) => Auth.logout(value)
+      | None => Effect.void
+    => "ok"
+  }
+export loadOwned = (slug: String, viewer: String) =>
+  effect {
+    article <- Arts.get(slug)
+    |> filterOrFail((item) => item.author #= viewer, () => Forbidden({ resource: "article" }))
+    => article.slug
+  }`,
+    };
+    const checked = await Effect.runPromise(
+      typeCheckVirtualFiles(files, {
+        compilerOptions: { rootDir: process.cwd() },
+      }),
+    );
+    expect(checked.success, checked.formattedOutput).toBe(true);
+  });
+
+  it("does not rewrite Context.Service statics or shadowed service names", async () => {
+    const useSource = `import { Effect } from "effect"
+${greeter}
+live = Greeter {
+  greet: (name) => Effect.succeed("Hi {name}")
+}
+export viaUse = Greeter.use((svc) => svc.greet("Ada")) |> provide(live)`;
+    const checkedUse = await typeCheck(useSource, "service-use-static.fun");
+    expect(checkedUse.success, checkedUse.formattedOutput).toBe(true);
+    const { viaUse } = await execute(useSource, {
+      scope: { $funkscriptServiceLayer: Layer },
+    });
+    await expect(Effect.runPromise(viaUse)).resolves.toBe("Hi Ada");
+
+    const shadowedSource = `${greeter}
+export shadowed = (Greeter: { greet: (name: String) => String }) => Greeter.greet("Ada")`;
+    const checkedShadow = await typeCheck(
+      shadowedSource,
+      "service-shadow-param.fun",
+      { banShadowing: false },
+    );
+    expect(checkedShadow.success, checkedShadow.formattedOutput).toBe(true);
+  });
+
   it("formats record and effect bodies without confusing an effect field with a block", () => {
     const source = `ready = Greeter {effect: build}
 configured = Greeter {

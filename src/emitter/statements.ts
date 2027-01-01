@@ -200,7 +200,13 @@ export function emitEffectCall(
           !ctx.isUserBinding(obj.name, obj.span.start.offset)) ||
         ctx.isEffectModuleBinding(obj.name, obj.span.start.offset) ||
         ctx.isImportedNamespace(obj.name, obj.span.start.offset) ||
-        obj.name === "Promise"
+        obj.name === "Promise" ||
+        effectExpr.callee.property.name === "use" ||
+        effectExpr.callee.property.name === "useSync" ||
+        effectExpr.callee.property.name === "of" ||
+        effectExpr.callee.property.name === "context" ||
+        effectExpr.callee.property.name === "asEffect" ||
+        effectExpr.callee.property.name === "pipe"
       ) {
         if (
           EFFECT_BUILTIN_MODULES.has(obj.name) &&

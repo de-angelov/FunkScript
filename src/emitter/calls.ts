@@ -18,8 +18,64 @@ import type { Emitter } from "./emitter.js";
 import type { ExpressionTools } from "./context.js";
 type Context = Pick<
   Emitter,
-  "activeDraftParams" | "emitExpression" | "isUserBinding" | "options"
+  | "activeDraftParams"
+  | "bindingTable"
+  | "emitExpression"
+  | "facts"
+  | "freshName"
+  | "isUserBinding"
+  | "localBindingScopes"
+  | "options"
+  | "parameterScopes"
 >;
+
+const CONTEXT_SERVICE_STATICS = new Set([
+  "of",
+  "context",
+  "use",
+  "useSync",
+  "asEffect",
+  "pipe",
+]);
+
+function isDirectServiceAccessor(
+  ctx: Context,
+  obj: Expression,
+  prop: string,
+): boolean {
+  if (obj.kind !== "UpperIdentifier" && obj.kind !== "Identifier") return false;
+  if (CONTEXT_SERVICE_STATICS.has(prop)) return false;
+  const name = obj.name;
+  if (ctx.bindingTable) {
+    const sym = ctx.bindingTable.resolveAt(obj.span.start.offset);
+    if (sym?.kind === "service") {
+      const decl = ctx.facts.services.get(name);
+      return Boolean(
+        decl &&
+        !decl.typeParams?.length &&
+        decl.members.some((member) => member.name.name === prop),
+      );
+    }
+    if (sym?.kind === "import") {
+      return Boolean(ctx.facts.importedServices.get(name)?.has(prop));
+    }
+    return false;
+  }
+  if (
+    ctx.parameterScopes.some((scope) => scope.has(name)) ||
+    ctx.localBindingScopes.some((scope) => scope.has(name))
+  ) {
+    return false;
+  }
+  const local = ctx.facts.services.get(name);
+  if (local) {
+    return (
+      !local.typeParams?.length &&
+      local.members.some((member) => member.name.name === prop)
+    );
+  }
+  return Boolean(ctx.facts.importedServices.get(name)?.has(prop));
+}
 type Tools = Pick<
   ExpressionTools,
   | "checkRepeatedDecode"
@@ -303,26 +359,40 @@ export function emitCallExpression(
       tools.esToolkitImports.add(expr.callee.name);
     }
 
+    const emitArg = (a: Expression): string => {
+      const emitted = ctx.emitExpression(a);
+      if (ctx.options.forwardNullArguments?.has(a.span.start.offset)) {
+        tools.effectImports.add("Option");
+        return `Option.getOrNull(${emitted})`;
+      }
+      if (ctx.options.forwardOptionalArguments?.has(a.span.start.offset)) {
+        tools.effectImports.add("Option");
+        return `Option.getOrUndefined(${emitted})`;
+      }
+      return ctx.options.markCallArguments
+        ? `__funkscriptCallArgument(${a.span.start.offset}, ${emitted})`
+        : emitted;
+    };
+
+    if (
+      expr.callee.kind === "MemberExpression" &&
+      isDirectServiceAccessor(
+        ctx,
+        expr.callee.object,
+        expr.callee.property.name,
+      )
+    ) {
+      const svcParam = ctx.freshName("service");
+      const emittedObj = ctx.emitExpression(expr.callee.object);
+      const emittedArgs = expr.args.map(emitArg).join(", ");
+      return `${emittedObj}.use((${svcParam}) => ${svcParam}.${expr.callee.property.name}(${emittedArgs}))`;
+    }
+
     const emittedCallee = ctx.emitExpression(expr.callee);
     const calleeCode =
       ctx.options.markCallCallees && !isPipelineStageCall
         ? `__funkscriptCallCallee(${expr.callee.span.end.offset}, ${emittedCallee})`
         : emittedCallee;
-    return `${calleeCode}(${expr.args
-      .map((a) => {
-        const emitted = ctx.emitExpression(a);
-        if (ctx.options.forwardNullArguments?.has(a.span.start.offset)) {
-          tools.effectImports.add("Option");
-          return `Option.getOrNull(${emitted})`;
-        }
-        if (ctx.options.forwardOptionalArguments?.has(a.span.start.offset)) {
-          tools.effectImports.add("Option");
-          return `Option.getOrUndefined(${emitted})`;
-        }
-        return ctx.options.markCallArguments
-          ? `__funkscriptCallArgument(${a.span.start.offset}, ${emitted})`
-          : emitted;
-      })
-      .join(", ")})`;
+    return `${calleeCode}(${expr.args.map(emitArg).join(", ")})`;
   });
 }

@@ -22,8 +22,14 @@ export function resolveImportedFacts(
   virtualSources?: ReadonlyMap<string, string>,
 ) {
   const modules = createSchemaModules(virtualSources);
-  const { targetOf, programAt, classificationAt, exportedKind, schemaExport } =
-    modules;
+  const {
+    targetOf,
+    programAt,
+    classificationAt,
+    exportedKind,
+    schemaExport,
+    serviceExport,
+  } = modules;
   const { resolveDataLocal, resolveDataExport } = createDataResolver(modules);
   const resolveGenericExport = genericExportResolver(modules, resolveDataLocal);
   const resolveTaggedUnionExport = taggedExportResolver(modules);
@@ -38,6 +44,7 @@ export function resolveImportedFacts(
   const importedGenericContracts = new Set<string>();
   const importedTaggedUnionVariants = new Map<string, Set<string>>();
   const importedSchemaFields = new Map<string, RecordFieldSchema[]>();
+  const importedServices = new Map<string, ReadonlySet<string>>();
   collectNullishSchemas(
     ast.body,
     importedNullishSchemas,
@@ -126,6 +133,12 @@ export function resolveImportedFacts(
       )
         importedSchemaFields.set(spec.local.name, recordSchema.body.fields);
       if (item.isTypeOnly || spec.isTypeOnly) continue;
+      const service = serviceExport(target, spec.imported.name);
+      if (service && !service.typeParams?.length)
+        importedServices.set(
+          spec.local.name,
+          new Set(service.members.map((member) => member.name.name)),
+        );
       if (resolveDataExport(target, spec.imported.name))
         importedDataSchemas.add(spec.local.name);
       const arity = resolveGenericExport(target, spec.imported.name);
@@ -172,5 +185,6 @@ export function resolveImportedFacts(
     importedGenericContracts,
     importedSchemaKinds,
     importedRecordFunctions,
+    importedServices,
   };
 }

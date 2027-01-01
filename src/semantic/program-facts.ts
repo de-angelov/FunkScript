@@ -52,6 +52,8 @@ export interface AnalysisOptions {
     string,
     ImportedTaggedUnionVariants
   >;
+  /** Non-generic services imported from other FunkScript modules (local name -> member names). */
+  importedServices?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** Module-level facts. Expression scopes and output state belong to each emitter. */
@@ -70,6 +72,7 @@ export class ProgramFacts {
   readonly identityRecordSchemas = new Set<string>();
   readonly importedTaggedFactories = new Map<string, string>();
   readonly importedTaggedUnionNames = new Set<string>();
+  readonly importedServices = new Map<string, ReadonlySet<string>>();
   readonly moduleNamespaceBindings = new Set<string>();
   readonly nullishSchemaFields = new Map<string, Map<string, TypeNode>>();
   readonly recordContracts = new Map<
@@ -126,6 +129,8 @@ export class ProgramFacts {
       this.nullishSchemaFields.set(name, new Map(fields));
     for (const [name, fields] of options.importedSchemaFields ?? [])
       this.schemaRecordFields.set(name, [...fields]);
+    for (const [name, members] of options.importedServices ?? [])
+      this.importedServices.set(name, new Set(members));
     for (const [name, variants] of options.importedTaggedUnionVariants ?? []) {
       if (variants.recursiveSchema) this.recursiveTaggedUnions.add(name);
       if (variants.variantFields) {

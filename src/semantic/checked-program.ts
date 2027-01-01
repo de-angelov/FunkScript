@@ -47,6 +47,7 @@ export interface ImmutableProgramFacts {
   readonly identityRecordSchemas: ReadonlySet<string>;
   readonly importedTaggedFactories: ReadonlyMap<string, string>;
   readonly importedTaggedUnionNames: ReadonlySet<string>;
+  readonly importedServices: ReadonlyMap<string, ReadonlySet<string>>;
   readonly moduleNamespaceBindings: ReadonlySet<string>;
   readonly nullishSchemaFields: ReadonlyMap<
     string,
@@ -128,6 +129,7 @@ export interface SchemaSemantics {
     string,
     ReadonlySet<string>
   >;
+  readonly importedServices: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**
