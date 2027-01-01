@@ -27,6 +27,7 @@ import {
 } from "./match-patterns.js";
 
 export type { RecordFieldInfo } from "./match-patterns.js";
+import { isNarrowableLiteral } from "./emitter-helpers.js";
 import { indentContinuation } from "./indent.js";
 import { patternHasOptionalField } from "./declarations.js";
 
@@ -404,12 +405,16 @@ export class MatchEmitter {
     }
 
     try {
-      const body = this.emitArmHandler(
-        arm.body,
-        arm.pattern,
-        expr.scrutinee,
-        payloadFields,
-      );
+      const emitHandler = () =>
+        this.emitArmHandler(
+          arm.body,
+          arm.pattern,
+          expr.scrutinee,
+          payloadFields,
+        );
+      const body = this.context.withNonContextualRecord
+        ? this.context.withNonContextualRecord(emitHandler)
+        : emitHandler();
       if (
         (arm.pattern.kind === "WildcardPattern" && !arm.guard) ||
         (isExhaustiveBooleanMatch && isLastArm)
@@ -479,7 +484,10 @@ export class MatchEmitter {
       const pat = arm.pattern as ConstructorPattern;
       const arg = pat.args[0];
       const binding = arg?.kind === "VariablePattern" ? arg.name.name : "";
-      const body = this.context.emitFunctionBody(arm.body);
+      const emitBody = () => this.context.emitFunctionBody(arm.body, true);
+      const body = this.context.withNonContextualRecord
+        ? this.context.withNonContextualRecord(emitBody)
+        : emitBody();
       return `${key}: (${binding}) => {\n${body}\n}`;
     };
     const options = `{
@@ -490,6 +498,23 @@ ${handler("Success", "onSuccess")}
       return `${effect}.match(${options})`;
     }
     return `${effect}.match(${this.context.emitExpression(expr.scrutinee)}, ${options})`;
+  }
+
+  private emitArmExpression(expr: Expression): string {
+    const emitted = this.context.emitExpression(expr);
+    return isNarrowableLiteral(expr) ? `${emitted} as const` : emitted;
+  }
+
+  private emitArmArrowExpression(expr: Expression): string {
+    const emitted = this.context.emitArrowExpression(expr);
+    return isNarrowableLiteral(expr) ? `${emitted} as const` : emitted;
+  }
+
+  private emitArmFunctionBody(
+    body: FunctionBody,
+    preserveReturnLiterals: boolean,
+  ): string {
+    return this.context.emitFunctionBody(body, preserveReturnLiterals);
   }
 
   private emitRecordCallback(
@@ -506,14 +531,14 @@ ${handler("Success", "onSuccess")}
     if (!unpack.length) {
       const parameter = `(${name ?? "$matched"})`;
       if (body.kind === "BlockStatement")
-        return `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-      return `${parameter} => ${role === "guard" ? this.context.emitExpression(body) : this.context.emitArrowExpression(body)}`;
+        return `${parameter} => {\n  ${indentContinuation(this.emitArmFunctionBody(body, role === "handler"), 2)}\n  }`;
+      return `${parameter} => ${role === "guard" ? this.context.emitExpression(body) : this.emitArmArrowExpression(body)}`;
     }
     const lines = name ? [`const ${name} = $matched;`, ...unpack] : unpack;
     const result =
       body.kind === "BlockStatement"
-        ? `  ${indentContinuation(this.context.emitFunctionBody(body), 2)}`
-        : `    return ${indentContinuation(this.context.emitExpression(body), 4)};`;
+        ? `  ${indentContinuation(this.emitArmFunctionBody(body, role === "handler"), 2)}`
+        : `    return ${indentContinuation(role === "guard" ? this.context.emitExpression(body) : this.emitArmExpression(body), 4)};`;
     return `($matched) => {\n    ${lines.join("\n    ")}\n${result}\n  }`;
   }
 
@@ -545,8 +570,8 @@ ${handler("Success", "onSuccess")}
         );
         const parameter = `({ ${bindings.join(", ")} })`;
         return body.kind === "BlockStatement"
-          ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
-          : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+          ? `${parameter} => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`
+          : `${parameter} => ${this.emitArmArrowExpression(body)}`;
       }
     }
     if (pat?.kind === "ArrayPattern") {
@@ -570,8 +595,8 @@ ${handler("Success", "onSuccess")}
         );
         const parameter = `({ ${bindings.join(", ")} }${scrutineeName ? `, ${scrutineeName}` : ""})`;
         return body.kind === "BlockStatement"
-          ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
-          : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+          ? `${parameter} => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`
+          : `${parameter} => ${this.emitArmArrowExpression(body)}`;
       }
       const lines: string[] = [];
       if (scrutineeName) {
@@ -580,14 +605,14 @@ ${handler("Success", "onSuccess")}
       lines.push(...emitPatternUnpackLines(this.context, pat, "$matched"));
       if (lines.length > 0) {
         if (body.kind === "BlockStatement") {
-          return `($matched) => {\n    ${lines.join("\n    ")}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+          return `($matched) => {\n    ${lines.join("\n    ")}\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
         }
-        return `($matched) => {\n    ${lines.join("\n    ")}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
+        return `($matched) => {\n    ${lines.join("\n    ")}\n    return ${indentContinuation(this.emitArmExpression(body), 4)};\n  }`;
       }
       if (body.kind === "BlockStatement") {
-        return `() => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+        return `() => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
       }
-      return `() => ${this.context.emitArrowExpression(body)}`;
+      return `() => ${this.emitArmArrowExpression(body)}`;
     }
 
     if (pat && isRecordArm(pat)) {
@@ -622,8 +647,8 @@ ${handler("Success", "onSuccess")}
           const bindings = collectRecordDestructuring(this.context, first);
           const parameter = `({ ${bindings.join(", ")} }${scrutineeName ? `, ${scrutineeName}` : ""})`;
           return body.kind === "BlockStatement"
-            ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
-            : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+            ? `${parameter} => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`
+            : `${parameter} => ${this.emitArmArrowExpression(body)}`;
         }
       }
       return this.emitRecordCallback(pat, scrutinee, body, "handler");
@@ -637,14 +662,14 @@ ${handler("Success", "onSuccess")}
       if (vars.length > 0) {
         const unpack = `const { ${vars.join(", ")} } = $matched;`;
         if (body.kind === "BlockStatement") {
-          return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+          return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
         }
-        return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
+        return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.emitArmExpression(body), 4)};\n  }`;
       }
       if (body.kind === "BlockStatement") {
-        return `() => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+        return `() => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
       }
-      return `() => ${this.context.emitArrowExpression(body)}`;
+      return `() => ${this.emitArmArrowExpression(body)}`;
     }
     if (
       pat?.kind === "ConstructorPattern" &&
@@ -663,44 +688,44 @@ ${handler("Success", "onSuccess")}
           if (fields.length) {
             const parameter = `({ value: { ${fields.join(", ")} } })`;
             return body.kind === "BlockStatement"
-              ? `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`
-              : `${parameter} => ${this.context.emitArrowExpression(body)}`;
+              ? `${parameter} => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`
+              : `${parameter} => ${this.emitArmArrowExpression(body)}`;
           }
         }
         const unpack = emitSomeRecordUnpack(this.context, arg, payloadFields);
         if (unpack) {
           if (body.kind === "BlockStatement")
-            return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-          return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
+            return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
+          return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.emitArmExpression(body), 4)};\n  }`;
         }
         if (body.kind === "BlockStatement")
-          return `() => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-        return `() => ${this.context.emitArrowExpression(body)}`;
+          return `() => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
+        return `() => ${this.emitArmArrowExpression(body)}`;
       }
       if (arg.kind === "LiteralPattern") {
         if (body.kind === "BlockStatement")
-          return `() => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-        return `() => ${this.context.emitArrowExpression(body)}`;
+          return `() => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
+        return `() => ${this.emitArmArrowExpression(body)}`;
       }
       if (arg.kind === "ArrayPattern" && isSimpleBindingPattern(arg)) {
         const bindingTarget = this.context.emitBindingTarget(arg);
         if (bindingTarget && bindingTarget !== "[]" && bindingTarget !== "{}") {
           const parameter = `({ value: ${bindingTarget} })`;
           if (body.kind === "BlockStatement")
-            return `${parameter} => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-          return `${parameter} => ${this.context.emitArrowExpression(body)}`;
+            return `${parameter} => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
+          return `${parameter} => ${this.emitArmArrowExpression(body)}`;
         }
       } else if (vars.length > 0) {
         const unpack = emitPatternUnpackLines(this.context, pat, "$matched", {
           payloadFields,
         }).join("\n    ");
         if (body.kind === "BlockStatement")
-          return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-        return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
+          return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
+        return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.emitArmExpression(body), 4)};\n  }`;
       }
       if (body.kind === "BlockStatement")
-        return `() => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
-      return `() => ${this.context.emitArrowExpression(body)}`;
+        return `() => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
+      return `() => ${this.emitArmArrowExpression(body)}`;
     }
     if (vars.length > 0 && pat) {
       const unpack =
@@ -710,15 +735,15 @@ ${handler("Success", "onSuccess")}
               payloadFields,
             }).join("\n    ");
       if (body.kind === "BlockStatement") {
-        return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+        return `($matched) => {\n    ${unpack}\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
       }
-      return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.context.emitExpression(body), 4)};\n  }`;
+      return `($matched) => {\n    ${unpack}\n    return ${indentContinuation(this.emitArmExpression(body), 4)};\n  }`;
     }
 
     if (body.kind === "BlockStatement") {
-      return `() => {\n  ${indentContinuation(this.context.emitFunctionBody(body), 2)}\n  }`;
+      return `() => {\n  ${indentContinuation(this.emitArmFunctionBody(body, true), 2)}\n  }`;
     }
-    return `() => ${this.context.emitArrowExpression(body)}`;
+    return `() => ${this.emitArmArrowExpression(body)}`;
   }
 
   private emitIfElseMatch(
@@ -726,6 +751,7 @@ ${handler("Success", "onSuccess")}
     getCondition: (arm: MatchArm) => string,
   ): string {
     const hasBlockArm = arms.some((a) => a.body.kind === "BlockStatement");
+    const singleArm = arms.length === 1;
     if (!hasBlockArm) {
       let code = "";
       for (let i = 0; i < arms.length; i++) {
@@ -735,7 +761,10 @@ ${handler("Success", "onSuccess")}
           (arm.pattern.kind === "WildcardPattern" ||
             arm.pattern.kind === "VariablePattern") &&
           !arm.guard;
-        const body = this.context.emitExpression(arm.body as Expression);
+        const bodyExpr = arm.body as Expression;
+        const body = singleArm
+          ? this.emitArmExpression(bodyExpr)
+          : this.context.emitExpression(bodyExpr);
         if (isDefault) {
           code += body;
           break;
@@ -760,8 +789,8 @@ ${handler("Success", "onSuccess")}
         !arm.guard;
       const inner =
         arm.body.kind === "BlockStatement"
-          ? this.context.emitFunctionBody(arm.body)
-          : `  return ${this.context.emitExpression(arm.body)};`;
+          ? this.emitArmFunctionBody(arm.body, singleArm)
+          : `  return ${singleArm ? this.emitArmExpression(arm.body) : this.context.emitExpression(arm.body)};`;
       if (i === 0) {
         if (isDefault) {
           hasDefault = true;

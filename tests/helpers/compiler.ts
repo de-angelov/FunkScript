@@ -15,7 +15,10 @@ import {
   Record as EffectRecord,
 } from "effect";
 import { match, P } from "ts-pattern";
-import { create as mutativeCreate } from "mutative";
+import {
+  castDraft as mutativeCastDraft,
+  create as mutativeCreate,
+} from "mutative";
 import { jsInterop } from "../../src/interop/js.js";
 import { optionalProperty } from "../../src/interop/record.js";
 import {
@@ -210,6 +213,7 @@ export function getDefaultRuntimeScope(): Record<string, any> {
     match,
     P,
     create: mutativeCreate,
+    castDraft: mutativeCastDraft,
     jsInterop,
     hostConsole,
     fromNullishOr,

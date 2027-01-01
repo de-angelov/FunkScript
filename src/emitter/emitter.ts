@@ -172,6 +172,7 @@ export class Emitter {
   public esToolkitImports = new Set<string>();
   private needsTsPattern = false;
   private mutativeName?: string;
+  private mutativeCastDraftName?: string;
   private debugConsole?: string;
   private pipeName?: string;
   private needsReferenceEquality = false;
@@ -381,6 +382,10 @@ export class Emitter {
     return (this.mutativeName ??= this.freshName("create"));
   }
 
+  public requireMutativeCastDraft(): string {
+    return (this.mutativeCastDraftName ??= this.freshName("castDraft"));
+  }
+
   public requireWithDefault(): void {
     this.needsWithDefault = true;
   }
@@ -469,6 +474,7 @@ export class Emitter {
       checkedCallbackKinds: this.checkedCallbackKinds,
       needsTsPattern: this.needsTsPattern,
       mutativeName: this.mutativeName,
+      mutativeCastDraftName: this.mutativeCastDraftName,
       jsInteropName: this.jsInteropName,
       needsFromNullishOrElse: this.needsFromNullishOrElse,
       needsFromNullishOr: this.needsFromNullishOr,
@@ -774,8 +780,11 @@ export class Emitter {
     return emitFunctionExpression(this, this.expressionTools, expr, name);
   }
 
-  public emitFunctionBody(body: FunctionBody): string {
-    return emitFunctionBodyCode(this, body);
+  public emitFunctionBody(
+    body: FunctionBody,
+    preserveReturnLiterals = false,
+  ): string {
+    return emitFunctionBodyCode(this, body, preserveReturnLiterals);
   }
 
   public emitArrowExpression(expr: Expression): string {
@@ -786,12 +795,19 @@ export class Emitter {
     return emitIndexTarget(this, expr);
   }
 
-  public emitStatement(stmt: Statement): string {
-    return emitStatement(this, stmt);
+  public emitStatement(
+    stmt: Statement,
+    preserveReturnLiterals = false,
+  ): string {
+    return emitStatement(this, stmt, preserveReturnLiterals);
   }
 
-  public emitWhenStatement(stmt: WhenStatement, insideEffect = false): string {
-    return emitWhenStatement(this, stmt, insideEffect);
+  public emitWhenStatement(
+    stmt: WhenStatement,
+    insideEffect = false,
+    preserveReturnLiterals = false,
+  ): string {
+    return emitWhenStatement(this, stmt, insideEffect, preserveReturnLiterals);
   }
 
   public emitMatchExpression(

@@ -15,6 +15,7 @@ export interface HeaderImportsContext {
   checkedCallbackKinds: ReadonlySet<string>;
   needsTsPattern: boolean;
   mutativeName?: string | undefined;
+  mutativeCastDraftName?: string | undefined;
   jsInteropName?: string | undefined;
   needsFromNullishOrElse: boolean;
   needsFromNullishOr: boolean;
@@ -140,12 +141,23 @@ export function emitHeaderImports(ctx: HeaderImportsContext): string {
   if (ctx.needsTsPattern) {
     header += `import { match, P } from "ts-pattern";\n`;
   }
-  if (ctx.mutativeName) {
-    const spec =
-      ctx.mutativeName === "create"
-        ? "create"
-        : "create as " + ctx.mutativeName;
-    header += `import { ${spec} } from "mutative";\n`;
+  if (ctx.mutativeName || ctx.mutativeCastDraftName) {
+    const specs: string[] = [];
+    if (ctx.mutativeName) {
+      specs.push(
+        ctx.mutativeName === "create"
+          ? "create"
+          : `create as ${ctx.mutativeName}`,
+      );
+    }
+    if (ctx.mutativeCastDraftName) {
+      specs.push(
+        ctx.mutativeCastDraftName === "castDraft"
+          ? "castDraft"
+          : `castDraft as ${ctx.mutativeCastDraftName}`,
+      );
+    }
+    header += `import { ${specs.join(", ")} } from "mutative";\n`;
   }
   if (ctx.jsInteropName) {
     header += `import { jsInterop as ${ctx.jsInteropName} } from "funkscript/js";\n`;

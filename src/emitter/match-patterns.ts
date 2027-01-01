@@ -26,8 +26,12 @@ export type RecordFieldInfo = {
 export interface MatchEmitterContext {
   readonly sourceNames: ReadonlySet<string>;
   emitExpression(expression: Expression): string;
-  emitFunctionBody(body: FunctionBody): string;
+  emitFunctionBody(
+    body: FunctionBody,
+    preserveReturnLiterals?: boolean,
+  ): string;
   emitArrowExpression(expression: Expression): string;
+  withNonContextualRecord?<T>(fn: () => T): T;
   emitBindingTarget(target: BindingTarget | Pattern): string;
   emitStringLiteral(literal: StringLiteral): string;
   recordField(expression: Expression): RecordFieldInfo | undefined;

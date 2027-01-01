@@ -104,7 +104,7 @@ export label = (s: Status) =>
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(
-        `.with({ _tag: "Pending" }, () => "waiting")`,
+        `.with({ _tag: "Pending" }, () => "waiting" as const)`,
       );
       expect(res.typescript).toContain(`.with({ _tag: "Active" },`);
     });

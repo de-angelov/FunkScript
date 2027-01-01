@@ -14,6 +14,27 @@ import type { EmitterOptions } from "./emitter-options.js";
 import { indentContinuation } from "./indent.js";
 import { emitRecordExpression } from "./records.js";
 
+/**
+ * Plain primitive literals whose literal type TypeScript widens inside generic
+ * callback positions (such as ts-pattern `.with()` / `.otherwise()`).
+ */
+export function isNarrowableLiteral(expr: Expression): boolean {
+  if (expr.kind === "BooleanLiteral" || expr.kind === "NumberLiteral") {
+    return true;
+  }
+  if (
+    expr.kind === "StringLiteral" &&
+    expr.parts.every((part) => part.kind === "StringRawPart")
+  ) {
+    return true;
+  }
+  return (
+    expr.kind === "UnaryExpression" &&
+    expr.operator === "-" &&
+    expr.argument.kind === "NumberLiteral"
+  );
+}
+
 export interface EmitterHelperHost {
   readonly options: EmitterOptions;
   readonly emitCtx: EmitContext;
@@ -21,11 +42,16 @@ export interface EmitterHelperHost {
   withEmitContext<T>(patch: Partial<EmitContext>, fn: () => T): T;
   emitExpression(expr: Expression): string;
   emitInTryContext(expr: Expression): string;
-  emitStatement(stmt: import("../ast/types.js").Statement): string;
+  emitStatement(
+    stmt: import("../ast/types.js").Statement,
+    preserveReturnLiterals?: boolean,
+  ): string;
   emitIdentifier(identifier: Identifier | UpperIdentifier): string;
   freshName(name: string): string;
   generatedReference(name: string, siteOffset?: number): string;
   requireMutative(): string;
+  requireMutativeCastDraft(): string;
+  isPrimitive(expr: Expression): boolean;
   addEffectImport(name: string): void;
   requireOptionalProperty(): void;
   markDebugConsole(logger: string): void;
@@ -77,12 +103,22 @@ export function emitBindingTargetCode(
 export function emitFunctionBodyCode(
   host: EmitterHelperHost,
   body: FunctionBody,
+  preserveReturnLiterals = false,
 ): string {
-  const indentReturned = (expr: Expression) =>
-    indentContinuation(host.emitExpression(expr), 2);
+  const indentReturned = (expr: Expression) => {
+    const emitted = indentContinuation(host.emitExpression(expr), 2);
+    return preserveReturnLiterals && isNarrowableLiteral(expr)
+      ? `${emitted} as const`
+      : emitted;
+  };
   if (body.kind === "BlockStatement") {
     const stmts = body.statements
-      .map((s) => indentContinuation(`  ${host.emitStatement(s)}`, 2))
+      .map((s) =>
+        indentContinuation(
+          `  ${host.emitStatement(s, preserveReturnLiterals)}`,
+          2,
+        ),
+      )
       .join("\n");
     const isUnit =
       body.finalExpression &&
@@ -175,6 +211,8 @@ export function emitRecordExpressionWithHost(
       withClearPendingTryRecord: (fn) =>
         host.withEmitContext({ pendingTryRecord: false }, fn),
       requireMutative: () => host.requireMutative(),
+      requireMutativeCastDraft: () => host.requireMutativeCastDraft(),
+      isPrimitive: (expression) => host.isPrimitive(expression),
       emitExpression: (expression) => host.emitExpression(expression),
       emitInTryContext: (expression) => host.emitInTryContext(expression),
       emitIdentifier: (identifier) => host.emitIdentifier(identifier),

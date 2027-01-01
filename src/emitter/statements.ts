@@ -1,6 +1,7 @@
 import { temporaryNames } from "./local-bindings.js";
 import { EFFECT_BUILTIN_MODULES } from "../effect-modules.js";
 import type {
+  AssignmentStatement,
   BindingDeclaration,
   BindingTarget,
   BlockStatement,
@@ -17,20 +18,41 @@ import type {
   Statement,
   WhenStatement,
 } from "../ast/types.js";
+import { isNarrowableLiteral } from "./emitter-helpers.js";
 import { indentContinuation } from "./indent.js";
+
+function getAssignmentRootName(
+  target: AssignmentStatement["target"],
+): string | undefined {
+  if (target.kind === "Identifier") return target.name;
+  if (target.kind === "DotPathExpression") return target.path[0]?.name;
+  let current: Expression = target.object;
+  while (
+    current.kind === "MemberExpression" ||
+    current.kind === "IndexExpression"
+  ) {
+    current = current.object;
+  }
+  return current.kind === "Identifier" ? current.name : undefined;
+}
 
 export interface StatementEmitterContext {
   emitExpression(expr: Expression): string;
   emitEffectBlockExpression(expr: EffectBlockExpression): string;
   emitParBlockExpression(expr: ParBlockExpression): string;
   trackEffectBinding(target: BindingTarget, effect: Expression): void;
-  emitFunctionBody(body: FunctionBody): string;
+  emitFunctionBody(
+    body: FunctionBody,
+    preserveReturnLiterals?: boolean,
+  ): string;
   emitBindingDeclaration(decl: BindingDeclaration): string;
   emitBindingTarget(target: BindingTarget | Pattern): string;
   collectBindingNames(target: BindingTarget | Pattern): string[];
   emitJsExpression(expr: JsExpression): string;
   emitMemberProperty(expr: MemberExpression): string;
   activeDraftParams: Set<string>;
+  requireMutativeCastDraft(): string;
+  isPrimitive(expr: Expression): boolean;
   markEffectScopes?: boolean | undefined;
   elidedEffectScopeOffsets?: ReadonlySet<number> | undefined;
   disableEffectScopeElision?: boolean | undefined;
@@ -61,6 +83,7 @@ export function emitIndexTarget(
 export function emitStatement(
   ctx: StatementEmitterContext,
   stmt: Statement,
+  preserveReturnLiterals = false,
 ): string {
   if (stmt.kind === "BindingDeclaration") {
     return ctx.emitBindingDeclaration(stmt);
@@ -72,7 +95,17 @@ export function emitStatement(
         : stmt.target.kind === "IndexExpression"
           ? emitIndexTarget(ctx, stmt.target)
           : stmt.target.path.map((p) => p.name).join(".");
-    return `${target} = ${ctx.emitExpression(stmt.value)};`;
+    const rootName = getAssignmentRootName(stmt.target);
+    const isDraftMutation =
+      stmt.target.kind !== "Identifier" &&
+      rootName !== undefined &&
+      ctx.activeDraftParams.has(rootName);
+    const valueCode = ctx.emitExpression(stmt.value);
+    const rhs =
+      isDraftMutation && !ctx.isPrimitive(stmt.value)
+        ? `${ctx.requireMutativeCastDraft()}(${valueCode})`
+        : valueCode;
+    return `${target} = ${rhs};`;
   }
   if (stmt.kind === "ReturnStatement") {
     if (
@@ -83,6 +116,9 @@ export function emitStatement(
       return "return;";
     }
     const arg = ctx.emitExpression(stmt.argument);
+    if (preserveReturnLiterals && isNarrowableLiteral(stmt.argument)) {
+      return `return ${arg} as const;`;
+    }
     if (
       stmt.argument.kind === "BinaryExpression" ||
       (arg.startsWith("(") && arg.endsWith(")"))
@@ -92,7 +128,7 @@ export function emitStatement(
     return `return (${arg});`;
   }
   if (stmt.kind === "WhenStatement") {
-    return emitWhenStatement(ctx, stmt);
+    return emitWhenStatement(ctx, stmt, false, preserveReturnLiterals);
   }
   return `${ctx.emitExpression(stmt.expression)};`;
 }
@@ -101,6 +137,7 @@ export function emitWhenStatement(
   ctx: StatementEmitterContext,
   stmt: WhenStatement,
   insideEffect = false,
+  preserveReturnLiterals = false,
 ): string {
   const cond = ctx.emitExpression(stmt.condition);
   if (stmt.isEarlyReturn) {
@@ -115,11 +152,18 @@ export function emitWhenStatement(
     ) {
       return `if (${cond}) return yield* ${emitEffectCall(ctx, consequence)};`;
     }
-    return `if (${cond}) return ${ctx.emitExpression(consequence)};`;
+    const emitted = ctx.emitExpression(consequence);
+    const rhs =
+      !insideEffect &&
+      preserveReturnLiterals &&
+      isNarrowableLiteral(consequence)
+        ? `${emitted} as const`
+        : emitted;
+    return `if (${cond}) return ${rhs};`;
   }
   const body = stmt.consequent as BlockStatement;
   const stmts = body.statements
-    .map((s) => "  " + emitStatement(ctx, s))
+    .map((s) => "  " + emitStatement(ctx, s, preserveReturnLiterals))
     .join("\n");
   const ret =
     body.finalExpression &&

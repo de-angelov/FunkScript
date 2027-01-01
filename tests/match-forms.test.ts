@@ -330,9 +330,9 @@ export label = (code: Number) =>
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain("match(code)");
-      expect(res.typescript).toContain('.with(1, () => "one")');
-      expect(res.typescript).toContain('.with(2, () => "two")');
-      expect(res.typescript).toContain('.otherwise(() => "other")');
+      expect(res.typescript).toContain('.with(1, () => "one" as const)');
+      expect(res.typescript).toContain('.with(2, () => "two" as const)');
+      expect(res.typescript).toContain('.otherwise(() => "other" as const)');
     });
 
     it("emits .exhaustive() when a wildcard arm is guarded", async () => {
@@ -576,7 +576,7 @@ export httpStatusGroup = (code) =>
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain("P.union(200, 201, 204)");
       expect(res.typescript).toContain("P.union(400, 401, 404)");
-      expect(res.typescript).toContain('.otherwise(() => "unknown")');
+      expect(res.typescript).toContain('.otherwise(() => "unknown" as const)');
 
       const fn = evaluateTsFunction(res.typescript, "httpStatusGroup");
       expect(fn(200)).toBe("success");
@@ -831,10 +831,10 @@ export classify = (event: Event) =>
 
       const res = await Effect.runPromise(compileString(code));
       expect(res.typescript).toContain(
-        '.with({ type: "checkout.session.completed" }, (event) => event.data.object.amount_total > 1000, (event) => "vip")',
+        '.with({ type: "checkout.session.completed" }, (event) => event.data.object.amount_total > 1000, (event) => "vip" as const)',
       );
       expect(res.typescript).toContain(
-        '.with({ type: "checkout.session.completed" }, (event) => "standard")',
+        '.with({ type: "checkout.session.completed" }, (event) => "standard" as const)',
       );
 
       const fn = evaluateTsFunction(res.typescript, "classify");
@@ -1198,6 +1198,219 @@ export total = (item: Item): Number =>
       const total = evaluateTsFunction(result.typescript, "total");
       expect(total({ kind: "a", value: 4 })).toBe(8);
       expect(total({ kind: "other" })).toBe(0);
+    });
+  });
+
+  describe("12. Literal Union Preservation in Match Expressions", () => {
+    it("preserves string-literal unions across return types, typed bindings, call args, inferred returns, and nested/pipeline matches", async () => {
+      const source = `export schema FeedTab = "global" | "following" | "tag"
+
+export schema Route =
+  | Home
+  | Following
+  | Tag(name: String)
+
+export acceptTab = (tab: FeedTab): String => tab
+
+export feedName = (following: Boolean): FeedTab =>
+  match following
+    | true => "following"
+    | false => "global"
+
+export pickTab = (activeTag: String, following: Boolean): FeedTab =>
+  activeFeed: FeedTab = match activeTag #! ""
+    | true => "tag"
+    | false => feedName(following)
+  => activeFeed
+
+export inferredFeed = (following: Boolean) =>
+  match following
+    | true => "following"
+    | false => "global"
+
+export useInferred = (following: Boolean): FeedTab => inferredFeed(following)
+
+export directArg = (following: Boolean): String =>
+  acceptTab(
+    match following
+      | true => "following"
+      | false => "global"
+  )
+
+export untypedBindingArg = (following: Boolean): String =>
+  tab = match following
+    | true => "following"
+    | false => "global"
+  => acceptTab(tab)
+
+export nestedAndPipe = (route: Route, following: Boolean): FeedTab =>
+  match route
+    | Home =>
+      following |> match
+        | true => "following"
+        | false => "global"
+    | Following => "following"
+    | Tag(_) => "tag"
+
+export blockArms = (activeTag: String, following: Boolean): FeedTab =>
+  match activeTag #! ""
+    | true =>
+      note = "using tag"
+      "tag"
+    | false =>
+      => feedName(following)`;
+
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "match-literal-union.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+
+      const compiled = await Effect.runPromise(
+        compileString(source, "match-literal-union.fun"),
+      );
+      const mod = evaluateTsExports(compiled.typescript);
+      expect(mod.feedName(true)).toBe("following");
+      expect(mod.feedName(false)).toBe("global");
+      expect(mod.pickTab("news", false)).toBe("tag");
+      expect(mod.pickTab("", true)).toBe("following");
+      expect(mod.useInferred(false)).toBe("global");
+      expect(mod.directArg(true)).toBe("following");
+      expect(mod.untypedBindingArg(false)).toBe("global");
+      expect(mod.nestedAndPipe({ _tag: "Home" }, true)).toBe("following");
+      expect(mod.nestedAndPipe({ _tag: "Tag", name: "x" }, false)).toBe("tag");
+      expect(mod.blockArms("news", false)).toBe("tag");
+      expect(mod.blockArms("", true)).toBe("following");
+
+      const earlyReturnSource = `export schema FeedTab = "global" | "following" | "tag"
+
+export blockWithWhen = (activeTag: String): FeedTab =>
+  match activeTag #! ""
+    | true =>
+      when activeTag #= "all" => "global"
+      "tag"
+    | false => "following"`;
+      const checkedEarly = await Effect.runPromise(
+        typeCheckSource(earlyReturnSource, "match-early-return-literal.fun", {
+          allowEarlyReturns: true,
+        }),
+      );
+      expect(checkedEarly.success, checkedEarly.formattedOutput).toBe(true);
+    });
+
+    it("preserves numeric and boolean literal unions and subjectless match literal unions", async () => {
+      const source = `ts { export type Sign = -1 | 0 | 1; export type OnlyTrue = true; }
+export schema HttpCode = 200 | 404 | 500
+export schema FeedTab = "global" | "following" | "tag"
+
+export acceptTab = (tab: FeedTab): String => tab
+
+export signOf = (n: Number): Sign =>
+  match n
+    | 0 => 0
+    | 1 => 1
+    | _ => -1
+
+export httpCode = (ok: Boolean): HttpCode =>
+  match ok
+    | true => 200
+    | false => 500
+
+export alwaysTrue = (n: Number): OnlyTrue =>
+  match n
+    | 0 => true
+    | _ => true
+
+export subjectlessTernary = (activeTag: String, following: Boolean): FeedTab =>
+  match
+    | activeTag #! "" => "tag"
+    | following => "following"
+    | _ => "global"
+
+export subjectlessDirectArg = (activeTag: String, following: Boolean): String =>
+  acceptTab(
+    match
+      | activeTag #! "" => "tag"
+      | _ => subjectlessTernary("", following)
+  )
+
+export subjectlessBlock = (flag: Boolean): FeedTab =>
+  match
+    | flag =>
+      label = "picked"
+      "following"
+    | _ => "global"
+
+export singleArmSubjectless = (flag: Boolean) =>
+  match
+    | flag => "tag"
+
+export useSingleArm = (flag: Boolean): FeedTab => singleArmSubjectless(flag)
+
+export mixedWithString = (flag: Boolean, fallback: String): String =>
+  match flag
+    | true => "tag"
+    | false => fallback
+
+export discriminatedRecordBinding = (ok: Boolean) =>
+  result: { status: "ok", value: Number } | { status: "err", message: String } = match ok
+    | true => { status: "ok", value: 42 }
+    | false => { status: "err", message: "boom" }
+  => result`;
+
+      const checked = await Effect.runPromise(
+        typeCheckSource(source, "match-numeric-subjectless.fun"),
+      );
+      expect(checked.success, checked.formattedOutput).toBe(true);
+
+      const compiled = await Effect.runPromise(
+        compileString(source, "match-numeric-subjectless.fun"),
+      );
+      const mod = evaluateTsExports(compiled.typescript);
+      expect(mod.signOf(0)).toBe(0);
+      expect(mod.signOf(1)).toBe(1);
+      expect(mod.signOf(-5)).toBe(-1);
+      expect(mod.httpCode(true)).toBe(200);
+      expect(mod.httpCode(false)).toBe(500);
+      expect(mod.alwaysTrue(1)).toBe(true);
+      expect(mod.subjectlessTernary("news", false)).toBe("tag");
+      expect(mod.subjectlessTernary("", true)).toBe("following");
+      expect(mod.subjectlessTernary("", false)).toBe("global");
+      expect(mod.subjectlessDirectArg("", false)).toBe("global");
+      expect(mod.subjectlessBlock(true)).toBe("following");
+      expect(mod.useSingleArm(true)).toBe("tag");
+      expect(mod.mixedWithString(false, "custom")).toBe("custom");
+      expect(mod.discriminatedRecordBinding(true)).toEqual({
+        status: "ok",
+        value: 42,
+      });
+    });
+
+    it("rejects invalid string or numeric literals returned from match against a literal union", async () => {
+      const invalidString = `export schema FeedTab = "global" | "following" | "tag"
+
+export badFeed = (following: Boolean): FeedTab =>
+  match following
+    | true => "following"
+    | false => "other"`;
+
+      const checkedString = await Effect.runPromise(
+        typeCheckSource(invalidString, "match-invalid-string-literal.fun"),
+      );
+      expect(checkedString.success).toBe(false);
+      expect(checkedString.formattedOutput).toContain('"other"');
+
+      const invalidNumber = `export schema Code = 200 | 404
+
+export badCode = (ok: Boolean): Code =>
+  match ok
+    | true => 200
+    | false => 500`;
+
+      const checkedNumber = await Effect.runPromise(
+        typeCheckSource(invalidNumber, "match-invalid-number-literal.fun"),
+      );
+      expect(checkedNumber.success).toBe(false);
+      expect(checkedNumber.formattedOutput).toContain("500");
     });
   });
 });

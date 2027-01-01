@@ -12,6 +12,7 @@ import type {
   TypeParameter,
 } from "../ast/types.js";
 import type { ImmutableProgramFacts } from "../semantic/checked-program.js";
+import type { EmitContext } from "./context.js";
 import { sourceNames } from "./local-bindings.js";
 import { MatchEmitter, type RecordFieldInfo } from "./match.js";
 import { emitTaggedMatch } from "./tagged-match.js";
@@ -31,8 +32,12 @@ export interface MatchContextHost {
   >;
   readonly sourceProgram: import("../ast/types.js").Program | undefined;
   emitExpression(expr: Expression): string;
-  emitFunctionBody(body: FunctionBody): string;
+  emitFunctionBody(
+    body: FunctionBody,
+    preserveReturnLiterals?: boolean,
+  ): string;
   emitArrowExpression(expr: Expression): string;
+  withEmitContext<T>(patch: Partial<EmitContext>, fn: () => T): T;
   emitBindingTarget(target: BindingTarget | Pattern): string;
   emitStringLiteral(lit: StringLiteral): string;
   emitTypeParameters(
@@ -58,8 +63,11 @@ export function emitMatchWithContext(
 ): string {
   return new MatchEmitter({
     emitExpression: (expression) => host.emitExpression(expression),
-    emitFunctionBody: (body) => host.emitFunctionBody(body),
+    emitFunctionBody: (body, preserveReturnLiterals) =>
+      host.emitFunctionBody(body, preserveReturnLiterals),
     emitArrowExpression: (expression) => host.emitArrowExpression(expression),
+    withNonContextualRecord: (fn) =>
+      host.withEmitContext({ contextualRecord: false }, fn),
     emitBindingTarget: (target) => host.emitBindingTarget(target),
     emitStringLiteral: (literal) => host.emitStringLiteral(literal),
     recordField: (expression) => host.recordField(expression),

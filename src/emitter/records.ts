@@ -26,6 +26,8 @@ export interface RecordEmitterContext {
   forwardOptionalProperties?: ReadonlySet<number> | undefined;
   withClearPendingTryRecord<T>(fn: () => T): T;
   requireMutative(): string;
+  requireMutativeCastDraft(): string;
+  isPrimitive(expr: Expression): boolean;
   emitExpression(expr: Expression): string;
   emitInTryContext(expr: Expression): string;
   emitIdentifier(identifier: Identifier | UpperIdentifier): string;
@@ -74,7 +76,11 @@ export function emitRecordExpression(
           const entry = expr.entries[i];
           if (!entry || entry.kind !== "DotPathEntry") break;
           const path = entry.path.map((p) => p.name).join(".");
-          mutations.push(`.${path} = ${ctx.emitExpression(entry.value)};`);
+          const valueCode = ctx.emitExpression(entry.value);
+          const rhs = ctx.isPrimitive(entry.value)
+            ? valueCode
+            : `${ctx.requireMutativeCastDraft()}(${valueCode})`;
+          mutations.push(`.${path} = ${rhs};`);
           i++;
         }
         if (mutations.length) {

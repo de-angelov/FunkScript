@@ -1661,8 +1661,10 @@ export describeShape = (shape: Shape) =>
       expect(res.typescript).toContain(
         `const [w, h] = Object.values(__match0);`,
       );
-      expect(res.typescript).toContain(`.with({ _tag: "Point" }, () => 0)`);
-      expect(res.typescript).toContain(`.otherwise(() => -1)`);
+      expect(res.typescript).toContain(
+        `.with({ _tag: "Point" }, () => 0 as const)`,
+      );
+      expect(res.typescript).toContain(`.otherwise(() => -1 as const)`);
     });
 
     it("compiles exhaustive pattern matching without otherwise arm", async () => {
@@ -1694,11 +1696,13 @@ export boolToString = (flag: Boolean) =>
 `.trim();
 
       const res = await Effect.runPromise(compileString(code));
-      expect(res.typescript).toContain(`.with(200, () => "ok")`);
-      expect(res.typescript).toContain(`.with(404, () => "not found")`);
-      expect(res.typescript).toContain(`.otherwise(() => "error")`);
-      expect(res.typescript).toContain(`.with(true, () => "yes")`);
-      expect(res.typescript).toContain(`.otherwise(() => "no")`);
+      expect(res.typescript).toContain(`.with(200, () => "ok" as const)`);
+      expect(res.typescript).toContain(
+        `.with(404, () => "not found" as const)`,
+      );
+      expect(res.typescript).toContain(`.otherwise(() => "error" as const)`);
+      expect(res.typescript).toContain(`.with(true, () => "yes" as const)`);
+      expect(res.typescript).toContain(`.otherwise(() => "no" as const)`);
     });
 
     it("compiles subjectless boolean match expressions to ternary chains", async () => {
