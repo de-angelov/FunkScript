@@ -230,10 +230,11 @@ These three conventions are easy to miss when translating TypeScript habits:
 - **Use the service-layer sugar:** define the contract with `export service S = { ... }`,
   then implement with `S { ... }` (pure) or `S { effect { ... } }` (acquires services
   or resources), piping dependencies with `|> provide(SLive)`. Avoid hand-writing
-  `Layer.effect(S, effect { ... })` unless you need an escape hatch. Direct accessor
-  calls (`x <- Service.method(...)`) work as standalone binds in an `effect { ... }`
-  block; inside a `match` arm or before a piped combinator (`|> Effect.filterOrFail`),
-  bind `service <- Service` first and call `service.method(...)`.
+  `Layer.effect(S, effect { ... })` unless you need an escape hatch. Non-generic
+  FunkScript service accessors (`Service.method(...)`) work directly in `<-` binds,
+  inside `match` arms, before piped combinators (`Articles.get(slug, id) |> filterOrFail(...)`),
+  and in standalone Effect expressions; bind `service <- Service` only for generic
+  services or when reusing one bound instance across multiple calls.
 - **Pipe through bare companion stages:** when the receiver type is proven, write
   `xs |> filter(f) |> map(g) |> join(", ")`, `name |> trim |> toLowerCase`,
   `opt |> getOrElse(() => "")`, or
@@ -241,8 +242,8 @@ These three conventions are easy to miss when translating TypeScript habits:
   non-pipeline calls qualified (`Effect.succeed`, `Effect.fail`, `Option.some`,
   `Option.none()`, `Layer.mergeAll`). Qualify a pipeline stage only when the receiver
   is `Unknown`/a union or the checker cannot prove the companion (e.g. a raw SQL
-  `Statement` before it is run, `api.tags() |> Effect.result`, or the curried generic
-  `Schema.decodeUnknownOption` result whose bare `getOrElse` stage infers `never`).
+  `Statement` before it is run, or the curried generic `Schema.decodeUnknownOption`
+  result whose bare `getOrElse` stage infers `never`).
 - **Extract small typed boundary helpers when 2+ callers repeat the same wrapper:**
   for shared API command wrappers that map success and failure to distinct message
   variants, use separate `Ok` and `Fail` type parameters (`callApi = <A, E, Ok, Fail>(run: (api: ApiClient) => Effect<A, E>, onSuccess: (r: A) => Ok, onFailure: (msg: String) => Fail): Effect<Ok | Fail> => ...`)
