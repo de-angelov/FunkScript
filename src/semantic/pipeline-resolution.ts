@@ -14,6 +14,11 @@ import {
   pipelineCompanionCandidates,
   type PipelineCompanionModule,
 } from "./pipeline-catalog.js";
+import {
+  qualifySchemaCheckArg,
+  SCHEMA_STANDALONE_STAGES,
+  SCHEMA_UPPER_STAGES,
+} from "./schema-pipeline-helpers.js";
 
 export const STRING_COMPANION_METHODS = new Set([
   ...PIPELINE_COMPANION_CATALOG.String,
@@ -119,6 +124,8 @@ export function isPipelineRunner(
 
 function bareStageName(stage: Expression): string | undefined {
   if (stage.kind === "Identifier") return stage.name;
+  if (stage.kind === "UpperIdentifier" && SCHEMA_UPPER_STAGES.has(stage.name))
+    return stage.name;
   if (stage.kind === "CallExpression" && stage.callee.kind === "Identifier")
     return stage.callee.name;
   return undefined;
@@ -209,6 +216,7 @@ interface PipelineResolutionContext {
   onAmbiguousPipeline?: (() => void) | undefined;
   sourceType(source: Expression): TypeNode | undefined;
   isLocalName(name: string): boolean;
+  isSchemaName?: ((name: string) => boolean) | undefined;
   isEffectModule(name: string): boolean;
   isUserBinding(name: string, siteOffset?: number): boolean;
   effectImports: Set<string>;
@@ -332,6 +340,14 @@ export class PipelineResolver {
     if (source.kind === "BooleanLiteral") return "Boolean";
     if (source.kind === "RecordExpression") return "Record";
     if (source.kind === "FunctionExpression") return "Function";
+    if (source.kind === "SchemaExpression") return "Schema";
+    if (
+      source.kind === "UpperIdentifier" &&
+      !this.context.isLocalName(source.name) &&
+      this.context.isSchemaName?.(source.name)
+    ) {
+      return "Schema";
+    }
     if (
       source.kind === "EffectBlockExpression" ||
       source.kind === "JsExpression"
@@ -564,6 +580,17 @@ export class PipelineResolver {
               args: wrapStructMethodArgs(stage.args, stage.span),
             };
           }
+          if (module === "Schema" && method === "check") {
+            return {
+              ...stage,
+              callee: member,
+              args: stage.args.map((arg) =>
+                qualifySchemaCheckArg(arg, this.context.isUserBinding, () => {
+                  this.context.effectImports.add("Schema");
+                }),
+              ),
+            };
+          }
           return { ...stage, callee: member };
         }
         if (stage.kind === "Identifier" || stage.kind === "UpperIdentifier")
@@ -611,6 +638,16 @@ export class PipelineResolver {
                 ...stage.callee,
                 property: { ...prop, name: "decodeUnknownEffect" },
               },
+            };
+          }
+          if (companion === "Schema" && prop.name === "check") {
+            return {
+              ...stage,
+              args: stage.args.map((arg) =>
+                qualifySchemaCheckArg(arg, this.context.isUserBinding, () => {
+                  this.context.effectImports.add("Schema");
+                }),
+              ),
             };
           }
           if (
@@ -681,6 +718,7 @@ export class PipelineResolver {
       (module) =>
         module !== "Schema" ||
         name === "decode" ||
+        SCHEMA_STANDALONE_STAGES.has(name) ||
         preferredCompanion === "Schema",
     );
     // Ambiguous candidates return undefined so the caller reports a diagnostic.

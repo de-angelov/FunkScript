@@ -275,9 +275,11 @@ function inferInitialCompanion(
   // TypeScript type is the decoded value (string), not the schema module.
   // Preserve the syntactic proof so schema combinators can resolve.
   if (
-    s0.kind === "MemberExpression" &&
-    s0.object.kind === "UpperIdentifier" &&
-    s0.object.name === "Schema"
+    s0.kind === "SchemaExpression" ||
+    (s0.kind === "UpperIdentifier" && schemaNames.has(s0.name)) ||
+    (s0.kind === "MemberExpression" &&
+      s0.object.kind === "UpperIdentifier" &&
+      s0.object.name === "Schema")
   ) {
     return "Schema";
   }

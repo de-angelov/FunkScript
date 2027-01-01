@@ -18,6 +18,7 @@ type Context = Pick<
   | "bindings"
   | "emitExpression"
   | "emitMutativeRecipe"
+  | "facts"
   | "getTypeNodeForExpression"
   | "isUserBinding"
   | "options"
@@ -51,6 +52,9 @@ export function emitPipelineExpression(
     sourceType: (source) => ctx.getTypeNodeForExpression(source),
     isLocalName: (name) =>
       ctx.variableTypeScopes.some((scope) => scope.has(name)),
+    isSchemaName: (name) =>
+      ctx.facts.runtimeSchemaNames.has(name) ||
+      Boolean(ctx.options.importedSchemas?.has(name)),
     isUserBinding: (name, siteOffset) => ctx.isUserBinding(name, siteOffset),
     requireEffect: (siteOffset) => ctx.requireEffect(siteOffset),
     effectImports: tools.effectImports,
