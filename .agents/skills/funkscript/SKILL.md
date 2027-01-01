@@ -129,13 +129,14 @@ See [the same authorization check in both styles](https://denisangelov.xyz/FunkS
 
 ## Railway-Oriented Programming and Pipelines
 
-- Prefer `|>` for a linear flow of transformations. Read the stages in execution order and keep a named binding when it explains a domain concept or is used more than once. Design as data flow: start from the input shape and make each stage small and pure.
-- Prefer bare companion stages when the receiver type proves them (`xs |> map(f)`, `name |> trim`). Qualify only when `funkscript check` reports ambiguity or the receiver is `Unknown`/a union (`Array.map`, `Effect.map`, `Option.map`).
+- Prefer `|>` for a linear flow of transformations — never use JS `.pipe(...)` (write `UserResponse |> HttpApiSchema.status(201)`, not `UserResponse.pipe(...)`). Read the stages in execution order and keep a named binding when it explains a domain concept or is used more than once. Design as data flow: start from the input shape and make each stage small and pure.
+- Prefer bare companion stages when the receiver type proves them (`xs |> map(f)`, `xs |> flatten`, `name |> trim`, `text |> length`, `opt |> getOrElse(() => "")`, `opt |> isSome`, `op |> filterOrFail(p, err)`). Qualify only when `funkscript check` reports ambiguity or the receiver is `Unknown`/a union (`Array.map`, `Effect.map`, `Effect.result`, `Effect.filterOrFail`, `Option.map`).
 - Keep one runtime boundary per handler or program: `Effect.runPromise`/`Effect.runCallback` at a React Router action/loader or entry point, never inside an `effect { ... }` block or a render.
 - Prefer a direct call for a single operation. A pipe can help when it makes a data-last helper read in order, as in `found |> requireResource("user")`.
-- Use `|>>` when the next stage takes a thunk. For example, `commitSearch() |>> sync` builds an Effect that invokes `commitSearch` when run. Use `|>` for later stages that take the Effect value itself.
+- Use `|>>` when the next stage takes a thunk. For example, `commitSearch() |>> sync` builds an Effect that invokes `commitSearch` when run. Avoid `Effect.succeed(fn())` for function calls (triggers `EAGER_SUCCEED`); use `fn() |>> sync` or `Effect.sync(() => fn())`. Use `|>` for later stages that take the Effect value itself.
 - Keep expected failures in `Result<A, E>` for synchronous work or `Effect<A, E, R>` for workflows that need effects or services. Use `Option<A>` for absence when the caller needs no error detail.
-- Within a pipeline, use `map` for a pure success transformation and `flatMap` when the next stage returns the same kind of container (`Result` to `Result` or `Effect` to `Effect`). A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `|> catch` when the caller has a fallback for that specific error. Let other failures propagate to the caller.
+- Within a pipeline, use `map` for a pure success transformation and `flatMap` when the next stage returns the same kind of container (`Result` to `Result` or `Effect` to `Effect`). A failure skips the remaining success stages. Translate failures with `mapError` at a domain boundary and recover with `|> catch` when the caller has a fallback for that specific tagged error (`|> catch` requires tagged arms such as `| NotFound(e) => ...`, not an untagged callback or `| cause => ...`). Let other failures propagate to the caller.
+- Prefer native `match` over `Effect.match({ onSuccess, onFailure })`. For untagged or catch-all outcome mapping (such as SPA commands mapping any API error into a UI message), convert with `|> result` (or `|> Effect.result`) and match the Effect `Result` natively with `Success({ success })` and `Failure({ failure })`.
 - Use an `effect { ... }` block when later steps need several earlier values. Keep effects composed until the runtime boundary. For cancellable work started by a React effect, `Effect.runCallback` returns the function React can call during cleanup.
 - When returning the final effect's success value unchanged, prefer `=> result <- operation()` as the last statement. If `rules.allowEffectReturnBind` is `false`, keep `result <- operation()` and `=> result` on separate lines. Use `=> expression` to return a computed value.
 
@@ -220,6 +221,7 @@ typed `.ts` helper; do not rewrite the feature in TypeScript.
 
 These three conventions are easy to miss when translating TypeScript habits:
 
+- **Keep imports minimal:** `Effect<A, E, R>`, `Option<A>`, and `Result<A, E>` are built-in FunkScript types. Do not import `Effect`, `Option`, or `Array` from `"effect"` merely for type annotations, `effect { ... }` blocks, or bare companion stages (`|> map`, `|> getOrElse`, `|> isSome`, `|> flatten`, `|> length`). Import them only when calling qualified constructors or helpers (`Effect.succeed`, `Effect.fail`, `Effect.result`, `Option.some`, `Option.none()`).
 - **Local imports use source paths:** `import { Database } from "./database.fun"`,
   `import { Page } from "./page.funx"`, `import { UserBody } from "./payloads.fun"`.
   The compiler emits `.js` specifiers for runtime modules; `.js` specifiers are also
@@ -228,18 +230,28 @@ These three conventions are easy to miss when translating TypeScript habits:
 - **Use the service-layer sugar:** define the contract with `export service S = { ... }`,
   then implement with `S { ... }` (pure) or `S { effect { ... } }` (acquires services
   or resources), piping dependencies with `|> provide(SLive)`. Avoid hand-writing
-  `Layer.effect(S, effect { ... })` unless you need an escape hatch.
+  `Layer.effect(S, effect { ... })` unless you need an escape hatch. Direct accessor
+  calls (`x <- Service.method(...)`) work as standalone binds in an `effect { ... }`
+  block; inside a `match` arm or before a piped combinator (`|> Effect.filterOrFail`),
+  bind `service <- Service` first and call `service.method(...)`.
 - **Pipe through bare companion stages:** when the receiver type is proven, write
-  `xs |> filter(f) |> map(g) |> join(", ")`, `name |> trim |> toLowerCase`, or
+  `xs |> filter(f) |> map(g) |> join(", ")`, `name |> trim |> toLowerCase`,
+  `opt |> getOrElse(() => "")`, or
   `operation |> mapError(toDomainError) |> provide(Live)`. Keep constructors and
   non-pipeline calls qualified (`Effect.succeed`, `Effect.fail`, `Option.some`,
   `Option.none()`, `Layer.mergeAll`). Qualify a pipeline stage only when the receiver
   is `Unknown`/a union or the checker cannot prove the companion (e.g. a raw SQL
-  `Statement` before it is run, or the curried generic `Schema.decodeUnknownOption`
-  result whose bare `getOrElse` stage infers `never`).
+  `Statement` before it is run, `api.tags() |> Effect.result`, or the curried generic
+  `Schema.decodeUnknownOption` result whose bare `getOrElse` stage infers `never`).
+- **Extract small typed boundary helpers when 2+ callers repeat the same wrapper:**
+  for shared API command wrappers that map success and failure to distinct message
+  variants, use separate `Ok` and `Fail` type parameters (`callApi = <A, E, Ok, Fail>(run: (api: ApiClient) => Effect<A, E>, onSuccess: (r: A) => Ok, onFailure: (msg: String) => Fail): Effect<Ok | Fail> => ...`)
+  so TypeScript unifies both arms into `Effect<Ok | Fail>` without casts. In HTTP/SSR
+  handlers, extract small `effect` helpers (`currentMember`, `requireViewer`, `slugParam`)
+  and let `Unauthorized` flow into a single boundary `|> handleErrors` instead of
+  nesting `match viewer` in every handler.
 
 ```funkscript
-import { Effect } from "effect"
 import { Database } from "./database.fun"
 
 export service Repo = {
@@ -381,6 +393,6 @@ export readProfileUpdate = (request: Request): Effect<Option<ProfileUpdate>> =>
 
 - **Bindings & mutation:** `let`, `var`, `const`, `++`, `--`, top-level `mut`.
 - **Control flow:** `if`, `else`, `switch`, ternary `? :`, `for`, `while`, `return` (use `match`, `when`, `=> value`, `Array.*`, `Effect.forEach`).
-- **Errors & async:** `throw`, JavaScript `try/catch/finally`, `async`, `await`, `Promise` (use `effect`, `error`, `Effect.tryPromise`, `js`).
+- **Errors & async:** `throw`, JavaScript `try/catch/finally`, `async`, `await`, `Promise`, `.pipe(...)`, and `Effect.match({ onSuccess, onFailure })` (use `effect`, `error`, `Effect.tryPromise`, `js`, `|>`, tagged `|> catch`, or `|> result` + native `match` on `Success({ success })` / `Failure({ failure })`).
 - **Types & nullability:** `class`, `interface`, `enum`, `type`, `data`, `null`, `undefined`, `any`, `as` casts, `??`, and raw `Schema.Struct` / `Schema.Union` / `Schema.TaggedStruct` duplicates where a FunkScript `schema` declaration applies.
 - **Hidden globals:** `Date.now()`, `Math.random()`, `process.env` (use `Clock`, `Random`, `Config`), and unjustified `ts { ... }` blocks outside FFI boundaries.
