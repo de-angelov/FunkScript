@@ -36,7 +36,7 @@ export function isUserBinding(
       host.bindingTable.lookupAtOffset(siteOffset, name, "type") !== undefined
     );
   }
-  if (
+  return (
     host.bindings.has(name) ||
     host.facts.destructuredBindings.has(name) ||
     hasLocalBinding(host, name) ||
@@ -44,13 +44,7 @@ export function isUserBinding(
     host.userEffectBindings.has(name) ||
     host.facts.userEsToolkitBindings.has(name) ||
     host.declaredTypeNames.has(name)
-  ) {
-    return true;
-  }
-  for (const variants of host.facts.taggedUnionVariants.values()) {
-    if (variants.has(name)) return true;
-  }
-  return false;
+  );
 }
 
 export function isImportedNamespace(

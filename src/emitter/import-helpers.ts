@@ -80,21 +80,6 @@ export function requireEffectCode(
   );
 }
 
-export function requireOptionCode(
-  host: ImportHelperHost,
-  siteOffset?: number,
-): string {
-  return (
-    visibleImportCode(host, "effect", "Option") ??
-    visibleImportCode(host, "effect/Option", "*") ??
-    requireGeneratedImportCode(
-      host.effectImports,
-      "Option",
-      host.generatedReference("Option", siteOffset),
-    )
-  );
-}
-
 export function requireQualifiedToolkitCode(
   host: ImportHelperHost,
   name: string,

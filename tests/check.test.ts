@@ -937,14 +937,12 @@ compute = () => 42
 export okAdt = Effect.succeed(Found(1))
 export okImportedAdt = Effect.succeed(Redirect("/login"))
 export okError = Effect.succeed(NotFound({ id: "a1" }))
-export okSome = Effect.succeed(Some(42))
-export okNested = Effect.succeed(Some(Found(1)))
+export okNested = Effect.succeed(Option.some(Found(1)))
 export okResult = Effect.succeed(Result.succeed(42))
 export okResultFail = Effect.succeed(Result.fail(NotFound({ id: "a2" })))
 export okOption = Effect.succeed(Option.some(42))
 export okPiped = Found(1) |> Effect.succeed
 
-export badNestedSome = Effect.succeed(Some(compute()))
 export badNestedAdt = Effect.succeed(Found(compute()))
 export badNestedOption = Effect.succeed(Option.some(compute()))
 `.trim(),
@@ -955,8 +953,8 @@ export badNestedOption = Effect.succeed(Option.some(compute()))
       const warnings = result.diagnostics.filter(
         (d) => d.code === "EAGER_SUCCEED",
       );
-      expect(warnings).toHaveLength(3);
-      expect(warnings.map((w) => w.line)).toEqual([20, 21, 22]);
+      expect(warnings).toHaveLength(2);
+      expect(warnings.map((w) => w.line)).toEqual([19, 20]);
     });
 
     it("reports FS_UNTYPED_ERROR when failing with raw string or number literals in library code", async () => {

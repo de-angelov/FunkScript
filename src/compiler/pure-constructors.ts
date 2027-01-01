@@ -31,31 +31,12 @@ function collectDeclaredPureConstructors(
   return names;
 }
 
-function collectTopLevelUserBindings(program: Program): Set<string> {
-  const names = new Set<string>();
-  for (const item of program.body) {
-    const decl = item.kind === "ExportDeclaration" ? item.declaration : item;
-    if (decl.kind === "BindingDeclaration") {
-      if (decl.id.kind === "Identifier" || decl.id.kind === "UpperIdentifier") {
-        names.add(decl.id.name);
-      }
-    } else if (decl.kind === "ImportDeclaration" && !decl.isTypeOnly) {
-      if (decl.defaultBinding) names.add(decl.defaultBinding.name);
-      if (decl.namespaceBinding) names.add(decl.namespaceBinding.name);
-      for (const spec of decl.specifiers) {
-        if (!spec.isTypeOnly) names.add(spec.local.name);
-      }
-    }
-  }
-  return names;
-}
-
 export type PureConstructorPredicate = (expr: AstInspectNode | null) => boolean;
 
 /**
  * Returns a predicate identifying pure data-constructor calls (Effect pure
- * constructors, built-in `Some`, local/imported tagged union variants, and
- * `error` constructors) whose arguments contain no arbitrary calls.
+ * constructors, local/imported tagged union variants, and `error` constructors)
+ * whose arguments contain no arbitrary calls.
  */
 export function createPureDataConstructorChecker(
   ast: Program,
@@ -77,7 +58,6 @@ export function createPureDataConstructorChecker(
       pureConstructors.add(name);
     }
   }
-  const topLevelUserBindings = collectTopLevelUserBindings(ast);
 
   const isPureExpression = (expr: AstInspectNode | null): boolean => {
     if (!expr) return true;
@@ -146,12 +126,8 @@ export function createPureDataConstructorChecker(
     } else if (callee.kind === "UpperIdentifier") {
       const name = astName(callee);
       const offset = callee.span?.start.offset ?? 0;
-      if (name && !isLocal(name, offset)) {
-        if (pureConstructors.has(name)) {
-          knownPure = true;
-        } else if (name === "Some" && !topLevelUserBindings.has("Some")) {
-          knownPure = true;
-        }
+      if (name && !isLocal(name, offset) && pureConstructors.has(name)) {
+        knownPure = true;
       }
     }
 
