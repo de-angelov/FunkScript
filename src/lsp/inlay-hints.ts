@@ -22,7 +22,8 @@ import {
   inspectEditorTypeScript,
 } from "./typescript7-probe.js";
 import {
-  collectImportSources,
+  importDeclarationsText,
+  resolveImportSources,
   sourcesFromDocuments,
 } from "./import-sources.js";
 import {
@@ -238,11 +239,13 @@ export function findInlayHints(
   }
 
   const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-  const { virtualSources, auxiliary } = collectImportSources(
+  const { imports } = resolveImportSources(cache, uri, {
     filename,
     source,
-    sourcesFromDocuments(documents),
-  );
+    importDeclarations: importDeclarationsText(source, program),
+    openSources: sourcesFromDocuments(documents),
+  });
+  const { virtualSources, auxiliary } = imports;
   const context = new TypeScriptCompilationContext(filename);
   const signature = compilationSignature(source, virtualSources);
   let generated: string;
@@ -257,6 +260,7 @@ export function findInlayHints(
           context,
           sourcemap: false,
           virtualSources,
+          probeSources: { virtualSources, auxiliary },
         }),
       );
       cache?.setCompiled(uri, signature, result);
@@ -278,7 +282,6 @@ export function findInlayHints(
       {
         jsx: file.endsWith(".tsx"),
         nodeImportsFrom: generated,
-        reuseNativeProcess: cache !== undefined,
       },
       (sourceFile, checker) =>
         collectInlayHints(program, source, uri, sourceFile, checker, range),

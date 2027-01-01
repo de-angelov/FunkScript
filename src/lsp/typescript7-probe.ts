@@ -2,7 +2,10 @@ import { builtinModules } from "node:module";
 import { diskInputStamp } from "../compiler/disk-input.js";
 import * as path from "node:path";
 import type { SourceFile } from "typescript71/ast";
-import { createFileSystemLayer } from "typescript71/fs";
+import {
+  createFileSystemFromSnapshot,
+  createFileSystemLayer,
+} from "typescript71/fs";
 import {
   API,
   JsxEmit,
@@ -33,25 +36,43 @@ export function editorProbeFiles(
   return files;
 }
 
-interface EditorProject {
+interface EditorProgram {
   snapshot: Snapshot;
   programId: SyntheticProjectId;
   files: Map<string, string>;
   roots: string[];
+  compilerOptionsKey: string;
+  /**
+   * Disk inputs observed by any program in this snapshot. Keep previous
+   * projects' dependencies so switching files cannot hide an on-disk edit.
+   */
   diskInputs: Map<string, string>;
+  /**
+   * Virtual paths removed from the overlay. `removedPaths` also hides host
+   * files with the same path, so a later on-disk file there requires a fresh
+   * snapshot instead of an incremental update.
+   */
+  tombstones: Set<string>;
 }
 
-// Reuse both the native process and its incremental TypeScript programs across
-// editor requests. Keep a small per-file LRU so visiting a new document does
-// not discard the warm program for the file being edited.
-const MAX_EDITOR_PROJECTS = 6;
-let editorNative:
-  { cwd: string; api: API; projects: Map<string, EditorProject> } | undefined;
+interface EditorNative {
+  cwd: string;
+  api: API;
+  program?: EditorProgram | undefined;
+}
 
-function closeEditorNative(state: NonNullable<typeof editorNative>): void {
-  for (const project of state.projects.values()) project.snapshot.dispose();
-  state.projects.clear();
-  state.api.close();
+// Keep one native process and one incrementally updated synthetic program for
+// every interactive editor feature. Switching files or features updates the
+// same snapshot instead of creating per-file or per-request snapshots.
+let editorNative: EditorNative | undefined;
+
+function closeEditorNative(state: EditorNative): void {
+  try {
+    state.program?.snapshot.dispose();
+    state.program = undefined;
+  } finally {
+    state.api.close();
+  }
 }
 
 function editorDiskInputs(
@@ -112,101 +133,153 @@ function reusableEditorApi(): API {
     const previous = editorNative;
     editorNative = undefined;
     if (previous) closeEditorNative(previous);
-    editorNative = { cwd, api: new API({ cwd }), projects: new Map() };
+    editorNative = { cwd, api: new API({ cwd }) };
   }
   return editorNative.api;
 }
 
-function getEditorProject(
-  api: API,
-  key: string,
-  files: Map<string, string>,
-  options: RawCompilerOptions,
-): EditorProject {
-  const state = editorNative;
-  if (!state || state.api !== api)
-    throw new Error("TypeScript editor process changed during inspection");
-  const roots = [...files.keys()];
-  const previous = state.projects.get(key);
-  if (previous && diskInputsChanged(previous.diskInputs)) {
-    previous.snapshot.dispose();
-    state.projects.delete(key);
-    return getEditorProject(api, key, files, options);
-  }
-  if (!previous) {
-    const snapshot = api.createSnapshot({
-      fileSystem: createFileSystemLayer([...files]),
-      createPrograms: [{ rootFiles: roots, compilerOptions: options }],
-    });
-    const program = snapshot.operation.createdPrograms[0];
-    if (!program) {
-      snapshot.dispose();
-      throw new Error("TypeScript editor snapshot did not create a program");
-    }
-    const project = {
-      snapshot,
-      programId: program.id,
-      files: new Map(files),
-      roots,
-      diskInputs: editorDiskInputs(program, files),
-    };
-    state.projects.set(key, project);
-    while (state.projects.size > MAX_EDITOR_PROJECTS) {
-      const oldest = state.projects.keys().next().value;
-      if (oldest === undefined) break;
-      const evicted = state.projects.get(oldest);
-      state.projects.delete(oldest);
-      evicted?.snapshot.dispose();
-    }
-    return project;
-  }
+/** Shared native API for hot editor probes and parser-only helpers. */
+export function getEditorTypeScriptApi(): API {
+  return reusableEditorApi();
+}
 
-  if (
-    files.size === previous.files.size &&
-    [...files].every(([file, source]) => previous.files.get(file) === source)
-  ) {
-    state.projects.delete(key);
-    state.projects.set(key, previous);
-    return previous;
+function createEditorProgram(
+  api: API,
+  files: Map<string, string>,
+  compilerOptions: RawCompilerOptions,
+  compilerOptionsKey: string,
+): EditorProgram {
+  const roots = [...files.keys()];
+  const snapshot = api.createSnapshot({
+    fileSystem: createFileSystemLayer([...files]),
+    createPrograms: [{ rootFiles: roots, compilerOptions }],
+  });
+  const program = snapshot.operation.createdPrograms[0];
+  if (!program) {
+    snapshot.dispose();
+    throw new Error("TypeScript editor snapshot did not create a program");
   }
+  return {
+    snapshot,
+    programId: program.id,
+    files: new Map(files),
+    roots,
+    compilerOptionsKey,
+    diskInputs: editorDiskInputs(program, files),
+    tombstones: new Set(),
+  };
+}
+
+function filesMatch(
+  previous: ReadonlyMap<string, string>,
+  next: ReadonlyMap<string, string>,
+): boolean {
+  if (previous.size !== next.size) return false;
+  for (const [file, source] of next)
+    if (previous.get(file) !== source) return false;
+  return true;
+}
+
+function rootsMatch(previous: readonly string[], next: readonly string[]) {
+  if (previous.length !== next.length) return false;
+  const sortedPrevious = [...previous].sort();
+  const sortedNext = [...next].sort();
+  return sortedNext.every((root, index) => root === sortedPrevious[index]);
+}
+
+function pathExistsOnDisk(file: string): boolean {
+  return diskInputStamp(file) !== "missing";
+}
+
+function tombstonesChanged(tombstones: ReadonlySet<string>): boolean {
+  for (const file of tombstones) if (pathExistsOnDisk(file)) return true;
+  return false;
+}
+
+function updateEditorProgram(
+  state: EditorNative,
+  previous: EditorProgram,
+  files: Map<string, string>,
+  compilerOptions: RawCompilerOptions,
+  compilerOptionsKey: string,
+  diskChanged: boolean,
+): EditorProgram {
+  const roots = [...files.keys()];
+  const changedFiles: Array<[string, string]> = [];
+  for (const [file, source] of files)
+    if (previous.files.get(file) !== source) changedFiles.push([file, source]);
   const removedPaths = [...previous.files.keys()].filter(
     (file) => !files.has(file),
   );
-  const sortedRoots = [...roots].sort();
-  const sortedPreviousRoots = [...previous.roots].sort();
-  const rootsChanged =
-    sortedRoots.length !== sortedPreviousRoots.length ||
-    sortedRoots.some((file, index) => file !== sortedPreviousRoots[index]);
+  const tombstones = new Set(previous.tombstones);
+  for (const file of files.keys()) tombstones.delete(file);
+  for (const file of removedPaths) tombstones.add(file);
+  // A host file can never be revealed through a `removedPaths` tombstone, and
+  // an earlier tombstone may also hide a file created on disk afterwards.
+  const rebuild =
+    removedPaths.some(pathExistsOnDisk) || tombstonesChanged(tombstones);
+  if (rebuild) {
+    const fresh = createEditorProgram(
+      state.api,
+      files,
+      compilerOptions,
+      compilerOptionsKey,
+    );
+    previous.snapshot.dispose();
+    state.program = fresh;
+    return fresh;
+  }
+  const reconfigure =
+    compilerOptionsKey !== previous.compilerOptionsKey ||
+    !rootsMatch(previous.roots, roots);
+  const fileSystem =
+    changedFiles.length === 0 && removedPaths.length === 0
+      ? createFileSystemFromSnapshot(previous.snapshot)
+      : createFileSystemFromSnapshot(
+          previous.snapshot,
+          createFileSystemLayer(changedFiles, { removedPaths }),
+        );
   const snapshot = previous.snapshot.update({
-    fileSystem: createFileSystemLayer([...files], { removedPaths }),
-    ...(rootsChanged
+    fileSystem,
+    ...(reconfigure
       ? {
           reconfigurePrograms: [
             {
               id: previous.programId,
               rootFiles: roots,
-              compilerOptions: options,
+              compilerOptions,
             },
           ],
         }
       : { ensurePrograms: true }),
+    ...(diskChanged ? { fileNotifications: { invalidateAll: true } } : {}),
   });
-  const project = snapshot.getProject(previous.programId);
   const program = snapshot.getProgram(previous.programId);
-  if (!project || !program) {
+  const activeProject = snapshot.getProject(previous.programId);
+  if (!program || !activeProject) {
     snapshot.dispose();
-    throw new Error("TypeScript editor snapshot lost its project");
+    throw new Error("TypeScript editor snapshot lost its program");
   }
-  previous.snapshot.dispose();
-  const updated = {
+  const nextDiskInputs = editorDiskInputs(program, files);
+  // After invalidating host filesystem caches, stale paths from earlier
+  // projects no longer exist in the new snapshot's state.
+  const diskInputs = diskChanged
+    ? nextDiskInputs
+    : new Map(previous.diskInputs);
+  if (!diskChanged) {
+    for (const [file, stamp] of nextDiskInputs) diskInputs.set(file, stamp);
+  }
+  const updated: EditorProgram = {
     snapshot,
     programId: previous.programId,
     files: new Map(files),
     roots,
-    diskInputs: editorDiskInputs(program, files),
+    compilerOptionsKey,
+    diskInputs,
+    tombstones,
   };
-  state.projects.delete(key);
-  state.projects.set(key, updated);
+  if (snapshot !== previous.snapshot) previous.snapshot.dispose();
+  state.program = updated;
   return updated;
 }
 
@@ -217,6 +290,7 @@ export function inspectEditorTypeScript<T>(
   options: {
     jsx: boolean;
     nodeImportsFrom?: string;
+    /** Retained for callers that used to opt into native reuse. */
     reuseNativeProcess?: boolean;
   },
   inspect: (
@@ -230,8 +304,11 @@ export function inspectEditorTypeScript<T>(
   const includeNodeTypes = [
     ...(options.nodeImportsFrom ?? "").matchAll(/\bfrom\s*["']([^"']+)["']/g),
   ].some((match) => match[1] !== undefined && nodeModules.has(match[1]));
-  const api = options.reuseNativeProcess ? reusableEditorApi() : new API();
   try {
+    const api = reusableEditorApi();
+    const state = editorNative;
+    if (!state || state.api !== api)
+      throw new Error("TypeScript editor process changed during inspection");
     const compilerOptions: RawCompilerOptions = {
       strict: true,
       module: ModuleKind.NodeNext,
@@ -240,43 +317,46 @@ export function inspectEditorTypeScript<T>(
       skipLibCheck: true,
       ...(includeNodeTypes ? { types: ["node"] } : {}),
     };
-    if (options.reuseNativeProcess) {
-      const key = JSON.stringify([file, compilerOptions]);
-      const project = getEditorProject(api, key, files, compilerOptions);
-      const program = project.snapshot.getProgram(project.programId);
-      const activeProject = project.snapshot.getProject(project.programId);
-      const sourceFile = program?.getSourceFile(file);
-      if (activeProject && sourceFile && program)
-        return inspect(sourceFile, activeProject.checker, api, program);
-      return undefined;
-    }
-
-    const snapshot = api.createSnapshot({
-      fileSystem: createFileSystemLayer([...files]),
-      createPrograms: [{ rootFiles: [...files.keys()], compilerOptions }],
-    });
-    try {
-      const program = snapshot.operation.createdPrograms[0];
-      const project = snapshot.getProject(program.id);
-      const sourceFile = program.getSourceFile(file);
-      if (project && sourceFile)
-        return inspect(sourceFile, project.checker, api, program);
-    } finally {
-      snapshot.dispose();
-    }
-  } catch (error) {
-    if (options.reuseNativeProcess) {
-      const state = editorNative;
-      editorNative = undefined;
-      try {
-        if (state) closeEditorNative(state);
-        else api.close();
-      } catch {
-        // Preserve the request's failure if the native process has already exited.
+    const compilerOptionsKey = JSON.stringify(compilerOptions);
+    let active = state.program;
+    if (!active) {
+      active = createEditorProgram(
+        api,
+        files,
+        compilerOptions,
+        compilerOptionsKey,
+      );
+      state.program = active;
+    } else {
+      const diskChanged = diskInputsChanged(active.diskInputs);
+      const hiddenFileAppeared = tombstonesChanged(active.tombstones);
+      const sameFiles = filesMatch(active.files, files);
+      const sameOptions = compilerOptionsKey === active.compilerOptionsKey;
+      if (!sameFiles || !sameOptions || diskChanged || hiddenFileAppeared) {
+        active = updateEditorProgram(
+          state,
+          active,
+          files,
+          compilerOptions,
+          compilerOptionsKey,
+          diskChanged,
+        );
       }
     }
+    const program = active.snapshot.getProgram(active.programId);
+    const project = active.snapshot.getProject(active.programId);
+    const sourceFile = program?.getSourceFile(file);
+    if (project && sourceFile && program)
+      return inspect(sourceFile, project.checker, api, program);
+    return undefined;
+  } catch (error) {
+    const state = editorNative;
+    editorNative = undefined;
+    try {
+      if (state) closeEditorNative(state);
+    } catch {
+      // Preserve the request's failure if the native process has already exited.
+    }
     throw error;
-  } finally {
-    if (!options.reuseNativeProcess) api.close();
   }
 }

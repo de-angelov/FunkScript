@@ -1,5 +1,4 @@
 import * as ts from "typescript71/ast";
-import { API } from "typescript71/sync";
 import { spanToRange } from "./definition.js";
 import { localBindings } from "../ast/local-bindings.js";
 import { walkAst } from "../ast/walk.js";
@@ -24,6 +23,7 @@ import {
   getParsedDocument,
   type ParsedDocumentCache,
 } from "./parsed-documents.js";
+import { getEditorTypeScriptApi } from "./typescript7-probe.js";
 import { createTextDocument, lineLengthAt } from "./text-document.js";
 
 function hasImportComments(source: string, decl: ImportDeclaration): boolean {
@@ -204,10 +204,8 @@ export function findRemoveUnusedImportsCodeActions(
     : [];
 }
 
-let embeddedParser: API | undefined;
 function collectEmbeddedNames(code: string, usages: Set<string>, jsx: boolean) {
-  embeddedParser ??= new API();
-  const retained = embeddedParser.createSourceFile(
+  const retained = getEditorTypeScriptApi().createSourceFile(
     jsx ? "embedded.tsx" : "embedded.ts",
     code,
   );

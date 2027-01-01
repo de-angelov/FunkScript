@@ -1,8 +1,15 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { findHover } from "../src/lsp/hover.js";
+import { findInlayHints } from "../src/lsp/inlay-hints.js";
+import { ParsedDocumentCache } from "../src/lsp/parsed-documents.js";
+import {
+  findSignatureHelp,
+  type SignatureHelpTiming,
+} from "../src/lsp/signature-help.js";
 
 const URI = "file:///project/hover.fun";
 
@@ -492,5 +499,154 @@ view = () => h.class("auth-page").children("ok")`;
 
 export broken: MissingType = 1`;
     expect(hoverAt(source, "Greeter")).toContain("export service Greeter");
+  });
+});
+
+describe("shared editor import cache", () => {
+  function callPositionAt(source: string, marker: string) {
+    const offset = source.indexOf(marker) + marker.length;
+    const before = source.slice(0, offset);
+    const lines = before.split("\n");
+    return {
+      line: lines.length - 1,
+      character: lines.at(-1)!.length,
+    };
+  }
+
+  it("shares imports across signature help, hover, and inlay hints without stale roots", () => {
+    const directory = mkdtempSync(join(tmpdir(), "funkscript-shared-imports-"));
+    try {
+      const dependencyPath = join(directory, "dependency.fun");
+      const consumerPath = join(directory, "consumer.fun");
+      const dependencyUri = pathToFileURL(dependencyPath).href;
+      const consumerUri = pathToFileURL(consumerPath).href;
+      const source = `import { identity } from "./dependency.fun"
+export result = identity(1)`;
+      const callPosition = callPositionAt(source, "identity(");
+      const cache = new ParsedDocumentCache();
+      const dependency = (type: string) => ({
+        uri: dependencyUri,
+        text: `export identity = (input: ${type}) => input`,
+      });
+      const timings: SignatureHelpTiming[] = [];
+      const run = (type: string) => {
+        const documents = [dependency(type)];
+        const signature = findSignatureHelp(
+          source,
+          consumerUri,
+          callPosition,
+          documents,
+          cache,
+          (timing) => timings.push(timing),
+        );
+        const hover = findHover(
+          source,
+          consumerUri,
+          { line: 1, character: 10 },
+          false,
+          documents,
+          cache,
+        );
+        const hints = findInlayHints(
+          source,
+          consumerUri,
+          undefined,
+          cache,
+          documents,
+        );
+        return {
+          signature: signature?.signatures[0]!.label ?? "",
+          hover:
+            (hover?.contents as { value?: string } | undefined)?.value ?? "",
+          hints: hints.map((hint) => hint.label),
+        };
+      };
+
+      const first = run("String");
+      expect(first.signature).toContain("input: string");
+      expect(first.hover).toContain("result: String");
+      expect(first.hints).toContain(": string");
+      expect(timings.at(-1)?.importCacheHit).toBe(false);
+
+      const repeated = findSignatureHelp(
+        source,
+        consumerUri,
+        callPosition,
+        [dependency("String")],
+        cache,
+        (timing) => timings.push(timing),
+      );
+      expect(repeated?.signatures[0]!.label).toContain("input: string");
+      expect(timings.at(-1)?.importCacheHit).toBe(true);
+
+      const second = run("Number");
+      expect(second.signature).toContain("input: number");
+      expect(second.hover).toContain("result: Number");
+      expect(second.hints).toContain(": number");
+      expect(second.hover).not.toContain("result: String");
+      expect(timings.at(-1)?.importCacheHit).toBe(false);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reuses cached imports across body edits and refreshes them after disk dependency edits", () => {
+    const directory = mkdtempSync(join(tmpdir(), "funkscript-shared-disk-"));
+    try {
+      const dependencyPath = join(directory, "dependency.fun");
+      const consumerPath = join(directory, "consumer.fun");
+      const consumerUri = pathToFileURL(consumerPath).href;
+      writeFileSync(
+        dependencyPath,
+        "export identity = (input: String) => input",
+      );
+      const source = (body: string) =>
+        `import { identity } from "./dependency.fun"\nexport result = ${body}`;
+      const cache = new ParsedDocumentCache();
+      const timings: SignatureHelpTiming[] = [];
+      const request = (text: string) =>
+        findSignatureHelp(
+          text,
+          consumerUri,
+          callPositionAt(text, "identity("),
+          [],
+          cache,
+          (timing) => timings.push(timing),
+        )?.signatures[0]!.label ?? "";
+
+      expect(request(source("identity(1)"))).toContain("input: string");
+      expect(timings.at(-1)?.importCacheHit).toBe(false);
+      expect(request(source("identity(2)"))).toContain("input: string");
+      expect(timings.at(-1)?.importCacheHit).toBe(true);
+
+      const hover = findHover(
+        source("identity(2)"),
+        consumerUri,
+        { line: 1, character: 10 },
+        false,
+        [],
+        cache,
+      );
+      expect(
+        (hover?.contents as { value?: string } | undefined)?.value ?? "",
+      ).toContain("result: String");
+
+      writeFileSync(
+        dependencyPath,
+        "export identity = (input: Boolean) => input",
+      );
+      expect(request(source("identity(2)"))).toContain("input: boolean");
+      expect(timings.at(-1)?.importCacheHit).toBe(false);
+      const hints = findInlayHints(
+        source("identity(2)"),
+        consumerUri,
+        undefined,
+        cache,
+        [],
+      );
+      expect(hints.map((hint) => hint.label)).toContain(": boolean");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

@@ -1,5 +1,4 @@
 import * as Effect from "effect/Effect";
-import { diskInputStamp } from "../compiler/disk-input.js";
 import { performance } from "node:perf_hooks";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +9,8 @@ import { FunkScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type Token } from "../lexer/tokens.js";
 import {
-  collectImportSources,
+  importDeclarationsText,
+  resolveImportSources,
   sourcesFromDocuments,
 } from "./import-sources.js";
 import {
@@ -22,26 +22,6 @@ import { createTextDocument, strictOffsetAt } from "./text-document.js";
 import { signatureHelpTypeScript7 } from "./signature-help-ts7.js";
 
 const marker = "__funkscript_signature_help_argument__";
-
-function importSourceDiskInputs(
-  filename: string,
-  virtualSources: ReadonlyMap<string, string>,
-  openSources: ReadonlyMap<string, string>,
-): Map<string, string> {
-  const inputs = new Map<string, string>();
-  const paths = new Set([filename, ...virtualSources.keys()]);
-  for (const sourcePath of paths) {
-    const file = path.resolve(sourcePath);
-    if (file !== path.resolve(filename) && !openSources.has(file)) {
-      const stamp = diskInputStamp(file);
-      if (stamp !== undefined) inputs.set(file, stamp);
-    }
-    const directory = path.dirname(file);
-    const directoryStamp = diskInputStamp(directory);
-    if (directoryStamp !== undefined) inputs.set(directory, directoryStamp);
-  }
-  return inputs;
-}
 
 export interface SignatureHelpTiming {
   importsMs: number;
@@ -175,37 +155,18 @@ export function findSignatureHelp(
     let stageStart = performance.now();
     const openSources = sourcesFromDocuments(documents);
     openSources.delete(path.resolve(filename));
-    const importDeclarations = parsed?.ast?.body
-      .filter(
-        (item) =>
-          item.kind === "ImportDeclaration" ||
-          item.kind === "ExportFromDeclaration",
-      )
-      .map((item) => source.slice(item.span.start.offset, item.span.end.offset))
-      .join("\n");
-    const importsSignature = compilationSignature(
-      `${filename}\0${importDeclarations ?? repaired}`,
+    const importDeclarations = importDeclarationsText(
+      source,
+      parsed?.ast ?? null,
+    );
+    const resolved = resolveImportSources(cache, uri, {
+      filename,
+      source: repaired,
+      importDeclarations,
       openSources,
-    );
-    let imports = cache?.getImportSources(
-      uri,
-      importsSignature,
-      diskInputStamp,
-    );
-    importCacheHit = imports !== undefined;
-    if (imports) {
-      const virtualSources = imports.virtualSources;
-      virtualSources.set(path.resolve(filename), repaired);
-    } else {
-      imports = collectImportSources(filename, repaired, openSources);
-      cache?.setImportSources(
-        uri,
-        importsSignature,
-        imports,
-        importSourceDiskInputs(filename, imports.virtualSources, openSources),
-      );
-    }
-    const { virtualSources, auxiliary } = imports;
+    });
+    importCacheHit = resolved.cacheHit;
+    const { virtualSources, auxiliary } = resolved.imports;
     importsMs = performance.now() - stageStart;
     const context = new TypeScriptCompilationContext(filename);
     stageStart = performance.now();

@@ -66,7 +66,8 @@ import {
   schemaDeclarationShapeTypeScript7,
 } from "./hover-ts7.js";
 import {
-  collectImportSources,
+  importDeclarationsText,
+  resolveImportSources,
   sourcesFromDocuments,
 } from "./import-sources.js";
 import {
@@ -221,11 +222,14 @@ export function symbolHover(
     return null;
   try {
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-    const { virtualSources, auxiliary } = collectImportSources(
+    const parsed = getParsedDocument(source, uri, cache);
+    const { imports } = resolveImportSources(cache, uri, {
       filename,
       source,
-      sourcesFromDocuments(documents),
-    );
+      importDeclarations: importDeclarationsText(source, parsed.ast),
+      openSources: sourcesFromDocuments(documents),
+    });
+    const { virtualSources, auxiliary } = imports;
     const context = new TypeScriptCompilationContext(filename);
     const signature = compilationSignature(source, virtualSources);
     const cached = cache?.getCompiled(uri, signature);
@@ -237,6 +241,7 @@ export function symbolHover(
           context,
           sourcemap: false,
           virtualSources,
+          probeSources: { virtualSources, auxiliary },
         }),
       );
     if (!cached) cache?.setCompiled(uri, signature, result);
@@ -1267,7 +1272,8 @@ export async function findHoverAsync(
   );
   if (immediate) return immediate;
   try {
-    const tokens = getParsedDocument(source, uri, resolvedCache).tokens ?? [];
+    const parsed = getParsedDocument(source, uri, resolvedCache);
+    const tokens = parsed.tokens ?? [];
     const token = tokens.find(
       (t) =>
         t.span.start.line === position.line + 1 &&
@@ -1281,11 +1287,13 @@ export async function findHoverAsync(
     )
       return null;
     const filename = uri.startsWith("file:") ? fileURLToPath(uri) : uri;
-    const { virtualSources, auxiliary } = collectImportSources(
+    const { imports } = resolveImportSources(resolvedCache, uri, {
       filename,
       source,
-      sourcesFromDocuments(documents),
-    );
+      importDeclarations: importDeclarationsText(source, parsed.ast),
+      openSources: sourcesFromDocuments(documents),
+    });
+    const { virtualSources, auxiliary } = imports;
     const context = new TypeScriptCompilationContext(filename);
     const signature = compilationSignature(source, virtualSources);
     const cached = resolvedCache.getCompiled(uri, signature);
@@ -1297,6 +1305,7 @@ export async function findHoverAsync(
           context,
           sourcemap: false,
           virtualSources,
+          probeSources: { virtualSources, auxiliary },
         }),
       ));
     if (!cached) resolvedCache.setCompiled(uri, signature, result);

@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url";
 import * as path from "node:path";
 import * as ts from "typescript71/ast";
 import {
-  API,
   SignatureKind,
   SymbolFlags,
   TypeFlags,
@@ -19,6 +18,7 @@ import { spanToRange } from "./definition.js";
 import { formatTypeNode } from "./format-type.js";
 import {
   editorProbeFiles,
+  getEditorTypeScriptApi,
   inspectEditorTypeScript,
 } from "./typescript7-probe.js";
 import {
@@ -33,31 +33,26 @@ export function schemaDeclarationShapeTypeScript7(
   text: string,
   name: string,
 ): { hasValue: boolean; hasType: boolean } {
-  const api = new API();
+  const api = getEditorTypeScriptApi();
+  const retained = api.createSourceFile("hover-schema.tsx", text);
   try {
-    const retained = api.createSourceFile("hover-schema.tsx", text);
-    try {
-      const statements = retained.sourceFile.statements;
-      return {
-        hasValue: statements.some(
-          (statement) =>
-            ts.isVariableStatement(statement) &&
-            statement.declarationList.declarations.some(
-              (binding) =>
-                ts.isIdentifier(binding.name) && binding.name.text === name,
-            ),
-        ),
-        hasType: statements.some(
-          (statement) =>
-            ts.isTypeAliasDeclaration(statement) &&
-            statement.name.text === name,
-        ),
-      };
-    } finally {
-      retained.dispose();
-    }
+    const statements = retained.sourceFile.statements;
+    return {
+      hasValue: statements.some(
+        (statement) =>
+          ts.isVariableStatement(statement) &&
+          statement.declarationList.declarations.some(
+            (binding) =>
+              ts.isIdentifier(binding.name) && binding.name.text === name,
+          ),
+      ),
+      hasType: statements.some(
+        (statement) =>
+          ts.isTypeAliasDeclaration(statement) && statement.name.text === name,
+      ),
+    };
   } finally {
-    api.close();
+    retained.dispose();
   }
 }
 
@@ -327,7 +322,6 @@ export function hoverSymbolTypeScript7(
       {
         jsx: file.endsWith(".tsx"),
         nodeImportsFrom: text,
-        reuseNativeProcess: true,
       },
       (sourceFile, checker, _api, program) => {
         const selected = selectSymbolMatch(

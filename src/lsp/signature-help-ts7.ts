@@ -21,7 +21,7 @@ export function signatureHelpTypeScript7(
     inspectEditorTypeScript(
       file,
       files,
-      { jsx, reuseNativeProcess: true },
+      { jsx },
       (sourceFile, checker, api) => {
         let call: ts.CallExpression | undefined;
         const visit = (node: ts.Node): void => {

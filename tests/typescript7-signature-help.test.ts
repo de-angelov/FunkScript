@@ -117,6 +117,49 @@ const value = current(${marker});`;
     }
   });
 
+  it("reuses the editor snapshot when virtual file sets change", () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-probe-set-"));
+    try {
+      const entry = path.join(directory, "entry.ts");
+      const firstDependency = path.join(directory, "first.ts");
+      const secondDependency = path.join(directory, "second.ts");
+      const request = (dependency: string, specifier: string, source: string) =>
+        signatureHelpTypeScript7(
+          entry,
+          `import { current } from "./${specifier}.js";
+declare const ${marker}: any;
+const value = current(${marker});`,
+          marker,
+          0,
+          new Map([[dependency, source]]),
+        )?.signatures[0]!.label;
+
+      expect(
+        request(
+          firstDependency,
+          "first",
+          "export const current = (value: string) => value;",
+        ),
+      ).toContain("value: string");
+      expect(
+        request(
+          secondDependency,
+          "second",
+          "export const current = (count: number, enabled: boolean) => count;",
+        ),
+      ).toContain("enabled: boolean");
+      expect(
+        request(
+          firstDependency,
+          "first",
+          "export const current = (flag: boolean) => flag;",
+        ),
+      ).toContain("flag: boolean");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it("keeps per-overload documentation separate", () => {
     const source = `declare const ${marker}: any;
 /** Use text. */ declare function choose(value: string): string;
