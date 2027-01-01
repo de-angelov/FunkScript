@@ -9,6 +9,7 @@ import {
   PIPELINE_COMPANION_CATALOG,
   pipelineCompanionCandidates,
 } from "../semantic/pipeline-catalog.js";
+import { completeCatchArms } from "./catch-arms.js";
 import {
   COMMON_JSX_PROPS,
   INTRINSIC_JSX_TAGS,
@@ -317,6 +318,23 @@ export function complete(
     start: { line: position.line, character: start },
     end: position,
   };
+  if (
+    !isJsxMemberTag &&
+    !member &&
+    !deferredPipelineContext &&
+    !pipelineContext
+  ) {
+    const catchArmItems = completeCatchArms(
+      source,
+      uri,
+      position,
+      range,
+      prefix,
+      documents,
+      parsedCache,
+    );
+    if (catchArmItems) return catchArmItems;
+  }
   const items = new Map<string, CompletionItem>();
   const add = makeItemAdder(prefix, range, items, member);
 

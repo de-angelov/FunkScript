@@ -79,6 +79,7 @@ import { findImportCodeActions } from "./imports.js";
 import { findInlayHints } from "./inlay-hints.js";
 import { findSignatureHelp } from "./signature-help.js";
 import { InteropRenameSession, renameInterop } from "./interop-rename.js";
+import { findFillCatchArmsCodeActions } from "./catch-arms.js";
 import { findFillMatchArmsCodeActions } from "./match-arms.js";
 import { findThunkPipelineCodeActions } from "./thunk-pipeline.js";
 import { findErrorChannelCodeActions } from "./error-channel.js";
@@ -382,6 +383,17 @@ export class FunkScriptLspServer extends EventEmitter {
     actions.push(
       ...this.collectSyntaxSafe(() =>
         findFillMatchArmsCodeActions(
+          doc.text,
+          uri,
+          params.range,
+          this.store.parsedDocuments,
+        ),
+      ),
+    );
+
+    actions.push(
+      ...this.collectSyntaxSafe(() =>
+        findFillCatchArmsCodeActions(
           doc.text,
           uri,
           params.range,
