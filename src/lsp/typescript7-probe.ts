@@ -36,6 +36,14 @@ export function editorProbeFiles(
   return files;
 }
 
+/** Per-program cache populated by editor inspections and dropped on updates. */
+export interface EditorInspectionCache {
+  get<T>(key: string): T | undefined;
+  set<T>(key: string, value: T): void;
+}
+
+const EDITOR_INSPECTION_CACHE_LIMIT = 256;
+
 interface EditorProgram {
   snapshot: Snapshot;
   programId: SyntheticProjectId;
@@ -53,6 +61,7 @@ interface EditorProgram {
    * snapshot instead of an incremental update.
    */
   tombstones: Set<string>;
+  inspectionCache: Map<string, unknown>;
 }
 
 interface EditorNative {
@@ -167,6 +176,7 @@ function createEditorProgram(
     compilerOptionsKey,
     diskInputs: editorDiskInputs(program, files),
     tombstones: new Set(),
+    inspectionCache: new Map(),
   };
 }
 
@@ -277,6 +287,7 @@ function updateEditorProgram(
     compilerOptionsKey,
     diskInputs,
     tombstones,
+    inspectionCache: new Map(),
   };
   if (snapshot !== previous.snapshot) previous.snapshot.dispose();
   state.program = updated;
@@ -298,6 +309,7 @@ export function inspectEditorTypeScript<T>(
     checker: Checker,
     api: API,
     program: Program,
+    cache: EditorInspectionCache,
   ) => T,
 ): T | undefined {
   syncJsxProbeIntrinsic(files, options.jsx);
@@ -346,8 +358,22 @@ export function inspectEditorTypeScript<T>(
     const program = active.snapshot.getProgram(active.programId);
     const project = active.snapshot.getProject(active.programId);
     const sourceFile = program?.getSourceFile(file);
-    if (project && sourceFile && program)
-      return inspect(sourceFile, project.checker, api, program);
+    if (project && sourceFile && program) {
+      const store = active.inspectionCache;
+      const cache: EditorInspectionCache = {
+        get<T>(key: string): T | undefined {
+          return store.get(key) as T | undefined;
+        },
+        set<T>(key: string, value: T): void {
+          if (store.size >= EDITOR_INSPECTION_CACHE_LIMIT && !store.has(key)) {
+            const oldest = store.keys().next().value;
+            if (oldest !== undefined) store.delete(oldest);
+          }
+          store.set(key, value);
+        },
+      };
+      return inspect(sourceFile, project.checker, api, program, cache);
+    }
     return undefined;
   } catch (error) {
     const state = editorNative;

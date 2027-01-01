@@ -121,15 +121,21 @@ it("sees a disk dependency appear and disappear in the shared snapshot", () => {
 });
 
 it("distinguishes shadowed symbols using the generated cursor position", () => {
+  const file = join(process.cwd(), "hover-position.ts");
   const source =
     'const value = "text";\nfunction f() { const value = 42; return value; }';
-  const result = hoverSymbolTypeScript7(
-    join(process.cwd(), "hover-position.ts"),
-    source,
-    "value",
-    { line: 1, character: 40 },
-  );
-  expect(result?.type).toBe("42");
+  const hover = (text: string, line: number, character: number) =>
+    hoverSymbolTypeScript7(file, text, "value", { line, character });
+  expect(hover(source, 0, 6)?.type).toBe('"text"');
+  expect(hover(source, 1, 40)?.type).toBe("42");
+  expect(hover(source, 0, 6)?.type).toBe('"text"');
+  expect(
+    hover(
+      "const value = true;\nfunction f() { const value = 42; return value; }",
+      0,
+      6,
+    )?.type,
+  ).toBe("true");
 });
 
 it("deduplicates repeated JSDoc tags", () => {

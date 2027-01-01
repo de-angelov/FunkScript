@@ -40,7 +40,7 @@ export function sourcesFromDocuments(
  * used for type inference and the auxiliary TypeScript sources used by the
  * language-service context.
  */
-export function collectImportSources(
+function collectImportSources(
   filename: string,
   source: string,
   openSources: ReadonlyMap<string, string> = new Map(),
@@ -49,7 +49,7 @@ export function collectImportSources(
 }
 
 /** Fingerprint the on-disk dependencies of a collected import graph. */
-export function importSourceDiskInputs(
+function importSourceDiskInputs(
   filename: string,
   virtualSources: ReadonlyMap<string, string>,
   openSources: ReadonlyMap<string, string>,

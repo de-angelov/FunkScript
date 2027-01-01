@@ -20,6 +20,7 @@ import {
   editorProbeFiles,
   getEditorTypeScriptApi,
   inspectEditorTypeScript,
+  type EditorInspectionCache,
 } from "./typescript7-probe.js";
 import {
   formatMarkdownHover,
@@ -191,6 +192,7 @@ function extractCallSignature(
 
 const TYPE_SHORTEN_MIN_LENGTH = 120;
 const ALIAS_MIN_EXPANDED_LENGTH = 60;
+type TypeAliasReplacement = { expanded: string; name: string };
 
 /**
  * TypeScript loses alias names when it expands generic instantiations such as
@@ -204,11 +206,20 @@ function createTypeShortener(
   checker: Checker,
   node: ts.Node,
   importedSourceFiles: readonly ts.SourceFile[] = [],
+  cache?: EditorInspectionCache,
+  cacheKey?: string,
 ): (typeText: string) => string {
-  let replacements: Array<{ expanded: string; name: string }> | undefined;
-  const resolveReplacements = (): Array<{ expanded: string; name: string }> => {
+  let replacements: TypeAliasReplacement[] | undefined;
+  const resolveReplacements = (): TypeAliasReplacement[] => {
     if (replacements) return replacements;
-    const aliases = new Map<number, { expanded: string; name: string }>();
+    const cached = cacheKey
+      ? cache?.get<TypeAliasReplacement[]>(cacheKey)
+      : undefined;
+    if (cached) {
+      replacements = cached;
+      return replacements;
+    }
+    const aliases = new Map<number, TypeAliasReplacement>();
     const consider = (
       raw: TypeScriptSymbol | undefined,
       displayName?: string,
@@ -276,6 +287,7 @@ function createTypeShortener(
     replacements = [...aliases.values()].sort(
       (a, b) => b.expanded.length - a.expanded.length,
     );
+    if (cacheKey) cache?.set(cacheKey, replacements);
     return replacements;
   };
   return (typeText) => {
@@ -323,7 +335,13 @@ export function hoverSymbolTypeScript7(
         jsx: file.endsWith(".tsx"),
         nodeImportsFrom: text,
       },
-      (sourceFile, checker, _api, program) => {
+      (sourceFile, checker, _api, program, cache) => {
+        // The inspection cache belongs to the active native program, so file,
+        // disk, or option updates invalidate these entries with the program.
+        const probeFilesKey = [...files.keys()].join("\0");
+        const queryKey = `hover-symbol\0${file}\0${name}\0${position.line}:${position.character}\0${companion ?? ""}\0${probeFilesKey}`;
+        const cached = cache.get<HoverSymbolResult | null>(queryKey);
+        if (cached !== undefined) return cached;
         const selected = selectSymbolMatch(
           sourceFile,
           checker,
@@ -331,7 +349,10 @@ export function hoverSymbolTypeScript7(
           position,
           companion,
         );
-        if (!selected) return null;
+        if (!selected) {
+          cache.set(queryKey, null);
+          return null;
+        }
         const { symbol, node } = selected;
         const currentFile = path.resolve(sourceFile.fileName);
         const importedSourceFiles: ts.SourceFile[] = [];
@@ -349,6 +370,8 @@ export function hoverSymbolTypeScript7(
           checker,
           node,
           importedSourceFiles,
+          cache,
+          `hover-aliases\0${currentFile}\0${probeFilesKey}`,
         );
         const valueType = checker.getTypeOfSymbolAtLocation(symbol, node);
         const resolved =
@@ -369,7 +392,7 @@ export function hoverSymbolTypeScript7(
           node,
           shorten,
         );
-        return {
+        const result: HoverSymbolResult = {
           type,
           needsSchemaFallback:
             Boolean(resolved.flags & TypeFlags.Any) ||
@@ -380,6 +403,8 @@ export function hoverSymbolTypeScript7(
           tags: formatDocumentedTags(documented, checker),
           ...(signature ? { signature } : {}),
         };
+        cache.set(queryKey, result);
+        return result;
       },
     ) ?? null
   );
