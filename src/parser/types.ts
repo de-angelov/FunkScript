@@ -349,6 +349,7 @@ export function parseGenericFunctionExpression(
 ): FunctionExpression {
   const start = ctx.peek().span.start;
   const typeParams = parseTypeParameters(ctx);
+  ctx.skipContinuationLayout();
   const expression = ctx.parsePrimary();
   if (expression.kind !== "FunctionExpression") {
     throw new ParseError(
@@ -367,19 +368,33 @@ export function parseGenericFunctionExpression(
   return expression;
 }
 
-/** Return the offset after a balanced group without consuming tokens or crossing lines. */
+function skipLayoutAhead(ctx: TypesParserContext, start: number): number {
+  let i = start;
+  while (
+    ctx.peekAhead(i).type === TokenType.NEWLINE ||
+    ctx.peekAhead(i).type === TokenType.INDENT ||
+    ctx.peekAhead(i).type === TokenType.DEDENT
+  ) {
+    i++;
+  }
+  return i;
+}
+
+/** Return the offset after a balanced group without consuming tokens. */
 function afterGroup(
   ctx: TypesParserContext,
   start: number,
   open: TokenType,
   close: TokenType,
   limit: number,
+  allowNewlines = false,
 ): number | undefined {
   if (ctx.peekAhead(start).type !== open) return undefined;
   let depth = 1;
   for (let i = start + 1; i < limit; i++) {
     const { type } = ctx.peekAhead(i);
-    if (type === TokenType.EOF || type === TokenType.NEWLINE) return undefined;
+    if (type === TokenType.EOF) return undefined;
+    if (!allowNewlines && type === TokenType.NEWLINE) return undefined;
     if (type === open) depth++;
     if (type === close && --depth === 0) return i + 1;
   }
@@ -393,18 +408,28 @@ export function afterTypeArguments(
 }
 
 export function isGenericCallableStart(ctx: TypesParserContext): boolean {
-  const params = afterTypeArguments(ctx);
+  const params = afterGroup(ctx, 0, TokenType.LT, TokenType.GT, 512, true);
   if (params === undefined) return false;
-  const end = afterGroup(ctx, params, TokenType.LPAREN, TokenType.RPAREN, 1024);
+  const lparen = skipLayoutAhead(ctx, params);
+  const end = afterGroup(
+    ctx,
+    lparen,
+    TokenType.LPAREN,
+    TokenType.RPAREN,
+    2048,
+    true,
+  );
   if (end === undefined) return false;
-  const next = ctx.peekAhead(end).type;
+  const next = ctx.peekAhead(skipLayoutAhead(ctx, end)).type;
   return next === TokenType.ARROW || next === TokenType.COLON;
 }
 
 export function parseTypeParameters(ctx: TypesParserContext): TypeParameter[] {
   ctx.consume(TokenType.LT, "Expected '<'");
   const params: TypeParameter[] = [];
+  ctx.skipContinuationLayout();
   do {
+    ctx.skipContinuationLayout();
     const id = ctx.parseUpperIdentifier();
     let constraint: TypeNode | undefined;
     if (ctx.check(TokenType.IDENTIFIER) && ctx.peek().value === "extends") {
@@ -420,7 +445,9 @@ export function parseTypeParameters(ctx: TypesParserContext): TypeParameter[] {
         end: constraint?.span.end ?? id.span.end,
       },
     });
+    ctx.skipContinuationLayout();
   } while (ctx.match(TokenType.COMMA) && !ctx.check(TokenType.GT));
+  ctx.skipContinuationLayout();
   ctx.consume(TokenType.GT, "Expected '>'");
   return params;
 }

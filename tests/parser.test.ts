@@ -894,6 +894,113 @@ grade = match
       expect(matchExpr.arms[0]!.pattern.kind).toBe("LiteralPattern");
       expect(matchExpr.arms[2]!.pattern.kind).toBe("WildcardPattern");
     });
+
+    it("parses multiline generic parameter lists (with optional trailing comma)", () => {
+      const ast = parse(`
+callApi = <A, E, Out>(
+  run: (api: Client) => Effect<A, E>,
+  onSuccess: (response: A) => Out,
+  onFailure: (message: String) => Out,
+): Effect<Out> =>
+  run(client)
+`);
+      const fn = (ast.body[0] as BindingDeclaration).init as FunctionExpression;
+      expect(fn.kind).toBe("FunctionExpression");
+      expect(fn.typeParams?.map((tp) => tp.name.name)).toEqual([
+        "A",
+        "E",
+        "Out",
+      ]);
+      expect(fn.params.length).toBe(3);
+      expect(fn.returnType?.kind).toBe("EffectTypeNode");
+
+      const multiTypeParams = parse(`
+pair = <
+  A,
+  B
+>(
+  a: A,
+  b: B
+) => a
+`);
+      const pairFn = (multiTypeParams.body[0] as BindingDeclaration)
+        .init as FunctionExpression;
+      expect(pairFn.typeParams?.map((tp) => tp.name.name)).toEqual(["A", "B"]);
+      expect(pairFn.params.length).toBe(2);
+    });
+
+    it("parses multi-arm match followed directly by comma in call arguments", () => {
+      const direct = parse(`
+f = () =>
+  foo(
+    match x
+      | true => 1
+      | false => 2,
+    "next"
+  )
+  => 0
+`);
+      expect(direct.body.length).toBe(1);
+
+      const arrowMatch = parse(`
+f = () =>
+  callApi(
+    (api) =>
+      match args.target
+        | CreateArticle => api.createArticle({ headers, payload })
+        | UpdateArticle(slug) => api.updateArticle({ headers, params: { slug }, payload }),
+    (response) => EditorEvent(ArticleSaved(response.article)),
+    (message) => EditorEvent(ArticleFailed(message))
+  )
+  => 0
+`);
+      const fBody = (
+        (arrowMatch.body[0] as BindingDeclaration).init as FunctionExpression
+      ).body as BlockStatement;
+      const callStmt = fBody.statements[0]!;
+      expect(callStmt.kind).toBe("ExpressionStatement");
+      const call = (callStmt as { expression: CallExpression }).expression;
+      expect(call.args.length).toBe(3);
+      expect(call.args[0]!.kind).toBe("FunctionExpression");
+
+      const nested = parse(`
+out = foo(
+  match a
+    | true => 1
+    | false => match b
+      | true => 2
+      | false => 3,
+  "after",
+)
+`);
+      const nestedCall = (nested.body[0] as BindingDeclaration)
+        .init as CallExpression;
+      expect(nestedCall.args.length).toBe(2);
+      expect(nestedCall.args[0]!.kind).toBe("MatchExpression");
+
+      const trailingCommaLast = parse(`
+out = foo(
+  "first",
+  match a
+    | true => 1
+    | false => 2,
+)
+`);
+      const trailingCall = (trailingCommaLast.body[0] as BindingDeclaration)
+        .init as CallExpression;
+      expect(trailingCall.args.length).toBe(2);
+      expect(trailingCall.args[1]!.kind).toBe("MatchExpression");
+    });
+
+    it("still rejects stray commas after top-level match arms", () => {
+      expect(() =>
+        parse(`
+x = match a
+  | true => 1
+  | false => 2,
+`),
+      ).toThrow(ParseError);
+    });
   });
 
   describe("Effect Blocks", () => {

@@ -159,6 +159,7 @@ export class Parser {
   public allowDefaultedRecordFields = false;
   public recordTypeDepth = 0;
   private newlineContinuationDepth = 0;
+  private inCallArgList = false;
   private options: ParserOptions;
 
   constructor(
@@ -603,6 +604,31 @@ export class Parser {
     }
   }
 
+  public withCallArgContext<T>(fn: () => T): T {
+    const prev = this.inCallArgList;
+    this.inCallArgList = true;
+    try {
+      return fn();
+    } finally {
+      this.inCallArgList = prev;
+    }
+  }
+
+  public withoutCallArgContext<T>(fn: () => T): T {
+    const prev = this.inCallArgList;
+    this.inCallArgList = false;
+    try {
+      return fn();
+    } finally {
+      this.inCallArgList = prev;
+    }
+  }
+
+  /** True when a trailing `,` terminates an indented call argument before its DEDENT. */
+  public isCallArgComma(): boolean {
+    return this.inCallArgList && this.check(TokenType.COMMA);
+  }
+
   public parseOptionalReturnTypeWithArrow(): {
     returnType: TypeNode | undefined;
     arrowConsumed: boolean;
@@ -784,7 +810,7 @@ export class Parser {
       if (!this.check(TokenType.BAR)) break;
     }
 
-    if (hasIndent) {
+    if (hasIndent && !this.isCallArgComma()) {
       this.consume(TokenType.DEDENT, "Expected unindent after match arms");
     }
 
@@ -809,11 +835,11 @@ export class Parser {
   // --- Statements & Blocks ---
 
   public parseEffectBlock(): EffectBlockExpression {
-    return parseEffectBlockImpl(this);
+    return this.withoutCallArgContext(() => parseEffectBlockImpl(this));
   }
 
   public parseParBlock(): ParBlockExpression {
-    return parseParBlockImpl(this);
+    return this.withoutCallArgContext(() => parseParBlockImpl(this));
   }
 
   public isBraceBlock(): boolean {

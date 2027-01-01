@@ -95,7 +95,9 @@ function parseBlock(
           ctx.isAtEnd()
         );
       } else {
-        return ctx.check(TokenType.DEDENT) || ctx.isAtEnd();
+        return (
+          ctx.check(TokenType.DEDENT) || ctx.isAtEnd() || ctx.isCallArgComma()
+        );
       }
     };
 
@@ -220,7 +222,9 @@ function parseBlock(
         span: { start, end },
       };
     } else {
-      ctx.consume(TokenType.DEDENT, "Expected unindent after function body");
+      if (!ctx.isCallArgComma()) {
+        ctx.consume(TokenType.DEDENT, "Expected unindent after function body");
+      }
       const fallbackExpr: Expression = {
         kind: "Identifier",
         name: "_error",
@@ -254,7 +258,9 @@ export function parseBraceBlock(
   ctx: StatementParserContext,
   requireExplicitReturn = false,
 ): BlockStatement {
-  return parseBlock(ctx, { isBraced: true, requireExplicitReturn });
+  return ctx.withoutCallArgContext(() =>
+    parseBlock(ctx, { isBraced: true, requireExplicitReturn }),
+  );
 }
 
 export function parseIndentedBlock(

@@ -42,31 +42,34 @@ export function parsePostfix(ctx: Parser): Expression {
         span: { start: expr.span.start, end: template.span.end },
       };
     } else if (ctx.match(TokenType.LPAREN)) {
-      ctx.skipLayoutTokens();
-      const args: Expression[] = [];
-      if (!ctx.check(TokenType.RPAREN)) {
-        do {
-          ctx.skipLayoutTokens();
-          if (ctx.check(TokenType.RPAREN)) break;
-          if (ctx.match(TokenType.DOTDOTDOT)) {
-            const dotSpan = ctx.previous().span;
-            const arg = ctx.parseExpression();
-            args.push({
-              kind: "SpreadElement",
-              argument: arg,
-              span: { start: dotSpan.start, end: arg.span.end },
-            });
-          } else {
-            args.push(ctx.parseExpression());
-          }
-          ctx.skipLayoutTokens();
-        } while (ctx.match(TokenType.COMMA) && !ctx.check(TokenType.RPAREN));
-      }
-      ctx.skipLayoutTokens();
-      const end = ctx.consume(
-        TokenType.RPAREN,
-        "Expected ')' after call arguments",
-      ).span.end;
+      const { args, end } = ctx.withCallArgContext(() => {
+        ctx.skipLayoutTokens();
+        const parsedArgs: Expression[] = [];
+        if (!ctx.check(TokenType.RPAREN)) {
+          do {
+            ctx.skipLayoutTokens();
+            if (ctx.check(TokenType.RPAREN)) break;
+            if (ctx.match(TokenType.DOTDOTDOT)) {
+              const dotSpan = ctx.previous().span;
+              const arg = ctx.parseExpression();
+              parsedArgs.push({
+                kind: "SpreadElement",
+                argument: arg,
+                span: { start: dotSpan.start, end: arg.span.end },
+              });
+            } else {
+              parsedArgs.push(ctx.parseExpression());
+            }
+            ctx.skipLayoutTokens();
+          } while (ctx.match(TokenType.COMMA) && !ctx.check(TokenType.RPAREN));
+        }
+        ctx.skipLayoutTokens();
+        const closeEnd = ctx.consume(
+          TokenType.RPAREN,
+          "Expected ')' after call arguments",
+        ).span.end;
+        return { args: parsedArgs, end: closeEnd };
+      });
       expr = {
         kind: "CallExpression",
         callee: expr,
@@ -380,8 +383,8 @@ function parseParenthesizedExpression(ctx: Parser): Expression {
       }
       const params: Parameter[] = [firstParam];
       while (ctx.matchContinuation(TokenType.COMMA)) {
-        if (ctx.check(TokenType.RPAREN)) break;
         ctx.skipContinuationLayout();
+        if (ctx.check(TokenType.RPAREN)) break;
         const {
           name,
           isRest,
@@ -485,121 +488,125 @@ function parseServiceLayer(
 }
 
 export function parseRecordLiteral(ctx: Parser): RecordExpression {
-  const start = ctx.consume(TokenType.LBRACE, "Expected '{'").span.start;
-  const entries: RecordEntry[] = [];
+  return ctx.withoutCallArgContext(() => {
+    const start = ctx.consume(TokenType.LBRACE, "Expected '{'").span.start;
+    const entries: RecordEntry[] = [];
 
-  ctx.skipNewlines();
-  const hasIndent = ctx.match(TokenType.INDENT);
-
-  while (
-    !ctx.check(TokenType.RBRACE) &&
-    !ctx.check(TokenType.DEDENT) &&
-    !ctx.isAtEnd()
-  ) {
     ctx.skipNewlines();
-    if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
+    const hasIndent = ctx.match(TokenType.INDENT);
 
-    if (ctx.match(TokenType.DOTDOTDOT)) {
-      const start = ctx.previous().span.start;
-      const arg = ctx.parseExpression();
-      entries.push({
-        kind: "SpreadEntry",
-        argument: arg,
-        span: { start, end: arg.span.end },
-      });
-    } else {
-      const firstId: Identifier = ctx.parseRecordKeyIdentifier();
-      if (ctx.match(TokenType.DOT)) {
-        // Dot-path entry: address.city: "Paris"
-        const path: (Identifier | UpperIdentifier)[] = [firstId];
-        do {
-          path.push(ctx.parsePropertyIdentifier());
-        } while (ctx.match(TokenType.DOT));
+    while (
+      !ctx.check(TokenType.RBRACE) &&
+      !ctx.check(TokenType.DEDENT) &&
+      !ctx.isAtEnd()
+    ) {
+      ctx.skipNewlines();
+      if (ctx.check(TokenType.RBRACE) || ctx.check(TokenType.DEDENT)) break;
 
-        ctx.consume(TokenType.COLON, "Expected ':' after dot-path");
-        const val = ctx.parseExpression();
+      if (ctx.match(TokenType.DOTDOTDOT)) {
+        const start = ctx.previous().span.start;
+        const arg = ctx.parseExpression();
         entries.push({
-          kind: "DotPathEntry",
-          path,
-          value: val,
-          span: { start: firstId.span.start, end: val.span.end },
-        });
-      } else if (ctx.match(TokenType.COLON)) {
-        const val = ctx.parseExpression();
-        entries.push({
-          kind: "FieldEntry",
-          key: firstId,
-          value: val,
-          span: { start: firstId.span.start, end: val.span.end },
+          kind: "SpreadEntry",
+          argument: arg,
+          span: { start, end: arg.span.end },
         });
       } else {
-        // Shorthand { x }
-        entries.push({
-          kind: "ShorthandEntry",
-          key: firstId,
-          span: firstId.span,
-        });
+        const firstId: Identifier = ctx.parseRecordKeyIdentifier();
+        if (ctx.match(TokenType.DOT)) {
+          // Dot-path entry: address.city: "Paris"
+          const path: (Identifier | UpperIdentifier)[] = [firstId];
+          do {
+            path.push(ctx.parsePropertyIdentifier());
+          } while (ctx.match(TokenType.DOT));
+
+          ctx.consume(TokenType.COLON, "Expected ':' after dot-path");
+          const val = ctx.parseExpression();
+          entries.push({
+            kind: "DotPathEntry",
+            path,
+            value: val,
+            span: { start: firstId.span.start, end: val.span.end },
+          });
+        } else if (ctx.match(TokenType.COLON)) {
+          const val = ctx.parseExpression();
+          entries.push({
+            kind: "FieldEntry",
+            key: firstId,
+            value: val,
+            span: { start: firstId.span.start, end: val.span.end },
+          });
+        } else {
+          // Shorthand { x }
+          entries.push({
+            kind: "ShorthandEntry",
+            key: firstId,
+            span: firstId.span,
+          });
+        }
       }
+
+      ctx.match(TokenType.COMMA);
+      ctx.skipNewlines();
     }
 
-    ctx.match(TokenType.COMMA);
+    if (hasIndent) {
+      ctx.consume(TokenType.DEDENT, "Expected unindent in record literal");
+    }
     ctx.skipNewlines();
-  }
+    const end = ctx.consume(TokenType.RBRACE, "Expected '}'").span.end;
 
-  if (hasIndent) {
-    ctx.consume(TokenType.DEDENT, "Expected unindent in record literal");
-  }
-  ctx.skipNewlines();
-  const end = ctx.consume(TokenType.RBRACE, "Expected '}'").span.end;
-
-  return {
-    kind: "RecordExpression",
-    entries,
-    span: { start, end },
-  };
+    return {
+      kind: "RecordExpression",
+      entries,
+      span: { start, end },
+    };
+  });
 }
 
 function parseArrayLiteral(ctx: Parser): ArrayExpression {
-  const start = ctx.consume(TokenType.LBRACKET, "Expected '['").span.start;
-  const elements: Expression[] = [];
+  return ctx.withoutCallArgContext(() => {
+    const start = ctx.consume(TokenType.LBRACKET, "Expected '['").span.start;
+    const elements: Expression[] = [];
 
-  ctx.skipNewlines();
-  while (!ctx.isAtEnd() && !ctx.check(TokenType.RBRACKET)) {
-    if (elements.length > 0) {
-      const before = ctx.current;
-      ctx.skipNewlines();
-      const separatedByNewline = ctx.current > before;
-      if (ctx.check(TokenType.RBRACKET)) break;
-      if (ctx.match(TokenType.COMMA)) {
+    ctx.skipNewlines();
+    while (!ctx.isAtEnd() && !ctx.check(TokenType.RBRACKET)) {
+      if (elements.length > 0) {
+        const before = ctx.current;
         ctx.skipNewlines();
+        const separatedByNewline = ctx.current > before;
         if (ctx.check(TokenType.RBRACKET)) break;
-      } else if (!separatedByNewline) {
-        throw new ParseError(
-          "Expected ',' or a newline between array elements",
-          ctx.peek().span,
-        );
+        if (ctx.match(TokenType.COMMA)) {
+          ctx.skipNewlines();
+          if (ctx.check(TokenType.RBRACKET)) break;
+        } else if (!separatedByNewline) {
+          throw new ParseError(
+            "Expected ',' or a newline between array elements",
+            ctx.peek().span,
+          );
+        }
+      }
+      if (ctx.match(TokenType.DOTDOTDOT)) {
+        const dotSpan = ctx.previous().span;
+        const element = ctx.parseExpression();
+        elements.push({
+          kind: "SpreadElement",
+          argument: element,
+          span: { start: dotSpan.start, end: element.span.end },
+        });
+      } else {
+        elements.push(ctx.parseExpression());
       }
     }
-    if (ctx.match(TokenType.DOTDOTDOT)) {
-      const dotSpan = ctx.previous().span;
-      const element = ctx.parseExpression();
-      elements.push({
-        kind: "SpreadElement",
-        argument: element,
-        span: { start: dotSpan.start, end: element.span.end },
-      });
-    } else {
-      elements.push(ctx.parseExpression());
-    }
-  }
 
-  const end = ctx.consume(TokenType.RBRACKET, "Expected ']'").span.end;
+    const end = ctx.consume(TokenType.RBRACKET, "Expected ']'").span.end;
 
-  return {
-    kind: "ArrayExpression",
-    elements,
-    span: { start, end },
-  };
+    return {
+      kind: "ArrayExpression",
+      elements,
+      span: { start, end },
+    };
+  });
 }
 
 // --- Match & Patterns ---
