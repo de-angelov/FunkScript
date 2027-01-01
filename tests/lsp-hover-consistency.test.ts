@@ -68,6 +68,53 @@ export GreeterLive = Greeter {
     expect(hoverAt(source, "name", 0)).toContain("**parameter** `name`");
   });
 
+  it("recognizes service layers piped through provide(...) locally and across imports", () => {
+    const depUri = "file:///database.fun";
+    const depSource = `export service Database = {
+  ping: () => Effect<String>
+}
+export DatabaseLive = Database {
+  ping: () => Effect.succeed("ok")
+}`;
+    const profilesUri = "file:///profiles.fun";
+    const profilesSource = `import { Database, DatabaseLive } from "./database.fun"
+export service Profiles = {
+  get: (username: String) => Effect<String>
+}
+export ProfilesLive =
+  Profiles {
+    effect {
+      db <- Database
+      => { get: (_username) => db.ping() }
+    }
+  }
+  |> provide(DatabaseLive)`;
+    const mainUri = "file:///main.fun";
+    const mainSource = `import { ProfilesLive } from "./profiles.fun"
+export layer = ProfilesLive`;
+    const docs = [
+      { uri: depUri, text: depSource },
+      { uri: profilesUri, text: profilesSource },
+      { uri: mainUri, text: mainSource },
+    ];
+
+    const localHover = hoverAt(profilesSource, "ProfilesLive", 0);
+    expect(localHover).toContain("export ProfilesLive = Profiles { ... }");
+    expect(localHover).toContain("**service layer**");
+    expect(localHover).not.toContain("Unknown");
+
+    const importPos = mainSource.indexOf("ProfilesLive");
+    const importedHover =
+      (
+        findHover(mainSource, mainUri, { line: 0, character: importPos }, docs)
+          ?.contents as { value?: string }
+      )?.value ?? "";
+    expect(importedHover).toContain("export ProfilesLive = Profiles { ... }");
+    expect(importedHover).toContain("**service layer**");
+    expect(importedHover).toContain("imported from `./profiles.fun`");
+    expect(importedHover).not.toContain("Unknown");
+  });
+
   it("keeps schema declarations and references consistent", () => {
     const source = `export schema Person = { name: String }
 read = (person: Person) => person.name`;

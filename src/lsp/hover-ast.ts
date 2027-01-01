@@ -37,6 +37,7 @@ import {
   formatVariantSignature,
   inferQuickExprType,
   isCoarseInferredType,
+  unwrapServiceLayerExpression,
   type AstDeclNode,
   type HoverDocument,
   type JsxAttrHit,
@@ -321,7 +322,7 @@ function findServiceDeclaration(
 
 function isFullyTypedBinding(decl: BindingDeclaration): boolean {
   if (decl.typeAnnotation) return true;
-  if (decl.init.kind === "ServiceLayerExpression") return true;
+  if (unwrapServiceLayerExpression(decl.init)) return true;
   if (decl.init.kind !== "FunctionExpression") return false;
   return (
     decl.init.returnType !== undefined &&
@@ -560,6 +561,13 @@ export function findHoverInAst(
       cache,
     );
     if (!imported) return null;
+    if (
+      !allowInferredBinding &&
+      imported.decl.kind === "BindingDeclaration" &&
+      !isFullyTypedBinding(imported.decl)
+    ) {
+      return null;
+    }
     return {
       contents: {
         kind: MarkupKind.Markdown,

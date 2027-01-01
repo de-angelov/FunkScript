@@ -16,6 +16,7 @@ import type {
   RecordFieldSchema,
   SchemaDeclaration,
   ServiceDeclaration,
+  ServiceLayerExpression,
   ServiceMember,
   TopLevelDeclaration,
   TypeNode,
@@ -110,6 +111,45 @@ export function isCoarseInferredType(type: string): boolean {
   );
 }
 
+const LAYER_PRESERVING_STAGES = new Set([
+  "provide",
+  "provideMerge",
+  "merge",
+  "fresh",
+  "orDie",
+  "catch",
+  "catchAll",
+  "tapError",
+  "tapErrorCause",
+]);
+
+function isLayerPreservingStage(stage: Expression): boolean {
+  const callee = stage.kind === "CallExpression" ? stage.callee : stage;
+  if (callee.kind === "Identifier") {
+    return LAYER_PRESERVING_STAGES.has(callee.name);
+  }
+  if (
+    callee.kind === "MemberExpression" &&
+    callee.object.kind === "UpperIdentifier" &&
+    callee.object.name === "Layer"
+  ) {
+    return LAYER_PRESERVING_STAGES.has(callee.property.name);
+  }
+  return false;
+}
+
+/** Unwrap a service layer piped through Layer-preserving stages such as `|> provide(...)`. */
+export function unwrapServiceLayerExpression(
+  expr: Expression,
+): ServiceLayerExpression | undefined {
+  let current: Expression = expr;
+  while (current.kind === "PipelineExpression") {
+    if (!isLayerPreservingStage(current.right)) return undefined;
+    current = current.left;
+  }
+  return current.kind === "ServiceLayerExpression" ? current : undefined;
+}
+
 export function inferQuickExprType(
   expr: Expression,
   locals?: ReadonlyMap<string, string>,
@@ -141,6 +181,10 @@ export function inferQuickExprType(
       return formatFunctionSignature("fn", expr).replace(/^fn = /, "");
     case "ServiceLayerExpression":
       return formatServiceName(expr.service);
+    case "PipelineExpression": {
+      const layer = unwrapServiceLayerExpression(expr);
+      return layer ? formatServiceName(layer.service) : "unknown";
+    }
     case "BinaryExpression": {
       switch (expr.operator) {
         case "or":
@@ -556,9 +600,10 @@ export function formatTopLevelDeclarationHover(
     case "BindingDeclaration": {
       const bindingName = formatBindingTarget(decl.id);
       const prefix = `${isExported ? "export " : ""}${decl.isMut ? "mut " : ""}`;
-      if (decl.init.kind === "ServiceLayerExpression") {
+      const serviceLayer = unwrapServiceLayerExpression(decl.init);
+      if (serviceLayer) {
         return formatMarkdownHover(
-          `${prefix}${bindingName} = ${formatServiceName(decl.init.service)} { ... }`,
+          `${prefix}${bindingName} = ${formatServiceName(serviceLayer.service)} { ... }`,
           "service layer",
           bindingName,
           docComment,
