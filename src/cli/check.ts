@@ -3,6 +3,7 @@ import { isFunSourceFile } from "../compiler/modules/source-files.js";
 import { compareProject, withChanges } from "./compare-project.js";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,6 +24,7 @@ import { COMMAND_PARSE_OPTIONS, parseCommandArgs } from "./args.js";
 import { checkNoTsPaths, scanFunFiles } from "./io.js";
 import { collectCliFiles } from "./typecheck.js";
 import { commandCheckOptions } from "./check-policy.js";
+import { watchCheck } from "./check-watch.js";
 import { hasNoTsPolicy, policyFlagsFromValues } from "./policy.js";
 
 let projectPolicy: FunkScriptProjectConfig = {};
@@ -48,12 +50,69 @@ export const checkCommand = (
     const sarifOutput = Boolean(values.sarif);
     const warningsAsErrors = Boolean(values["warnings-as-errors"]);
     const isFix = Boolean(values.fix);
+    const isWatch = Boolean(values.watch);
     const policyFlags = policyFlagsFromValues(values);
     if (jsonOutput && sarifOutput) {
       process.exitCode = 1;
       return yield* Console.error(
         "Choose one diagnostic format: --json or --sarif.",
       );
+    }
+    if (isWatch) {
+      if (values.against !== undefined) {
+        process.exitCode = 1;
+        return yield* Console.error("Cannot combine --watch with --against.");
+      }
+      if (sarifOutput) {
+        process.exitCode = 1;
+        return yield* Console.error("Cannot combine --watch with --sarif.");
+      }
+      if (isFix) {
+        process.exitCode = 1;
+        return yield* Console.error("Cannot combine --watch with --fix.");
+      }
+      const controller = new AbortController();
+      let auditFailed = false;
+      const stop = () => controller.abort();
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+      try {
+        yield* Effect.tryPromise({
+          try: () =>
+            watchCheck(
+              {
+                targets: rawFileArgs,
+                flags: policyFlags,
+                idiomatic: isIdiomatic,
+                json: jsonOutput,
+                warningsAsErrors,
+                audit: async (targets, policy) => {
+                  projectPolicy = policy;
+                  const active = targets.filter((target) => existsSync(target));
+                  if (!active.length || !hasNoTsPolicy(policy, policyFlags))
+                    return true;
+                  const valid = await Effect.runPromise(
+                    checkNoTsPathsProxy(
+                      active,
+                      !(policyFlags.noTs || policy.noTs === true),
+                      undefined,
+                      auditFailed,
+                    ),
+                  );
+                  auditFailed = !valid;
+                  return valid;
+                },
+              },
+              controller.signal,
+            ),
+          catch: (error) =>
+            error instanceof Error ? error : new Error(String(error)),
+        });
+      } finally {
+        process.off("SIGINT", stop);
+        process.off("SIGTERM", stop);
+      }
+      return;
     }
 
     if (values.against === "")

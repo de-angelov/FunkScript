@@ -9,7 +9,7 @@ FunkScript CLI. This page is generated from [the CLI command catalogue](https://
 
 - [`funkscript build`](#funkscript-build) — Build FunkScript files to TypeScript or TSX in dist/ by default, or bundle one entry and its local modules as a Bun executable.
 - [`funkscript emit`](#funkscript-emit) — Compile one FunkScript file to TypeScript or TSX.
-- [`funkscript check`](#funkscript-check) — Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.
+- [`funkscript check`](#funkscript-check) — Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, watch for changes with a warm checker session, and emit machine-readable diagnostics.
 - [`funkscript tsc`](#funkscript-tsc) — Run the project's TypeScript compiler and map type-view diagnostics to FunkScript sources.
 - [`funkscript typegen`](#funkscript-typegen) — Generate TypeScript views of FunkScript files for TypeScript and framework tooling outside Vite; defaults to app/ and .funkscript/types/.
 - [`funkscript run`](#funkscript-run) — Bundle and run a FunkScript program and its local imports with Node.js.
@@ -89,10 +89,10 @@ funkscript emit src/main.fun --out src/main.ts --sourcemap
 ### `funkscript check`
 
 ```text
-funkscript check [file.fun|file.funx...] [--fix] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>]
+funkscript check [file.fun|file.funx...] [--fix] [--watch] [--idiomatic] [--json|--sarif] [--warnings-as-errors] [--against <git-ref>] [--accept-change <id>] [--no-ts] [--no-global-this] [--bare-pipelines] [--max-destructure-depth <n>]
 ```
 
-Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, and emit machine-readable diagnostics.
+Statically type-check files with the TypeScript API, optionally fix formatting and pipeline styles, watch for changes with a warm checker session, and emit machine-readable diagnostics.
 
 | Flag                              | Purpose                                                            |
 | --------------------------------- | ------------------------------------------------------------------ |
@@ -107,6 +107,7 @@ Statically type-check files with the TypeScript API, optionally fix formatting a
 | `--sarif`                         | Emit SARIF diagnostics.                                            |
 | `--warnings-as-errors`            | Treat warnings as errors.                                          |
 | `--fix`                           | Apply formatting and safe pipeline fixes.                          |
+| `--watch`                         | Keep running and react to file changes.                            |
 
 ```sh
 funkscript check examples/shapes.fun
@@ -114,6 +115,10 @@ funkscript check examples/shapes.fun
 
 ```sh
 funkscript check src/ --fix
+```
+
+```sh
+funkscript check src --watch
 ```
 
 ```sh

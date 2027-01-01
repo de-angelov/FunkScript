@@ -48,6 +48,7 @@ export const COMMAND_PARSE_OPTIONS = {
     sarif: { type: "boolean" },
     "warnings-as-errors": { type: "boolean" },
     fix: { type: "boolean" },
+    watch: { type: "boolean" },
   },
   run: {
     ...CLI_POLICY_OPTIONS,
