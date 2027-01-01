@@ -3,6 +3,10 @@ title: "Changelog"
 description: "What changed in each published FunkScript package and how to upgrade."
 ---
 
+## 0.6.4
+
+- [View the published package](https://www.npmjs.com/package/funkscript/v/0.6.4).
+
 ## 0.6.3
 
 - Add expression-backed runtime schemas (`export schema AppRoute = Route.union({ ... })`,
