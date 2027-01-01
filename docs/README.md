@@ -42,7 +42,6 @@ language rules.
 - [CI and release operations](ci-release.md) — operational workflow.
 - [Tooling](tooling.md) and [toolchain](toolchain.md) — supported integration guidance.
 - [Language compatibility policy](compatibility.md) — pre-1.0 breaking-change policy and the planned semver contract for 1.x.
-- [Stable-core audit](stable-core-audit.md) — review of language scope, package API breadth, and release risks.
 - [Package entry point migration](package-entrypoint-migration.md) — replacements for removed duplicate import paths.
 
 ## Authoritative sources and drift maintenance
@@ -84,10 +83,9 @@ are not validated as runnable examples. Superseded proposals and decision briefs
 the [archive](archive/README.md). When a historical document disagrees with current documentation,
 the current verified documentation wins.
 
-- [Tooling review](tooling-review.md) — snapshot of the project toolchain with prioritized recommendations; not an implementation contract.
 - [Pit of success](pit-of-success.md) — design rationale and guardrail catalogue; implemented guardrails are cross-checked against [syntax.md](syntax.md) and [feature-coverage.md](feature-coverage.md).
 - [Rejected syntax](rejected-syntax.md) — rejected alternatives and their replacements.
 - [Pipeline auto-resolution plan](pipeline-auto-resolution-plan.md) — plan for resolving more bare pipeline stages.
 - [Optional arguments](optional-arguments.md) and [performance baseline](performance-baseline.md) — design notes and measurements.
 - [Language feature checklist](language-feature-checklist.md) — contributor checklist for syntax changes; [grammar.ebnf](grammar.ebnf) — formal grammar sketch that [syntax.md](syntax.md) appendix A summarizes.
-- `DOGFOODING.md`, `llm-first-audit.md`, `cleanup-review-report.md`, `ast-spec.md`, and `prototypes/` — audits, experiments, and historical notes.
+- `DOGFOODING.md`, `ast-spec.md`, and `prototypes/` — experiments and historical notes.
