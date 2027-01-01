@@ -110,7 +110,7 @@ count = (xs: Array<Number>) => xs.length`;
     const parameterLength = hoverAt(source, "length", 1);
 
     expect(length).toContain("```funkscript\nxs.length: Number");
-    expect(length).toContain("**TypeScript:** `number`");
+    expect(length).not.toContain("**TypeScript:**");
     expect(length).not.toContain("```ts");
     expect(map).toContain("```funkscript\nxs.map:");
     expect(map).not.toContain("```ts");
@@ -284,9 +284,7 @@ export apply = (step: PersonUpdate, person: Person) => step.set(person)
       expect(value).toContain(
         "export apply = (step: PersonUpdate, person: Person) => Component.Step<Person, Msg, Never, Never, {}>",
       );
-      expect(value).toContain(
-        "**TypeScript:** `(step: PersonUpdate, person: Person) => Component.Step<Person, Msg, never, never, {}>`",
-      );
+      expect(value).not.toContain("**TypeScript:**");
       expect(value).not.toContain('import("');
       expect(value).not.toContain("readonly name: string");
       expect(value.length).toBeLessThan(500);

@@ -264,7 +264,6 @@ export function formatMarkdownHover(
   name: string,
   docComment: string | null,
   originInfo?: string,
-  tsType?: string,
 ): string {
   const parts = [`\`\`\`funkscript\n${signature}\n\`\`\``, "***"];
   const header = originInfo
@@ -273,9 +272,6 @@ export function formatMarkdownHover(
   parts.push(header);
   if (docComment) {
     parts.push(docComment);
-  }
-  if (tsType) {
-    parts.push(`**TypeScript:** \`${tsType.replace(/\s+/g, " ").trim()}\``);
   }
   return parts.join("\n\n");
 }

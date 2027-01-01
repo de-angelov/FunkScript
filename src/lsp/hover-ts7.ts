@@ -513,8 +513,6 @@ export function nativePropertyHover(
         "property",
         name,
         documentation || null,
-        undefined,
-        type,
       ),
     },
     range: spanToRange(token.span),
