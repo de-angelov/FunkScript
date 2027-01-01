@@ -177,6 +177,20 @@ b = p.xs`;
     const hover = hoverAt("x = 5", "x");
     expect(hover).toContain("x: 5");
     expect(hover).not.toContain("**TypeScript:**");
+
+    const litAny = hoverAt('label = "any"', "label");
+    expect(litAny).not.toContain("**TypeScript:**");
+  });
+
+  it("shows the TypeScript line when normalization loses `any` into `Unknown`", () => {
+    const source = `export echo = (x) => x
+export val = echo(1)`;
+    const echoHover = hoverAt(source, "echo");
+    expect(echoHover).toContain("**TypeScript:** `(x: any) => any`");
+
+    const valHover = hoverAt(source, "val");
+    expect(valHover).toContain("export val: Unknown");
+    expect(valHover).toContain("**TypeScript:** `any`");
   });
 
   it("does not let keyword docs shadow local inferred bindings", () => {

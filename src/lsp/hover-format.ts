@@ -258,12 +258,25 @@ export function extractLeadingDocComment(
   return commentLines.reverse().join("\n").trim() || null;
 }
 
+/**
+ * Return `tsType` only when FunkScript normalization lost information that
+ * matters for JS/TS interop (e.g. TypeScript `any` normalized to `Unknown`).
+ */
+function lossyTypeScriptType(tsType: string): string | undefined {
+  const withoutStrings = tsType.replace(
+    /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g,
+    '""',
+  );
+  return /\bany\b/.test(withoutStrings) ? tsType : undefined;
+}
+
 export function formatMarkdownHover(
   signature: string,
   kindLabel: string,
   name: string,
   docComment: string | null,
   originInfo?: string,
+  tsType?: string,
 ): string {
   const parts = [`\`\`\`funkscript\n${signature}\n\`\`\``, "***"];
   const header = originInfo
@@ -272,6 +285,12 @@ export function formatMarkdownHover(
   parts.push(header);
   if (docComment) {
     parts.push(docComment);
+  }
+  const meaningfulTsType = tsType ? lossyTypeScriptType(tsType) : undefined;
+  if (meaningfulTsType) {
+    parts.push(
+      `**TypeScript:** \`${meaningfulTsType.replace(/\s+/g, " ").trim()}\``,
+    );
   }
   return parts.join("\n\n");
 }
