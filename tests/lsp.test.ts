@@ -60,7 +60,7 @@ describe("FunkScript LSP Server", () => {
         findHover(source, uri, position)?.contents as { value: string }
       )?.value;
       expect(value).toContain("greet");
-      expect(value).toContain("string");
+      expect(value).toContain("String");
       expect(value).toContain("Say hello to someone");
     }
   });
@@ -108,7 +108,7 @@ export useGreeter = () =>
       });
 
       expect((hover?.contents as { value: string })?.value).toContain(
-        "Effect.Effect<string, never, Greeter>",
+        "Effect<String, Never, Greeter>",
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -161,7 +161,7 @@ export service Greeter = {
       );
 
       expect((hover?.contents as { value: string })?.value).toContain(
-        "Effect.Effect<string, never, Greeter>",
+        "Effect<String, Never, Greeter>",
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
