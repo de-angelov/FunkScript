@@ -814,6 +814,93 @@ ${handler("Success", "onSuccess")}
 
   private emitCatchExpression(expr: MatchExpression): string {
     const effect = this.context.requireEffect(expr.span.start.offset);
+    const isCatchAll = (arm: MatchArm): boolean =>
+      arm.pattern.kind === "WildcardPattern" ||
+      arm.pattern.kind === "VariablePattern";
+    const catchAllArm = expr.arms.find(isCatchAll);
+    const taggedArms = expr.arms.filter((arm) => !isCatchAll(arm));
+
+    if (catchAllArm) {
+      if (taggedArms.length === 0) {
+        const param =
+          catchAllArm.pattern.kind === "VariablePattern"
+            ? catchAllArm.pattern.name.name
+            : "";
+        const handler = `(${param}) => {\n${this.context.emitFunctionBody(catchAllArm.body)}\n}`;
+        if (expr.isPipeline || !expr.scrutinee) {
+          return `${effect}.catch(${handler})`;
+        }
+        return `${effect}.catch(${this.context.emitExpression(expr.scrutinee)}, ${handler})`;
+      }
+
+      let errVar = "$catchError";
+      let suffix = 0;
+      while (this.context.sourceNames.has(errVar)) {
+        errVar = `$catchError${++suffix}`;
+      }
+      const flattenTags = (
+        pattern: Pattern,
+      ): Array<{ tag: string; binding?: string }> => {
+        if (pattern.kind === "OrPattern") {
+          return pattern.patterns.flatMap(flattenTags);
+        }
+        if (pattern.kind !== "ConstructorPattern") {
+          throw new FunkScriptError("Invalid catch arm", pattern.span);
+        }
+        const arg = pattern.args[0];
+        const binding =
+          arg?.kind === "VariablePattern" ? arg.name.name : undefined;
+        return [
+          binding !== undefined
+            ? { tag: pattern.constructorName.name, binding }
+            : { tag: pattern.constructorName.name },
+        ];
+      };
+      const tagGuard = (tags: readonly string[]): string => {
+        const check =
+          tags.length === 1
+            ? `${errVar}._tag === ${JSON.stringify(tags[0])}`
+            : `(${tags.map((t) => `${errVar}._tag === ${JSON.stringify(t)}`).join(" || ")})`;
+        return `typeof ${errVar} === "object" && ${errVar} !== null && "_tag" in ${errVar} && ${check}`;
+      };
+      const branches: string[] = [];
+      for (const arm of taggedArms) {
+        const items = flattenTags(arm.pattern);
+        const body = this.context.emitFunctionBody(arm.body);
+        const firstBinding = items[0]?.binding;
+        const uniformBinding = items.every(
+          (item) => item.binding === firstBinding,
+        );
+        if (uniformBinding) {
+          const bindLine = firstBinding
+            ? `  const ${firstBinding} = ${errVar};\n`
+            : "";
+          branches.push(
+            `if (${tagGuard(items.map((item) => item.tag))}) {\n${bindLine}${body}\n}`,
+          );
+        } else {
+          for (const item of items) {
+            const bindLine = item.binding
+              ? `  const ${item.binding} = ${errVar};\n`
+              : "";
+            branches.push(
+              `if (${tagGuard([item.tag])}) {\n${bindLine}${body}\n}`,
+            );
+          }
+        }
+      }
+      const catchAllBind =
+        catchAllArm.pattern.kind === "VariablePattern"
+          ? `const ${catchAllArm.pattern.name.name} = ${errVar};\n`
+          : "";
+      const catchAllBody = this.context.emitFunctionBody(catchAllArm.body);
+      const handler = `(${errVar}) => {\n${branches.join("\n")}\n${catchAllBind}${catchAllBody}\n}`;
+      if (expr.isPipeline || !expr.scrutinee) {
+        return `${effect}.catch(${handler})`;
+      }
+      return `${effect}.catch(${this.context.emitExpression(expr.scrutinee)}, ${handler})`;
+    }
+
     const collectCases = (pattern: Pattern, body: string): string[] => {
       if (pattern.kind === "OrPattern") {
         return pattern.patterns.flatMap((part) => collectCases(part, body));

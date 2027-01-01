@@ -725,6 +725,7 @@ export class Parser {
     const hasIndent = this.match(TokenType.INDENT);
     const arms: MatchArm[] = [];
     const seenCatchTags = new Set<string>();
+    let hasCatchAll = false;
 
     const extractCatchPatterns = (pat: Pattern): ConstructorPattern[] => {
       if (pat.kind === "OrPattern") {
@@ -738,7 +739,7 @@ export class Parser {
           pat.args[0]?.kind !== "WildcardPattern")
       ) {
         throw new ParseError(
-          "Catch arms require a tag, optionally followed by a single error binding or '_'; guards are not supported",
+          "Catch arms require a tag (optionally with an error binding or '_') or a final catch-all ('_' or binding); guards are not supported",
           pat.span,
         );
       }
@@ -779,17 +780,33 @@ export class Parser {
       if (isCatch) {
         if (guard) {
           throw new ParseError(
-            "Catch arms require a tag, optionally followed by a single error binding or '_'; guards are not supported",
+            "Catch arms require a tag (optionally with an error binding or '_') or a final catch-all ('_' or binding); guards are not supported",
             guard.span,
           );
         }
-        const catchPatterns = extractCatchPatterns(pattern);
-        for (const catchPat of catchPatterns) {
-          const tagName = catchPat.constructorName.name;
-          if (seenCatchTags.has(tagName)) {
-            throw new ParseError("Duplicate tag in catch arms", catchPat.span);
+        if (hasCatchAll) {
+          throw new ParseError(
+            "Catch-all arm must be the last arm in a catch expression",
+            pattern.span,
+          );
+        }
+        if (
+          pattern.kind === "WildcardPattern" ||
+          pattern.kind === "VariablePattern"
+        ) {
+          hasCatchAll = true;
+        } else {
+          const catchPatterns = extractCatchPatterns(pattern);
+          for (const catchPat of catchPatterns) {
+            const tagName = catchPat.constructorName.name;
+            if (seenCatchTags.has(tagName)) {
+              throw new ParseError(
+                "Duplicate tag in catch arms",
+                catchPat.span,
+              );
+            }
+            seenCatchTags.add(tagName);
           }
-          seenCatchTags.add(tagName);
         }
       }
 

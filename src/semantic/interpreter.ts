@@ -871,6 +871,21 @@ function evalExpression(expr: Expression, env: Env): CoreValue {
       const scrutinee = expr.scrutinee
         ? evalExpression(expr.scrutinee, env)
         : undefined;
+      if (expr.isCatch && scrutinee !== undefined) {
+        const eff = scrutinee as CoreEffect;
+        return makeEffect((services) => {
+          const res = eff.run(services);
+          if (res.ok) return res;
+          for (const arm of expr.arms) {
+            const armEnv = childEnv(env);
+            if (!bindPattern(arm.pattern, res.error, armEnv)) continue;
+            if (arm.guard && !evalExpression(arm.guard, armEnv)) continue;
+            const recovered = evalFunctionBody(arm.body, armEnv) as CoreEffect;
+            return recovered.run(services);
+          }
+          return res;
+        });
+      }
       return evalMatchArms(expr.arms, scrutinee, Boolean(expr.scrutinee), env);
     }
     case "EffectBlockExpression":

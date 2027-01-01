@@ -42,14 +42,26 @@ export recover = (opt: Option<Effect<String, Missing>>) =>
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
-  it("rejects invalid catch patterns and duplicate tags", async () => {
+  it("rejects invalid catch patterns, duplicate tags, and arms after catch-all", async () => {
     await expectCompileError(
-      "x = Effect.void |> catch\n  | _ => Effect.void",
+      "x = Effect.void |> catch\n  | 1 => Effect.void",
       /Catch arms require/,
     );
     await expectCompileError(
       "x = Effect.void |> catch\n  | Missing => Effect.void\n  | Missing => Effect.void",
       /Duplicate tag/,
+    );
+    await expectCompileError(
+      "x = Effect.void |> catch\n  | _ => Effect.void\n  | Missing => Effect.void",
+      /Catch-all arm must be the last arm/,
+    );
+    await expectCompileError(
+      "x = Effect.void |> catch\n  | err => Effect.void\n  | _ => Effect.void",
+      /Catch-all arm must be the last arm/,
+    );
+    await expectCompileError(
+      "x = Effect.void |> catch\n  | err when true => Effect.void",
+      /guards are not supported/,
     );
   });
 
@@ -154,5 +166,135 @@ export recoverBoth = (value: Effect<String, Missing | Offline>) =>
       'x = Effect.void |> catch\n  | Missing(e) when e.message #= "x" => Effect.void',
       /guards are not supported/,
     );
+  });
+
+  it("supports catch-all wildcard and variable arms in piped and standalone catch", async () => {
+    const catchAllSource = `import { Effect } from "effect"
+error Missing = { message: String }
+error Offline = { message: String }
+
+export recoverAny = (value: Effect<String, Missing | Offline>) =>
+  value
+  |> catch
+    | cause => Effect.succeed("err:" + cause.message)
+
+export recoverWildcard = (value: Effect<String, Missing | Offline>) =>
+  value
+  |> catch
+    | _ => Effect.succeed("fallback")
+
+export recoverStandalone = (value: Effect<String, Missing | Offline>) =>
+  catch value
+    | cause => Effect.succeed("standalone:" + cause.message)`;
+
+    const checked = await typeCheck(catchAllSource, "catch-all.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+
+    const mod = await execute(catchAllSource);
+    expect(Effect.runSync(mod.recoverAny(Effect.succeed("ok")))).toBe("ok");
+    expect(
+      Effect.runSync(
+        mod.recoverAny(Effect.fail({ _tag: "Missing", message: "gone" })),
+      ),
+    ).toBe("err:gone");
+    expect(
+      Effect.runSync(
+        mod.recoverWildcard(Effect.fail({ _tag: "Offline", message: "down" })),
+      ),
+    ).toBe("fallback");
+    expect(
+      Effect.runSync(
+        mod.recoverStandalone(
+          Effect.fail({ _tag: "Offline", message: "down" }),
+        ),
+      ),
+    ).toBe("standalone:down");
+    // Defects remain untouched
+    expect(
+      Exit.isFailure(Effect.runSyncExit(mod.recoverAny(Effect.die("boom")))),
+    ).toBe(true);
+
+    const formatted = format(catchAllSource);
+    expect(formatted).toContain("| cause =>");
+    expect(formatted).toContain("| _ =>");
+    expect(format(formatted)).toBe(formatted);
+  });
+
+  it("combines tagged arms with a final catch-all arm with narrowed remaining error type and mutually exclusive dispatch", async () => {
+    const combinedSource = `import { Effect } from "effect"
+error Missing = { message: String }
+error Offline = { message: String }
+error Timeout = { seconds: Number }
+error Escalated = { reason: String }
+
+export recoverMixed = (value: Effect<String, Missing | Offline | Timeout>) =>
+  value
+  |> catch
+    | Missing(e) => Effect.succeed("missing:" + e.message)
+    | Offline(_) => Effect.succeed("offline")
+    | other => Effect.succeed("timeout:" + String(other.seconds))
+
+export escalateTagged = (value: Effect<String, Missing | Timeout>) =>
+  value
+  |> catch
+    | Missing(e) => Effect.fail(Escalated({ reason: e.message }))
+    | other => Effect.succeed("timeout:" + String(other.seconds))
+
+export recoverWithOr = (value: Effect<String, Missing | Offline | Timeout>) =>
+  catch value
+    | Missing(e) | Offline(e) => Effect.succeed("known:" + e.message)
+    | other => Effect.succeed("other:" + String(other.seconds))`;
+
+    const checked = await typeCheck(combinedSource, "catch-combined.fun");
+    expect(checked.success, checked.formattedOutput).toBe(true);
+
+    const mod = await execute(combinedSource);
+    expect(
+      Effect.runSync(
+        mod.recoverMixed(Effect.fail({ _tag: "Missing", message: "404" })),
+      ),
+    ).toBe("missing:404");
+    expect(
+      Effect.runSync(
+        mod.recoverMixed(Effect.fail({ _tag: "Offline", message: "down" })),
+      ),
+    ).toBe("offline");
+    expect(
+      Effect.runSync(
+        mod.recoverMixed(Effect.fail({ _tag: "Timeout", seconds: 30 })),
+      ),
+    ).toBe("timeout:30");
+
+    // Tagged arm failing with Escalated must NOT be caught by the sibling catch-all arm
+    const escalatedExit = Effect.runSyncExit(
+      mod.escalateTagged(Effect.fail({ _tag: "Missing", message: "gone" })),
+    );
+    expect(Exit.isFailure(escalatedExit)).toBe(true);
+    expect(
+      Effect.runSync(
+        mod.escalateTagged(Effect.fail({ _tag: "Timeout", seconds: 5 })),
+      ),
+    ).toBe("timeout:5");
+
+    expect(
+      Effect.runSync(
+        mod.recoverWithOr(Effect.fail({ _tag: "Offline", message: "down" })),
+      ),
+    ).toBe("known:down");
+    expect(
+      Effect.runSync(
+        mod.recoverWithOr(Effect.fail({ _tag: "Timeout", seconds: 12 })),
+      ),
+    ).toBe("other:12");
+
+    // Unknown tag alongside catch-all is still caught by TypeScript
+    const badTag = await typeCheck(
+      combinedSource.replace(
+        '| Offline(_) => Effect.succeed("offline")',
+        '| Bogus(_) => Effect.succeed("bogus")',
+      ),
+      "catch-combined-bad-tag.fun",
+    );
+    expect(badTag.success).toBe(false);
   });
 });
