@@ -92,23 +92,27 @@ domain modeling, functional refactoring and data access. For chat tools, share
 The [feature coverage map](docs/feature-coverage.md) lists every feature with its status and source.
 In brief:
 
-- **Language:** `.fun` sources and `.funx` JSX; schemas, tagged unions, and `error` declarations;
-  `match` and pipelines (`|>`, `|>>`, `|> match`, `|> catch`); `effect` blocks with `par`, `retry`,
-  channels, and services/layers; immutable data with `mut` drafts; typed holes (`???`).
+- **Language:** `.fun` sources and `.funx` JSX; `schema` records, refinements, tagged unions, and
+  `error` declarations; bare pipelines (`|>`, `|>>`, `|> match`, `|> catch` with tagged arms and
+  optional final catch-all) across Effect, Option, Result, Array, String, and inline Schema
+  combinators (`|> optionalKey`, `|> NullOr`, `|> check(makeFilter(...))`); `effect` blocks with
+  `par`, `retry`, channels, and direct `Service.method(...)` accessors; immutable data with deep
+  dot-path updates and `mut` drafts; typed holes (`???`).
 - **Escapes and interop:** `ts { }` and `as { }` (AssemblyScript/WebAssembly) blocks, imported
   TypeScript schemas (`Name = fromTs(Type)`), the `js` operator,
   `funkscript/schema` with [Zod](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-zod.md)
   and [Valibot](https://github.com/de-angelov/FunkScript/blob/main/docs/interop-valibot.md)
   adapters, and `funkscript/record` and `funkscript/callback` helpers.
-- **CLI:** `build`, `emit`, `run`, `check` (`--json`, `--sarif`, `--fix`), `fmt`, `test`, `init`
-  with four templates, `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`, `pipeline-style`, `tsc`,
-  `clean`, and `version`.
+- **CLI:** `build`, `emit`, `run`, `check` (`--watch`, `--json`, `--sarif`, `--fix`, `--against`),
+  `fmt`, `test`, `init` with four templates, `repl`, `lsp`, `doctor`, `explain`, `doc`, `query`,
+  `pipeline-style`, `tsc`, `clean`, and `version`.
 - **Build and editor integrations:** Vite, Bun, and esbuild plugins; Bun executable builds; watch
-  builds; project policies in `funkscript.config.fun`; the generated TypeScript type view; and the
-  VS Code extension.
+  builds and warm `check --watch`; project policies in `funkscript.config.fun`; the generated
+  TypeScript type view; and the VS Code extension.
 - **Language server:** diagnostics, hover, go to definition, references, rename, symbols,
-  completion, signature help, code actions, document and range formatting, folding, selection
-  ranges, document highlights, and inlay hints.
+  completion (including pipeline stages and `|> catch` error tags), signature help, code actions
+  (including fill-missing `match` and `catch` arms), document and range formatting, folding,
+  selection ranges, document highlights, and inlay hints.
 
 Not available or still planned: a browser playground and
 `dev`/`preview`/`add` wrappers (use Vite and your package manager).
@@ -165,15 +169,22 @@ For npm releases and trusted publishing setup, see [Publishing FunkScript](docs/
 
 ## Core ideas
 
-- **Effect-first:** `effect { ... }` turns `<-` bindings into `Effect.gen` sequencing.
+- **Effect-first:** `effect { ... }` turns `<-` bindings into `Effect.gen` sequencing, `par { ... }`
+  runs bounded concurrent fibers, `Service.method(...)` resolves services directly, and `|> catch`
+  recovers tagged errors (with an optional final catch-all arm).
+- **Bare pipelines and minimal imports:** `|>` resolves companion operations (`Array`, `Effect`,
+  `Option`, `Result`, `String`, `Schema`, etc.) from the receiver type, with `Effect`, `Option`,
+  and `Result` types built in.
 - **Schemas and data:** one `schema` declaration covers records, refinements, tagged unions,
-  and type aliases. Monomorphic tagged unions also emit runtime schemas; generic unions are
-  compile-time only.
-- **Expression-oriented control flow:** `match` is exhaustive branching; `when` is the guard.
-- **Immutable by default:** use record spreads for updates and explicit `mut` blocks when a
-  structural-sharing draft is the clearest tool.
-- **Escape hatch, not a second language:** use explicit raw `ts` blocks when TypeScript is the
-  right boundary.
+  error unions, and type aliases, and bare inline combinators (`|> optionalKey`, `|> NullOr`,
+  `|> check(makeFilter(...))`) compose schemas in expressions without raw `Schema.*` boilerplate.
+- **Expression-oriented control flow:** `match` is exhaustive branching with `when` guards. Value
+  constructors stay explicitly qualified (`Option.some`, `Result.succeed`), while patterns stay
+  short (`| Some(v) =>`, `| None =>`).
+- **Immutable by default:** use record spreads, deep dot-path updates, and explicit `mut` blocks
+  when a structural-sharing draft is the clearest tool.
+- **Escape hatch, not a second language:** use explicit raw `ts` / `as` blocks and `js` interop
+  when TypeScript or JavaScript is the right boundary.
 
 For the current, verified contract and runnable source examples, read the
 [documentation map](docs/README.md).
