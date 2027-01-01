@@ -333,6 +333,21 @@ export class PipelineResolver {
     if (source.kind === "RecordExpression") return "Record";
     if (source.kind === "FunctionExpression") return "Function";
     if (
+      source.kind === "UpperIdentifier" &&
+      source.name === "None" &&
+      !this.context.isUserBinding("None", source.span.start.offset)
+    ) {
+      return "Option";
+    }
+    if (
+      source.kind === "CallExpression" &&
+      source.callee.kind === "UpperIdentifier" &&
+      source.callee.name === "Some" &&
+      !this.context.isUserBinding("Some", source.callee.span.start.offset)
+    ) {
+      return "Option";
+    }
+    if (
       source.kind === "EffectBlockExpression" ||
       source.kind === "JsExpression"
     )

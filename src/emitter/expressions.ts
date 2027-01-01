@@ -121,6 +121,18 @@ export function emitExpressionNode(
         );
       if (expr.name === "Void") return "undefined";
       if (
+        expr.name === "None" &&
+        !ctx.isUserBinding("None", expr.span.start.offset)
+      ) {
+        return `${ctx.requireOption(expr.span.start.offset)}.none()`;
+      }
+      if (
+        expr.name === "Some" &&
+        !ctx.isUserBinding("Some", expr.span.start.offset)
+      ) {
+        return `${ctx.requireOption(expr.span.start.offset)}.some`;
+      }
+      if (
         expr.name === "dbg" &&
         !ctx.isUserBinding("dbg", expr.span.start.offset)
       ) {

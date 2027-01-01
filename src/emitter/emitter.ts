@@ -15,6 +15,7 @@ import {
 import {
   requireEffectCode,
   requireGeneratedImportCode,
+  requireOptionCode,
   requireQualifiedToolkitCode,
   resolveServiceLayerName,
   visibleImportCode,
@@ -372,6 +373,10 @@ export class Emitter {
 
   public requireEffect(siteOffset?: number): string {
     return requireEffectCode(this, siteOffset);
+  }
+
+  public requireOption(siteOffset?: number): string {
+    return requireOptionCode(this, siteOffset);
   }
 
   public requireQualifiedToolkit(name: string, siteOffset?: number): string {
