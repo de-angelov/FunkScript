@@ -206,6 +206,7 @@ interface PipelineResolutionContext {
       })
     | undefined;
   allowAmbiguousPipeline?: boolean | undefined;
+  onAmbiguousPipeline?: (() => void) | undefined;
   sourceType(source: Expression): TypeNode | undefined;
   isLocalName(name: string): boolean;
   isEffectModule(name: string): boolean;
@@ -708,7 +709,6 @@ export class PipelineResolver {
     name: string,
     stageCompanion?: CompanionModule,
   ): void {
-    if (this.context.allowAmbiguousPipeline) return;
     if (
       name === "js" ||
       isPipelineRunner(name) ||
@@ -720,11 +720,18 @@ export class PipelineResolver {
     )
       return;
 
+    const handleAmbiguous = (message: string): void => {
+      if (this.context.allowAmbiguousPipeline) {
+        this.context.onAmbiguousPipeline?.();
+        return;
+      }
+      throw new PipelineResolutionError(message, stage.span);
+    };
+
     if (STRUCT_COMPANION_METHODS.has(name)) {
       if (stageCompanion !== "Struct" && stageCompanion !== "Record") {
-        throw new PipelineResolutionError(
+        handleAmbiguous(
           `${name} requires a proven record or Struct receiver type; write Struct.${name}(...) explicitly or type the receiver.`,
-          stage.span,
         );
       }
       return;
@@ -732,9 +739,8 @@ export class PipelineResolver {
 
     if (DURATION_COMPANION_METHODS.has(name)) {
       if (stageCompanion !== "Number") {
-        throw new PipelineResolutionError(
+        handleAmbiguous(
           `${name} requires a proven Number receiver type; write Duration.${name}(...) explicitly or type the receiver.`,
-          stage.span,
         );
       }
       return;
@@ -749,15 +755,15 @@ export class PipelineResolver {
         return;
       }
       if (Object.hasOwn(COMPARISON_METHOD_MAP, name)) {
-        throw new PipelineResolutionError(
+        handleAmbiguous(
           `${name} is ambiguous for this pipeline; write Number.${name}(...) or DateTime.${name}(...)`,
-          stage.span,
         );
+        return;
       }
-      throw new PipelineResolutionError(
+      handleAmbiguous(
         `${name} requires a proven Number receiver type; write Number.${name}(...) explicitly or type the receiver.`,
-        stage.span,
       );
+      return;
     }
 
     if (ES_TOOLKIT_METHODS.has(name)) {
@@ -769,35 +775,32 @@ export class PipelineResolver {
       )
         return;
       if (name === "clamp") {
-        throw new PipelineResolutionError(
+        handleAmbiguous(
           `${name} is ambiguous for this pipeline; write Math.clamp(...) or DateTime.clamp(...)`,
-          stage.span,
         );
+        return;
       }
       if (name === "debounce" || name === "throttle") {
-        throw new PipelineResolutionError(
+        handleAmbiguous(
           `${name} is ambiguous for this pipeline; write Stream.${name}(...) or type the receiver as a function`,
-          stage.span,
         );
+        return;
       }
       const expected = ES_TOOLKIT_STRING_METHODS.has(name)
         ? "String"
         : ES_TOOLKIT_MATH_COLLECTION.has(name)
           ? "Array"
           : "Number";
-      throw new PipelineResolutionError(
+      handleAmbiguous(
         `${name} requires a proven ${expected} receiver type; type the receiver or qualify explicitly.`,
-        stage.span,
       );
+      return;
     }
 
     if (stageCompanion) return;
     const candidates = pipelineCompanionCandidates(name);
     if (candidates.length > 1) {
-      throw new PipelineResolutionError(
-        ambiguousPipelineStageMessage(name, candidates),
-        stage.span,
-      );
+      handleAmbiguous(ambiguousPipelineStageMessage(name, candidates));
     }
   }
 }

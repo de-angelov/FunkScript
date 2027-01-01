@@ -20,6 +20,8 @@ export interface EmitterOptions extends AnalysisOptions {
   stageResolutions?: ReadonlyMap<number, StageResolution>;
   /** Direct call resolutions keyed by call expression offset. */
   directCallResolutions?: ReadonlyMap<number, StageResolution>;
+  /** Callback notified when allowAmbiguousPipeline skips an unresolved bare stage. */
+  onAmbiguousPipeline?: (() => void) | undefined;
   /** Wrap pipeline sources so the checker can locate their exact inferred type. */
   markPipelineSources?: boolean;
   /** Guard addition when executing in the browser without the project type checker. */

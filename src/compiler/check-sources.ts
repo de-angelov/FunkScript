@@ -33,7 +33,10 @@ import type {
   CheckWorkerResult,
   CheckWorkerTask,
 } from "./check-worker.js";
-import { createElaboratedEmitter } from "./elaborate.js";
+import {
+  buildProbeAuxiliaries,
+  type AuxiliaryModuleEntry,
+} from "./modules/probe-sources.js";
 import type {
   CheckOptions,
   CheckSourceTiming,
@@ -280,25 +283,40 @@ export async function prepareCheckSources(
     .filter((index) => index >= 0);
 
   // Only emit probe auxiliary TS for imported files if we actually have misses!
-  const sharedAuxiliary = new Map<string, string>();
+  let sharedAuxiliary = new Map<string, string>();
   const fileAuxCache = new Map<string, ReadonlyMap<string, string>>();
   const transitiveWeight = new Map<string, number>();
   if (missedIndices.length > 0 && plans.length > 1) {
-    for (const target of importedTargets) {
+    // Topological post-order so leaf dependencies resolve pipelines before importers.
+    const orderedTargets: string[] = [];
+    const visitedTargets = new Set<string>();
+    const visitTarget = (target: string) => {
+      if (visitedTargets.has(target)) return;
+      visitedTargets.add(target);
+      for (const dep of directImports.get(target) ?? []) {
+        if (importedTargets.has(dep)) visitTarget(dep);
+      }
+      orderedTargets.push(target);
+    };
+    for (const target of importedTargets) visitTarget(target);
+
+    const auxEntries: AuxiliaryModuleEntry[] = [];
+    for (const target of orderedTargets) {
       const ast = parsedByPath.get(target);
       const virtualFile = funSourceToTypeScriptFile(target);
-      if (!ast || !virtualFile) continue;
-      try {
-        sharedAuxiliary.set(
-          virtualFile,
-          createElaboratedEmitter(ast, undefined, {
-            allowAmbiguousPipeline: true,
-          }).emit(),
-        );
-      } catch (error) {
-        if (!(error instanceof FunkScriptError)) throw error;
+      if (ast && virtualFile) {
+        auxEntries.push({ file: target, virtualFile, ast });
       }
     }
+    const precompiledAux = new Map<string, string>();
+    for (const [p, hit] of diskHits) {
+      precompiledAux.set(p, hit.typescript);
+    }
+    sharedAuxiliary = buildProbeAuxiliaries(
+      auxEntries,
+      virtualSources,
+      precompiledAux,
+    );
     for (const idx of missedIndices) {
       const plan = plans[idx]!;
       if (!parsedByPath.has(plan.sourcePath)) continue;

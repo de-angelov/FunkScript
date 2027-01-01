@@ -47,6 +47,7 @@ export function emitPipelineExpression(
     bindings: ctx.bindings,
     pipelineCompanions: ctx.options.pipelineCompanions,
     allowAmbiguousPipeline: ctx.options.allowAmbiguousPipeline,
+    onAmbiguousPipeline: ctx.options.onAmbiguousPipeline,
     sourceType: (source) => ctx.getTypeNodeForExpression(source),
     isLocalName: (name) =>
       ctx.variableTypeScopes.some((scope) => scope.has(name)),
