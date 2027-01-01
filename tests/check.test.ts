@@ -914,6 +914,51 @@ export literal = Effect.succeed(42)
       expect(eager?.message).toContain("evaluates its argument eagerly");
     });
 
+    it("exempts pure ADT, error, Option, and Result constructors from FS_EAGER_SUCCEED while warning on impure arguments", async () => {
+      const result = await Effect.runPromise(
+        typeCheckVirtualFiles({
+          "src/__test_eager__/types.fun": `
+export schema PageResult =
+  | Redirect(location: String)
+  | Render(title: String)
+
+export error NotFound = { id: String }
+`.trim(),
+          "src/__test_eager__/app.fun": `
+import { Effect, Option, Result } from "effect"
+import { Redirect, NotFound } from "./types"
+
+schema LocalOutcome =
+  | Found(value: Number)
+  | Missing
+
+compute = () => 42
+
+export okAdt = Effect.succeed(Found(1))
+export okImportedAdt = Effect.succeed(Redirect("/login"))
+export okError = Effect.succeed(NotFound({ id: "a1" }))
+export okSome = Effect.succeed(Some(42))
+export okNested = Effect.succeed(Some(Found(1)))
+export okResult = Effect.succeed(Result.succeed(42))
+export okResultFail = Effect.succeed(Result.fail(NotFound({ id: "a2" })))
+export okOption = Effect.succeed(Option.some(42))
+export okPiped = Found(1) |> Effect.succeed
+
+export badNestedSome = Effect.succeed(Some(compute()))
+export badNestedAdt = Effect.succeed(Found(compute()))
+export badNestedOption = Effect.succeed(Option.some(compute()))
+`.trim(),
+        }),
+      );
+
+      expect(result.success, result.formattedOutput).toBe(true);
+      const warnings = result.diagnostics.filter(
+        (d) => d.code === "EAGER_SUCCEED",
+      );
+      expect(warnings).toHaveLength(3);
+      expect(warnings.map((w) => w.line)).toEqual([20, 21, 22]);
+    });
+
     it("reports FS_UNTYPED_ERROR when failing with raw string or number literals in library code", async () => {
       const result = await Effect.runPromise(
         typeCheckSource(

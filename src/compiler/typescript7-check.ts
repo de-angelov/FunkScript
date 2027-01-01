@@ -478,6 +478,8 @@ export async function checkTypeScript7(
           source.funSource,
           source.traceMap,
         ),
+        ruleModuleIndex,
+        source.funPath,
       );
       const sourcePath = path.resolve(cwd, source.funPath);
       const controlFlowPolicy = fileCompileOptions(

@@ -1,5 +1,7 @@
 export const PURE_DATA_CONSTRUCTORS = new Map<string, ReadonlySet<string>>([
   ["Option", new Set(["some", "none"])],
+  ["Result", new Set(["succeed", "fail"])],
+  ["Exit", new Set(["succeed", "fail"])],
   ["Chunk", new Set(["empty", "make"])],
   ["HashMap", new Set(["empty", "make"])],
   ["HashSet", new Set(["empty", "make"])],

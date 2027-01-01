@@ -11,6 +11,11 @@ import {
 } from "./ast-inspection-dynamic.js";
 import { getEffectRunnerName } from "./entry-rules.js";
 import type { RuleDiagnostic } from "./rules/diagnostic.js";
+import type { ModuleIndex } from "./rules/module-exports.js";
+import {
+  createPureDataConstructorChecker,
+  type PureConstructorPredicate,
+} from "./pure-constructors.js";
 import { INPLACE_MUTATING_METHODS } from "./typescript7-mutation-receivers.js";
 import { throwingAccessorResolver } from "./throwing-accessors.js";
 import {
@@ -18,7 +23,6 @@ import {
   EXACT_MEMBER_CALL_SPECS,
   MEMBER_REFERENCE_HIDDEN_INPUTS,
   NATIVE_TIMERS,
-  PURE_DATA_CONSTRUCTORS,
   processPropertySuggestion,
   type DiagnosticSpec,
 } from "./ast-safety-specs.js";
@@ -31,16 +35,6 @@ function isEffectMethod(
   return (
     (member?.object === "Effect" && member.property === method) ||
     (target?.kind === "Identifier" && astName(target) === method)
-  );
-}
-
-function isPureDataConstructor(expr: AstInspectNode | null): boolean {
-  if (!expr || expr.kind !== "CallExpression") return false;
-  const member = getMemberNames(astChild(expr, "callee"));
-  return Boolean(
-    member?.object &&
-    member.property &&
-    PURE_DATA_CONSTRUCTORS.get(member.object)?.has(member.property),
   );
 }
 
@@ -575,6 +569,7 @@ function checkRecordConcurrency(
 
 function checkEagerSucceed(
   node: AstInspectNode,
+  isPureDataConstructor: PureConstructorPredicate,
   addAstDiag: RuleDiagnostic,
 ): void {
   let succeedCallee: AstInspectNode | null = null;
@@ -668,6 +663,8 @@ export function createAstSafetyRule(
     span: Span,
     method: string,
   ) => "array" | "other" | "unknown" | undefined,
+  moduleIndex?: ModuleIndex,
+  currentPath?: string,
 ): (
   node: AstInspectNode,
   parent: AstInspectNode | null | undefined,
@@ -676,6 +673,12 @@ export function createAstSafetyRule(
   let bindings: ReturnType<typeof localBindings> | undefined;
   const isLocal = (name: string, offset: number) =>
     (bindings ??= localBindings(ast))(name, offset);
+  const isPureDataConstructor = createPureDataConstructorChecker(
+    ast,
+    (name, offset) => Boolean(isLocal(name, offset)),
+    moduleIndex,
+    currentPath,
+  );
   const resolveAccessor = throwingAccessorResolver(ast, isLocal);
   function checkThrowingAccessor(
     target: AstInspectNode | null,
@@ -744,7 +747,7 @@ export function createAstSafetyRule(
       checkRecordConcurrency(node, addAstDiag);
     }
 
-    checkEagerSucceed(node, addAstDiag);
+    checkEagerSucceed(node, isPureDataConstructor, addAstDiag);
 
     if (
       node.kind === "EffectBlockExpression" ||
