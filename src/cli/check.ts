@@ -205,11 +205,16 @@ export const checkCommand = (
       message: string;
     }> = [];
     if (isIdiomatic) {
-      for (const target of filesToCheck) {
-        const source = yield* Effect.tryPromise({
-          try: () => fs.readFile(target, "utf-8"),
-          catch: () => "",
-        });
+      const idiomaticSources = yield* Effect.promise(() =>
+        Promise.all(
+          filesToCheck.map((target) =>
+            fs.readFile(target, "utf-8").catch(() => ""),
+          ),
+        ),
+      );
+      for (let i = 0; i < filesToCheck.length; i++) {
+        const target = filesToCheck[i]!;
+        const source = idiomaticSources[i] ?? "";
         const audit = auditIdiomaticFunkScript(source, target);
         if (!audit.success) {
           idiomaticPassed = false;

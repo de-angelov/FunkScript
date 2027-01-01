@@ -1,8 +1,8 @@
 import MagicString, { Bundle, type SourceMap } from "magic-string";
 import * as ts from "typescript71/ast";
-import { API } from "typescript71/sync";
 import type { Program } from "../ast/types.js";
 import { funSourceToTypeScriptFile } from "./modules/source-files.js";
+import { getSharedParserApi } from "./typescript7-probe.js";
 
 /** Map generated TypeScript back to declarations in the original source. */
 export function generateSourceMap(
@@ -41,40 +41,38 @@ export function generateSourceMap(
       | undefined;
     const readImports = () => {
       if (imports) return imports;
-      const api = new API();
+      const retained = getSharedParserApi().createSourceFile(
+        "output.tsx",
+        typescript,
+      );
       try {
-        const retained = api.createSourceFile("output.tsx", typescript);
-        try {
-          const output = retained.sourceFile;
-          imports = output.statements
-            .filter(ts.isImportDeclaration)
-            .flatMap((item) => {
-              const bindings = item.importClause?.namedBindings;
-              if (
-                !ts.isStringLiteral(item.moduleSpecifier) ||
-                !bindings ||
-                !ts.isNamedImports(bindings)
-              )
-                return [];
-              return [
-                {
-                  module: item.moduleSpecifier.text,
-                  start: item.getStart(output),
-                  end: item.end,
-                  names: bindings.elements.map((element) => ({
-                    local: element.name.text,
-                    imported: element.propertyName?.text ?? element.name.text,
-                    isTypeOnly: element.isTypeOnly,
-                  })),
-                },
-              ];
-            });
-          return imports;
-        } finally {
-          retained.dispose();
-        }
+        const output = retained.sourceFile;
+        imports = output.statements
+          .filter(ts.isImportDeclaration)
+          .flatMap((item) => {
+            const bindings = item.importClause?.namedBindings;
+            if (
+              !ts.isStringLiteral(item.moduleSpecifier) ||
+              !bindings ||
+              !ts.isNamedImports(bindings)
+            )
+              return [];
+            return [
+              {
+                module: item.moduleSpecifier.text,
+                start: item.getStart(output),
+                end: item.end,
+                names: bindings.elements.map((element) => ({
+                  local: element.name.text,
+                  imported: element.propertyName?.text ?? element.name.text,
+                  isTypeOnly: element.isTypeOnly,
+                })),
+              },
+            ];
+          });
+        return imports;
       } finally {
-        api.close();
+        retained.dispose();
       }
     };
     const parts = ast.body.map((decl, index) => {

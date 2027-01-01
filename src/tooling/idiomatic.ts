@@ -1,7 +1,8 @@
 import * as ts from "typescript71/ast";
-import { API } from "typescript71/sync";
+import type { API } from "typescript71/sync";
 import type { Program } from "../ast/types.js";
 import { walkAst } from "../ast/walk.js";
+import { getSharedParserApi } from "../compiler/typescript7-probe.js";
 import { FunkScriptError } from "../errors.js";
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
@@ -213,56 +214,50 @@ export function auditIdiomaticFunkScript(
   }
 
   const checkRawSchemas = !isSchemaShadowedByUser(program);
-  let api: API | undefined;
-  try {
-    walkAst(program, (node) => {
-      if (node.kind === "TsEscapeDeclaration") {
-        const decl = node;
-        // The lexer trims the raw block payload. Locate that exact text so its
-        // first line and indentation remain aligned with the original source.
-        const contentStart = source.indexOf(decl.code, decl.span.start.offset);
-        const prefix = source.slice(0, contentStart);
-        const lines = prefix.split("\n");
-        const baseLine = lines.length;
-        const baseCol = (lines[lines.length - 1]?.length ?? 0) + 1;
-        api ??= new API();
-        const diags = checkTsBlockCode(
-          decl.code,
-          baseLine,
-          baseCol,
-          filePath,
-          api,
-        );
-        diagnostics.push(...diags);
-        return;
-      }
-      if (
-        checkRawSchemas &&
-        node.kind === "CallExpression" &&
-        node.callee.kind === "MemberExpression" &&
-        node.callee.object.kind === "UpperIdentifier" &&
-        node.callee.object.name === "Schema"
-      ) {
-        const method = node.callee.property.name;
-        const hint = RAW_SCHEMA_CONSTRUCTOR_HINTS[method];
-        if (!hint) return;
-        const snippet = source
-          .slice(node.span.start.offset, node.span.end.offset)
-          .split("\n")[0]
-          ?.trim();
-        diagnostics.push({
-          file: filePath,
-          line: node.span.start.line,
-          column: node.span.start.column,
-          kind: "raw-effect-schema-constructor",
-          message: `Raw 'Schema.${method}(...)' call is non-idiomatic in FunkScript. ${hint}`,
-          snippet,
-        });
-      }
-    });
-  } finally {
-    api?.close();
-  }
+  walkAst(program, (node) => {
+    if (node.kind === "TsEscapeDeclaration") {
+      const decl = node;
+      // The lexer trims the raw block payload. Locate that exact text so its
+      // first line and indentation remain aligned with the original source.
+      const contentStart = source.indexOf(decl.code, decl.span.start.offset);
+      const prefix = source.slice(0, contentStart);
+      const lines = prefix.split("\n");
+      const baseLine = lines.length;
+      const baseCol = (lines[lines.length - 1]?.length ?? 0) + 1;
+      const diags = checkTsBlockCode(
+        decl.code,
+        baseLine,
+        baseCol,
+        filePath,
+        getSharedParserApi(),
+      );
+      diagnostics.push(...diags);
+      return;
+    }
+    if (
+      checkRawSchemas &&
+      node.kind === "CallExpression" &&
+      node.callee.kind === "MemberExpression" &&
+      node.callee.object.kind === "UpperIdentifier" &&
+      node.callee.object.name === "Schema"
+    ) {
+      const method = node.callee.property.name;
+      const hint = RAW_SCHEMA_CONSTRUCTOR_HINTS[method];
+      if (!hint) return;
+      const snippet = source
+        .slice(node.span.start.offset, node.span.end.offset)
+        .split("\n")[0]
+        ?.trim();
+      diagnostics.push({
+        file: filePath,
+        line: node.span.start.line,
+        column: node.span.start.column,
+        kind: "raw-effect-schema-constructor",
+        message: `Raw 'Schema.${method}(...)' call is non-idiomatic in FunkScript. ${hint}`,
+        snippet,
+      });
+    }
+  });
 
   return {
     file: filePath,

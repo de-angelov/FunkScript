@@ -120,9 +120,9 @@ export function inferPipelineCompanions(
       const checked = probe.check(checkerSource);
       if (!checked) return emptyResult;
       context.setCurrentSource(checkerSource);
-      const { sourceFile, checker } = checked;
+      const { sourceFile, checker, api } = checked;
       const knownCodecs = schemaCodecMembers.size;
-      const nodes = indexProbe(sourceFile, checker, schemaCodecMembers);
+      const nodes = indexProbe(sourceFile, checker, schemaCodecMembers, api);
       const lastPass = pass === maxPasses - 1;
       // Recheck newly discovered schema expressions before resolving downstream stages.
       if (schemaCodecMembers.size > knownCodecs && !lastPass) continue;
@@ -147,6 +147,7 @@ export function inferPipelineCompanions(
           scopes.isShadowed,
           result.directCallResolutions,
           result.constructorCalls,
+          api,
         );
         return result;
       }

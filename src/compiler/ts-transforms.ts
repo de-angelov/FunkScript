@@ -1,11 +1,11 @@
 import * as ts from "typescript71/ast";
-import { API } from "typescript71/sync";
 import {
   applyEffectFnFlatteningWithRanges,
   type TextRange,
 } from "./effect-fn-flatten.js";
 import { applyEffectScopeElisionWithRanges } from "./effect-scope.js";
 import type { TypeScriptCompilationContext } from "./typescript-context.js";
+import { getSharedParserApi } from "./typescript7-probe.js";
 
 export type TransformName = "effectScopeElision" | "effectFnFlattening";
 
@@ -30,8 +30,10 @@ interface TypeScriptTransform {
 }
 
 function countEffectMemberCalls(source: string, method: string): number {
-  const api = new API();
-  const retained = api.createSourceFile("transform-check.tsx", source);
+  const retained = getSharedParserApi().createSourceFile(
+    "transform-check.tsx",
+    source,
+  );
   try {
     let count = 0;
     const visit = (node: ts.Node): void => {
@@ -54,8 +56,7 @@ function countEffectMemberCalls(source: string, method: string): number {
 }
 
 function parsesWithoutNewSyntaxErrors(source: string): boolean {
-  const api = new API();
-  const result = api.transpileModule(source, {
+  const result = getSharedParserApi().transpileModule(source, {
     fileName: "transform-check.tsx",
     reportDiagnostics: true,
   });

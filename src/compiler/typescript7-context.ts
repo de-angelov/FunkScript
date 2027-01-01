@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { ScriptTarget } from "typescript71/ast";
 import { createFileSystemLayer } from "typescript71/fs";
 import {
@@ -8,11 +8,11 @@ import {
   ModuleKind,
   ModuleResolutionKind,
   type Checker,
+  type ModuleResolutionEntry,
   type ModuleResolver,
   type Program,
   type RawCompilerOptions,
   type Snapshot,
-  type StaticModuleResolution,
   type SyntheticProjectId,
 } from "typescript71/sync";
 import {
@@ -21,14 +21,62 @@ import {
 } from "./modules/resolution.js";
 import { isBunRuntime } from "../bun-env.js";
 
+const RELATIVE_SPECIFIER_RE =
+  /(?:from\s+|import\s*\(\s*|import\s+|require\s*\(\s*)["'](\.[^"']+)["']/g;
+
+function extractRelativeSpecifiers(source: string): string[] {
+  const result: string[] = [];
+  RELATIVE_SPECIFIER_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = RELATIVE_SPECIFIER_RE.exec(source)) !== null) {
+    if (match[1]) result.push(match[1]);
+  }
+  return result;
+}
+
+const LOCAL_TS_EXTENSIONS = [
+  "",
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".d.ts",
+  ".d.mts",
+  ".d.cts",
+];
+
+function resolveLocalDiskTsFile(
+  containingDirectory: string,
+  specifier: string,
+  fileExists: (file: string) => boolean,
+): string | undefined {
+  const requested = path.resolve(containingDirectory, specifier);
+  const stem = requested
+    .replace(/\.jsx?$/, "")
+    .replace(/\.mjs$/, "")
+    .replace(/\.cjs$/, "");
+  for (const ext of LOCAL_TS_EXTENSIONS) {
+    const candidate = ext === "" ? requested : `${stem}${ext}`;
+    if (/\.(?:ts|tsx|mts|cts)$/.test(candidate) && fileExists(candidate)) {
+      return candidate;
+    }
+  }
+  if (!/\.[^/\\.]+$/.test(requested)) {
+    for (const indexName of ["index.ts", "index.tsx", "index.d.ts"]) {
+      const candidate = path.join(requested, indexName);
+      if (fileExists(candidate)) return candidate;
+    }
+  }
+  return undefined;
+}
+
 /** Experimental native TypeScript project. Files are generated in memory. */
 export class TypeScript7Context {
   private readonly api: API;
   private readonly ownsApi: boolean;
   private defaultResolver?: ModuleResolver | undefined;
   private resolver?: ModuleResolver | undefined;
-  private updateResolutions?:
-    Map<string, StaticModuleResolution | undefined> | undefined;
+  private resolverKey?: string | undefined;
   private readonly fileExists: (file: string) => boolean;
   private readonly cwd: string;
   private readonly options: RawCompilerOptions;
@@ -146,55 +194,132 @@ export class TypeScript7Context {
     ));
   }
 
-  private getProgramOptions(
-    roots: string[],
-  ): { moduleResolver: ModuleResolver } | undefined {
-    // Only the distinct virtual .fun.ts/.funx.ts paths require a custom
-    // resolver. With ordinary TS paths, resolve imports within the native host
-    // without calling back into JavaScript for each dependency.
-    if (
-      !roots.some(
-        (file) => file.endsWith(".fun.ts") || file.endsWith(".funx.tsx"),
-      )
-    )
-      return undefined;
-    this.resolver ??= this.api.createModuleResolver(this.options, {
-      resolveModuleName: (name, directory, mode, options) => {
-        const cache = this.updateResolutions;
-        const snapshot = options.snapshot;
-        const key = JSON.stringify([
-          typeof snapshot === "number" ? snapshot : snapshot?.id,
-          directory,
-          mode,
-          name,
-        ]);
-        if (cache?.has(key)) return cache.get(key);
-        const regular = this.getDefaultResolver().resolveModuleName(
-          name,
-          directory,
-          mode,
-          options,
-        ).resolvedModule;
-        let result: StaticModuleResolution | undefined;
-        if (regular) {
-          result = {
-            resolvedFileName: regular.resolvedFileName,
-            packageId: regular.packageId,
-          };
+  private getProgramOptions(roots: string[]): {
+    options: { moduleResolver: ModuleResolver } | undefined;
+    resolverChanged: boolean;
+  } {
+    // Only the distinct virtual .fun.ts/.funx.tsx paths require custom
+    // resolution. Supply static moduleResolutions with fallback:"resolve" so
+    // TypeScript 7 resolves all regular/package imports natively in Go with
+    // zero JS callback round-trips.
+    const hasVirtualFunRoots = roots.some(
+      (file) => file.endsWith(".fun.ts") || file.endsWith(".funx.tsx"),
+    );
+    if (!hasVirtualFunRoots) {
+      const changed = this.resolverKey !== undefined;
+      if (this.resolver) {
+        this.resolver.dispose();
+        this.resolver = undefined;
+      }
+      this.resolverKey = undefined;
+      return { options: undefined, resolverChanged: changed };
+    }
+
+    const seenEntries = new Map<string, ModuleResolutionEntry>();
+    const scannedFiles = new Set<string>();
+    const queue: Array<{ file: string; source: string }> = [];
+    for (const [file, source] of this.files) {
+      scannedFiles.add(file);
+      queue.push({ file, source });
+    }
+    for (const [file, source] of this.dependencySources) {
+      if (!scannedFiles.has(file)) {
+        scannedFiles.add(file);
+        queue.push({ file, source });
+      }
+    }
+
+    const hasVirtualFile = (file: string) => this.files.has(file);
+    while (queue.length > 0) {
+      const { file, source } = queue.pop()!;
+      const dir = path.dirname(file);
+      const importer = path.join(dir, "__funkscript_importer__.ts");
+      for (const specifier of extractRelativeSpecifiers(source)) {
+        const entryKey = `${dir}\0${specifier}`;
+        if (seenEntries.has(entryKey)) continue;
+        const resolvedFileName = resolveVirtualFunModule(
+          importer,
+          specifier,
+          hasVirtualFile,
+          this.fileExists,
+        );
+        if (resolvedFileName) {
+          seenEntries.set(entryKey, {
+            moduleName: specifier,
+            containingDirectory: dir,
+            result: { resolvedFileName },
+          });
         } else {
-          const resolvedFileName = resolveVirtualFunModule(
-            path.join(directory, "__funkscript_importer__.ts"),
-            name,
-            (file) => this.files.has(file),
+          // Follow local disk TS files in case they re-import a virtual .fun module.
+          const diskTs = resolveLocalDiskTsFile(
+            dir,
+            specifier,
             this.fileExists,
           );
-          if (resolvedFileName) result = { resolvedFileName };
+          if (
+            diskTs &&
+            !scannedFiles.has(diskTs) &&
+            !diskTs.includes(`${path.sep}node_modules${path.sep}`)
+          ) {
+            scannedFiles.add(diskTs);
+            try {
+              queue.push({
+                file: diskTs,
+                source: readFileSync(diskTs, "utf8"),
+              });
+            } catch {
+              // Ignore unreadable disk files; native resolver handles diagnostics.
+            }
+          }
         }
-        cache?.set(key, result);
-        return result;
+      }
+    }
+
+    if (seenEntries.size === 0) {
+      const changed = this.resolverKey !== undefined;
+      if (this.resolver) {
+        this.resolver.dispose();
+        this.resolver = undefined;
+      }
+      this.resolverKey = undefined;
+      return { options: undefined, resolverChanged: changed };
+    }
+
+    const sortedKeys = [...seenEntries.keys()].sort();
+    const entries: ModuleResolutionEntry[] = [];
+    const keyParts: string[] = [];
+    for (const key of sortedKeys) {
+      const entry = seenEntries.get(key)!;
+      entries.push(entry);
+      const target = entry.result.resolvedFileName;
+      keyParts.push(`${key}=${typeof target === "string" ? target : ""}`);
+    }
+    const nextKey = keyParts.join("\n");
+    if (this.resolver && this.resolverKey === nextKey) {
+      return {
+        options: { moduleResolver: this.resolver },
+        resolverChanged: false,
+      };
+    }
+    const previousResolver = this.resolver;
+    this.resolver = this.api.createModuleResolver(this.options, {
+      moduleResolutions: {
+        fallback: "resolve",
+        entries,
       },
     });
-    return { moduleResolver: this.resolver };
+    this.resolverKey = nextKey;
+    previousResolver?.dispose();
+    return {
+      options: { moduleResolver: this.resolver },
+      resolverChanged: true,
+    };
+  }
+
+  /** Native API backing this context, for batched checker requests. */
+  getApi(): API {
+    if (this.closed) throw new Error("TypeScript 7 context is closed");
+    return this.api;
   }
 
   hasHostModule(specifier: string, importer: string): boolean {
@@ -226,14 +351,15 @@ export class TypeScript7Context {
     this.files = new Map(
       [...files].map(([file, text]) => [path.resolve(this.cwd, file), text]),
     );
-    // The native checker can ask for the same package repeatedly while
-    // building a snapshot. Reuse answers only for this virtual filesystem update.
-    this.updateResolutions = new Map();
     try {
       const roots = [...this.files.keys()];
       // Dependencies are visible to module resolution without making unrelated
       // TypeScript files roots in a historical program.
-      const sources = [...this.dependencySources, ...this.files];
+      const mergedSources = new Map<string, string>(this.dependencySources);
+      for (const [file, text] of this.files) mergedSources.set(file, text);
+      const sources = [...mergedSources];
+      const { options: programOptions, resolverChanged } =
+        this.getProgramOptions(roots);
       if (this.snapshot && this.programId !== undefined) {
         const previous = this.snapshot;
         const removedPaths = [...previousFiles.keys()].filter(
@@ -242,6 +368,7 @@ export class TypeScript7Context {
         const sortedRoots = [...roots].sort();
         const sortedPreviousRoots = [...previousFiles.keys()].sort();
         const rootsChanged =
+          resolverChanged ||
           sortedRoots.length !== sortedPreviousRoots.length ||
           sortedRoots.some(
             (file, index) => file !== sortedPreviousRoots[index],
@@ -255,7 +382,7 @@ export class TypeScript7Context {
                     id: this.programId,
                     rootFiles: roots,
                     compilerOptions: this.options,
-                    options: this.getProgramOptions(roots),
+                    options: programOptions,
                   },
                 ],
               }
@@ -276,7 +403,7 @@ export class TypeScript7Context {
           {
             rootFiles: roots,
             compilerOptions: this.options,
-            options: this.getProgramOptions(roots),
+            options: programOptions,
           },
         ],
       });
@@ -286,8 +413,6 @@ export class TypeScript7Context {
     } catch (error) {
       this.files = previousFiles;
       throw error;
-    } finally {
-      this.updateResolutions = undefined;
     }
   }
 

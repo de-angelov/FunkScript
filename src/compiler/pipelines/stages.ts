@@ -193,6 +193,7 @@ type StageContext = {
     moduleName: string,
     methodName: string,
   ) => { type: Type; companion: string | undefined } | undefined;
+  prefetchedTypes: ReadonlyMap<ts.Node, Type>;
 };
 
 function typeForCompanion(
@@ -331,7 +332,9 @@ function syncStageInputType(
   const stageInputNode = stageNode.arguments[2];
   let stageInputType: Type | undefined;
   if (stageInputNode) {
-    stageInputType = ctx.checker.getTypeAtLocation(stageInputNode);
+    stageInputType =
+      ctx.prefetchedTypes.get(stageInputNode) ??
+      ctx.checker.getTypeAtLocation(stageInputNode);
   } else {
     const stageInput = ctx.checker
       .getContextualType(stageNode)
@@ -898,10 +901,16 @@ export function inferStages(
     return resultType?.getCallSignatures()[0]?.getReturnType() ?? resultType;
   }
 
+  const moduleReturnCache = new Map<
+    string,
+    { type: Type; companion: string | undefined } | undefined
+  >();
   function resolveModuleReturnCompanion(
     moduleName: string,
     methodName: string,
   ): { type: Type; companion: string | undefined } | undefined {
+    const key = `${moduleName}\0${methodName}`;
+    if (moduleReturnCache.has(key)) return moduleReturnCache.get(key);
     const prop = resolveCompanionMember(
       checker,
       sourceFile,
@@ -909,10 +918,32 @@ export function inferStages(
       methodName,
       { allowTypeSymbol: true, ignoreLib: true },
     );
-    if (!prop) return undefined;
+    if (!prop) {
+      moduleReturnCache.set(key, undefined);
+      return undefined;
+    }
     const ret = stageReturnType(prop);
-    if (!ret) return undefined;
-    return { type: ret, companion: companionForType(ret) };
+    const res = ret
+      ? { type: ret, companion: companionForType(ret) }
+      : undefined;
+    moduleReturnCache.set(key, res);
+    return res;
+  }
+
+  // Batch-fetch all pipeline source & stage input types in a single IPC call.
+  const prefetchNodes: ts.Node[] = [];
+  for (const node of pipelineSourceNodes.values()) {
+    if (node.arguments[1]) prefetchNodes.push(node.arguments[1]);
+  }
+  for (const node of pipelineStageNodes.values()) {
+    if (node.arguments[2]) prefetchNodes.push(node.arguments[2]);
+  }
+  const prefetchedTypes = new Map<ts.Node, Type>();
+  if (prefetchNodes.length > 0) {
+    const fetched = checker.getTypeAtLocation(prefetchNodes);
+    for (let i = 0; i < prefetchNodes.length; i++) {
+      prefetchedTypes.set(prefetchNodes[i]!, fetched[i]!);
+    }
   }
 
   const ctx: StageContext = {
@@ -930,6 +961,7 @@ export function inferStages(
     isRecordOrStructType,
     stageReturnType,
     resolveModuleReturnCompanion,
+    prefetchedTypes,
   };
 
   for (const pipeline of pipelines) {
@@ -948,7 +980,8 @@ export function inferStages(
     const sourceArg = sourceNode?.arguments[1];
     if (!sourceNode || !sourceArg) continue;
 
-    const initialType = checker.getTypeAtLocation(sourceArg);
+    const initialType =
+      prefetchedTypes.get(sourceArg) ?? checker.getTypeAtLocation(sourceArg);
     const state: StageState = {
       currentType: initialType,
       currentCompanion: inferInitialCompanion(

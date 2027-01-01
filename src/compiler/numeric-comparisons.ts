@@ -1,14 +1,13 @@
 import { spanAtOffset } from "./source-position.js";
 import * as ts from "typescript71/ast";
-import { API, TypeFlags, type Type } from "typescript71/sync";
+import { TypeFlags, type Type } from "typescript71/sync";
 import type { Span } from "../ast/types.js";
 import { createElaboratedEmitter } from "./elaborate.js";
 import type { OperatorValidation } from "./operator-validation.js";
-import { withTypeScript7Probe } from "./typescript7-probe.js";
-
-// Reuse the native parser across the fast-path probes in a process. The API
-// unrefs its child; each retained syntax tree is released after inspection.
-let fastParser: API | undefined;
+import {
+  getSharedParserApi,
+  withTypeScript7Probe,
+} from "./typescript7-probe.js";
 
 class NumericComparisonError extends Error {
   constructor(
@@ -81,8 +80,7 @@ function directPrimitive(value: ts.Expression, body: ts.Node) {
 
 /** Handle direct comparisons of numeric literals and explicitly typed primitive parameters. */
 function checkDirectParameters(generated: string, source: string): boolean {
-  fastParser ??= new API();
-  const retained = fastParser.createSourceFile(
+  const retained = getSharedParserApi().createSourceFile(
     "numeric-fast-path.ts",
     generated,
   );
@@ -180,6 +178,11 @@ export function validateNumericComparisons({
       return Boolean(type.flags & TypeFlags.NumberLike);
     };
 
+    const sites: Array<{
+      offset: number;
+      operator: string;
+      operand: ts.Expression;
+    }> = [];
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
@@ -197,21 +200,25 @@ export function validateNumericComparisons({
           ts.isNumericLiteral(arg0) &&
           ts.isStringLiteral(arg1)
         ) {
-          const type = checker.getTypeAtLocation(operand);
-          if (!isDefinitelyNumber(type)) {
-            const operator = arg1.text;
-            const received = checker.typeToString(type);
-            throw comparisonError(
-              source,
-              Number(arg0.text),
-              operator,
-              received,
-            );
-          }
+          sites.push({
+            offset: Number(arg0.text),
+            operator: arg1.text,
+            operand,
+          });
         }
       }
       node.forEachChild(visit);
     };
     visit(sourceFile);
+    if (sites.length === 0) return;
+    const types = checker.getTypeAtLocation(sites.map((s) => s.operand));
+    for (let i = 0; i < sites.length; i++) {
+      const site = sites[i]!;
+      const type = types[i]!;
+      if (!isDefinitelyNumber(type)) {
+        const received = checker.typeToString(type);
+        throw comparisonError(source, site.offset, site.operator, received);
+      }
+    }
   });
 }

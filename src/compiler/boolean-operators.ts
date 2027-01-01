@@ -40,6 +40,11 @@ export function validateBooleanOperators({
       return Boolean(type.flags & TypeFlags.BooleanLike);
     };
 
+    const sites: Array<{
+      offset: number;
+      operator: string;
+      operand: ts.Expression;
+    }> = [];
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
@@ -57,27 +62,36 @@ export function validateBooleanOperators({
           ts.isNumericLiteral(arg0) &&
           ts.isStringLiteral(arg1)
         ) {
-          const type = checker.getTypeAtLocation(operand);
-          let definitelyBoolean = isDefinitelyBoolean(type);
-          if (!definitelyBoolean && ts.isCallExpression(operand)) {
-            const signature = checker.getResolvedSignature(operand);
-            const predicate = signature
-              ? checker.getTypePredicateOfSignature(signature)
-              : undefined;
-            if (predicate) definitelyBoolean = true;
-          }
-          if (!definitelyBoolean) {
-            const operator = arg1.text;
-            const received = checker.typeToString(type);
-            throw new FunkScriptError(
-              `Logical '${operator}' requires boolean operands; got '${received}'. Use 'match' for branching or 'Option' / 'Schema' for defaults.`,
-              spanAtOffset(source, Number(arg0.text)),
-            );
-          }
+          sites.push({
+            offset: Number(arg0.text),
+            operator: arg1.text,
+            operand,
+          });
         }
       }
       node.forEachChild(visit);
     };
     visit(sourceFile);
+    if (sites.length === 0) return;
+    const types = checker.getTypeAtLocation(sites.map((s) => s.operand));
+    for (let i = 0; i < sites.length; i++) {
+      const { offset, operator, operand } = sites[i]!;
+      const type = types[i]!;
+      let definitelyBoolean = isDefinitelyBoolean(type);
+      if (!definitelyBoolean && ts.isCallExpression(operand)) {
+        const signature = checker.getResolvedSignature(operand);
+        const predicate = signature
+          ? checker.getTypePredicateOfSignature(signature)
+          : undefined;
+        if (predicate) definitelyBoolean = true;
+      }
+      if (!definitelyBoolean) {
+        const received = checker.typeToString(type);
+        throw new FunkScriptError(
+          `Logical '${operator}' requires boolean operands; got '${received}'. Use 'match' for branching or 'Option' / 'Schema' for defaults.`,
+          spanAtOffset(source, offset),
+        );
+      }
+    }
   });
 }

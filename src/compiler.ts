@@ -25,7 +25,10 @@ import {
   collectNativeCategories,
   needsNativeCategoryProbe,
 } from "./type-probes/native-categories.js";
-import type { TypeScriptProbeContext } from "./compiler/typescript7-probe.js";
+import {
+  runWithProbeSession,
+  type TypeScriptProbeContext,
+} from "./compiler/typescript7-probe.js";
 import { prepareAssemblyScript } from "./compiler/assemblyscript/compilation.js";
 import {
   emit,
@@ -218,6 +221,8 @@ export type AnalyzeOptions = Pick<
   | "probeSources"
   | "optionalArgumentContext"
   | "passTiming"
+  | "optimize"
+  | "disableTransforms"
 >;
 
 function resolveAnalysisContext(
@@ -304,7 +309,7 @@ function buildCheckedProgram(
   const currentSource = context.getCurrentSource();
   const nativeCategories =
     currentSource && needsNativeCategoryProbe(resolvedAst)
-      ? collectNativeCategories(context, currentSource)
+      ? collectNativeCategories(context, currentSource, resolvedAst)
       : undefined;
 
   const bindings = bindProgram(resolvedAst);
@@ -336,11 +341,18 @@ function buildCheckedProgram(
     passTiming.optionalArgumentsMs +=
       performance.now() - optionalArgumentsStart;
 
+  const shouldCheckEffectScopeElision =
+    options?.optimize !== false &&
+    !options?.disableTransforms?.includes("effectScopeElision");
   let hasJsExpression = false;
   let hasScopedEffectBlock = false;
   walkAst(resolvedAst, (node) => {
     if (node.kind === "JsExpression") hasJsExpression = true;
-    if (node.kind === "EffectBlockExpression" && !node.unscoped) {
+    if (
+      shouldCheckEffectScopeElision &&
+      node.kind === "EffectBlockExpression" &&
+      !node.unscoped
+    ) {
       hasScopedEffectBlock = true;
     }
   });
@@ -429,7 +441,8 @@ export const analyze = (
   options?: AnalyzeOptions,
 ): Effect.Effect<CheckedProgram, CompilerError> =>
   Effect.try({
-    try: () => buildCheckedProgram(parsed, options).checked,
+    try: () =>
+      runWithProbeSession(() => buildCheckedProgram(parsed, options).checked),
     catch: (error) => compilerFailure(parsed.source, error),
   });
 
@@ -494,56 +507,72 @@ export const compileString = (
           };
         }
 
-        const { checked, context } = buildCheckedProgram(parsed, options);
-        const emitOptions: EmitCheckedOptions = {
-          modularEffectImports: options?.modularEffectImports,
-          preserveFunImports: options?.preserveFunImports,
-          optimize: options?.optimize,
-          disableTransforms: options?.disableTransforms,
-        };
-        const generated = emit(checked, emitOptions);
-        const transformed = applyTypeScriptTransformsWithDeclarations(
-          generated.typescript,
-          context,
-          generated.declarationOutputs ?? [],
-          {
+        return runWithProbeSession(() => {
+          const { checked, context } = buildCheckedProgram(parsed, options);
+          const emitOptions: EmitCheckedOptions = {
+            modularEffectImports: options?.modularEffectImports,
+            preserveFunImports: options?.preserveFunImports,
             optimize: options?.optimize,
             disableTransforms: options?.disableTransforms,
-          },
-        );
-        const emitted = transformed.typescript;
-        const shebang = source.startsWith("#!")
-          ? source.includes("\n")
-            ? source.slice(0, source.indexOf("\n") + 1)
-            : `${source}\n`
-          : "";
-        const typescript = shebang ? shebang + emitted : emitted;
-        const targetExtension = generated.targetExtension;
+          };
+          const generated = emit(checked, emitOptions);
+          // When buildCheckedProgram already proved which effect blocks require a
+          // Scope and the source contains no explicit `.scoped` calls, skip the
+          // redundant post-emit effectScopeElision TS7 probe.
+          const skipRedundantScopeTransform =
+            checked.calls.elidedEffectScopeOffsets !== undefined &&
+            !source.includes("scoped");
+          const disableTransforms = skipRedundantScopeTransform
+            ? [
+                ...(options?.disableTransforms ?? []),
+                "effectScopeElision" as const,
+              ]
+            : options?.disableTransforms;
+          const transformed = applyTypeScriptTransformsWithDeclarations(
+            generated.typescript,
+            context,
+            generated.declarationOutputs ?? [],
+            {
+              optimize: options?.optimize,
+              disableTransforms,
+            },
+          );
+          const emitted = transformed.typescript;
+          const shebang = source.startsWith("#!")
+            ? source.includes("\n")
+              ? source.slice(0, source.indexOf("\n") + 1)
+              : `${source}\n`
+            : "";
+          const typescript = shebang ? shebang + emitted : emitted;
+          const targetExtension = generated.targetExtension;
 
-        const map =
-          (options?.sourcemap ?? true)
-            ? generateSourceMap(
-                source,
-                filename,
-                typescript,
-                checked.program,
-                transformed.declarationOutputs,
-                options?.outputFile,
-              )
-            : undefined;
+          const map =
+            (options?.sourcemap ?? true)
+              ? generateSourceMap(
+                  source,
+                  filename,
+                  typescript,
+                  checked.program,
+                  transformed.declarationOutputs,
+                  options?.outputFile,
+                )
+              : undefined;
 
-        return {
-          source,
-          ast: checked.program,
-          typescript,
-          targetExtension,
-          pipelineStageResolutions: checked.pipelines.stageResolutions,
-          pipelineStageInputCompanions: checked.pipelines.stageInputCompanions,
-          barePipelineStageResolutions: checked.pipelines.bareStageResolutions,
-          checkedDecoderSkips: generated.checkedDecoderSkips,
-          map,
-          sourcemap: map,
-        };
+          return {
+            source,
+            ast: checked.program,
+            typescript,
+            targetExtension,
+            pipelineStageResolutions: checked.pipelines.stageResolutions,
+            pipelineStageInputCompanions:
+              checked.pipelines.stageInputCompanions,
+            barePipelineStageResolutions:
+              checked.pipelines.bareStageResolutions,
+            checkedDecoderSkips: generated.checkedDecoderSkips,
+            map,
+            sourcemap: map,
+          };
+        });
       },
       catch: (error) => compilerFailure(source, error),
     });

@@ -13,10 +13,20 @@ import {
   type Diagnostic,
 } from "typescript71/sync";
 import { prepareCheckSources } from "./check-sources.js";
+import {
+  buildWholeCheckVerifiers,
+  computeCheckCacheKey,
+  isPersistentCheckCacheEnabled,
+  readWholeCheckCache,
+  writeWholeCheckCache,
+} from "./check-cache.js";
 import { createAstSafetyRule } from "./ast-safety-rules.js";
 import { isEntryModule } from "./entry-rules.js";
 import { checkCapturedMutInEffect } from "./effect-mutation-rule.js";
-import { checkTypeScript7EffectRules } from "./typescript7-effect-rules.js";
+import {
+  checkTypeScript7EffectRules,
+  createEffectRulesTypeCache,
+} from "./typescript7-effect-rules.js";
 import { typeScript7MutationReceivers } from "./typescript7-mutation-receivers.js";
 import { checkTypeScript7ResourceScope } from "./typescript7-resource-rules.js";
 import { checkModuleScopeRefs } from "./rules/module-scope-refs.js";
@@ -187,6 +197,39 @@ export async function checkTypeScript7(
     options?.maxMatchDepth ??
     projectConfig.maxMatchDepth ??
     DEFAULT_MAX_MATCH_DEPTH;
+
+  const useWholeCheckCache =
+    !session &&
+    !reportTiming &&
+    !options?.cache &&
+    isPersistentCheckCacheEnabled();
+  const wholeCheckCacheKey = useWholeCheckCache
+    ? (() => {
+        const {
+          cache: _cache,
+          typeScriptSession: _session,
+          onTypeScriptTiming: _timing,
+          ...serializableOptions
+        } = options ?? {};
+        return computeCheckCacheKey({
+          cwd,
+          inputs,
+          optionsSignature: {
+            projectConfig,
+            ruleSettings,
+            maxMatchDepth,
+            banShadowing:
+              options?.banShadowing ?? projectConfig.banShadowing ?? true,
+            serializableOptions,
+          },
+        });
+      })()
+    : undefined;
+  if (wholeCheckCacheKey) {
+    const cachedDiagnostics = readWholeCheckCache(wholeCheckCacheKey);
+    if (cachedDiagnostics) return cachedDiagnostics;
+  }
+
   const prepared = await prepareCheckSources(
     inputs,
     cwd,
@@ -357,8 +400,14 @@ export async function checkTypeScript7(
       file: funPath,
       ast,
     }));
-    // One module index serves every source-level rule in this check run.
+    // One module index, programs map, and checker type cache serve every rule in this check run.
     const ruleModuleIndex = createModuleIndex(modules);
+    const effectRulesTypeCache = createEffectRulesTypeCache(checker);
+    const resourcePrograms = new Map<string, (typeof modules)[number]["ast"]>();
+    for (const entry of modules) {
+      if (entry.ast)
+        resourcePrograms.set(path.resolve(cwd, entry.file), entry.ast);
+    }
     for (const [virtualPath, source] of sources) {
       const reported = new Set<string>();
       const report: RuleDiagnostic = (
@@ -469,6 +518,7 @@ export async function checkTypeScript7(
             generatedFile,
             checker,
             report,
+            resourcePrograms,
           );
         for (const [key, child] of Object.entries(asRecord(node))) {
           if (key === "span") continue;
@@ -528,6 +578,7 @@ export async function checkTypeScript7(
             });
           },
           settings.noBrandWidening.severity,
+          effectRulesTypeCache,
         );
       }
     }
@@ -622,6 +673,18 @@ export async function checkTypeScript7(
       }),
       ...astDiagnostics,
     ];
+    if (wholeCheckCacheKey) {
+      const virtualFilePaths = new Set<string>(
+        [...files.keys()].map((file) => path.resolve(cwd, file)),
+      );
+      const verifiers = buildWholeCheckVerifiers(
+        cwd,
+        virtualFilePaths,
+        program.getSourceFileNames(),
+        Object.keys(inputs),
+      );
+      writeWholeCheckCache(wholeCheckCacheKey, verifiers, diagnostics);
+    }
     completed = true;
     return diagnostics;
   } finally {

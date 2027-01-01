@@ -128,6 +128,15 @@ export function validateStringConversions({
 
   const generated = `const __funkscriptStringOperand = <T,>(_offset: number, _kind: string, value: T): T => value;\n${marked}`;
   withTypeScript7Probe(context, generated, (sourceFile, checker) => {
+    type Site =
+      | { kind: "interpolation"; offset: number; operandNode: ts.Expression }
+      | {
+          kind: "+";
+          offset: number;
+          left: ts.Expression;
+          right: ts.Expression;
+        };
+    const sites: Site[] = [];
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
@@ -144,18 +153,7 @@ export function validateStringConversions({
         const kind = node.arguments[1].text;
         const operandNode = node.arguments[2];
         if (kind === "interpolation") {
-          const type = checker.getTypeAtLocation(operandNode);
-          if (!interpolatableKind(type, checker)) {
-            const awaited = checker.getAwaitedType(type);
-            throw interpolationError(
-              source,
-              offset,
-              checker.typeToString(type),
-              awaited !== undefined &&
-                awaited.id !== type.id &&
-                singleKind(awaited, checker) === "string",
-            );
-          }
+          sites.push({ kind: "interpolation", offset, operandNode });
         } else if (kind === "+") {
           const binary = node.parent;
           if (
@@ -163,34 +161,69 @@ export function validateStringConversions({
             binary.operatorToken.kind === ts.SyntaxKind.PlusToken &&
             binary.left === node
           ) {
-            const leftType = checker.getTypeAtLocation(binary.left);
-            const rightType = checker.getTypeAtLocation(binary.right);
-            const leftKind = singleKind(leftType, checker);
-            const rightKind = singleKind(rightType, checker);
-            if (!leftKind || !rightKind) {
-              throw plusError(
-                source,
-                offset,
-                `${checker.typeToString(leftType)} + ${checker.typeToString(rightType)}`,
-              );
-            }
-            if (leftKind !== "dynamic" && rightKind !== "dynamic") {
-              const sameKindStrings =
-                leftKind === "string" && rightKind === "string";
-              const numeric = leftKind === "number" && rightKind === "number";
-              if (!numeric && !sameKindStrings) {
-                throw plusError(
-                  source,
-                  offset,
-                  `${checker.typeToString(leftType)} + ${checker.typeToString(rightType)}`,
-                );
-              }
-            }
+            sites.push({
+              kind: "+",
+              offset,
+              left: binary.left,
+              right: binary.right,
+            });
           }
         }
       }
       node.forEachChild(visit);
     };
     visit(sourceFile);
+    if (sites.length === 0) return;
+
+    const nodesToType: ts.Expression[] = [];
+    for (const site of sites) {
+      if (site.kind === "interpolation") {
+        nodesToType.push(site.operandNode);
+      } else {
+        nodesToType.push(site.left, site.right);
+      }
+    }
+    const fetchedTypes = checker.getTypeAtLocation(nodesToType);
+    let cursor = 0;
+    for (const site of sites) {
+      if (site.kind === "interpolation") {
+        const type = fetchedTypes[cursor++]!;
+        if (!interpolatableKind(type, checker)) {
+          const awaited = checker.getAwaitedType(type);
+          throw interpolationError(
+            source,
+            site.offset,
+            checker.typeToString(type),
+            awaited !== undefined &&
+              awaited.id !== type.id &&
+              singleKind(awaited, checker) === "string",
+          );
+        }
+      } else {
+        const leftType = fetchedTypes[cursor++]!;
+        const rightType = fetchedTypes[cursor++]!;
+        const leftKind = singleKind(leftType, checker);
+        const rightKind = singleKind(rightType, checker);
+        if (!leftKind || !rightKind) {
+          throw plusError(
+            source,
+            site.offset,
+            `${checker.typeToString(leftType)} + ${checker.typeToString(rightType)}`,
+          );
+        }
+        if (leftKind !== "dynamic" && rightKind !== "dynamic") {
+          const sameKindStrings =
+            leftKind === "string" && rightKind === "string";
+          const numeric = leftKind === "number" && rightKind === "number";
+          if (!numeric && !sameKindStrings) {
+            throw plusError(
+              source,
+              site.offset,
+              `${checker.typeToString(leftType)} + ${checker.typeToString(rightType)}`,
+            );
+          }
+        }
+      }
+    }
   });
 }

@@ -6,6 +6,127 @@ import { AUTHORING_RULES } from "./rules/authoring-report.js";
 import type { RuleSeverity } from "./rule-settings.js";
 import { walkAst } from "../ast/walk.js";
 
+const NON_AWAITABLE_OR_EFFECT_FLAGS =
+  TypeFlags.StringLike |
+  TypeFlags.NumberLike |
+  TypeFlags.BooleanLike |
+  TypeFlags.BigIntLike |
+  TypeFlags.ESSymbolLike |
+  TypeFlags.Void |
+  TypeFlags.Never |
+  TypeFlags.Any |
+  TypeFlags.Unknown |
+  TypeFlags.Null |
+  TypeFlags.Undefined;
+
+/** Cross-file type classification cache tied to a single TypeScript 7 Checker. */
+export interface EffectRulesTypeCache {
+  readonly isOptionType: (type: Type) => boolean;
+  readonly hasNullishMember: (type: Type) => boolean;
+  readonly isEffectType: (type: Type) => boolean;
+  readonly typeToString: (type: Type) => string;
+}
+
+export function createEffectRulesTypeCache(
+  checker: Checker,
+): EffectRulesTypeCache {
+  const optionCache = new Map<number, boolean>();
+  const directNullishCache = new Map<number, boolean>();
+  const nullishMemberCache = new Map<number, boolean>();
+  const effectCache = new Map<number, boolean>();
+  const typeStringCache = new Map<number, string>();
+
+  const isNullish = (type: Type) =>
+    Boolean(type.flags & (TypeFlags.Null | TypeFlags.Undefined));
+
+  const isOptionType = (type: Type): boolean => {
+    const cached = optionCache.get(type.id);
+    if (cached !== undefined) return cached;
+    if (type.flags & NON_AWAITABLE_OR_EFFECT_FLAGS) {
+      optionCache.set(type.id, false);
+      return false;
+    }
+    const res = type.isUnionType()
+      ? type.getTypes().length > 0 &&
+        type.getTypes().every((member) => {
+          if (member.flags & NON_AWAITABLE_OR_EFFECT_FLAGS) return false;
+          const mc = optionCache.get(member.id);
+          if (mc !== undefined) return mc;
+          const mres = Boolean(member.getProperty("~effect/Option"));
+          optionCache.set(member.id, mres);
+          return mres;
+        })
+      : Boolean(type.getProperty("~effect/Option"));
+    optionCache.set(type.id, res);
+    return res;
+  };
+
+  const hasDirectNullish = (type: Type): boolean => {
+    if (isNullish(type)) return true;
+    if (type.flags & NON_AWAITABLE_OR_EFFECT_FLAGS) return false;
+    const cached = directNullishCache.get(type.id);
+    if (cached !== undefined) return cached;
+    const res = type.isUnionType()
+      ? type.getTypes().some(isNullish) && !isOptionType(type)
+      : false;
+    directNullishCache.set(type.id, res);
+    return res;
+  };
+
+  const hasNullishMember = (type: Type): boolean => {
+    if (isNullish(type)) return true;
+    if (type.flags & NON_AWAITABLE_OR_EFFECT_FLAGS) return false;
+    const cached = nullishMemberCache.get(type.id);
+    if (cached !== undefined) return cached;
+    let res = hasDirectNullish(type);
+    if (!res) {
+      const awaited = checker.getAwaitedType(type);
+      res = Boolean(
+        awaited && awaited.id !== type.id && hasDirectNullish(awaited),
+      );
+    }
+    nullishMemberCache.set(type.id, res);
+    return res;
+  };
+
+  const typeToString = (type: Type): string => {
+    let val = typeStringCache.get(type.id);
+    if (val === undefined) {
+      val = checker.typeToString(type);
+      typeStringCache.set(type.id, val);
+    }
+    return val;
+  };
+
+  const isEffectType = (type: Type): boolean => {
+    if (type.flags & NON_AWAITABLE_OR_EFFECT_FLAGS) return false;
+    const cached = effectCache.get(type.id);
+    if (cached !== undefined) return cached;
+    let res = false;
+    if (type.isUnionType()) {
+      res = type.getTypes().some(isEffectType);
+    } else if (
+      type.getSymbol()?.name === "Effect" ||
+      type.getAliasSymbol()?.name === "Effect"
+    ) {
+      res = true;
+    } else if (
+      type
+        .getProperties()
+        .some((property) => property.name.includes("effect/Effect"))
+    ) {
+      res = true;
+    } else {
+      const text = typeToString(type);
+      res = text.startsWith("Effect<") || text.includes("Effect.Effect<");
+    }
+    effectCache.set(type.id, res);
+    return res;
+  };
+
+  return { isOptionType, hasNullishMember, isEffectType, typeToString };
+}
+
 /** Recognize type-aware rules in generated Effect blocks using the native checker. */
 export function checkTypeScript7EffectRules(
   file: ts7.SourceFile,
@@ -20,7 +141,10 @@ export function checkTypeScript7EffectRules(
     category?: "warning" | "error",
   ) => void,
   brandSeverity: RuleSeverity = "off",
+  typeCache?: EffectRulesTypeCache,
 ): void {
+  const cache = typeCache ?? createEffectRulesTypeCache(checker);
+  const { isOptionType, hasNullishMember, isEffectType, typeToString } = cache;
   const isInteropReference = jsInteropReference(file, checker);
   const unannotatedBindings = new Set<string>();
   const memberAccesses = new Set<string>();
@@ -137,44 +261,19 @@ export function checkTypeScript7EffectRules(
     if (isBareUndefined(value)) return true;
     return isGeneratedMatchChain(value) && hasIntentionalUnitMatchArm(value);
   }
+  const nodeTypes = new Map<ts7.Node, Type>();
+  const getNodeType = (node: ts7.Node): Type => {
+    let type = nodeTypes.get(node);
+    if (!type) {
+      type = checker.getTypeAtLocation(node);
+      nodeTypes.set(node, type);
+    }
+    return type;
+  };
   const isAny = (node: ts7.Node) =>
-    Boolean(checker.getTypeAtLocation(node).flags & TypeFlags.Any);
-  const isOptionType = (type: Type): boolean =>
-    type.isUnionType()
-      ? type.getTypes().length > 0 &&
-        type
-          .getTypes()
-          .every((member) => Boolean(member.getProperty("~effect/Option")))
-      : Boolean(type.getProperty("~effect/Option"));
+    Boolean(getNodeType(node).flags & TypeFlags.Any);
   const isNullish = (type: Type) =>
     Boolean(type.flags & (TypeFlags.Null | TypeFlags.Undefined));
-  const hasDirectNullish = (type: Type) =>
-    type.isUnionType()
-      ? !isOptionType(type) && type.getTypes().some(isNullish)
-      : isNullish(type);
-  const hasNullishMember = (type: Type) => {
-    if (hasDirectNullish(type)) return true;
-    const awaited = checker.getAwaitedType(type);
-    return Boolean(
-      awaited && awaited.id !== type.id && hasDirectNullish(awaited),
-    );
-  };
-  const isEffectType = (type: Type): boolean => {
-    if (type.isUnionType()) return type.getTypes().some(isEffectType);
-    if (
-      type.getSymbol()?.name === "Effect" ||
-      type.getAliasSymbol()?.name === "Effect"
-    )
-      return true;
-    if (
-      type
-        .getProperties()
-        .some((property) => property.name.includes("effect/Effect"))
-    )
-      return true;
-    const text = checker.typeToString(type);
-    return text.startsWith("Effect<") || text.includes("Effect.Effect<");
-  };
   const reportNullishReturn = (expression: ts7.Expression): void => {
     let value = expression;
     while (ts7.isParenthesizedExpression(value)) value = value.expression;
@@ -185,12 +284,12 @@ export function checkTypeScript7EffectRules(
     )
       return;
     if (isIntentionalUnit(value) || isOptionBoundaryAdapter(value)) return;
-    const type = checker.getTypeAtLocation(expression);
+    const type = getNodeType(expression);
     if (hasNullishMember(type))
       report(
         expression,
         "UNHANDLED_NULLISH",
-        `Return value has nullable/optional type '${checker.typeToString(type)}' from JS/TS interop.`,
+        `Return value has nullable/optional type '${typeToString(type)}' from JS/TS interop.`,
         "Raw 'null' and 'undefined' values cannot flow out of FunkScript returns; absence must be lifted to Option<T> at the interop edge.",
         "Wrap the returned value at the edge with 'fromNullishOr(...)' or 'fromNullishOrElse(..., fallback)' (or '<- js ...' for Promises).",
       );
@@ -204,7 +303,7 @@ export function checkTypeScript7EffectRules(
     report(
       expression,
       "UNHANDLED_NULLISH",
-      `${context} has nullable/optional type '${checker.typeToString(type)}' from JS/TS interop.`,
+      `${context} has nullable/optional type '${typeToString(type)}' from JS/TS interop.`,
       "Raw 'null' and 'undefined' values cannot flow through FunkScript values; absence must be lifted to Option<T> at the interop edge.",
       "Wrap the value at the edge with 'fromNullishOr(...)' or 'fromNullishOrElse(..., fallback)' (or '<- js ...' for Promises).",
     );
@@ -245,10 +344,30 @@ export function checkTypeScript7EffectRules(
       adapter === "Option.getOrNull" || adapter === "Option.getOrUndefined"
     );
   };
+  const hasOptionBoundaryAdapter =
+    file.text.includes("Option.getOrNull") ||
+    file.text.includes("Option.getOrUndefined");
+  let hasLocalWireArrow = false;
+  if (hasOptionBoundaryAdapter) {
+    const scanArrows = (node: ts7.Node): void => {
+      if (hasLocalWireArrow) return;
+      if (
+        ts7.isArrowFunction(node) &&
+        !ts7.isBlock(node.body) &&
+        isOptionBoundaryAdapter(node.body)
+      ) {
+        hasLocalWireArrow = true;
+        return;
+      }
+      node.forEachChild(scanArrows);
+    };
+    scanArrows(file);
+  }
   const isWireProperty = (expression: ts7.Expression): boolean => {
+    if (!hasOptionBoundaryAdapter) return false;
     const value = unwrapParentheses(expression);
     if (isOptionBoundaryAdapter(value)) return true;
-    if (!ts7.isCallExpression(value)) return false;
+    if (!hasLocalWireArrow || !ts7.isCallExpression(value)) return false;
     const declaration = checker
       .getResolvedSignature(value)
       ?.declaration?.resolve();
@@ -291,7 +410,7 @@ export function checkTypeScript7EffectRules(
   ): void => {
     if (ts7.isIdentifier(binding)) {
       if (unannotatedBindings.has(binding.text)) {
-        const type = checker.getTypeAtLocation(binding);
+        const type = getNodeType(binding);
         if (type.flags & TypeFlags.Any)
           report(
             binding,
@@ -307,7 +426,7 @@ export function checkTypeScript7EffectRules(
           report(
             binding,
             "UNHANDLED_NULLISH",
-            `Binding '${binding.text}' has nullable/optional type '${checker.typeToString(type)}' from JS/TS interop.`,
+            `Binding '${binding.text}' has nullable/optional type '${typeToString(type)}' from JS/TS interop.`,
             "Raw 'null' and 'undefined' values cannot flow into FunkScript bindings; absence must be lifted to Option<T> at the interop edge.",
             "Wrap the value at the edge with 'fromNullishOr(...)' or 'fromNullishOrElse(..., fallback)' (or '<- js ...' for Promises).",
           );
@@ -338,7 +457,7 @@ export function checkTypeScript7EffectRules(
       )
     )
       return;
-    const actual = checker.getTypeAtLocation(value);
+    const actual = getNodeType(value);
     if (
       !actual.isIntersectionType() ||
       !checker.getPropertyOfType(actual, "~effect/Brand") ||
@@ -349,12 +468,127 @@ export function checkTypeScript7EffectRules(
     report(
       value,
       rule.code.slice(3),
-      `Branded value '${checker.typeToString(actual)}' widens to '${checker.typeToString(target)}'.`,
+      `Branded value '${typeToString(actual)}' widens to '${typeToString(target)}'.`,
       rule.explanation,
       rule.suggestedAction,
       brandSeverity,
     );
   };
+
+  // Pre-collect every AST node whose type we will query so we fetch all of them
+  // in a single batched IPC request instead of hundreds of sequential round-trips.
+  const prefetchSet = new Set<ts7.Node>();
+  const collectBindingNodes = (binding: ts7.BindingName): void => {
+    if (ts7.isIdentifier(binding)) {
+      if (unannotatedBindings.has(binding.text)) prefetchSet.add(binding);
+      return;
+    }
+    if (
+      ts7.isObjectBindingPattern(binding) ||
+      ts7.isArrayBindingPattern(binding)
+    ) {
+      for (const element of binding.elements) {
+        if (ts7.isBindingElement(element) && element.name) {
+          collectBindingNodes(element.name);
+        }
+      }
+    }
+  };
+  const prefetchVisit = (node: ts7.Node): void => {
+    if (
+      ts7.isFunctionDeclaration(node) &&
+      (node.name?.text === "fromNullishOrElse" ||
+        node.name?.text === "fromNullishOr" ||
+        node.name?.text === "optionTry")
+    )
+      return;
+    if (ts7.isClassDeclaration(node) && node.name?.text === "JsInteropError")
+      return;
+    if (ts7.isCallExpression(node) && node.arguments.length >= 1) {
+      const firstArg = node.arguments[0];
+      if (firstArg) {
+        const callee = node.expression.getText(file);
+        if (
+          callee === "fromNullishOr" ||
+          callee === "fromNullishOrElse" ||
+          callee === "Option.fromNullable" ||
+          callee === "Option.fromNullishOr" ||
+          callee === "Option.fromUndefinedOr" ||
+          callee === "Option.some" ||
+          callee === "Effect.succeed"
+        ) {
+          prefetchSet.add(firstArg);
+        }
+      }
+    }
+    if (
+      ts7.isObjectLiteralExpression(node) &&
+      !isNodeInTsEscape(node) &&
+      !hasExplicitTypeAnnotation(node)
+    ) {
+      for (const property of node.properties) {
+        if (ts7.isPropertyAssignment(property)) {
+          if (!isOptionBoundaryAdapter(property.initializer)) {
+            prefetchSet.add(property.initializer);
+          }
+        } else if (ts7.isShorthandPropertyAssignment(property)) {
+          prefetchSet.add(property.name);
+        }
+      }
+    } else if (
+      ts7.isArrayLiteralExpression(node) &&
+      !isNodeInTsEscape(node) &&
+      !hasExplicitTypeAnnotation(node)
+    ) {
+      for (const element of node.elements) {
+        if (!ts7.isSpreadElement(element)) prefetchSet.add(element);
+      }
+    }
+    if (ts7.isYieldExpression(node) && node.asteriskToken && node.expression) {
+      prefetchSet.add(node.expression);
+    }
+    if (ts7.isReturnStatement(node) && node.expression) {
+      prefetchSet.add(node.expression);
+    } else if (
+      ts7.isArrowFunction(node) &&
+      !ts7.isBlock(node.body) &&
+      !node.type &&
+      !isNodeInTsEscape(node.body)
+    ) {
+      prefetchSet.add(node.body);
+    }
+    if (ts7.isVariableDeclaration(node) && !node.type) {
+      collectBindingNodes(node.name);
+    } else if (
+      ts7.isPropertyAccessExpression(node) &&
+      memberAccesses.has(node.name.text) &&
+      !ts7.isPropertyAccessExpression(node.expression) &&
+      !ts7.isElementAccessExpression(node.expression)
+    ) {
+      prefetchSet.add(node.expression);
+    } else if (
+      ts7.isElementAccessExpression(node) &&
+      !ts7.isPropertyAccessExpression(node.expression) &&
+      !ts7.isElementAccessExpression(node.expression)
+    ) {
+      prefetchSet.add(node.expression);
+    } else if (
+      ts7.isCallExpression(node) &&
+      !ts7.isPropertyAccessExpression(node.expression) &&
+      !ts7.isElementAccessExpression(node.expression)
+    ) {
+      prefetchSet.add(node.expression);
+    }
+    node.forEachChild(prefetchVisit);
+  };
+  prefetchVisit(file);
+  if (prefetchSet.size > 0) {
+    const nodes = [...prefetchSet];
+    const fetched = checker.getTypeAtLocation(nodes);
+    for (let i = 0; i < nodes.length; i++) {
+      nodeTypes.set(nodes[i]!, fetched[i]!);
+    }
+  }
   const visit = (node: ts7.Node): void => {
     if (
       ts7.isFunctionDeclaration(node) &&
@@ -389,8 +623,8 @@ export function checkTypeScript7EffectRules(
       ) {
         const firstArg = node.arguments[0];
         if (!firstArg) return;
-        const type = checker.getTypeAtLocation(firstArg);
-        const text = checker.typeToString(type);
+        const type = getNodeType(firstArg);
+        const text = typeToString(type);
         if (
           isOptionType(type) ||
           ((!type.isUnionType() || !type.getTypes().some(isNullish)) &&
@@ -411,7 +645,7 @@ export function checkTypeScript7EffectRules(
       ) {
         const firstArg = node.arguments[0];
         if (!firstArg) return;
-        const type = checker.getTypeAtLocation(firstArg);
+        const type = getNodeType(firstArg);
         const handled =
           callee === "Effect.succeed" &&
           ts7.isYieldExpression(node.parent) &&
@@ -432,7 +666,7 @@ export function checkTypeScript7EffectRules(
           ts7.isPropertyAssignment(property) &&
           !isWireProperty(property.initializer)
         ) {
-          const type = checker.getTypeAtLocation(property.initializer);
+          const type = getNodeType(property.initializer);
           if (hasNullishMember(type))
             reportNullishValue(
               property.initializer,
@@ -440,7 +674,7 @@ export function checkTypeScript7EffectRules(
               "Object property value",
             );
         } else if (ts7.isShorthandPropertyAssignment(property)) {
-          const type = checker.getTypeAtLocation(property.name);
+          const type = getNodeType(property.name);
           if (hasNullishMember(type))
             reportNullishValue(
               property.name,
@@ -456,7 +690,7 @@ export function checkTypeScript7EffectRules(
     ) {
       for (const element of node.elements)
         if (!ts7.isSpreadElement(element)) {
-          const type = checker.getTypeAtLocation(element);
+          const type = getNodeType(element);
           if (hasNullishMember(type))
             reportNullishValue(element, type, "Array element");
         }
@@ -466,10 +700,7 @@ export function checkTypeScript7EffectRules(
       const isInterop =
         ts7.isCallExpression(expression) &&
         isInteropReference(expression.expression);
-      if (
-        !isInterop &&
-        checker.getTypeAtLocation(expression).flags & TypeFlags.Any
-      ) {
+      if (!isInterop && getNodeType(expression).flags & TypeFlags.Any) {
         report(
           expression,
           "ANY_BIND",
@@ -496,7 +727,7 @@ export function checkTypeScript7EffectRules(
       ) {
         const callee = enclosing.parent.expression.getText(file);
         if (callee === "Effect.gen" || callee.endsWith(".gen")) {
-          const type = checker.getTypeAtLocation(node.expression);
+          const type = getNodeType(node.expression);
           if (isEffectType(type)) {
             report(
               node.expression,

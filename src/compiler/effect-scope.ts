@@ -42,7 +42,10 @@ export function applyEffectScopeElisionWithRanges(
   if (!typescript.includes("Effect.scoped(")) return unchanged();
   return (
     withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
-      const edits: ScopeEdit[] = [];
+      const candidates: Array<{
+        node: ts.CallExpression;
+        argument: ts.Expression;
+      }> = [];
       const visit = (node: ts.Node): void => {
         if (
           ts.isCallExpression(node) &&
@@ -51,29 +54,35 @@ export function applyEffectScopeElisionWithRanges(
           ts.isIdentifier(node.expression.expression) &&
           node.expression.expression.text === "Effect" &&
           node.expression.name.text === "scoped" &&
-          node.arguments.length === 1
+          node.arguments.length === 1 &&
+          node.arguments[0]
         ) {
-          const argument = node.arguments[0];
-          if (argument) {
-            const type = checker.getTypeAtLocation(argument);
-            const typeArguments = getEffectTypeArguments(type, checker);
-            if (
-              typeArguments &&
-              typeArguments[2] &&
-              !referencesScope(typeArguments[2], checker)
-            ) {
-              edits.push({
-                start: node.getStart(sourceFile),
-                end: node.getEnd(),
-                argumentStart: argument.getStart(sourceFile),
-                argumentEnd: argument.getEnd(),
-              });
-            }
-          }
+          candidates.push({ node, argument: node.arguments[0] });
         }
         node.forEachChild(visit);
       };
       visit(sourceFile);
+      if (candidates.length === 0) return unchanged();
+      const types = checker.getTypeAtLocation(
+        candidates.map((c) => c.argument),
+      );
+      const edits: ScopeEdit[] = [];
+      for (let i = 0; i < candidates.length; i++) {
+        const { node, argument } = candidates[i]!;
+        const typeArguments = getEffectTypeArguments(types[i]!, checker);
+        if (
+          typeArguments &&
+          typeArguments[2] &&
+          !referencesScope(typeArguments[2], checker)
+        ) {
+          edits.push({
+            start: node.getStart(sourceFile),
+            end: node.getEnd(),
+            argumentStart: argument.getStart(sourceFile),
+            argumentEnd: argument.getEnd(),
+          });
+        }
+      }
       if (edits.length === 0) return unchanged();
       const sorted = [...edits].sort((left, right) => left.start - right.start);
       const render = (start: number, end: number): string => {
@@ -106,6 +115,7 @@ export function collectElidedEffectScopeOffsets(
   const elided = new Set<number>();
   if (!typescript.includes("/*@fs-scope:")) return elided;
   withTypeScript7Probe(context, typescript, (sourceFile, checker) => {
+    const candidates: Array<{ offset: number; argument: ts.Expression }> = [];
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
@@ -113,31 +123,34 @@ export function collectElidedEffectScopeOffsets(
         ts.isIdentifier(node.expression.expression) &&
         node.expression.expression.text === "Effect" &&
         node.expression.name.text === "scoped" &&
-        node.arguments.length === 1
+        node.arguments.length === 1 &&
+        node.arguments[0]
       ) {
         const argument = node.arguments[0];
-        if (argument) {
-          const leading = typescript.slice(
-            argument.getFullStart(),
-            argument.getStart(sourceFile),
-          );
-          const match = /\/\*@fs-scope:(\d+)\*\//.exec(leading);
-          if (match) {
-            const type = checker.getTypeAtLocation(argument);
-            const typeArguments = getEffectTypeArguments(type, checker);
-            if (
-              typeArguments &&
-              typeArguments[2] &&
-              !referencesScope(typeArguments[2], checker)
-            ) {
-              elided.add(Number(match[1]));
-            }
-          }
+        const leading = typescript.slice(
+          argument.getFullStart(),
+          argument.getStart(sourceFile),
+        );
+        const match = /\/\*@fs-scope:(\d+)\*\//.exec(leading);
+        if (match) {
+          candidates.push({ offset: Number(match[1]), argument });
         }
       }
       node.forEachChild(visit);
     };
     visit(sourceFile);
+    if (candidates.length === 0) return;
+    const types = checker.getTypeAtLocation(candidates.map((c) => c.argument));
+    for (let i = 0; i < candidates.length; i++) {
+      const typeArguments = getEffectTypeArguments(types[i]!, checker);
+      if (
+        typeArguments &&
+        typeArguments[2] &&
+        !referencesScope(typeArguments[2], checker)
+      ) {
+        elided.add(candidates[i]!.offset);
+      }
+    }
   });
   return elided;
 }

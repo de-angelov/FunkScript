@@ -16,6 +16,7 @@ import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { type TypeScriptCompilationContext } from "./typescript-context.js";
 import {
+  getActiveProbeSession,
   withTypeScript7Probe,
   type TypeScriptProbeContext,
 } from "./typescript7-probe.js";
@@ -168,14 +169,20 @@ export function resolveOptionalArguments(
   // same modules then share one probe project: only the root contents change,
   // instead of rebuilding a native program for every file in a multi-file pass.
   const generatedFilename = context.getNormalizedFilename();
+  // When an active ProbeSession is pooling contexts across all passes of this
+  // file, reuse the file's own normalized filename so rootFiles stays identical
+  // across pipelines/operators/optionalArgs/effectScope without reconfiguring.
+  const useSameRoot = !getProbeContext && getActiveProbeSession() !== undefined;
   const probeSources = {
     getNormalizedFilename: () =>
-      path.join(
-        path.dirname(generatedFilename),
-        generatedFilename.endsWith(".tsx")
-          ? "__funkscript_optional_probe__.tsx"
-          : "__funkscript_optional_probe__.ts",
-      ),
+      useSameRoot
+        ? generatedFilename
+        : path.join(
+            path.dirname(generatedFilename),
+            generatedFilename.endsWith(".tsx")
+              ? "__funkscript_optional_probe__.tsx"
+              : "__funkscript_optional_probe__.ts",
+          ),
     getAuxiliarySources: () => context.getAuxiliarySources(),
   };
   try {
@@ -183,7 +190,7 @@ export function resolveOptionalArguments(
       probeSources,
       marked +
         "\nfunction __funkscriptCallArgument<T>(_offset: number, value: T): T { return value; }\n",
-      (sourceFile, checker) => {
+      (sourceFile, checker, _program, api) => {
         const result = new Set<number>();
         const nullArguments = new Set<number>();
         const properties = new Set<number>();
@@ -203,21 +210,42 @@ export function resolveOptionalArguments(
           value.expression.expression.text === "Option" &&
           value.expression.name.text === "some";
 
-        const targetAcceptsOption = (target: Type | undefined): boolean =>
-          Boolean(
-            target &&
-            (target.isUnionType()
-              ? target
-                  .getTypes()
-                  .some((t) =>
-                    Boolean(checker.getPropertyOfType(t, "~effect/Option")),
-                  )
-              : Boolean(checker.getPropertyOfType(target, "~effect/Option"))),
-          );
+        const optionTypeCache = new Map<number, boolean>();
+        const NON_OPTION_PRIMITIVE_FLAGS =
+          TypeFlags.StringLike |
+          TypeFlags.NumberLike |
+          TypeFlags.BooleanLike |
+          TypeFlags.BigIntLike |
+          TypeFlags.ESSymbolLike |
+          TypeFlags.Null |
+          TypeFlags.Undefined |
+          TypeFlags.Void |
+          TypeFlags.Never |
+          TypeFlags.Any |
+          TypeFlags.Unknown;
+
+        const targetAcceptsOption = (target: Type | undefined): boolean => {
+          if (!target) return false;
+          const checkSingle = (t: Type): boolean => {
+            const cached = optionTypeCache.get(t.id);
+            if (cached !== undefined) return cached;
+            if (t.flags & NON_OPTION_PRIMITIVE_FLAGS) {
+              optionTypeCache.set(t.id, false);
+              return false;
+            }
+            const res = Boolean(checker.getPropertyOfType(t, "~effect/Option"));
+            optionTypeCache.set(t.id, res);
+            return res;
+          };
+          return target.isUnionType()
+            ? target.getTypes().some(checkSingle)
+            : checkSingle(target);
+        };
 
         const classifyOptionForwarding = (
           target: Type | undefined,
           value: ts.Expression,
+          valueType: Type,
           offsetNode: ts.NumericLiteral,
           declaredOptional: boolean,
           ambiguousMessage: string,
@@ -232,17 +260,15 @@ export function resolveOptionalArguments(
             targetAcceptsOption(target)
           )
             return "none";
-          const type = checker.getTypeAtLocation(value);
-          if (!checker.getPropertyOfType(type, "~effect/Option")) return "none";
           const offset = Number(offsetNode.text);
           if (
-            checker.isTypeAssignableTo(type, target) &&
+            checker.isTypeAssignableTo(valueType, target) &&
             !isExplicitOptionSome(value)
           ) {
             throw new FunkScriptError(ambiguousMessage, spans.get(offset));
           }
           if (!allowUndefinedPayload) {
-            const payload = type.getAliasTypeArguments()[0];
+            const payload = valueType.getAliasTypeArguments()[0];
             const mayContainUndefined = (t: Type): boolean =>
               t.isUnionType()
                 ? t.getTypes().some(mayContainUndefined)
@@ -257,7 +283,23 @@ export function resolveOptionalArguments(
           return includesNull && !includesUndefined ? "null" : "optional";
         };
 
-        const visit = (node: ts.Node): void => {
+        // Pass 1: collect all candidate marker sites in exact AST traversal order.
+        type CandidateSite =
+          | {
+              kind: "property";
+              node: ts.CallExpression;
+              offsetNode: ts.NumericLiteral;
+              valueNode: ts.Expression;
+            }
+          | {
+              kind: "call";
+              callNode: ts.CallExpression | ts.NewExpression;
+              index: number;
+              offsetNode: ts.NumericLiteral;
+              valueNode: ts.Expression;
+            };
+        const sites: CandidateSite[] = [];
+        const collect = (node: ts.Node): void => {
           if (
             ts.isCallExpression(node) &&
             ts.isIdentifier(node.expression) &&
@@ -269,10 +311,90 @@ export function resolveOptionalArguments(
             (ts.isPropertyAssignment(node.parent) ||
               ts.isJsxExpression(node.parent))
           ) {
+            sites.push({
+              kind: "property",
+              node,
+              offsetNode: node.arguments[0],
+              valueNode: node.arguments[1],
+            });
+          }
+          if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+            node.arguments?.forEach((argument, index) => {
+              if (
+                !ts.isCallExpression(argument) ||
+                !ts.isIdentifier(argument.expression) ||
+                argument.expression.text !== "__funkscriptCallArgument" ||
+                !argument.arguments[0] ||
+                !argument.arguments[1] ||
+                !ts.isNumericLiteral(argument.arguments[0]) ||
+                !candidates.has(Number(argument.arguments[0].text))
+              )
+                return;
+              sites.push({
+                kind: "call",
+                callNode: node,
+                index,
+                offsetNode: argument.arguments[0],
+                valueNode: argument.arguments[1],
+              });
+            });
+          }
+          node.forEachChild((child) => {
+            collect(child);
+          });
+        };
+        collect(sourceFile);
+        if (sites.length === 0) {
+          return {
+            arguments: result,
+            nullArguments,
+            properties,
+            nullProperties,
+          };
+        }
+
+        // Pass 2: batch-fetch value types and identify Option values in 2 IPC round-trips.
+        const valueTypes = checker.getTypeAtLocation(
+          sites.map((site) => site.valueNode),
+        );
+        const uniqueCandidates: Type[] = [];
+        const seenTypeIds = new Set<number>();
+        for (const type of valueTypes) {
+          if (seenTypeIds.has(type.id)) continue;
+          seenTypeIds.add(type.id);
+          if (type.flags & NON_OPTION_PRIMITIVE_FLAGS) {
+            optionTypeCache.set(type.id, false);
+          } else {
+            uniqueCandidates.push(type);
+          }
+        }
+        if (uniqueCandidates.length > 0) {
+          const propResults = api.batch(
+            ...uniqueCandidates.map((t) =>
+              checker.getPropertyOfType.gen(t, "~effect/Option"),
+            ),
+          );
+          for (let i = 0; i < uniqueCandidates.length; i++) {
+            optionTypeCache.set(
+              uniqueCandidates[i]!.id,
+              Boolean(propResults[i]),
+            );
+          }
+        }
+
+        // Pass 3: only inspect target/signature types for candidates whose value IS an Option.
+        const callParametersCache = new Map<
+          ts.CallExpression | ts.NewExpression,
+          readonly TypeScriptSymbol[]
+        >();
+        for (let i = 0; i < sites.length; i++) {
+          const valueType = valueTypes[i]!;
+          if (!optionTypeCache.get(valueType.id)) continue;
+          const site = sites[i]!;
+          if (site.kind === "property") {
+            const { node, offsetNode, valueNode } = site;
             let target = checker.getContextualType(node);
             let declaredOptional = false;
-            // The call-argument marker is generic, so an object literal inside it
-            // can otherwise acquire its own inferred type instead of the callee's.
             if (
               ts.isPropertyAssignment(node.parent) &&
               ts.isObjectLiteralExpression(node.parent.parent)
@@ -336,11 +458,12 @@ export function resolveOptionalArguments(
                 }
               }
             }
-            const offset = Number(node.arguments[0].text);
+            const offset = Number(offsetNode.text);
             const kind = classifyOptionForwarding(
               target,
-              node.arguments[1],
-              node.arguments[0],
+              valueNode,
+              valueType,
+              offsetNode,
               declaredOptional,
               "Ambiguous optional property: use Option.some(value) to pass the Option as a value, or an explicit boundary adapter to forward it",
               true,
@@ -350,58 +473,49 @@ export function resolveOptionalArguments(
             } else if (kind === "optional") {
               properties.add(offset);
             }
-          }
-          if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-            let parameters: readonly TypeScriptSymbol[] | undefined;
-            node.arguments?.forEach((argument, index) => {
-              if (
-                !ts.isCallExpression(argument) ||
-                !ts.isIdentifier(argument.expression) ||
-                argument.expression.text !== "__funkscriptCallArgument" ||
-                !argument.arguments[0] ||
-                !argument.arguments[1] ||
-                !ts.isNumericLiteral(argument.arguments[0]) ||
-                !candidates.has(Number(argument.arguments[0].text))
-              )
-                return;
-              parameters ??=
-                checker.getResolvedSignature(node)?.getParameters() ?? [];
-              const parameter = parameters[index];
-              if (!parameter) return;
-              const isFunkScriptOptional = parameter.name.startsWith(
-                "$funkscriptOptional",
+          } else {
+            const { callNode, index, offsetNode, valueNode } = site;
+            let parameters = callParametersCache.get(callNode);
+            if (!parameters) {
+              parameters =
+                checker.getResolvedSignature(callNode)?.getParameters() ?? [];
+              callParametersCache.set(callNode, parameters);
+            }
+            const parameter = parameters[index];
+            if (!parameter) continue;
+            const isFunkScriptOptional = parameter.name.startsWith(
+              "$funkscriptOptional",
+            );
+            const declaredOptional =
+              isFunkScriptOptional ||
+              Boolean(parameter.flags & SymbolFlags.Optional) ||
+              Boolean(
+                (
+                  parameter.valueDeclaration?.resolve() as
+                    ts.ParameterDeclaration | undefined
+                )?.questionToken,
               );
-              const declaredOptional =
-                isFunkScriptOptional ||
-                Boolean(parameter.flags & SymbolFlags.Optional) ||
-                Boolean(
-                  (
-                    parameter.valueDeclaration?.resolve() as
-                      ts.ParameterDeclaration | undefined
-                  )?.questionToken,
-                );
-              const target = checker.getTypeOfSymbolAtLocation(parameter, node);
-              const offset = Number(argument.arguments[0].text);
-              const kind = classifyOptionForwarding(
-                target,
-                argument.arguments[1],
-                argument.arguments[0],
-                declaredOptional,
-                "Ambiguous optional argument: use Option.getOrUndefined(value) to forward it, or Option.some(value) to pass it as a value",
-                false,
-              );
-              if (kind === "null") {
-                nullArguments.add(offset);
-              } else if (kind === "optional") {
-                result.add(offset);
-              }
-            });
+            const target = checker.getTypeOfSymbolAtLocation(
+              parameter,
+              callNode,
+            );
+            const offset = Number(offsetNode.text);
+            const kind = classifyOptionForwarding(
+              target,
+              valueNode,
+              valueType,
+              offsetNode,
+              declaredOptional,
+              "Ambiguous optional argument: use Option.getOrUndefined(value) to forward it, or Option.some(value) to pass it as a value",
+              false,
+            );
+            if (kind === "null") {
+              nullArguments.add(offset);
+            } else if (kind === "optional") {
+              result.add(offset);
+            }
           }
-          node.forEachChild((child) => {
-            visit(child);
-          });
-        };
-        visit(sourceFile);
+        }
         return { arguments: result, nullArguments, properties, nullProperties };
       },
       getProbeContext,

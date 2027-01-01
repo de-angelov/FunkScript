@@ -7,6 +7,7 @@ import {
   type Program,
   type RawCompilerOptions,
 } from "typescript71/sync";
+import type { RecordTypeNode } from "../ast/types.js";
 import {
   setBaseProbeIntrinsics,
   syncJsxProbeIntrinsic,
@@ -14,8 +15,123 @@ import {
 import { TypeScript7Context } from "./typescript7-context.js";
 
 // Compiler passes are synchronous and can share one unref'ed native process.
-// Each probe still owns and disposes its own isolated project snapshot.
+// Each probe still owns and disposes its own isolated project snapshot unless
+// an explicit ProbeSession scopes reuse across passes or files in a check run.
 let api: API | undefined;
+
+/** Shared native API for lightweight syntax-only parsing and transpilation. */
+export function getSharedParserApi(): API {
+  return (api ??= new API());
+}
+
+/** Close the shared native API (used by short-lived worker threads before exit). */
+export function closeSharedParserApi(): void {
+  const current = api;
+  api = undefined;
+  try {
+    current?.close();
+  } catch {
+    // Ignore close errors on worker shutdown.
+  }
+}
+
+/**
+ * Scoped session that pools probe TypeScript7Contexts and package-contract
+ * lookup results across passes within a single compile or multi-file check.
+ */
+export class TypeScript7ProbeSession {
+  private readonly contexts = new Map<string, TypeScript7Context>();
+  readonly packageContractCache = new Map<string, RecordTypeNode | null>();
+
+  constructor(
+    private readonly sharedDependencySources?: ReadonlyMap<string, string>,
+  ) {}
+
+  acquireContext(options: RawCompilerOptions): {
+    key: string;
+    context: TypeScript7Context;
+  } {
+    const key = JSON.stringify(options);
+    let context = this.contexts.get(key);
+    if (!context) {
+      context = new TypeScript7Context({
+        api: getSharedParserApi(),
+        useProjectConfig: false,
+        compilerOptions: options,
+        dependencySources: this.sharedDependencySources,
+      });
+      this.contexts.set(key, context);
+    }
+    return { key, context };
+  }
+
+  evictContext(key: string): void {
+    const existing = this.contexts.get(key);
+    if (existing) {
+      this.contexts.delete(key);
+      try {
+        existing.close();
+      } catch {
+        // Ignore cleanup errors after a failed update.
+      }
+    }
+  }
+
+  hasSharedDependencySources(): boolean {
+    return (this.sharedDependencySources?.size ?? 0) > 0;
+  }
+
+  close(): void {
+    const all = [...this.contexts.values()];
+    this.contexts.clear();
+    this.packageContractCache.clear();
+    for (const context of all) {
+      try {
+        context.close();
+      } catch {
+        // Ignore cleanup errors on shutdown.
+      }
+    }
+  }
+}
+
+let activeProbeSession: TypeScript7ProbeSession | undefined;
+
+export function getActiveProbeSession(): TypeScript7ProbeSession | undefined {
+  return activeProbeSession;
+}
+
+/** Run synchronous work with a scoped probe pool, reusing an outer session if present. */
+export function runWithProbeSession<T>(
+  fn: () => T,
+  sharedDependencySources?: ReadonlyMap<string, string>,
+): T {
+  if (activeProbeSession) return fn();
+  const session = new TypeScript7ProbeSession(sharedDependencySources);
+  activeProbeSession = session;
+  try {
+    return fn();
+  } finally {
+    activeProbeSession = undefined;
+    session.close();
+  }
+}
+
+/** Run async work with a scoped probe pool, reusing an outer session if present. */
+export async function runWithProbeSessionAsync<T>(
+  fn: () => Promise<T>,
+  sharedDependencySources?: ReadonlyMap<string, string>,
+): Promise<T> {
+  if (activeProbeSession) return fn();
+  const session = new TypeScript7ProbeSession(sharedDependencySources);
+  activeProbeSession = session;
+  try {
+    return await fn();
+  } finally {
+    activeProbeSession = undefined;
+    session.close();
+  }
+}
 
 const probeOptions = new Map<string, RawCompilerOptions>();
 const nodeTypeSupport = new Map<string, boolean>();
@@ -90,6 +206,7 @@ interface TypeScript7ProbeMatch {
   sourceFile: SourceFile;
   checker: Checker;
   program: Program;
+  api: API;
 }
 
 export interface TypeScript7Probe {
@@ -103,10 +220,18 @@ export function createTypeScript7Probe(
   getContext?: TypeScriptProbeContext,
 ): TypeScript7Probe {
   const filename = path.resolve(sources.getNormalizedFilename());
-  const files = new Map<string, string>([
-    ...sources.getAuxiliarySources(),
-    [filename, ""],
-  ]);
+  const session =
+    !getContext && !sources.dependencySources?.size
+      ? activeProbeSession
+      : undefined;
+  // When the active session already mounts all project auxiliary files as
+  // shared dependencySources, keep only the probe root + intrinsics in `files`
+  // so rootFiles stays tiny and unchanged dependencies never churn.
+  const files = new Map<string, string>(
+    session?.hasSharedDependencySources()
+      ? [[filename, ""]]
+      : [...sources.getAuxiliarySources(), [filename, ""]],
+  );
   setBaseProbeIntrinsics(files);
   let native: TypeScript7Context | undefined;
   let nativeKey: string | undefined;
@@ -119,8 +244,15 @@ export function createTypeScript7Probe(
           !/namespace\s+JSX[\s\S]*?IntrinsicElements/.test(generated),
       );
       let context: TypeScript7Context;
+      let pooledKey: string | undefined;
       if (getContext) {
         context = getContext(files, generated, filename);
+      } else if (session) {
+        const acquired = session.acquireContext(
+          probeCompilerOptions(generated, filename),
+        );
+        context = acquired.context;
+        pooledKey = acquired.key;
       } else {
         const options = probeCompilerOptions(generated, filename);
         const key = JSON.stringify(options);
@@ -129,17 +261,28 @@ export function createTypeScript7Probe(
           native = undefined;
         }
         context = native ??= new TypeScript7Context({
-          api: (api ??= new API()),
+          api: getSharedParserApi(),
           useProjectConfig: false,
           compilerOptions: options,
           dependencySources: sources.dependencySources,
         });
         nativeKey = key;
       }
-      const program = context.update(files);
+      let program: Program;
+      try {
+        program = context.update(files);
+      } catch (error) {
+        if (session && pooledKey) session.evictContext(pooledKey);
+        throw error;
+      }
       const sourceFile = program.getSourceFile(filename);
       return sourceFile
-        ? { sourceFile, checker: context.getChecker(), program }
+        ? {
+            sourceFile,
+            checker: context.getChecker(),
+            program,
+            api: context.getApi(),
+          }
         : undefined;
     },
     close() {
@@ -152,14 +295,24 @@ export function createTypeScript7Probe(
 export function withTypeScript7Probe<T>(
   sources: TypeScriptProbeSources,
   generated: string,
-  inspect: (sourceFile: SourceFile, checker: Checker, program: Program) => T,
+  inspect: (
+    sourceFile: SourceFile,
+    checker: Checker,
+    program: Program,
+    api: API,
+  ) => T,
   getContext?: TypeScriptProbeContext,
 ): T | undefined {
   const probe = createTypeScript7Probe(sources, getContext);
   try {
     const checked = probe.check(generated);
     return checked
-      ? inspect(checked.sourceFile, checked.checker, checked.program)
+      ? inspect(
+          checked.sourceFile,
+          checked.checker,
+          checked.program,
+          checked.api,
+        )
       : undefined;
   } finally {
     probe.close();

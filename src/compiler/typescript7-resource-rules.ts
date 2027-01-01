@@ -88,6 +88,7 @@ export function checkTypeScript7ResourceScope(
   sourceFile: ts7.SourceFile,
   checker: Checker,
   addAstDiag: RuleDiagnostic,
+  precomputedPrograms?: ReadonlyMap<string, Program>,
 ): void {
   if (node.kind === "EffectBlockExpression" && !astBool(node, "unscoped")) {
     const finalExpr = node.finalExpression;
@@ -245,9 +246,15 @@ export function checkTypeScript7ResourceScope(
             if (name && init) bindings.set(name, init);
           }
         }
-        const programs = new Map<string, Program>();
-        for (const entry of modules) {
-          if (entry.ast) programs.set(path.resolve(cwd, entry.file), entry.ast);
+        let programs: Map<string, Program>;
+        if (precomputedPrograms) {
+          programs = precomputedPrograms as Map<string, Program>;
+        } else {
+          programs = new Map<string, Program>();
+          for (const entry of modules) {
+            if (entry.ast)
+              programs.set(path.resolve(cwd, entry.file), entry.ast);
+          }
         }
         const followsAcquire = createResourceProviderResolver({
           rootFile: path.resolve(cwd, file),
